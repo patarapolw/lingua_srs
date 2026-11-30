@@ -3,16 +3,9 @@
 # to demo/: Pages serves one artifact per repository. See docs/web-demo.md.
 name: Pages
 
+# Run by hand only until the demo is published (#277): Pages is not turned on
+# yet, so a run on each push to main would fail at deploy.
 on:
-  push:
-    branches: [main]
-    paths:
-      - lib/**
-      - web/**
-      - assets/**
-      - pubspec.yaml
-      - pubspec.lock
-      - .github/workflows/pages.yml
   workflow_dispatch:
 
 permissions:
