@@ -613,6 +613,76 @@ enum CramMode {
 /// review.
 enum LeaveReviewChoice { stay, wrapUp, leave }
 
+/// A study session as it was when its review was left, for
+/// [StudyView.reopen]. It takes over the left view's lists, which nothing
+/// else uses once that view is gone.
+class LeftStudySession implements LeftReview {
+  @override
+  final DateTime leftAt;
+  final String? lessonId;
+  final bool recentMistakesOnly;
+  final List<StudyCardItem>? previewCards;
+  final String? previewLabel;
+  final CramMode? cramMode;
+  final List<StudyCardItem> queue;
+  final int currentIndex;
+  final int answeredCount;
+  final bool isAnswerRevealed;
+  final StudyCardItem? revealedItem;
+  final List<ReviewHistoryRecord> history;
+  final List<SessionUndoEntry> undoStack;
+  final Set<String> againCardIds;
+  final Set<String> learnNewCardIds;
+  final WrapUpRecord? wrapUpRecord;
+  final Set<String> sessionRatedCardIds;
+
+  LeftStudySession({
+    required this.leftAt,
+    required this.lessonId,
+    required this.recentMistakesOnly,
+    required this.previewCards,
+    required this.previewLabel,
+    required this.cramMode,
+    required this.queue,
+    required this.currentIndex,
+    required this.answeredCount,
+    required this.isAnswerRevealed,
+    required this.revealedItem,
+    required this.history,
+    required this.undoStack,
+    required this.againCardIds,
+    required this.learnNewCardIds,
+    required this.wrapUpRecord,
+    required this.sessionRatedCardIds,
+  });
+
+  @override
+  Iterable<SrsCard> get cards sync* {
+    for (final item in queue) {
+      yield item.card;
+    }
+    for (final record in history) {
+      yield record.card;
+    }
+    for (final entry in undoStack) {
+      switch (entry) {
+        case ReviewHistoryRecord(:final card):
+          yield card;
+        case SendToBackRecord(:final item):
+          yield item.card;
+        case SkipRecord(:final item, :final removed):
+          yield item.card;
+          for (final r in removed) {
+            yield r.item.card;
+          }
+      }
+    }
+    for (final r in wrapUpRecord?.removed ?? const <RemovedQueueItem>[]) {
+      yield r.item.card;
+    }
+  }
+}
+
 class StudyView extends StatefulWidget {
   final String? lessonId;
 
@@ -629,6 +699,10 @@ class StudyView extends StatefulWidget {
   /// What [previewCards] were picked by, such as a part of speech.
   final String? previewLabel;
 
+  /// A review left earlier, reopened as it was left instead of starting a
+  /// new session.
+  final LeftStudySession? reopened;
+
   const StudyView({
     super.key,
     this.lessonId,
@@ -636,7 +710,17 @@ class StudyView extends StatefulWidget {
     this.recentMistakesOnly = false,
     this.previewCards,
     this.previewLabel,
-  });
+  }) : reopened = null;
+
+  /// Reopens [session], the review left for the lesson list, as it was left,
+  /// with its undo history.
+  StudyView.reopen(LeftStudySession session, {super.key})
+    : lessonId = session.lessonId,
+      cramMode = session.cramMode,
+      recentMistakesOnly = session.recentMistakesOnly,
+      previewCards = session.previewCards,
+      previewLabel = session.previewLabel,
+      reopened = session;
 
   @override
   State<StudyView> createState() => _StudyViewState();
@@ -666,6 +750,7 @@ class _StudyViewState extends State<StudyView> {
   final FocusNode _keyboardFocusNode = FocusNode();
   // Held so dispose() can stop audio without a BuildContext lookup.
   late final AudioService _audio;
+  late final AppProvider _provider;
 
   // Keyboard hints are noise on touch platforms; the handlers still work for
   // attached keyboards.
@@ -791,9 +876,60 @@ class _StudyViewState extends State<StudyView> {
         ? null
         : widget.cramMode;
     _audio = context.read<AudioService>();
+    _provider = context.read<AppProvider>();
+    final reopened = widget.reopened;
+    if (reopened != null) {
+      _reopen(reopened);
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _triggerPreload(_currentIndex);
+      });
+      return;
+    }
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _loadQueue();
     });
+  }
+
+  /// Picks up [session] where its review was left.
+  void _reopen(LeftStudySession session) {
+    _cramMode = session.cramMode;
+    _queue = session.queue;
+    _currentIndex = session.currentIndex;
+    _answeredCount = session.answeredCount;
+    _isAnswerRevealed = session.isAnswerRevealed;
+    _revealedItem = session.revealedItem;
+    _history.addAll(session.history);
+    _undoStack.addAll(session.undoStack);
+    _againCardIds.addAll(session.againCardIds);
+    _learnNewCardIds.addAll(session.learnNewCardIds);
+    _wrapUpRecord = session.wrapUpRecord;
+    _sessionRatedCardIds.addAll(session.sessionRatedCardIds);
+  }
+
+  /// The session as it is now, kept when the review is left so that Undo on
+  /// the lesson list can reopen it. Null when nothing was done in it, so
+  /// there is nothing to go back to.
+  LeftStudySession? _leftSession() {
+    if (_undoStack.isEmpty) return null;
+    return LeftStudySession(
+      leftAt: DateTime.now(),
+      lessonId: widget.lessonId,
+      recentMistakesOnly: widget.recentMistakesOnly,
+      previewCards: widget.previewCards,
+      previewLabel: widget.previewLabel,
+      cramMode: _cramMode,
+      queue: _queue,
+      currentIndex: _currentIndex,
+      answeredCount: _answeredCount,
+      isAnswerRevealed: _isAnswerRevealed,
+      revealedItem: _revealedItem,
+      history: [..._history],
+      undoStack: [..._undoStack],
+      againCardIds: {..._againCardIds},
+      learnNewCardIds: {..._learnNewCardIds},
+      wrapUpRecord: _wrapUpRecord,
+      sessionRatedCardIds: {..._sessionRatedCardIds},
+    );
   }
 
   @override
@@ -803,6 +939,10 @@ class _StudyViewState extends State<StudyView> {
     // while the widget tree is being torn down.
     final audio = _audio;
     scheduleMicrotask(() => unawaited(audio.stop()));
+    // Every way out of the review ends here. A review left with nothing
+    // done in it keeps the one left before it for Undo.
+    final left = _leftSession();
+    if (left != null) _provider.leftReview = left;
     _keyboardFocusNode.dispose();
     super.dispose();
   }

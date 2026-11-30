@@ -19,3 +19,5 @@ Anki-style hotkeys for the study view.
 | `W` | **Wrap up** the session, or cancel wrap up: while on, no more new cards, only the *Again* cards still to clear and the next 5 reviews |
 
 In the AI discussion chat, `Enter` sends a message; `Shift+Enter` or `Ctrl+Enter` adds a new line.
+
+On the lessons screen, `Ctrl+Z` (`⌘Z` on macOS) is **Undo**: it reopens the review left last, as it was left, or takes back the newest merge, whichever came later (the same as *Undo* in the ⋮ menu).
