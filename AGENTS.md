@@ -47,13 +47,14 @@ Flutter app (Dart, `provider` state management). See [README.md](README.md) for 
   - When a task is mixed, say which part fits where.
 - Don't commit and push on every turn. Each one costs time, and each push starts CI again. Run the whole `flutter analyze` and `flutter test` once, when the change is done, not after every step. They are slow, but they catch before a push what CI would otherwise report after one. Then commit, and push only when the person asks. Before a push, check `git status -sb` to see where it goes.
 
-## Flutter in a cloud session (optional, not yet confirmed end to end)
+## Flutter in a cloud session (optional)
 
-A cloud session can download the full Flutter SDK from the same host as the Dart SDK. This has only been checked up to the download; extracting, `flutter pub get`, `flutter analyze` and `flutter test` have not been run this way yet. Update this section once they have.
+A cloud session can download the full Flutter SDK from the same host as the Dart SDK. This has been run end to end in a cloud session (Flutter 3.50.1): the download and extraction, `flutter pub get`, `flutter analyze` and `flutter test`.
 
-- Find the current stable release in `https://storage.googleapis.com/flutter_infra_release/releases/releases_linux.json`: `current_release.stable` is a hash, and the release with that hash gives its `archive` path. Download `https://storage.googleapis.com/flutter_infra_release/releases/<archive>` (about 1.5 GB) into a folder outside the repository, extract it there, and use its `flutter/bin/flutter`. Don't commit it or its path.
-- It costs several minutes per session: the download took about a minute, and extracting it took longer. Nothing is kept between sessions.
-- `flutter test` will likely need more than the SDK. As in `ci.yml`, super_clipboard's build hook compiles Rust: it needs `pkg-config` and `libgtk-3-dev` and downloads a Rust toolchain. If that step fails or is blocked, run `flutter analyze` and leave the tests to CI.
+- Find the current stable release in `https://storage.googleapis.com/flutter_infra_release/releases/releases_linux.json`: `current_release.stable` is a hash, and the release with that hash gives its `archive` path. Stream `https://storage.googleapis.com/flutter_infra_release/releases/<archive>` (about 1.5 GB) into `tar -xJ` in a folder outside the repository and use its `flutter/bin/flutter`. Don't commit it or its path.
+- Cloud sessions run as root, and git then rejects the SDK with "detected dubious ownership", which stops `flutter` from starting. Run `chown -R root:root` on the extracted `flutter` folder first.
+- Rough cost: about 70 s to download and extract, 45 s for `flutter pub get`, 20 s for `flutter analyze`, and about 2 minutes for the first `flutter test` file, most of it the Rust build below. Later test files skip that build. Nothing is kept between sessions.
+- `flutter test` needs more than the SDK. As in `ci.yml`, super_clipboard's build hook compiles Rust: it needs `pkg-config` and `libgtk-3-dev` (`apt-get update`, then `apt-get install -y --no-install-recommends pkg-config libgtk-3-dev`; the environment's setup script may have installed them already) and downloads a Rust toolchain. If that step fails or is blocked, run `flutter analyze` and leave the tests to CI.
 - Use it only when it will pay off, such as a change with new or changed tests. Then run `flutter analyze` and only the test files you changed (`flutter test test/<file>.dart`), not the whole suite, which CI runs anyway. For a small change, the rules below (push and let CI run it) are cheaper.
 - If the person says not to download Flutter, don't.
 
