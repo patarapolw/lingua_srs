@@ -11,7 +11,7 @@ The web demo is LinguaSRS in a browser, to try the flashcards and lesson managem
 
 - **No AI features.** The Discussions tab, Ask AI and the AI suggestion buttons are hidden, and Settings has no AI section.
 - **No sync and no sign-in.** The demo has no account and no server of its own, so it needs no Worker and no API guarding, and lessons and progress are never sent anywhere. Settings says so in place of its Sync section.
-- **Data stays in the browser**, in its local storage for the site: lesson Markdown too, which the apps keep as files. Clearing the site's data deletes it. Use *Back up* to keep a copy; the apps can restore it.
+- **Data stays in the browser**, in its IndexedDB storage for the site: lesson Markdown too, which the apps keep as files. Clearing the site's data deletes it. Use *Back up* to keep a copy; the apps can restore it.
 - **Text-to-speech uses the browser's voices** (Web Speech, through flutter_tts), not Google Translate's online voice. Which languages can be spoken depends on the browser and the system.
 - **The reader and editor are iframes.** The apps show them in a WebView; on the web, webview_all draws the same page into an iframe, with the same script and messages. YouTube videos are meant to play in that iframe; this has not been tried yet.
 - **Images in notes** are shown by the browser in an `<img>` element when their site sends no CORS headers, which most image sites do not. The app cannot read such an image itself, so it is not cached; the browser's own cache keeps it.

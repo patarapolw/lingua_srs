@@ -7,7 +7,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 /// Where lessons' Markdown is kept: a file per lesson in the app's support
 /// folder, or, on the web, which has no files, a preference per lesson (the
-/// browser's local storage).
+/// browser's IndexedDB, see IndexedDbPreferencesStore).
 class LessonMarkdownStore {
   final SharedPreferences _prefs;
   final Directory? _directory;

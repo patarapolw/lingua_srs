@@ -66,7 +66,7 @@ jobs:
       # build for the web, or throw there (`Platform` checks), which the VM
       # tests cannot see. The Chrome run needs the GTK and Rust setup above
       # too: it runs the same build hooks. docs/web-demo.md.
-      - run: flutter test --platform chrome test/web_smoke_test.dart
+      - run: flutter test --platform chrome test/web_smoke_test.dart test/indexed_db_preferences_store_test.dart
       - run: >-
           flutter build web --release --no-web-resources-cdn
           --base-href /${{ github.event.repository.name }}/demo/

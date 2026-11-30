@@ -39,6 +39,9 @@ lingua_srs/
 │   │   ├── deepseek_service.dart      # DeepSeek chat client for quiz discussions
 │   │   ├── backup_service.dart        # Versioned local data backup and restore
 │   │   ├── coalescing_preferences_store.dart # Windows/Linux preferences file: one background write per burst of saves
+│   │   ├── indexed_db_preferences_store.dart # Web preferences in IndexedDB, past localStorage's 5 MB limit
+│   │   ├── web_preferences_store.dart # Picks the IndexedDB store on the web, the stub elsewhere
+│   │   ├── web_preferences_store_stub.dart # Off the web: keeps the platform's preferences store
 │   │   ├── sync_pairing.dart          # Sync account (email and password) and its `linguasrs://sync` sign-in link
 │   │   ├── sync_client.dart           # Cloudflare Worker sync and dictionary inbox client
 │   │   ├── sync_error_text.dart       # Plain messages for failed sync requests

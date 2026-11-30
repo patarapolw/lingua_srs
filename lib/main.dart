@@ -9,6 +9,7 @@ import 'services/audio_service.dart';
 import 'services/coalescing_preferences_store.dart';
 import 'services/sync_account_service.dart';
 import 'services/sync_pairing.dart';
+import 'services/web_preferences_store.dart';
 import 'views/pairing_confirmation.dart';
 import 'widgets/adaptive_scaffold.dart';
 import 'widgets/sync_scheduler.dart';
@@ -17,6 +18,7 @@ void main() {
   WidgetsFlutterBinding.ensureInitialized();
   // Before anything reads preferences.
   CoalescingPreferencesStore.install();
+  installWebPreferencesStore();
   runApp(
     MultiProvider(
       providers: [
