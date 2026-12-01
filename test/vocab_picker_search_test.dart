@@ -190,4 +190,25 @@ void main() {
       expect(background.map(describe), direct.map(describe));
     },
   );
+
+  test('likelyDuplicates stays quick for words with no Hangul or meaning', () {
+    // Before, every such word shared one empty key and all were compared.
+    final words = [
+      for (var i = 0; i < 4000; i++)
+        vg(
+          'w$i',
+          String.fromCharCodes([0x4E00 + i, 0x4E00 + i * 7 % 20000]),
+          '',
+        ),
+      vg('a', 'water', 'agua'),
+      vg('b', 'Water', 'agua'),
+    ];
+    final watch = Stopwatch()..start();
+    final pairs = VocabPickerSearch.likelyDuplicates(words);
+    expect(watch.elapsed, lessThan(const Duration(seconds: 5)));
+    expect(
+      pairs.where((p) => {p.a.id, p.b.id}.containsAll(['a', 'b'])),
+      hasLength(1),
+    );
+  });
 }

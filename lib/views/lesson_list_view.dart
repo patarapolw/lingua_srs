@@ -39,7 +39,8 @@ typedef LessonListUndo = ({
 /// there is none.
 LessonListUndo? lessonListUndo(AppProvider provider) {
   final review = provider.leftReview;
-  final merge = provider.mergeHistory.firstOrNull;
+  // Both are of the language shown: another language's are its own.
+  final merge = provider.lastMerge;
   if (review != null &&
       (merge == null || !merge.createdAt.isAfter(review.leftAt))) {
     return (label: 'Undo: back to ${review.kind}', review: review, merge: null);

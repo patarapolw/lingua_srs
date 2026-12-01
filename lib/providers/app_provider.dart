@@ -83,6 +83,10 @@ abstract interface class LeftReview {
   /// Every card the session holds, in its queue or in its undo history.
   Iterable<SrsCard> get cards;
 
+  /// The language studied ([Lesson.languageKey]): Undo on the lesson list
+  /// offers the review only while that language is shown.
+  String get language;
+
   /// The kind of session, as Undo names it: review, Recent Mistakes, cram,
   /// Learn New Words or preview.
   String get kind;
@@ -118,8 +122,9 @@ class AppProvider extends ChangeNotifier implements SyncRecordStore {
   bool _deepSeekKeyRejected = false;
   List<VocabMergeRecord> _mergeHistory = [];
   static const int _maxMergeHistory = 20;
-  LeftReview? _leftReview;
-  DateTime? _lastReviewLeftAt;
+  // By language ([LeftReview.language]).
+  final Map<String, LeftReview> _leftReviews = {};
+  Map<String, DateTime> _lastReviewLeftAt = {};
   static const int _maxItemsPerRequest = 150;
   Map<String, List<AiDiscussionMessage>> _aiDiscussions = {};
 
@@ -297,14 +302,15 @@ class AppProvider extends ChangeNotifier implements SyncRecordStore {
       showAi && _deepSeekApiKey.trim().isNotEmpty && !_deepSeekKeyRejected;
   List<VocabMergeRecord> get mergeHistory => List.unmodifiable(_mergeHistory);
 
-  /// The review last left with something done in it, for Undo on the lesson
-  /// list to reopen. Kept in memory only, so a restart drops it. Null once
-  /// any of its cards is no longer the app's own (lessons reloaded, synced or
-  /// deleted, words merged): its undo history would restore cards that are
-  /// gone.
+  /// The review of [activeLanguage] last left with something done in it,
+  /// for Undo on the lesson list to reopen. One is kept per language, in
+  /// memory only, so a restart drops it. Null once any of its cards is no
+  /// longer the app's own (lessons reloaded, synced or deleted, words
+  /// merged): its undo history would restore cards that are gone.
   LeftReview? get leftReview {
-    final review = _leftReview;
-    if (review == null) return null;
+    final language = activeLanguage;
+    final review = _leftReviews[language];
+    if (language == null || review == null) return null;
     final current = Set<SrsCard>.identity();
     for (final lesson in _lessons) {
       for (final vocab in lesson.vocabularies) {
@@ -314,36 +320,68 @@ class AppProvider extends ChangeNotifier implements SyncRecordStore {
       }
     }
     if (!review.cards.every(current.contains)) {
-      _leftReview = null;
+      _leftReviews.remove(language);
       return null;
     }
     return review;
   }
 
-  /// Set by the study view when it is left, and cleared when the review is
-  /// reopened. Notifies nobody: it can be set while the study view is torn
-  /// down, and the lesson list reads it only when Undo is asked for. Setting
-  /// a review also saves when it was left ([lastReviewLeftAt]).
+  /// Set by the study view when it is left, kept for the review's language;
+  /// null takes [activeLanguage]'s away, as reopening it does. Notifies
+  /// nobody: it can be set while the study view is torn down, and the lesson
+  /// list reads it only when Undo is asked for. Setting a review also saves
+  /// when it was left ([lastReviewLeftAt]).
   set leftReview(LeftReview? review) {
-    _leftReview = review;
-    if (review == null) return;
-    _lastReviewLeftAt = review.leftAt;
-    unawaited(StorageService.saveLastReviewLeftAt(review.leftAt));
+    if (review == null) {
+      _leftReviews.remove(activeLanguage);
+      return;
+    }
+    _leftReviews[review.language] = review;
+    _lastReviewLeftAt = {..._lastReviewLeftAt, review.language: review.leftAt};
+    unawaited(StorageService.saveLastReviewLeftAt(_lastReviewLeftAt));
   }
 
-  /// When a review was last left with something done in it, saved so that
-  /// it outlasts [leftReview]: after a restart, or once that review is
-  /// dropped, a merge older than this is not the last action, so Undo does
-  /// not offer it.
-  DateTime? get lastReviewLeftAt => _lastReviewLeftAt;
+  /// When a review of [activeLanguage] was last left with something done in
+  /// it, saved so that it outlasts [leftReview]: after a restart, or once
+  /// that review is dropped, a merge in the language older than this is not
+  /// the last action, so Undo does not offer it.
+  DateTime? get lastReviewLeftAt => _lastReviewLeftAt[activeLanguage];
 
-  /// Forgets the left review and when it was left: a reopened review was
-  /// left again with everything in it undone, so an earlier merge is the
-  /// last action again.
-  void forgetLeftReview() {
-    _leftReview = null;
-    _lastReviewLeftAt = null;
-    unawaited(StorageService.saveLastReviewLeftAt(null));
+  /// Forgets [language]'s left review and when it was left: a reopened
+  /// review was left again with everything in it undone, so an earlier
+  /// merge is the last action in the language again.
+  void forgetLeftReview(String language) {
+    _leftReviews.remove(language);
+    _lastReviewLeftAt = {..._lastReviewLeftAt}..remove(language);
+    unawaited(StorageService.saveLastReviewLeftAt(_lastReviewLeftAt));
+  }
+
+  /// The language of [record]: that of the lessons its merged words came
+  /// from, or of the lessons its surviving word is in. Null when none of
+  /// them is left.
+  String? mergeLanguage(VocabMergeRecord record) {
+    final byId = {for (final lesson in _lessons) lesson.id: lesson};
+    for (final entry in record.entries) {
+      final lesson = byId[entry.lessonId];
+      if (lesson != null) return lesson.languageKey;
+    }
+    for (final lesson in _lessons) {
+      if (lesson.vocabularies.any((v) => v.id == record.survivorId)) {
+        return lesson.languageKey;
+      }
+    }
+    return null;
+  }
+
+  /// The newest merge of [activeLanguage], which Undo takes back: merges
+  /// in other languages are theirs to undo. Null when there is none.
+  VocabMergeRecord? get lastMerge {
+    final language = activeLanguage;
+    if (language == null) return null;
+    for (final record in _mergeHistory) {
+      if (mergeLanguage(record) == language) return record;
+    }
+    return null;
   }
 
   bool get isLoading => _isLoading;
@@ -2960,8 +2998,14 @@ class AppProvider extends ChangeNotifier implements SyncRecordStore {
   Future<VocabMergeUndoResult> undoMerge(String recordId) async {
     final index = _mergeHistory.indexWhere((r) => r.id == recordId);
     if (index < 0) return const VocabMergeUndoResult(restored: 0, missing: 0);
-    if (index != 0) throw StateError('Undo the newer merges first.');
     final record = _mergeHistory[index];
+    // Merges are undone newest first within a language; a newer merge in
+    // another language touches other words.
+    final language = mergeLanguage(record);
+    final newerHere = _mergeHistory
+        .take(index)
+        .any((newer) => language == null || mergeLanguage(newer) == language);
+    if (newerHere) throw StateError('Undo the newer merges first.');
 
     final restoredShared = <String, SharedVocab>{};
     final unmatched = [...record.entries];

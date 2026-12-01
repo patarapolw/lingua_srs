@@ -471,7 +471,7 @@ Future<bool> showSuggestMerges(BuildContext context) async {
   if (picked == null || !context.mounted) return false;
   final messenger = ScaffoldMessenger.of(context);
   if (picked == _MoreMergeChoice.undo) {
-    final merge = provider.mergeHistory.firstOrNull;
+    final merge = provider.lastMerge;
     if (merge == null) return false;
     final result = await provider.undoMerge(merge.id);
     messenger.showSnackBar(
@@ -522,17 +522,44 @@ class DuplicateMergesDialog extends StatefulWidget {
 class _DuplicateMergesDialogState extends State<DuplicateMergesDialog> {
   String _query = '';
   List<DuplicatePair>? _pairs;
+  Object? _error;
 
   @override
   void initState() {
     super.initState();
-    VocabPickerSearch.likelyDuplicatesInBackground(widget.groups).then((pairs) {
+    _findPairs();
+  }
+
+  Future<void> _findPairs() async {
+    setState(() => _error = null);
+    try {
+      final pairs = await VocabPickerSearch.likelyDuplicatesInBackground(
+        widget.groups,
+      );
       if (mounted) setState(() => _pairs = pairs);
-    });
+    } catch (error) {
+      // Never leave the spinner turning: say so, and offer to try again.
+      if (mounted) setState(() => _error = error);
+    }
   }
 
   Widget _pairList() {
     final pairs = _pairs;
+    if (_error != null) {
+      return Center(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              'Could not look for duplicates: $_error',
+              style: TextStyle(color: Theme.of(context).colorScheme.error),
+              textAlign: TextAlign.center,
+            ),
+            TextButton(onPressed: _findPairs, child: const Text('Retry')),
+          ],
+        ),
+      );
+    }
     if (pairs == null) {
       return const Center(child: CircularProgressIndicator());
     }
@@ -581,7 +608,7 @@ class _DuplicateMergesDialogState extends State<DuplicateMergesDialog> {
   /// pick, for [showSuggestMerges] to act on.
   Widget _moreMenu() {
     final provider = context.watch<AppProvider>();
-    final lastMerge = provider.mergeHistory.firstOrNull;
+    final lastMerge = provider.lastMerge;
     // Titles only: the undo snack bar names the merge, and a disabled AI
     // item matches the other AI buttons without a key.
     return PopupMenuButton<_MoreMergeChoice>(

@@ -206,30 +206,38 @@ class VocabPickerSearch {
   /// as [suggest] would offer one for the other, best first.
   ///
   /// Comparing every pair is too slow for a large collection, so only words
-  /// that share a key are compared: the same Korean, the same meaning, or
-  /// the same start of the Korean word (its first syllable without a final
-  /// consonant, which keeps 듣다 and 들어 together). Words alike only in
-  /// meaning, with different Korean and different meanings as written, are
-  /// not found here; the per-word picker still finds them.
+  /// that share a key are compared: the same word, the same meaning, or the
+  /// same start ([_wordStart]). Words alike only in meaning, with different
+  /// words and different meanings as written, are not found here; the
+  /// per-word picker still finds them. A start shared by more than
+  /// [maxStartGroup] words is too common to tell anything, so it is not
+  /// compared.
   static List<DuplicatePair> likelyDuplicates(
     List<VocabGroup> groups, {
     int limit = 200,
   }) {
     final buckets = <String, List<int>>{};
-    void add(String key, int i) {
-      if (key.isNotEmpty) (buckets[key] ??= []).add(i);
+    // A word with no value for a key (no meaning, no Hangul start) is not
+    // grouped by it: otherwise all of them would be compared with each other.
+    void add(String kind, String value, int i) {
+      if (value.isNotEmpty) (buckets['$kind:$value'] ??= []).add(i);
     }
 
     for (var i = 0; i < groups.length; i++) {
       final entry = groups[i].entry;
-      add('ko:${VocabSimilarity.normalizeTarget(entry.targetWord)}', i);
-      add('en:${VocabSimilarity.normalizeTranslation(entry.translation)}', i);
-      add('start:${_koreanStart(entry.targetWord)}', i);
+      add('word', VocabSimilarity.normalizeTarget(entry.targetWord), i);
+      add(
+        'meaning',
+        VocabSimilarity.normalizeTranslation(entry.translation),
+        i,
+      );
+      add('start', _wordStart(entry.targetWord), i);
     }
 
     final seen = <(int, int)>{};
     final pairs = <DuplicatePair>[];
-    for (final members in buckets.values) {
+    for (final MapEntry(:key, value: members) in buckets.entries) {
+      if (key.startsWith('start:') && members.length > maxStartGroup) continue;
       for (var x = 0; x < members.length; x++) {
         for (var y = x + 1; y < members.length; y++) {
           final i = min(members[x], members[y]);
@@ -249,6 +257,9 @@ class VocabPickerSearch {
     });
     return pairs.length > limit ? pairs.sublist(0, limit) : pairs;
   }
+
+  /// See [likelyDuplicates].
+  static const maxStartGroup = 300;
 
   /// [likelyDuplicates] off the UI thread (inline on the web, which has no
   /// isolates): it can take a second for a large collection.
@@ -298,15 +309,19 @@ class VocabPickerSearch {
     ];
   }
 
-  /// The first Hangul syllable of [word] without its final consonant, or ''
-  /// when the word does not start with a Hangul syllable.
-  static String _koreanStart(String word) {
-    final trimmed = word.trim();
-    if (trimmed.isEmpty) return '';
-    final first = trimmed.runes.first;
-    if (first < 0xAC00 || first > 0xD7A3) return '';
-    final offset = first - 0xAC00;
-    return String.fromCharCode(0xAC00 + offset - offset % 28);
+  /// How [word] starts, to group words worth comparing: for Korean, its
+  /// first syllable without a final consonant (which keeps 듣다 with 들어);
+  /// for any other script, its first two characters, as written in
+  /// lowercase. '' for an empty word.
+  static String _wordStart(String word) {
+    final normalized = VocabSimilarity.normalizeTarget(word);
+    if (normalized.isEmpty) return '';
+    final first = normalized.runes.first;
+    if (first >= 0xAC00 && first <= 0xD7A3) {
+      final offset = first - 0xAC00;
+      return String.fromCharCode(0xAC00 + offset - offset % 28);
+    }
+    return String.fromCharCodes(normalized.runes.take(2));
   }
 }
 

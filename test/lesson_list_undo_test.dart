@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lingua_srs/models/lesson.dart';
 import 'package:lingua_srs/models/srs_card.dart';
+import 'package:lingua_srs/models/vocab_merge_record.dart';
 import 'package:lingua_srs/providers/app_provider.dart';
 import 'package:lingua_srs/services/audio_service.dart';
 import 'package:lingua_srs/services/tts_voice.dart';
@@ -36,13 +37,16 @@ class _FakeAudioService extends ChangeNotifier implements AudioService {
   dynamic noSuchMethod(Invocation invocation) => Future<void>.value();
 }
 
-/// A review left at [leftAt] holding [cards].
+/// A review of [language] (Korean, as the seeded lessons are) left at
+/// [leftAt] holding [cards].
 class _FakeLeftReview implements LeftReview {
-  _FakeLeftReview(this.leftAt, this.cards);
+  _FakeLeftReview(this.leftAt, this.cards, {this.language = 'ko'});
   @override
   final DateTime leftAt;
   @override
   final List<SrsCard> cards;
+  @override
+  final String language;
   @override
   String get kind => 'review';
 }
@@ -398,6 +402,120 @@ void main() {
     expect(provider.leftReview, isNull);
     expect(provider.lastReviewLeftAt, isNull);
     expect(lessonListUndo(provider)?.merge?.id, merge.id);
+  });
+
+  group('in a second language', () {
+    /// A Chinese lesson with two words.
+    Future<Lesson> seedChinese(
+      WidgetTester tester,
+      AppProvider provider,
+    ) async {
+      const yaml =
+          '---\ntarget: zh-CN\nvocabulary:\n  nouns:\n'
+          '    - zh: 学生\n      en: student\n'
+          '    - zh: 老师\n      en: teacher\n---\n# Chinese\n';
+      return (await tester.runAsync(() => provider.importYaml(yaml)))!;
+    }
+
+    Future<VocabMergeRecord> merge(
+      WidgetTester tester,
+      AppProvider provider,
+      Lesson lesson,
+    ) async => (await tester.runAsync(
+      () => provider.mergeVocab(
+        survivorId: lesson.vocabularies[0].id,
+        absorbedIds: [lesson.vocabularies[1].id],
+      ),
+    ))!;
+
+    testWidgets('Undo offers only the shown language\'s merge and review', (
+      tester,
+    ) async {
+      final provider = await loadedProvider(tester);
+      final korean = await seedLesson(tester, provider, 2);
+      final chinese = await seedChinese(tester, provider);
+      expect(provider.languages, ['ko', 'zh-cn']);
+      // Importing shows the lesson's language; start in Korean.
+      await tester.runAsync(() => provider.setActiveLanguage('ko'));
+      final koreanMerge = await merge(tester, provider, korean);
+      expect(provider.mergeLanguage(koreanMerge), 'ko');
+      provider.leftReview = _FakeLeftReview(
+        koreanMerge.createdAt.subtract(const Duration(seconds: 1)),
+        [korean.vocabularies[0].cardTargetToNative],
+      );
+
+      // Korean shown: its merge is the newest action there.
+      expect(provider.activeLanguage, 'ko');
+      expect(lessonListUndo(provider)?.merge?.id, koreanMerge.id);
+
+      await tester.runAsync(() => provider.setActiveLanguage('zh-cn'));
+      expect(provider.lastMerge, isNull);
+      expect(provider.leftReview, isNull);
+      expect(provider.lastReviewLeftAt, isNull);
+      expect(lessonListUndo(provider), isNull);
+
+      final chineseMerge = await merge(tester, provider, chinese);
+      expect(lessonListUndo(provider)?.merge?.id, chineseMerge.id);
+
+      // Back in Korean, the Korean merge is still the one to undo, though
+      // the Chinese one is newer, and undoing it is allowed.
+      await tester.runAsync(() => provider.setActiveLanguage('ko'));
+      expect(provider.lastMerge?.id, koreanMerge.id);
+      await tester.runAsync(() => provider.undoMerge(koreanMerge.id));
+      expect(provider.mergeHistory.map((r) => r.id), [chineseMerge.id]);
+      expect(korean.vocabularies[1].id, isNot(korean.vocabularies[0].id));
+      // The review left in Korean is offered again now.
+      expect(lessonListUndo(provider)?.label, 'Undo: back to review');
+    });
+
+    testWidgets('a review left in one language is kept while another is', (
+      tester,
+    ) async {
+      final provider = await loadedProvider(tester);
+      final korean = await seedLesson(tester, provider, 1);
+      final chinese = await seedChinese(tester, provider);
+      final koreanReview = _FakeLeftReview(DateTime.now(), [
+        korean.vocabularies.single.cardTargetToNative,
+      ]);
+      provider.leftReview = koreanReview;
+      provider.leftReview = _FakeLeftReview(DateTime.now(), [
+        chinese.vocabularies.first.cardTargetToNative,
+      ], language: 'zh-cn');
+
+      await tester.runAsync(() => provider.setActiveLanguage('ko'));
+      expect(provider.leftReview, same(koreanReview));
+      await tester.runAsync(() => provider.setActiveLanguage('zh-cn'));
+      expect(provider.leftReview?.language, 'zh-cn');
+    });
+
+    testWidgets('Find duplicates finishes in a second language', (
+      tester,
+    ) async {
+      final provider = await loadedProvider(tester);
+      await seedLesson(tester, provider, 1);
+      await seedChinese(tester, provider);
+      const another =
+          '---\ntarget: zh-CN\nvocabulary:\n  nouns:\n'
+          '    - zh: 学生\n      en: pupil\n---\n# More Chinese\n';
+      await tester.runAsync(() => provider.importYaml(another));
+      await tester.runAsync(() => provider.setActiveLanguage('zh-cn'));
+      await pumpLessonList(tester, provider);
+
+      await openMoreOptions(tester);
+      await tester.tap(find.text('Find duplicates'));
+      await tester.pump();
+      final spinner = find.byType(CircularProgressIndicator);
+      for (var i = 0; i < 100 && spinner.evaluate().isNotEmpty; i++) {
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 20)),
+        );
+        await tester.pump();
+      }
+      expect(spinner, findsNothing);
+      await tester.pumpAndSettle();
+      expect(find.text('学生 — student'), findsOneWidget);
+      expect(find.textContaining('学生 — pupil'), findsOneWidget);
+    });
   });
 
   group('lessonListUndo', () {
