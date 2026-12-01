@@ -217,7 +217,8 @@ void main() {
     }
   });
 
-  for (final (language, expected) in [('zh-TW', 'zh-TW'), (null, 'ko')]) {
+  // Without a lesson, no fixed language: the text's script decides (#296).
+  for (final (language, expected) in [('zh-TW', 'zh-TW'), (null, null)]) {
     testWidgets('speaks text buttons in ${language ?? 'the default'}', (
       tester,
     ) async {

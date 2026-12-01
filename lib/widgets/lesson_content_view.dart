@@ -381,8 +381,8 @@ class LessonContentView extends StatefulWidget {
   /// The language `<TTS>` text is spoken in: the lesson's
   /// target language, region included (`zh-TW`). The tag's `lang`
   /// attribute overrides it, and a locale prefix on the text
-  /// (`ja:こんにちは`) overrides both. When null, the app's default
-  /// ([AudioService.defaultTtsLanguage]) is used.
+  /// (`ja:こんにちは`) overrides both. When null, the language the script
+  /// of the text shows is used, as [AudioService.speak] does (#296).
   final String? language;
 
   const LessonContentView({
@@ -742,7 +742,7 @@ class _LessonContentViewState extends State<LessonContentView> {
         source,
         language: lang is String && lang.trim().isNotEmpty
             ? lang.trim()
-            : widget.language ?? AudioService.defaultTtsLanguage,
+            : widget.language,
       );
     } else {
       audio.playAudio(source);
