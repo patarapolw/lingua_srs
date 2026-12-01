@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:material_ui/material_ui.dart';
@@ -42,6 +43,8 @@ class _FakeLeftReview implements LeftReview {
   final DateTime leftAt;
   @override
   final List<SrsCard> cards;
+  @override
+  String get kind => 'review';
 }
 
 void main() {
@@ -244,6 +247,55 @@ void main() {
     expect(find.byType(StudyView), findsNothing);
     expect(provider.leftReview, isNull);
     expect(lessonListUndo(provider), isNull);
+  });
+
+  testWidgets('a left Recent Mistakes session is named as such', (
+    tester,
+  ) async {
+    final provider = await loadedProvider(tester);
+    final lesson = await seedLesson(tester, provider, 1);
+    final card = lesson.vocabularies.single.cardTargetToNative;
+    card
+      ..status = SrsStatus.review
+      ..lastMistakeDate = DateTime.now().subtract(const Duration(hours: 1))
+      ..lastRating = SrsRating.again;
+    expect(card.hasRecentMistake, isTrue);
+    await pumpLessonList(tester, provider);
+
+    final navigator = tester.state<NavigatorState>(find.byType(Navigator));
+    unawaited(
+      navigator.push(
+        MaterialPageRoute<void>(
+          builder: (_) => const StudyView(recentMistakesOnly: true),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await rateGood(tester);
+    navigator.pop();
+    await tester.pumpAndSettle();
+
+    expect(provider.leftReview?.kind, 'Recent Mistakes');
+    await openMoreOptions(tester);
+    expect(find.text('Undo: back to Recent Mistakes'), findsOneWidget);
+  });
+
+  test('leftReviewKind names each kind of session', () {
+    String kind({
+      bool mistakes = false,
+      bool preview = false,
+      CramMode? cram,
+    }) => leftReviewKind(
+      recentMistakesOnly: mistakes,
+      preview: preview,
+      cramMode: cram,
+    );
+    expect(kind(), 'review');
+    expect(kind(mistakes: true), 'Recent Mistakes');
+    expect(kind(preview: true), 'preview');
+    expect(kind(cram: CramMode.practice), 'cram');
+    expect(kind(cram: CramMode.reschedule), 'cram');
+    expect(kind(cram: CramMode.learnNew), 'Learn New Words');
   });
 
   group('lessonListUndo', () {

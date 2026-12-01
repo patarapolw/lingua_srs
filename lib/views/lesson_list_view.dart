@@ -27,7 +27,8 @@ import 'yaml_import_view.dart';
 String lessonWordsLabel(int words) => '$words ${words == 1 ? 'word' : 'words'}';
 
 /// What Undo on the lesson list takes back: the newer of the review last
-/// left ([review], reopened as it was) and the newest merge ([merge]).
+/// left ([review], reopened as it was; the label names its kind, such as
+/// Recent Mistakes) and the newest merge ([merge]).
 typedef LessonListUndo = ({
   String label,
   LeftReview? review,
@@ -41,7 +42,7 @@ LessonListUndo? lessonListUndo(AppProvider provider) {
   final merge = provider.mergeHistory.firstOrNull;
   if (review != null &&
       (merge == null || !merge.createdAt.isAfter(review.leftAt))) {
-    return (label: 'Undo: back to review', review: review, merge: null);
+    return (label: 'Undo: back to ${review.kind}', review: review, merge: null);
   }
   if (merge != null) {
     return (label: 'Undo merge: ${merge.label}', review: null, merge: merge);

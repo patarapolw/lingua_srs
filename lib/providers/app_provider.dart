@@ -82,6 +82,10 @@ abstract interface class LeftReview {
 
   /// Every card the session holds, in its queue or in its undo history.
   Iterable<SrsCard> get cards;
+
+  /// The kind of session, as Undo names it: review, Recent Mistakes, cram,
+  /// Learn New Words or preview.
+  String get kind;
 }
 
 /// Where a pronunciation line can be shown. Each target has its own

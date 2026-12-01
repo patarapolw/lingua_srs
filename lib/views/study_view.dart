@@ -613,6 +613,21 @@ enum CramMode {
 /// review.
 enum LeaveReviewChoice { stay, wrapUp, leave }
 
+/// The kind of a left study session, as Undo on the lesson list names it.
+String leftReviewKind({
+  required bool recentMistakesOnly,
+  required bool preview,
+  required CramMode? cramMode,
+}) {
+  if (recentMistakesOnly) return 'Recent Mistakes';
+  if (preview) return 'preview';
+  return switch (cramMode) {
+    CramMode.practice || CramMode.reschedule => 'cram',
+    CramMode.learnNew => 'Learn New Words',
+    null => 'review',
+  };
+}
+
 /// A study session as it was when its review was left, for
 /// [StudyView.reopen]. It takes over the left view's lists, which nothing
 /// else uses once that view is gone.
@@ -655,6 +670,13 @@ class LeftStudySession implements LeftReview {
     required this.wrapUpRecord,
     required this.sessionRatedCardIds,
   });
+
+  @override
+  String get kind => leftReviewKind(
+    recentMistakesOnly: recentMistakesOnly,
+    preview: previewCards != null,
+    cramMode: cramMode,
+  );
 
   @override
   Iterable<SrsCard> get cards sync* {
