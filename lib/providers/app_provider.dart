@@ -33,7 +33,7 @@ import '../services/sync/sync_error_text.dart';
 import '../services/sync/sync_pairing.dart';
 import '../services/sync/sync_record_cipher.dart';
 import '../services/sync/sync_records.dart';
-import '../services/typed_questions.dart';
+import '../services/ai/typed_questions.dart';
 import '../services/ai/vocab_ai_service.dart';
 import '../services/vocabulary_section_move.dart';
 import '../services/web_demo.dart';

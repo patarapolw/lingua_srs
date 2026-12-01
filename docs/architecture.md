@@ -37,7 +37,9 @@ lingua_srs/
 │   │   │   ├── word_ai_prompt.dart    # Prompt for word AI chats, with the current example sentence
 │   │   │   ├── ai_question_suggestions.dart # Fixed and AI-suggested questions offered in AI chats, per language
 │   │   │   ├── ai_discussion_search.dart # Ids, search and related-word suggestions for saved AI chats
-│   │   │   └── vocab_ai_service.dart  # AI merge suggestions and similar-meaning hints
+│   │   │   ├── vocab_ai_service.dart  # AI merge suggestions and similar-meaning hints
+│   │   │   ├── typed_questions.dart   # Questions typed in AI chats, kept and offered again
+│   │   │   └── suggested_vocabulary_hints.dart # AI-suggested words to consider editing out: other Korean forms of a known word
 │   │   ├── audio/
 │   │   │   ├── audio_service.dart     # Audio playback, TTS and offline caching
 │   │   │   ├── tts_text.dart          # Splits a `zh-TW:`-style locale prefix off TTS text
@@ -74,8 +76,6 @@ lingua_srs/
 │   │   ├── web_preferences_store.dart # Picks the IndexedDB store on the web, the stub elsewhere
 │   │   ├── web_preferences_store_stub.dart # Off the web: keeps the platform's preferences store
 │   │   ├── secret_storage.dart        # OS-backed secure storage for credentials
-│   │   ├── typed_questions.dart       # Questions typed in AI chats, kept and offered again
-│   │   ├── suggested_vocabulary_hints.dart # AI-suggested words to consider editing out: other Korean forms of a known word
 │   │   ├── clipboard_markdown.dart    # Reads the clipboard as Markdown, converting copied HTML
 │   │   ├── html_to_markdown.dart      # Converts copied HTML to Markdown
 │   │   ├── lesson_export_service.dart # Exports lessons and units as a ZIP of Markdown files
