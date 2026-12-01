@@ -292,6 +292,8 @@ The full lesson body.
     // Not read as Korean, and not a parse error: the language is asked for.
     expect(find.textContaining('Parse Error'), findsNothing);
     expect(find.byKey(const ValueKey('unknown-language-banner')), findsOne);
+    // Text was entered: no placeholder under the banner (#309).
+    expect(find.text('Enter Markdown to see preview'), findsNothing);
 
     await tester.tap(find.text('Choose language'));
     await tester.pumpAndSettle();

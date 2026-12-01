@@ -28,6 +28,21 @@ class Lesson {
   /// for `zh-TW`, `ko` for `ko-KR`.
   String get targetLanguageCode => languageCodeOf(targetLanguage);
 
+  /// The name of a card direction in this lesson's languages, as the study
+  /// screen shows it: `ZH-CN ➔ EN` from the word to its meaning ([toNative]),
+  /// `EN ➔ ZH-CN` back (#309).
+  String directionLabel({required bool toNative}) {
+    final target = targetLanguage.toUpperCase();
+    final native = nativeLanguage.toUpperCase();
+    return toNative ? '$target ➔ $native' : '$native ➔ $target';
+  }
+
+  /// [lesson]'s [directionLabel], or `Word ➔ meaning` and `Meaning ➔ word`
+  /// when the lesson isn't known: no language is assumed.
+  static String directionLabelOf(Lesson? lesson, {required bool toNative}) =>
+      lesson?.directionLabel(toNative: toNative) ??
+      (toNative ? 'Word ➔ meaning' : 'Meaning ➔ word');
+
   /// What tells this lesson's language from another's when lessons are
   /// shown one language at a time: [targetLanguage] in lower case with `-`
   /// between its parts, without a region that adds nothing (`ko` for

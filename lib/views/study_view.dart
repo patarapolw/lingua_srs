@@ -2598,8 +2598,12 @@ class _StudyViewState extends State<StudyView> {
                                           ),
                                           label: Text(
                                             isTargetToNative
-                                                ? '${item.lesson.targetLanguage.toUpperCase()} ➔ ${item.lesson.nativeLanguage.toUpperCase()}'
-                                                : '${item.lesson.nativeLanguage.toUpperCase()} ➔ ${item.lesson.targetLanguage.toUpperCase()}',
+                                                ? item.lesson.directionLabel(
+                                                    toNative: true,
+                                                  )
+                                                : item.lesson.directionLabel(
+                                                    toNative: false,
+                                                  ),
                                             style: const TextStyle(
                                               fontWeight: FontWeight.bold,
                                             ),
@@ -2957,6 +2961,7 @@ class _StudyViewState extends State<StudyView> {
                                           'review-notes-$_currentIndex-${item.card.id}',
                                         ),
                                         card: item.card,
+                                        lesson: item.lesson,
                                         onSave: (text) {
                                           item.card.backNotes = text;
                                           context

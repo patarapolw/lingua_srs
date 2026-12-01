@@ -37,7 +37,7 @@ SRS that puts language learning first: custom lessons, lesson-by-lesson vocabula
   - Verbs and adjectives are studied EN ➔ KO by default, other words KO ➔ EN; switch either direction (or both) on or off per word.
   - The front shows a random example sentence.
   - EN ➔ KO cards hide the word in that sentence (cloze deletion).
-- **Shared pools**: browse, edit and link sentences across lessons; search every word in Korean or English.
+- **Shared pools**: browse, edit and link sentences across lessons; search every word or meaning.
 - **Merge duplicates**: combine duplicate words into one shared card, by hand or with AI suggestions, with undo.
 - **Audio**: stream-on-first-play with offline caching; system TTS on Android and in the web demo, cached online TTS elsewhere.
 - **Pronunciation cues**: optional romanization (RR) and IPA lines for Korean words and sentences, shown on the back of the card.

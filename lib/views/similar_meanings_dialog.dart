@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../models/lesson.dart';
 import '../models/vocab_merge_record.dart';
 import '../models/srs_card.dart';
 import '../models/vocab_item.dart';
@@ -17,6 +18,7 @@ Future<SimilarMeaningsChoice?> showSimilarMeanings(
   required AppProvider provider,
   required SimilarMeaningResult result,
   required CardDirection direction,
+  Lesson? lesson,
 }) {
   final byId = {for (final g in provider.vocabGroups) g.id: g};
   return showDialog<SimilarMeaningsChoice>(
@@ -25,6 +27,7 @@ Future<SimilarMeaningsChoice?> showSimilarMeanings(
       result: result,
       byId: byId,
       direction: direction,
+      lesson: lesson,
     ),
   );
 }
@@ -34,10 +37,14 @@ class _SimilarMeaningsDialog extends StatefulWidget {
     required this.result,
     required this.byId,
     required this.direction,
+    this.lesson,
   });
   final SimilarMeaningResult result;
   final Map<String, VocabGroup> byId;
   final CardDirection direction;
+
+  /// The lesson of the word, whose languages name the direction.
+  final Lesson? lesson;
 
   @override
   State<_SimilarMeaningsDialog> createState() => _SimilarMeaningsDialogState();
@@ -68,15 +75,17 @@ class _SimilarMeaningsDialogState extends State<_SimilarMeaningsDialog> {
     return AlertDialog(
       title: Text(
         widget.direction == CardDirection.targetToNative
-            ? 'KO ➔ EN: same Korean, different meaning'
-            : 'EN ➔ KO: similar meanings',
+            ? '${Lesson.directionLabelOf(widget.lesson, toNative: true)}: '
+                  'same spelling, different meaning'
+            : '${Lesson.directionLabelOf(widget.lesson, toNative: false)}: '
+                  'similar meanings',
       ),
       content: SizedBox(
         width: 520,
         child: nothing
             ? Text(
                 widget.direction == CardDirection.targetToNative
-                    ? 'No other vocabulary shares this Korean spelling.'
+                    ? 'No other vocabulary shares this spelling.'
                     : 'No confusable vocabulary found among words of the same type.',
               )
             : ListView(
