@@ -3,6 +3,7 @@ import 'dart:convert';
 import '../models/ai_discussion_message.dart';
 import '../models/vocab_item.dart';
 import '../models/vocab_merge_record.dart';
+import 'locale_names.dart';
 
 class VocabMergeGroup {
   const VocabMergeGroup(this.number, this.target, this.items);
@@ -151,30 +152,51 @@ class VocabAiPrompts {
   static String _oneLine(String s) =>
       s.replaceAll(RegExp(r'[|\r\n]+'), ' ').trim();
 
+  /// How the prompts name the language of a word: its name for a language
+  /// code (`ja` → `Japanese`, `zh-TW` → `Chinese (Taiwan)`), or a phrase
+  /// that names none when it is unknown, never Korean by default (#296).
+  static ({String learner, String language}) _languageWords(String? language) {
+    final code = language?.trim() ?? '';
+    if (code.isEmpty) {
+      return (learner: 'a language learner', language: 'target-language');
+    }
+    final name = LocaleNames.of(code);
+    final article = RegExp('^[AEIOU]').hasMatch(name) ? 'an' : 'a';
+    return (learner: '$article $name learner', language: name);
+  }
+
+  /// The prompt for front hints on EN ➔ target cards. [language] is the
+  /// word's lesson language (`ko`, `zh-TW`), or null when unknown.
   static SimilarPrompt enKoPrompt(
     VocabItem target,
     List<VocabItem> sameFront,
-    List<VocabGroup> pool,
-  ) {
-    const system =
-        'You help a Korean learner avoid confusing flashcards. The card shows an '
-        'English prompt and the learner recalls the Korean word. You get a '
+    List<VocabGroup> pool, {
+    String? language,
+  }) {
+    final (:learner, language: name) = _languageWords(language);
+    // The example pair is Korean, so it is only given for Korean words.
+    final example = language?.trim().toLowerCase().startsWith('ko') == true
+        ? ' (for example 크다 "big" versus 넓다 "wide")'
+        : '';
+    final system =
+        'You help $learner avoid confusing flashcards. The card shows an '
+        'English prompt and the learner recalls the $name word. You get a '
         'TARGET entry, optionally SAMEFRONT entries (cards with the same front '
         'text), and a numbered POOL of other entries with the same part of '
-        'speech, one per line as number|Korean|English. Pick the pool entries '
+        'speech, one per line as number|$name|English. Pick the pool entries '
         'whose meaning is so close to the target that the learner could answer '
-        'with either Korean word: near-synonyms with different Korean forms (for '
-        'example 크다 "big" versus 넓다 "wide"), including entries that share the '
+        'with either $name word: near-synonyms with different $name forms'
+        '$example, including entries that share the '
         'English gloss. Ignore a leading "to"/"to be", articles and punctuation. '
         'Do not list entries that are only related by topic. List at most '
         '$maxSimilar, most confusable first. For the target and for each listed '
         'entry write a front hint shown with the English prompt: 1 to 3 '
         'lowercase English words naming the specific nuance that separates it '
         'from the others (for example "general size", "area or width"). Never '
-        'repeat the English gloss and never reveal the Korean. If nothing is '
-        'confusable, return an empty "similar" list, and give the target a hint '
-        'only when SAMEFRONT is not empty, otherwise an empty hint. Reply with '
-        'JSON only: {"hint":"...","similar":[{"n":<number>,"hint":"..."}]}';
+        'repeat the English gloss and never reveal the $name word. If nothing '
+        'is confusable, return an empty "similar" list, and give the target a '
+        'hint only when SAMEFRONT is not empty, otherwise an empty hint. Reply '
+        'with JSON only: {"hint":"...","similar":[{"n":<number>,"hint":"..."}]}';
     Map<String, String> describe(VocabItem v) => {
       'word': v.targetWord,
       'translation': v.translation,
@@ -190,7 +212,7 @@ class VocabAiPrompts {
     }
     return SimilarPrompt(
       [
-        const AiDiscussionMessage(role: 'system', content: system),
+        AiDiscussionMessage(role: 'system', content: system),
         AiDiscussionMessage(
           role: 'user',
           content: jsonEncode({
@@ -204,11 +226,18 @@ class VocabAiPrompts {
     );
   }
 
-  static SimilarPrompt koEnPrompt(VocabItem target, List<VocabGroup> sameForm) {
-    const system =
-        'You help a Korean learner avoid confusing flashcards. The card shows a '
-        'Korean word and the learner recalls its English meaning. You get a '
-        'TARGET entry and OTHERS: entries with exactly the same Korean spelling '
+  /// The prompt for front hints on target ➔ EN cards. [language] is the
+  /// word's lesson language (`ko`, `zh-TW`), or null when unknown.
+  static SimilarPrompt koEnPrompt(
+    VocabItem target,
+    List<VocabGroup> sameForm, {
+    String? language,
+  }) {
+    final (:learner, language: name) = _languageWords(language);
+    final system =
+        'You help $learner avoid confusing flashcards. The card shows a '
+        '$name word and the learner recalls its English meaning. You get a '
+        'TARGET entry and OTHERS: entries with exactly the same $name spelling '
         'but a different meaning, one per line as number|part of speech|English. '
         'Write a front hint for the target and for every other entry: 1 to 3 '
         'lowercase English words naming the specific sense (for example "fruit" '
@@ -222,7 +251,7 @@ class VocabAiPrompts {
     }
     return SimilarPrompt(
       [
-        const AiDiscussionMessage(role: 'system', content: system),
+        AiDiscussionMessage(role: 'system', content: system),
         AiDiscussionMessage(
           role: 'user',
           content: jsonEncode({
@@ -301,7 +330,8 @@ class VocabAiPrompts {
   static List<AiDiscussionMessage> mergeMessages(List<VocabMergeGroup> groups) {
     const system =
         'You help clean up a language-learning flashcard deck. Each group has a '
-        'Korean word and numbered entries sharing that spelling, one per line '
+        'word in the language being learned (any language) and numbered '
+        'entries sharing that spelling, one per line '
         'as number|part of speech|English or number|part of speech|English|note. '
         'Decide which entries are the SAME vocabulary item with the SAME sense '
         'and should share one progress record. These are NOT differences: a '
@@ -318,7 +348,7 @@ class VocabAiPrompts {
         for (final group in groups)
           {
             'group': group.number,
-            'korean': group.items.first.entry.targetWord,
+            'word': group.items.first.entry.targetWord,
             'items': [
               for (final item in group.items) _itemLine(++number, item),
             ],

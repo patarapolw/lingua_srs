@@ -1820,11 +1820,15 @@ class _VocabEditDialogState extends State<VocabEditDialog>
       return;
     }
     final enKo = direction == CardDirection.nativeToTarget;
+    final language = provider.lessons
+        .where((lesson) => lesson.id == widget.lessonId)
+        .firstOrNull
+        ?.targetLanguage;
     setState(() => _suggestingDirection = direction);
     try {
       final result = enKo
-          ? await provider.suggestEnKoHint(draft)
-          : await provider.suggestKoEnHint(draft);
+          ? await provider.suggestEnKoHint(draft, language: language)
+          : await provider.suggestKoEnHint(draft, language: language);
       if (!mounted) return;
       final choice = await showSimilarMeanings(
         context,

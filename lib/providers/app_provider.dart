@@ -3127,10 +3127,22 @@ class AppProvider extends ChangeNotifier implements SyncRecordStore {
     });
   }
 
-  /// KO ➔ EN: only words with the same Korean spelling matter. No request is
-  /// made when there are none.
+  /// The language of the lesson [vocab] is in, or null.
+  String? _languageOfVocab(VocabItem vocab) => _lessons
+      .where(
+        (lesson) => lesson.vocabularies.any(
+          (word) => identical(word, vocab) || word.id == vocab.id,
+        ),
+      )
+      .firstOrNull
+      ?.targetLanguage;
+
+  /// Target ➔ EN: only words with the same spelling matter. No request is
+  /// made when there are none. [language] is the word's lesson language,
+  /// for a word not saved yet; else it is looked up.
   Future<SimilarMeaningResult> suggestKoEnHint(
     VocabItem vocab, {
+    String? language,
     http.Client? client,
   }) {
     return _withAi(() async {
@@ -3138,7 +3150,11 @@ class AppProvider extends ChangeNotifier implements SyncRecordStore {
       if (sameForm.isEmpty) {
         return const SimilarMeaningResult(hint: '', similar: []);
       }
-      final prompt = VocabAiPrompts.koEnPrompt(vocab, sameForm);
+      final prompt = VocabAiPrompts.koEnPrompt(
+        vocab,
+        sameForm,
+        language: language ?? _languageOfVocab(vocab),
+      );
       final reply = await DeepSeekService.completeJson(
         apiKey: _deepSeekApiKey,
         messages: prompt.messages,
@@ -3148,9 +3164,11 @@ class AppProvider extends ChangeNotifier implements SyncRecordStore {
     });
   }
 
-  /// EN ➔ KO: near-synonyms with different Korean forms, from all same-POS vocab.
+  /// EN ➔ target: near-synonyms with different forms, from all same-POS
+  /// vocab. [language] is as for [suggestKoEnHint].
   Future<SimilarMeaningResult> suggestEnKoHint(
     VocabItem vocab, {
+    String? language,
     http.Client? client,
   }) {
     return _withAi(() async {
@@ -3162,7 +3180,12 @@ class AppProvider extends ChangeNotifier implements SyncRecordStore {
         vocab,
         VocabSimilarity.similarPool(vocab, vocabGroups),
       );
-      final prompt = VocabAiPrompts.enKoPrompt(vocab, sameFront, pool);
+      final prompt = VocabAiPrompts.enKoPrompt(
+        vocab,
+        sameFront,
+        pool,
+        language: language ?? _languageOfVocab(vocab),
+      );
       final reply = await DeepSeekService.completeJson(
         apiKey: _deepSeekApiKey,
         messages: prompt.messages,
