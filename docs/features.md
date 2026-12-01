@@ -26,6 +26,7 @@ Full feature reference. For a short overview see the [README](../README.md).
    - **Target ➔ Native (KO ➔ EN)**: Hidden by default for verbs and adjectives; enabled by default for other parts of speech (e.g., nouns).
    - **Native ➔ Target (EN ➔ KO)**: Enabled by default for verbs and adjectives; hidden by default for other cards.
    - **Individual Overrides**: Both directions can be freely toggled on or off per vocabulary item.
+   - Directions are named after the lesson's languages: KO ➔ EN in a Korean lesson, ZH-CN ➔ EN in a Mandarin one. Where no single lesson applies, they are *Word ➔ meaning* and *Meaning ➔ word*.
    - **Reset Progress**: Reset SRS progress for an entire lesson or an individual vocabulary item without changing card visibility.
    - Delete a part-of-speech group and its vocabulary, or delete an individual vocabulary entry. Deleting an entry leaves the SRS progress of any other entry sharing its ID, in the same lesson or another, as it is.
    - Detects enabled cards with the same front prompt (without comparing their example sentences) and lets you add a disambiguation cue displayed on the card front.

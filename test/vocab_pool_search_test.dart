@@ -62,6 +62,18 @@ void main() {
       expect(ids(VocabPoolSearch.search('먹다', pool)), ['eat']);
     });
 
+    test('finds Japanese and Chinese words by their own text (#293)', () {
+      final cjk = [
+        vg('sushi', 'すし', 'sushi'),
+        vg('eat-ja', '食べる', 'to eat'),
+        vg('student', '学生', 'student'),
+        vg('college', '大学生', 'college student'),
+      ];
+      expect(ids(VocabPoolSearch.search('食べ', cjk)), ['eat-ja']);
+      expect(ids(VocabPoolSearch.search('すし', cjk)), ['sushi']);
+      expect(ids(VocabPoolSearch.search('学生', cjk)), ['student', 'college']);
+    });
+
     test('finds a word by a conjugated form of it', () {
       expect(ids(VocabPoolSearch.search('아름답고', pool)), ['beautiful']);
     });

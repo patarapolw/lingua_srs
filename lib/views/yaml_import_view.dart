@@ -1746,7 +1746,9 @@ class _YamlImportViewState extends State<YamlImportView>
                       },
                     ),
                   ),
-                ] else if (_errorMessage == null)
+                ] else if (_errorMessage == null &&
+                    !_languageUnknown &&
+                    !_needsVocabulary)
                   const Expanded(
                     child: Center(child: Text('Enter Markdown to see preview')),
                   ),

@@ -50,4 +50,48 @@ void main() {
       expect(v('', '크다'), isFalse);
     });
   });
+
+  group('Japanese and Chinese text (#293)', () {
+    bool m(String query, String target, [String translation = '']) =>
+        KoreanTextSearch.matches(
+          query: query,
+          targetText: target,
+          translationText: translation,
+        );
+
+    test('a part of a word or sentence finds it', () {
+      expect(m('学生', '学生们'), isTrue);
+      expect(m('学生', '大学生'), isTrue);
+      expect(m('食べ', '食べる'), isTrue);
+      expect(m('すし', '今日はすしを食べました。'), isTrue);
+    });
+
+    test('every word of a query is looked for', () {
+      expect(m('学生 先生', '他是学生，她是先生'), isTrue);
+      expect(m('すし 食べる', 'すしを食べる'), isTrue);
+      expect(m('学生 医生', '他是学生'), isFalse);
+      expect(m('学校 食べる', 'すしを食べる', 'eat sushi'), isFalse);
+    });
+
+    test('tokens keep kana and Han characters', () {
+      expect(KoreanTextSearch.tokenize('食べる'), containsAll(['食べる', '食べ']));
+      expect(KoreanTextSearch.tokenize('学生们'), containsAll(['学生们', '学生']));
+      // Scripts are words of their own.
+      expect(
+        KoreanTextSearch.tokenize('すしsushi'),
+        containsAll(['すし', 'sushi']),
+      );
+    });
+
+    test('identical words are variants; parts of them are not', () {
+      expect(KoreanTextSearch.areVariants('すし', 'すし'), isTrue);
+      expect(KoreanTextSearch.areVariants('学生', '学生们'), isFalse);
+    });
+
+    test('Korean results do not change', () {
+      expect(m('먹다', '저는 밥을 먹었습니다'), isTrue);
+      expect(KoreanTextSearch.areVariants('먹다', '먹었습니다'), isTrue);
+      expect(KoreanTextSearch.tokenize('학교에'), contains('학교'));
+    });
+  });
 }

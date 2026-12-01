@@ -205,7 +205,8 @@ class AiDiscussionSearch {
       if (value > best) best = value;
     }
 
-    final hasHangul = VocabPickerSearch.hasHangul(q);
+    // Hangul, kana or Han: the query is a word, not a meaning (#293).
+    final hasHangul = VocabPickerSearch.hasTargetScript(q);
     final normalized = VocabSimilarity.normalizeTarget(q);
 
     if (discussion.vocab case final vocab?) {

@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 import 'package:uuid/uuid.dart';
 
+import '../models/lesson.dart';
 import '../models/sentence.dart';
 import '../models/srs_card.dart';
 import '../models/vocab_item.dart';
@@ -70,6 +71,8 @@ class _VocabEditDialogState extends State<VocabEditDialog>
   late TextEditingController _simplifiedCtrl;
   late TextEditingController _traditionalCtrl;
   late TextEditingController _hanjaCtrl;
+  late TextEditingController _kanjiCtrl;
+  late TextEditingController _variantsCtrl;
   late TextEditingController _posCtrl;
   late TextEditingController _audioCtrl;
   late bool _useAudio;
@@ -354,7 +357,9 @@ class _VocabEditDialogState extends State<VocabEditDialog>
                                 ),
                                 const SizedBox(height: 8),
                                 SwitchListTile(
-                                  title: const Text('KO ➔ EN'),
+                                  title: Text(
+                                    _direction(context, toNative: true),
+                                  ),
                                   subtitle: const Text(
                                     'Off by default for verbs, adjectives',
                                   ),
@@ -364,7 +369,9 @@ class _VocabEditDialogState extends State<VocabEditDialog>
                                   ),
                                 ),
                                 SwitchListTile(
-                                  title: const Text('EN ➔ KO (cloze)'),
+                                  title: Text(
+                                    '${_direction(context, toNative: false)} (cloze)',
+                                  ),
                                   subtitle: const Text(
                                     'Off by default for other cards',
                                   ),
@@ -403,14 +410,16 @@ class _VocabEditDialogState extends State<VocabEditDialog>
                             children: [
                               MarkdownNotesField(
                                 key: const ValueKey('review-notes-ko-en'),
-                                label: 'KO ➔ EN',
-                                addLabel: 'Add KO ➔ EN review note',
+                                label: _direction(context, toNative: true),
+                                addLabel:
+                                    'Add ${_direction(context, toNative: true)} review note',
                                 controller: _targetToNativeBackNotesCtrl,
                               ),
                               MarkdownNotesField(
                                 key: const ValueKey('review-notes-en-ko'),
-                                label: 'EN ➔ KO',
-                                addLabel: 'Add EN ➔ KO review note',
+                                label: _direction(context, toNative: false),
+                                addLabel:
+                                    'Add ${_direction(context, toNative: false)} review note',
                                 controller: _nativeToTargetBackNotesCtrl,
                               ),
                             ],
@@ -586,6 +595,8 @@ class _VocabEditDialogState extends State<VocabEditDialog>
     _simplifiedCtrl.dispose();
     _traditionalCtrl.dispose();
     _hanjaCtrl.dispose();
+    _kanjiCtrl.dispose();
+    _variantsCtrl.dispose();
     _posCtrl.dispose();
     _audioCtrl.dispose();
     _ttsCtrl.dispose();
@@ -606,6 +617,8 @@ class _VocabEditDialogState extends State<VocabEditDialog>
     _simplifiedCtrl = TextEditingController(text: widget.vocab.simplified);
     _traditionalCtrl = TextEditingController(text: widget.vocab.traditional);
     _hanjaCtrl = TextEditingController(text: widget.vocab.hanja);
+    _kanjiCtrl = TextEditingController(text: widget.vocab.kanji);
+    _variantsCtrl = TextEditingController(text: widget.vocab.variants);
     _posCtrl = TextEditingController(text: widget.vocab.pos);
     _audioCtrl = TextEditingController(text: widget.vocab.audioUrl ?? '');
     _useAudio = widget.vocab.useAudio;
@@ -656,9 +669,8 @@ class _VocabEditDialogState extends State<VocabEditDialog>
     );
     if (duplicates.isEmpty) return const SizedBox.shrink();
 
-    final directionLabel = direction == CardDirection.targetToNative
-        ? 'KO ➔ EN card'
-        : 'EN ➔ KO card';
+    final directionLabel =
+        '${_direction(context, toNative: direction == CardDirection.targetToNative)} card';
     final meanings = duplicates
         .map((vocab) => '${vocab.targetWord} — ${vocab.translation}')
         .join('; ');
@@ -985,7 +997,7 @@ class _VocabEditDialogState extends State<VocabEditDialog>
                 ? _nativeToTargetHintCtrl
                 : _targetToNativeHintCtrl,
             decoration: InputDecoration(
-              labelText: enKo ? 'EN ➔ KO front hint' : 'KO ➔ EN front hint',
+              labelText: '${_direction(context, toNative: !enKo)} front hint',
               hintText: enKo ? 'e.g. general size' : 'e.g. fruit',
               border: const OutlineInputBorder(),
               suffixIcon: _hintSuffix(provider, direction),
@@ -1545,20 +1557,28 @@ class _VocabEditDialogState extends State<VocabEditDialog>
   /// The name of the word's field: the language of its lesson, or *Word*
   /// when the lesson isn't found.
   String _wordLabel(BuildContext context) {
-    final language = context
-        .read<AppProvider>()
-        .lessons
-        .where((lesson) => lesson.id == widget.lessonId)
-        .firstOrNull
-        ?.targetLanguage;
+    final language = _lesson(context)?.targetLanguage;
     return language == null ? 'Word' : LanguageSelector.nameOf(language);
   }
 
+  /// The word's lesson, or null when it isn't found.
+  Lesson? _lesson(BuildContext context) => context
+      .read<AppProvider>()
+      .lessons
+      .where((lesson) => lesson.id == widget.lessonId)
+      .firstOrNull;
+
+  /// A card direction named in the lesson's languages (`ZH-CN ➔ EN`), or
+  /// `Word ➔ meaning` without a lesson (#309).
+  String _direction(BuildContext context, {required bool toNative}) =>
+      Lesson.directionLabelOf(_lesson(context), toNative: toNative);
+
   /// Fields for how the word is read and otherwise written, shown on the back
   /// of its cards. Which ones are offered depends on the lesson's language:
-  /// Hanja for Korean, pinyin and both character forms for Chinese, and a
-  /// reading for any other language. A field that already has text is always
-  /// shown, whatever the language, so it can be edited or cleared.
+  /// Hanja for Korean, pinyin and both character forms for Chinese, a
+  /// reading and kanji for Japanese, and a reading for any other language;
+  /// *Also written* for every language. A field that already has text is
+  /// always shown, whatever the language, so it can be edited or cleared.
   List<Widget> _writingFields(AppProvider provider) {
     final language = provider.lessons
         .where((lesson) => lesson.id == widget.lessonId)
@@ -1567,6 +1587,7 @@ class _VocabEditDialogState extends State<VocabEditDialog>
     // With the lesson not found, only the fields every language has.
     final korean = language == 'ko';
     final chinese = language == 'zh';
+    final japanese = language == 'ja';
     final fields = [
       if (!korean || widget.vocab.reading.isNotEmpty)
         (
@@ -1596,6 +1617,19 @@ class _VocabEditDialogState extends State<VocabEditDialog>
           label: 'Hanja (optional)',
           hint: 'e.g. 學生 for 학생',
         ),
+      if (japanese || widget.vocab.kanji.isNotEmpty)
+        (
+          key: 'vocab-kanji-field',
+          controller: _kanjiCtrl,
+          label: 'Kanji (optional)',
+          hint: 'e.g. 寿司 for すし',
+        ),
+      (
+        key: 'vocab-variants-field',
+        controller: _variantsCtrl,
+        label: 'Also written (optional)',
+        hint: 'Other spellings or variant characters',
+      ),
     ];
     return [
       for (final field in fields) ...[
@@ -1606,6 +1640,7 @@ class _VocabEditDialogState extends State<VocabEditDialog>
           decoration: InputDecoration(
             labelText: field.label,
             hintText: field.hint,
+            helperText: 'Separate alternatives with /',
             border: const OutlineInputBorder(),
           ),
         ),
@@ -1722,6 +1757,8 @@ class _VocabEditDialogState extends State<VocabEditDialog>
     widget.vocab.simplified = _simplifiedCtrl.text.trim();
     widget.vocab.traditional = _traditionalCtrl.text.trim();
     widget.vocab.hanja = _hanjaCtrl.text.trim();
+    widget.vocab.kanji = _kanjiCtrl.text.trim();
+    widget.vocab.variants = _variantsCtrl.text.trim();
     widget.vocab.pos = _posCtrl.text.trim();
     widget.vocab.audioUrl = _audioCtrl.text.trim().isEmpty
         ? null
@@ -1796,6 +1833,7 @@ class _VocabEditDialogState extends State<VocabEditDialog>
       provider: provider,
       draft: draft,
       initialHint: _nativeToTargetHintCtrl.text,
+      lesson: _lesson(context),
     );
     if (choice == null || !mounted) return;
     _applyChoice(CardDirection.nativeToTarget, choice);
@@ -1835,6 +1873,7 @@ class _VocabEditDialogState extends State<VocabEditDialog>
         provider: provider,
         result: result,
         direction: direction,
+        lesson: _lesson(context),
       );
       if (choice == null || !mounted) return;
       _applyChoice(direction, choice);

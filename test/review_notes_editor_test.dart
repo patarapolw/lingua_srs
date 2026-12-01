@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:lingua_srs/models/lesson.dart';
 import 'package:lingua_srs/models/srs_card.dart';
 import 'package:lingua_srs/widgets/review_notes_editor.dart';
 
@@ -39,6 +40,26 @@ void main() {
       expect(find.textContaining('Review notes'), findsNothing);
     });
 
+    testWidgets('names the direction in its lesson languages (#309)', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: ReviewNotesEditor(
+              card: SrsCard(direction: CardDirection.nativeToTarget),
+              lesson: Lesson(title: 'L', targetLanguage: 'zh-TW'),
+              onSave: (_) {},
+            ),
+          ),
+        ),
+      );
+      await tester.tap(find.text('Add review note'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Review notes · EN ➔ ZH-TW'), findsOneWidget);
+    });
+
     testWidgets('adds a note for this card only, with Markdown', (
       tester,
     ) async {
@@ -49,7 +70,7 @@ void main() {
 
       await tester.tap(find.text('Add review note'));
       await tester.pumpAndSettle();
-      expect(find.text('Review notes · EN ➔ KO'), findsOneWidget);
+      expect(find.text('Review notes · Meaning ➔ word'), findsOneWidget);
       await tester.enterText(find.byType(TextField), '  Use **polite** form  ');
       await tester.tap(find.widgetWithText(FilledButton, 'Save'));
       await tester.pumpAndSettle();
@@ -58,7 +79,7 @@ void main() {
       expect(card.backNotes, 'Use **polite** form');
       expect(other.backNotes, isEmpty);
       expect(find.byTooltip('Edit review note'), findsOneWidget);
-      expect(find.text('Review notes · EN ➔ KO'), findsOneWidget);
+      expect(find.text('Review notes · Meaning ➔ word'), findsOneWidget);
     });
 
     testWidgets('preview toggle renders without changing the note', (

@@ -85,7 +85,7 @@ class _VocabPoolViewState extends State<VocabPoolView> {
       controller: _searchCtrl,
       decoration: InputDecoration(
         prefixIcon: const Icon(Icons.search),
-        hintText: 'Search Korean or English',
+        hintText: 'Search words or meanings',
         border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
         contentPadding: const EdgeInsets.symmetric(
           horizontal: 14,

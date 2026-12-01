@@ -216,6 +216,14 @@ void main() {
     });
   });
 
+  test('card directions are named in the lesson languages (#309)', () {
+    final lesson = Lesson(title: 'L', targetLanguage: 'zh-CN');
+    expect(lesson.directionLabel(toNative: true), 'ZH-CN ➔ EN');
+    expect(lesson.directionLabel(toNative: false), 'EN ➔ ZH-CN');
+    expect(Lesson.directionLabelOf(null, toNative: true), 'Word ➔ meaning');
+    expect(Lesson.directionLabelOf(null, toNative: false), 'Meaning ➔ word');
+  });
+
   test('the language dialog accepts language codes it knows', () {
     expect(LessonLanguageDialog.languageTag('pt-br'), 'pt-BR');
     expect(LessonLanguageDialog.languageTag(' zh_hant_tw '), 'zh-Hant-TW');

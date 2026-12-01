@@ -30,6 +30,12 @@ class VocabPickerSearch {
         (r >= 0x3130 && r <= 0x318F), // compatibility jamo (IME typing)
   );
 
+  /// Whether [s] is written in the script of a word being learned: Hangul,
+  /// or kana and Han characters for Japanese and Chinese (#293). A query in
+  /// one searches the words; any other searches their meanings.
+  static bool hasTargetScript(String s) =>
+      hasHangul(s) || KoreanTextSearch.hasKanaOrHan(s);
+
   /// How [other] relates to [current]; null when it doesn't.
   static PickerHit? _relation(VocabGroup current, VocabGroup other) {
     var score = 0;
@@ -94,14 +100,15 @@ class VocabPickerSearch {
   static final _latinLetter = RegExp(r'[A-Za-z]');
 
   /// How well [g] matches a typed [query] by its own text, ignoring any
-  /// relation to another word; 0 means no match. Hangul in the query searches
-  /// the Korean side; anything without Hangul searches meanings. The old
-  /// label-substring match stays as a last resort.
+  /// relation to another word; 0 means no match. Hangul, kana or Han
+  /// characters in the query ([hasTargetScript]) search the words; anything
+  /// else searches meanings. The old label-substring match stays as a last
+  /// resort.
   static int textScore(String query, VocabGroup g) {
     final q = query.trim();
     if (q.isEmpty) return 0;
     final nq = VocabSimilarity.normalizeTarget(q);
-    final korean = hasHangul(q);
+    final korean = hasTargetScript(q);
     final latin = _latinLetter.hasMatch(q);
     var score = 0;
     if (korean) {

@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../models/lesson.dart';
 import '../models/vocab_item.dart';
 import '../models/vocab_merge_record.dart';
 import '../providers/app_provider.dart';
@@ -12,6 +13,7 @@ Future<SimilarMeaningsChoice?> showEnKoSearch(
   required AppProvider provider,
   required VocabItem draft,
   String initialHint = '',
+  Lesson? lesson,
 }) {
   return showDialog<SimilarMeaningsChoice>(
     context: context,
@@ -19,6 +21,7 @@ Future<SimilarMeaningsChoice?> showEnKoSearch(
       groups: provider.vocabGroups,
       draft: draft,
       initialHint: initialHint,
+      lesson: lesson,
     ),
   );
 }
@@ -28,10 +31,14 @@ class _EnKoSearchDialog extends StatefulWidget {
     required this.groups,
     required this.draft,
     required this.initialHint,
+    this.lesson,
   });
   final List<VocabGroup> groups;
   final VocabItem draft;
   final String initialHint;
+
+  /// The lesson of the word, whose languages name the direction.
+  final Lesson? lesson;
 
   @override
   State<_EnKoSearchDialog> createState() => _EnKoSearchDialogState();
@@ -176,7 +183,8 @@ class _EnKoSearchDialogState extends State<_EnKoSearchDialog> {
                                   ),
                                   decoration: InputDecoration(
                                     labelText:
-                                        'EN ➔ KO hint for ${g.entry.targetWord}',
+                                        '${Lesson.directionLabelOf(widget.lesson, toNative: false)} '
+                                        'hint for ${g.entry.targetWord}',
                                     border: const OutlineInputBorder(),
                                   ),
                                 ),
