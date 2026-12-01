@@ -1,13 +1,13 @@
-import '../models/ai_discussion_message.dart';
-import '../models/lesson.dart';
-import '../models/sentence.dart';
-import '../models/vocab_item.dart';
-import '../models/vocab_merge_record.dart';
-import 'english_text_search.dart';
-import 'korean_text_search.dart';
+import '../../models/ai_discussion_message.dart';
+import '../../models/lesson.dart';
+import '../../models/sentence.dart';
+import '../../models/vocab_item.dart';
+import '../../models/vocab_merge_record.dart';
+import '../../languages/english/english_text_search.dart';
+import '../../languages/korean/korean_text_search.dart';
 import 'lesson_ai_prompt.dart';
 import 'vocab_ai_service.dart';
-import 'vocab_picker_search.dart';
+import '../search/vocab_picker_search.dart';
 
 /// Ids of saved AI discussions.
 ///

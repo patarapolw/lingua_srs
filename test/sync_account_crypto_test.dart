@@ -5,7 +5,7 @@ import 'package:cryptography_plus/cryptography_plus.dart';
 import 'package:cryptography_plus/dart.dart';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:lingua_srs/services/sync_account_crypto.dart';
+import 'package:lingua_srs/services/sync/sync_account_crypto.dart';
 
 import 'odd_text.dart';
 

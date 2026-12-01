@@ -5,7 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:lingua_srs/providers/app_provider.dart';
 import 'package:lingua_srs/services/lesson_markdown_store.dart';
 import 'package:lingua_srs/services/storage_service.dart';
-import 'package:lingua_srs/services/sync_pairing.dart';
+import 'package:lingua_srs/services/sync/sync_pairing.dart';
 import 'package:lingua_srs/services/web_demo.dart';
 import 'package:lingua_srs/views/settings_dialog.dart';
 import 'package:material_ui/material_ui.dart';

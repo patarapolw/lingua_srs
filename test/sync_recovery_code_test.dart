@@ -2,8 +2,8 @@ import 'dart:convert';
 import 'dart:math';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:lingua_srs/services/sync_account_crypto.dart';
-import 'package:lingua_srs/services/sync_recovery_code.dart';
+import 'package:lingua_srs/services/sync/sync_account_crypto.dart';
+import 'package:lingua_srs/services/sync/sync_recovery_code.dart';
 
 void main() {
   group('SyncRecoveryCode', () {

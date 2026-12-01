@@ -10,6 +10,14 @@ lingua_srs/
 ├── tool/install_dart_sdk.sh           # Dart SDK alone, for `dart format` without Flutter (AGENTS.md)
 ├── lib/
 │   ├── main.dart                      # App entry point, MultiProvider, adaptive theming
+│   ├── languages/
+│   │   ├── english/
+│   │   │   └── english_text_search.dart # English full-text search over vocabulary meanings
+│   │   └── korean/
+│   │       ├── hangul_text.dart       # Composes Korean jamo (macOS NFD names) into syllables
+│   │       ├── korean_text_search.dart # Korean-aware sentence search tokenizer
+│   │       ├── korean_pronunciation_service.dart # Revised Romanization and IPA from how Korean sounds
+│   │       └── pronunciation_line.dart # Optional romanization and IPA lines under Korean text
 │   ├── models/
 │   │   ├── lesson.dart                # Lesson model with language pair and stats
 │   │   ├── vocab_item.dart            # Vocab model with POS, notes, toggles
@@ -23,6 +31,35 @@ lingua_srs/
 │   ├── providers/
 │   │   └── app_provider.dart          # State management (lessons, queues, review handling)
 │   ├── services/
+│   │   ├── ai/
+│   │   │   ├── deepseek_service.dart  # DeepSeek chat client for quiz discussions
+│   │   │   ├── lesson_ai_prompt.dart  # Prompt, ids and suggestions for lesson AI chats
+│   │   │   ├── word_ai_prompt.dart    # Prompt for word AI chats, with the current example sentence
+│   │   │   ├── ai_question_suggestions.dart # Fixed and AI-suggested questions offered in AI chats, per language
+│   │   │   ├── ai_discussion_search.dart # Ids, search and related-word suggestions for saved AI chats
+│   │   │   ├── vocab_ai_service.dart  # AI merge suggestions and similar-meaning hints
+│   │   │   ├── typed_questions.dart   # Questions typed in AI chats, kept and offered again
+│   │   │   └── suggested_vocabulary_hints.dart # AI-suggested words to consider editing out: other Korean forms of a known word
+│   │   ├── audio/
+│   │   │   ├── audio_service.dart     # Audio playback, TTS and offline caching
+│   │   │   ├── tts_text.dart          # Splits a `zh-TW:`-style locale prefix off TTS text
+│   │   │   └── tts_voice.dart         # Device TTS voices: locale/region matching (3-letter codes too), the voice last used
+│   │   ├── search/
+│   │   │   ├── vocab_picker_search.dart # Ranks vocabulary for the merge picker; scores a typed query; finds likely duplicate pairs
+│   │   │   └── vocab_pool_search.dart # Browse, search and POS filter for the Vocab Pool
+│   │   ├── sync/
+│   │   │   ├── sync_pairing.dart      # Sync account (email and password) and its `linguasrs://sync` sign-in link
+│   │   │   ├── sync_client.dart       # Cloudflare Worker sync and dictionary inbox client
+│   │   │   ├── sync_error_text.dart   # Plain messages for failed sync requests
+│   │   │   ├── sync_account_crypto.dart # Password-derived sync keys and wrapped data key
+│   │   │   ├── sync_account_service.dart # Sync account creation, confirmation, password changes and recovery codes
+│   │   │   ├── sync_recovery_code.dart # Recovery code secret and its Crockford base32 form
+│   │   │   ├── sync_password_policy.dart # New-account and password-change validation
+│   │   │   ├── sync_records.dart      # The records that sync, built from the app's state
+│   │   │   ├── sync_change_tracker.dart # Notices changed records; pending pushes and pull cursor
+│   │   │   ├── sync_record_cipher.dart # Encrypts, splits, packs and decrypts records; the unlocked data key
+│   │   │   ├── sync_engine.dart       # Pulls, resolves conflicts and pushes records
+│   │   │   └── sync_apply.dart        # Applies pulled records to lessons, cards and the rest
 │   │   ├── srs_service.dart           # SM-2 algorithm implementation
 │   │   ├── new_card_quota.dart        # Daily new-card limit: refills 16 h after a batch, averages to the limit per day
 │   │   ├── language_activity.dart     # Reviews by language: each language's share of a day's counts and of the 24-hour limit
@@ -31,50 +68,21 @@ lingua_srs/
 │   │   ├── study_queue_order.dart     # Study queue order: part-of-speech interleaving, new cards mixed into reviews
 │   │   ├── yaml_parser_service.dart   # Markdown/YAML lesson & sentence parser
 │   │   ├── lesson_links.dart          # `[[Lesson#Heading]]` links in lesson Markdown and the lessons they name
-│   │   ├── audio_service.dart         # Audio playback, TTS and offline caching
-│   │   ├── tts_text.dart              # Splits a `zh-TW:`-style locale prefix off TTS text
 │   │   ├── locale_names.dart          # English names of locale tags (`zh-TW` → Chinese (Taiwan))
-│   │   ├── tts_voice.dart             # Device TTS voices: locale/region matching (3-letter codes too), the voice last used
 │   │   ├── image_cache_service.dart   # Disk cache for online images in Markdown
-│   │   ├── deepseek_service.dart      # DeepSeek chat client for quiz discussions
 │   │   ├── backup_service.dart        # Versioned local data backup and restore
 │   │   ├── coalescing_preferences_store.dart # Windows/Linux preferences file: one background write per burst of saves
 │   │   ├── indexed_db_preferences_store.dart # Web preferences in IndexedDB, past localStorage's 5 MB limit
 │   │   ├── web_preferences_store.dart # Picks the IndexedDB store on the web, the stub elsewhere
 │   │   ├── web_preferences_store_stub.dart # Off the web: keeps the platform's preferences store
-│   │   ├── sync_pairing.dart          # Sync account (email and password) and its `linguasrs://sync` sign-in link
-│   │   ├── sync_client.dart           # Cloudflare Worker sync and dictionary inbox client
-│   │   ├── sync_error_text.dart       # Plain messages for failed sync requests
-│   │   ├── sync_account_crypto.dart   # Password-derived sync keys and wrapped data key
-│   │   ├── sync_account_service.dart  # Sync account creation, confirmation, password changes and recovery codes
-│   │   ├── sync_recovery_code.dart    # Recovery code secret and its Crockford base32 form
-│   │   ├── sync_password_policy.dart  # New-account and password-change validation
-│   │   ├── sync_records.dart          # The records that sync, built from the app's state
-│   │   ├── sync_change_tracker.dart   # Notices changed records; pending pushes and pull cursor
-│   │   ├── sync_record_cipher.dart    # Encrypts, splits, packs and decrypts records; the unlocked data key
-│   │   ├── sync_engine.dart           # Pulls, resolves conflicts and pushes records
-│   │   ├── sync_apply.dart            # Applies pulled records to lessons, cards and the rest
 │   │   ├── secret_storage.dart        # OS-backed secure storage for credentials
-│   │   ├── lesson_ai_prompt.dart      # Prompt, ids and suggestions for lesson AI chats
-│   │   ├── word_ai_prompt.dart        # Prompt for word AI chats, with the current example sentence
-│   │   ├── ai_question_suggestions.dart # Fixed and AI-suggested questions offered in AI chats, per language
-│   │   ├── typed_questions.dart       # Questions typed in AI chats, kept and offered again
-│   │   ├── suggested_vocabulary_hints.dart # AI-suggested words to consider editing out: other Korean forms of a known word
-│   │   ├── ai_discussion_search.dart  # Ids, search and related-word suggestions for saved AI chats
-│   │   ├── hangul_text.dart           # Composes Korean jamo (macOS NFD names) into syllables
-│   │   ├── korean_text_search.dart    # Korean-aware sentence search tokenizer
-│   │   ├── vocab_picker_search.dart   # Ranks vocabulary for the merge picker; scores a typed query; finds likely duplicate pairs
-│   │   ├── vocab_pool_search.dart     # Browse, search and POS filter for the Vocab Pool
 │   │   ├── clipboard_markdown.dart    # Reads the clipboard as Markdown, converting copied HTML
 │   │   ├── html_to_markdown.dart      # Converts copied HTML to Markdown
-│   │   ├── english_text_search.dart   # English full-text search over vocabulary meanings
-│   │   ├── korean_pronunciation_service.dart # Revised Romanization and IPA from how Korean sounds
 │   │   ├── lesson_export_service.dart # Exports lessons and units as a ZIP of Markdown files
 │   │   ├── lesson_word_match.dart     # Pairs the entries of a lesson file with the words of the lesson saved from it
 │   │   ├── lesson_file_update.dart    # Writes the app's words into a lesson file's frontmatter, leaving the rest of the file
 │   │   ├── vocabulary_section_move.dart # Moves a lesson's `## Vocabulary` words into its frontmatter, read by rule or by AI
 │   │   ├── markdown_archive_service.dart # Reads Markdown files out of an imported ZIP
-│   │   ├── vocab_ai_service.dart      # AI merge suggestions and similar-meaning hints
 │   │   ├── lesson_markdown_store.dart # Lessons' Markdown: a file each, or a preference each on the web
 │   │   ├── web_demo.dart              # The web demo: no AI or sync, sample lessons on a first visit
 │   │   └── storage_service.dart       # Local persistence and debug seed data
@@ -127,7 +135,6 @@ lingua_srs/
 │       ├── icon_switch.dart           # Switch flanked by icons, e.g. light and dark
 │       ├── markdown_text_field.dart   # Markdown text field that converts pasted HTML
 │       ├── markdown_editor.dart       # Markdown editor in a WebView textarea, with Edit/Preview and HTML paste as Markdown
-│       ├── pronunciation_line.dart    # Optional romanization and IPA lines under Korean text
 │       ├── pronunciation_toggle.dart  # RR and IPA toggles in the review menu
 │       ├── review_notes_editor.dart   # Review note editable from a card's back; text-focus check for shortcuts
 │       ├── swipe_actions.dart         # Swipe-to-reveal action panel for list tiles

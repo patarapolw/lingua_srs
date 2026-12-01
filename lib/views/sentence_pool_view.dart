@@ -4,7 +4,7 @@ import 'package:provider/provider.dart';
 import '../widgets/language_selector.dart';
 import '../models/sentence.dart';
 import '../providers/app_provider.dart';
-import '../services/tts_text.dart';
+import '../services/audio/tts_text.dart';
 import '../widgets/audio_edit_fields.dart';
 import '../widgets/dialog_save_shortcuts.dart';
 import '../widgets/emphasis_text.dart';

@@ -2,7 +2,7 @@ import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lingua_srs/services/storage_service.dart';
-import 'package:lingua_srs/services/sync_change_tracker.dart';
+import 'package:lingua_srs/services/sync/sync_change_tracker.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'debug_print_capture.dart';

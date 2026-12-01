@@ -2,11 +2,11 @@ import 'dart:math';
 
 import 'package:flutter/foundation.dart' show compute;
 
-import '../models/vocab_item.dart';
-import '../models/vocab_merge_record.dart';
-import 'english_text_search.dart';
-import 'korean_text_search.dart';
-import 'vocab_ai_service.dart';
+import '../../models/vocab_item.dart';
+import '../../models/vocab_merge_record.dart';
+import '../../languages/english/english_text_search.dart';
+import '../../languages/korean/korean_text_search.dart';
+import '../ai/vocab_ai_service.dart';
 
 enum PickerMatch { sameKorean, similarKorean, sameMeaning, similarMeaning }
 

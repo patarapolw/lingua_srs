@@ -4,8 +4,8 @@ import '../models/lesson.dart';
 import '../models/vocab_item.dart';
 import '../models/vocab_merge_record.dart';
 import '../providers/app_provider.dart';
-import '../services/english_text_search.dart';
-import '../services/vocab_ai_service.dart';
+import '../languages/english/english_text_search.dart';
+import '../services/ai/vocab_ai_service.dart';
 import 'similar_meanings_dialog.dart';
 
 Future<SimilarMeaningsChoice?> showEnKoSearch(

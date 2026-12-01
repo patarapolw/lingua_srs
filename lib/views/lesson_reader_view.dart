@@ -4,7 +4,7 @@ import 'package:provider/provider.dart';
 
 import '../models/lesson.dart';
 import '../providers/app_provider.dart';
-import '../services/lesson_ai_prompt.dart';
+import '../services/ai/lesson_ai_prompt.dart';
 import '../services/lesson_links.dart';
 import '../services/yaml_parser_service.dart';
 import '../widgets/lesson_content_view.dart';

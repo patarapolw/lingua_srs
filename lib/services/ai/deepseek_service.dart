@@ -2,7 +2,7 @@ import 'dart:convert';
 
 import 'package:http/http.dart' as http;
 
-import '../models/ai_discussion_message.dart';
+import '../../models/ai_discussion_message.dart';
 
 class DeepSeekService {
   static final Uri _chatCompletionsUri = Uri.https(

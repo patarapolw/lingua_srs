@@ -1,6 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
-import '../services/lesson_ai_prompt.dart';
+import '../services/ai/lesson_ai_prompt.dart';
 
 /// The DeepSeek API key and custom AI instructions fields, shared by Settings
 /// and the AI settings an AI chat opens. Turning AI features off is not here:

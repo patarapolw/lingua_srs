@@ -4,8 +4,8 @@ import 'package:lingua_srs/models/lesson.dart';
 import 'package:lingua_srs/models/sentence.dart';
 import 'package:lingua_srs/models/srs_card.dart';
 import 'package:lingua_srs/models/vocab_item.dart';
-import 'package:lingua_srs/services/sync_apply.dart';
-import 'package:lingua_srs/services/sync_records.dart';
+import 'package:lingua_srs/services/sync/sync_apply.dart';
+import 'package:lingua_srs/services/sync/sync_records.dart';
 
 SyncAppData _empty(String deviceId) => SyncAppData(
   deviceId: deviceId,

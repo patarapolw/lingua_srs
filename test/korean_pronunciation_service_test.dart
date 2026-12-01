@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:lingua_srs/services/korean_pronunciation_service.dart';
+import 'package:lingua_srs/languages/korean/korean_pronunciation_service.dart';
 
 void main() {
   const tense = '\u0348';

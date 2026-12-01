@@ -1,7 +1,7 @@
 import 'dart:math';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:lingua_srs/services/sync_pairing.dart';
+import 'package:lingua_srs/services/sync/sync_pairing.dart';
 
 import 'odd_text.dart';
 

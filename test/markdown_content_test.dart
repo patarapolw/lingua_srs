@@ -4,7 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
 import 'package:provider/provider.dart';
-import 'package:lingua_srs/services/audio_service.dart';
+import 'package:lingua_srs/services/audio/audio_service.dart';
 import 'package:lingua_srs/widgets/audio_button.dart';
 import 'package:lingua_srs/widgets/markdown_content.dart';
 

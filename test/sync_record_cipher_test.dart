@@ -2,10 +2,10 @@ import 'dart:convert';
 import 'dart:math';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:lingua_srs/services/sync_client.dart';
-import 'package:lingua_srs/services/sync_pairing.dart';
-import 'package:lingua_srs/services/sync_record_cipher.dart';
-import 'package:lingua_srs/services/sync_records.dart';
+import 'package:lingua_srs/services/sync/sync_client.dart';
+import 'package:lingua_srs/services/sync/sync_pairing.dart';
+import 'package:lingua_srs/services/sync/sync_record_cipher.dart';
+import 'package:lingua_srs/services/sync/sync_records.dart';
 
 final _dataKey = List<int>.generate(32, (i) => i);
 final _otherKey = List<int>.generate(32, (i) => 255 - i);

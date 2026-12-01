@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:lingua_srs/services/suggested_vocabulary_hints.dart';
+import 'package:lingua_srs/services/ai/suggested_vocabulary_hints.dart';
 
 /// The hints for suggested [words] against [known] ones, as `summary`
 /// writes them.

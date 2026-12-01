@@ -3,7 +3,7 @@ import 'package:provider/provider.dart';
 
 import '../models/vocab_merge_record.dart';
 import '../providers/app_provider.dart';
-import '../services/ai_discussion_search.dart';
+import '../services/ai/ai_discussion_search.dart';
 import '../widgets/ai_discussion_suggestion_tile.dart';
 
 /// Lists discussions related to [discussionId] and returns the one the learner

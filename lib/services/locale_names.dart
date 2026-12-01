@@ -1,4 +1,4 @@
-import 'tts_text.dart';
+import 'audio/tts_text.dart';
 
 /// English names for locale tags, for picking a TTS voice by language and
 /// region: `zh-TW` → `Chinese (Taiwan)`. Covers the languages and regions TTS

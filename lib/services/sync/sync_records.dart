@@ -2,14 +2,14 @@ import 'dart:convert';
 
 import 'package:crypto/crypto.dart';
 
-import 'language_activity.dart';
-import '../models/ai_discussion_message.dart';
-import '../models/lesson.dart';
-import '../models/sentence.dart';
-import '../models/shared_vocab.dart';
-import '../models/srs_card.dart';
-import '../models/typed_question.dart';
-import '../models/vocab_merge_record.dart';
+import '../language_activity.dart';
+import '../../models/ai_discussion_message.dart';
+import '../../models/lesson.dart';
+import '../../models/sentence.dart';
+import '../../models/shared_vocab.dart';
+import '../../models/srs_card.dart';
+import '../../models/typed_question.dart';
+import '../../models/vocab_merge_record.dart';
 
 /// One record the app syncs: its kind and its id on this device. The id the
 /// server sees is a keyed hash of these, made when the record is encrypted.

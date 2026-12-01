@@ -1,10 +1,10 @@
-import '../models/ai_discussion_message.dart';
-import '../models/lesson.dart';
-import '../models/sentence.dart';
-import '../models/shared_vocab.dart';
-import '../models/srs_card.dart';
-import '../models/typed_question.dart';
-import '../models/vocab_merge_record.dart';
+import '../../models/ai_discussion_message.dart';
+import '../../models/lesson.dart';
+import '../../models/sentence.dart';
+import '../../models/shared_vocab.dart';
+import '../../models/srs_card.dart';
+import '../../models/typed_question.dart';
+import '../../models/vocab_merge_record.dart';
 import 'sync_records.dart';
 
 /// The parts of the app's state that sync, as [SyncSnapshot.build] reads them

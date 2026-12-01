@@ -5,10 +5,10 @@ import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 import 'providers/app_provider.dart';
-import 'services/audio_service.dart';
+import 'services/audio/audio_service.dart';
 import 'services/coalescing_preferences_store.dart';
-import 'services/sync_account_service.dart';
-import 'services/sync_pairing.dart';
+import 'services/sync/sync_account_service.dart';
+import 'services/sync/sync_pairing.dart';
 import 'services/web_preferences_store.dart';
 import 'views/pairing_confirmation.dart';
 import 'widgets/adaptive_scaffold.dart';

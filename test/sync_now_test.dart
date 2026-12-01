@@ -7,11 +7,11 @@ import 'package:http/testing.dart';
 import 'package:lingua_srs/models/lesson.dart';
 import 'package:lingua_srs/providers/app_provider.dart';
 import 'package:lingua_srs/services/storage_service.dart';
-import 'package:lingua_srs/services/sync_client.dart';
-import 'package:lingua_srs/services/sync_engine.dart';
-import 'package:lingua_srs/services/sync_pairing.dart';
-import 'package:lingua_srs/services/sync_record_cipher.dart';
-import 'package:lingua_srs/services/sync_records.dart';
+import 'package:lingua_srs/services/sync/sync_client.dart';
+import 'package:lingua_srs/services/sync/sync_engine.dart';
+import 'package:lingua_srs/services/sync/sync_pairing.dart';
+import 'package:lingua_srs/services/sync/sync_record_cipher.dart';
+import 'package:lingua_srs/services/sync/sync_records.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'fake_sync_worker.dart';

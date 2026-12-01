@@ -1,7 +1,7 @@
 import 'dart:convert';
 
-import '../models/ai_discussion_message.dart';
-import '../models/vocab_item.dart';
+import '../../models/ai_discussion_message.dart';
+import '../../models/vocab_item.dart';
 
 /// The questions the AI chats offer as buttons.
 ///

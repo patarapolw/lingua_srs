@@ -1,4 +1,4 @@
-import '../models/sentence.dart';
+import '../../models/sentence.dart';
 
 /// Revised Romanization and broad IPA for Korean, derived from how a word
 /// sounds, not how it is spelled.

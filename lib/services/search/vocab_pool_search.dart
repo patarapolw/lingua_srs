@@ -1,4 +1,4 @@
-import '../models/vocab_merge_record.dart';
+import '../../models/vocab_merge_record.dart';
 import 'vocab_picker_search.dart';
 
 /// Browsing and searching every distinct vocabulary, for the Vocab Pool tab.

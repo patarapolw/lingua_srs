@@ -2,11 +2,11 @@ import 'dart:convert';
 import 'dart:math';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:lingua_srs/services/sync_change_tracker.dart';
-import 'package:lingua_srs/services/sync_client.dart';
-import 'package:lingua_srs/services/sync_engine.dart';
-import 'package:lingua_srs/services/sync_record_cipher.dart';
-import 'package:lingua_srs/services/sync_records.dart';
+import 'package:lingua_srs/services/sync/sync_change_tracker.dart';
+import 'package:lingua_srs/services/sync/sync_client.dart';
+import 'package:lingua_srs/services/sync/sync_engine.dart';
+import 'package:lingua_srs/services/sync/sync_record_cipher.dart';
+import 'package:lingua_srs/services/sync/sync_records.dart';
 
 import 'fake_sync_worker.dart';
 

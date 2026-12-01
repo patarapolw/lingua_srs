@@ -1,9 +1,9 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lingua_srs/models/typed_question.dart';
-import 'package:lingua_srs/services/ai_question_suggestions.dart';
-import 'package:lingua_srs/services/sync_apply.dart';
-import 'package:lingua_srs/services/sync_records.dart';
-import 'package:lingua_srs/services/typed_questions.dart';
+import 'package:lingua_srs/services/ai/ai_question_suggestions.dart';
+import 'package:lingua_srs/services/sync/sync_apply.dart';
+import 'package:lingua_srs/services/sync/sync_records.dart';
+import 'package:lingua_srs/services/ai/typed_questions.dart';
 
 const _word = TypedQuestionScope.word;
 const _lesson = TypedQuestionScope.lesson;

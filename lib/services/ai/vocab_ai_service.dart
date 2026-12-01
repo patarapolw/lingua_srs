@@ -1,9 +1,9 @@
 import 'dart:convert';
 
-import '../models/ai_discussion_message.dart';
-import '../models/vocab_item.dart';
-import '../models/vocab_merge_record.dart';
-import 'locale_names.dart';
+import '../../models/ai_discussion_message.dart';
+import '../../models/vocab_item.dart';
+import '../../models/vocab_merge_record.dart';
+import '../locale_names.dart';
 
 class VocabMergeGroup {
   const VocabMergeGroup(this.number, this.target, this.items);
