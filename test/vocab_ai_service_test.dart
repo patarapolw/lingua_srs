@@ -271,4 +271,61 @@ void main() {
       expect(user.length * 10, lessThan(enKo.length));
     });
   });
+
+  group('prompts name the language of the word (#296)', () {
+    final japanese = vg('j1', 'すし', 'sushi');
+    final others = [vg('j2', 'さかな', 'fish')];
+
+    String systemOf(SimilarPrompt prompt) => prompt.messages.first.content;
+
+    test('hints for a Japanese word say Japanese, not Korean', () {
+      for (final prompt in [
+        VocabAiPrompts.enKoPrompt(
+          japanese.entry,
+          const [],
+          others,
+          language: 'ja',
+        ),
+        VocabAiPrompts.koEnPrompt(japanese.entry, others, language: 'ja'),
+      ]) {
+        final system = systemOf(prompt);
+        expect(system, contains('a Japanese learner'));
+        expect(system, contains('Japanese word'));
+        expect(system, isNot(contains('Korean')));
+        expect(system, isNot(contains('크다')));
+      }
+    });
+
+    test('a Korean word keeps its Korean example', () {
+      final system = systemOf(
+        VocabAiPrompts.enKoPrompt(
+          japanese.entry,
+          const [],
+          others,
+          language: 'ko',
+        ),
+      );
+      expect(system, contains('a Korean learner'));
+      expect(system, contains('크다'));
+    });
+
+    test('without a language, no language is named', () {
+      final system = systemOf(
+        VocabAiPrompts.koEnPrompt(japanese.entry, others),
+      );
+      expect(system, contains('a language learner'));
+      expect(system, isNot(contains('Korean')));
+    });
+
+    test('the merge prompt names no language', () {
+      final messages = VocabAiPrompts.mergeMessages(
+        VocabSimilarity.findCandidateGroups([
+          vg('a', 'すし', 'sushi'),
+          vg('b', 'すし', 'sushi (food)'),
+        ]),
+      );
+      expect(messages.first.content, isNot(contains('Korean')));
+      expect(messages[1].content, contains('"word":"すし"'));
+    });
+  });
 }

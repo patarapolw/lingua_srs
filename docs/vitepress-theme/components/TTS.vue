@@ -4,8 +4,9 @@
 import { onBeforeUnmount, ref } from 'vue'
 
 const props = defineProps({
-  // The app speaks lesson text as Korean.
-  lang: { type: String, default: 'ko-KR' },
+  // The language to speak in (`ja`, `zh-TW`), as in the app. Without it the
+  // browser picks the voice: the page's language, else its own default.
+  lang: { type: String, default: null },
 })
 
 const text = ref(null)
@@ -23,7 +24,7 @@ function toggle() {
   const spoken = text.value?.textContent.trim()
   if (!spoken) return
   const utterance = new SpeechSynthesisUtterance(spoken)
-  utterance.lang = props.lang
+  if (props.lang) utterance.lang = props.lang
   utterance.onend = utterance.onerror = () => (speaking.value = false)
   synth.cancel()
   synth.speak(utterance)

@@ -113,6 +113,7 @@ lingua_srs/
 │       ├── lesson_hierarchy_view.dart # Lesson folder tree with reordering
 │       ├── language_selector.dart     # App bar dropdown for the language shown
 │       ├── lesson_clash_dialog.dart   # Asks which of two same-named lessons in a folder is primary
+│       ├── lesson_language_dialog.dart # Asks the language of imported lessons that don't say or show it
 │       ├── lesson_content_view.dart   # Lesson reader: the lesson as one page in a WebView, headings and scroll memory
 │       ├── lesson_html.dart           # Lesson Markdown to the HTML page, CSS and script the reader's WebView shows
 │       ├── cached_markdown_image.dart # Online Markdown image shown from the disk cache

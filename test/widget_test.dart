@@ -385,17 +385,29 @@ void main() {
   testWidgets('Edit dialog offers Hanja for a Korean word and saves it', (
     tester,
   ) async {
-    await pumpApp(tester);
+    final provider = await pumpApp(tester);
     final vocab = VocabItem(
       targetWord: '학생',
       translation: 'student',
       pos: 'nouns',
     );
+    final lesson = Lesson(
+      title: 'Korean',
+      targetLanguage: 'ko',
+      vocabularies: [vocab],
+    );
+    provider.lessons.add(lesson);
     unawaited(
-      VocabEditDialog.show(tester.element(find.byType(Scaffold).first), vocab),
+      VocabEditDialog.show(
+        tester.element(find.byType(Scaffold).first),
+        vocab,
+        lessonId: lesson.id,
+      ),
     );
     await tester.pumpAndSettle();
 
+    // The word's field is named after its lesson's language (#296).
+    expect(find.widgetWithText(TextField, 'Korean *'), findsOneWidget);
     expect(find.widgetWithText(TextField, 'Hanja (optional)'), findsOneWidget);
     expect(find.widgetWithText(TextField, 'Pinyin (optional)'), findsNothing);
     expect(find.widgetWithText(TextField, 'Reading (optional)'), findsNothing);
@@ -412,6 +424,29 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(vocab.hanja, '學生');
+  });
+
+  testWidgets('Edit dialog assumes no language without the word\'s lesson', (
+    tester,
+  ) async {
+    await pumpApp(tester);
+    final vocab = VocabItem(
+      targetWord: '학생',
+      translation: 'student',
+      pos: 'nouns',
+    );
+    unawaited(
+      VocabEditDialog.show(tester.element(find.byType(Scaffold).first), vocab),
+    );
+    await tester.pumpAndSettle();
+
+    // Not Korean: only the fields every language has (#296).
+    expect(find.widgetWithText(TextField, 'Word *'), findsOneWidget);
+    expect(find.widgetWithText(TextField, 'Hanja (optional)'), findsNothing);
+    expect(
+      find.widgetWithText(TextField, 'Reading (optional)'),
+      findsOneWidget,
+    );
   });
 
   testWidgets('Edit dialog offers pinyin and both forms for a Chinese word', (

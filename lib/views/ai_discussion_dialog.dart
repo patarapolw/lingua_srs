@@ -1155,7 +1155,12 @@ AiDiscussionDialog aiDiscussionDialogFor(AiDiscussionSummary discussion) {
     discussionId: discussion.id,
     targetWord: discussion.title,
     translation: discussion.vocab?.translation ?? '',
-    targetLanguage: discussion.lesson?.targetLanguage ?? 'ko',
+    // A chat keeps no language of its own: with its lesson gone, its word's
+    // script tells it, else it is unknown (#296).
+    targetLanguage:
+        discussion.lesson?.targetLanguage ??
+        YamlParserService.scriptLanguage([discussion.title]) ??
+        '',
     nativeLanguage: discussion.lesson?.nativeLanguage ?? 'en',
     sentenceTarget: discussion.sentence?.targetText,
     sentenceTranslation: discussion.sentence?.translationText,

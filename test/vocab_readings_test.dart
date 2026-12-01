@@ -332,7 +332,7 @@ ${header}vocabulary:
 
     test('a Korean lesson is asked for the Hanja of Sino-Korean words', () {
       final prompt = LessonAiPrompt.vocabularyYamlInstructions(
-        Lesson(title: 'L'),
+        Lesson(targetLanguage: 'ko', title: 'L'),
       );
 
       expect(prompt, contains('    - ko: "..."\n      hanja: "..."\n'));

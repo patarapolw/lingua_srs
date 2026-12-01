@@ -163,7 +163,11 @@ void main() {
 
   group('AiDiscussionSummary', () {
     final apple = _word('v1', '사과', 'apple');
-    final lesson = Lesson(title: 'Fruit', vocabularies: [apple]);
+    final lesson = Lesson(
+      targetLanguage: 'ko',
+      title: 'Fruit',
+      vocabularies: [apple],
+    );
     final sentence = Sentence(
       id: 's1',
       targetText: '사과를 먹어요',
@@ -175,7 +179,7 @@ void main() {
         id: 'v1:s1',
         messages: [_msg('user', 'Why?')],
         lessons: [
-          Lesson(title: 'Other'),
+          Lesson(targetLanguage: 'ko', title: 'Other'),
           lesson,
         ],
         sentenceById: (id) => id == 's1' ? sentence : null,
@@ -417,7 +421,7 @@ void main() {
     });
 
     test('finds a lesson discussion by the lesson title', () {
-      final lesson = Lesson(title: 'Food words');
+      final lesson = Lesson(targetLanguage: 'ko', title: 'Food words');
       final lessonTalk = _talk(LessonAiPrompt.discussionId(lesson.id), [
         _msg('user', 'Summarise'),
       ], lesson: lesson);
@@ -692,6 +696,7 @@ void main() {
         ..clear()
         ..add(
           Lesson(
+            targetLanguage: 'ko',
             title: 'Fruit',
             vocabularies: [
               _word('a', '사과', 'apple'),
@@ -846,7 +851,7 @@ void main() {
           'a:no-sentence': [at('about a', t1)],
         },
         [
-          Lesson(title: 'Fruit', vocabularies: [apple]),
+          Lesson(targetLanguage: 'ko', title: 'Fruit', vocabularies: [apple]),
         ],
       );
 
@@ -869,7 +874,7 @@ void main() {
           'a:no-sentence': [at('about a', t1)],
         },
         [
-          Lesson(title: 'Fruit', vocabularies: [apple]),
+          Lesson(targetLanguage: 'ko', title: 'Fruit', vocabularies: [apple]),
         ],
       );
 
@@ -888,7 +893,7 @@ void main() {
           'a:no-sentence': [at('about a', t1)],
         },
         [
-          Lesson(title: 'Fruit', vocabularies: [apple]),
+          Lesson(targetLanguage: 'ko', title: 'Fruit', vocabularies: [apple]),
         ],
       );
 
@@ -908,8 +913,8 @@ void main() {
           'a:no-sentence': [at('about a', t1)],
         },
         [
-          Lesson(title: 'One', vocabularies: [here]),
-          Lesson(title: 'Two', vocabularies: [there]),
+          Lesson(targetLanguage: 'ko', title: 'One', vocabularies: [here]),
+          Lesson(targetLanguage: 'ko', title: 'Two', vocabularies: [there]),
         ],
       );
 
@@ -932,7 +937,7 @@ void main() {
           'b:no-sentence': [at('second', t2)],
         },
         [
-          Lesson(title: 'Fruit', vocabularies: [a, b]),
+          Lesson(targetLanguage: 'ko', title: 'Fruit', vocabularies: [a, b]),
         ],
       );
 
@@ -956,7 +961,7 @@ void main() {
           'b:no-sentence': [at('about b', t2)],
         },
         [
-          Lesson(title: 'Fruit', vocabularies: [a, b]),
+          Lesson(targetLanguage: 'ko', title: 'Fruit', vocabularies: [a, b]),
         ],
       );
 
@@ -984,7 +989,7 @@ void main() {
           'lesson:a': [at('lesson whose id starts like a', t3)],
         },
         [
-          Lesson(title: 'Fruit', vocabularies: [a, c]),
+          Lesson(targetLanguage: 'ko', title: 'Fruit', vocabularies: [a, c]),
         ],
       );
 
@@ -1222,7 +1227,11 @@ void main() {
         'a:s2': [at('about 사과 there', t2)],
       });
       provider.lessons.add(
-        Lesson(title: 'Fruit', vocabularies: [_word('a', '사과', 'apple')]),
+        Lesson(
+          targetLanguage: 'ko',
+          title: 'Fruit',
+          vocabularies: [_word('a', '사과', 'apple')],
+        ),
       );
 
       final summaries = provider.aiDiscussionSummaries;
@@ -1270,6 +1279,7 @@ void main() {
         ..clear()
         ..add(
           Lesson(
+            targetLanguage: 'ko',
             title: 'Fruit',
             vocabularies: [
               _word('a', '사과', 'apple'),

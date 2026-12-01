@@ -51,7 +51,7 @@ vocabulary:
 1. 책 = book
 - 친구\tfriend
 - 你好：hello
-''');
+''', targetLanguage: 'ko');
       expect(parsed.words.map((w) => '${w.section}|${w.word}|${w.meaning}'), [
         'words|학교|school',
         'words|선생님|teacher',
@@ -70,7 +70,7 @@ vocabulary:
 - 학교 — school
 ### Verbs
 - 가다 — to go
-''');
+''', targetLanguage: 'ko');
       expect(parsed.words.map((w) => w.section), ['nouns', 'verbs']);
     });
 
@@ -164,7 +164,7 @@ vocabulary:
       final parsed = YamlParserService.parseVocabularySection('''
 | 학교 | school |
 | **가다** | to go |
-''');
+''', targetLanguage: 'ko');
       expect(parsed.words.map((w) => '${w.word}|${w.meaning}'), [
         '학교|school',
         '가다|to go',

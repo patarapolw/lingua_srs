@@ -1,0 +1,226 @@
+import 'dart:convert';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:lingua_srs/models/lesson.dart';
+import 'package:lingua_srs/services/vocabulary_section_move.dart';
+import 'package:lingua_srs/services/yaml_parser_service.dart';
+import 'package:lingua_srs/views/yaml_import_view.dart';
+import 'package:lingua_srs/widgets/lesson_language_dialog.dart';
+
+/// A lesson's language is the one it states, or one its script shows;
+/// nothing falls back to Korean (#296).
+void main() {
+  String languageOf(String text, {String? language}) =>
+      YamlParserService.parseLessonYaml(
+        text,
+        language: language,
+      ).lesson.targetLanguage;
+
+  group('a lesson without target:', () {
+    test('takes the language its entries are keyed by', () {
+      expect(languageOf('vocabulary:\n  words:\n    - es: hola\n'), 'es');
+    });
+
+    test('is Japanese when its words are in kana', () {
+      expect(
+        languageOf('vocabulary:\n  words:\n    - word: すし\n      en: sushi\n'),
+        'ja',
+      );
+    });
+
+    test('is Chinese when its words are Han characters alone', () {
+      expect(
+        languageOf(
+          'vocabulary:\n  words:\n    - word: 学生\n      en: student\n',
+        ),
+        'zh',
+      );
+    });
+
+    test('is Japanese when its kanji words come with kana text', () {
+      expect(
+        languageOf(
+          '---\nvocabulary:\n  words:\n    - word: 学生\n      en: student\n'
+          '---\n\n# 学生\n\n学生です。\n',
+        ),
+        'ja',
+      );
+    });
+
+    test('is Korean when its words are Hangul', () {
+      expect(languageOf('vocabulary:\n  words:\n    - word: 학교\n'), 'ko');
+    });
+
+    test('without words takes the language of its text (#272)', () {
+      expect(languageOf('---\nvocabulary:\n---\n\n# 인사\n\n안녕하세요.\n'), 'ko');
+    });
+
+    test('with Latin words alone does not say its language', () {
+      expect(
+        () => languageOf('vocabulary:\n  words:\n    - word: hola\n'),
+        throwsA(isA<LessonLanguageUnknownException>()),
+      );
+      expect(
+        () => languageOf('---\nvocabulary:\n---\n\n# Saludos\n\nHola.\n'),
+        throwsA(isA<LessonLanguageUnknownException>()),
+      );
+    });
+
+    test('with Hangul and kana words does not say its language', () {
+      expect(
+        () => languageOf(
+          'vocabulary:\n  words:\n    - word: 학교\n    - word: がっこう\n',
+        ),
+        throwsA(isA<LessonLanguageUnknownException>()),
+      );
+    });
+
+    test('takes the language passed when nothing in it decides', () {
+      expect(
+        languageOf('vocabulary:\n  words:\n    - word: hola\n', language: 'es'),
+        'es',
+      );
+      expect(
+        languageOf(
+          'vocabulary:\n  words:\n    - word: olá\n',
+          language: 'pt-BR',
+        ),
+        'pt-BR',
+      );
+    });
+
+    test('keeps its own language over the one passed', () {
+      expect(
+        languageOf(
+          'target: fr\nvocabulary:\n  words:\n    - word: bonjour\n',
+          language: 'es',
+        ),
+        'fr',
+      );
+      expect(
+        languageOf('vocabulary:\n  words:\n    - word: 학교\n', language: 'es'),
+        'ko',
+      );
+    });
+  });
+
+  group('a ## Vocabulary section without frontmatter', () {
+    const latin = '# Saludos\n\n## Vocabulary\n\n- hola — hello\n';
+
+    test('takes the language of its script', () {
+      expect(languageOf('# 인사\n\n## Vocabulary\n\n- 학교 — school\n'), 'ko');
+      expect(languageOf('# 学校\n\n## Vocabulary\n\n- 学校 — school\n'), 'zh');
+    });
+
+    test('in Latin script is asked about, not read as Korean', () {
+      expect(
+        () => languageOf(latin),
+        throwsA(isA<LessonLanguageUnknownException>()),
+      );
+      final lesson = YamlParserService.parseLessonYaml(
+        latin,
+        language: 'es',
+      ).lesson;
+      expect(lesson.targetLanguage, 'es');
+      expect(lesson.vocabularies.single.targetWord, 'hola');
+    });
+
+    test('guessSectionLanguage gives no language for Latin text', () {
+      expect(YamlParserService.guessSectionLanguage('- hola — hello'), isNull);
+    });
+  });
+
+  group('Lesson', () {
+    test('fromJson needs targetLanguage instead of assuming Korean', () {
+      final json = Lesson(title: 'L', targetLanguage: 'es').toJson();
+      expect(Lesson.fromJson(json).targetLanguage, 'es');
+      expect(
+        () => Lesson.fromJson(json..remove('targetLanguage')),
+        throwsFormatException,
+      );
+    });
+  });
+
+  group('Continue without words (#272)', () {
+    const latin = '# Saludos\n\nHola.\n';
+
+    test('needs a language when the text does not show one', () {
+      expect(
+        () => VocabularySectionMove.addVocabularyKey(latin),
+        throwsA(isA<LessonLanguageUnknownException>()),
+      );
+      expect(
+        VocabularySectionMove.addVocabularyKey(latin, language: 'es'),
+        startsWith('---\ntarget: es\nvocabulary:\n---\n'),
+      );
+    });
+
+    test('uses the language the text shows over the one passed', () {
+      expect(
+        VocabularySectionMove.addVocabularyKey(
+          '# 인사\n\n안녕하세요.\n',
+          language: 'es',
+        ),
+        startsWith('---\ntarget: ko\n'),
+      );
+    });
+  });
+
+  group('picked files and ZIPs', () {
+    PickedMarkdownSource file(String name, String text) => PickedMarkdownSource(
+      name: name,
+      sourceKey: 'file:///$name',
+      bytes: utf8.encode(text),
+    );
+
+    final sources = [
+      file(
+        'es.md',
+        '---\nvocabulary:\n  words:\n    - word: hola\n---\n# Hola\n',
+      ),
+      file(
+        'fr.md',
+        '---\nvocabulary:\n  words:\n    - word: oui\n---\n# Oui\n',
+      ),
+      file('ko.md', '---\nvocabulary:\n  words:\n    - ko: 학교\n---\n# 학교\n'),
+    ];
+
+    test('lists the files that do not show their language apart', () {
+      final result = parsePickedMarkdownSources(sources, const {});
+      expect(result.errors, isEmpty);
+      expect(result.imports.map((file) => file.path), ['ko.md']);
+      expect(result.unknownLanguage.map((file) => file.path), [
+        'es.md',
+        'fr.md',
+      ]);
+      expect(result.unknownLanguage.first.file?.title, 'Hola');
+    });
+
+    test('reads them with the language given for each', () {
+      final result = parsePickedMarkdownSources(
+        sources,
+        const {},
+        languages: {
+          markdownSourceKey('file:///es.md'): 'es',
+          markdownSourceKey('file:///fr.md'): 'fr',
+        },
+      );
+      expect(result.unknownLanguage, isEmpty);
+      expect(
+        {
+          for (final file in result.imports)
+            file.path: file.preview.lesson.targetLanguage,
+        },
+        {'es.md': 'es', 'fr.md': 'fr', 'ko.md': 'ko'},
+      );
+    });
+  });
+
+  test('the language dialog accepts language codes it knows', () {
+    expect(LessonLanguageDialog.languageTag('pt-br'), 'pt-BR');
+    expect(LessonLanguageDialog.languageTag(' zh_hant_tw '), 'zh-Hant-TW');
+    expect(LessonLanguageDialog.languageTag('nl'), 'nl');
+    expect(LessonLanguageDialog.languageTag('xx'), isNull);
+    expect(LessonLanguageDialog.languageTag(''), isNull);
+  });
+}

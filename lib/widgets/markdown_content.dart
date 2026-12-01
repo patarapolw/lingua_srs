@@ -19,12 +19,19 @@ class MarkdownContent extends StatelessWidget {
   /// Called first for every tapped link; return true if it was handled.
   final bool Function(String href)? onLink;
 
+  /// The language `lingua-audio` text buttons speak in, such as the lesson's
+  /// target language. A button's own `lang` (from `<TTS lang="...">`)
+  /// overrides it, and a locale prefix on the text overrides both. When
+  /// null, the language the script of the text shows is used (#296).
+  final String? language;
+
   const MarkdownContent({
     super.key,
     required this.content,
     this.style,
     this.selectable = false,
     this.onLink,
+    this.language,
   });
 
   static String prepareSpoilerSpans(String input) => input.replaceAllMapped(
@@ -275,7 +282,7 @@ class MarkdownContent extends StatelessWidget {
         return AudioButton(
           audioUrl: uri.queryParameters['src'],
           fallbackText: textToSpeak,
-          language: 'ko',
+          language: uri.queryParameters['lang'] ?? language,
           compact: true,
         );
       }

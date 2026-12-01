@@ -131,7 +131,7 @@ void main() {
     }
 
     void addCards(AppProvider provider, List<SrsCard> cards) {
-      final lesson = Lesson(title: 'L');
+      final lesson = Lesson(targetLanguage: 'ko', title: 'L');
       for (var i = 0; i < cards.length; i++) {
         lesson.vocabularies.add(
           VocabItem(

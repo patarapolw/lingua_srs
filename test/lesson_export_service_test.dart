@@ -75,8 +75,8 @@ void main() {
 
   test('sanitizes archive paths and disambiguates duplicate lesson names', () {
     final lessons = [
-      Lesson(id: 'first', title: '../Same'),
-      Lesson(id: 'second', title: '../Same'),
+      Lesson(targetLanguage: 'ko', id: 'first', title: '../Same'),
+      Lesson(targetLanguage: 'ko', id: 'second', title: '../Same'),
     ];
 
     final archive = ZipDecoder().decodeBytes(

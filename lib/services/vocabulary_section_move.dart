@@ -63,12 +63,16 @@ class VocabularySectionMove {
   /// when the words cannot be added safely.
   static VocabularySectionMove apply(
     String markdown,
-    VocabularySectionReading reading,
-  ) {
+    VocabularySectionReading reading, {
+    String? language,
+  }) {
     if (YamlParserService.frontmatterSpan(markdown) == null) {
       // Markdown without frontmatter: give it one, naming the language its
       // words were read in, so they can be written there.
-      final guessed = YamlParserService.parseLessonYaml(markdown);
+      final guessed = YamlParserService.parseLessonYaml(
+        markdown,
+        language: language,
+      );
       if (!guessed.wordsFromSection) {
         throw const FormatException('The lesson has no frontmatter.');
       }
@@ -77,7 +81,10 @@ class VocabularySectionMove {
           '${markdown.trimLeft()}';
     }
     final span = YamlParserService.frontmatterSpan(markdown)!;
-    final before = YamlParserService.parseLessonYaml(markdown);
+    final before = YamlParserService.parseLessonYaml(
+      markdown,
+      language: language,
+    );
     final lesson = before.lesson;
     final toAdd = newWords(before, reading.words);
 
@@ -121,7 +128,7 @@ class VocabularySectionMove {
     if (markdown.endsWith('\n') && !rest.endsWith('\n')) rest = '$rest\n';
     final text = markdown.substring(0, span.$1) + yaml + rest;
 
-    final after = YamlParserService.parseLessonYaml(text);
+    final after = YamlParserService.parseLessonYaml(text, language: language);
     if (after.lesson.vocabularies.length !=
             lesson.vocabularies.length + toAdd.length ||
         after.vocabularySection != null) {
@@ -157,12 +164,17 @@ class VocabularySectionMove {
   /// [markdown], Markdown with no source of words
   /// ([YamlParserService.needsVocabulary]), with an empty `vocabulary:` so it
   /// imports as a lesson, and a `target:` naming the language guessed from
-  /// its text ([YamlParserService.guessSectionLanguage]) when it has none.
-  /// Frontmatter it already has is kept as written; Markdown without any
-  /// gets one. Throws a [FormatException] when the result still can't be
-  /// read as a lesson.
-  static String addVocabularyKey(String markdown) {
-    final language = YamlParserService.guessSectionLanguage(markdown);
+  /// its text ([YamlParserService.guessSectionLanguage]), else [language],
+  /// when it has none. Frontmatter it already has is kept as written;
+  /// Markdown without any gets one. Throws a [LessonLanguageUnknownException]
+  /// when it needs a `target:` that neither its text nor [language] gives,
+  /// and a [FormatException] when the result still can't be read as a
+  /// lesson.
+  static String addVocabularyKey(String markdown, {String? language}) {
+    final chosen = language?.trim();
+    final guessed =
+        YamlParserService.guessSectionLanguage(markdown) ??
+        (chosen == null || chosen.isEmpty ? null : chosen);
     final span = YamlParserService.frontmatterSpan(markdown);
     Object? doc;
     if (span != null) {
@@ -183,15 +195,19 @@ class VocabularySectionMove {
           'language',
         ].contains(key.toString().trim().toLowerCase()),
       );
+      if (!hasTarget && guessed == null) {
+        throw const LessonLanguageUnknownException();
+      }
       text =
           markdown.substring(0, span.$1) +
-          (hasTarget ? '' : 'target: $language\n') +
+          (hasTarget ? '' : 'target: $guessed\n') +
           yaml +
           (doc.containsKey('vocabulary') ? '' : 'vocabulary:\n') +
           markdown.substring(span.$2);
     } else {
+      if (guessed == null) throw const LessonLanguageUnknownException();
       text =
-          '---\ntarget: $language\nvocabulary:\n---\n\n'
+          '---\ntarget: $guessed\nvocabulary:\n---\n\n'
           '${markdown.trimLeft()}';
     }
     YamlParserService.parseLessonYaml(text);

@@ -121,12 +121,16 @@ abstract final class LessonHtml {
       case 'lingua-audio':
         final source = params['src'];
         final spoken = params['text'];
+        final lang = params['lang'];
         if (source == null && spoken == null) return null;
         return md.Element('button', [md.Text('&#128266;')])
           ..attributes['type'] = 'button'
           ..attributes['class'] = source != null ? 'audio' : 'tts'
           ..attributes[source != null ? 'data-src' : 'data-text'] =
               (source ?? spoken)!
+          ..attributes.addAll({
+            if (source == null && lang != null) 'data-lang': lang,
+          })
           ..attributes['aria-label'] = source != null
               ? 'Play audio'
               : 'Read aloud';
@@ -261,7 +265,10 @@ if (!window.__linguaBound) {
     var audio = t.closest('button.audio');
     if (audio) { linguaPost({type: 'audio', src: audio.dataset.src}); return; }
     var tts = t.closest('button.tts');
-    if (tts) { linguaPost({type: 'tts', text: tts.dataset.text}); return; }
+    if (tts) {
+      linguaPost({type: 'tts', text: tts.dataset.text, lang: tts.dataset.lang});
+      return;
+    }
     var link = t.closest('a[href]');
     if (link) {
       e.preventDefault();

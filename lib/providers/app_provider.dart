@@ -119,6 +119,7 @@ class AppProvider extends ChangeNotifier implements SyncRecordStore {
   List<VocabMergeRecord> _mergeHistory = [];
   static const int _maxMergeHistory = 20;
   LeftReview? _leftReview;
+  DateTime? _lastReviewLeftAt;
   static const int _maxItemsPerRequest = 150;
   Map<String, List<AiDiscussionMessage>> _aiDiscussions = {};
 
@@ -321,8 +322,30 @@ class AppProvider extends ChangeNotifier implements SyncRecordStore {
 
   /// Set by the study view when it is left, and cleared when the review is
   /// reopened. Notifies nobody: it can be set while the study view is torn
-  /// down, and the lesson list reads it only when Undo is asked for.
-  set leftReview(LeftReview? review) => _leftReview = review;
+  /// down, and the lesson list reads it only when Undo is asked for. Setting
+  /// a review also saves when it was left ([lastReviewLeftAt]).
+  set leftReview(LeftReview? review) {
+    _leftReview = review;
+    if (review == null) return;
+    _lastReviewLeftAt = review.leftAt;
+    unawaited(StorageService.saveLastReviewLeftAt(review.leftAt));
+  }
+
+  /// When a review was last left with something done in it, saved so that
+  /// it outlasts [leftReview]: after a restart, or once that review is
+  /// dropped, a merge older than this is not the last action, so Undo does
+  /// not offer it.
+  DateTime? get lastReviewLeftAt => _lastReviewLeftAt;
+
+  /// Forgets the left review and when it was left: a reopened review was
+  /// left again with everything in it undone, so an earlier merge is the
+  /// last action again.
+  void forgetLeftReview() {
+    _leftReview = null;
+    _lastReviewLeftAt = null;
+    unawaited(StorageService.saveLastReviewLeftAt(null));
+  }
+
   bool get isLoading => _isLoading;
   String? get selectedLessonId => _selectedLessonId;
   int get maxReviews24h => _maxReviews24h;
@@ -650,6 +673,7 @@ class AppProvider extends ChangeNotifier implements SyncRecordStore {
     _syncPairing = await StorageService.loadSyncPairing();
     _lastSyncedAt = await StorageService.loadLastSyncedAt();
     _mergeHistory = await StorageService.loadMergeHistory();
+    _lastReviewLeftAt = await StorageService.loadLastReviewLeftAt();
     _aiDiscussions = results.$3;
     _maxReviews24h = results.$4;
     _reviewTimestamps24h = results.$5;
@@ -1995,6 +2019,15 @@ class AppProvider extends ChangeNotifier implements SyncRecordStore {
   /// has none, and is to be imported again even if it has not changed.
   bool hasLessonForFile(Lesson file) => _importTarget(file).$1 != null;
 
+  /// The language of the lesson saved from [file] (a lesson without its
+  /// vocabulary, [YamlParserService.lessonFileInfo]), matched by its path,
+  /// or null. A file that doesn't say its language keeps the one it was
+  /// imported with, instead of asking again (#296).
+  String? savedLanguageForFile(Lesson file) {
+    final (lesson, ask) = _importTarget(file);
+    return lesson == null || ask ? null : lesson.targetLanguage;
+  }
+
   /// What [markdown], the text of a lesson file, needs for its vocabulary
   /// to say what the app does, or null when it needs nothing or no saved
   /// lesson is at the file's virtual path. [file] is the file without its
@@ -3118,10 +3151,22 @@ class AppProvider extends ChangeNotifier implements SyncRecordStore {
     });
   }
 
-  /// KO ➔ EN: only words with the same Korean spelling matter. No request is
-  /// made when there are none.
+  /// The language of the lesson [vocab] is in, or null.
+  String? _languageOfVocab(VocabItem vocab) => _lessons
+      .where(
+        (lesson) => lesson.vocabularies.any(
+          (word) => identical(word, vocab) || word.id == vocab.id,
+        ),
+      )
+      .firstOrNull
+      ?.targetLanguage;
+
+  /// Target ➔ EN: only words with the same spelling matter. No request is
+  /// made when there are none. [language] is the word's lesson language,
+  /// for a word not saved yet; else it is looked up.
   Future<SimilarMeaningResult> suggestKoEnHint(
     VocabItem vocab, {
+    String? language,
     http.Client? client,
   }) {
     return _withAi(() async {
@@ -3129,7 +3174,11 @@ class AppProvider extends ChangeNotifier implements SyncRecordStore {
       if (sameForm.isEmpty) {
         return const SimilarMeaningResult(hint: '', similar: []);
       }
-      final prompt = VocabAiPrompts.koEnPrompt(vocab, sameForm);
+      final prompt = VocabAiPrompts.koEnPrompt(
+        vocab,
+        sameForm,
+        language: language ?? _languageOfVocab(vocab),
+      );
       final reply = await DeepSeekService.completeJson(
         apiKey: _deepSeekApiKey,
         messages: prompt.messages,
@@ -3139,9 +3188,11 @@ class AppProvider extends ChangeNotifier implements SyncRecordStore {
     });
   }
 
-  /// EN ➔ KO: near-synonyms with different Korean forms, from all same-POS vocab.
+  /// EN ➔ target: near-synonyms with different forms, from all same-POS
+  /// vocab. [language] is as for [suggestKoEnHint].
   Future<SimilarMeaningResult> suggestEnKoHint(
     VocabItem vocab, {
+    String? language,
     http.Client? client,
   }) {
     return _withAi(() async {
@@ -3153,7 +3204,12 @@ class AppProvider extends ChangeNotifier implements SyncRecordStore {
         vocab,
         VocabSimilarity.similarPool(vocab, vocabGroups),
       );
-      final prompt = VocabAiPrompts.enKoPrompt(vocab, sameFront, pool);
+      final prompt = VocabAiPrompts.enKoPrompt(
+        vocab,
+        sameFront,
+        pool,
+        language: language ?? _languageOfVocab(vocab),
+      );
       final reply = await DeepSeekService.completeJson(
         apiKey: _deepSeekApiKey,
         messages: prompt.messages,
