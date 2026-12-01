@@ -166,21 +166,38 @@ class StorageService {
     }
   }
 
-  /// When a review was last left with something done in it, so that Undo
-  /// on the lesson list knows, even after a restart, that a merge before it
-  /// is no longer the last action.
-  static Future<DateTime?> loadLastReviewLeftAt() async {
+  /// When a review was last left with something done in it, by language
+  /// ([Lesson.languageKey]), so that Undo on the lesson list knows, even
+  /// after a restart, that a merge before it is no longer the last action
+  /// in that language. An older single time, of no language, is dropped.
+  static Future<Map<String, DateTime>> loadLastReviewLeftAt() async {
     final prefs = await SharedPreferences.getInstance();
     final raw = prefs.getString(_keyLastReviewLeftAt);
-    return raw == null ? null : tryLoadedTime(raw);
+    if (raw == null) return {};
+    try {
+      final decoded = jsonDecode(raw);
+      if (decoded is! Map) return {};
+      return {
+        for (final MapEntry(:key, :value) in decoded.entries)
+          if (value is String) '$key': ?tryLoadedTime(value),
+      };
+    } on FormatException {
+      return {};
+    }
   }
 
-  static Future<void> saveLastReviewLeftAt(DateTime? time) async {
+  static Future<void> saveLastReviewLeftAt(Map<String, DateTime> times) async {
     final prefs = await SharedPreferences.getInstance();
-    if (time == null) {
+    if (times.isEmpty) {
       await prefs.remove(_keyLastReviewLeftAt);
     } else {
-      await prefs.setString(_keyLastReviewLeftAt, savedTime(time));
+      await prefs.setString(
+        _keyLastReviewLeftAt,
+        jsonEncode({
+          for (final MapEntry(:key, :value) in times.entries)
+            key: savedTime(value),
+        }),
+      );
     }
   }
 

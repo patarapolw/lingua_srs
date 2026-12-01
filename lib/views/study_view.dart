@@ -672,6 +672,9 @@ class LeftStudySession implements LeftReview {
   });
 
   @override
+  String get language => queue.first.lesson.languageKey;
+
+  @override
   String get kind => leftReviewKind(
     recentMistakesOnly: recentMistakesOnly,
     preview: previewCards != null,
@@ -932,7 +935,7 @@ class _StudyViewState extends State<StudyView> {
   /// the lesson list can reopen it. Null when nothing was done in it, so
   /// there is nothing to go back to.
   LeftStudySession? _leftSession() {
-    if (_undoStack.isEmpty) return null;
+    if (_undoStack.isEmpty || _queue.isEmpty) return null;
     return LeftStudySession(
       leftAt: DateTime.now(),
       lessonId: widget.lessonId,
@@ -969,7 +972,7 @@ class _StudyViewState extends State<StudyView> {
     } else if (widget.reopened != null) {
       // Everything in the reopened review was undone: leaving it is no
       // longer an action to undo.
-      _provider.forgetLeftReview();
+      _provider.forgetLeftReview(widget.reopened!.language);
     }
     _keyboardFocusNode.dispose();
     super.dispose();

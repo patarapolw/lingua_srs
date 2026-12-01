@@ -39,7 +39,8 @@ typedef LessonListUndo = ({
 /// there is none.
 LessonListUndo? lessonListUndo(AppProvider provider) {
   final review = provider.leftReview;
-  final merge = provider.mergeHistory.firstOrNull;
+  // Both are of the language shown: another language's are its own.
+  final merge = provider.lastMerge;
   if (review != null &&
       (merge == null || !merge.createdAt.isAfter(review.leftAt))) {
     return (label: 'Undo: back to ${review.kind}', review: review, merge: null);
@@ -840,8 +841,12 @@ class LessonListView extends StatelessWidget {
                 return PopupMenuButton<String>(
                   tooltip: 'More options',
                   icon: const Icon(Icons.more_vert),
+                  // Wide enough that short labels don't squeeze it.
+                  constraints: const BoxConstraints(minWidth: 240),
                   onSelected: (action) {
-                    if (action == 'ai') showAiMergeSuggestions(context);
+                    if (action == 'merge') {
+                      unawaited(showSuggestMerges(context));
+                    }
                     if (action == 'undo') unawaited(undoOnLessonList(context));
                     if (action == 'activity' && onOpenStudyActivity != null) {
                       onOpenStudyActivity!();
@@ -856,15 +861,14 @@ class LessonListView extends StatelessWidget {
                   },
                   itemBuilder: (_) => [
                     _undoMenuItem(lessonListUndo(provider)),
-                    if (provider.canUseAi)
-                      const PopupMenuItem(
-                        value: 'ai',
-                        child: ListTile(
-                          leading: Icon(Icons.auto_awesome),
-                          title: Text('Suggest merges with AI'),
-                          contentPadding: EdgeInsets.zero,
-                        ),
+                    const PopupMenuItem(
+                      value: 'merge',
+                      child: ListTile(
+                        leading: Icon(Icons.merge_type),
+                        title: Text('Find duplicates'),
+                        contentPadding: EdgeInsets.zero,
                       ),
+                    ),
                     if (showStudyActivity)
                       const PopupMenuItem(
                         value: 'activity',

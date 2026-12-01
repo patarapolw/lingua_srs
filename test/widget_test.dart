@@ -553,22 +553,58 @@ void main() {
     expect(find.text('Restore'), findsOneWidget);
   });
 
-  testWidgets('More options hides AI suggestions without a DeepSeek key', (
+  /// Waits for Find duplicates to finish looking, in the background.
+  Future<void> waitForDuplicates(WidgetTester tester) async {
+    final spinner = find.descendant(
+      of: find.byType(DuplicateMergesDialog),
+      matching: find.byType(CircularProgressIndicator),
+    );
+    for (var i = 0; i < 100 && spinner.evaluate().isNotEmpty; i++) {
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 20)),
+      );
+      await tester.pump();
+    }
+    expect(spinner, findsNothing, reason: 'duplicates never came');
+    await tester.pumpAndSettle();
+  }
+
+  Future<void> openSuggestMerges(WidgetTester tester) async {
+    await tester.tap(find.byTooltip('More options'));
+    await tester.pumpAndSettle();
+    // The menu item is named like the dialog it opens.
+    expect(find.text('Suggest merges'), findsNothing);
+    await tester.tap(find.text('Find duplicates'));
+    await tester.pump();
+    expect(find.byType(DuplicateMergesDialog), findsOneWidget);
+    await waitForDuplicates(tester);
+  }
+
+  /// Opens the ⋮ menu of Find duplicates: Undo last merge, and AI.
+  Future<void> openMoreMergeOptions(WidgetTester tester) async {
+    await tester.tap(find.byTooltip('More merge options'));
+    await tester.pumpAndSettle();
+  }
+
+  ListTile suggestMergesTile(WidgetTester tester, String title) =>
+      tester.widget<ListTile>(find.widgetWithText(ListTile, title));
+
+  testWidgets('Suggest merges disables AI without a DeepSeek key', (
     tester,
   ) async {
     await pumpApp(tester);
-    await tester.tap(find.byTooltip('More options'));
-    await tester.pumpAndSettle();
-    expect(find.text('Suggest merges with AI'), findsNothing);
+    await openSuggestMerges(tester);
+    await openMoreMergeOptions(tester);
+    expect(suggestMergesTile(tester, 'Suggest with AI').enabled, isFalse);
+    // Nothing merged yet.
+    expect(suggestMergesTile(tester, 'Undo last merge').enabled, isFalse);
   });
 
-  testWidgets('More options offers AI suggestions with a DeepSeek key', (
-    tester,
-  ) async {
+  testWidgets('Suggest merges offers AI with a DeepSeek key', (tester) async {
     await pumpApp(tester, {'lingua_srs_deepseek_api_key': 'test-key'});
-    await tester.tap(find.byTooltip('More options'));
-    await tester.pumpAndSettle();
-    expect(find.text('Suggest merges with AI'), findsOneWidget);
+    await openSuggestMerges(tester);
+    await openMoreMergeOptions(tester);
+    expect(suggestMergesTile(tester, 'Suggest with AI').enabled, isTrue);
   });
 
   group('AI features setting', () {
@@ -614,9 +650,11 @@ void main() {
       await tester.pumpAndSettle();
       expect(discussionsTab(), findsNothing);
 
-      await tester.tap(find.byTooltip('More options'));
-      await tester.pumpAndSettle();
-      expect(find.text('Suggest merges with AI'), findsNothing);
+      await openSuggestMerges(tester);
+      await openMoreMergeOptions(tester);
+      expect(find.text('Suggest with AI'), findsNothing);
+      // Merging without AI stays.
+      expect(find.text('Undo last merge'), findsOneWidget);
     });
 
     testWidgets('hides the edit dialog AI buttons even with a key', (
@@ -1848,6 +1886,173 @@ vocabulary:
       expect(provider.mergeHistory.single.source, 'ai');
       expect(find.byType(VocabEditDialog), findsNothing);
     });
+  });
+
+  testWidgets('Suggest merges: Undo last merge takes back the newest merge', (
+    tester,
+  ) async {
+    final provider = await loadedProvider(tester);
+    final l1 = await seed(tester, provider, 'L1', 'nouns', '배', 'pear');
+    final l2 = await seed(tester, provider, 'L2', 'nouns', '배', 'a pear');
+    final record = (await tester.runAsync(
+      () => provider.mergeVocab(
+        survivorId: only(l1).id,
+        absorbedIds: [only(l2).id],
+      ),
+    ))!;
+    await pumpWith(tester, provider, opener(showSuggestMerges));
+    await tester.tap(find.text('open'));
+    await tester.pump();
+    await waitForDuplicates(tester);
+    await openMoreMergeOptions(tester);
+
+    await tester.tap(find.text('Undo last merge'));
+    await tester.pump();
+    await waitFor(tester, () => provider.mergeHistory.isEmpty);
+    await tester.pumpAndSettle();
+    expect(only(l2).id, isNot(only(l1).id));
+    expect(find.text('Merge undone: ${record.label}'), findsOneWidget);
+  });
+
+  testWidgets('Find duplicates: a likely pair is merged once confirmed', (
+    tester,
+  ) async {
+    final provider = await loadedProvider(tester);
+    final l1 = await seed(
+      tester,
+      provider,
+      'L1',
+      'adjectives',
+      '아름답다',
+      'beautiful',
+    );
+    final l2 = await seed(
+      tester,
+      provider,
+      'L2',
+      'adjectives',
+      '아름답다',
+      'to be beautiful',
+    );
+    await seed(tester, provider, 'L3', 'nouns', '물', 'water');
+    await pumpWith(tester, provider, opener(showSuggestMerges));
+    await tester.tap(find.text('open'));
+    await tester.pump();
+    await waitForDuplicates(tester);
+
+    final pairs = find.descendant(
+      of: find.byType(DuplicateMergesDialog),
+      matching: find.byType(ListTile),
+    );
+    expect(pairs, findsOneWidget);
+    expect(find.textContaining('same word'), findsOneWidget);
+    await tester.tap(pairs);
+    await tester.pumpAndSettle();
+
+    final confirm = find.byType(ConfirmMergeDialog);
+    await tester.tap(
+      find.descendant(of: confirm, matching: find.byType(CheckboxListTile)),
+    );
+    await tester.pump();
+    await tester.tap(
+      find.descendant(
+        of: confirm,
+        matching: find.widgetWithText(FilledButton, 'Merge'),
+      ),
+    );
+    await tester.pump();
+    await waitFor(tester, () => provider.mergeHistory.length == 1);
+    await tester.pumpAndSettle();
+    expect(only(l2).id, only(l1).id);
+    expect(find.textContaining('Merged'), findsOneWidget);
+  });
+
+  testWidgets('Find duplicates merges with AI features turned off', (
+    tester,
+  ) async {
+    final provider = await loadedProvider(tester, {
+      'lingua_srs_deepseek_api_key': 'test-key',
+      'lingua_srs_show_ai': false,
+    });
+    expect(provider.showAi, isFalse);
+    final l1 = await seed(tester, provider, 'L1', 'nouns', '배', 'pear');
+    final l2 = await seed(tester, provider, 'L2', 'nouns', '배', 'a pear');
+    await pumpWith(tester, provider, opener(showSuggestMerges));
+    await tester.tap(find.text('open'));
+    await tester.pump();
+    await waitForDuplicates(tester);
+    await openMoreMergeOptions(tester);
+    expect(find.text('Undo last merge'), findsOneWidget);
+    expect(find.text('Suggest with AI'), findsNothing);
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pumpAndSettle();
+    await tester.tap(
+      find.descendant(
+        of: find.byType(DuplicateMergesDialog),
+        matching: find.byType(ListTile),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final confirm = find.byType(ConfirmMergeDialog);
+    await tester.tap(
+      find.descendant(of: confirm, matching: find.byType(CheckboxListTile)),
+    );
+    await tester.pump();
+    await tester.tap(
+      find.descendant(
+        of: confirm,
+        matching: find.widgetWithText(FilledButton, 'Merge'),
+      ),
+    );
+    await tester.pump();
+    await waitFor(tester, () => provider.mergeHistory.length == 1);
+    await tester.pumpAndSettle();
+    expect(only(l2).id, only(l1).id);
+  });
+
+  testWidgets('Find duplicates fills a phone screen without the keyboard', (
+    tester,
+  ) async {
+    final provider = await loadedProvider(tester);
+    await pumpWith(tester, provider, opener(showSuggestMerges));
+    tester.view.physicalSize = const Size(400, 800);
+    await tester.pump();
+    await tester.tap(find.text('open'));
+    await tester.pump();
+    await waitForDuplicates(tester);
+    final dialog = tester.getSize(find.byType(AlertDialog));
+    expect(dialog.width, greaterThanOrEqualTo(400 - 2 * 12));
+    expect(dialog.height, greaterThan(600));
+    final field = tester.widget<TextField>(
+      find.descendant(
+        of: find.byType(DuplicateMergesDialog),
+        matching: find.byType(TextField),
+      ),
+    );
+    expect(field.autofocus, isFalse);
+  });
+
+  testWidgets('Find duplicates: a searched word opens the merge picker', (
+    tester,
+  ) async {
+    final provider = await loadedProvider(tester);
+    await seed(tester, provider, 'L1', 'nouns', '물', 'water');
+    await seed(tester, provider, 'L2', 'nouns', '불', 'fire');
+    await pumpWith(tester, provider, opener(showSuggestMerges));
+    await tester.tap(find.text('open'));
+    await tester.pump();
+    await waitForDuplicates(tester);
+    expect(
+      find.text('No likely duplicates. Search for a word instead.'),
+      findsOneWidget,
+    );
+
+    await tester.enterText(find.byType(TextField), 'water');
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('물 — water'));
+    await tester.pumpAndSettle();
+    expect(find.byType(MergePickerDialog), findsOneWidget);
+    expect(find.text('Merge "물 — water" with…'), findsOneWidget);
   });
 
   testWidgets('Undo on the lesson list takes back the newest merge first', (

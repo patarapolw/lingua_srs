@@ -453,3 +453,237 @@ class _AiMergeDialogState extends State<_AiMergeDialog> {
     );
   }
 }
+
+/// What was picked from Find duplicates' own ⋮ menu.
+enum _MoreMergeChoice { undo, ai }
+
+/// Find duplicates, from the lessons screen's ⋮ menu (named like the
+/// dialog it opens): pick a likely pair, or search for a word and pick what to
+/// merge it with; then confirm, as when merging from a word's editor. Its
+/// own ⋮ menu offers Undo last merge and Suggest merges with AI.
+/// Returns true if something was merged.
+Future<bool> showSuggestMerges(BuildContext context) async {
+  final provider = context.read<AppProvider>();
+  final picked = await showDialog<Object>(
+    context: context,
+    builder: (_) => DuplicateMergesDialog(groups: provider.vocabGroups),
+  );
+  if (picked == null || !context.mounted) return false;
+  final messenger = ScaffoldMessenger.of(context);
+  if (picked == _MoreMergeChoice.undo) {
+    final merge = provider.lastMerge;
+    if (merge == null) return false;
+    final result = await provider.undoMerge(merge.id);
+    messenger.showSnackBar(
+      SnackBar(
+        content: Text(
+          result.missing == 0
+              ? 'Merge undone: ${merge.label}'
+              : 'Restored ${result.restored}; '
+                    '${result.missing} entries were deleted or changed.',
+        ),
+      ),
+    );
+    return false;
+  }
+  if (picked == _MoreMergeChoice.ai) {
+    return await showAiMergeSuggestions(context) ?? false;
+  }
+  if (picked is VocabGroup) return startManualMerge(context, picked.entry);
+  if (picked is! DuplicatePair) return false;
+
+  final survivorId = await showDialog<String>(
+    context: context,
+    builder: (_) => ConfirmMergeDialog(a: picked.a, b: picked.b),
+  );
+  if (survivorId == null) return false;
+  final absorbedId = survivorId == picked.a.id ? picked.b.id : picked.a.id;
+  final record = await provider.mergeVocab(
+    survivorId: survivorId,
+    absorbedIds: [absorbedId],
+  );
+  if (record == null) return false;
+  showMergeUndoSnackBar(messenger, provider, [record]);
+  return true;
+}
+
+/// Likely duplicate pairs across the collection; typing searches every word
+/// instead. Pops with the [DuplicatePair] or the [VocabGroup] picked, or
+/// with what was picked from its ⋮ menu.
+@visibleForTesting
+class DuplicateMergesDialog extends StatefulWidget {
+  const DuplicateMergesDialog({super.key, required this.groups});
+  final List<VocabGroup> groups;
+
+  @override
+  State<DuplicateMergesDialog> createState() => _DuplicateMergesDialogState();
+}
+
+class _DuplicateMergesDialogState extends State<DuplicateMergesDialog> {
+  String _query = '';
+  List<DuplicatePair>? _pairs;
+  Object? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    _findPairs();
+  }
+
+  Future<void> _findPairs() async {
+    setState(() => _error = null);
+    try {
+      final pairs = await VocabPickerSearch.likelyDuplicatesInBackground(
+        widget.groups,
+      );
+      if (mounted) setState(() => _pairs = pairs);
+    } catch (error) {
+      // Never leave the spinner turning: say so, and offer to try again.
+      if (mounted) setState(() => _error = error);
+    }
+  }
+
+  Widget _pairList() {
+    final pairs = _pairs;
+    if (_error != null) {
+      return Center(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              'Could not look for duplicates: $_error',
+              style: TextStyle(color: Theme.of(context).colorScheme.error),
+              textAlign: TextAlign.center,
+            ),
+            TextButton(onPressed: _findPairs, child: const Text('Retry')),
+          ],
+        ),
+      );
+    }
+    if (pairs == null) {
+      return const Center(child: CircularProgressIndicator());
+    }
+    if (pairs.isEmpty) {
+      return const Center(
+        child: Text('No likely duplicates. Search for a word instead.'),
+      );
+    }
+    return ListView.builder(
+      itemCount: pairs.length,
+      itemBuilder: (_, i) {
+        final pair = pairs[i];
+        return ListTile(
+          title: Text(pair.a.label),
+          subtitle: Text('${pair.b.label}\n${_matchBadge(pair.matches)}'),
+          isThreeLine: true,
+          trailing: const Icon(Icons.merge_type),
+          onTap: () => Navigator.pop(context, pair),
+        );
+      },
+    );
+  }
+
+  Widget _searchList() {
+    final hits = VocabPickerSearch.searchAll(_query, widget.groups);
+    if (hits.isEmpty) {
+      return const Center(child: Text('No matching vocabulary.'));
+    }
+    return ListView.builder(
+      itemCount: hits.length,
+      itemBuilder: (_, i) {
+        final g = hits[i];
+        return ListTile(
+          title: Text(g.label),
+          subtitle: Text(
+            '${g.entry.pos} • ${g.lessonTitles.join(', ')} • '
+            '${g.reviews} reviews',
+          ),
+          onTap: () => Navigator.pop(context, g),
+        );
+      },
+    );
+  }
+
+  /// Undo last merge and Suggest merges with AI. The dialog pops with the
+  /// pick, for [showSuggestMerges] to act on.
+  Widget _moreMenu() {
+    final provider = context.watch<AppProvider>();
+    final lastMerge = provider.lastMerge;
+    // Titles only: the undo snack bar names the merge, and a disabled AI
+    // item matches the other AI buttons without a key.
+    return PopupMenuButton<_MoreMergeChoice>(
+      tooltip: 'More merge options',
+      icon: const Icon(Icons.more_vert),
+      onSelected: (choice) => Navigator.pop(context, choice),
+      itemBuilder: (_) => [
+        PopupMenuItem(
+          value: _MoreMergeChoice.undo,
+          enabled: lastMerge != null,
+          child: ListTile(
+            leading: const Icon(Icons.undo),
+            title: const Text('Undo last merge'),
+            enabled: lastMerge != null,
+            contentPadding: EdgeInsets.zero,
+          ),
+        ),
+        // Hidden with the other AI features when they are turned off.
+        if (provider.showAi)
+          PopupMenuItem(
+            value: _MoreMergeChoice.ai,
+            enabled: provider.canUseAi,
+            child: ListTile(
+              leading: const Icon(Icons.auto_awesome),
+              title: const Text('Suggest with AI'),
+              enabled: provider.canUseAi,
+              contentPadding: EdgeInsets.zero,
+            ),
+          ),
+      ],
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    // On a phone, use most of the screen, and don't pop the keyboard up
+    // over the likely pairs before anyone asks to search.
+    final compact = MediaQuery.sizeOf(context).width < 600;
+    return AlertDialog(
+      insetPadding: compact
+          ? const EdgeInsets.symmetric(horizontal: 12, vertical: 24)
+          : null,
+      contentPadding: compact ? const EdgeInsets.fromLTRB(16, 12, 16, 0) : null,
+      titlePadding: compact ? const EdgeInsets.fromLTRB(24, 16, 8, 0) : null,
+      title: Row(
+        children: [
+          const Expanded(child: Text('Find duplicates')),
+          _moreMenu(),
+        ],
+      ),
+      content: SizedBox(
+        width: compact ? double.maxFinite : 520,
+        // AlertDialog shrinks this to what fits, keyboard included.
+        height: compact ? double.maxFinite : 440,
+        child: Column(
+          children: [
+            TextField(
+              autofocus: !compact,
+              decoration: const InputDecoration(
+                prefixIcon: Icon(Icons.search),
+                hintText: 'Search words or meanings',
+              ),
+              onChanged: (v) => setState(() => _query = v.trim()),
+            ),
+            const SizedBox(height: 8),
+            Expanded(child: _query.isEmpty ? _pairList() : _searchList()),
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: const Text('Cancel'),
+        ),
+      ],
+    );
+  }
+}

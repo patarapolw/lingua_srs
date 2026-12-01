@@ -118,4 +118,97 @@ void main() {
       );
     });
   });
+
+  group('VocabPickerSearch.likelyDuplicates', () {
+    // Sets of sets compare by identity, so a pair is its sorted ids.
+    String key(String x, String y) => ([x, y]..sort()).join('|');
+    Set<String> pairIds(List<DuplicatePair> pairs) => {
+      for (final p in pairs) key(p.a.id, p.b.id),
+    };
+
+    test('pairs same Korean, Korean variants and same meanings', () {
+      final pairs = pairIds(VocabPickerSearch.likelyDuplicates(pool));
+      expect(pairs, contains(key('cur', 'same')));
+      expect(pairs, contains(key('cur', 'variant')));
+      expect(pairs, contains(key('cur', 'meaning')));
+      expect(pairs.where((p) => p.contains('other')), isEmpty);
+    });
+
+    test('best pairs first, each pair once, with its matches', () {
+      final pairs = VocabPickerSearch.likelyDuplicates(pool);
+      expect({pairs.first.a.id, pairs.first.b.id}, {'cur', 'same'});
+      expect(pairs.first.matches, contains(PickerMatch.sameKorean));
+      expect(pairIds(pairs), hasLength(pairs.length));
+    });
+
+    test('keeps an irregular stem with its other form', () {
+      final pairs = pairIds(
+        VocabPickerSearch.likelyDuplicates([
+          vg('a', '듣다', 'to listen', pos: 'verbs'),
+          vg('b', '들어', 'listen', pos: 'verbs'),
+          vg('c', '크다', 'big'),
+        ]),
+      );
+      expect(pairs, contains(key('a', 'b')));
+    });
+
+    test('finds nothing among unrelated words', () {
+      expect(
+        VocabPickerSearch.likelyDuplicates([
+          vg('a', '크다', 'big'),
+          vg('b', '물', 'water', pos: 'nouns'),
+        ]),
+        isEmpty,
+      );
+    });
+  });
+
+  group('VocabPickerSearch.searchAll', () {
+    test('finds words by Korean or English, best first', () {
+      expect(
+        VocabPickerSearch.searchAll('아름답다', pool).map((g) => g.id).take(2),
+        unorderedEquals(['cur', 'same']),
+      );
+      expect(VocabPickerSearch.searchAll('big', pool).map((g) => g.id), [
+        'other',
+      ]);
+      expect(VocabPickerSearch.searchAll('  ', pool), isEmpty);
+    });
+  });
+
+  test(
+    'likelyDuplicatesInBackground finds what likelyDuplicates does',
+    () async {
+      final background = await VocabPickerSearch.likelyDuplicatesInBackground(
+        pool,
+      );
+      final direct = VocabPickerSearch.likelyDuplicates(pool);
+      // Match sets compare by identity, so each pair is compared as text.
+      String describe(DuplicatePair p) =>
+          '${p.a.id} ${p.b.id} ${p.score} '
+          '${[for (final m in p.matches) m.name]..sort()}';
+      expect(background.map(describe), direct.map(describe));
+    },
+  );
+
+  test('likelyDuplicates stays quick for words with no Hangul or meaning', () {
+    // Before, every such word shared one empty key and all were compared.
+    final words = [
+      for (var i = 0; i < 4000; i++)
+        vg(
+          'w$i',
+          String.fromCharCodes([0x4E00 + i, 0x4E00 + i * 7 % 20000]),
+          '',
+        ),
+      vg('a', 'water', 'agua'),
+      vg('b', 'Water', 'agua'),
+    ];
+    final watch = Stopwatch()..start();
+    final pairs = VocabPickerSearch.likelyDuplicates(words);
+    expect(watch.elapsed, lessThan(const Duration(seconds: 5)));
+    expect(
+      pairs.where((p) => {p.a.id, p.b.id}.containsAll(['a', 'b'])),
+      hasLength(1),
+    );
+  });
 }
