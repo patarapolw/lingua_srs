@@ -21,8 +21,9 @@ class MarkdownContent extends StatelessWidget {
   final bool Function(String href)? onLink;
 
   /// The language `lingua-audio` text buttons speak in, such as the lesson's
-  /// target language. A locale prefix on the text overrides it. When null,
-  /// [AudioService.defaultTtsLanguage] is used.
+  /// target language. A button's own `lang` (from `<TTS lang="...">`)
+  /// overrides it, and a locale prefix on the text overrides both. When
+  /// null, [AudioService.defaultTtsLanguage] is used.
   final String? language;
 
   const MarkdownContent({
@@ -282,7 +283,10 @@ class MarkdownContent extends StatelessWidget {
         return AudioButton(
           audioUrl: uri.queryParameters['src'],
           fallbackText: textToSpeak,
-          language: language ?? AudioService.defaultTtsLanguage,
+          language:
+              uri.queryParameters['lang'] ??
+              language ??
+              AudioService.defaultTtsLanguage,
           compact: true,
         );
       }

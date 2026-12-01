@@ -110,6 +110,14 @@ void main() {
       expect(html, contains('class="tts"'));
       expect(html, contains('data-text="안녕하세요"'));
       expect(html, contains('안녕하세요 <button'));
+      expect(html, isNot(contains('data-lang')));
+    });
+
+    test('a TTS tag with lang passes it to the page script (#295)', () {
+      final html = body('<TTS lang="ja">こんにちは</TTS>');
+
+      expect(html, contains('data-text="こんにちは"'));
+      expect(html, contains('data-lang="ja"'));
     });
 
     test('a spoiler keeps the Markdown in it', () {

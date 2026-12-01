@@ -243,6 +243,30 @@ void main() {
     });
   }
 
+  testWidgets('speaks a text button in its own lang first (#295)', (
+    tester,
+  ) async {
+    final audioService = AudioService();
+    addTearDown(audioService.dispose);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: ChangeNotifierProvider<AudioService>.value(
+            value: audioService,
+            child: const MarkdownContent(
+              content: 'Say ![tts](<lingua-audio:?text=x&lang=ja>)',
+              language: 'zh-TW',
+            ),
+          ),
+        ),
+      ),
+    );
+
+    final button = tester.widget<AudioButton>(find.byType(AudioButton));
+    expect(button.language, 'ja');
+  });
+
   testWidgets('does not convert HTML del tags inside Markdown code', (
     tester,
   ) async {

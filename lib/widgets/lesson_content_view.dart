@@ -289,15 +289,20 @@ class LessonContent {
       },
     );
     text = text.replaceAllMapped(
-      RegExp(r'<TTS\b[^>]*>([\s\S]*?)</TTS\s*>', caseSensitive: false),
+      RegExp(r'<TTS\b([^>]*)>([\s\S]*?)</TTS\s*>', caseSensitive: false),
       (match) {
-        final spoken = (match[1] ?? '')
+        final spoken = (match[2] ?? '')
             .replaceAll(RegExp(r'<[^>]*>'), '')
             .trim();
         if (spoken.isEmpty) return '';
+        // `lang="ja"` speaks this text in Japanese, as in VitePress (#295).
+        final lang = attr(match[1] ?? '', 'lang')?.trim();
         final uri = Uri(
           scheme: 'lingua-audio',
-          queryParameters: {'text': spoken},
+          queryParameters: {
+            'text': spoken,
+            if (lang != null && lang.isNotEmpty) 'lang': lang,
+          },
         );
         return '$spoken ![tts](<$uri>)';
       },
@@ -374,8 +379,9 @@ class LessonContentView extends StatefulWidget {
   final String? scrollKey;
 
   /// The language `<TTS>` text is spoken in: the lesson's
-  /// target language, region included (`zh-TW`). A locale prefix on
-  /// the text (`ja:こんにちは`) overrides it. When null, the app's default
+  /// target language, region included (`zh-TW`). The tag's `lang`
+  /// attribute overrides it, and a locale prefix on the text
+  /// (`ja:こんにちは`) overrides both. When null, the app's default
   /// ([AudioService.defaultTtsLanguage]) is used.
   final String? language;
 
@@ -731,9 +737,12 @@ class _LessonContentViewState extends State<LessonContentView> {
     if (audio.isPlaying && audio.currentlyPlayingKey == key) {
       audio.stop();
     } else if (isTts) {
+      final lang = data['lang'];
       audio.speak(
         source,
-        language: widget.language ?? AudioService.defaultTtsLanguage,
+        language: lang is String && lang.trim().isNotEmpty
+            ? lang.trim()
+            : widget.language ?? AudioService.defaultTtsLanguage,
       );
     } else {
       audio.playAudio(source);
