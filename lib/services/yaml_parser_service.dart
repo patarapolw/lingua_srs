@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:crypto/crypto.dart';
 import 'package:yaml/yaml.dart';
 
+import '../languages/language_support.dart';
 import '../models/lesson.dart';
 import '../models/vocab_item.dart';
 import '../models/sentence.dart';
@@ -926,25 +927,10 @@ class YamlParserService {
   /// shows: Korean for Hangul, Japanese for kana, and for Han characters
   /// alone Japanese when [context] has kana, else Chinese. Null when none of
   /// them has those scripts, or when some are Hangul and others kana.
-  static String? scriptLanguage(Iterable<String> texts, {String context = ''}) {
-    var korean = false;
-    var japanese = false;
-    var han = false;
-    for (final text in texts) {
-      if (_hangul.hasMatch(text)) {
-        korean = true;
-      } else if (_kana.hasMatch(text)) {
-        japanese = true;
-      } else if (_han.hasMatch(text)) {
-        han = true;
-      }
-    }
-    if (korean && japanese) return null;
-    if (korean) return 'ko';
-    if (japanese) return 'ja';
-    if (han) return _kana.hasMatch(context) ? 'ja' : 'zh';
-    return null;
-  }
+  static String? scriptLanguage(
+    Iterable<String> texts, {
+    String context = '',
+  }) => LanguageSupport.detect(texts, context: context);
 
   /// [language] when it names one.
   static String? _usableLanguage(String? language) {
@@ -1058,7 +1044,7 @@ class YamlParserService {
     return {
       targetKey: word.word,
       if (word.reading.isNotEmpty)
-        (targetKey == 'zh' ? 'pinyin' : 'reading'): formYaml(word.reading),
+        LanguageSupport.of(targetLanguage).readingKey: formYaml(word.reading),
       for (final MapEntry(:key, :value) in word.forms.entries)
         if (value.isNotEmpty && value != word.word) key: formYaml(value),
       nativeKey: word.meaning,
@@ -1252,12 +1238,6 @@ class YamlParserService {
   }
 
   static final _listItem = RegExp(r'^(?:[-*+]|\d+[.)])\s+(.+)$');
-  static final _han = RegExp(r'\p{Script=Han}', unicode: true);
-  static final _hangul = RegExp(r'\p{Script=Hangul}', unicode: true);
-  static final _kana = RegExp(
-    r'[\p{Script=Hiragana}\p{Script=Katakana}]',
-    unicode: true,
-  );
   static final _latin = RegExp(r'\p{Script=Latin}', unicode: true);
   static final _noteLabel = RegExp(
     r'^(?:notes?|usage|注意?|备注|備註|说明|說明|참고|메모|メモ|注釈)\s*[:：]\s*',
@@ -1389,7 +1369,7 @@ class YamlParserService {
     String word,
     String language,
   ) {
-    final base = language.split(RegExp('[-_]')).first;
+    final support = LanguageSupport.of(language);
     final labelled = RegExp(
       r'^(pinyin|拼音|reading|読み|读音|讀音|'
       r'trad(?:itional)?\.?|繁(?:體|体)?(?:字)?|'
@@ -1418,47 +1398,13 @@ class YamlParserService {
           label.startsWith('簡')) {
         return MapEntry('simplified', value);
       }
-      if (label == 'kanji' || (label == '漢字' && base == 'ja')) {
-        return MapEntry('kanji', value);
+      if (label == 'kanji') return MapEntry('kanji', value);
+      if (label == '漢字') {
+        return MapEntry(support.hanCharactersForm ?? 'hanja', value);
       }
       return MapEntry('hanja', value);
     }
-    final onlyHan = RegExp(
-      r'^[\p{Script=Han}\s]+$',
-      unicode: true,
-    ).hasMatch(group);
-    if (base == 'zh') {
-      if (onlyHan) {
-        final traditionalLesson = RegExp(r'^zh[-_](tw|hk|mo|hant)')
-            .hasMatch(language);
-        return MapEntry(
-          traditionalLesson ? 'simplified' : 'traditional',
-          group,
-        );
-      }
-      // Pinyin has tone marks or tone numbers: `xuésheng`, `xue2sheng5`.
-      final pinyin = RegExp(
-        r"^[a-zA-ZāáǎàēéěèīíǐìōóǒòūúǔùǖǘǚǜüĀÁǍÀĒÉĚÈĪÍǏÌŌÓǑÒŪÚǓÙÜ1-5\s'·-]+$",
-      );
-      if (pinyin.hasMatch(group) &&
-          RegExp(r'[āáǎàēéěèīíǐìōóǒòūúǔùǖǘǚǜĀÁǍÀĒÉĚÈĪÍǏÌŌÓǑÒŪÚǓÙ]|[a-zü][1-5]')
-              .hasMatch(group)) {
-        return MapEntry('reading', group);
-      }
-    } else if (base == 'ko' &&
-        _han.hasMatch(group) &&
-        !_latin.hasMatch(group)) {
-      return MapEntry('hanja', group);
-    } else if (base == 'ja' &&
-        _kana.hasMatch(group) &&
-        !_han.hasMatch(group) &&
-        !_latin.hasMatch(group)) {
-      return MapEntry('reading', group);
-    } else if (base == 'ja' && !_han.hasMatch(word) && _han.hasMatch(group)) {
-      // A word written in kana, with its kanji: `すし (寿司)`.
-      if (!_latin.hasMatch(group)) return MapEntry('kanji', group);
-    }
-    return null;
+    return support.classifyBracket(group, word, language);
   }
 
   /// Adds a line nested under [entry] to it, as a note or an example; the
@@ -1555,10 +1501,7 @@ class YamlParserService {
     final candidates = <String>[
       word,
       ...alternatives,
-      if (language.startsWith('ko') && word.endsWith('하다') && word.length > 2)
-        word.substring(0, word.length - 2),
-      if (language.startsWith('ko') && word.endsWith('다') && word.length > 1)
-        word.substring(0, word.length - 1),
+      ...LanguageSupport.of(language).wordStems(word),
     ].map((candidate) => candidate.trim()).where((c) => c.isNotEmpty);
     for (final candidate in candidates) {
       final at = sentence.toLowerCase().indexOf(candidate.toLowerCase());
@@ -1583,7 +1526,8 @@ class YamlParserService {
   /// `exampleTranslation`, `notes` or `pos`. A column it does not know is
   /// null, and its cells become notes headed by its name.
   static List<String?> _tableRoles(List<String> headers, String language) {
-    final base = language.split(RegExp('[-_]')).first;
+    final base = LanguageSupport.codeOf(language);
+    final hanCharacters = LanguageSupport.of(language).hanCharactersForm;
     String? role(String header) {
       final h = _plainSectionText(header).toLowerCase().trim();
       bool any(List<String> names) => names.any(h.contains);
@@ -1598,10 +1542,9 @@ class YamlParserService {
       }
       if (any(['traditional', '繁'])) return 'traditional';
       if (any(['simplified', '简', '簡'])) return 'simplified';
-      if (any(['hanja', '한자']) || (base == 'ko' && h == '漢字')) {
-        return 'hanja';
-      }
-      if (any(['kanji']) || (base == 'ja' && h == '漢字')) return 'kanji';
+      if (any(['hanja', '한자'])) return 'hanja';
+      if (any(['kanji'])) return 'kanji';
+      if (h == '漢字' && hanCharacters != null) return hanCharacters;
       if (any(['variant', 'also written'])) return 'variants';
       if (h == 'pos' || any(['part of speech', '词性', '詞性', '품사'])) {
         return 'pos';

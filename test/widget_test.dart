@@ -426,6 +426,83 @@ void main() {
     expect(vocab.hanja, '學生');
   });
 
+  testWidgets('Edit dialog shows a Korean word\'s reading when it has one', (
+    tester,
+  ) async {
+    final provider = await pumpApp(tester);
+    final vocab = VocabItem(
+      targetWord: '학생',
+      translation: 'student',
+      reading: 'haksaeng',
+      pos: 'nouns',
+    );
+    final lesson = Lesson(
+      title: 'Korean',
+      targetLanguage: 'ko',
+      vocabularies: [vocab],
+    );
+    provider.lessons.add(lesson);
+    unawaited(
+      VocabEditDialog.show(
+        tester.element(find.byType(Scaffold).first),
+        vocab,
+        lessonId: lesson.id,
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    // Korean offers no reading field, but one with text stays editable.
+    final reading = find.widgetWithText(TextField, 'Reading (optional)');
+    expect(tester.widget<TextField>(reading).controller!.text, 'haksaeng');
+    expect(find.widgetWithText(TextField, 'Hanja (optional)'), findsOneWidget);
+  });
+
+  testWidgets('Edit dialog offers a reading and kanji for a Japanese word', (
+    tester,
+  ) async {
+    final provider = await pumpApp(tester);
+    final vocab = VocabItem(
+      targetWord: 'すし',
+      translation: 'sushi',
+      pos: 'nouns',
+    );
+    final lesson = Lesson(
+      title: 'Japanese',
+      targetLanguage: 'ja',
+      vocabularies: [vocab],
+    );
+    provider.lessons.add(lesson);
+    unawaited(
+      VocabEditDialog.show(
+        tester.element(find.byType(Scaffold).first),
+        vocab,
+        lessonId: lesson.id,
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(
+      find.widgetWithText(TextField, 'Reading (optional)'),
+      findsOneWidget,
+    );
+    expect(find.widgetWithText(TextField, 'Kanji (optional)'), findsOneWidget);
+    expect(find.widgetWithText(TextField, 'Hanja (optional)'), findsNothing);
+    expect(find.widgetWithText(TextField, 'Pinyin (optional)'), findsNothing);
+    expect(
+      find.widgetWithText(TextField, 'Simplified (optional)'),
+      findsNothing,
+    );
+
+    await tester.enterText(
+      find.widgetWithText(TextField, 'Kanji (optional)'),
+      ' 寿司 ',
+    );
+    await tester.tap(find.widgetWithText(FilledButton, 'Save'));
+    await tester.pumpAndSettle();
+
+    expect(vocab.kanji, '寿司');
+  });
+
   testWidgets('Edit dialog assumes no language without the word\'s lesson', (
     tester,
   ) async {
@@ -1148,19 +1225,26 @@ vocabulary:
       );
     }
 
-    testWidgets('no pronunciation toggles for a non-Korean lesson', (
-      tester,
-    ) async {
-      await openStudy(
+    // Only Korean has the pronunciation line, so Chinese and Japanese
+    // lessons don't get its toggles either (#297).
+    for (final language in ['es', 'zh', 'ja']) {
+      testWidgets('no pronunciation toggles for a $language lesson', (
         tester,
-        direction: CardDirection.targetToNative,
-        targetLanguage: 'es',
-      );
-      await openMore(tester);
+      ) async {
+        await openStudy(
+          tester,
+          direction: CardDirection.targetToNative,
+          targetLanguage: language,
+        );
+        await reveal(tester);
+        await openMore(tester);
 
-      expect(toggle('vocabulary', 'romanization'), findsNothing);
-      expect(find.text('Pronunciation cue'), findsNothing);
-    });
+        expect(toggle('vocabulary', 'romanization'), findsNothing);
+        expect(find.text('Pronunciation cue'), findsNothing);
+        expect(find.text('RR'), findsNothing);
+        expect(find.text('IPA'), findsNothing);
+      });
+    }
 
     testWidgets('toggles are disabled until the back is shown', (tester) async {
       final provider = await openStudy(

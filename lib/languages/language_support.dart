@@ -1,0 +1,121 @@
+import 'chinese/chinese_support.dart';
+import 'japanese/japanese_support.dart';
+import 'korean/korean_support.dart';
+
+/// A written form of a word besides the word itself, that the edit dialog
+/// can offer a field for. Saved data keeps its own field names
+/// (`VocabSource.hanjaField` and the rest).
+enum WordForm { reading, simplified, traditional, hanja, kanji }
+
+/// Scripts that tell languages apart, for [LanguageSupport.detect] and the
+/// languages' own checks.
+abstract final class Scripts {
+  static final han = RegExp(r'\p{Script=Han}', unicode: true);
+  static final hangul = RegExp(r'\p{Script=Hangul}', unicode: true);
+  static final kana = RegExp(
+    r'[\p{Script=Hiragana}\p{Script=Katakana}]',
+    unicode: true,
+  );
+  static final latin = RegExp(r'\p{Script=Latin}', unicode: true);
+}
+
+/// What one language does differently from the rest: the decisions shared
+/// code used to make with `if (language == 'zh')`. Each language with its
+/// own rules has a subclass in its folder (`korean/korean_support.dart`);
+/// every other language, and a lesson whose language is unknown, gets the
+/// neutral defaults of this class ([neutral]).
+class LanguageSupport {
+  const LanguageSupport._neutral() : code = '';
+
+  const LanguageSupport.withCode(this.code);
+
+  /// The defaults, for a language with no rules of its own.
+  static const neutral = LanguageSupport._neutral();
+
+  /// The lowercase language code without a region (`zh` for `zh-TW`), or
+  /// empty for [neutral].
+  final String code;
+
+  static const _languages = <LanguageSupport>[
+    KoreanSupport(),
+    ChineseSupport(),
+    JapaneseSupport(),
+  ];
+
+  /// The support for [language], a code such as `ko`, `zh-TW` or `ja_JP`.
+  /// [neutral] when it is null, empty or a language with no rules of its
+  /// own.
+  static LanguageSupport of(String? language) {
+    final code = codeOf(language ?? '');
+    for (final support in _languages) {
+      if (support.code == code) return support;
+    }
+    return neutral;
+  }
+
+  /// [language] as a lowercase code without a region or script.
+  static String codeOf(String language) =>
+      language.trim().toLowerCase().split(RegExp(r'[-_]')).first;
+
+  /// The language the script of [texts] (a lesson's words, or its text)
+  /// shows: Korean for Hangul, Japanese for kana, and for Han characters
+  /// alone Japanese when [context] has kana, else Chinese. Null when none of
+  /// them has those scripts, or when some are Hangul and others kana.
+  static String? detect(Iterable<String> texts, {String context = ''}) {
+    var korean = false;
+    var japanese = false;
+    var han = false;
+    for (final text in texts) {
+      if (KoreanSupport.isWrittenIn(text)) {
+        korean = true;
+      } else if (JapaneseSupport.isWrittenIn(text)) {
+        japanese = true;
+      } else if (ChineseSupport.isWrittenIn(text)) {
+        han = true;
+      }
+    }
+    if (korean && japanese) return null;
+    if (korean) return const KoreanSupport().code;
+    if (japanese) return const JapaneseSupport().code;
+    if (han) {
+      return JapaneseSupport.isWrittenIn(context)
+          ? const JapaneseSupport().code
+          : const ChineseSupport().code;
+    }
+    return null;
+  }
+
+  /// The forms the edit dialog offers a field for. A field that already has
+  /// text is shown whatever the language; *Also written* is always shown.
+  Set<WordForm> get formFields => const {WordForm.reading};
+
+  /// The label of the reading field in the edit dialog.
+  String get readingLabel => 'Reading (optional)';
+
+  /// The hint of the reading field in the edit dialog, if any.
+  String? get readingHint => null;
+
+  /// The key a word's reading is written under in lesson YAML.
+  String get readingKey => 'reading';
+
+  /// The form a bare `漢字` label or table column stands for: `hanja` in
+  /// Korean, `kanji` in Japanese. Null when the language doesn't say.
+  String? get hanCharactersForm => null;
+
+  /// What a bracketed [group] after [word], with no label to say, is in
+  /// this language: `reading`, `simplified`, `traditional`, `hanja` or
+  /// `kanji`, with its text. [language] is the lesson's full language, with
+  /// its region. Null when this language doesn't recognize it.
+  MapEntry<String, String>? classifyBracket(
+    String group,
+    String word,
+    String language,
+  ) => null;
+
+  /// Other forms of [word] to look for when marking it in an example
+  /// sentence, such as the stem of a Korean `-다` word.
+  Iterable<String> wordStems(String word) => const [];
+
+  /// Whether cards show the optional romanization and IPA lines.
+  bool get hasPronunciationLine => false;
+}

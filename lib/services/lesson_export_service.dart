@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:archive/archive.dart';
 
+import '../languages/language_support.dart';
 import '../models/lesson.dart';
 import '../models/sentence.dart';
 import '../models/vocab_item.dart';
@@ -133,7 +134,7 @@ class LessonExportService {
   /// The key a word's reading is written under in [lesson]'s YAML: `pinyin`
   /// in a Chinese lesson, `reading` in any other.
   static String readingKey(Lesson lesson) =>
-      lesson.targetLanguageCode == 'zh' ? 'pinyin' : 'reading';
+      LanguageSupport.of(lesson.targetLanguage).readingKey;
 
   static Map<String, dynamic> _vocabEntry(
     Lesson lesson,

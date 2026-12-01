@@ -1,8 +1,8 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
-import '../../models/lesson.dart';
 import '../../providers/app_provider.dart';
+import '../language_support.dart';
 import 'korean_pronunciation_service.dart';
 
 /// Optional romanization / IPA lines under Korean text. Renders nothing unless
@@ -23,7 +23,7 @@ class PronunciationLine extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    if (Lesson.languageCodeOf(languageCode) != 'ko' ||
+    if (!LanguageSupport.of(languageCode).hasPronunciationLine ||
         !KoreanPronunciationService.containsHangul(text)) {
       return const SizedBox.shrink();
     }

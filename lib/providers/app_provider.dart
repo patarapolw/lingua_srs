@@ -6,6 +6,7 @@ import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 import 'package:uuid/uuid.dart';
 
+import '../languages/language_support.dart';
 import '../models/ai_discussion_message.dart';
 import '../models/lesson.dart';
 import '../models/sentence.dart';
@@ -225,7 +226,7 @@ class AppProvider extends ChangeNotifier implements SyncRecordStore {
   ///   are of several languages;
   /// - else that of the lesson it came with;
   /// - else the language it was added to the pool in ([Sentence.language]);
-  /// - else the language its script says ([_scriptLanguage]);
+  /// - else the language its script says ([LanguageSupport.detect]);
   /// - else that of the first lesson.
   Map<String, String> _sentenceLanguages(Set<String> codes) {
     final byUse = <String, String>{};
@@ -247,25 +248,10 @@ class AppProvider extends ChangeNotifier implements SyncRecordStore {
             byUse[sentence.id] ??
             byLesson[sentence.lessonId] ??
             known(sentence.language) ??
-            known(_scriptLanguage(sentence.targetText)) ??
+            known(LanguageSupport.detect([sentence.targetText])) ??
             fallback,
     };
   }
-
-  static final _hangul = RegExp(r'[\u1100-\u11FF\u3130-\u318F\uAC00-\uD7A3]');
-  static final _kana = RegExp(r'[\u3040-\u30FF]');
-  static final _han = RegExp(r'[\u3400-\u4DBF\u4E00-\u9FFF\uF900-\uFAFF]');
-
-  /// The language [text] is written in, as far as its script tells: Korean
-  /// for Hangul, Japanese for kana, Chinese for Han characters alone. Null
-  /// for any other script.
-  static String? _scriptLanguage(String text) => _hangul.hasMatch(text)
-      ? 'ko'
-      : _kana.hasMatch(text)
-      ? 'ja'
-      : _han.hasMatch(text)
-      ? 'zh'
-      : null;
 
   /// Shows [language], a [Lesson.languageKey], from now on. Kept on this
   /// device only.
