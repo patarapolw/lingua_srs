@@ -368,11 +368,11 @@ void main() {
 
       await open({});
       expect(
-        find.text('KO ➔ EN front hint', skipOffstage: false),
+        find.text('Word ➔ meaning front hint', skipOffstage: false),
         findsOneWidget,
       );
       expect(
-        find.text('EN ➔ KO front hint', skipOffstage: false),
+        find.text('Meaning ➔ word front hint', skipOffstage: false),
         findsOneWidget,
       );
       expect(
@@ -447,6 +447,42 @@ void main() {
       find.widgetWithText(TextField, 'Reading (optional)'),
       findsOneWidget,
     );
+  });
+
+  testWidgets('Edit dialog names card directions in the lesson languages', (
+    tester,
+  ) async {
+    final provider = await pumpApp(tester);
+    final vocab = VocabItem(
+      targetWord: '学生',
+      translation: 'student',
+      pos: 'nouns',
+    );
+    final lesson = Lesson(
+      title: 'Chinese',
+      targetLanguage: 'zh-CN',
+      vocabularies: [vocab],
+    );
+    provider.lessons.add(lesson);
+    unawaited(
+      VocabEditDialog.show(
+        tester.element(find.byType(Scaffold).first),
+        vocab,
+        lessonId: lesson.id,
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    // Not KO: the word's lesson is Chinese (#309).
+    expect(
+      find.text('ZH-CN ➔ EN front hint', skipOffstage: false),
+      findsOneWidget,
+    );
+    expect(
+      find.text('EN ➔ ZH-CN front hint', skipOffstage: false),
+      findsOneWidget,
+    );
+    expect(find.textContaining('KO', skipOffstage: false), findsNothing);
   });
 
   testWidgets('Edit dialog offers pinyin and both forms for a Chinese word', (
@@ -1312,7 +1348,7 @@ vocabulary:
       await tester.tap(find.byType(CheckboxListTile));
       await tester.pump();
       await tester.enterText(
-        find.widgetWithText(TextField, 'EN ➔ KO hint for 거대하다'),
+        find.widgetWithText(TextField, 'Meaning ➔ word hint for 거대하다'),
         'enormous',
       );
       await tester.tap(find.text('Use selected'));
@@ -1403,11 +1439,11 @@ vocabulary:
       await tester.tap(find.text('open'));
       await tester.pumpAndSettle();
       expect(
-        find.text('KO ➔ EN front hint', skipOffstage: false),
+        find.text('Word ➔ meaning front hint', skipOffstage: false),
         findsOneWidget,
       );
       expect(
-        find.text('EN ➔ KO front hint', skipOffstage: false),
+        find.text('Meaning ➔ word front hint', skipOffstage: false),
         findsOneWidget,
       );
       expect(
@@ -1897,7 +1933,7 @@ vocabulary:
       '아름답고 — pretty',
       '예쁘다 — beautiful',
     ]);
-    expect(find.textContaining('same Korean'), findsOneWidget);
+    expect(find.textContaining('same word'), findsOneWidget);
     expect(find.textContaining('similar Korean'), findsOneWidget);
     expect(find.textContaining('same meaning'), findsNWidgets(2));
 

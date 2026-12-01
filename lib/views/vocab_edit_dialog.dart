@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 import 'package:uuid/uuid.dart';
 
+import '../models/lesson.dart';
 import '../models/sentence.dart';
 import '../models/srs_card.dart';
 import '../models/vocab_item.dart';
@@ -356,7 +357,9 @@ class _VocabEditDialogState extends State<VocabEditDialog>
                                 ),
                                 const SizedBox(height: 8),
                                 SwitchListTile(
-                                  title: const Text('KO ➔ EN'),
+                                  title: Text(
+                                    _direction(context, toNative: true),
+                                  ),
                                   subtitle: const Text(
                                     'Off by default for verbs, adjectives',
                                   ),
@@ -366,7 +369,9 @@ class _VocabEditDialogState extends State<VocabEditDialog>
                                   ),
                                 ),
                                 SwitchListTile(
-                                  title: const Text('EN ➔ KO (cloze)'),
+                                  title: Text(
+                                    '${_direction(context, toNative: false)} (cloze)',
+                                  ),
                                   subtitle: const Text(
                                     'Off by default for other cards',
                                   ),
@@ -405,14 +410,16 @@ class _VocabEditDialogState extends State<VocabEditDialog>
                             children: [
                               MarkdownNotesField(
                                 key: const ValueKey('review-notes-ko-en'),
-                                label: 'KO ➔ EN',
-                                addLabel: 'Add KO ➔ EN review note',
+                                label: _direction(context, toNative: true),
+                                addLabel:
+                                    'Add ${_direction(context, toNative: true)} review note',
                                 controller: _targetToNativeBackNotesCtrl,
                               ),
                               MarkdownNotesField(
                                 key: const ValueKey('review-notes-en-ko'),
-                                label: 'EN ➔ KO',
-                                addLabel: 'Add EN ➔ KO review note',
+                                label: _direction(context, toNative: false),
+                                addLabel:
+                                    'Add ${_direction(context, toNative: false)} review note',
                                 controller: _nativeToTargetBackNotesCtrl,
                               ),
                             ],
@@ -662,9 +669,8 @@ class _VocabEditDialogState extends State<VocabEditDialog>
     );
     if (duplicates.isEmpty) return const SizedBox.shrink();
 
-    final directionLabel = direction == CardDirection.targetToNative
-        ? 'KO ➔ EN card'
-        : 'EN ➔ KO card';
+    final directionLabel =
+        '${_direction(context, toNative: direction == CardDirection.targetToNative)} card';
     final meanings = duplicates
         .map((vocab) => '${vocab.targetWord} — ${vocab.translation}')
         .join('; ');
@@ -991,7 +997,7 @@ class _VocabEditDialogState extends State<VocabEditDialog>
                 ? _nativeToTargetHintCtrl
                 : _targetToNativeHintCtrl,
             decoration: InputDecoration(
-              labelText: enKo ? 'EN ➔ KO front hint' : 'KO ➔ EN front hint',
+              labelText: '${_direction(context, toNative: !enKo)} front hint',
               hintText: enKo ? 'e.g. general size' : 'e.g. fruit',
               border: const OutlineInputBorder(),
               suffixIcon: _hintSuffix(provider, direction),
@@ -1551,14 +1557,21 @@ class _VocabEditDialogState extends State<VocabEditDialog>
   /// The name of the word's field: the language of its lesson, or *Word*
   /// when the lesson isn't found.
   String _wordLabel(BuildContext context) {
-    final language = context
-        .read<AppProvider>()
-        .lessons
-        .where((lesson) => lesson.id == widget.lessonId)
-        .firstOrNull
-        ?.targetLanguage;
+    final language = _lesson(context)?.targetLanguage;
     return language == null ? 'Word' : LanguageSelector.nameOf(language);
   }
+
+  /// The word's lesson, or null when it isn't found.
+  Lesson? _lesson(BuildContext context) => context
+      .read<AppProvider>()
+      .lessons
+      .where((lesson) => lesson.id == widget.lessonId)
+      .firstOrNull;
+
+  /// A card direction named in the lesson's languages (`ZH-CN ➔ EN`), or
+  /// `Word ➔ meaning` without a lesson (#309).
+  String _direction(BuildContext context, {required bool toNative}) =>
+      Lesson.directionLabelOf(_lesson(context), toNative: toNative);
 
   /// Fields for how the word is read and otherwise written, shown on the back
   /// of its cards. Which ones are offered depends on the lesson's language:
@@ -1820,6 +1833,7 @@ class _VocabEditDialogState extends State<VocabEditDialog>
       provider: provider,
       draft: draft,
       initialHint: _nativeToTargetHintCtrl.text,
+      lesson: _lesson(context),
     );
     if (choice == null || !mounted) return;
     _applyChoice(CardDirection.nativeToTarget, choice);
@@ -1859,6 +1873,7 @@ class _VocabEditDialogState extends State<VocabEditDialog>
         provider: provider,
         result: result,
         direction: direction,
+        lesson: _lesson(context),
       );
       if (choice == null || !mounted) return;
       _applyChoice(direction, choice);

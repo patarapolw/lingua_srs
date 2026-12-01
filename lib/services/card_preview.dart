@@ -14,7 +14,7 @@ class PreviewCard {
 }
 
 /// The new cards of [vocabularies] to preview, in the given order: each
-/// word's KO ➔ EN card, then its EN ➔ KO card. Hidden, suspended and started
+/// word's word ➔ meaning card, then its meaning ➔ word card. Hidden, suspended and started
 /// cards are left out, and a card shared by several words shows once.
 List<PreviewCard> previewNewCards(Iterable<VocabItem> vocabularies) {
   final seen = <String>{};

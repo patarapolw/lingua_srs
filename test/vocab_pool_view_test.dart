@@ -714,7 +714,7 @@ void main() {
     testWidgets('hints say what is searched', (tester) async {
       final provider = await seeded(tester);
       await pumpWith(tester, provider, const VocabPoolView());
-      expect(hint(tester), 'Search Korean or English');
+      expect(hint(tester), 'Search words or meanings');
 
       await pumpWith(tester, provider, const SentencePoolView());
       expect(hint(tester), 'Search sentences');

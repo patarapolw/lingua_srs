@@ -338,7 +338,7 @@ class _LessonDetailViewState extends State<LessonDetailView> {
                 const SizedBox(width: 6),
                 Expanded(
                   child: Text(
-                    '${toNative ? 'KO ➔ EN' : 'EN ➔ KO'} card has the same '
+                    '${lesson.directionLabel(toNative: toNative)} card has the same '
                     'front as $others. Tap to add a front hint.',
                     style: TextStyle(
                       color: theme.colorScheme.error,
@@ -1087,13 +1087,13 @@ class _LessonDetailViewState extends State<LessonDetailView> {
                                       provider,
                                       vocab,
                                       CardDirection.targetToNative,
-                                      'KO ➔ EN',
+                                      lesson.directionLabel(toNative: true),
                                     ),
                                     _directionChip(
                                       provider,
                                       vocab,
                                       CardDirection.nativeToTarget,
-                                      'EN ➔ KO Cloze',
+                                      '${lesson.directionLabel(toNative: false)} Cloze',
                                     ),
                                   ],
                                 ),

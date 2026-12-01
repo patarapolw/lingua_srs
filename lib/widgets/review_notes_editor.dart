@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../models/lesson.dart';
 import '../models/srs_card.dart';
 import 'markdown_content.dart';
 import 'markdown_text_field.dart';
@@ -25,10 +26,14 @@ class ReviewNotesEditor extends StatefulWidget {
   final SrsCard card;
   final ValueChanged<String> onSave;
 
+  /// The lesson of the card, whose languages name its direction.
+  final Lesson? lesson;
+
   const ReviewNotesEditor({
     super.key,
     required this.card,
     required this.onSave,
+    this.lesson,
   });
 
   @override
@@ -40,9 +45,10 @@ class _ReviewNotesEditorState extends State<ReviewNotesEditor> {
   bool _editing = false;
   bool _preview = false;
 
-  String get _label => widget.card.direction == CardDirection.targetToNative
-      ? 'KO ➔ EN'
-      : 'EN ➔ KO';
+  String get _label => Lesson.directionLabelOf(
+    widget.lesson,
+    toNative: widget.card.direction == CardDirection.targetToNative,
+  );
 
   void _start() {
     setState(() {

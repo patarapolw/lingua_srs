@@ -91,7 +91,7 @@ class _PickerRow {
 
 String _matchBadge(Set<PickerMatch> matches) {
   const names = {
-    PickerMatch.sameKorean: 'same Korean',
+    PickerMatch.sameKorean: 'same word',
     PickerMatch.similarKorean: 'similar Korean',
     PickerMatch.sameMeaning: 'same meaning',
     PickerMatch.similarMeaning: 'similar meaning',
@@ -151,7 +151,7 @@ class _MergePickerDialogState extends State<MergePickerDialog> {
               autofocus: true,
               decoration: const InputDecoration(
                 prefixIcon: Icon(Icons.search),
-                hintText: 'Search Korean or English',
+                hintText: 'Search words or meanings',
               ),
               onChanged: (v) => setState(() => _query = v.trim()),
             ),
