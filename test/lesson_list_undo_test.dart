@@ -74,10 +74,16 @@ void main() {
     }
   });
 
-  Future<AppProvider> loadedProvider(WidgetTester tester) async {
-    SharedPreferences.setMockInitialValues({
-      'lingua_srs_windows_legacy_migration_complete': true,
-    });
+  Future<AppProvider> loadedProvider(
+    WidgetTester tester, {
+    bool restart = false,
+  }) async {
+    // A restart keeps what the previous provider saved.
+    if (!restart) {
+      SharedPreferences.setMockInitialValues({
+        'lingua_srs_windows_legacy_migration_complete': true,
+      });
+    }
     final provider = AppProvider();
     addTearDown(provider.dispose);
     for (var i = 0; i < 100 && provider.isLoading; i++) {
@@ -296,6 +302,102 @@ void main() {
     expect(kind(cram: CramMode.practice), 'cram');
     expect(kind(cram: CramMode.reschedule), 'cram');
     expect(kind(cram: CramMode.learnNew), 'Learn New Words');
+  });
+
+  testWidgets(
+    'after a restart, a merge before the left review is not offered',
+    (tester) async {
+      final provider = await loadedProvider(tester);
+      final lesson = await seedLesson(tester, provider, 2);
+      final [survivor, absorbed] = lesson.vocabularies;
+      final merge = (await tester.runAsync(
+        () => provider.mergeVocab(
+          survivorId: survivor.id,
+          absorbedIds: [absorbed.id],
+        ),
+      ))!;
+      provider.leftReview = _FakeLeftReview(
+        merge.createdAt.add(const Duration(seconds: 1)),
+        [survivor.cardTargetToNative],
+      );
+      // Let the save finish.
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 50)),
+      );
+
+      final restarted = await loadedProvider(tester, restart: true);
+      expect(restarted.mergeHistory.single.id, merge.id);
+      expect(restarted.leftReview, isNull);
+      expect(restarted.lastReviewLeftAt, isNotNull);
+      expect(lessonListUndo(restarted), isNull);
+
+      await pumpLessonList(tester, restarted);
+      await openMoreOptions(tester);
+      expect(find.textContaining('Undo merge'), findsNothing);
+      final item = tester.widget<PopupMenuItem<String>>(
+        find.widgetWithText(PopupMenuItem<String>, 'Undo'),
+      );
+      expect(item.enabled, isFalse);
+    },
+  );
+
+  testWidgets(
+    'a merge after the left review is still offered after a restart',
+    (tester) async {
+      final provider = await loadedProvider(tester);
+      final lesson = await seedLesson(tester, provider, 2);
+      final [survivor, absorbed] = lesson.vocabularies;
+      provider.leftReview = _FakeLeftReview(
+        DateTime.now().subtract(const Duration(minutes: 1)),
+        [survivor.cardTargetToNative],
+      );
+      final merge = (await tester.runAsync(() async {
+        await Future<void>.delayed(const Duration(milliseconds: 50));
+        return provider.mergeVocab(
+          survivorId: survivor.id,
+          absorbedIds: [absorbed.id],
+        );
+      }))!;
+
+      final restarted = await loadedProvider(tester, restart: true);
+      expect(lessonListUndo(restarted)?.merge?.id, merge.id);
+    },
+  );
+
+  testWidgets('a reopened review left with everything undone gives Undo back '
+      'to the merge', (tester) async {
+    final provider = await loadedProvider(tester);
+    final lesson = await seedLesson(tester, provider, 4);
+    final merge = (await tester.runAsync(
+      () => provider.mergeVocab(
+        survivorId: lesson.vocabularies[2].id,
+        absorbedIds: [lesson.vocabularies[3].id],
+      ),
+    ))!;
+    await pumpLessonList(tester, provider);
+    await startStudy(tester);
+    await rateGood(tester);
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Leave'));
+    await tester.pumpAndSettle();
+    expect(lessonListUndo(provider)?.label, 'Undo: back to review');
+
+    await pressCtrlZ(tester);
+    expect(find.byType(StudyView), findsOneWidget);
+    await tester.tap(find.widgetWithIcon(IconButton, Icons.undo));
+    await tester.pumpAndSettle();
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    if (find.text('Leave').evaluate().isNotEmpty) {
+      await tester.tap(find.text('Leave'));
+      await tester.pumpAndSettle();
+    }
+    expect(find.byType(StudyView), findsNothing);
+
+    expect(provider.leftReview, isNull);
+    expect(provider.lastReviewLeftAt, isNull);
+    expect(lessonListUndo(provider)?.merge?.id, merge.id);
   });
 
   group('lessonListUndo', () {
