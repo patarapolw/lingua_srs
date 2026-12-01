@@ -13,6 +13,7 @@ import 'package:lingua_srs/models/vocab_item.dart';
 import 'package:lingua_srs/services/audio_service.dart';
 import 'package:lingua_srs/services/tts_voice.dart';
 import 'package:lingua_srs/views/lesson_detail_view.dart';
+import 'package:lingua_srs/views/lesson_list_view.dart';
 import 'package:lingua_srs/views/similar_meanings_dialog.dart';
 import 'package:lingua_srs/views/similar_search_dialog.dart';
 import 'package:lingua_srs/views/study_view.dart';
@@ -1778,7 +1779,7 @@ vocabulary:
     });
   });
 
-  testWidgets('Merge history: Undo is enabled only for the newest merge', (
+  testWidgets('Undo on the lesson list takes back the newest merge first', (
     tester,
   ) async {
     final provider = await loadedProvider(tester);
@@ -1806,47 +1807,29 @@ vocabulary:
       '아름답다',
       'lovely',
     );
+    late VocabMergeRecord newest;
     await tester.runAsync(() async {
       await provider.mergeVocab(
         survivorId: only(l1).id,
         absorbedIds: [only(l2).id],
       );
-      await provider.mergeVocab(
+      newest = (await provider.mergeVocab(
         survivorId: only(l1).id,
         absorbedIds: [only(l3).id],
-      );
+      ))!;
     });
-    await pumpWith(tester, provider, opener((c) => showMergeHistory(c)));
+    expect(lessonListUndo(provider)?.merge?.id, newest.id);
+    expect(lessonListUndo(provider)?.label, 'Undo merge: ${newest.label}');
+
+    await pumpWith(tester, provider, opener(undoOnLessonList));
     await tester.tap(find.text('open'));
-    await tester.pumpAndSettle();
-
-    final undo = find.widgetWithText(TextButton, 'Undo');
-    expect(undo, findsNWidgets(2));
-    expect(tester.widgetList<TextButton>(undo).first.onPressed, isNotNull);
-    expect(tester.widgetList<TextButton>(undo).last.onPressed, isNull);
-    expect(find.textContaining('undo newer merges first'), findsOneWidget);
-
-    await tester.tap(undo.first);
     await tester.pump();
     await waitFor(tester, () => provider.mergeHistory.length == 1);
     await tester.pumpAndSettle();
 
     expect(only(l3).id, isNot(only(l1).id)); // newest merge undone
     expect(only(l2).id, only(l1).id); // older one still merged
-    expect(
-      tester
-          .widget<TextButton>(find.widgetWithText(TextButton, 'Undo'))
-          .onPressed,
-      isNotNull,
-    );
-  });
-
-  testWidgets('Merge history shows an empty state', (tester) async {
-    final provider = await loadedProvider(tester);
-    await pumpWith(tester, provider, opener((c) => showMergeHistory(c)));
-    await tester.tap(find.text('open'));
-    await tester.pumpAndSettle();
-    expect(find.text('Nothing to undo.'), findsOneWidget);
+    expect(find.text('Merge undone.'), findsOneWidget);
   });
 
   testWidgets('Merge picker suggests likely duplicates before typing', (

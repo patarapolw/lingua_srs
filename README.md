@@ -48,7 +48,7 @@ SRS that puts language learning first: custom lessons, lesson-by-lesson vocabula
   - Reset SRS progress for a lesson or a single word without changing card visibility.
 - **Review controls**:
   - Flip cards and navigate back through answered cards.
-  - Undo a rating.
+  - Undo a rating, even after leaving the review.
   - Draw or type your answer before revealing it.
 - **Study activity**: a one-year review heatmap, cards by stage, and a list of leeches (8+ lapses).
 - **AI discussions**: ask DeepSeek (API key in Settings) about the current card or a whole lesson; chats are saved locally.

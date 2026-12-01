@@ -74,6 +74,20 @@ class StudyCardItem {
   bool get isTargetToNative => card.direction == CardDirection.targetToNative;
 }
 
+/// A review left for the lesson list with something done in it, which Undo
+/// there reopens as it was left. The study view keeps its session in it.
+abstract interface class LeftReview {
+  /// When the review was left.
+  DateTime get leftAt;
+
+  /// Every card the session holds, in its queue or in its undo history.
+  Iterable<SrsCard> get cards;
+
+  /// The kind of session, as Undo names it: review, Recent Mistakes, cram,
+  /// Learn New Words or preview.
+  String get kind;
+}
+
 /// Where a pronunciation line can be shown. Each target has its own
 /// romanization and IPA switches (sentences are usually left off).
 enum PronunciationTarget {
@@ -104,6 +118,7 @@ class AppProvider extends ChangeNotifier implements SyncRecordStore {
   bool _deepSeekKeyRejected = false;
   List<VocabMergeRecord> _mergeHistory = [];
   static const int _maxMergeHistory = 20;
+  LeftReview? _leftReview;
   static const int _maxItemsPerRequest = 150;
   Map<String, List<AiDiscussionMessage>> _aiDiscussions = {};
 
@@ -280,6 +295,34 @@ class AppProvider extends ChangeNotifier implements SyncRecordStore {
   bool get canUseAi =>
       showAi && _deepSeekApiKey.trim().isNotEmpty && !_deepSeekKeyRejected;
   List<VocabMergeRecord> get mergeHistory => List.unmodifiable(_mergeHistory);
+
+  /// The review last left with something done in it, for Undo on the lesson
+  /// list to reopen. Kept in memory only, so a restart drops it. Null once
+  /// any of its cards is no longer the app's own (lessons reloaded, synced or
+  /// deleted, words merged): its undo history would restore cards that are
+  /// gone.
+  LeftReview? get leftReview {
+    final review = _leftReview;
+    if (review == null) return null;
+    final current = Set<SrsCard>.identity();
+    for (final lesson in _lessons) {
+      for (final vocab in lesson.vocabularies) {
+        current
+          ..add(vocab.cardTargetToNative)
+          ..add(vocab.cardNativeToTarget);
+      }
+    }
+    if (!review.cards.every(current.contains)) {
+      _leftReview = null;
+      return null;
+    }
+    return review;
+  }
+
+  /// Set by the study view when it is left, and cleared when the review is
+  /// reopened. Notifies nobody: it can be set while the study view is torn
+  /// down, and the lesson list reads it only when Undo is asked for.
+  set leftReview(LeftReview? review) => _leftReview = review;
   bool get isLoading => _isLoading;
   String? get selectedLessonId => _selectedLessonId;
   int get maxReviews24h => _maxReviews24h;

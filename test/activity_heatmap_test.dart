@@ -1540,7 +1540,7 @@ void main() {
 
       await tester.tap(find.byTooltip('More options'));
       await tester.pumpAndSettle();
-      expect(find.text('Merge history / undo'), findsOneWidget);
+      expect(find.text('Undo'), findsOneWidget);
       // Only the rail's label.
       expect(find.text('Study activity'), findsOneWidget);
     });
