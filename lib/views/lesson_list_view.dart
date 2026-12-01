@@ -840,6 +840,8 @@ class LessonListView extends StatelessWidget {
                 return PopupMenuButton<String>(
                   tooltip: 'More options',
                   icon: const Icon(Icons.more_vert),
+                  // Wide enough that short labels don't squeeze it.
+                  constraints: const BoxConstraints(minWidth: 240),
                   onSelected: (action) {
                     if (action == 'merge') {
                       unawaited(showSuggestMerges(context));

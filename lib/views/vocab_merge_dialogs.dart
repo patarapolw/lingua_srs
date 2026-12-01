@@ -454,114 +454,44 @@ class _AiMergeDialogState extends State<_AiMergeDialog> {
   }
 }
 
-/// What the Suggest merges dialog was asked to do.
-enum _SuggestMergesChoice { undo, duplicates, ai }
+/// What was picked from Find duplicates' own ⋮ menu.
+enum _MoreMergeChoice { undo, ai }
 
-/// Suggest merges, from the lessons screen's ⋮ menu: undo the last merge,
-/// find duplicates (likely pairs, or search any word), or ask AI.
-Future<void> showSuggestMerges(BuildContext context) async {
-  final provider = context.read<AppProvider>();
-  final choice = await showDialog<_SuggestMergesChoice>(
-    context: context,
-    builder: (_) => const SuggestMergesDialog(),
-  );
-  if (choice == null || !context.mounted) return;
-  switch (choice) {
-    case _SuggestMergesChoice.undo:
-      final merge = provider.mergeHistory.firstOrNull;
-      if (merge == null) return;
-      final messenger = ScaffoldMessenger.of(context);
-      final result = await provider.undoMerge(merge.id);
-      messenger.showSnackBar(
-        SnackBar(
-          content: Text(
-            result.missing == 0
-                ? 'Merge undone.'
-                : 'Restored ${result.restored}; '
-                      '${result.missing} entries were deleted or changed.',
-          ),
-        ),
-      );
-    case _SuggestMergesChoice.duplicates:
-      await showDuplicateMerges(context);
-    case _SuggestMergesChoice.ai:
-      await showAiMergeSuggestions(context);
-  }
-}
-
-@visibleForTesting
-class SuggestMergesDialog extends StatelessWidget {
-  const SuggestMergesDialog({super.key});
-
-  @override
-  Widget build(BuildContext context) {
-    final provider = context.watch<AppProvider>();
-    final lastMerge = provider.mergeHistory.firstOrNull;
-    void choose(_SuggestMergesChoice choice) => Navigator.pop(context, choice);
-    return AlertDialog(
-      title: const Text('Suggest merges'),
-      contentPadding: const EdgeInsets.symmetric(vertical: 16),
-      content: SizedBox(
-        width: 440,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            ListTile(
-              leading: const Icon(Icons.undo),
-              title: const Text('Undo last merge'),
-              subtitle: Text(lastMerge?.label ?? 'Nothing merged yet.'),
-              enabled: lastMerge != null,
-              onTap: () => choose(_SuggestMergesChoice.undo),
-            ),
-            ListTile(
-              leading: const Icon(Icons.manage_search),
-              title: const Text('Find duplicates'),
-              subtitle: const Text(
-                'Words that look alike, or search for any word.',
-              ),
-              onTap: () => choose(_SuggestMergesChoice.duplicates),
-            ),
-            // Hidden with the other AI features when they are turned off.
-            if (provider.showAi)
-              ListTile(
-                leading: const Icon(Icons.auto_awesome),
-                title: const Text('Suggest merges with AI'),
-                subtitle: Text(
-                  provider.canUseAi
-                      ? 'DeepSeek looks for duplicates in the whole '
-                            'collection.'
-                      : 'Needs a working DeepSeek API key in Settings.',
-                ),
-                enabled: provider.canUseAi,
-                onTap: () => choose(_SuggestMergesChoice.ai),
-              ),
-          ],
-        ),
-      ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(context),
-          child: const Text('Close'),
-        ),
-      ],
-    );
-  }
-}
-
-/// Find duplicates: pick a likely pair, or search for a word and pick what
-/// to merge it with; then confirm, as when merging from a word's editor.
+/// Suggest merges, from the lessons screen's ⋮ menu. Opens on Find
+/// duplicates: pick a likely pair, or search for a word and pick what to
+/// merge it with; then confirm, as when merging from a word's editor. Its
+/// own ⋮ menu offers Undo last merge and Suggest merges with AI.
 /// Returns true if something was merged.
-Future<bool> showDuplicateMerges(BuildContext context) async {
+Future<bool> showSuggestMerges(BuildContext context) async {
   final provider = context.read<AppProvider>();
   final picked = await showDialog<Object>(
     context: context,
     builder: (_) => DuplicateMergesDialog(groups: provider.vocabGroups),
   );
   if (picked == null || !context.mounted) return false;
+  final messenger = ScaffoldMessenger.of(context);
+  if (picked == _MoreMergeChoice.undo) {
+    final merge = provider.mergeHistory.firstOrNull;
+    if (merge == null) return false;
+    final result = await provider.undoMerge(merge.id);
+    messenger.showSnackBar(
+      SnackBar(
+        content: Text(
+          result.missing == 0
+              ? 'Merge undone.'
+              : 'Restored ${result.restored}; '
+                    '${result.missing} entries were deleted or changed.',
+        ),
+      ),
+    );
+    return false;
+  }
+  if (picked == _MoreMergeChoice.ai) {
+    return await showAiMergeSuggestions(context) ?? false;
+  }
   if (picked is VocabGroup) return startManualMerge(context, picked.entry);
   if (picked is! DuplicatePair) return false;
 
-  final messenger = ScaffoldMessenger.of(context);
   final survivorId = await showDialog<String>(
     context: context,
     builder: (_) => ConfirmMergeDialog(a: picked.a, b: picked.b),
@@ -578,7 +508,8 @@ Future<bool> showDuplicateMerges(BuildContext context) async {
 }
 
 /// Likely duplicate pairs across the collection; typing searches every word
-/// instead. Pops with the [DuplicatePair] or the [VocabGroup] picked.
+/// instead. Pops with the [DuplicatePair] or the [VocabGroup] picked, or
+/// with what was picked from its ⋮ menu.
 @visibleForTesting
 class DuplicateMergesDialog extends StatefulWidget {
   const DuplicateMergesDialog({super.key, required this.groups});
@@ -646,10 +577,58 @@ class _DuplicateMergesDialogState extends State<DuplicateMergesDialog> {
     );
   }
 
+  /// Undo last merge and Suggest merges with AI. The dialog pops with the
+  /// pick, for [showSuggestMerges] to act on.
+  Widget _moreMenu() {
+    final provider = context.watch<AppProvider>();
+    final lastMerge = provider.mergeHistory.firstOrNull;
+    return PopupMenuButton<_MoreMergeChoice>(
+      tooltip: 'More merge options',
+      icon: const Icon(Icons.more_vert),
+      constraints: const BoxConstraints(minWidth: 280, maxWidth: 360),
+      onSelected: (choice) => Navigator.pop(context, choice),
+      itemBuilder: (_) => [
+        PopupMenuItem(
+          value: _MoreMergeChoice.undo,
+          enabled: lastMerge != null,
+          child: ListTile(
+            leading: const Icon(Icons.undo),
+            title: const Text('Undo last merge'),
+            subtitle: Text(lastMerge?.label ?? 'Nothing merged yet.'),
+            enabled: lastMerge != null,
+            contentPadding: EdgeInsets.zero,
+          ),
+        ),
+        // Hidden with the other AI features when they are turned off.
+        if (provider.showAi)
+          PopupMenuItem(
+            value: _MoreMergeChoice.ai,
+            enabled: provider.canUseAi,
+            child: ListTile(
+              leading: const Icon(Icons.auto_awesome),
+              title: const Text('Suggest merges with AI'),
+              subtitle: Text(
+                provider.canUseAi
+                    ? 'DeepSeek looks for duplicates in the whole collection.'
+                    : 'Needs a working DeepSeek API key in Settings.',
+              ),
+              enabled: provider.canUseAi,
+              contentPadding: EdgeInsets.zero,
+            ),
+          ),
+      ],
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return AlertDialog(
-      title: const Text('Find duplicates'),
+      title: Row(
+        children: [
+          const Expanded(child: Text('Find duplicates')),
+          _moreMenu(),
+        ],
+      ),
       content: SizedBox(
         width: 520,
         height: 440,
