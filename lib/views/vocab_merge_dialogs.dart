@@ -642,7 +642,7 @@ class _DuplicateMergesDialogState extends State<DuplicateMergesDialog> {
               autofocus: !compact,
               decoration: const InputDecoration(
                 prefixIcon: Icon(Icons.search),
-                hintText: 'Search Korean or English',
+                hintText: 'Search words or meanings',
               ),
               onChanged: (v) => setState(() => _query = v.trim()),
             ),

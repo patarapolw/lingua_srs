@@ -1943,7 +1943,7 @@ vocabulary:
       matching: find.byType(ListTile),
     );
     expect(pairs, findsOneWidget);
-    expect(find.textContaining('same Korean'), findsOneWidget);
+    expect(find.textContaining('same word'), findsOneWidget);
     await tester.tap(pairs);
     await tester.pumpAndSettle();
 
