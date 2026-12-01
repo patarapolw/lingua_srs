@@ -562,6 +562,9 @@ void main() {
 
       await openSuggestMerges(tester);
       expect(find.text('Suggest merges with AI'), findsNothing);
+      // Merging without AI stays.
+      expect(find.text('Undo last merge'), findsOneWidget);
+      expect(suggestMergesTile(tester, 'Find duplicates').enabled, isTrue);
     });
 
     testWidgets('hides the edit dialog AI buttons even with a key', (
@@ -1887,6 +1890,48 @@ vocabulary:
     await tester.pumpAndSettle();
     expect(only(l2).id, only(l1).id);
     expect(find.textContaining('Merged'), findsOneWidget);
+  });
+
+  testWidgets('Find duplicates merges with AI features turned off', (
+    tester,
+  ) async {
+    final provider = await loadedProvider(tester, {
+      'lingua_srs_deepseek_api_key': 'test-key',
+      'lingua_srs_show_ai': false,
+    });
+    expect(provider.showAi, isFalse);
+    final l1 = await seed(tester, provider, 'L1', 'nouns', '배', 'pear');
+    final l2 = await seed(tester, provider, 'L2', 'nouns', '배', 'a pear');
+    await pumpWith(tester, provider, opener(showSuggestMerges));
+    await tester.tap(find.text('open'));
+    await tester.pumpAndSettle();
+    expect(find.text('Suggest merges with AI'), findsNothing);
+
+    await tester.tap(find.text('Find duplicates'));
+    await tester.pump();
+    await waitForDuplicates(tester);
+    await tester.tap(
+      find.descendant(
+        of: find.byType(DuplicateMergesDialog),
+        matching: find.byType(ListTile),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final confirm = find.byType(ConfirmMergeDialog);
+    await tester.tap(
+      find.descendant(of: confirm, matching: find.byType(CheckboxListTile)),
+    );
+    await tester.pump();
+    await tester.tap(
+      find.descendant(
+        of: confirm,
+        matching: find.widgetWithText(FilledButton, 'Merge'),
+      ),
+    );
+    await tester.pump();
+    await waitFor(tester, () => provider.mergeHistory.length == 1);
+    await tester.pumpAndSettle();
+    expect(only(l2).id, only(l1).id);
   });
 
   testWidgets('Find duplicates: a searched word opens the merge picker', (
