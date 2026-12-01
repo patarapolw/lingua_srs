@@ -5,7 +5,7 @@ import 'package:audioplayers/audioplayers.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_tts/flutter_tts.dart';
-import 'package:lingua_srs/services/audio_service.dart';
+import 'package:lingua_srs/services/audio/audio_service.dart';
 
 /// Stands in for the audioplayers plugin. A clip "plays" until [finishClip] is
 /// called (or the service stops it), like a real clip would.

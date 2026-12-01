@@ -1,9 +1,9 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
-import '../services/audio_service.dart';
+import '../services/audio/audio_service.dart';
 import '../services/locale_names.dart';
-import '../services/tts_text.dart';
+import '../services/audio/tts_text.dart';
 import 'audio_button.dart';
 import 'tts_language_sheet.dart';
 

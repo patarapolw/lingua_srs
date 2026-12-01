@@ -1,7 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lingua_srs/models/vocab_item.dart';
 import 'package:lingua_srs/models/vocab_merge_record.dart';
-import 'package:lingua_srs/services/english_text_search.dart';
+import 'package:lingua_srs/languages/english/english_text_search.dart';
 
 VocabGroup g(
   String id,

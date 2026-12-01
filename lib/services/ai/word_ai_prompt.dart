@@ -1,7 +1,7 @@
-import '../models/ai_discussion_message.dart';
-import '../models/lesson.dart';
+import '../../models/ai_discussion_message.dart';
+import '../../models/lesson.dart';
 import 'lesson_ai_prompt.dart';
-import 'yaml_parser_service.dart';
+import '../yaml_parser_service.dart';
 
 /// Builds the prompts for AI chats about a vocabulary word.
 ///

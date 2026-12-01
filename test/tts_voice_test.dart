@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:lingua_srs/services/tts_voice.dart';
+import 'package:lingua_srs/services/audio/tts_voice.dart';
 
 TtsVoice _voice(String name, String locale) =>
     TtsVoice(name: name, locale: locale, offline: true);

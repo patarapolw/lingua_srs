@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:lingua_srs/services/tts_text.dart';
+import 'package:lingua_srs/services/audio/tts_text.dart';
 
 void main() {
   group('TtsText.parse', () {

@@ -5,7 +5,7 @@ import '../models/vocab_merge_record.dart';
 import '../models/srs_card.dart';
 import '../models/vocab_item.dart';
 import '../providers/app_provider.dart';
-import '../services/vocab_ai_service.dart';
+import '../services/ai/vocab_ai_service.dart';
 
 class SimilarMeaningsChoice {
   const SimilarMeaningsChoice({this.targetHint, this.otherHints = const {}});

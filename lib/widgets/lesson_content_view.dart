@@ -10,7 +10,7 @@ import 'package:webview_all/webview_all.dart';
 import 'package:webview_all_android/webview_all_android.dart';
 
 import '../models/lesson.dart' show looseNameKey;
-import '../services/audio_service.dart';
+import '../services/audio/audio_service.dart';
 import '../services/lesson_links.dart';
 import 'lesson_html.dart';
 import 'markdown_content.dart';

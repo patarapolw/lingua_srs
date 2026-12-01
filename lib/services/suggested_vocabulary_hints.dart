@@ -1,4 +1,4 @@
-import 'ai_question_suggestions.dart';
+import 'ai/ai_question_suggestions.dart';
 import 'yaml_parser_service.dart';
 
 /// A suggested word the learner may want to edit out before adding it, and

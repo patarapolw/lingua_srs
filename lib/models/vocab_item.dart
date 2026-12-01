@@ -2,7 +2,7 @@ import 'package:uuid/uuid.dart';
 
 import 'sentence.dart';
 import 'shared_vocab.dart';
-import '../services/tts_text.dart';
+import '../services/audio/tts_text.dart';
 import 'srs_card.dart';
 
 /// What a word's lesson file said about it when the file was last imported,

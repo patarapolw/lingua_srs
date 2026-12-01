@@ -1,9 +1,9 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
-import '../services/audio_service.dart';
+import '../services/audio/audio_service.dart';
 import '../services/locale_names.dart';
-import '../services/tts_voice.dart';
+import '../services/audio/tts_voice.dart';
 
 /// What was picked in a [TtsLanguageSheet]: a locale for the `tts` prefix
 /// (`zh-TW`), or null for the default language, without a prefix.

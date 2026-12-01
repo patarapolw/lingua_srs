@@ -11,7 +11,7 @@ import 'package:provider/provider.dart';
 
 import '../models/lesson.dart';
 import '../providers/app_provider.dart';
-import '../services/lesson_ai_prompt.dart';
+import '../services/ai/lesson_ai_prompt.dart';
 import '../services/lesson_file_update.dart';
 import '../services/markdown_archive_service.dart';
 import '../services/storage_service.dart';

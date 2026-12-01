@@ -1,7 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
-import '../services/audio_service.dart';
+import '../services/audio/audio_service.dart';
 
 class AudioButton extends StatelessWidget {
   final String? audioUrl;

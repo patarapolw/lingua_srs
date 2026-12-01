@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lingua_srs/services/storage_service.dart';
-import 'package:lingua_srs/services/sync_pairing.dart';
+import 'package:lingua_srs/services/sync/sync_pairing.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'secret_storage_mock.dart';

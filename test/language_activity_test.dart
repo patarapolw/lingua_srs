@@ -3,7 +3,7 @@ import 'dart:convert';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lingua_srs/models/srs_card.dart';
 import 'package:lingua_srs/services/language_activity.dart';
-import 'package:lingua_srs/services/sync_records.dart';
+import 'package:lingua_srs/services/sync/sync_records.dart';
 
 void main() {
   final day = DateTime(2026, 11, 12);

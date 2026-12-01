@@ -1,6 +1,6 @@
-import '../models/lesson.dart';
-import '../models/sentence.dart';
-import 'yaml_parser_service.dart';
+import '../../models/lesson.dart';
+import '../../models/sentence.dart';
+import '../yaml_parser_service.dart';
 
 /// Builds AI discussion ids, prompts and suggestions for whole lessons.
 class LessonAiPrompt {

@@ -4,8 +4,8 @@ import 'package:provider/provider.dart';
 import '../models/vocab_item.dart';
 import '../models/vocab_merge_record.dart';
 import '../providers/app_provider.dart';
-import '../services/vocab_ai_service.dart';
-import '../services/vocab_picker_search.dart';
+import '../services/ai/vocab_ai_service.dart';
+import '../services/search/vocab_picker_search.dart';
 
 void showMergeUndoSnackBar(
   ScaffoldMessengerState messenger,

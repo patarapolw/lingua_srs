@@ -1,6 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
-import '../services/sync_pairing.dart';
+import '../services/sync/sync_pairing.dart';
 
 /// Asks before a pairing link signs this device in.
 ///

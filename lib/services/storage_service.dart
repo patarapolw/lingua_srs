@@ -16,9 +16,9 @@ import '../models/typed_question.dart';
 import '../models/vocab_item.dart';
 import '../models/vocab_merge_record.dart';
 import 'secret_storage.dart';
-import 'sync_change_tracker.dart';
-import 'sync_pairing.dart';
-import 'sync_record_cipher.dart';
+import 'sync/sync_change_tracker.dart';
+import 'sync/sync_pairing.dart';
+import 'sync/sync_record_cipher.dart';
 import 'web_demo.dart';
 
 class StorageService {

@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lingua_srs/models/ai_discussion_message.dart';
-import 'package:lingua_srs/services/word_ai_prompt.dart';
+import 'package:lingua_srs/services/ai/word_ai_prompt.dart';
 import 'package:lingua_srs/services/yaml_parser_service.dart';
 
 String buildPrompt({String? sentence, String? translation}) =>

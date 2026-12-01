@@ -1,6 +1,6 @@
 import 'package:uuid/uuid.dart';
 
-import '../services/hangul_text.dart';
+import '../languages/korean/hangul_text.dart';
 import 'vocab_item.dart';
 import 'srs_card.dart';
 

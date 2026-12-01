@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lingua_srs/models/lesson.dart';
-import 'package:lingua_srs/services/hangul_text.dart';
+import 'package:lingua_srs/languages/korean/hangul_text.dart';
 import 'package:lingua_srs/services/lesson_links.dart';
 
 /// `한국어` as macOS can store it in a file or folder name (NFD).

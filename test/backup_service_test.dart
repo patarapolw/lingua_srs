@@ -7,7 +7,7 @@ import 'package:lingua_srs/models/lesson.dart';
 import 'package:lingua_srs/models/typed_question.dart';
 import 'package:lingua_srs/services/backup_service.dart';
 import 'package:lingua_srs/services/storage_service.dart';
-import 'package:lingua_srs/services/sync_pairing.dart';
+import 'package:lingua_srs/services/sync/sync_pairing.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 const _syncPassword = 'correct horse battery staple';

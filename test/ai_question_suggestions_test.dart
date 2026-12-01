@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:lingua_srs/services/ai_question_suggestions.dart';
+import 'package:lingua_srs/services/ai/ai_question_suggestions.dart';
 
 List<String> fixedQuestions(int count) => [
   for (var i = 1; i <= count; i++) 'Fixed question $i?',

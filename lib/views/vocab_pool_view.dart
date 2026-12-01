@@ -4,7 +4,7 @@ import 'package:provider/provider.dart';
 import '../widgets/language_selector.dart';
 import '../models/vocab_merge_record.dart';
 import '../providers/app_provider.dart';
-import '../services/vocab_pool_search.dart';
+import '../services/search/vocab_pool_search.dart';
 import '../widgets/swipe_actions.dart';
 import 'vocab_edit_dialog.dart';
 

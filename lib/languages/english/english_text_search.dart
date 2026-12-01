@@ -1,4 +1,4 @@
-import '../models/vocab_merge_record.dart';
+import '../../models/vocab_merge_record.dart';
 
 class VocabSearchHit {
   const VocabSearchHit(this.group, this.score);

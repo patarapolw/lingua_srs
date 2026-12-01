@@ -1,8 +1,8 @@
 import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:lingua_srs/services/sync_change_tracker.dart';
-import 'package:lingua_srs/services/sync_records.dart';
+import 'package:lingua_srs/services/sync/sync_change_tracker.dart';
+import 'package:lingua_srs/services/sync/sync_records.dart';
 
 const _lesson = SyncRecordKey('lesson', 'l1');
 const _sentence = SyncRecordKey('sentence', 's1');

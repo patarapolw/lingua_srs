@@ -8,11 +8,11 @@ import 'package:provider/provider.dart';
 
 import '../providers/app_provider.dart';
 import '../services/backup_service.dart';
-import '../services/sync_account_service.dart';
-import '../services/sync_client.dart';
-import '../services/sync_error_text.dart';
-import '../services/sync_pairing.dart';
-import '../services/sync_password_policy.dart';
+import '../services/sync/sync_account_service.dart';
+import '../services/sync/sync_client.dart';
+import '../services/sync/sync_error_text.dart';
+import '../services/sync/sync_pairing.dart';
+import '../services/sync/sync_password_policy.dart';
 import '../services/web_demo.dart';
 import '../widgets/ai_settings_fields.dart';
 import '../widgets/dialog_messenger.dart';

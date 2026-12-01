@@ -1,5 +1,5 @@
 import '../models/typed_question.dart';
-import 'ai_question_suggestions.dart';
+import 'ai/ai_question_suggestions.dart';
 
 /// Questions the learner typed in AI chats, kept so they can be offered again
 /// as buttons next to the fixed and AI-suggested ones.

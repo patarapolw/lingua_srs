@@ -5,7 +5,7 @@ import 'package:crypto/crypto.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
-import 'package:lingua_srs/services/sync_password_policy.dart';
+import 'package:lingua_srs/services/sync/sync_password_policy.dart';
 import 'package:password_rules/password_rules.dart';
 
 void main() {

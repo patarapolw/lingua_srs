@@ -11,10 +11,10 @@ import 'package:flutter_tts/flutter_tts.dart';
 import 'package:http/http.dart' as http;
 import 'package:path_provider/path_provider.dart';
 
-import '../models/sentence.dart';
+import '../../models/sentence.dart';
 import 'tts_text.dart';
 import 'tts_voice.dart';
-import 'yaml_parser_service.dart';
+import '../yaml_parser_service.dart';
 
 class AudioService extends ChangeNotifier {
   final AudioPlayer _player;

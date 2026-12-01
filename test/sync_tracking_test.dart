@@ -6,9 +6,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:lingua_srs/providers/app_provider.dart';
 import 'package:lingua_srs/services/backup_service.dart';
 import 'package:lingua_srs/services/storage_service.dart';
-import 'package:lingua_srs/services/sync_pairing.dart';
-import 'package:lingua_srs/services/sync_record_cipher.dart';
-import 'package:lingua_srs/services/sync_records.dart';
+import 'package:lingua_srs/services/sync/sync_pairing.dart';
+import 'package:lingua_srs/services/sync/sync_record_cipher.dart';
+import 'package:lingua_srs/services/sync/sync_records.dart';
 import 'package:lingua_srs/services/yaml_parser_service.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 

@@ -1,4 +1,4 @@
-import 'locale_names.dart';
+import '../locale_names.dart';
 
 /// Text for text-to-speech, with an optional locale prefix that picks the
 /// voice: `zh-TW:垃圾` is spoken as `垃圾` by a Taiwanese Mandarin voice.

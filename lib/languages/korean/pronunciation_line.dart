@@ -1,9 +1,9 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
-import '../models/lesson.dart';
-import '../providers/app_provider.dart';
-import '../services/korean_pronunciation_service.dart';
+import '../../models/lesson.dart';
+import '../../providers/app_provider.dart';
+import 'korean_pronunciation_service.dart';
 
 /// Optional romanization / IPA lines under Korean text. Renders nothing unless
 /// the matching setting is on, the language is Korean, and the text has Hangul.

@@ -1,5 +1,5 @@
 import '../models/lesson.dart';
-import 'hangul_text.dart';
+import '../languages/korean/hangul_text.dart';
 
 /// A link from lesson Markdown to a lesson, a heading, or a heading in
 /// another lesson: named in plain text (`[[Unit 2::Lesson 1#Past tense]]`)

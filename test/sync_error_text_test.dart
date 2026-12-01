@@ -3,8 +3,8 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
-import 'package:lingua_srs/services/sync_client.dart';
-import 'package:lingua_srs/services/sync_error_text.dart';
+import 'package:lingua_srs/services/sync/sync_client.dart';
+import 'package:lingua_srs/services/sync/sync_error_text.dart';
 
 SyncException _error(int status, [String body = '{"error":"x"}']) =>
     SyncException('Sync request failed ($status): $body', statusCode: status);

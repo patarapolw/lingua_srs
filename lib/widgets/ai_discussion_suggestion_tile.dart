@@ -1,6 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
-import '../services/ai_discussion_search.dart';
+import '../services/ai/ai_discussion_search.dart';
 
 /// One saved AI discussion offered next to another, with why it is shown.
 class AiDiscussionSuggestionTile extends StatelessWidget {

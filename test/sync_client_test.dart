@@ -3,7 +3,7 @@ import 'dart:convert';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
-import 'package:lingua_srs/services/sync_client.dart';
+import 'package:lingua_srs/services/sync/sync_client.dart';
 
 const _email = 'reader@example.com';
 const _authKey = 'not-a-real-auth-key';

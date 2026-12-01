@@ -3,7 +3,7 @@ import 'package:provider/provider.dart';
 
 import '../widgets/language_selector.dart';
 import '../providers/app_provider.dart';
-import '../services/ai_discussion_search.dart';
+import '../services/ai/ai_discussion_search.dart';
 import '../widgets/emphasis_text.dart';
 import '../widgets/swipe_actions.dart';
 import 'ai_discussion_dialog.dart';

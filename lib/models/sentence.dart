@@ -3,7 +3,7 @@ import 'dart:math' as math;
 import 'package:uuid/uuid.dart';
 
 import 'shared_vocab.dart';
-import '../services/tts_text.dart';
+import '../services/audio/tts_text.dart';
 
 /// One word's own `**` marking of a pool sentence.
 ///

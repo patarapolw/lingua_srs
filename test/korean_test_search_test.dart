@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:lingua_srs/services/korean_text_search.dart';
+import 'package:lingua_srs/languages/korean/korean_text_search.dart';
 
 void main() {
   group('KoreanTextSearch.areVariants', () {

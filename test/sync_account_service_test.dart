@@ -3,12 +3,12 @@ import 'dart:convert';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
-import 'package:lingua_srs/services/sync_account_crypto.dart';
-import 'package:lingua_srs/services/sync_account_service.dart';
-import 'package:lingua_srs/services/sync_client.dart';
-import 'package:lingua_srs/services/sync_pairing.dart';
-import 'package:lingua_srs/services/sync_password_policy.dart';
-import 'package:lingua_srs/services/sync_recovery_code.dart';
+import 'package:lingua_srs/services/sync/sync_account_crypto.dart';
+import 'package:lingua_srs/services/sync/sync_account_service.dart';
+import 'package:lingua_srs/services/sync/sync_client.dart';
+import 'package:lingua_srs/services/sync/sync_pairing.dart';
+import 'package:lingua_srs/services/sync/sync_password_policy.dart';
+import 'package:lingua_srs/services/sync/sync_recovery_code.dart';
 
 const _email = 'reader@example.com';
 const _password = 'test-only-account-passphrase';
