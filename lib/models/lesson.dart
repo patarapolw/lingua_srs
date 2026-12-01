@@ -88,7 +88,7 @@ class Lesson {
     String? id,
     required String title,
     String? unitTitle,
-    this.targetLanguage = 'ko',
+    required this.targetLanguage,
     this.nativeLanguage = 'en',
     List<VocabItem>? vocabularies,
     this.markdownContent = '',
@@ -231,7 +231,12 @@ class Lesson {
     id: json['id'] as String?,
     title: json['title'] as String? ?? 'Untitled Lesson',
     unitTitle: json['unitTitle'] as String?,
-    targetLanguage: json['targetLanguage'] as String? ?? 'ko',
+    // Every saved lesson has stated its language since the first release of
+    // the format; there is no default to fall back on (#296).
+    targetLanguage: switch (json['targetLanguage']) {
+      final String language => language,
+      _ => throw const FormatException('A saved lesson has no targetLanguage.'),
+    },
     nativeLanguage: json['nativeLanguage'] as String? ?? 'en',
     markdownContent: json['markdownContent'] as String? ?? '',
     fileName: json['fileName'] as String?,

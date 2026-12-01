@@ -14,6 +14,7 @@ import 'secret_storage_mock.dart';
 
 /// A lesson whose only word links [sentenceIds].
 Lesson _lesson(List<String> sentenceIds) => Lesson(
+  targetLanguage: 'ko',
   id: 'lesson',
   title: 'Boats',
   vocabularies: [

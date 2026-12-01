@@ -156,6 +156,17 @@ void main() {
       expect(text, contains('![spoiler]'));
     });
 
+    test('keeps the lang of a TTS tag for its button (#295)', () {
+      final text = LessonContent.preprocess(
+        '<TTS lang="ja">こんにちは</TTS> and <TTS>你好</TTS>',
+      );
+
+      expect(text, contains('こんにちは ![tts](<lingua-audio:?text=%E3%81%93'));
+      expect(text, contains('&lang=ja>)'));
+      // A tag without lang has no lang in its link.
+      expect(RegExp('lang=').allMatches(text), hasLength(1));
+    });
+
     test('strips scripts, quizzes, unknown components and comments', () {
       final text = LessonContent.preprocess(
         '<VocabQuiz a="b" />\n<script>alert(1)</script>\n<Foo>x</Foo>\n'
@@ -275,6 +286,7 @@ void main() {
       String markdown = lesson,
       String? initialHeading,
       String? scrollKey,
+      String? language,
       LessonContentController? controller,
       void Function(LessonLink link)? onLessonLink,
     }) async {
@@ -289,6 +301,7 @@ void main() {
                 controller: controller,
                 initialHeading: initialHeading,
                 scrollKey: scrollKey,
+                language: language,
                 onLessonLink: onLessonLink,
               ),
             ),
@@ -401,7 +414,46 @@ void main() {
       platform.controller.send({'type': 'tts', 'text': '  '});
       await tester.pump();
 
-      expect(audio.played, ['audio:https://a/b.mp3', 'speak:안녕:ko']);
+      // No lesson language: AudioService goes by the text's script (#296).
+      expect(audio.played, ['audio:https://a/b.mp3', 'speak:안녕:null']);
+    });
+
+    testWidgets('speaks text in the lesson\'s language, region included', (
+      tester,
+    ) async {
+      await show(tester, language: 'zh-TW');
+
+      platform.controller.send({'type': 'tts', 'text': '你好'});
+      // The prefix is passed on as is; AudioService speaks it in Japanese.
+      platform.controller.send({'type': 'tts', 'text': 'ja:こんにちは'});
+      await tester.pump();
+
+      expect(audio.played, ['speak:你好:zh-TW', 'speak:ja:こんにちは:zh-TW']);
+      final service = AudioService();
+      addTearDown(service.dispose);
+      expect(
+        Uri.parse(service.getTtsUrl('ja:こんにちは', language: 'zh-TW')!)
+            .queryParameters['tl'],
+        'ja',
+      );
+    });
+
+    testWidgets('speaks a TTS tag in its lang before the lesson\'s', (
+      tester,
+    ) async {
+      await show(tester, language: 'zh-TW');
+
+      platform.controller.send({'type': 'tts', 'text': 'こんにちは', 'lang': 'ja'});
+      // A prefix still wins: AudioService speaks it in Korean.
+      platform.controller.send({'type': 'tts', 'text': 'ko:안녕', 'lang': 'ja'});
+      platform.controller.send({'type': 'tts', 'text': '你好', 'lang': ' '});
+      await tester.pump();
+
+      expect(audio.played, [
+        'speak:こんにちは:ja',
+        'speak:ko:안녕:ja',
+        'speak:你好:zh-TW',
+      ]);
     });
 
     testWidgets('keeps out navigations once the page has loaded', (

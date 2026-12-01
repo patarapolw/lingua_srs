@@ -28,6 +28,7 @@ void main() {
   group('lessons', () {
     test('keep names composed, however they are made', () {
       final lesson = Lesson(
+        targetLanguage: 'ko',
         title: _decomposed,
         unitTitle: 'Unit 1::$_decomposed',
         fileName: '$_decomposed.md',
@@ -37,6 +38,7 @@ void main() {
       expect(lesson.unitTitle, 'Unit 1::한국어');
       expect(lesson.fileName, '한국어.md');
       final loaded = Lesson.fromJson({
+        'targetLanguage': 'ko',
         'title': _decomposed,
         'unitTitle': _decomposed,
         'fileName': '$_decomposed.md',
@@ -45,7 +47,11 @@ void main() {
     });
 
     test('links written with jamo find them', () {
-      final lesson = Lesson(title: '한국어', unitTitle: '1단원');
+      final lesson = Lesson(
+        targetLanguage: 'ko',
+        title: '한국어',
+        unitTitle: '1단원',
+      );
 
       expect(
         LessonLink.resolveLesson([lesson], '1단원::$_decomposed'),

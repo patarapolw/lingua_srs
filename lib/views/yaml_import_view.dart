@@ -4,6 +4,7 @@ import 'dart:io';
 import 'dart:isolate';
 
 import 'package:crypto/crypto.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:material_ui/material_ui.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:provider/provider.dart';
@@ -17,6 +18,7 @@ import '../services/storage_service.dart';
 import '../services/vocabulary_section_move.dart';
 import '../services/yaml_parser_service.dart';
 import '../widgets/lesson_clash_dialog.dart';
+import '../widgets/lesson_language_dialog.dart';
 import '../widgets/markdown_editor.dart';
 import '../widgets/markdown_text_field.dart';
 
@@ -120,6 +122,14 @@ class _YamlImportViewState extends State<YamlImportView>
   /// banner offers to add one instead of showing a YAML error.
   bool _needsVocabulary = false;
 
+  /// The typed lesson doesn't say or show its language
+  /// ([LessonLanguageUnknownException]): the preview asks for it (#296).
+  bool _languageUnknown = false;
+
+  /// The language chosen for typed lessons that don't say or show theirs,
+  /// kept while the text is edited.
+  String? _chosenLanguage;
+
   @override
   void initState() {
     super.initState();
@@ -163,6 +173,7 @@ class _YamlImportViewState extends State<YamlImportView>
       setState(() {
         _errorMessage = null;
         _needsVocabulary = false;
+        _languageUnknown = false;
         _previewResult = null;
         _previewText = null;
         _parsePending = false;
@@ -202,11 +213,13 @@ class _YamlImportViewState extends State<YamlImportView>
         title,
         unitTitle,
         allowMarkdown: !widget.vocabularyOnly,
+        language: _chosenLanguage,
       );
       if (!mounted || generation != _parseGeneration) return;
       setState(() {
         _errorMessage = null;
         _needsVocabulary = false;
+        _languageUnknown = false;
         _previewResult = parsed.result;
         _previewText = text;
         _parsePending = false;
@@ -221,9 +234,12 @@ class _YamlImportViewState extends State<YamlImportView>
       // vocabulary instead of the parser's error.
       final needsVocabulary =
           !widget.vocabularyOnly && YamlParserService.needsVocabulary(text);
+      final languageUnknown =
+          !needsVocabulary && error is LessonLanguageUnknownException;
       setState(() {
         _needsVocabulary = needsVocabulary;
-        _errorMessage = needsVocabulary
+        _languageUnknown = languageUnknown;
+        _errorMessage = needsVocabulary || languageUnknown
             ? null
             : widget.vocabularyOnly
             ? 'YAML Parse Error: $error'
@@ -275,9 +291,30 @@ class _YamlImportViewState extends State<YamlImportView>
     final text = _yamlController.text;
     final messenger = ScaffoldMessenger.of(context);
     final provider = useAi ? context.read<AppProvider>() : null;
+    // Text that doesn't say or show its language gets the one chosen for it
+    // (#296), asked for here if none was chosen yet.
+    String updated;
+    try {
+      updated = VocabularySectionMove.addVocabularyKey(
+        text,
+        language: _chosenLanguage,
+      );
+    } on LessonLanguageUnknownException {
+      final language = await askLessonLanguage(context);
+      if (language == null || !mounted) return;
+      setState(() => _chosenLanguage = language);
+      updated = VocabularySectionMove.addVocabularyKey(
+        text,
+        language: language,
+      );
+    } catch (error) {
+      messenger.showSnackBar(
+        SnackBar(content: Text('Could not add a vocabulary: $error')),
+      );
+      return;
+    }
     setState(() => _movingSection = true);
     try {
-      var updated = VocabularySectionMove.addVocabularyKey(text);
       var message =
           'Added an empty vocabulary: to the lesson, so it can be imported. '
           'Add words later in View Vocabulary.';
@@ -311,6 +348,44 @@ class _YamlImportViewState extends State<YamlImportView>
       if (mounted) setState(() => _movingSection = false);
     }
   }
+
+  /// Asks for the language of a typed lesson that doesn't say or show it.
+  Future<void> _chooseLanguage() async {
+    final language = await askLessonLanguage(context);
+    if (language == null || !mounted) return;
+    setState(() => _chosenLanguage = language);
+    _parseCurrentYaml();
+  }
+
+  /// Says that the typed lesson doesn't say or show its language, with a
+  /// button to choose it (#296).
+  Widget _unknownLanguageBanner(ThemeData theme) => Container(
+    key: const ValueKey('unknown-language-banner'),
+    width: double.infinity,
+    margin: const EdgeInsets.only(bottom: 12),
+    padding: const EdgeInsets.all(14),
+    decoration: BoxDecoration(
+      color: theme.colorScheme.tertiaryContainer,
+      borderRadius: BorderRadius.circular(8),
+    ),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          "This lesson doesn't say its language, and its words don't show "
+          'it. Choose the language, or add target: to the frontmatter '
+          '(for example target: es).',
+          style: TextStyle(color: theme.colorScheme.onTertiaryContainer),
+        ),
+        const SizedBox(height: 8),
+        FilledButton.tonalIcon(
+          onPressed: _chooseLanguage,
+          icon: const Icon(Icons.translate, size: 18),
+          label: const Text('Choose language'),
+        ),
+      ],
+    ),
+  );
 
   /// Says that the Markdown has no words for the app to study yet, with
   /// buttons to have an AI list them, or to import the lesson without words.
@@ -385,7 +460,11 @@ class _YamlImportViewState extends State<YamlImportView>
               section,
               targetLanguage: preview.lesson.targetLanguage,
             );
-      final move = VocabularySectionMove.apply(text, reading);
+      final move = VocabularySectionMove.apply(
+        text,
+        reading,
+        language: _chosenLanguage,
+      );
       if (!mounted) return;
       if (_yamlController.text != text) {
         throw const FormatException('The lesson was edited meanwhile.');
@@ -552,6 +631,47 @@ class _YamlImportViewState extends State<YamlImportView>
     }
   }
 
+  /// The languages, by source key, of the files of [result] that don't say
+  /// or show theirs (#296), to read them again with: a file imported before
+  /// keeps its lesson's, and the others are asked about once, all together.
+  /// Null when there is nothing to read again.
+  Future<Map<String, String>?> _languagesForUnknown(
+    MarkdownDirectoryResult result,
+  ) async {
+    if (result.unknownLanguage.isEmpty) return null;
+    final provider = context.read<AppProvider>();
+    final languages = <String, String>{};
+    final unasked = <UnknownLanguageFile>[];
+    for (final file in result.unknownLanguage) {
+      final saved = file.file == null
+          ? null
+          : provider.savedLanguageForFile(file.file!);
+      if (saved != null) {
+        languages[file.sourceKey] = saved;
+      } else {
+        unasked.add(file);
+      }
+    }
+    if (unasked.isNotEmpty) {
+      final chosen = await askLessonLanguage(context, count: unasked.length);
+      if (chosen != null) {
+        for (final file in unasked) {
+          languages[file.sourceKey] = chosen;
+        }
+      }
+    }
+    return languages.isEmpty ? null : languages;
+  }
+
+  /// Lists the files of [result] whose language is still unknown, because
+  /// asking for it was cancelled, with the files that could not be read.
+  static void _reportUnknownLanguage(MarkdownDirectoryResult result) {
+    result.errors.addAll([
+      for (final file in result.unknownLanguage)
+        describeImportError(file.path, const LessonLanguageUnknownException()),
+    ]);
+  }
+
   Future<void> _importPickedSources(
     List<PickedMarkdownSource> sources, {
     required String label,
@@ -600,6 +720,17 @@ class _YamlImportViewState extends State<YamlImportView>
           reimport: lessonless,
         );
       }
+      if (!mounted) return;
+      final languages = await _languagesForUnknown(parseResult);
+      if (languages != null) {
+        parseResult = await _parsePickedMarkdownSourcesInBackground(
+          sources,
+          importedSources,
+          reimport: lessonless,
+          languages: languages,
+        );
+      }
+      _reportUnknownLanguage(parseResult);
       parseResult.imports.sort(
         (first, second) =>
             MarkdownArchiveService.comparePaths(first.path, second.path),
@@ -763,6 +894,7 @@ class _YamlImportViewState extends State<YamlImportView>
     }
     Future<MarkdownDirectoryResult> read([
       Set<String> reimport = const {},
+      Map<String, String> languages = const {},
     ]) async => _combineMarkdownDirectoryResults([
       if (markdownPaths.isNotEmpty)
         await _parseMarkdownDirectoryInBackground(
@@ -770,18 +902,24 @@ class _YamlImportViewState extends State<YamlImportView>
           directoryPaths,
           importedSources,
           reimport: reimport,
+          languages: languages,
         ),
       if (files.isNotEmpty)
         await _parsePickedMarkdownSourcesInBackground(
           files,
           importedSources,
           reimport: reimport,
+          languages: languages,
         ),
     ]);
     var result = await read();
     if (!mounted) return;
     final lessonless = _lessonlessFiles(context.read<AppProvider>(), result);
     if (lessonless.isNotEmpty) result = await read(lessonless);
+    if (!mounted) return;
+    final languages = await _languagesForUnknown(result);
+    if (languages != null) result = await read(lessonless, languages);
+    _reportUnknownLanguage(result);
     result.imports.sort(
       (first, second) =>
           MarkdownArchiveService.comparePaths(first.path, second.path),
@@ -1197,6 +1335,7 @@ class _YamlImportViewState extends State<YamlImportView>
                   // inside the box (#207).
                   child: MarkdownEditor(
                     controller: _yamlController,
+                    language: _previewResult?.lesson.targetLanguage,
                     enabled: !_isParsing && _directoryFiles.isEmpty,
                     hintText: hint,
                     allowPreview: !vocabularyOnly,
@@ -1320,6 +1459,8 @@ class _YamlImportViewState extends State<YamlImportView>
 
                 if (_needsVocabulary && _directoryFiles.isEmpty)
                   _noVocabularyBanner(theme),
+                if (_languageUnknown && _directoryFiles.isEmpty)
+                  _unknownLanguageBanner(theme),
 
                 if (_errorMessage != null)
                   Container(
@@ -1646,7 +1787,7 @@ class _YamlImportViewState extends State<YamlImportView>
   }
 
   bool get _isDesktop =>
-      Platform.isWindows || Platform.isMacOS || Platform.isLinux;
+      !kIsWeb && (Platform.isWindows || Platform.isMacOS || Platform.isLinux);
 
   /// Folder import is for VitePress-compatible folders, so desktop only.
   bool get _supportsFolderImport =>
@@ -1834,6 +1975,11 @@ class MarkdownDirectoryResult {
   /// The [unchanged] files that are in a picked folder.
   final List<LessonFileRef> unchangedFiles;
 
+  /// The files whose language nothing in them decides
+  /// ([LessonLanguageUnknownException]), not read: the import asks for it
+  /// once and reads them again with it as their `languages` (#296).
+  final List<UnknownLanguageFile> unknownLanguage;
+
   const MarkdownDirectoryResult({
     required this.imports,
     required this.errors,
@@ -1843,8 +1989,14 @@ class MarkdownDirectoryResult {
     this.unchangedLessons = const [],
     this.unchangedKeys = const [],
     this.unchangedFiles = const [],
+    this.unknownLanguage = const [],
   });
 }
+
+/// A lesson file whose language nothing in it decides: its [path] as shown,
+/// its [sourceKey], and the lesson it is without its vocabulary
+/// ([YamlParserService.lessonFileInfo]), to find a lesson saved from it.
+typedef UnknownLanguageFile = ({String path, String sourceKey, Lesson? file});
 
 /// A lesson typed into the import screen, parsed, with what its banners
 /// need, so none of it is worked out again when the screen rebuilds.
@@ -1867,17 +2019,24 @@ class _TypedPreview {
   });
 }
 
+/// Runs [work] in another isolate, so the UI keeps drawing. The web has no
+/// isolates to run it in, so there it runs here.
+Future<T> _inBackground<T>(T Function() work) =>
+    kIsWeb ? Future.sync(work) : Isolate.run(work);
+
 Future<_TypedPreview> _parseLessonInBackground(
   String text,
   String? title,
   String? unitTitle, {
   bool allowMarkdown = true,
-}) => Isolate.run(() {
+  String? language,
+}) => _inBackground(() {
   final result = YamlParserService.parseLessonYaml(
     text,
     defaultTitle: title,
     defaultUnitTitle: unitTitle,
     allowMarkdown: allowMarkdown,
+    language: language,
   );
   final sectionText = result.vocabularySection;
   final section = sectionText == null
@@ -1905,12 +2064,14 @@ Future<MarkdownDirectoryResult> _parseMarkdownDirectoryInBackground(
   List<String> directoryPaths,
   Map<String, String> importedSources, {
   Set<String> reimport = const {},
-}) => Isolate.run(
+  Map<String, String> languages = const {},
+}) => _inBackground(
   () => parseMarkdownFiles(
     paths,
     directoryPaths,
     importedSources,
     reimport: reimport,
+    languages: languages,
   ),
 );
 
@@ -1918,9 +2079,14 @@ Future<MarkdownDirectoryResult> _parsePickedMarkdownSourcesInBackground(
   List<PickedMarkdownSource> sources,
   Map<String, String> importedSources, {
   Set<String> reimport = const {},
-}) => Isolate.run(
-  () =>
-      parsePickedMarkdownSources(sources, importedSources, reimport: reimport),
+  Map<String, String> languages = const {},
+}) => _inBackground(
+  () => parsePickedMarkdownSources(
+    sources,
+    importedSources,
+    reimport: reimport,
+    languages: languages,
+  ),
 );
 
 /// The source keys of the unchanged files of [result] that have no saved
@@ -1938,12 +2104,15 @@ Set<String> _lessonlessFiles(
 
 /// Reads Markdown files and ZIP archives that were picked or dropped. A file
 /// that has not changed since it was imported is counted, not offered,
-/// unless its source key is in [reimport].
+/// unless its source key is in [reimport]. [languages] gives the language,
+/// by source key, of files that don't say or show their own.
 MarkdownDirectoryResult parsePickedMarkdownSources(
   List<PickedMarkdownSource> sources,
   Map<String, String> importedSources, {
   Set<String> reimport = const {},
+  Map<String, String> languages = const {},
 }) {
+  final unknownLanguage = <UnknownLanguageFile>[];
   final imports = <MarkdownImportFile>[];
   final errors = <String>[];
   var skipped = 0;
@@ -1990,6 +2159,7 @@ MarkdownDirectoryResult parsePickedMarkdownSources(
         defaultTitle: defaultTitle,
         defaultUnitTitle: _unitTitleForPath(hierarchyPath ?? path),
         sourcePath: hierarchyPath ?? path,
+        language: languages[sourceKey],
       );
       imports.add(
         MarkdownImportFile(
@@ -1999,6 +2169,16 @@ MarkdownDirectoryResult parsePickedMarkdownSources(
           preview: preview,
         ),
       );
+    } on LessonLanguageUnknownException {
+      unknownLanguage.add((
+        path: path,
+        sourceKey: sourceKey,
+        file: YamlParserService.lessonFileInfo(
+          contents,
+          sourcePath: hierarchyPath ?? path,
+          defaultUnitTitle: _unitTitleForPath(hierarchyPath ?? path),
+        ),
+      ));
     } catch (error) {
       errors.add(describeImportError(path, error));
     }
@@ -2051,18 +2231,22 @@ MarkdownDirectoryResult parsePickedMarkdownSources(
     unchanged: unchanged,
     unchangedLessons: unchangedLessons,
     unchangedKeys: unchangedKeys,
+    unknownLanguage: unknownLanguage,
   );
 }
 
 /// Reads the Markdown files at [paths], found under [directoryPaths]. A file
 /// that has not changed since it was imported is counted, not offered,
-/// unless its source key is in [reimport].
+/// unless its source key is in [reimport]. [languages] gives the language,
+/// by source key, of files that don't say or show their own.
 MarkdownDirectoryResult parseMarkdownFiles(
   List<String> paths,
   List<String> directoryPaths,
   Map<String, String> importedSources, {
   Set<String> reimport = const {},
+  Map<String, String> languages = const {},
 }) {
+  final unknownLanguage = <UnknownLanguageFile>[];
   final imports = <MarkdownImportFile>[];
   final errors = <String>[];
   var skipped = 0;
@@ -2093,8 +2277,9 @@ MarkdownDirectoryResult parseMarkdownFiles(
     final relativePath = normalizedPath
         .substring(matchingRoot.length)
         .replaceFirst(RegExp(r'^/+'), '');
+    var contents = '';
     try {
-      final contents = File(path).readAsStringSync();
+      contents = File(path).readAsStringSync();
       final sourceHash = sha256.convert(utf8.encode(contents)).toString();
       if (!reimport.contains(markdownSourceKey(path)) &&
           importedSources[markdownSourceKey(path)] == sourceHash) {
@@ -2127,6 +2312,7 @@ MarkdownDirectoryResult parseMarkdownFiles(
         contents,
         defaultUnitTitle: _unitTitleForPath(relativePath),
         sourcePath: relativePath,
+        language: languages[markdownSourceKey(path)],
       );
       imports.add(
         MarkdownImportFile(
@@ -2137,6 +2323,16 @@ MarkdownDirectoryResult parseMarkdownFiles(
           filePath: path,
         ),
       );
+    } on LessonLanguageUnknownException {
+      unknownLanguage.add((
+        path: relativePath,
+        sourceKey: markdownSourceKey(path),
+        file: YamlParserService.lessonFileInfo(
+          contents,
+          sourcePath: relativePath,
+          defaultUnitTitle: _unitTitleForPath(relativePath),
+        ),
+      ));
     } catch (error) {
       errors.add(describeImportError(relativePath, error));
     }
@@ -2150,6 +2346,7 @@ MarkdownDirectoryResult parseMarkdownFiles(
     unchangedLessons: unchangedLessons,
     unchangedKeys: unchangedKeys,
     unchangedFiles: unchangedFiles,
+    unknownLanguage: unknownLanguage,
   );
 }
 
@@ -2164,6 +2361,7 @@ MarkdownDirectoryResult _combineMarkdownDirectoryResults(
   unchangedLessons: [for (final result in results) ...result.unchangedLessons],
   unchangedKeys: [for (final result in results) ...result.unchangedKeys],
   unchangedFiles: [for (final result in results) ...result.unchangedFiles],
+  unknownLanguage: [for (final result in results) ...result.unknownLanguage],
 );
 
 /// The key a ZIP entry's fingerprint is saved under, to skip it when it is
@@ -2179,7 +2377,9 @@ String zipEntrySourceKey(String path) => 'zip:${path.replaceAll('\\', '/')}';
 /// between folders, and lowercase on Windows, where names ignore case.
 String markdownSourceKey(String path) {
   final normalizedPath = path.replaceAll('\\', '/');
-  return Platform.isWindows ? normalizedPath.toLowerCase() : normalizedPath;
+  return !kIsWeb && Platform.isWindows
+      ? normalizedPath.toLowerCase()
+      : normalizedPath;
 }
 
 String? _unitTitleForPath(String relativePath) {

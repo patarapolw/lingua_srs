@@ -348,6 +348,7 @@ void main() {
     );
     provider.lessons.add(
       Lesson(
+        targetLanguage: 'ko',
         title: 'L',
         vocabularies: [
           VocabItem(
@@ -480,6 +481,7 @@ void main() {
     );
     provider.lessons.add(
       Lesson(
+        targetLanguage: 'ko',
         title: 'L',
         vocabularies: [
           VocabItem(
@@ -584,6 +586,7 @@ void main() {
       addTearDown(tester.view.resetDevicePixelRatio);
       provider.lessons.add(
         Lesson(
+          targetLanguage: 'ko',
           title: 'L',
           vocabularies: [
             VocabItem(
@@ -645,6 +648,7 @@ void main() {
       addTearDown(tester.view.resetDevicePixelRatio);
       provider.lessons.add(
         Lesson(
+          targetLanguage: 'ko',
           title: 'L',
           vocabularies: [
             VocabItem(
@@ -812,6 +816,7 @@ void main() {
     );
     provider.lessons.add(
       Lesson(
+        targetLanguage: 'ko',
         title: 'L',
         vocabularies: [
           VocabItem(
@@ -848,6 +853,7 @@ void main() {
     useTallView(tester);
     provider.lessons.add(
       Lesson(
+        targetLanguage: 'ko',
         title: 'L',
         vocabularies: [
           VocabItem(
@@ -1076,6 +1082,7 @@ void main() {
   ) async {
     provider.lessons.add(
       Lesson(
+        targetLanguage: 'ko',
         title: 'New words',
         vocabularies: [
           VocabItem(targetWord: 'a', translation: 'b', pos: 'nouns'),
@@ -1109,6 +1116,7 @@ void main() {
     await tester.runAsync(() async {
       await StorageService.saveLessons([
         Lesson(
+          targetLanguage: 'ko',
           title: 'Old',
           vocabularies: [
             VocabItem(
@@ -1152,6 +1160,7 @@ void main() {
     );
     provider.lessons.addAll([
       Lesson(
+        targetLanguage: 'ko',
         title: 'First',
         vocabularies: [
           VocabItem(
@@ -1163,6 +1172,7 @@ void main() {
         ],
       ),
       Lesson(
+        targetLanguage: 'ko',
         title: 'Second',
         vocabularies: [
           VocabItem(
@@ -1259,7 +1269,7 @@ void main() {
       tester,
     ) async {
       useTallView(tester);
-      final lesson = Lesson(title: 'New cards')
+      final lesson = Lesson(targetLanguage: 'ko', title: 'New cards')
         ..vocabularies.addAll([
           for (var i = 0; i < 3; i++)
             VocabItem(targetWord: '새$i', translation: 'new $i', pos: 'nouns'),
@@ -1540,7 +1550,7 @@ void main() {
 
       await tester.tap(find.byTooltip('More options'));
       await tester.pumpAndSettle();
-      expect(find.text('Merge history / undo'), findsOneWidget);
+      expect(find.text('Undo'), findsOneWidget);
       // Only the rail's label.
       expect(find.text('Study activity'), findsOneWidget);
     });

@@ -36,6 +36,7 @@ import '../services/sync_records.dart';
 import '../services/typed_questions.dart';
 import '../services/vocab_ai_service.dart';
 import '../services/vocabulary_section_move.dart';
+import '../services/web_demo.dart';
 import '../services/yaml_parser_service.dart';
 
 class StudyCardItem {
@@ -73,6 +74,20 @@ class StudyCardItem {
   bool get isTargetToNative => card.direction == CardDirection.targetToNative;
 }
 
+/// A review left for the lesson list with something done in it, which Undo
+/// there reopens as it was left. The study view keeps its session in it.
+abstract interface class LeftReview {
+  /// When the review was left.
+  DateTime get leftAt;
+
+  /// Every card the session holds, in its queue or in its undo history.
+  Iterable<SrsCard> get cards;
+
+  /// The kind of session, as Undo names it: review, Recent Mistakes, cram,
+  /// Learn New Words or preview.
+  String get kind;
+}
+
 /// Where a pronunciation line can be shown. Each target has its own
 /// romanization and IPA switches (sentences are usually left off).
 enum PronunciationTarget {
@@ -103,6 +118,7 @@ class AppProvider extends ChangeNotifier implements SyncRecordStore {
   bool _deepSeekKeyRejected = false;
   List<VocabMergeRecord> _mergeHistory = [];
   static const int _maxMergeHistory = 20;
+  LeftReview? _leftReview;
   static const int _maxItemsPerRequest = 150;
   Map<String, List<AiDiscussionMessage>> _aiDiscussions = {};
 
@@ -259,8 +275,9 @@ class AppProvider extends ChangeNotifier implements SyncRecordStore {
   bool get autoplayAudio => _autoplayAudio;
 
   /// False when the learner turned AI features off in Settings: the
-  /// Discussions tab, Ask AI and the AI buttons are hidden.
-  bool get showAi => _showAi;
+  /// Discussions tab, Ask AI and the AI buttons are hidden. Always false in
+  /// the web demo, which has no AI features ([WebDemo]).
+  bool get showAi => _showAi && !WebDemo.enabled;
 
   /// The learner's own instructions added to every AI chat's system prompt.
   String get aiInstructions => _aiInstructions;
@@ -276,8 +293,36 @@ class AppProvider extends ChangeNotifier implements SyncRecordStore {
   /// False without a key, after DeepSeek rejected it (until it changes), and
   /// while AI features are turned off.
   bool get canUseAi =>
-      _showAi && _deepSeekApiKey.trim().isNotEmpty && !_deepSeekKeyRejected;
+      showAi && _deepSeekApiKey.trim().isNotEmpty && !_deepSeekKeyRejected;
   List<VocabMergeRecord> get mergeHistory => List.unmodifiable(_mergeHistory);
+
+  /// The review last left with something done in it, for Undo on the lesson
+  /// list to reopen. Kept in memory only, so a restart drops it. Null once
+  /// any of its cards is no longer the app's own (lessons reloaded, synced or
+  /// deleted, words merged): its undo history would restore cards that are
+  /// gone.
+  LeftReview? get leftReview {
+    final review = _leftReview;
+    if (review == null) return null;
+    final current = Set<SrsCard>.identity();
+    for (final lesson in _lessons) {
+      for (final vocab in lesson.vocabularies) {
+        current
+          ..add(vocab.cardTargetToNative)
+          ..add(vocab.cardNativeToTarget);
+      }
+    }
+    if (!review.cards.every(current.contains)) {
+      _leftReview = null;
+      return null;
+    }
+    return review;
+  }
+
+  /// Set by the study view when it is left, and cleared when the review is
+  /// reopened. Notifies nobody: it can be set while the study view is torn
+  /// down, and the lesson list reads it only when Undo is asked for.
+  set leftReview(LeftReview? review) => _leftReview = review;
   bool get isLoading => _isLoading;
   String? get selectedLessonId => _selectedLessonId;
   int get maxReviews24h => _maxReviews24h;
@@ -645,12 +690,31 @@ class AppProvider extends ChangeNotifier implements SyncRecordStore {
       await StorageService.saveAiDiscussions(_aiDiscussions);
     }
 
+    if (await WebDemo.shouldAddSamples(hasLessons: _lessons.isNotEmpty)) {
+      await _addDemoSamples();
+    }
+
     if (_lessons.isNotEmpty) {
       _selectedLessonId = _lessons.first.id;
     }
 
     _isLoading = false;
     notifyListeners();
+  }
+
+  /// Adds the web demo's sample lessons on a first visit ([WebDemo]). If
+  /// they cannot be read, the demo opens without them.
+  Future<void> _addDemoSamples() async {
+    try {
+      final lessons = await importParsedLessons(await WebDemo.loadSamples());
+      // Importing shows the language of the last sample; open on the first.
+      if (lessons.isNotEmpty) {
+        await setActiveLanguage(lessons.first.languageKey);
+      }
+      await WebDemo.markSamplesAdded();
+    } catch (error) {
+      debugPrint('Could not add the demo lessons: $error');
+    }
   }
 
   /// Merges sentences with the same text into one, and points every word at
@@ -1931,6 +1995,15 @@ class AppProvider extends ChangeNotifier implements SyncRecordStore {
   /// has none, and is to be imported again even if it has not changed.
   bool hasLessonForFile(Lesson file) => _importTarget(file).$1 != null;
 
+  /// The language of the lesson saved from [file] (a lesson without its
+  /// vocabulary, [YamlParserService.lessonFileInfo]), matched by its path,
+  /// or null. A file that doesn't say its language keeps the one it was
+  /// imported with, instead of asking again (#296).
+  String? savedLanguageForFile(Lesson file) {
+    final (lesson, ask) = _importTarget(file);
+    return lesson == null || ask ? null : lesson.targetLanguage;
+  }
+
   /// What [markdown], the text of a lesson file, needs for its vocabulary
   /// to say what the app does, or null when it needs nothing or no saved
   /// lesson is at the file's virtual path. [file] is the file without its
@@ -3056,10 +3129,22 @@ class AppProvider extends ChangeNotifier implements SyncRecordStore {
     });
   }
 
-  /// KO ➔ EN: only words with the same Korean spelling matter. No request is
-  /// made when there are none.
+  /// The language of the lesson [vocab] is in, or null.
+  String? _languageOfVocab(VocabItem vocab) => _lessons
+      .where(
+        (lesson) => lesson.vocabularies.any(
+          (word) => identical(word, vocab) || word.id == vocab.id,
+        ),
+      )
+      .firstOrNull
+      ?.targetLanguage;
+
+  /// Target ➔ EN: only words with the same spelling matter. No request is
+  /// made when there are none. [language] is the word's lesson language,
+  /// for a word not saved yet; else it is looked up.
   Future<SimilarMeaningResult> suggestKoEnHint(
     VocabItem vocab, {
+    String? language,
     http.Client? client,
   }) {
     return _withAi(() async {
@@ -3067,7 +3152,11 @@ class AppProvider extends ChangeNotifier implements SyncRecordStore {
       if (sameForm.isEmpty) {
         return const SimilarMeaningResult(hint: '', similar: []);
       }
-      final prompt = VocabAiPrompts.koEnPrompt(vocab, sameForm);
+      final prompt = VocabAiPrompts.koEnPrompt(
+        vocab,
+        sameForm,
+        language: language ?? _languageOfVocab(vocab),
+      );
       final reply = await DeepSeekService.completeJson(
         apiKey: _deepSeekApiKey,
         messages: prompt.messages,
@@ -3077,9 +3166,11 @@ class AppProvider extends ChangeNotifier implements SyncRecordStore {
     });
   }
 
-  /// EN ➔ KO: near-synonyms with different Korean forms, from all same-POS vocab.
+  /// EN ➔ target: near-synonyms with different forms, from all same-POS
+  /// vocab. [language] is as for [suggestKoEnHint].
   Future<SimilarMeaningResult> suggestEnKoHint(
     VocabItem vocab, {
+    String? language,
     http.Client? client,
   }) {
     return _withAi(() async {
@@ -3091,7 +3182,12 @@ class AppProvider extends ChangeNotifier implements SyncRecordStore {
         vocab,
         VocabSimilarity.similarPool(vocab, vocabGroups),
       );
-      final prompt = VocabAiPrompts.enKoPrompt(vocab, sameFront, pool);
+      final prompt = VocabAiPrompts.enKoPrompt(
+        vocab,
+        sameFront,
+        pool,
+        language: language ?? _languageOfVocab(vocab),
+      );
       final reply = await DeepSeekService.completeJson(
         apiKey: _deepSeekApiKey,
         messages: prompt.messages,

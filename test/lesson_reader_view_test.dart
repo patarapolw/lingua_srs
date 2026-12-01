@@ -203,6 +203,7 @@ void main() {
     final lesson = (await tester.runAsync(
       () => provider.importYaml('''
 ---
+target: ko
 vocabulary:
 ---
 # Title
@@ -302,7 +303,7 @@ Preview text.
       final provider = await loadedProvider(tester);
       final lesson = (await tester.runAsync(
         () => provider.importYaml(
-          '---\nvocabulary:\n---\n# Title\n\n## Vocabulary\n\nText.\n',
+          '---\ntarget: ko\nvocabulary:\n---\n# Title\n\n## Vocabulary\n\nText.\n',
         ),
       ))!;
       tester.view.physicalSize = const Size(1200, 800);
@@ -408,7 +409,7 @@ Preview text.
   group('lesson links', () {
     Future<(Lesson, Lesson)> openLinked(WidgetTester tester) async {
       final provider = await loadedProvider(tester);
-      const vocab = '---\nvocabulary:\n---\n';
+      const vocab = '---\ntarget: ko\nvocabulary:\n---\n';
       final target = (await tester.runAsync(
         () => provider.importYaml(
           '$vocab# Lesson 1\n\n## Past tense\n\nPast text.\n',

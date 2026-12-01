@@ -5,6 +5,8 @@ Overview of the source layout. Lesson file syntax lives in [lesson-format.md](le
 ```
 lingua_srs/
 ├── worker/                            # Cloudflare Worker (D1) for sync; see sync.md
+├── assets/demo/                       # Sample lessons the web demo starts with; see web-demo.md
+├── web/                               # Web build (the demo): index.html, manifest and icons
 ├── tool/install_dart_sdk.sh           # Dart SDK alone, for `dart format` without Flutter (AGENTS.md)
 ├── lib/
 │   ├── main.dart                      # App entry point, MultiProvider, adaptive theming
@@ -37,6 +39,9 @@ lingua_srs/
 │   │   ├── deepseek_service.dart      # DeepSeek chat client for quiz discussions
 │   │   ├── backup_service.dart        # Versioned local data backup and restore
 │   │   ├── coalescing_preferences_store.dart # Windows/Linux preferences file: one background write per burst of saves
+│   │   ├── indexed_db_preferences_store.dart # Web preferences in IndexedDB, past localStorage's 5 MB limit
+│   │   ├── web_preferences_store.dart # Picks the IndexedDB store on the web, the stub elsewhere
+│   │   ├── web_preferences_store_stub.dart # Off the web: keeps the platform's preferences store
 │   │   ├── sync_pairing.dart          # Sync account (email and password) and its `linguasrs://sync` sign-in link
 │   │   ├── sync_client.dart           # Cloudflare Worker sync and dictionary inbox client
 │   │   ├── sync_error_text.dart       # Plain messages for failed sync requests
@@ -70,6 +75,8 @@ lingua_srs/
 │   │   ├── vocabulary_section_move.dart # Moves a lesson's `## Vocabulary` words into its frontmatter, read by rule or by AI
 │   │   ├── markdown_archive_service.dart # Reads Markdown files out of an imported ZIP
 │   │   ├── vocab_ai_service.dart      # AI merge suggestions and similar-meaning hints
+│   │   ├── lesson_markdown_store.dart # Lessons' Markdown: a file each, or a preference each on the web
+│   │   ├── web_demo.dart              # The web demo: no AI or sync, sample lessons on a first visit
 │   │   └── storage_service.dart       # Local persistence and debug seed data
 │   ├── views/
 │   │   ├── study_view.dart            # Flashcard study view with cloze & shortcuts
@@ -106,6 +113,7 @@ lingua_srs/
 │       ├── lesson_hierarchy_view.dart # Lesson folder tree with reordering
 │       ├── language_selector.dart     # App bar dropdown for the language shown
 │       ├── lesson_clash_dialog.dart   # Asks which of two same-named lessons in a folder is primary
+│       ├── lesson_language_dialog.dart # Asks the language of imported lessons that don't say or show it
 │       ├── lesson_content_view.dart   # Lesson reader: the lesson as one page in a WebView, headings and scroll memory
 │       ├── lesson_html.dart           # Lesson Markdown to the HTML page, CSS and script the reader's WebView shows
 │       ├── cached_markdown_image.dart # Online Markdown image shown from the disk cache

@@ -285,8 +285,8 @@ class TtsVoiceNote extends StatelessWidget {
   final String spokenText;
   final TextEditingController? controller;
 
-  /// The language spoken without a prefix; [AudioService.defaultTtsLanguage]
-  /// when null.
+  /// The language spoken without a prefix, the lesson's; when null, the one
+  /// the script of the text shows.
   final String? language;
 
   const TtsVoiceNote({
@@ -296,13 +296,11 @@ class TtsVoiceNote extends StatelessWidget {
     this.language,
   });
 
-  String get _defaultLanguage => language ?? AudioService.defaultTtsLanguage;
-
   Future<void> _pickLanguage(BuildContext context, String? current) async {
     final choice = await TtsLanguageSheet.show(
       context,
       current: current,
-      defaultLanguage: _defaultLanguage,
+      defaultLanguage: language,
     );
     final controller = this.controller;
     if (choice == null || controller == null) return;
@@ -324,9 +322,12 @@ class TtsVoiceNote extends StatelessWidget {
     final current = controller == null
         ? null
         : TtsText.prefixOf(controller!.text);
-    final languageName = current == null
-        ? '${LocaleNames.of(_defaultLanguage)} (default)'
-        : LocaleNames.of(current);
+    final defaultLanguage = language;
+    final languageName = current != null
+        ? LocaleNames.of(current)
+        : defaultLanguage == null
+        ? "the text's script language (default)"
+        : '${LocaleNames.of(defaultLanguage)} (default)';
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [

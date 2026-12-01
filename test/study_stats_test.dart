@@ -95,6 +95,7 @@ void main() {
   group('dueForecast', () {
     test('counts cards due on each of the next 7 days', () {
       final lesson = Lesson(
+        targetLanguage: 'ko',
         title: 'L',
         vocabularies: [
           _word('overdue', _due('overdue', _daysAgo(3))),
@@ -110,6 +111,7 @@ void main() {
 
     test('leaves out new, hidden and suspended cards', () {
       final lesson = Lesson(
+        targetLanguage: 'ko',
         title: 'L',
         vocabularies: [
           _word(
@@ -126,8 +128,13 @@ void main() {
 
     test('counts a card shared by two lessons once', () {
       final shared = _word('shared', _due('shared', _today));
-      final first = Lesson(title: 'A', vocabularies: [shared]);
+      final first = Lesson(
+        targetLanguage: 'ko',
+        title: 'A',
+        vocabularies: [shared],
+      );
       final second = Lesson(
+        targetLanguage: 'ko',
         title: 'B',
         vocabularies: [
           VocabItem(
@@ -147,6 +154,7 @@ void main() {
     test('lists studied cards earliest first, each shared card once', () {
       final shared = _word('shared', _due('shared', DateTime(2026, 11, 7)));
       final lesson = Lesson(
+        targetLanguage: 'ko',
         title: 'L',
         vocabularies: [
           _word('late', _due('late', DateTime(2026, 11, 9))),
@@ -160,6 +168,7 @@ void main() {
         ],
       );
       final other = Lesson(
+        targetLanguage: 'ko',
         title: 'B',
         vocabularies: [
           VocabItem(
@@ -257,7 +266,7 @@ void main() {
     });
 
     test('days without a count are filled in from the cards', () {
-      final lesson = Lesson(title: 'L')
+      final lesson = Lesson(targetLanguage: 'ko', title: 'L')
         ..vocabularies.addAll([
           _word('a', started('a', _daysAgo(1).add(const Duration(hours: 9)))),
           _word('b', started('b', _daysAgo(1).add(const Duration(hours: 20)))),
@@ -268,7 +277,7 @@ void main() {
     });
 
     test('a counted day is not counted twice', () {
-      final lesson = Lesson(title: 'L')
+      final lesson = Lesson(targetLanguage: 'ko', title: 'L')
         ..vocabularies.addAll([
           _word('a', started('a', _now)),
           _word('b', started('b', _now)),
@@ -282,14 +291,16 @@ void main() {
 
     test('a card shared by two lessons counts once', () {
       final card = started('shared', _now);
-      final first = Lesson(title: 'A')..vocabularies.add(_word('x', card));
-      final second = Lesson(title: 'B')..vocabularies.add(_word('y', card));
+      final first = Lesson(targetLanguage: 'ko', title: 'A')
+        ..vocabularies.add(_word('x', card));
+      final second = Lesson(targetLanguage: 'ko', title: 'B')
+        ..vocabularies.add(_word('y', card));
 
       expect(newCardsPerDay({}, [first, second], _now, days: 1), [1]);
     });
 
     test('older days are left out', () {
-      final lesson = Lesson(title: 'L')
+      final lesson = Lesson(targetLanguage: 'ko', title: 'L')
         ..vocabularies.add(_word('a', started('a', _daysAgo(40))));
 
       expect(
@@ -302,7 +313,7 @@ void main() {
 
   group('newCardsLeft', () {
     test('counts enabled, unsuspended cards not started yet', () {
-      final lesson = Lesson(title: 'L')
+      final lesson = Lesson(targetLanguage: 'ko', title: 'L')
         ..vocabularies.addAll([
           _word(
             'new1',

@@ -1,17 +1,20 @@
+import 'dart:async';
 import 'dart:math';
-import 'dart:typed_data';
 
 import 'package:file_picker/file_picker.dart';
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 import '../models/lesson.dart';
+import '../models/vocab_merge_record.dart';
 import '../providers/app_provider.dart';
 import '../services/lesson_export_service.dart';
 import '../widgets/folder_picker_dialog.dart';
 import '../widgets/lesson_clash_dialog.dart';
 import '../widgets/language_selector.dart';
 import '../widgets/lesson_hierarchy_view.dart';
+import '../widgets/review_notes_editor.dart' show isEditingText;
 import 'activity_heatmap_view.dart';
 import 'lesson_detail_view.dart';
 import 'lesson_reader_view.dart';
@@ -22,6 +25,61 @@ import 'yaml_import_view.dart';
 
 /// The size of a lesson, shown beside its Due and New badges.
 String lessonWordsLabel(int words) => '$words ${words == 1 ? 'word' : 'words'}';
+
+/// What Undo on the lesson list takes back: the newer of the review last
+/// left ([review], reopened as it was; the label names its kind, such as
+/// Recent Mistakes) and the newest merge ([merge]).
+typedef LessonListUndo = ({
+  String label,
+  LeftReview? review,
+  VocabMergeRecord? merge,
+});
+
+/// The newest action Undo on the lesson list can take back, or null when
+/// there is none.
+LessonListUndo? lessonListUndo(AppProvider provider) {
+  final review = provider.leftReview;
+  final merge = provider.mergeHistory.firstOrNull;
+  if (review != null &&
+      (merge == null || !merge.createdAt.isAfter(review.leftAt))) {
+    return (label: 'Undo: back to ${review.kind}', review: review, merge: null);
+  }
+  if (merge != null) {
+    return (label: 'Undo merge: ${merge.label}', review: null, merge: merge);
+  }
+  return null;
+}
+
+/// Takes back the newest action ([lessonListUndo]): reopens the review last
+/// left, or undoes the newest merge.
+Future<void> undoOnLessonList(BuildContext context) async {
+  final provider = context.read<AppProvider>();
+  final undo = lessonListUndo(provider);
+  if (undo == null) return;
+  if (undo.review case final LeftStudySession review) {
+    // Leaving it again keeps it anew, as it then is.
+    provider.leftReview = null;
+    await Navigator.push(
+      context,
+      MaterialPageRoute<void>(builder: (_) => StudyView.reopen(review)),
+    );
+    return;
+  }
+  final merge = undo.merge;
+  if (merge == null) return;
+  final messenger = ScaffoldMessenger.of(context);
+  final result = await provider.undoMerge(merge.id);
+  messenger.showSnackBar(
+    SnackBar(
+      content: Text(
+        result.missing == 0
+            ? 'Merge undone.'
+            : 'Restored ${result.restored}; '
+                  '${result.missing} entries were deleted or changed.',
+      ),
+    ),
+  );
+}
 
 class LessonListView extends StatelessWidget {
   final VoidCallback? onToggleTheme;
@@ -653,6 +711,33 @@ class LessonListView extends StatelessWidget {
     );
   }
 
+  PopupMenuItem<String> _undoMenuItem(LessonListUndo? undo) => PopupMenuItem(
+    value: 'undo',
+    enabled: undo != null,
+    child: ListTile(
+      leading: const Icon(Icons.undo),
+      title: Text(undo?.label ?? 'Undo', overflow: TextOverflow.ellipsis),
+      contentPadding: EdgeInsets.zero,
+    ),
+  );
+
+  /// Ctrl+Z, or Cmd+Z, is Undo ([undoOnLessonList]), except in a text field,
+  /// which undoes its own typing.
+  KeyEventResult _onKeyEvent(BuildContext context, KeyEvent event) {
+    if (event is! KeyDownEvent || event.logicalKey != LogicalKeyboardKey.keyZ) {
+      return KeyEventResult.ignored;
+    }
+    final keys = HardwareKeyboard.instance;
+    if (!(keys.isControlPressed || keys.isMetaPressed) ||
+        keys.isShiftPressed ||
+        keys.isAltPressed ||
+        isEditingText()) {
+      return KeyEventResult.ignored;
+    }
+    unawaited(undoOnLessonList(context));
+    return KeyEventResult.handled;
+  }
+
   @override
   Widget build(BuildContext context) {
     final provider = context.watch<AppProvider>();
@@ -727,365 +812,362 @@ class LessonListView extends StatelessWidget {
     Widget bannerSlot(Widget child) =>
         narrowBanner ? child : Expanded(child: child);
 
-    return Scaffold(
-      appBar: AppBar(
-        title: MediaQuery.sizeOf(context).width < 700
-            ? const Text('LinguaSRS')
-            : const Row(
-                children: [
-                  Icon(Icons.auto_stories_rounded),
-                  SizedBox(width: 10),
-                  Flexible(
-                    child: Text('LinguaSRS', overflow: TextOverflow.ellipsis),
-                  ),
-                ],
-              ),
-        actions: [
-          const LanguageSelector(),
-          Consumer<AppProvider>(
-            builder: (context, provider, _) {
-              return PopupMenuButton<String>(
-                tooltip: 'More options',
-                icon: const Icon(Icons.more_vert),
-                onSelected: (action) {
-                  if (action == 'ai') showAiMergeSuggestions(context);
-                  if (action == 'history') showMergeHistory(context);
-                  if (action == 'activity' && onOpenStudyActivity != null) {
-                    onOpenStudyActivity!();
-                  } else if (action == 'activity') {
-                    Navigator.push(
-                      context,
-                      MaterialPageRoute<void>(
-                        builder: (_) => const ActivityHeatmapView(),
-                      ),
-                    );
-                  }
-                },
-                itemBuilder: (_) => [
-                  if (provider.canUseAi)
-                    const PopupMenuItem(
-                      value: 'ai',
-                      child: ListTile(
-                        leading: Icon(Icons.auto_awesome),
-                        title: Text('Suggest merges with AI'),
-                        contentPadding: EdgeInsets.zero,
-                      ),
+    return Focus(
+      autofocus: true,
+      onKeyEvent: (_, event) => _onKeyEvent(context, event),
+      child: Scaffold(
+        appBar: AppBar(
+          title: MediaQuery.sizeOf(context).width < 700
+              ? const Text('LinguaSRS')
+              : const Row(
+                  children: [
+                    Icon(Icons.auto_stories_rounded),
+                    SizedBox(width: 10),
+                    Flexible(
+                      child: Text('LinguaSRS', overflow: TextOverflow.ellipsis),
                     ),
-                  PopupMenuItem(
-                    value: 'history',
-                    enabled: provider.mergeHistory.isNotEmpty,
-                    child: const ListTile(
-                      leading: Icon(Icons.undo),
-                      title: Text('Merge history / undo'),
-                      contentPadding: EdgeInsets.zero,
-                    ),
-                  ),
-                  if (showStudyActivity)
-                    const PopupMenuItem(
-                      value: 'activity',
-                      child: ListTile(
-                        leading: Icon(Icons.calendar_month_outlined),
-                        title: Text('Study activity'),
-                        contentPadding: EdgeInsets.zero,
+                  ],
+                ),
+          actions: [
+            const LanguageSelector(),
+            Consumer<AppProvider>(
+              builder: (context, provider, _) {
+                return PopupMenuButton<String>(
+                  tooltip: 'More options',
+                  icon: const Icon(Icons.more_vert),
+                  onSelected: (action) {
+                    if (action == 'ai') showAiMergeSuggestions(context);
+                    if (action == 'undo') unawaited(undoOnLessonList(context));
+                    if (action == 'activity' && onOpenStudyActivity != null) {
+                      onOpenStudyActivity!();
+                    } else if (action == 'activity') {
+                      Navigator.push(
+                        context,
+                        MaterialPageRoute<void>(
+                          builder: (_) => const ActivityHeatmapView(),
+                        ),
+                      );
+                    }
+                  },
+                  itemBuilder: (_) => [
+                    _undoMenuItem(lessonListUndo(provider)),
+                    if (provider.canUseAi)
+                      const PopupMenuItem(
+                        value: 'ai',
+                        child: ListTile(
+                          leading: Icon(Icons.auto_awesome),
+                          title: Text('Suggest merges with AI'),
+                          contentPadding: EdgeInsets.zero,
+                        ),
                       ),
-                    ),
-                ],
-              );
-            },
-          ),
-          IconButton(
-            icon: const Icon(Icons.settings_outlined),
-            tooltip: 'Settings',
-            onPressed: () => showDialog<void>(
-              context: context,
-              builder: (_) => SettingsDialog(
-                isDarkMode: isDarkMode,
-                onToggleTheme: onToggleTheme,
+                    if (showStudyActivity)
+                      const PopupMenuItem(
+                        value: 'activity',
+                        child: ListTile(
+                          leading: Icon(Icons.calendar_month_outlined),
+                          title: Text('Study activity'),
+                          contentPadding: EdgeInsets.zero,
+                        ),
+                      ),
+                  ],
+                );
+              },
+            ),
+            IconButton(
+              icon: const Icon(Icons.settings_outlined),
+              tooltip: 'Settings',
+              onPressed: () => showDialog<void>(
+                context: context,
+                builder: (_) => SettingsDialog(
+                  isDarkMode: isDarkMode,
+                  onToggleTheme: onToggleTheme,
+                ),
               ),
             ),
-          ),
-          const SizedBox(width: 8),
-        ],
-      ),
-      body: provider.isLoading
-          ? const Center(child: CircularProgressIndicator())
-          : CustomScrollView(
-              slivers: [
-                if (provider.lessonNameClashes.isNotEmpty)
-                  SliverToBoxAdapter(
-                    child: LessonNameClashBanner(
-                      count: provider.lessonNameClashes.length,
+            const SizedBox(width: 8),
+          ],
+        ),
+        body: provider.isLoading
+            ? const Center(child: CircularProgressIndicator())
+            : CustomScrollView(
+                slivers: [
+                  if (provider.lessonNameClashes.isNotEmpty)
+                    SliverToBoxAdapter(
+                      child: LessonNameClashBanner(
+                        count: provider.lessonNameClashes.length,
+                      ),
                     ),
-                  ),
-                // Top Statistics Banner
-                SliverToBoxAdapter(
-                  child: Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
-                    child: Card(
-                      elevation: 2,
-                      color: theme.colorScheme.primaryContainer,
-                      child: Padding(
-                        padding: const EdgeInsets.all(20),
-                        child: Flex(
-                          direction: narrowBanner
-                              ? Axis.vertical
-                              : Axis.horizontal,
-                          crossAxisAlignment: narrowBanner
-                              ? CrossAxisAlignment.stretch
-                              : CrossAxisAlignment.center,
-                          children: [
-                            bannerSlot(
-                              Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    'Daily Review Queue',
-                                    style: theme.textTheme.titleMedium
-                                        ?.copyWith(
-                                          fontWeight: FontWeight.bold,
-                                          color: theme
-                                              .colorScheme
-                                              .onPrimaryContainer,
-                                        ),
-                                  ),
-                                  const SizedBox(height: 6),
-                                  Wrap(
-                                    children: [
-                                      for (
-                                        int i = 0;
-                                        i < dueNoticeParts.length;
-                                        i++
-                                      )
-                                        Text(
-                                          i < dueNoticeParts.length - 1
-                                              ? '${dueNoticeParts[i]} • '
-                                              : dueNoticeParts[i],
-                                          style: theme.textTheme.bodyMedium
-                                              ?.copyWith(
-                                                color: theme
-                                                    .colorScheme
-                                                    .onPrimaryContainer
-                                                    .withValues(alpha: 0.8),
-                                              ),
-                                        ),
-                                    ],
-                                  ),
-                                ],
+                  // Top Statistics Banner
+                  SliverToBoxAdapter(
+                    child: Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+                      child: Card(
+                        elevation: 2,
+                        color: theme.colorScheme.primaryContainer,
+                        child: Padding(
+                          padding: const EdgeInsets.all(20),
+                          child: Flex(
+                            direction: narrowBanner
+                                ? Axis.vertical
+                                : Axis.horizontal,
+                            crossAxisAlignment: narrowBanner
+                                ? CrossAxisAlignment.stretch
+                                : CrossAxisAlignment.center,
+                            children: [
+                              bannerSlot(
+                                Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      'Daily Review Queue',
+                                      style: theme.textTheme.titleMedium
+                                          ?.copyWith(
+                                            fontWeight: FontWeight.bold,
+                                            color: theme
+                                                .colorScheme
+                                                .onPrimaryContainer,
+                                          ),
+                                    ),
+                                    const SizedBox(height: 6),
+                                    Wrap(
+                                      children: [
+                                        for (
+                                          int i = 0;
+                                          i < dueNoticeParts.length;
+                                          i++
+                                        )
+                                          Text(
+                                            i < dueNoticeParts.length - 1
+                                                ? '${dueNoticeParts[i]} • '
+                                                : dueNoticeParts[i],
+                                            style: theme.textTheme.bodyMedium
+                                                ?.copyWith(
+                                                  color: theme
+                                                      .colorScheme
+                                                      .onPrimaryContainer
+                                                      .withValues(alpha: 0.8),
+                                                ),
+                                          ),
+                                      ],
+                                    ),
+                                  ],
+                                ),
                               ),
-                            ),
-                            if (narrowBanner) const SizedBox(height: 14),
-                            bannerSlot(
-                              Wrap(
-                                spacing: 10,
-                                runSpacing: 8,
-                                alignment: narrowBanner
-                                    ? WrapAlignment.start
-                                    : WrapAlignment.end,
-                                crossAxisAlignment: WrapCrossAlignment.center,
-                                children: [
-                                  if (totalRecentMistakes > 0)
-                                    FilledButton.tonal(
+                              if (narrowBanner) const SizedBox(height: 14),
+                              bannerSlot(
+                                Wrap(
+                                  spacing: 10,
+                                  runSpacing: 8,
+                                  alignment: narrowBanner
+                                      ? WrapAlignment.start
+                                      : WrapAlignment.end,
+                                  crossAxisAlignment: WrapCrossAlignment.center,
+                                  children: [
+                                    if (totalRecentMistakes > 0)
+                                      FilledButton.tonal(
+                                        style: FilledButton.styleFrom(
+                                          backgroundColor:
+                                              theme.colorScheme.errorContainer,
+                                          foregroundColor: theme
+                                              .colorScheme
+                                              .onErrorContainer,
+                                          padding: const EdgeInsets.symmetric(
+                                            horizontal: 16,
+                                            vertical: 14,
+                                          ),
+                                        ),
+                                        child: Text(
+                                          'Recent Mistakes ($totalRecentMistakes)',
+                                        ),
+                                        onPressed: () {
+                                          Navigator.push(
+                                            context,
+                                            MaterialPageRoute(
+                                              builder: (_) => const StudyView(
+                                                recentMistakesOnly: true,
+                                              ),
+                                            ),
+                                          );
+                                        },
+                                      ),
+                                    FilledButton.icon(
                                       style: FilledButton.styleFrom(
-                                        backgroundColor:
-                                            theme.colorScheme.errorContainer,
+                                        backgroundColor: isDailyLimitReached
+                                            ? Colors.grey.shade700
+                                            : theme.colorScheme.primary,
                                         foregroundColor:
-                                            theme.colorScheme.onErrorContainer,
+                                            theme.colorScheme.onPrimary,
                                         padding: const EdgeInsets.symmetric(
                                           horizontal: 16,
                                           vertical: 14,
                                         ),
                                       ),
-                                      child: Text(
-                                        'Recent Mistakes ($totalRecentMistakes)',
+                                      icon: Icon(
+                                        isDailyLimitReached
+                                            ? Icons.check_circle_outline
+                                            : Icons.bolt_rounded,
                                       ),
-                                      onPressed: () {
-                                        Navigator.push(
-                                          context,
-                                          MaterialPageRoute(
-                                            builder: (_) => const StudyView(
-                                              recentMistakesOnly: true,
-                                            ),
-                                          ),
-                                        );
-                                      },
-                                    ),
-                                  FilledButton.icon(
-                                    style: FilledButton.styleFrom(
-                                      backgroundColor: isDailyLimitReached
-                                          ? Colors.grey.shade700
-                                          : theme.colorScheme.primary,
-                                      foregroundColor:
-                                          theme.colorScheme.onPrimary,
-                                      padding: const EdgeInsets.symmetric(
-                                        horizontal: 16,
-                                        vertical: 14,
+                                      label: Text(
+                                        isDailyLimitReached
+                                            ? 'Daily Limit'
+                                            : studyLabel,
                                       ),
+                                      onPressed: availableTotal == 0
+                                          ? (isDailyLimitReached
+                                                ? () => _showLimitReachedDialog(
+                                                    context,
+                                                    provider,
+                                                  )
+                                                : null)
+                                          : () {
+                                              Navigator.push(
+                                                context,
+                                                MaterialPageRoute(
+                                                  builder: (_) =>
+                                                      const StudyView(),
+                                                ),
+                                              );
+                                            },
                                     ),
-                                    icon: Icon(
-                                      isDailyLimitReached
-                                          ? Icons.check_circle_outline
-                                          : Icons.bolt_rounded,
-                                    ),
-                                    label: Text(
-                                      isDailyLimitReached
-                                          ? 'Daily Limit'
-                                          : studyLabel,
-                                    ),
-                                    onPressed: availableTotal == 0
-                                        ? (isDailyLimitReached
-                                              ? () => _showLimitReachedDialog(
-                                                  context,
-                                                  provider,
-                                                )
-                                              : null)
-                                        : () {
-                                            Navigator.push(
-                                              context,
-                                              MaterialPageRoute(
-                                                builder: (_) =>
-                                                    const StudyView(),
-                                              ),
-                                            );
-                                          },
-                                  ),
-                                ],
+                                  ],
+                                ),
                               ),
-                            ),
-                          ],
+                            ],
+                          ),
                         ),
                       ),
                     ),
                   ),
-                ),
 
-                // Lessons Section Header
-                SliverToBoxAdapter(
-                  child: Padding(
-                    padding: const EdgeInsets.fromLTRB(20, 16, 20, 8),
-                    child: Row(
-                      children: [
-                        Expanded(
-                          child: Text(
-                            'Lessons',
-                            style: theme.textTheme.titleLarge?.copyWith(
-                              fontWeight: FontWeight.bold,
-                            ),
-                          ),
-                        ),
-                        if (MediaQuery.sizeOf(context).width < 700)
-                          IconButton.filledTonal(
-                            icon: const Icon(Icons.post_add_outlined),
-                            tooltip: 'Add Lessons',
-                            onPressed: () => Navigator.push(
-                              context,
-                              MaterialPageRoute(
-                                builder: (_) => const YamlImportView(),
-                              ),
-                            ),
-                          )
-                        else
-                          FilledButton.tonalIcon(
-                            icon: const Icon(Icons.post_add_outlined),
-                            label: const Text('Add Lessons'),
-                            onPressed: () => Navigator.push(
-                              context,
-                              MaterialPageRoute(
-                                builder: (_) => const YamlImportView(),
-                              ),
-                            ),
-                          ),
-                      ],
-                    ),
-                  ),
-                ),
-
-                // Lessons Grid / List
-                if (provider.lessons.isEmpty)
-                  SliverFillRemaining(
-                    hasScrollBody: false,
-                    child: Center(
-                      child: Column(
-                        mainAxisAlignment: MainAxisAlignment.center,
+                  // Lessons Section Header
+                  SliverToBoxAdapter(
+                    child: Padding(
+                      padding: const EdgeInsets.fromLTRB(20, 16, 20, 8),
+                      child: Row(
                         children: [
-                          Icon(
-                            Icons.library_books_outlined,
-                            size: 64,
-                            color: theme.colorScheme.outline,
+                          Expanded(
+                            child: Text(
+                              'Lessons',
+                              style: theme.textTheme.titleLarge?.copyWith(
+                                fontWeight: FontWeight.bold,
+                              ),
+                            ),
                           ),
-                          const SizedBox(height: 12),
-                          const Text('No lessons found.'),
-                          const SizedBox(height: 4),
-                          const Text(
-                            'Import from markdown/YAML or create one!',
-                          ),
-                          const SizedBox(height: 16),
-                          FilledButton.icon(
-                            icon: const Icon(Icons.code),
-                            label: const Text('Import a new lesson'),
-                            onPressed: () {
-                              Navigator.push(
+                          if (MediaQuery.sizeOf(context).width < 700)
+                            IconButton.filledTonal(
+                              icon: const Icon(Icons.post_add_outlined),
+                              tooltip: 'Add Lessons',
+                              onPressed: () => Navigator.push(
                                 context,
                                 MaterialPageRoute(
                                   builder: (_) => const YamlImportView(),
                                 ),
-                              );
-                            },
-                          ),
+                              ),
+                            )
+                          else
+                            FilledButton.tonalIcon(
+                              icon: const Icon(Icons.post_add_outlined),
+                              label: const Text('Add Lessons'),
+                              onPressed: () => Navigator.push(
+                                context,
+                                MaterialPageRoute(
+                                  builder: (_) => const YamlImportView(),
+                                ),
+                              ),
+                            ),
                         ],
                       ),
                     ),
-                  )
-                else ...[
-                  SliverToBoxAdapter(
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 16),
-                      child: LessonHierarchyView(
-                        lessons: provider.activeLessons,
-                        order: provider.lessonHierarchyOrder,
-                        folderExpansion: provider.lessonFolderExpansion,
-                        lessonBuilder: (context, lesson, orderActions) =>
-                            _buildLessonCard(
-                              context,
-                              provider,
-                              theme,
-                              lesson,
-                              orderActions,
+                  ),
+
+                  // Lessons Grid / List
+                  if (provider.lessons.isEmpty)
+                    SliverFillRemaining(
+                      hasScrollBody: false,
+                      child: Center(
+                        child: Column(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            Icon(
+                              Icons.library_books_outlined,
+                              size: 64,
+                              color: theme.colorScheme.outline,
                             ),
-                        onOrderChanged: (keys) =>
-                            _saveHierarchyOrder(context, provider, keys),
-                        onFolderExpansionChanged: (key, expanded) =>
-                            _saveFolderExpansion(
-                              context,
-                              provider,
-                              key,
-                              expanded,
+                            const SizedBox(height: 12),
+                            const Text('No lessons found.'),
+                            const SizedBox(height: 4),
+                            const Text(
+                              'Import from markdown/YAML or create one!',
                             ),
-                        onRenameFolder: (path) =>
-                            _renameLessonGroup(context, provider, path),
-                        onMoveFolder: (path) =>
-                            _moveLessonGroup(context, provider, path),
-                        onResetFolder: (path, count) =>
-                            _confirmResetLessonGroup(
-                              context,
-                              provider,
-                              path,
-                              count,
+                            const SizedBox(height: 16),
+                            FilledButton.icon(
+                              icon: const Icon(Icons.code),
+                              label: const Text('Import a new lesson'),
+                              onPressed: () {
+                                Navigator.push(
+                                  context,
+                                  MaterialPageRoute(
+                                    builder: (_) => const YamlImportView(),
+                                  ),
+                                );
+                              },
                             ),
-                        onDeleteFolder: (path, count) =>
-                            _confirmDeleteLessonGroup(
-                              context,
-                              provider,
-                              path,
-                              count,
-                            ),
-                        onExportFolder: (path) =>
-                            _exportLessonGroup(context, provider, path),
+                          ],
+                        ),
+                      ),
+                    )
+                  else ...[
+                    SliverToBoxAdapter(
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 16),
+                        child: LessonHierarchyView(
+                          lessons: provider.activeLessons,
+                          order: provider.lessonHierarchyOrder,
+                          folderExpansion: provider.lessonFolderExpansion,
+                          lessonBuilder: (context, lesson, orderActions) =>
+                              _buildLessonCard(
+                                context,
+                                provider,
+                                theme,
+                                lesson,
+                                orderActions,
+                              ),
+                          onOrderChanged: (keys) =>
+                              _saveHierarchyOrder(context, provider, keys),
+                          onFolderExpansionChanged: (key, expanded) =>
+                              _saveFolderExpansion(
+                                context,
+                                provider,
+                                key,
+                                expanded,
+                              ),
+                          onRenameFolder: (path) =>
+                              _renameLessonGroup(context, provider, path),
+                          onMoveFolder: (path) =>
+                              _moveLessonGroup(context, provider, path),
+                          onResetFolder: (path, count) =>
+                              _confirmResetLessonGroup(
+                                context,
+                                provider,
+                                path,
+                                count,
+                              ),
+                          onDeleteFolder: (path, count) =>
+                              _confirmDeleteLessonGroup(
+                                context,
+                                provider,
+                                path,
+                                count,
+                              ),
+                          onExportFolder: (path) =>
+                              _exportLessonGroup(context, provider, path),
+                        ),
                       ),
                     ),
-                  ),
+                  ],
                 ],
-              ],
-            ),
+              ),
+      ),
     );
   }
 }

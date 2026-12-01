@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
 import 'package:provider/provider.dart';
 import 'package:lingua_srs/services/audio_service.dart';
+import 'package:lingua_srs/widgets/audio_button.dart';
 import 'package:lingua_srs/widgets/markdown_content.dart';
 
 void main() {
@@ -214,6 +215,57 @@ void main() {
         closeTo(tester.getCenter(cellText).dy + 4, 0.6),
       );
     }
+  });
+
+  // Without a lesson, no fixed language: the text's script decides (#296).
+  for (final (language, expected) in [('zh-TW', 'zh-TW'), (null, null)]) {
+    testWidgets('speaks text buttons in ${language ?? 'the default'}', (
+      tester,
+    ) async {
+      final audioService = AudioService();
+      addTearDown(audioService.dispose);
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: ChangeNotifierProvider<AudioService>.value(
+              value: audioService,
+              child: MarkdownContent(
+                content: 'Say ![tts](<lingua-audio:?text=你好>)',
+                language: language,
+              ),
+            ),
+          ),
+        ),
+      );
+
+      final button = tester.widget<AudioButton>(find.byType(AudioButton));
+      expect(button.language, expected);
+    });
+  }
+
+  testWidgets('speaks a text button in its own lang first (#295)', (
+    tester,
+  ) async {
+    final audioService = AudioService();
+    addTearDown(audioService.dispose);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: ChangeNotifierProvider<AudioService>.value(
+            value: audioService,
+            child: const MarkdownContent(
+              content: 'Say ![tts](<lingua-audio:?text=x&lang=ja>)',
+              language: 'zh-TW',
+            ),
+          ),
+        ),
+      ),
+    );
+
+    final button = tester.widget<AudioButton>(find.byType(AudioButton));
+    expect(button.language, 'ja');
   });
 
   testWidgets('does not convert HTML del tags inside Markdown code', (

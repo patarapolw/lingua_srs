@@ -158,7 +158,7 @@ void main() {
 
   group('Lesson counts', () {
     test('new cards are counted as new, not as due', () {
-      final lesson = Lesson(title: 'Counts');
+      final lesson = Lesson(targetLanguage: 'ko', title: 'Counts');
       lesson.vocabularies.addAll([
         VocabItem(targetWord: '새1', translation: 'new 1', pos: 'nouns'),
         VocabItem(targetWord: '새2', translation: 'new 2', pos: 'nouns'),
@@ -216,7 +216,11 @@ void main() {
       List<VocabItem> vocab, {
       String? unitTitle,
     }) {
-      final lesson = Lesson(title: title, unitTitle: unitTitle);
+      final lesson = Lesson(
+        targetLanguage: 'ko',
+        title: title,
+        unitTitle: unitTitle,
+      );
       lesson.vocabularies.addAll(vocab);
       return lesson;
     }

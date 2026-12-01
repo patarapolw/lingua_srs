@@ -154,6 +154,20 @@ void main() {
       );
     });
 
+    test('without a language, speaks in the one its script shows', () async {
+      final tts = _VoicesTts([
+        _voice('ko-a', 'ko-KR'),
+        _voice('ja-a', 'ja-JP'),
+      ]);
+      final service = offlineService(tts);
+
+      await service.speak('こんにちは');
+      await service.speak('hola');
+
+      expect(tts.voiceUsed, ['ja-a']);
+      expect(tts.spoken, ['こんにちは']);
+    });
+
     test('prefers offline voices of the requested language', () async {
       final tts = _VoicesTts([
         _voice('ko-offline', 'ko-KR'),
@@ -243,7 +257,7 @@ void main() {
       await service.speak('안녕하세요', language: 'ko');
 
       expect(tts.spoken, isEmpty);
-      expect(printed, [contains('No Android TTS voice')]);
+      expect(printed, [contains('No TTS voice')]);
     });
   });
 
@@ -353,6 +367,7 @@ void main() {
               body: TtsTextField(
                 controller: controller,
                 spokenFallback: fallback,
+                language: 'ko',
               ),
             ),
           ),
@@ -489,17 +504,17 @@ void main() {
     test('the online TTS URL uses the prefix locale, without the prefix', () {
       final service = offlineService(_VoicesTts([]));
 
-      final prefixed = Uri.parse(service.getTtsUrl('zh-TW:垃圾', language: 'ko'))
+      final prefixed = Uri.parse(service.getTtsUrl('zh-TW:垃圾', language: 'ko')!)
           .queryParameters;
       expect(prefixed['q'], '垃圾');
       expect(prefixed['tl'], 'zh-TW');
 
-      final plain = Uri.parse(service.getTtsUrl('垃圾', language: 'zh'))
+      final plain = Uri.parse(service.getTtsUrl('垃圾', language: 'zh')!)
           .queryParameters;
       expect(plain['q'], '垃圾');
       expect(plain['tl'], 'zh-CN');
 
-      final korean = Uri.parse(service.getTtsUrl('ko:세 개', language: 'zh'))
+      final korean = Uri.parse(service.getTtsUrl('ko:세 개', language: 'zh')!)
           .queryParameters;
       expect(korean['q'], '세 개');
       expect(korean['tl'], 'ko');
@@ -508,9 +523,23 @@ void main() {
     test('the online TTS URL leaves out bracketed text too', () {
       final service = offlineService(_VoicesTts([]));
 
-      final url = service.getTtsUrl('먹다 (to eat)', language: 'ko');
+      final url = service.getTtsUrl('먹다 (to eat)', language: 'ko')!;
 
       expect(Uri.parse(url).queryParameters['q'], '먹다');
+    });
+
+    test('without a language, the script of the text picks it (#296)', () {
+      final service = offlineService(_VoicesTts([]));
+      String? languageOf(String text) {
+        final url = service.getTtsUrl(text);
+        return url == null ? null : Uri.parse(url).queryParameters['tl'];
+      }
+
+      expect(languageOf('こんにちは'), 'ja');
+      expect(languageOf('你好'), 'zh-CN');
+      expect(languageOf('안녕'), 'ko');
+      // No fixed language to fall back on: Latin text alone is not spoken.
+      expect(languageOf('hola'), isNull);
     });
   });
 }

@@ -133,7 +133,7 @@ void main() {
   ];
 
   test('languageKey tells regions apart and drops one that adds nothing', () {
-    expect(Lesson(title: 'L').languageKey, 'ko');
+    expect(Lesson(targetLanguage: 'ko', title: 'L').languageKey, 'ko');
     expect(Lesson(title: 'L', targetLanguage: 'ko-KR').languageKey, 'ko');
     expect(Lesson(title: 'L', targetLanguage: 'zh_TW').languageKey, 'zh-tw');
     expect(Lesson(title: 'L', targetLanguage: 'zh-CN').languageKey, 'zh-cn');

@@ -111,6 +111,18 @@ class ExampleLocation {
 /// An example sentence in the target language that has no `**emphasis**`.
 typedef MissingEmphasis = ({String word, String sentence});
 
+/// A lesson whose language nothing says or shows: no `target:`, no entry
+/// keyed by a language (`ja:`), and no Hangul, kana or Han characters in its
+/// words or text to tell it by (docs/lesson-format.md). The import asks for
+/// the language and parses the lesson again with it as `language` (#296).
+class LessonLanguageUnknownException extends FormatException {
+  const LessonLanguageUnknownException() : super(text);
+
+  static const text =
+      "The lesson doesn't say its language: add target: (for example "
+      'target: es), or choose the language when importing.';
+}
+
 /// A file with example sentences that have no `**emphasis**`, every one of
 /// them, so the file can be fixed in one go. Importing needs the marking to
 /// know which part of the sentence a word is about.
@@ -380,12 +392,19 @@ class YamlParserService {
   /// Parses a lesson: Markdown with YAML frontmatter, or plain YAML. With
   /// [allowMarkdown] false, as when only vocabulary is added to a lesson,
   /// Markdown is a [FormatException] ([markdownNotAllowed]).
+  ///
+  /// The lesson's language is its `target:`, else its entries' language key,
+  /// else the one the script of its words, then of its text, shows
+  /// ([scriptLanguage]), else [language]: the one chosen when asked, or that
+  /// of the lesson being edited or imported again. With none of them it
+  /// throws a [LessonLanguageUnknownException] (#296).
   static YamlParseResult parseLessonYaml(
     String yamlString, {
     String? defaultTitle,
     String? defaultUnitTitle,
     bool allowMarkdown = true,
     String? sourcePath,
+    String? language,
   }) {
     final source = yamlString.trim();
     // Markdown without frontmatter is a lesson when it has a `## Vocabulary`
@@ -408,7 +427,13 @@ class YamlParserService {
       final vocabularySection = vocabularySectionPattern;
       removedVocabularySection = vocabularySectionOf(markdownBody);
       if (wordsFromSection) {
-        sectionLanguage = guessSectionLanguage(removedVocabularySection ?? '');
+        sectionLanguage =
+            guessSectionLanguage(
+              removedVocabularySection ?? '',
+              context: source,
+            ) ??
+            _usableLanguage(language) ??
+            (throw const LessonLanguageUnknownException());
         sectionReading = parseVocabularySection(
           removedVocabularySection ?? '',
           targetLanguage: sectionLanguage,
@@ -468,7 +493,8 @@ class YamlParserService {
 
     String title = defaultTitle ?? markdownTitle ?? 'Imported Lesson';
     String? unitTitle = defaultUnitTitle;
-    String targetLang = 'ko';
+    // Set from `target:`, else decided below, before the entries are read.
+    String targetLang = '';
     String nativeLang = 'en';
     // The `target:` of the file, if it has one.
     String? statedTargetLang;
@@ -499,6 +525,23 @@ class YamlParserService {
         : vocabulary is Map
         ? vocabulary
         : doc;
+    if (statedTargetLang == null) {
+      final hint = _entryLanguageHint(vocabularyDoc);
+      targetLang =
+          hint.key ??
+          scriptLanguage(hint.words, context: source) ??
+          // Words still in a `## Vocabulary` section, which import leaves
+          // out of the lesson text.
+          (removedVocabularySection == null
+              ? null
+              : guessSectionLanguage(
+                  removedVocabularySection,
+                  context: source,
+                )) ??
+          scriptLanguage([markdownContent], context: source) ??
+          _usableLanguage(language) ??
+          (throw const LessonLanguageUnknownException());
+    }
     final List<VocabItem> vocabList = [];
     final List<Sentence> allSentences = [];
     final List<MissingEmphasis> missingEmphasis = [];
@@ -871,16 +914,74 @@ class YamlParserService {
     });
   }
 
-  /// The language of a `## Vocabulary` section with no `target:` to say it:
-  /// Korean if it has Hangul, Japanese if it has kana, Chinese if it has Han
-  /// characters, and otherwise Korean, the app's default.
-  static String guessSectionLanguage(String section) {
-    if (RegExp(r'\p{Script=Hangul}', unicode: true).hasMatch(section)) {
-      return 'ko';
+  /// The language of a `## Vocabulary` section with no `target:` to say it,
+  /// as its script shows ([scriptLanguage]): Korean if it has Hangul,
+  /// Japanese if it has kana, Chinese if it has Han characters alone (or
+  /// Japanese, when [context], the whole lesson, has kana). Null when the
+  /// script doesn't decide, as for Latin text (#296).
+  static String? guessSectionLanguage(String section, {String? context}) =>
+      scriptLanguage([section], context: context ?? section);
+
+  /// The language the script of [texts] (a lesson's words, or its text)
+  /// shows: Korean for Hangul, Japanese for kana, and for Han characters
+  /// alone Japanese when [context] has kana, else Chinese. Null when none of
+  /// them has those scripts, or when some are Hangul and others kana.
+  static String? scriptLanguage(Iterable<String> texts, {String context = ''}) {
+    var korean = false;
+    var japanese = false;
+    var han = false;
+    for (final text in texts) {
+      if (_hangul.hasMatch(text)) {
+        korean = true;
+      } else if (_kana.hasMatch(text)) {
+        japanese = true;
+      } else if (_han.hasMatch(text)) {
+        han = true;
+      }
     }
-    if (_kana.hasMatch(section)) return 'ja';
-    if (_han.hasMatch(section)) return 'zh';
-    return 'ko';
+    if (korean && japanese) return null;
+    if (korean) return 'ko';
+    if (japanese) return 'ja';
+    if (han) return _kana.hasMatch(context) ? 'ja' : 'zh';
+    return null;
+  }
+
+  /// [language] when it names one.
+  static String? _usableLanguage(String? language) {
+    final trimmed = language?.trim();
+    return trimmed == null || trimmed.isEmpty ? null : trimmed;
+  }
+
+  /// What the entries under [vocabulary] say about their language before
+  /// they are read: the first language key an entry is keyed by (`ja:`),
+  /// and the words of entries keyed by `target:`, `term:` or `word:`, whose
+  /// script can tell it.
+  static ({String? key, List<String> words}) _entryLanguageHint(
+    Object? vocabulary,
+  ) {
+    String? key;
+    final words = <String>[];
+    void visit(Object? node) {
+      if (node is List) {
+        node.forEach(visit);
+        return;
+      }
+      if (node is! Map) return;
+      for (final entry in node.entries) {
+        final name = entry.key.toString().trim().toLowerCase();
+        if (!knownLangKeys.contains(name)) continue;
+        if (const {'target', 'term', 'word'}.contains(name)) {
+          words.add(entry.value?.toString() ?? '');
+        } else {
+          key ??= name;
+        }
+        return;
+      }
+      node.values.forEach(visit);
+    }
+
+    visit(vocabulary);
+    return (key: key, words: words);
   }
 
   /// A reading or form field's value as a word saves it: a YAML list of
@@ -1026,7 +1127,7 @@ class YamlParserService {
   /// `ko`), which decides what a bracketed form after a word is.
   static VocabularySectionReading parseVocabularySection(
     String section, {
-    String targetLanguage = 'ko',
+    required String targetLanguage,
   }) {
     final language = targetLanguage.trim().toLowerCase();
     final words = <SectionWord>[];
@@ -1152,6 +1253,7 @@ class YamlParserService {
 
   static final _listItem = RegExp(r'^(?:[-*+]|\d+[.)])\s+(.+)$');
   static final _han = RegExp(r'\p{Script=Han}', unicode: true);
+  static final _hangul = RegExp(r'\p{Script=Hangul}', unicode: true);
   static final _kana = RegExp(
     r'[\p{Script=Hiragana}\p{Script=Katakana}]',
     unicode: true,
@@ -1959,6 +2061,11 @@ class YamlParserService {
     return parts.length < 2 ? null : parts.take(parts.length - 1).join('/');
   }
 
+  /// The language of a lesson from [lessonFileInfo] whose language was not
+  /// read (BCP 47 `und`, undetermined). Such a lesson only names a file; it
+  /// is never saved.
+  static const unknownLanguage = 'und';
+
   /// The lesson a Markdown file at [sourcePath] is, without its vocabulary:
   /// its title (the first `#` heading, or the frontmatter's `title`), its
   /// folders ([defaultUnitTitle]) and its file and folder names. For a file
@@ -1986,6 +2093,8 @@ class YamlParserService {
           markdown,
           defaultUnitTitle: defaultUnitTitle,
           sourcePath: sourcePath,
+          // Only the title and file are wanted, not the language.
+          language: unknownLanguage,
         ).lesson;
       } on FormatException {
         return null;
@@ -1995,6 +2104,7 @@ class YamlParserService {
       title: LessonLink.splitHeadingAttributes(heading).$1
           .replaceAll(r'\~', '~'),
       unitTitle: defaultUnitTitle,
+      targetLanguage: unknownLanguage,
       fileName: fileName,
       fileFolder: _folderOf(sourcePath),
     );
