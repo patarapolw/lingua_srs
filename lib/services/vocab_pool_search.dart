@@ -35,7 +35,8 @@ class VocabPoolSearch {
 
   /// Without a [query], every word sorted by its target form. With one, the
   /// words that match it, best first. [pos] keeps only that part of speech.
-  /// Hangul in the query searches the Korean side, anything else the meanings.
+  /// Hangul, kana or Han characters in the query search the words, anything
+  /// else the meanings ([VocabPickerSearch.hasTargetScript]).
   static List<VocabGroup> search(
     String query,
     List<VocabGroup> groups, {
