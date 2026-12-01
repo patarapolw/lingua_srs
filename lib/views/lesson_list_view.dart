@@ -864,7 +864,7 @@ class LessonListView extends StatelessWidget {
                       value: 'merge',
                       child: ListTile(
                         leading: Icon(Icons.merge_type),
-                        title: Text('Suggest merges'),
+                        title: Text('Find duplicates'),
                         contentPadding: EdgeInsets.zero,
                       ),
                     ),

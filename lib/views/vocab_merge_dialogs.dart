@@ -457,8 +457,8 @@ class _AiMergeDialogState extends State<_AiMergeDialog> {
 /// What was picked from Find duplicates' own ⋮ menu.
 enum _MoreMergeChoice { undo, ai }
 
-/// Suggest merges, from the lessons screen's ⋮ menu. Opens on Find
-/// duplicates: pick a likely pair, or search for a word and pick what to
+/// Find duplicates, from the lessons screen's ⋮ menu (named like the
+/// dialog it opens): pick a likely pair, or search for a word and pick what to
 /// merge it with; then confirm, as when merging from a word's editor. Its
 /// own ⋮ menu offers Undo last merge and Suggest merges with AI.
 /// Returns true if something was merged.

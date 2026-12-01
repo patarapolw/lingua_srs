@@ -572,7 +572,9 @@ void main() {
   Future<void> openSuggestMerges(WidgetTester tester) async {
     await tester.tap(find.byTooltip('More options'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Suggest merges'));
+    // The menu item is named like the dialog it opens.
+    expect(find.text('Suggest merges'), findsNothing);
+    await tester.tap(find.text('Find duplicates'));
     await tester.pump();
     expect(find.byType(DuplicateMergesDialog), findsOneWidget);
     await waitForDuplicates(tester);
