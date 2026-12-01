@@ -374,6 +374,7 @@ vocabulary:
         translationText: 'I eat a **pear** and an apple',
       );
       final lesson = Lesson(
+        targetLanguage: 'ko',
         id: 'lesson',
         title: 'Fruit',
         vocabularies: [
@@ -429,7 +430,12 @@ vocabulary:
       SharedPreferences.setMockInitialValues({
         ..._freshStore,
         'lingua_srs_lessons': jsonEncode([
-          Lesson(id: 'lesson', title: 'L', vocabularies: vocabularies).toJson(),
+          Lesson(
+            targetLanguage: 'ko',
+            id: 'lesson',
+            title: 'L',
+            vocabularies: vocabularies,
+          ).toJson(),
         ]),
         'lingua_srs_sentences': jsonEncode([
           for (final sentence in sentences) sentence.toJson(),

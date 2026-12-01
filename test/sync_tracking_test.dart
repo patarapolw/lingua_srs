@@ -95,17 +95,17 @@ void main() {
     final provider = await _loadedProvider();
     final parsed = [
       YamlParserService.parseLessonYaml(
-        '---\nvocabulary:\n---\n# Lesson A\n',
+        '---\ntarget: ko\nvocabulary:\n---\n# Lesson A\n',
         defaultUnitTitle: 'Unit 1',
         sourcePath: 'unit-1/a.md',
       ),
       YamlParserService.parseLessonYaml(
-        '---\nvocabulary:\n---\n# Lesson B\n',
+        '---\ntarget: ko\nvocabulary:\n---\n# Lesson B\n',
         defaultUnitTitle: 'Unit 1',
         sourcePath: 'unit-1/b.md',
       ),
       YamlParserService.parseLessonYaml(
-        '---\nvocabulary:\n---\n# Lesson Z\n',
+        '---\ntarget: ko\nvocabulary:\n---\n# Lesson Z\n',
         defaultUnitTitle: 'Unit 2',
         sourcePath: 'unit-2/z.md',
       ),

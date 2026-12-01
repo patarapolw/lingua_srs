@@ -59,6 +59,7 @@ void main() {
   group('SyncSnapshot.build', () {
     test('keeps shared details and cards out of the lesson record', () {
       final lesson = Lesson(
+        targetLanguage: 'ko',
         id: 'lesson-1',
         title: 'L1',
         vocabularies: [_vocab()],
@@ -85,6 +86,7 @@ void main() {
 
     test('puts card settings in vocab and scheduling in card', () {
       final lesson = Lesson(
+        targetLanguage: 'ko',
         id: 'lesson-1',
         title: 'L1',
         vocabularies: [_vocab()],
@@ -124,6 +126,7 @@ void main() {
 
     test('keeps TTS text in vocab and sentence records under tts', () {
       final lesson = Lesson(
+        targetLanguage: 'ko',
         id: 'lesson-1',
         title: 'L1',
         vocabularies: [_vocab()..ttsText = '목적 지'],
@@ -155,8 +158,18 @@ void main() {
     });
 
     test('stores a word used by two lessons once', () {
-      final first = Lesson(id: 'a', title: 'A', vocabularies: [_vocab()]);
-      final second = Lesson(id: 'b', title: 'B', vocabularies: [_vocab()]);
+      final first = Lesson(
+        targetLanguage: 'ko',
+        id: 'a',
+        title: 'A',
+        vocabularies: [_vocab()],
+      );
+      final second = Lesson(
+        targetLanguage: 'ko',
+        id: 'b',
+        title: 'B',
+        vocabularies: [_vocab()],
+      );
 
       final records = _build(lessons: [first, second]);
 
@@ -168,8 +181,13 @@ void main() {
     test('has a Markdown record only for a lesson with Markdown', () {
       final records = _build(
         lessons: [
-          Lesson(id: 'with', title: 'With', markdownContent: '# Hello'),
-          Lesson(id: 'without', title: 'Without'),
+          Lesson(
+            targetLanguage: 'ko',
+            id: 'with',
+            title: 'With',
+            markdownContent: '# Hello',
+          ),
+          Lesson(targetLanguage: 'ko', id: 'without', title: 'Without'),
         ],
       );
 

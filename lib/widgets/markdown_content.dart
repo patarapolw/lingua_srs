@@ -4,7 +4,6 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
 
-import '../services/audio_service.dart';
 import 'audio_button.dart';
 import 'cached_markdown_image.dart';
 import 'markdown_details.dart';
@@ -23,7 +22,7 @@ class MarkdownContent extends StatelessWidget {
   /// The language `lingua-audio` text buttons speak in, such as the lesson's
   /// target language. A button's own `lang` (from `<TTS lang="...">`)
   /// overrides it, and a locale prefix on the text overrides both. When
-  /// null, [AudioService.defaultTtsLanguage] is used.
+  /// null, the language the script of the text shows is used (#296).
   final String? language;
 
   const MarkdownContent({
@@ -283,10 +282,7 @@ class MarkdownContent extends StatelessWidget {
         return AudioButton(
           audioUrl: uri.queryParameters['src'],
           fallbackText: textToSpeak,
-          language:
-              uri.queryParameters['lang'] ??
-              language ??
-              AudioService.defaultTtsLanguage,
+          language: uri.queryParameters['lang'] ?? language,
           compact: true,
         );
       }

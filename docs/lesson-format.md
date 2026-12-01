@@ -84,7 +84,7 @@ vocabulary:
 - **`pinyin`** and **`reading`** are the same field: how the word is read. `reading` suits any language whose writing does not show it, such as kana for a Japanese word. When an entry has both, the first one is used. Export writes `pinyin` in a Chinese lesson and `reading` in any other.
 - **`simplified`** and **`traditional`** record both forms of a Chinese word, whichever one the lesson is written in. The card shows the form that differs from the word itself: a `zh: 学生` card shows *Traditional: 學生*.
 - **`hanja`** is the Hanja of a Korean word, shown as *Hanja: 學生*. Leave it out for a native Korean word.
-- **`target:`** names the lesson's language. Entries are keyed by the language alone (`zh:`, not `zh-TW:`), so write the region or script on `target:` (`zh-CN`, `zh-TW`, `zh-Hant`); it is kept, and picks the text-to-speech voice (Taiwanese for `zh-TW` and `zh-Hant`, mainland otherwise). Without `target:`, the language is taken from the entry key (`zh`). A region that says nothing more than the language is dropped: `ko-KR` is `ko`, `ja-JP` is `ja`, `th-TH` is `th`, and likewise `vi-VN`, `id-ID`, `tr-TR`, `de-DE`, `it-IT`, `ru-RU`, `pl-PL`, `uk-UA`, `cs-CZ`, `hu-HU`, `ro-RO`, `el-GR`, `he-IL`, `hi-IN`, `fi-FI` and `da-DK`. A region that tells a variant apart is kept (`pt-BR`, `en-GB`, `de-AT`), and Chinese, English, Spanish, Portuguese, French and Arabic always keep theirs.
+- **`target:`** names the lesson's language. Entries are keyed by the language alone (`zh:`, not `zh-TW:`), so write the region or script on `target:` (`zh-CN`, `zh-TW`, `zh-Hant`); it is kept, and picks the text-to-speech voice (Taiwanese for `zh-TW` and `zh-Hant`, mainland otherwise). Without `target:`, the language is taken from the entry key (`zh`). With neither, it is the one the script of the words shows: Korean for Hangul, Japanese for kana, and for Han characters alone Chinese, or Japanese when the lesson has kana elsewhere; for a lesson without words, the script of its text. Latin text alone could be many languages, and neither do words in both Hangul and kana decide, so then the app asks which language the lesson is in when it is imported: in **Add Lessons**, with a **Choose language** button over the preview; for files, folders and ZIP archives, once for all the lessons that need it. A file imported before keeps the language its lesson has. Adding `target:` to the file skips the question. A region that says nothing more than the language is dropped: `ko-KR` is `ko`, `ja-JP` is `ja`, `th-TH` is `th`, and likewise `vi-VN`, `id-ID`, `tr-TR`, `de-DE`, `it-IT`, `ru-RU`, `pl-PL`, `uk-UA`, `cs-CZ`, `hu-HU`, `ro-RO`, `el-GR`, `he-IL`, `hi-IN`, `fi-FI` and `da-DK`. A region that tells a variant apart is kept (`pt-BR`, `en-GB`, `de-AT`), and Chinese, English, Spanish, Portuguese, French and Arabic always keep theirs.
 
 ## Markdown frontmatter
 
@@ -92,6 +92,7 @@ Markdown imports must have YAML frontmatter containing a `vocabulary:` key, or n
 
 ```markdown
 ---
+target: es
 vocabulary:
 ---
 
@@ -213,7 +214,7 @@ So a folder or ZIP can hold a `README.md` or other pages that are not lessons: t
 
 ### Lessons without frontmatter
 
-A Markdown lesson with no frontmatter, typed into **Add Lessons** or imported from a file, has its words read from its `## Vocabulary` section. Its title is the first `#` heading, as usual. With no `target:` to say its language, the language is guessed from the section: Korean if it has Hangul, Japanese if it has kana (and no Hangul), Chinese if it has Han characters only, and Korean otherwise. The words are keyed by that language (`zh:` for a Chinese lesson), so a Traditional Chinese lesson read this way is `zh`, spoken by a mainland voice. To choose the language, or to edit the words as YAML, move them into a frontmatter (below) and set `target:`.
+A Markdown lesson with no frontmatter, typed into **Add Lessons** or imported from a file, has its words read from its `## Vocabulary` section. Its title is the first `#` heading, as usual. With no `target:` to say its language, the language is guessed from the section: Korean if it has Hangul, Japanese if it has kana (and no Hangul), Chinese if it has Han characters only (Japanese if the rest of the lesson has kana). A section in Latin script doesn't show its language, so the app asks for it, as for [`target:`](#readings-and-character-forms). The words are keyed by that language (`zh:` for a Chinese lesson), so a Traditional Chinese lesson read this way is `zh`, spoken by a mainland voice. To choose the language, or to edit the words as YAML, move them into a frontmatter (below) and set `target:`.
 
 The section is not shown in the reader. Its text that is not about one word is kept in the lesson under `## Vocabulary notes`, as when the words are moved. Writing the app's words back to the files skips a lesson without frontmatter.
 

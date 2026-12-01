@@ -91,10 +91,22 @@ void main() {
   });
 
   group('LessonLink.resolveLesson', () {
-    final unit1 = Lesson(title: 'Lesson 1', unitTitle: 'Unit 1');
-    final unit2 = Lesson(title: 'Lesson 1', unitTitle: 'Unit 2');
-    final other = Lesson(title: 'Other', unitTitle: 'Unit 2');
-    final top = Lesson(title: 'Greetings');
+    final unit1 = Lesson(
+      targetLanguage: 'ko',
+      title: 'Lesson 1',
+      unitTitle: 'Unit 1',
+    );
+    final unit2 = Lesson(
+      targetLanguage: 'ko',
+      title: 'Lesson 1',
+      unitTitle: 'Unit 2',
+    );
+    final other = Lesson(
+      targetLanguage: 'ko',
+      title: 'Other',
+      unitTitle: 'Unit 2',
+    );
+    final top = Lesson(targetLanguage: 'ko', title: 'Greetings');
     final lessons = [unit1, unit2, other, top];
 
     test('finds a lesson by title, ignoring case', () {
@@ -141,17 +153,23 @@ void main() {
     });
 
     final unit2 = Lesson(
+      targetLanguage: 'ko',
       title: 'Lesson 1',
       unitTitle: 'Unit 2',
       fileName: 'lesson-1.md',
     );
     final unit1 = Lesson(
+      targetLanguage: 'ko',
       title: 'Lesson 1',
       unitTitle: 'Unit 1',
       fileName: 'lesson-1.md',
     );
-    final three = Lesson(title: 'Lesson 3', unitTitle: 'Unit 1');
-    final intro = Lesson(title: 'Intro');
+    final three = Lesson(
+      targetLanguage: 'ko',
+      title: 'Lesson 3',
+      unitTitle: 'Unit 1',
+    );
+    final intro = Lesson(targetLanguage: 'ko', title: 'Intro');
     final lessons = [unit1, unit2, three, intro];
 
     test('finds the lesson at a relative virtual path', () {
@@ -198,7 +216,7 @@ void main() {
   group('virtual file names', () {
     test('folder import keeps the Markdown file name', () {
       final parsed = YamlParserService.parseLessonYaml(
-        '---\nvocabulary:\n---\n# Lesson 1 {#l1}\n',
+        '---\ntarget: ko\nvocabulary:\n---\n# Lesson 1 {#l1}\n',
         sourcePath: 'unit-2/lesson-1.md',
       );
 
@@ -219,13 +237,18 @@ void main() {
 
     test('is saved and exported', () {
       final lesson = Lesson(
+        targetLanguage: 'ko',
         title: 'Lesson 1',
         unitTitle: 'Unit 2',
         fileName: 'lesson-1.md',
       );
 
       expect(Lesson.fromJson(lesson.toJson()).fileName, 'lesson-1.md');
-      expect(Lesson.fromJson(Lesson(title: 'A').toJson()).fileName, isNull);
+      expect(
+        Lesson.fromJson(Lesson(targetLanguage: 'ko', title: 'A').toJson())
+            .fileName,
+        isNull,
+      );
       final zip = ZipDecoder().decodeBytes(
         LessonExportService.createZip([lesson], const []),
       );
@@ -258,19 +281,30 @@ void main() {
     test('names a path from the top folder, safe as file names', () {
       expect(
         LessonLink.virtualPathText(
-          Lesson(title: 'Lesson 1', unitTitle: 'Unit 2', fileName: 'l1.md'),
+          Lesson(
+            targetLanguage: 'ko',
+            title: 'Lesson 1',
+            unitTitle: 'Unit 2',
+            fileName: 'l1.md',
+          ),
         ),
         '/Unit 2/l1.md',
       );
       expect(
-        LessonLink.virtualPathText(Lesson(title: 'Lesson / 1')),
+        LessonLink.virtualPathText(
+          Lesson(targetLanguage: 'ko', title: 'Lesson / 1'),
+        ),
         '/Lesson _ 1.md',
       );
     });
 
     test('a copied link finds its lesson again', () {
-      final odd = Lesson(title: 'Q&A #1? 100%', unitTitle: 'Unit 2::Sub/part');
-      final plain = Lesson(title: 'Lesson / 1');
+      final odd = Lesson(
+        targetLanguage: 'ko',
+        title: 'Q&A #1? 100%',
+        unitTitle: 'Unit 2::Sub/part',
+      );
+      final plain = Lesson(targetLanguage: 'ko', title: 'Lesson / 1');
       final lessons = [odd, plain];
 
       for (final lesson in lessons) {
@@ -302,18 +336,20 @@ void main() {
     });
 
     final lesson = Lesson(
+      targetLanguage: 'ko',
       title: 'Lesson 1',
       unitTitle: 'Unit 2::Past Tense',
       fileName: 'lesson-1.md',
       fileFolder: 'unit-2/past_tense',
     );
     final index = Lesson(
+      targetLanguage: 'ko',
       title: 'Unit 1',
       unitTitle: 'Unit 1',
       fileName: 'index.md',
       fileFolder: 'unit-1',
     );
-    final top = Lesson(title: 'Intro');
+    final top = Lesson(targetLanguage: 'ko', title: 'Intro');
     final lessons = [lesson, index, top];
 
     test('find the lesson by its page or extensionless path', () {
@@ -340,6 +376,7 @@ void main() {
   group('original folder names', () {
     test('are kept in the virtual path while the lesson stays put', () {
       final lesson = Lesson(
+        targetLanguage: 'ko',
         title: 'Lesson 1',
         unitTitle: 'Unit 2::Past Tense',
         fileName: 'lesson-1.md',
@@ -360,6 +397,7 @@ void main() {
 
     test('give way to the app folders after a move', () {
       final lesson = Lesson(
+        targetLanguage: 'ko',
         title: 'Lesson 1',
         unitTitle: 'Unit 2',
         fileName: 'lesson-1.md',
@@ -372,7 +410,7 @@ void main() {
 
     test('come from the imported path', () {
       final parsed = YamlParserService.parseLessonYaml(
-        '---\nvocabulary:\n---\n# Lesson 1\n',
+        '---\ntarget: ko\nvocabulary:\n---\n# Lesson 1\n',
         defaultUnitTitle: 'Unit 2::Past Tense',
         sourcePath: 'unit-2/past_tense/lesson-1.md',
       );
@@ -385,7 +423,7 @@ void main() {
       ]);
       expect(
         YamlParserService.parseLessonYaml(
-          '---\nvocabulary:\n---\n# A\n',
+          '---\ntarget: ko\nvocabulary:\n---\n# A\n',
           sourcePath: 'a.md',
         ).lesson.fileFolder,
         isNull,

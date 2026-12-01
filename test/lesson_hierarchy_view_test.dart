@@ -37,11 +37,11 @@ class _CountingOrder extends MapBase<String, int> {
 void main() {
   group('buildLessonHierarchyRows', () {
     final lessons = [
-      Lesson(id: 'a', title: 'A', unitTitle: 'Unit 1'),
-      Lesson(id: 'b', title: 'B', unitTitle: 'Unit 1'),
-      Lesson(id: 'c', title: 'C', unitTitle: 'Unit 2'),
-      Lesson(id: 'd', title: 'D'),
-      Lesson(id: 'e', title: 'E', unitTitle: 'Unit 1'),
+      Lesson(targetLanguage: 'ko', id: 'a', title: 'A', unitTitle: 'Unit 1'),
+      Lesson(targetLanguage: 'ko', id: 'b', title: 'B', unitTitle: 'Unit 1'),
+      Lesson(targetLanguage: 'ko', id: 'c', title: 'C', unitTitle: 'Unit 2'),
+      Lesson(targetLanguage: 'ko', id: 'd', title: 'D'),
+      Lesson(targetLanguage: 'ko', id: 'e', title: 'E', unitTitle: 'Unit 1'),
     ];
 
     test('puts saved ranks first, then the rest in lesson order', () {
@@ -104,7 +104,12 @@ void main() {
     test('reads each saved rank once, not once per comparison', () {
       final many = [
         for (var i = 0; i < 200; i++)
-          Lesson(id: 'l$i', title: 'L$i', unitTitle: 'Unit ${i % 4}'),
+          Lesson(
+            targetLanguage: 'ko',
+            id: 'l$i',
+            title: 'L$i',
+            unitTitle: 'Unit ${i % 4}',
+          ),
       ];
       final order = _CountingOrder({
         for (var i = 0; i < 200; i += 2) 'lesson:l$i': 200 - i,
@@ -126,7 +131,12 @@ void main() {
     tester,
   ) async {
     final lessons = [
-      Lesson(id: 'lesson-a', title: 'Lesson A', unitTitle: 'Unit 2::Grammar'),
+      Lesson(
+        targetLanguage: 'ko',
+        id: 'lesson-a',
+        title: 'Lesson A',
+        unitTitle: 'Unit 2::Grammar',
+      ),
     ];
     final expansionChanges = <(String, bool)>[];
     final expansion = <String, bool>{};
@@ -183,9 +193,24 @@ void main() {
     tester,
   ) async {
     final lessons = [
-      Lesson(id: 'lesson-1', title: 'Lesson 1', unitTitle: 'Unit 1'),
-      Lesson(id: 'lesson-2', title: 'Lesson 2', unitTitle: 'Unit 2'),
-      Lesson(id: 'lesson-3', title: 'Lesson 3', unitTitle: 'Unit 3'),
+      Lesson(
+        targetLanguage: 'ko',
+        id: 'lesson-1',
+        title: 'Lesson 1',
+        unitTitle: 'Unit 1',
+      ),
+      Lesson(
+        targetLanguage: 'ko',
+        id: 'lesson-2',
+        title: 'Lesson 2',
+        unitTitle: 'Unit 2',
+      ),
+      Lesson(
+        targetLanguage: 'ko',
+        id: 'lesson-3',
+        title: 'Lesson 3',
+        unitTitle: 'Unit 3',
+      ),
     ];
     List<String>? reorderedKeys;
 
@@ -234,9 +259,24 @@ void main() {
     tester,
   ) async {
     final lessons = [
-      Lesson(id: 'lesson-1', title: 'Lesson 1', unitTitle: 'Unit 1::Group A'),
-      Lesson(id: 'lesson-2', title: 'Lesson 2', unitTitle: 'Unit 1::Group B'),
-      Lesson(id: 'lesson-3', title: 'Lesson 3', unitTitle: 'Unit 1::Group C'),
+      Lesson(
+        targetLanguage: 'ko',
+        id: 'lesson-1',
+        title: 'Lesson 1',
+        unitTitle: 'Unit 1::Group A',
+      ),
+      Lesson(
+        targetLanguage: 'ko',
+        id: 'lesson-2',
+        title: 'Lesson 2',
+        unitTitle: 'Unit 1::Group B',
+      ),
+      Lesson(
+        targetLanguage: 'ko',
+        id: 'lesson-3',
+        title: 'Lesson 3',
+        unitTitle: 'Unit 1::Group C',
+      ),
     ];
     List<String>? reorderedKeys;
 
@@ -286,8 +326,8 @@ void main() {
     tester,
   ) async {
     final lessons = [
-      Lesson(id: 'lesson-1', title: 'Lesson 1'),
-      Lesson(id: 'lesson-2', title: 'Lesson 2'),
+      Lesson(targetLanguage: 'ko', id: 'lesson-1', title: 'Lesson 1'),
+      Lesson(targetLanguage: 'ko', id: 'lesson-2', title: 'Lesson 2'),
     ];
     List<String>? reorderedKeys;
 
@@ -333,9 +373,24 @@ void main() {
 
   testWidgets('dropdown actions reorder lessons and folders', (tester) async {
     final lessons = [
-      Lesson(id: 'lesson-a', title: 'Lesson A', unitTitle: 'Unit 1'),
-      Lesson(id: 'lesson-b', title: 'Lesson B', unitTitle: 'Unit 1'),
-      Lesson(id: 'lesson-c', title: 'Lesson C', unitTitle: 'Unit 2'),
+      Lesson(
+        targetLanguage: 'ko',
+        id: 'lesson-a',
+        title: 'Lesson A',
+        unitTitle: 'Unit 1',
+      ),
+      Lesson(
+        targetLanguage: 'ko',
+        id: 'lesson-b',
+        title: 'Lesson B',
+        unitTitle: 'Unit 1',
+      ),
+      Lesson(
+        targetLanguage: 'ko',
+        id: 'lesson-c',
+        title: 'Lesson C',
+        unitTitle: 'Unit 2',
+      ),
     ];
     List<String>? reorderedKeys;
     (List<String>, int)? resetFolder;
@@ -444,7 +499,11 @@ void main() {
             height: 700,
             child: LessonHierarchyView(
               lessons: [
-                Lesson(id: 'nested-lesson', title: 'Topic::Subtopic::Lesson A'),
+                Lesson(
+                  targetLanguage: 'ko',
+                  id: 'nested-lesson',
+                  title: 'Topic::Subtopic::Lesson A',
+                ),
               ],
               order: const {},
               folderExpansion: const {},

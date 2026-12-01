@@ -26,7 +26,9 @@ class TtsLanguageSheet extends StatefulWidget {
   final String? current;
 
   /// The language spoken without a prefix (`ko`).
-  final String defaultLanguage;
+  /// The language spoken without a prefix, or null when it is the one the
+  /// script of the text shows.
+  final String? defaultLanguage;
 
   const TtsLanguageSheet({
     super.key,
@@ -38,7 +40,7 @@ class TtsLanguageSheet extends StatefulWidget {
   static Future<TtsLanguageChoice?> show(
     BuildContext context, {
     required String? current,
-    required String defaultLanguage,
+    required String? defaultLanguage,
   }) => showModalBottomSheet<TtsLanguageChoice>(
     context: context,
     isScrollControlled: true,
@@ -163,16 +165,21 @@ class _TtsLanguageSheetState extends State<TtsLanguageSheet> {
     final current = widget.current;
     final firstLanguages = {
       if (current != null) TtsVoice.languageOf(current),
-      TtsVoice.languageOf(widget.defaultLanguage),
+      if (widget.defaultLanguage case final language?)
+        TtsVoice.languageOf(language),
     };
     final query = _search.text.trim().toLowerCase();
     final locales = TtsLanguageSheet.ordered(
       available.where((locale) => _matches(locale, query)),
       firstLanguages,
     );
-    final defaultName = LocaleNames.of(widget.defaultLanguage);
+    final defaultLanguage = widget.defaultLanguage;
+    final defaultName = defaultLanguage == null
+        ? "the text's script"
+        : LocaleNames.of(defaultLanguage);
     final showDefault =
-        _matches(widget.defaultLanguage, query) || 'default'.contains(query);
+        (defaultLanguage != null && _matches(defaultLanguage, query)) ||
+        'default'.contains(query);
     return ListView(
       controller: scrollController,
       children: [

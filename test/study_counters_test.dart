@@ -8,7 +8,7 @@ import 'package:lingua_srs/views/study_view.dart';
 StudyCardItem itemFor(String word) => StudyCardItem(
   vocab: VocabItem(targetWord: word, translation: word, pos: 'nouns'),
   card: SrsCard(direction: CardDirection.targetToNative),
-  lesson: Lesson(title: 'L'),
+  lesson: Lesson(targetLanguage: 'ko', title: 'L'),
 );
 
 /// A history entry; [firstSession] false means "second pass of a card".

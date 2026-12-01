@@ -13,6 +13,7 @@ import '../services/tts_text.dart';
 import '../widgets/audio_button.dart';
 import '../widgets/audio_edit_fields.dart';
 import '../widgets/dialog_save_shortcuts.dart';
+import '../widgets/language_selector.dart';
 import '../widgets/emphasis_field.dart';
 import '../widgets/emphasis_text.dart';
 import '../widgets/markdown_content.dart';
@@ -191,7 +192,7 @@ class _VocabEditDialogState extends State<VocabEditDialog>
                               controller: _targetWordCtrl,
                               autofocus: widget.isNew,
                               decoration: InputDecoration(
-                                labelText: 'Korean *',
+                                labelText: '${_wordLabel(context)} *',
                                 errorText: _targetError,
                                 border: const OutlineInputBorder(),
                               ),
@@ -1541,6 +1542,18 @@ class _VocabEditDialogState extends State<VocabEditDialog>
     return proceed ?? false;
   }
 
+  /// The name of the word's field: the language of its lesson, or *Word*
+  /// when the lesson isn't found.
+  String _wordLabel(BuildContext context) {
+    final language = context
+        .read<AppProvider>()
+        .lessons
+        .where((lesson) => lesson.id == widget.lessonId)
+        .firstOrNull
+        ?.targetLanguage;
+    return language == null ? 'Word' : LanguageSelector.nameOf(language);
+  }
+
   /// Fields for how the word is read and otherwise written, shown on the back
   /// of its cards. Which ones are offered depends on the lesson's language:
   /// Hanja for Korean, pinyin and both character forms for Chinese, and a
@@ -1551,7 +1564,8 @@ class _VocabEditDialogState extends State<VocabEditDialog>
         .where((lesson) => lesson.id == widget.lessonId)
         .firstOrNull
         ?.targetLanguageCode;
-    final korean = language == null || language == 'ko';
+    // With the lesson not found, only the fields every language has.
+    final korean = language == 'ko';
     final chinese = language == 'zh';
     final fields = [
       if (!korean || widget.vocab.reading.isNotEmpty)
@@ -1806,11 +1820,15 @@ class _VocabEditDialogState extends State<VocabEditDialog>
       return;
     }
     final enKo = direction == CardDirection.nativeToTarget;
+    final language = provider.lessons
+        .where((lesson) => lesson.id == widget.lessonId)
+        .firstOrNull
+        ?.targetLanguage;
     setState(() => _suggestingDirection = direction);
     try {
       final result = enKo
-          ? await provider.suggestEnKoHint(draft)
-          : await provider.suggestKoEnHint(draft);
+          ? await provider.suggestEnKoHint(draft, language: language)
+          : await provider.suggestKoEnHint(draft, language: language);
       if (!mounted) return;
       final choice = await showSimilarMeanings(
         context,

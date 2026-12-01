@@ -27,7 +27,7 @@ void main() {
       'lingua_srs_deepseek_api_key': 'device-only-key',
       'lingua_srs_sync_pairing': _syncLink,
       'lingua_srs_lessons': jsonEncode([
-        Lesson(id: 'lesson-id', title: 'Saved').toJson(),
+        Lesson(targetLanguage: 'ko', id: 'lesson-id', title: 'Saved').toJson(),
       ]),
       'lingua_srs_sentences': '[]',
       'lingua_srs_lesson_markdown_ids': <dynamic>['lesson-id'],

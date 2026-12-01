@@ -90,7 +90,7 @@ void main() {
   StudyCardItem itemFor(VocabItem vocab, Sentence? sentence) => StudyCardItem(
     vocab: vocab,
     card: SrsCard(direction: CardDirection.targetToNative),
-    lesson: Lesson(title: 'L'),
+    lesson: Lesson(targetLanguage: 'ko', title: 'L'),
     sentence: sentence,
   );
 

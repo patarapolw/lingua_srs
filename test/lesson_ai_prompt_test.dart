@@ -7,6 +7,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:lingua_srs/services/yaml_parser_service.dart';
 
 Lesson buildLesson({String markdown = '## Grammar\n\n-아요 endings'}) => Lesson(
+  targetLanguage: 'ko',
   title: 'Unit 1::Lesson 2',
   markdownContent: markdown,
   vocabularies: [

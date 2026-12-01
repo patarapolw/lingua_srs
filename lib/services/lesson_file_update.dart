@@ -63,8 +63,12 @@ class LessonFileUpdate {
     // The new file, read back, has to say what the app does: nothing more
     // to write, and no word lost on the way.
     final newSpan = YamlParserService.frontmatterSpan(text);
-    final before = YamlParserService.parseLessonYaml(markdown);
-    final after = YamlParserService.parseLessonYaml(text);
+    final language = lesson.targetLanguage;
+    final before = YamlParserService.parseLessonYaml(
+      markdown,
+      language: language,
+    );
+    final after = YamlParserService.parseLessonYaml(text, language: language);
     if (newSpan == null ||
         text.substring(newSpan.$2) != markdown.substring(span.$2) ||
         after.lesson.vocabularies.length !=
@@ -96,7 +100,10 @@ class LessonFileUpdate {
     Lesson lesson,
     Map<String, Sentence> sentenceById,
   ) {
-    final parsed = YamlParserService.parseLessonYaml(markdown);
+    final parsed = YamlParserService.parseLessonYaml(
+      markdown,
+      language: lesson.targetLanguage,
+    );
     final fileWords = parsed.lesson.vocabularies;
     final fileSentences = {
       for (final sentence in parsed.sentences) sentence.id: sentence,

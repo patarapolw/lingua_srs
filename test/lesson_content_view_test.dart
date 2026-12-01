@@ -414,7 +414,8 @@ void main() {
       platform.controller.send({'type': 'tts', 'text': '  '});
       await tester.pump();
 
-      expect(audio.played, ['audio:https://a/b.mp3', 'speak:안녕:ko']);
+      // No lesson language: AudioService goes by the text's script (#296).
+      expect(audio.played, ['audio:https://a/b.mp3', 'speak:안녕:null']);
     });
 
     testWidgets('speaks text in the lesson\'s language, region included', (
@@ -431,7 +432,7 @@ void main() {
       final service = AudioService();
       addTearDown(service.dispose);
       expect(
-        Uri.parse(service.getTtsUrl('ja:こんにちは', language: 'zh-TW'))
+        Uri.parse(service.getTtsUrl('ja:こんにちは', language: 'zh-TW')!)
             .queryParameters['tl'],
         'ja',
       );

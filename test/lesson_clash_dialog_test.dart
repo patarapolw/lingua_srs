@@ -9,6 +9,7 @@ VocabItem _word(String ko, String en) =>
     VocabItem(targetWord: ko, translation: en, pos: 'nouns');
 
 Lesson _lesson(List<VocabItem> words, {String text = ''}) => Lesson(
+  targetLanguage: 'ko',
   title: 'Lesson 1',
   unitTitle: 'Unit 1',
   vocabularies: words,
