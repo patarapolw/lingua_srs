@@ -453,3 +453,227 @@ class _AiMergeDialogState extends State<_AiMergeDialog> {
     );
   }
 }
+
+/// What the Suggest merges dialog was asked to do.
+enum _SuggestMergesChoice { undo, duplicates, ai }
+
+/// Suggest merges, from the lessons screen's ⋮ menu: undo the last merge,
+/// find duplicates (likely pairs, or search any word), or ask AI.
+Future<void> showSuggestMerges(BuildContext context) async {
+  final provider = context.read<AppProvider>();
+  final choice = await showDialog<_SuggestMergesChoice>(
+    context: context,
+    builder: (_) => const SuggestMergesDialog(),
+  );
+  if (choice == null || !context.mounted) return;
+  switch (choice) {
+    case _SuggestMergesChoice.undo:
+      final merge = provider.mergeHistory.firstOrNull;
+      if (merge == null) return;
+      final messenger = ScaffoldMessenger.of(context);
+      final result = await provider.undoMerge(merge.id);
+      messenger.showSnackBar(
+        SnackBar(
+          content: Text(
+            result.missing == 0
+                ? 'Merge undone.'
+                : 'Restored ${result.restored}; '
+                      '${result.missing} entries were deleted or changed.',
+          ),
+        ),
+      );
+    case _SuggestMergesChoice.duplicates:
+      await showDuplicateMerges(context);
+    case _SuggestMergesChoice.ai:
+      await showAiMergeSuggestions(context);
+  }
+}
+
+@visibleForTesting
+class SuggestMergesDialog extends StatelessWidget {
+  const SuggestMergesDialog({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final provider = context.watch<AppProvider>();
+    final lastMerge = provider.mergeHistory.firstOrNull;
+    void choose(_SuggestMergesChoice choice) => Navigator.pop(context, choice);
+    return AlertDialog(
+      title: const Text('Suggest merges'),
+      contentPadding: const EdgeInsets.symmetric(vertical: 16),
+      content: SizedBox(
+        width: 440,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ListTile(
+              leading: const Icon(Icons.undo),
+              title: const Text('Undo last merge'),
+              subtitle: Text(lastMerge?.label ?? 'Nothing merged yet.'),
+              enabled: lastMerge != null,
+              onTap: () => choose(_SuggestMergesChoice.undo),
+            ),
+            ListTile(
+              leading: const Icon(Icons.manage_search),
+              title: const Text('Find duplicates'),
+              subtitle: const Text(
+                'Words that look alike, or search for any word.',
+              ),
+              onTap: () => choose(_SuggestMergesChoice.duplicates),
+            ),
+            // Hidden with the other AI features when they are turned off.
+            if (provider.showAi)
+              ListTile(
+                leading: const Icon(Icons.auto_awesome),
+                title: const Text('Suggest merges with AI'),
+                subtitle: Text(
+                  provider.canUseAi
+                      ? 'DeepSeek looks for duplicates in the whole '
+                            'collection.'
+                      : 'Needs a working DeepSeek API key in Settings.',
+                ),
+                enabled: provider.canUseAi,
+                onTap: () => choose(_SuggestMergesChoice.ai),
+              ),
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: const Text('Close'),
+        ),
+      ],
+    );
+  }
+}
+
+/// Find duplicates: pick a likely pair, or search for a word and pick what
+/// to merge it with; then confirm, as when merging from a word's editor.
+/// Returns true if something was merged.
+Future<bool> showDuplicateMerges(BuildContext context) async {
+  final provider = context.read<AppProvider>();
+  final picked = await showDialog<Object>(
+    context: context,
+    builder: (_) => DuplicateMergesDialog(groups: provider.vocabGroups),
+  );
+  if (picked == null || !context.mounted) return false;
+  if (picked is VocabGroup) return startManualMerge(context, picked.entry);
+  if (picked is! DuplicatePair) return false;
+
+  final messenger = ScaffoldMessenger.of(context);
+  final survivorId = await showDialog<String>(
+    context: context,
+    builder: (_) => ConfirmMergeDialog(a: picked.a, b: picked.b),
+  );
+  if (survivorId == null) return false;
+  final absorbedId = survivorId == picked.a.id ? picked.b.id : picked.a.id;
+  final record = await provider.mergeVocab(
+    survivorId: survivorId,
+    absorbedIds: [absorbedId],
+  );
+  if (record == null) return false;
+  showMergeUndoSnackBar(messenger, provider, [record]);
+  return true;
+}
+
+/// Likely duplicate pairs across the collection; typing searches every word
+/// instead. Pops with the [DuplicatePair] or the [VocabGroup] picked.
+@visibleForTesting
+class DuplicateMergesDialog extends StatefulWidget {
+  const DuplicateMergesDialog({super.key, required this.groups});
+  final List<VocabGroup> groups;
+
+  @override
+  State<DuplicateMergesDialog> createState() => _DuplicateMergesDialogState();
+}
+
+class _DuplicateMergesDialogState extends State<DuplicateMergesDialog> {
+  String _query = '';
+  List<DuplicatePair>? _pairs;
+
+  @override
+  void initState() {
+    super.initState();
+    VocabPickerSearch.likelyDuplicatesInBackground(widget.groups).then((pairs) {
+      if (mounted) setState(() => _pairs = pairs);
+    });
+  }
+
+  Widget _pairList() {
+    final pairs = _pairs;
+    if (pairs == null) {
+      return const Center(child: CircularProgressIndicator());
+    }
+    if (pairs.isEmpty) {
+      return const Center(
+        child: Text('No likely duplicates. Search for a word instead.'),
+      );
+    }
+    return ListView.builder(
+      itemCount: pairs.length,
+      itemBuilder: (_, i) {
+        final pair = pairs[i];
+        return ListTile(
+          title: Text(pair.a.label),
+          subtitle: Text('${pair.b.label}\n${_matchBadge(pair.matches)}'),
+          isThreeLine: true,
+          trailing: const Icon(Icons.merge_type),
+          onTap: () => Navigator.pop(context, pair),
+        );
+      },
+    );
+  }
+
+  Widget _searchList() {
+    final hits = VocabPickerSearch.searchAll(_query, widget.groups);
+    if (hits.isEmpty) {
+      return const Center(child: Text('No matching vocabulary.'));
+    }
+    return ListView.builder(
+      itemCount: hits.length,
+      itemBuilder: (_, i) {
+        final g = hits[i];
+        return ListTile(
+          title: Text(g.label),
+          subtitle: Text(
+            '${g.entry.pos} • ${g.lessonTitles.join(', ')} • '
+            '${g.reviews} reviews',
+          ),
+          onTap: () => Navigator.pop(context, g),
+        );
+      },
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: const Text('Find duplicates'),
+      content: SizedBox(
+        width: 520,
+        height: 440,
+        child: Column(
+          children: [
+            TextField(
+              autofocus: true,
+              decoration: const InputDecoration(
+                prefixIcon: Icon(Icons.search),
+                hintText: 'Search Korean or English',
+              ),
+              onChanged: (v) => setState(() => _query = v.trim()),
+            ),
+            const SizedBox(height: 8),
+            Expanded(child: _query.isEmpty ? _pairList() : _searchList()),
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: const Text('Cancel'),
+        ),
+      ],
+    );
+  }
+}

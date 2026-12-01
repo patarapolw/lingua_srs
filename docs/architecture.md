@@ -63,7 +63,7 @@ lingua_srs/
 │   │   ├── ai_discussion_search.dart  # Ids, search and related-word suggestions for saved AI chats
 │   │   ├── hangul_text.dart           # Composes Korean jamo (macOS NFD names) into syllables
 │   │   ├── korean_text_search.dart    # Korean-aware sentence search tokenizer
-│   │   ├── vocab_picker_search.dart   # Ranks vocabulary for the merge picker; scores a typed query
+│   │   ├── vocab_picker_search.dart   # Ranks vocabulary for the merge picker; scores a typed query; finds likely duplicate pairs
 │   │   ├── vocab_pool_search.dart     # Browse, search and POS filter for the Vocab Pool
 │   │   ├── clipboard_markdown.dart    # Reads the clipboard as Markdown, converting copied HTML
 │   │   ├── html_to_markdown.dart      # Converts copied HTML to Markdown

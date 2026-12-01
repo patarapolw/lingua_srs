@@ -836,7 +836,9 @@ class LessonListView extends StatelessWidget {
                   tooltip: 'More options',
                   icon: const Icon(Icons.more_vert),
                   onSelected: (action) {
-                    if (action == 'ai') showAiMergeSuggestions(context);
+                    if (action == 'merge') {
+                      unawaited(showSuggestMerges(context));
+                    }
                     if (action == 'undo') unawaited(undoOnLessonList(context));
                     if (action == 'activity' && onOpenStudyActivity != null) {
                       onOpenStudyActivity!();
@@ -851,15 +853,14 @@ class LessonListView extends StatelessWidget {
                   },
                   itemBuilder: (_) => [
                     _undoMenuItem(lessonListUndo(provider)),
-                    if (provider.canUseAi)
-                      const PopupMenuItem(
-                        value: 'ai',
-                        child: ListTile(
-                          leading: Icon(Icons.auto_awesome),
-                          title: Text('Suggest merges with AI'),
-                          contentPadding: EdgeInsets.zero,
-                        ),
+                    const PopupMenuItem(
+                      value: 'merge',
+                      child: ListTile(
+                        leading: Icon(Icons.merge_type),
+                        title: Text('Suggest merges'),
+                        contentPadding: EdgeInsets.zero,
                       ),
+                    ),
                     if (showStudyActivity)
                       const PopupMenuItem(
                         value: 'activity',

@@ -1,3 +1,8 @@
+import 'dart:math';
+
+import 'package:flutter/foundation.dart' show compute;
+
+import '../models/vocab_item.dart';
 import '../models/vocab_merge_record.dart';
 import 'english_text_search.dart';
 import 'korean_text_search.dart';
@@ -169,4 +174,140 @@ class VocabPickerSearch {
     _sort(hits);
     return hits.length > limit ? hits.sublist(0, limit) : hits;
   }
+
+  /// Every word whose own text matches [query], best first, for finding a
+  /// word to merge when no word is picked yet.
+  static List<VocabGroup> searchAll(
+    String query,
+    List<VocabGroup> groups, {
+    int limit = 100,
+  }) {
+    final q = query.trim();
+    if (q.isEmpty) return const [];
+    final scored =
+        [
+          for (final g in groups)
+            if (textScore(q, g) case final score when score > 0) (g, score),
+        ]..sort((a, b) {
+          final byScore = b.$2.compareTo(a.$2);
+          return byScore != 0 ? byScore : a.$1.label.compareTo(b.$1.label);
+        });
+    return [for (final (g, _) in scored.take(limit)) g];
+  }
+
+  /// Pairs of words across the whole collection that look like duplicates,
+  /// as [suggest] would offer one for the other, best first.
+  ///
+  /// Comparing every pair is too slow for a large collection, so only words
+  /// that share a key are compared: the same Korean, the same meaning, or
+  /// the same start of the Korean word (its first syllable without a final
+  /// consonant, which keeps 듣다 and 들어 together). Words alike only in
+  /// meaning, with different Korean and different meanings as written, are
+  /// not found here; the per-word picker still finds them.
+  static List<DuplicatePair> likelyDuplicates(
+    List<VocabGroup> groups, {
+    int limit = 200,
+  }) {
+    final buckets = <String, List<int>>{};
+    void add(String key, int i) {
+      if (key.isNotEmpty) (buckets[key] ??= []).add(i);
+    }
+
+    for (var i = 0; i < groups.length; i++) {
+      final entry = groups[i].entry;
+      add('ko:${VocabSimilarity.normalizeTarget(entry.targetWord)}', i);
+      add('en:${VocabSimilarity.normalizeTranslation(entry.translation)}', i);
+      add('start:${_koreanStart(entry.targetWord)}', i);
+    }
+
+    final seen = <(int, int)>{};
+    final pairs = <DuplicatePair>[];
+    for (final members in buckets.values) {
+      for (var x = 0; x < members.length; x++) {
+        for (var y = x + 1; y < members.length; y++) {
+          final i = min(members[x], members[y]);
+          final j = max(members[x], members[y]);
+          if (!seen.add((i, j))) continue;
+          final hit = _relation(groups[i], groups[j]);
+          if (hit == null || hit.score < suggestionThreshold) continue;
+          pairs.add(
+            DuplicatePair(groups[i], groups[j], hit.score, hit.matches),
+          );
+        }
+      }
+    }
+    pairs.sort((a, b) {
+      final byScore = b.score.compareTo(a.score);
+      return byScore != 0 ? byScore : a.a.label.compareTo(b.a.label);
+    });
+    return pairs.length > limit ? pairs.sublist(0, limit) : pairs;
+  }
+
+  /// [likelyDuplicates] off the UI thread (inline on the web, which has no
+  /// isolates): it can take a second for a large collection.
+  static Future<List<DuplicatePair>> likelyDuplicatesInBackground(
+    List<VocabGroup> groups,
+  ) async {
+    final words = [
+      for (final g in groups)
+        (g.entry.targetWord, g.entry.translation, g.entry.notes, g.entry.pos),
+    ];
+    final found = await compute(_duplicatesOfWords, words);
+    return [
+      for (final (i, j, score, matches) in found)
+        DuplicatePair(groups[i], groups[j], score, {
+          for (final m in matches) PickerMatch.values[m],
+        }),
+    ];
+  }
+
+  /// The isolate side of [likelyDuplicatesInBackground]: plain words in,
+  /// indexes and match kinds out.
+  static List<(int, int, int, List<int>)> _duplicatesOfWords(
+    List<(String, String, String, String)> words,
+  ) {
+    final groups = [
+      for (var i = 0; i < words.length; i++)
+        VocabGroup(
+          id: '$i',
+          entry: VocabItem(
+            id: '$i',
+            targetWord: words[i].$1,
+            translation: words[i].$2,
+            notes: words[i].$3,
+            pos: words[i].$4,
+          ),
+          reviews: 0,
+        ),
+    ];
+    return [
+      for (final pair in likelyDuplicates(groups))
+        (
+          int.parse(pair.a.id),
+          int.parse(pair.b.id),
+          pair.score,
+          [for (final m in pair.matches) m.index],
+        ),
+    ];
+  }
+
+  /// The first Hangul syllable of [word] without its final consonant, or ''
+  /// when the word does not start with a Hangul syllable.
+  static String _koreanStart(String word) {
+    final trimmed = word.trim();
+    if (trimmed.isEmpty) return '';
+    final first = trimmed.runes.first;
+    if (first < 0xAC00 || first > 0xD7A3) return '';
+    final offset = first - 0xAC00;
+    return String.fromCharCode(0xAC00 + offset - offset % 28);
+  }
+}
+
+/// Two words that look like duplicates of each other.
+class DuplicatePair {
+  const DuplicatePair(this.a, this.b, this.score, this.matches);
+  final VocabGroup a;
+  final VocabGroup b;
+  final int score;
+  final Set<PickerMatch> matches;
 }
