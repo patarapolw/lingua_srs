@@ -49,6 +49,38 @@ class ChineseSupport extends LanguageSupport {
     return null;
   }
 
+  @override
+  String get aiLessonWordFields =>
+      '- "reading": the pinyin, with tone marks.\n'
+      '- "simplified" and "traditional": the word\'s Simplified and '
+      'Traditional Chinese forms.\n';
+
+  @override
+  String get aiSectionWordFields =>
+      '- "reading": the pinyin, with tone marks, when the section gives '
+      'it.\n'
+      '- "simplified" and "traditional": the word\'s Simplified and '
+      'Traditional Chinese forms, when the section gives them.\n';
+
+  @override
+  ({String instruction, String yaml}) aiVocabularyYamlFields(String language) =>
+      (
+        instruction:
+            'Give every word its `pinyin` with tone marks, written in the '
+            '${_aiScript(language)} characters the lesson uses. ',
+        yaml: '      pinyin: "..."\n',
+      );
+
+  /// Which characters a Chinese lesson is written in, from any subtag of
+  /// its language tag: traditional for Taiwan, Hong Kong, Macau and `Hant`,
+  /// else simplified.
+  static String _aiScript(String language) {
+    final parts = language.toLowerCase().split(RegExp(r'[-_]')).skip(1);
+    return parts.any(const {'tw', 'hk', 'mo', 'hant'}.contains)
+        ? 'traditional'
+        : 'simplified';
+  }
+
   static final _onlyHan = RegExp(r'^[\p{Script=Han}\s]+$', unicode: true);
 
   // Pinyin has tone marks or tone numbers: `xuésheng`, `xue2sheng5`.

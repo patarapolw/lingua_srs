@@ -7,6 +7,7 @@ import '../../models/vocab_merge_record.dart';
 import '../../languages/english/english_text_search.dart';
 import '../../languages/korean/korean_text_search.dart';
 import '../ai/vocab_ai_service.dart';
+import 'text_search.dart';
 
 enum PickerMatch { sameKorean, similarKorean, sameMeaning, similarMeaning }
 
@@ -34,7 +35,7 @@ class VocabPickerSearch {
   /// or kana and Han characters for Japanese and Chinese (#293). A query in
   /// one searches the words; any other searches their meanings.
   static bool hasTargetScript(String s) =>
-      hasHangul(s) || KoreanTextSearch.hasKanaOrHan(s);
+      hasHangul(s) || TextSearch.hasKanaOrHan(s);
 
   /// How [other] relates to [current]; null when it doesn't.
   static PickerHit? _relation(VocabGroup current, VocabGroup other) {
@@ -121,7 +122,7 @@ class VocabPickerSearch {
         score = 600;
       } else if (KoreanTextSearch.areVariants(q, g.entry.targetWord)) {
         score = 500;
-      } else if (KoreanTextSearch.matches(
+      } else if (TextSearch.matches(
         query: q,
         targetText: g.entry.targetWord,
         translationText: g.entry.translation,

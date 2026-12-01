@@ -1726,20 +1726,25 @@ class YamlParserService {
   /// Hanja (CJK ideographs).
   static final _hanja = RegExp(r'[\u3400-\u4DBF\u4E00-\u9FFF\uF900-\uFAFF]');
 
-  /// What tells [word] apart from words written alike in [korean] or another
-  /// language.
+  /// What tells [word], a word of the language [support] is for, apart from
+  /// words written alike.
   ///
-  /// A Korean word's Hangul is how it is read, and its Hanja is how it is
-  /// written. The `hangul` field ([KnownVocabulary.reading]) is always its
-  /// reading; the `ko` field ([KnownVocabulary.word]) is its reading too
-  /// unless it has Hanja in it, and then it is its form, as the `hanja` field
-  /// is. It is compared under its reading, or its form if it has none.
+  /// In a language whose words are written as they are read
+  /// ([LanguageSupport.targetWordIsReading]), such as Korean, whose Hangul is
+  /// how a word is read and its Hanja how it is written: the `hangul` field
+  /// ([KnownVocabulary.reading]) is always its reading; the `ko` field
+  /// ([KnownVocabulary.word]) is its reading too unless it has Hanja in it,
+  /// and then it is its form, as the `hanja` field is. It is compared under
+  /// its reading, or its form if it has none.
   ///
-  /// A word in another language is written as its target word, which it is
-  /// compared under, and read as its `reading` or `pinyin`.
-  static _WordIdentity _identity(KnownVocabulary word, {required bool korean}) {
+  /// A word in any other language is written as its target word, which it
+  /// is compared under, and read as its `reading` or `pinyin`.
+  static _WordIdentity _identity(
+    KnownVocabulary word,
+    LanguageSupport support,
+  ) {
     final target = word.word.trim();
-    if (!korean) {
+    if (!support.targetWordIsReading) {
       return (
         key: vocabularyKey(target),
         form: target,
@@ -1814,8 +1819,7 @@ class YamlParserService {
     Iterable<KnownVocabulary> known, {
     required String language,
   }) {
-    final korean =
-        language.trim().toLowerCase().split(RegExp(r'[-_]')).first == 'ko';
+    final support = LanguageSupport.of(language);
     final YamlNode root;
     try {
       root = loadYamlNode(yaml);
@@ -1842,7 +1846,7 @@ class YamlParserService {
           List<({KnownVocabulary word, _WordIdentity identity, bool inList})>
         >{};
     void remember(KnownVocabulary word, {required bool inList}) {
-      final identity = _identity(word, korean: korean);
+      final identity = _identity(word, support);
       if (identity.key.isEmpty) return;
       (seen[identity.key] ??= []).add((
         word: word,
@@ -1923,7 +1927,7 @@ class YamlParserService {
         );
         // Words compared under the same key whose forms and readings do not
         // tell them apart.
-        final identity = _identity(entry, korean: korean);
+        final identity = _identity(entry, support);
         final same = [
           for (final other in seen[identity.key] ?? const [])
             if (alike(identity.form, other.identity.form) &&

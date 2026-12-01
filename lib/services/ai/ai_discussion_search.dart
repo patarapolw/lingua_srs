@@ -8,6 +8,7 @@ import '../../languages/korean/korean_text_search.dart';
 import 'lesson_ai_prompt.dart';
 import 'vocab_ai_service.dart';
 import '../search/vocab_picker_search.dart';
+import '../search/text_search.dart';
 
 /// Ids of saved AI discussions.
 ///
@@ -220,7 +221,7 @@ class AiDiscussionSearch {
           take(600);
         } else if (KoreanTextSearch.areVariants(q, vocab.targetWord)) {
           take(500);
-        } else if (KoreanTextSearch.matches(
+        } else if (TextSearch.matches(
           query: q,
           targetText: vocab.targetWord,
           translationText: vocab.translation,
@@ -259,7 +260,7 @@ class AiDiscussionSearch {
           _contains(sentence.translationText, q)) {
         take(250);
       } else if (hasHangul &&
-          KoreanTextSearch.matches(
+          TextSearch.matches(
             query: q,
             targetText: sentence.targetText,
             translationText: sentence.translationText,

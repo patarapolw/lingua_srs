@@ -896,30 +896,33 @@ class AppProvider extends ChangeNotifier implements SyncRecordStore {
   /// the text is left as it is.
   bool _carryEmphasisTo(Sentence sentence) {
     var changed = false;
-    for (final vocab in _lessons.expand((lesson) => lesson.vocabularies)) {
-      final emphasis = vocab.sentenceEmphasis[sentence.id];
-      if (emphasis == null) continue;
-      final carried = SentenceEmphasis(
-        target:
-            Sentence.carryEmphasis(emphasis.target, sentence.targetText) ??
-            Sentence.suggestEmphasis(
-              sentence.targetText,
-              vocab.targetWord,
-              korean: true,
-            ),
-        translation:
-            Sentence.carryEmphasis(
-              emphasis.translation,
-              sentence.translationText,
-            ) ??
-            Sentence.suggestEmphasis(
-              sentence.translationText,
-              vocab.translation,
-            ),
-      );
-      if (carried == emphasis) continue;
-      vocab.sentenceEmphasis[sentence.id] = carried;
-      changed = true;
+    for (final lesson in _lessons) {
+      final language = LanguageSupport.of(lesson.targetLanguage);
+      for (final vocab in lesson.vocabularies) {
+        final emphasis = vocab.sentenceEmphasis[sentence.id];
+        if (emphasis == null) continue;
+        final carried = SentenceEmphasis(
+          target:
+              Sentence.carryEmphasis(emphasis.target, sentence.targetText) ??
+              Sentence.suggestEmphasis(
+                sentence.targetText,
+                vocab.targetWord,
+                target: language,
+              ),
+          translation:
+              Sentence.carryEmphasis(
+                emphasis.translation,
+                sentence.translationText,
+              ) ??
+              Sentence.suggestEmphasis(
+                sentence.translationText,
+                vocab.translation,
+              ),
+        );
+        if (carried == emphasis) continue;
+        vocab.sentenceEmphasis[sentence.id] = carried;
+        changed = true;
+      }
     }
     return changed;
   }
@@ -1679,9 +1682,11 @@ class AppProvider extends ChangeNotifier implements SyncRecordStore {
     List<ExampleSentence> examples,
   ) async {
     String? lessonId;
+    var language = LanguageSupport.neutral;
     for (final lesson in _lessons) {
       if (lesson.vocabularies.any((other) => identical(other, vocab))) {
         lessonId = lesson.id;
+        language = LanguageSupport.of(lesson.targetLanguage);
         break;
       }
     }
@@ -1709,7 +1714,7 @@ class AppProvider extends ChangeNotifier implements SyncRecordStore {
           : Sentence.suggestEmphasis(
               canonical.targetText,
               vocab.targetWord,
-              korean: true,
+              target: language,
             );
       if (Sentence.hasEmphasis(target)) {
         vocab.sentenceEmphasis[canonical.id] = SentenceEmphasis(

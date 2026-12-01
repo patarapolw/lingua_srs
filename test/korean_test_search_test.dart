@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lingua_srs/languages/korean/korean_text_search.dart';
+import 'package:lingua_srs/services/search/text_search.dart';
 
 void main() {
   group('KoreanTextSearch.areVariants', () {
@@ -53,7 +54,7 @@ void main() {
 
   group('Japanese and Chinese text (#293)', () {
     bool m(String query, String target, [String translation = '']) =>
-        KoreanTextSearch.matches(
+        TextSearch.matches(
           query: query,
           targetText: target,
           translationText: translation,
@@ -74,13 +75,10 @@ void main() {
     });
 
     test('tokens keep kana and Han characters', () {
-      expect(KoreanTextSearch.tokenize('食べる'), containsAll(['食べる', '食べ']));
-      expect(KoreanTextSearch.tokenize('学生们'), containsAll(['学生们', '学生']));
+      expect(TextSearch.tokenize('食べる'), containsAll(['食べる', '食べ']));
+      expect(TextSearch.tokenize('学生们'), containsAll(['学生们', '学生']));
       // Scripts are words of their own.
-      expect(
-        KoreanTextSearch.tokenize('すしsushi'),
-        containsAll(['すし', 'sushi']),
-      );
+      expect(TextSearch.tokenize('すしsushi'), containsAll(['すし', 'sushi']));
     });
 
     test('identical words are variants; parts of them are not', () {
@@ -91,7 +89,7 @@ void main() {
     test('Korean results do not change', () {
       expect(m('먹다', '저는 밥을 먹었습니다'), isTrue);
       expect(KoreanTextSearch.areVariants('먹다', '먹었습니다'), isTrue);
-      expect(KoreanTextSearch.tokenize('학교에'), contains('학교'));
+      expect(TextSearch.tokenize('학교에'), contains('학교'));
     });
   });
 }

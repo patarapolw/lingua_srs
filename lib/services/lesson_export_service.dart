@@ -122,7 +122,7 @@ class LessonExportService {
       target = Sentence.suggestEmphasis(
         sentence.targetText,
         vocab.targetWord,
-        korean: lesson.targetLanguageCode == 'ko',
+        target: LanguageSupport.of(lesson.targetLanguage),
       );
       if (!Sentence.hasEmphasis(target) && target.isNotEmpty) {
         target = '**$target**';

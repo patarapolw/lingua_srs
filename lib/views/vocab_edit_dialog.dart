@@ -10,7 +10,6 @@ import '../models/sentence.dart';
 import '../models/srs_card.dart';
 import '../models/vocab_item.dart';
 import '../providers/app_provider.dart';
-import '../languages/korean/korean_text_search.dart';
 import '../services/audio/tts_text.dart';
 import '../widgets/audio_button.dart';
 import '../widgets/audio_edit_fields.dart';
@@ -23,6 +22,7 @@ import '../widgets/markdown_notes_field.dart';
 import 'similar_meanings_dialog.dart';
 import 'similar_search_dialog.dart';
 import 'vocab_merge_dialogs.dart';
+import '../services/search/text_search.dart';
 
 const _needsEmphasis =
     'Wrap the word being studied in ** **, e.g. 저는 **배**를 먹어요';
@@ -785,7 +785,7 @@ class _VocabEditDialogState extends State<VocabEditDialog>
       text: Sentence.suggestEmphasis(
         target,
         _targetWordCtrl.text,
-        korean: true,
+        target: _language(context.read<AppProvider>()),
       ),
     );
     final translationCtrl = TextEditingController(
@@ -1109,7 +1109,7 @@ class _VocabEditDialogState extends State<VocabEditDialog>
         .where(
           (sentence) =>
               !_sentenceIds.contains(sentence.id) &&
-              KoreanTextSearch.matches(
+              TextSearch.matches(
                 query: word,
                 targetText: sentence.targetText,
                 translationText: sentence.translationText,
@@ -1392,7 +1392,7 @@ class _VocabEditDialogState extends State<VocabEditDialog>
         return StatefulBuilder(
           builder: (ctx, setSheetState) {
             final pool = provider.activeSentences.where((sentence) {
-              return KoreanTextSearch.matches(
+              return TextSearch.matches(
                 query: searchCtrl.text,
                 targetText: sentence.targetText,
                 translationText: sentence.translationText,
@@ -1574,6 +1574,15 @@ class _VocabEditDialogState extends State<VocabEditDialog>
   String _direction(BuildContext context, {required bool toNative}) =>
       Lesson.directionLabelOf(_lesson(context), toNative: toNative);
 
+  /// The rules of this word's lesson's language; neutral when the lesson
+  /// isn't found.
+  LanguageSupport _language(AppProvider provider) => LanguageSupport.of(
+    provider.lessons
+        .where((lesson) => lesson.id == widget.lessonId)
+        .firstOrNull
+        ?.targetLanguage,
+  );
+
   /// Fields for how the word is read and otherwise written, shown on the back
   /// of its cards. Which ones are offered depends on the lesson's language:
   /// Hanja for Korean, pinyin and both character forms for Chinese, a
@@ -1582,12 +1591,7 @@ class _VocabEditDialogState extends State<VocabEditDialog>
   /// always shown, whatever the language, so it can be edited or cleared.
   List<Widget> _writingFields(AppProvider provider) {
     // With the lesson not found, the neutral fields.
-    final support = LanguageSupport.of(
-      provider.lessons
-          .where((lesson) => lesson.id == widget.lessonId)
-          .firstOrNull
-          ?.targetLanguage,
-    );
+    final support = _language(provider);
     bool offers(WordForm form, String text) =>
         support.formFields.contains(form) || text.isNotEmpty;
     final fields = [
@@ -1780,7 +1784,7 @@ class _VocabEditDialogState extends State<VocabEditDialog>
       final suggested = Sentence.suggestEmphasis(
         sentence.targetText,
         widget.vocab.targetWord,
-        korean: true,
+        target: _language(provider),
       );
       if (!Sentence.hasEmphasis(suggested)) continue;
       emphasis[id] = SentenceEmphasis(

@@ -3,6 +3,8 @@ import 'package:lingua_srs/languages/chinese/chinese_support.dart';
 import 'package:lingua_srs/languages/japanese/japanese_support.dart';
 import 'package:lingua_srs/languages/korean/korean_support.dart';
 import 'package:lingua_srs/languages/language_support.dart';
+import 'package:lingua_srs/models/sentence.dart';
+import 'package:lingua_srs/services/search/text_search.dart';
 
 void main() {
   group('LanguageSupport.of', () {
@@ -114,5 +116,116 @@ void main() {
     for (final language in ['zh', 'ja', 'es', null]) {
       expect(LanguageSupport.of(language).hasPronunciationLine, isFalse);
     }
+  });
+
+  group('word identity', () {
+    test('only Korean words are written as they are read', () {
+      expect(LanguageSupport.of('ko').targetWordIsReading, isTrue);
+      for (final language in ['zh', 'ja', 'es', null]) {
+        expect(LanguageSupport.of(language).targetWordIsReading, isFalse);
+      }
+    });
+  });
+
+  group('search', () {
+    test('Korean gives a word its stems; other languages only the word', () {
+      expect(
+        LanguageSupport.of('ko').searchVariants('학교에서'),
+        containsAll(['학교에서', '학교']),
+      );
+      expect(LanguageSupport.of('ko').searchVariants('すし'), {'すし'});
+      expect(LanguageSupport.of('ja').searchVariants('食べる'), {'食べる'});
+      expect(LanguageSupport.neutral.searchVariants('houses'), {'houses'});
+    });
+
+    test('TextSearch finds a Korean word by its stem, in any lesson', () {
+      expect(
+        TextSearch.matches(
+          query: '먹다',
+          targetText: '밥을 먹어요',
+          translationText: 'I eat rice',
+        ),
+        isTrue,
+      );
+      expect(
+        TextSearch.matches(
+          query: '学生',
+          targetText: '他们是学生们',
+          translationText: 'They are students',
+        ),
+        isTrue,
+      );
+    });
+  });
+
+  group('suggestEmphasis with a target language', () {
+    test('a Korean verb is found by its stem and ending', () {
+      expect(
+        Sentence.suggestEmphasis('밥을 먹어요', '먹다', target: const KoreanSupport()),
+        '밥을 **먹어요**',
+      );
+    });
+
+    test('a word of another language is found whole, without stems', () {
+      expect(
+        Sentence.suggestEmphasis(
+          'Hola, buenas tardes',
+          'hola, buenas',
+          target: LanguageSupport.of('es'),
+        ),
+        '**Hola, buenas** tardes',
+      );
+      expect(
+        Sentence.suggestEmphasis(
+          '밥을 먹어요',
+          '먹다',
+          target: LanguageSupport.neutral,
+        ),
+        '밥을 먹어요',
+      );
+    });
+
+    test('a translation is still split into its meanings', () {
+      expect(
+        Sentence.suggestEmphasis('good afternoon, hello', 'hello, afternoon'),
+        'good **afternoon**, **hello**',
+      );
+    });
+  });
+
+  group('AI prompt fields', () {
+    test('each language describes its own fields', () {
+      expect(LanguageSupport.of('ko').aiLessonWordFields, contains('hanja'));
+      expect(LanguageSupport.of('zh').aiSectionWordFields, contains('pinyin'));
+      expect(LanguageSupport.of('ja').aiLessonWordFields, contains('kana'));
+      expect(LanguageSupport.neutral.aiLessonWordFields, isEmpty);
+      expect(LanguageSupport.neutral.aiSectionWordFields, isEmpty);
+    });
+
+    test('Chinese asks for the characters its region uses', () {
+      final zh = LanguageSupport.of('zh');
+      expect(
+        zh.aiVocabularyYamlFields('zh-TW').instruction,
+        contains('traditional'),
+      );
+      expect(
+        zh.aiVocabularyYamlFields('zh-Hant-TW').instruction,
+        contains('traditional'),
+      );
+      expect(
+        zh.aiVocabularyYamlFields('zh-CN').instruction,
+        contains('simplified'),
+      );
+      expect(zh.aiVocabularyYamlFields('zh').yaml, contains('pinyin'));
+      expect(LanguageSupport.neutral.aiVocabularyYamlFields('es'), (
+        instruction: '',
+        yaml: '',
+      ));
+    });
+
+    test('only Korean has a similar-meaning example pair', () {
+      expect(LanguageSupport.of('ko').aiSimilarMeaningExample, contains('크다'));
+      expect(LanguageSupport.of('zh').aiSimilarMeaningExample, isNull);
+    });
   });
 }

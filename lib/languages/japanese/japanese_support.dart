@@ -14,6 +14,14 @@ class JapaneseSupport extends LanguageSupport {
   @override
   String get hanCharactersForm => 'kanji';
 
+  @override
+  String get aiLessonWordFields =>
+      '- "reading": the kana reading of a word written in kanji.\n';
+
+  @override
+  String get aiSectionWordFields =>
+      '- "reading": the kana reading, when the section gives it.\n';
+
   /// Kana alone is the reading of a word (`寿司 (すし)`); kanji after a word
   /// written in kana are its kanji (`すし (寿司)`).
   @override

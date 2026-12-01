@@ -98,6 +98,11 @@ class LanguageSupport {
   /// The key a word's reading is written under in lesson YAML.
   String get readingKey => 'reading';
 
+  /// Whether a word as written in a lesson is how it is read, with its
+  /// written form in another field: Korean Hangul, with its Hanja. When
+  /// false, the word is its written form, and its reading a separate field.
+  bool get targetWordIsReading => false;
+
   /// The form a bare `漢字` label or table column stands for: `hanja` in
   /// Korean, `kanji` in Japanese. Null when the language doesn't say.
   String? get hanCharactersForm => null;
@@ -116,6 +121,44 @@ class LanguageSupport {
   /// sentence, such as the stem of a Korean `-다` word.
   Iterable<String> wordStems(String word) => const [];
 
+  /// The regular expression source for the endings that can follow a stem
+  /// of [wordStems] in a sentence (`[가-힣]*` for Korean: `먹` + `어요`).
+  /// Empty when stems are found alone.
+  String get inflectionPattern => '';
+
+  /// The forms of [word], a word of a search query or document, that search
+  /// treats as the same word: the word itself, and for Korean its stem with
+  /// endings and particles removed. [expandIrregular] also restores the
+  /// dictionary stems of irregular verbs, which over-generates, so only
+  /// document words use it.
+  Set<String> searchVariants(String word, {bool expandIrregular = false}) => {
+    word,
+  };
+
   /// Whether cards show the optional romanization and IPA lines.
   bool get hasPronunciationLine => false;
+
+  /// Lines describing this language's reading and form fields, for the AI
+  /// prompt that lists a lesson's words from its text. Empty when it has
+  /// none.
+  String get aiLessonWordFields => '';
+
+  /// Lines describing this language's reading and form fields, for the AI
+  /// prompt that reads a lesson's `## Vocabulary` section. Empty when it has
+  /// none.
+  String get aiSectionWordFields => '';
+
+  /// What the AI is told about this language's fields when it suggests
+  /// vocabulary YAML for a lesson in [language] (with its region): an
+  /// instruction for the prose, and the field's line in the YAML example.
+  ({String instruction, String yaml}) aiVocabularyYamlFields(String language) =>
+      (instruction: '', yaml: '');
+
+  /// A pair of words that are easy to confuse, shown as an example in the
+  /// AI prompt for similar meanings, such as `크다 "big" versus 넓다 "wide"`.
+  /// Null when the language has none.
+  String? get aiSimilarMeaningExample => null;
+
+  /// Every language with rules of its own.
+  static List<LanguageSupport> get all => _languages;
 }

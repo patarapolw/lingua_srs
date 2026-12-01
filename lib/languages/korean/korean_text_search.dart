@@ -1,3 +1,8 @@
+import '../../services/search/text_search.dart';
+
+/// Korean stemming for search: particles, endings and irregular verbs, so
+/// that `먹어요` finds `먹다`. [TextSearch] uses it through
+/// `KoreanSupport.searchVariants`.
 class KoreanTextSearch {
   static const _particles = [
     '으로부터',
@@ -111,47 +116,13 @@ class KoreanTextSearch {
     '고',
   ];
 
-  static bool matches({
-    required String query,
-    required String targetText,
-    required String translationText,
-  }) {
-    final normalizedQuery = _normalize(query);
-    if (normalizedQuery.isEmpty) return true;
-
-    final target = _normalize(targetText);
-    final translation = _normalize(translationText);
-    if (target.contains(normalizedQuery) ||
-        translation.contains(normalizedQuery)) {
-      return true;
-    }
-
-    final queryWords = _words(normalizedQuery);
-    if (queryWords.isEmpty) return false;
-    final document = _tokens('$target $translation');
-    return queryWords.every((word) {
-      final variants = _variants(word);
-      if (variants.any(document.contains)) return true;
-
-      final queryBigrams = _bigrams(word);
-      if (queryBigrams.isEmpty) return false;
-      final sharedBigrams = queryBigrams.where(document.contains).length;
-      return sharedBigrams >= (queryBigrams.length + 1) ~/ 2;
-    });
-  }
-
-  static Set<String> tokenize(String text) => _tokens(_normalize(text));
-
-  /// Whether [text] has kana or Han characters: Japanese or Chinese.
-  static bool hasKanaOrHan(String text) => text.runes.any(_isKanaOrHan);
-
   /// True if [a] and [b] look like forms of the same Korean word: identical, or
   /// sharing a stem once endings, particles and irregular conjugation are
   /// removed. A one-syllable stem only counts as the dictionary stem of one of
   /// them (크 from 크다), which keeps 아이/아 and 배/배우다 apart.
   static bool areVariants(String a, String b) {
-    final wordsA = _words(_normalize(a));
-    final wordsB = _words(_normalize(b));
+    final wordsA = TextSearch.words(TextSearch.normalize(a));
+    final wordsB = TextSearch.words(TextSearch.normalize(b));
     if (wordsA.isEmpty || wordsA.length != wordsB.length) return false;
     for (var i = 0; i < wordsA.length; i++) {
       final x = wordsA[i], y = wordsB[i];
@@ -162,89 +133,22 @@ class KoreanTextSearch {
 
   // The query side never expands irregular stems (it over-generates).
   static bool _stemOverlap(String query, String document) {
-    final q = _variants(query);
-    final d = _variants(document, expandIrregular: true);
+    final q = variants(query);
+    final d = variants(document, expandIrregular: true);
     return q
         .intersection(d)
         .any((s) => s.runes.length >= 2 || query == '$s다' || document == '$s다');
   }
 
-  static String _normalize(String text) {
-    return text
-        .replaceAll(RegExp(r'<[^>]*>'), ' ')
-        .replaceAll(RegExp(r'[*_`~]'), '')
-        .toLowerCase()
-        .trim();
-  }
-
-  /// The words of [text]: runs of Hangul, of kana and Han characters
-  /// (Japanese and Chinese, which mix them within a word: 食べる), and of
-  /// ASCII letters and digits, each a word of its own. Anything else ends a
-  /// word (#293).
-  static List<String> _words(String text) {
-    final words = <String>[];
-    final current = StringBuffer();
-    var currentScript = _Script.other;
-
-    void flush() {
-      if (current.isEmpty) return;
-      words.add(current.toString());
-      current.clear();
-    }
-
-    for (final rune in text.runes) {
-      final script = _scriptOf(rune);
-      if (script == _Script.other) {
-        flush();
-        continue;
-      }
-      if (current.isNotEmpty && currentScript != script) flush();
-      currentScript = script;
-      current.writeCharCode(rune);
-    }
-    flush();
-    return words;
-  }
-
-  static _Script _scriptOf(int rune) {
-    if (_isHangul(rune)) return _Script.hangul;
-    if (_isKanaOrHan(rune)) return _Script.kanaHan;
-    final isAsciiWord =
-        (rune >= 0x30 && rune <= 0x39) ||
-        (rune >= 0x61 && rune <= 0x7a) ||
-        (rune >= 0x41 && rune <= 0x5a);
-    return isAsciiWord ? _Script.ascii : _Script.other;
-  }
-
-  static bool _isHangul(int rune) =>
-      (rune >= 0xac00 && rune <= 0xd7a3) ||
-      (rune >= 0x1100 && rune <= 0x11ff) ||
-      (rune >= 0x3130 && rune <= 0x318f);
-
-  /// Kana (with the long vowel mark ー and half-width katakana) and Han
-  /// characters, the scripts of Japanese and Chinese words.
-  static bool _isKanaOrHan(int rune) =>
-      (rune >= 0x3040 && rune <= 0x30ff) || // hiragana, katakana
-      (rune >= 0x31f0 && rune <= 0x31ff) || // katakana extensions
-      (rune >= 0xff66 && rune <= 0xff9f) || // half-width katakana
-      rune == 0x3005 || // 々
-      (rune >= 0x3400 && rune <= 0x4dbf) ||
-      (rune >= 0x4e00 && rune <= 0x9fff) ||
-      (rune >= 0xf900 && rune <= 0xfaff) ||
-      (rune >= 0x20000 && rune <= 0x3134f);
-
-  static Set<String> _tokens(String text) {
-    final tokens = <String>{};
-    for (final word in _words(text)) {
-      tokens.addAll(_variants(word, expandIrregular: true));
-      tokens.addAll(_bigrams(word));
-    }
-    return tokens;
-  }
-
-  static Set<String> _variants(String word, {bool expandIrregular = false}) {
+  /// The forms of [word] search treats as the same Korean word: the word,
+  /// and its stem with `-다`, endings and particles removed. With
+  /// [expandIrregular], also the dictionary stems of irregular verbs, which
+  /// over-generates, so only document words use it. A word that isn't all
+  /// Hangul is only itself.
+  static Set<String> variants(String word, {bool expandIrregular = false}) {
     final variants = <String>{word};
-    if (!_words(word).every((part) => part.runes.every(_isHangul))) {
+    if (!TextSearch.words(word)
+        .every((part) => part.runes.every(TextSearch.isHangul))) {
       return variants;
     }
 
@@ -273,21 +177,6 @@ class KoreanTextSearch {
     }
 
     return variants.where((variant) => variant.isNotEmpty).toSet();
-  }
-
-  /// Pairs of neighbouring characters of a Hangul word, or of a Japanese or
-  /// Chinese one, whose words aren't spaced apart: a part of a word is found
-  /// by the pairs it shares with it (学生 in 学生们, 食べ in 食べる).
-  static Set<String> _bigrams(String word) {
-    final runes = word.runes.toList(growable: false);
-    if (runes.length < 2 ||
-        !(runes.every(_isHangul) || runes.every(_isKanaOrHan))) {
-      return const {};
-    }
-    return {
-      for (var index = 0; index < runes.length - 1; index++)
-        String.fromCharCodes(runes.skip(index).take(2)),
-    };
   }
 
   // Jamo indices used by _irregularStems
@@ -378,6 +267,3 @@ class KoreanTextSearch {
     return stems;
   }
 }
-
-/// The scripts [KoreanTextSearch] splits words by.
-enum _Script { hangul, kanaHan, ascii, other }

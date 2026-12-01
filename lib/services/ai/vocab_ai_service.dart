@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import '../../languages/language_support.dart';
 import '../../models/ai_discussion_message.dart';
 import '../../models/vocab_item.dart';
 import '../../models/vocab_merge_record.dart';
@@ -174,10 +175,9 @@ class VocabAiPrompts {
     String? language,
   }) {
     final (:learner, language: name) = _languageWords(language);
-    // The example pair is Korean, so it is only given for Korean words.
-    final example = language?.trim().toLowerCase().startsWith('ko') == true
-        ? ' (for example 크다 "big" versus 넓다 "wide")'
-        : '';
+    // The example pair is in the word's language, when it has one.
+    final pair = LanguageSupport.of(language).aiSimilarMeaningExample;
+    final example = pair == null ? '' : ' (for example $pair)';
     final system =
         'You help $learner avoid confusing flashcards. The card shows an '
         'English prompt and the learner recalls the $name word. You get a '
