@@ -384,7 +384,7 @@ vocabulary:
     });
 
     test('fills an empty vocabulary', () {
-      const empty = '---\nvocabulary:\n---\n# Lesson 2\n\nText.\n';
+      const empty = '---\ntarget: ko\nvocabulary:\n---\n# Lesson 2\n\nText.\n';
       final (lesson, sentences) = imported(empty);
       lesson.vocabularies.add(
         VocabItem(targetWord: '물', translation: 'water', pos: 'nouns'),
@@ -394,7 +394,7 @@ vocabulary:
 
       expect(
         update.text,
-        '---\nvocabulary:\n  nouns:\n    - ko: 물\n      en: water\n'
+        '---\ntarget: ko\nvocabulary:\n  nouns:\n    - ko: 물\n      en: water\n'
         '---\n# Lesson 2\n\nText.\n',
       );
     });

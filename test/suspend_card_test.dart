@@ -87,7 +87,11 @@ void main() {
 
     test("is left out of a lesson's card counts", () {
       final word = _word('a');
-      final lesson = Lesson(title: 'L', vocabularies: [word]);
+      final lesson = Lesson(
+        targetLanguage: 'ko',
+        title: 'L',
+        vocabularies: [word],
+      );
       expect(lesson.activeCardsCount, 2);
       expect(lesson.dueCardsCount, 1);
       expect(lesson.newCardsCount, 1);
@@ -132,7 +136,9 @@ void main() {
         'lingua_srs_windows_legacy_migration_complete': true,
       });
       provider = await load();
-      provider.lessons.add(Lesson(title: 'L', vocabularies: [_word('a')]));
+      provider.lessons.add(
+        Lesson(targetLanguage: 'ko', title: 'L', vocabularies: [_word('a')]),
+      );
     });
 
     tearDown(() async {

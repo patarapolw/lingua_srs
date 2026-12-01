@@ -102,7 +102,11 @@ void main() {
 
   test('pulls a lesson from another device into the app', () async {
     final cipher = await SyncRecordCipher.create(_dataKey);
-    final lesson = Lesson(id: 'remote', title: 'From the phone');
+    final lesson = Lesson(
+      targetLanguage: 'ko',
+      id: 'remote',
+      title: 'From the phone',
+    );
     final records = await cipher.encode(
       const SyncRecordKey('lesson', 'remote'),
       lesson.toJson(),

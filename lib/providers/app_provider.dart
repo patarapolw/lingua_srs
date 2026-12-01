@@ -1995,6 +1995,15 @@ class AppProvider extends ChangeNotifier implements SyncRecordStore {
   /// has none, and is to be imported again even if it has not changed.
   bool hasLessonForFile(Lesson file) => _importTarget(file).$1 != null;
 
+  /// The language of the lesson saved from [file] (a lesson without its
+  /// vocabulary, [YamlParserService.lessonFileInfo]), matched by its path,
+  /// or null. A file that doesn't say its language keeps the one it was
+  /// imported with, instead of asking again (#296).
+  String? savedLanguageForFile(Lesson file) {
+    final (lesson, ask) = _importTarget(file);
+    return lesson == null || ask ? null : lesson.targetLanguage;
+  }
+
   /// What [markdown], the text of a lesson file, needs for its vocabulary
   /// to say what the app does, or null when it needs nothing or no saved
   /// lesson is at the file's virtual path. [file] is the file without its

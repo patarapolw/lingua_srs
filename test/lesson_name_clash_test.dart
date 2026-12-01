@@ -242,7 +242,7 @@ void main() {
     // Saved before file names were kept: no file name.
     await tester.runAsync(
       () => provider.importYaml(
-        '---\nvocabulary:\n---\n# Lesson 1\n\nOld text.\n',
+        '---\ntarget: ko\nvocabulary:\n---\n# Lesson 1\n\nOld text.\n',
         defaultUnitTitle: 'Unit 1',
       ),
     );
@@ -272,7 +272,7 @@ void main() {
     const file = '\u1100\u116a\u1100\u1165.md';
     YamlParseResult lesson(String folder, String name) =>
         YamlParserService.parseLessonYaml(
-          '---\nvocabulary:\n---\n# 과거\n',
+          '---\ntarget: ko\nvocabulary:\n---\n# 과거\n',
           defaultUnitTitle: folder,
           sourcePath: '$folder/$name',
         );
@@ -377,7 +377,7 @@ void main() {
     /// A file the import skipped as unchanged, at `unit-1/<name>`.
     Lesson skipped(String name, String title) =>
         YamlParserService.lessonFileInfo(
-          '---\nvocabulary:\n---\n# $title\n',
+          '---\ntarget: ko\nvocabulary:\n---\n# $title\n',
           sourcePath: 'unit-1/$name',
           defaultUnitTitle: 'Unit 1',
         )!;
@@ -388,7 +388,7 @@ void main() {
       String title,
     ) async => (await tester.runAsync(
       () => provider.importYaml(
-        '---\nvocabulary:\n---\n# $title\n',
+        '---\ntarget: ko\nvocabulary:\n---\n# $title\n',
         defaultUnitTitle: 'Unit 1',
       ),
     ))!;
@@ -438,8 +438,16 @@ void main() {
       final provider = await loadedProvider(tester);
       // Two lessons the file could be (as an older version could keep them
       // side by side): neither takes it.
-      final first = Lesson(title: 'Lesson 3: Food', unitTitle: 'Unit 1');
-      final second = Lesson(title: 'Lesson 3: Drinks', unitTitle: 'Unit 1');
+      final first = Lesson(
+        targetLanguage: 'ko',
+        title: 'Lesson 3: Food',
+        unitTitle: 'Unit 1',
+      );
+      final second = Lesson(
+        targetLanguage: 'ko',
+        title: 'Lesson 3: Drinks',
+        unitTitle: 'Unit 1',
+      );
       provider.lessons.addAll([first, second]);
       // A lesson that already has another file keeps it.
       await import(tester, provider, [file('kept.md', 'Lesson 4')]);
@@ -472,6 +480,7 @@ void main() {
       String word,
     ) {
       final copy = Lesson(
+        targetLanguage: 'ko',
         id: 'pulled',
         title: 'Lesson 1',
         unitTitle: 'Unit 1',
@@ -564,6 +573,7 @@ void main() {
       await import(tester, provider, [file('a.md', 'Lesson 1')]);
       provider.lessons.add(
         Lesson(
+          targetLanguage: 'ko',
           title: 'Retitled',
           unitTitle: 'Unit 1',
           fileName: 'a.md',
@@ -595,6 +605,7 @@ void main() {
       first.lessons.addAll([
         // a.md again, with no text: merges.
         Lesson(
+          targetLanguage: 'ko',
           title: 'Lesson 1',
           unitTitle: 'Unit 1',
           fileName: 'a.md',
@@ -604,6 +615,7 @@ void main() {
         ),
         // b.md again, with other text: kept, to sort out.
         Lesson(
+          targetLanguage: 'ko',
           title: 'Lesson 2',
           unitTitle: 'Unit 1',
           fileName: 'b.md',

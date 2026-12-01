@@ -115,6 +115,7 @@ void main() {
       }
     });
     final lesson = Lesson(
+      targetLanguage: 'ko',
       title: 'Words',
       vocabularies: [
         _word('v-apple', '사과', 'apple'),

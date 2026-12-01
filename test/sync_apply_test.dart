@@ -75,12 +75,14 @@ SyncAppData _filled() {
   final shared = _word('w2', interval: 4, notes: 'shared note');
   data.lessons = [
     Lesson(
+      targetLanguage: 'ko',
       id: 'l1',
       title: 'Food',
       markdownContent: '# Food',
       vocabularies: [_word('w1', interval: 2), shared],
     ),
     Lesson(
+      targetLanguage: 'ko',
       id: 'l2',
       title: 'Drink',
       vocabularies: [
@@ -304,6 +306,7 @@ void main() {
       final data = _empty('device-b');
       data.lessons = [
         Lesson(
+          targetLanguage: 'ko',
           id: 'l1',
           title: 'Food',
           vocabularies: [
@@ -378,6 +381,7 @@ void main() {
       final data = _empty('device-b');
       data.lessons = [
         Lesson(
+          targetLanguage: 'ko',
           id: 'local-food',
           title: 'food',
           markdownContent: '# My notes',

@@ -31,7 +31,7 @@ void main() {
   });
 
   group('previewQueue', () {
-    final lesson = Lesson(title: 'Preview');
+    final lesson = Lesson(targetLanguage: 'ko', title: 'Preview');
     StudyCardItem item(String ko, String pos) {
       final vocab = VocabItem(targetWord: ko, translation: ko, pos: pos);
       return StudyCardItem(

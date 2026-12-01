@@ -94,6 +94,7 @@ vocabulary:
       () {
         final parsed = YamlParserService.parseLessonYaml('''
 ---
+target: ko
 vocabulary:
 ---
 # Title
@@ -109,6 +110,7 @@ vocabulary:
     test('filters a final Vocabulary section out of lesson content', () {
       final parsed = YamlParserService.parseLessonYaml('''
 ---
+target: ko
 vocabulary:
 ---
 # Title
@@ -124,6 +126,7 @@ Preview text.
     test('keeps lesson content after a Vocabulary section', () {
       final parsed = YamlParserService.parseLessonYaml('''
 ---
+target: ko
 vocabulary:
 ---
 # Title
@@ -145,6 +148,7 @@ Lesson text.
     test('keeps a footer after the Vocabulary closing comment', () {
       const source = '''
 ---
+target: ko
 vocabulary:
 ---
 # Title
@@ -167,6 +171,7 @@ Footer text.
     test('a Vocabulary closing comment alone leaves no lesson content', () {
       final parsed = YamlParserService.parseLessonYaml('''
 ---
+target: ko
 vocabulary:
 ---
 # Title
@@ -180,6 +185,7 @@ vocabulary:
     test('keeps a heading immediately after an empty Vocabulary section', () {
       final parsed = YamlParserService.parseLessonYaml('''
 ---
+target: ko
 vocabulary:
 ---
 # Title
@@ -194,6 +200,7 @@ Lesson text.
     test('ignores a Vocabulary closing comment outside the section', () {
       final parsed = YamlParserService.parseLessonYaml('''
 ---
+target: ko
 vocabulary:
 ---
 # Title
@@ -409,7 +416,7 @@ The full lesson text remains available to render.
     );
 
     test('Accepts empty Markdown vocabulary frontmatter without a body', () {
-      const markdown = '---\nvocabulary:\n---';
+      const markdown = '---\ntarget: ko\nvocabulary:\n---';
 
       final parsed = YamlParserService.parseLessonYaml(markdown);
 
@@ -536,6 +543,7 @@ The complete lesson body.
 
       final lesson = await provider.importYaml('''
 ---
+target: ko
 vocabulary:
 ---
 # Lesson 1
@@ -847,12 +855,19 @@ vocabulary:
     });
 
     test('Uses :: separated lesson paths and keeps slashes literal', () {
-      final lesson = Lesson(title: 'Topic::Subtopic::Lesson A');
+      final lesson = Lesson(
+        targetLanguage: 'ko',
+        title: 'Topic::Subtopic::Lesson A',
+      );
       final lessonWithParent = Lesson(
+        targetLanguage: 'ko',
         title: 'Subtopic::Lesson B',
         unitTitle: 'Topic',
       );
-      final slashed = Lesson(title: 'Verbs / Adjectives::Lesson C');
+      final slashed = Lesson(
+        targetLanguage: 'ko',
+        title: 'Verbs / Adjectives::Lesson C',
+      );
 
       expect(lesson.folderPath, ['Topic', 'Subtopic']);
       expect(lesson.displayTitle, 'Lesson A');
@@ -866,6 +881,7 @@ vocabulary:
       'Startup merges duplicate sentences in one pass and keeps audio',
       () async {
         final lesson = Lesson(
+          targetLanguage: 'ko',
           id: 'lesson-with-duplicates',
           title: 'Duplicate sentences',
           vocabularies: [
@@ -932,6 +948,7 @@ vocabulary:
           'lingua_srs_windows_legacy_migration_complete': true,
           'lingua_srs_lessons': jsonEncode([
             Lesson(
+              targetLanguage: 'ko',
               id: 'existing-lesson',
               title: 'Unit 2::Lesson 1',
               vocabularies: [
@@ -1383,11 +1400,11 @@ vocabulary:
         }
 
         final movedLesson = await provider.importYaml(
-          'Lesson: Lesson A\nnouns: []',
+          'Lesson: Lesson A\ntarget: ko\nnouns: []',
           defaultUnitTitle: 'Topic::Subtopic',
         );
         final nestedLesson = await provider.importYaml(
-          'Lesson: Lesson B\nnouns: []',
+          'Lesson: Lesson B\ntarget: ko\nnouns: []',
           defaultUnitTitle: 'Topic::Subtopic::Inner',
         );
         await provider.setLessonFolderExpanded('folder:topic::subtopic', false);
@@ -1451,15 +1468,15 @@ vocabulary:
       }
 
       final directLesson = await provider.importYaml(
-        'Lesson: Lesson A\nnouns: []',
+        'Lesson: Lesson A\ntarget: ko\nnouns: []',
         defaultUnitTitle: 'Unit 1',
       );
       final nestedLesson = await provider.importYaml(
-        'Lesson: Lesson B\nnouns: []',
+        'Lesson: Lesson B\ntarget: ko\nnouns: []',
         defaultUnitTitle: 'Unit 1::Grammar',
       );
       await provider.importYaml(
-        'Lesson: Lesson C\nnouns: []',
+        'Lesson: Lesson C\ntarget: ko\nnouns: []',
         defaultUnitTitle: 'Unit 2',
       );
       await provider.setLessonFolderExpanded('folder:unit 1', false);
@@ -1520,9 +1537,11 @@ vocabulary:
           await Future<void>.delayed(Duration.zero);
         }
 
-        final lesson = await provider.importYaml('Lesson: Lesson A\nnouns: []');
+        final lesson = await provider.importYaml(
+          'Lesson: Lesson A\ntarget: ko\nnouns: []',
+        );
         final grouped = await provider.importYaml(
-          'Lesson: Lesson B\nnouns: []',
+          'Lesson: Lesson B\ntarget: ko\nnouns: []',
           defaultUnitTitle: 'Old',
         );
         expect(lesson.folderPath, isEmpty);
@@ -1948,7 +1967,7 @@ vocabulary:
         provider.lessons.clear();
 
         // Create Lesson 1 (older) with nouns and verbs
-        final lesson1 = Lesson(title: 'Lesson 1');
+        final lesson1 = Lesson(targetLanguage: 'ko', title: 'Lesson 1');
         lesson1.vocabularies.addAll([
           VocabItem(targetWord: '사과', translation: 'apple', pos: 'nouns'),
           VocabItem(targetWord: '바나나', translation: 'banana', pos: 'nouns'),
@@ -1957,7 +1976,7 @@ vocabulary:
         ]);
 
         // Create Lesson 2 (newer) with adjectives
-        final lesson2 = Lesson(title: 'Lesson 2');
+        final lesson2 = Lesson(targetLanguage: 'ko', title: 'Lesson 2');
         lesson2.vocabularies.addAll([
           VocabItem(targetWord: '크다', translation: 'big', pos: 'adjectives'),
           VocabItem(targetWord: '작다', translation: 'small', pos: 'adjectives'),
@@ -2050,7 +2069,7 @@ vocabulary:
           dueDate: now.subtract(const Duration(days: 1)),
         ),
       );
-      final lesson = Lesson(title: 'Review Limit Lesson');
+      final lesson = Lesson(targetLanguage: 'ko', title: 'Review Limit Lesson');
       lesson.vocabularies.addAll([dueVocab(1), dueVocab(2), dueVocab(3)]);
       provider.lessons.add(lesson);
 
@@ -2218,6 +2237,7 @@ ${audio != null ? '      audio: $audio\n' : ''}${notes != null ? '      notes: $
 
     test('Legacy data migrates by recency, not list order', () async {
       final a = Lesson(
+        targetLanguage: 'ko',
         id: 'a',
         title: 'Lesson A',
         vocabularies: [
@@ -2230,6 +2250,7 @@ ${audio != null ? '      audio: $audio\n' : ''}${notes != null ? '      notes: $
         ],
       );
       final b = Lesson(
+        targetLanguage: 'ko',
         id: 'b',
         title: 'Lesson B',
         vocabularies: [
@@ -2347,6 +2368,7 @@ ${audio != null ? '      audio: $audio\n' : ''}${notes != null ? '      notes: $
       'A stored SharedVocab record wins over diverging legacy copies',
       () async {
         Lesson lesson(String id, String? audio) => Lesson(
+          targetLanguage: 'ko',
           id: id,
           title: 'Lesson $id',
           vocabularies: [
@@ -2387,6 +2409,7 @@ ${audio != null ? '      audio: $audio\n' : ''}${notes != null ? '      notes: $
 
     test('A corrupt shared record falls back to the legacy copies', () async {
       Lesson lesson(String id, String? audio) => Lesson(
+        targetLanguage: 'ko',
         id: id,
         title: 'Lesson $id',
         vocabularies: [

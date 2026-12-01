@@ -267,6 +267,44 @@ The full lesson body.
     expect(find.text('인사'), findsWidgets);
   });
 
+  testWidgets('asks for the language of a lesson that does not show it', (
+    tester,
+  ) async {
+    await tester.binding.setSurfaceSize(const Size(1200, 800));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+
+    Future<void> waitForParse() async {
+      await tester.pump(const Duration(milliseconds: 301));
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 500)),
+      );
+      await tester.pump();
+      await tester.pump();
+    }
+
+    await tester.pumpWidget(const MaterialApp(home: YamlImportView()));
+    await tester.enterText(
+      find.byType(TextField).last,
+      '# Saludos\n\n## Vocabulary\n\n- hola — hello\n',
+    );
+    await waitForParse();
+
+    // Not read as Korean, and not a parse error: the language is asked for.
+    expect(find.textContaining('Parse Error'), findsNothing);
+    expect(find.byKey(const ValueKey('unknown-language-banner')), findsOne);
+
+    await tester.tap(find.text('Choose language'));
+    await tester.pumpAndSettle();
+    expect(find.text('Which language is this lesson in?'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('lesson-language-es')));
+    await tester.pumpAndSettle();
+    await waitForParse();
+
+    expect(find.byKey(const ValueKey('unknown-language-banner')), findsNothing);
+    expect(find.text('Saludos'), findsWidgets);
+    expect(find.textContaining('ES ➔ EN'), findsOneWidget);
+  });
+
   testWidgets('warns that ## Vocabularies is not a Vocabulary section', (
     tester,
   ) async {

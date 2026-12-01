@@ -54,7 +54,7 @@ VocabItem seenVocab(String name) => VocabItem(
 );
 
 Lesson lessonWith(String title, List<VocabItem> vocab) =>
-    Lesson(title: title)..vocabularies.addAll(vocab);
+    Lesson(targetLanguage: 'ko', title: title)..vocabularies.addAll(vocab);
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -114,7 +114,7 @@ void main() {
       final item = StudyCardItem(
         vocab: VocabItem(targetWord: 'a', translation: 'a', pos: 'nouns'),
         card: SrsCard(direction: CardDirection.targetToNative),
-        lesson: Lesson(title: 'L'),
+        lesson: Lesson(targetLanguage: 'ko', title: 'L'),
       );
       expect(pastCardStatus(rating: SrsRating.hard), 'Currently HARD');
       expect(pastCardStatus(), '');

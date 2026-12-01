@@ -14,6 +14,7 @@ import 'package:path_provider/path_provider.dart';
 import '../models/sentence.dart';
 import 'tts_text.dart';
 import 'tts_voice.dart';
+import 'yaml_parser_service.dart';
 
 class AudioService extends ChangeNotifier {
   final AudioPlayer _player;
@@ -49,9 +50,6 @@ class AudioService extends ChangeNotifier {
   /// The voice the last offline TTS utterance was spoken with, or tried to
   /// be, so an editor can say when a locale prefix found no voice of its own.
   TtsVoiceUsed? get lastVoice => _lastVoice;
-
-  /// The language spoken when neither a lesson nor a prefix names one.
-  static const defaultTtsLanguage = 'ko';
 
   Future<TtsVoiceList>? _voiceList;
   AppLifecycleListener? _voiceListLifecycle;
@@ -266,9 +264,14 @@ class AudioService extends ChangeNotifier {
 
   /// The language code for the online TTS service. Chinese keeps its region
   /// (`zh-TW` for Taiwan and traditional script, else `zh-CN`); other
-  /// languages are reduced to the language alone.
-  String _resolveLanguageCode(String? lang) {
-    if (lang == null || lang.isEmpty) return defaultTtsLanguage;
+  /// languages are reduced to the language alone. With no [lang], the one
+  /// the script of [text] shows ([YamlParserService.scriptLanguage]), else
+  /// null: there is no fixed language to fall back on (#296).
+  static String? _resolveLanguageCode(String? lang, String text) {
+    if (lang == null || lang.trim().isEmpty) {
+      final guessed = YamlParserService.scriptLanguage([text]);
+      return guessed == null ? null : _resolveLanguageCode(guessed, text);
+    }
     final lower = lang.toLowerCase().trim();
     final parts = lower.split(RegExp('[-_]'));
     if (parts.first == 'zh' || parts.first == 'chinese') {
@@ -286,7 +289,8 @@ class AudioService extends ChangeNotifier {
 
   /// Generates an audio stream URL for TTS. A locale prefix on [text]
   /// (`zh-TW:垃圾`, see [TtsText]) picks the voice instead of [language].
-  String getTtsUrl(String text, {String? language}) {
+  /// Null when neither they nor the script of the text give a language.
+  String? getTtsUrl(String text, {String? language}) {
     final tts = TtsText.parse(text);
     return _ttsUrl(
       Sentence.cleanForSpeech(tts.text),
@@ -294,8 +298,9 @@ class AudioService extends ChangeNotifier {
     );
   }
 
-  String _ttsUrl(String clean, {String? language}) {
-    final lang = _resolveLanguageCode(language);
+  String? _ttsUrl(String clean, {String? language}) {
+    final lang = _resolveLanguageCode(language, clean);
+    if (lang == null) return null;
     final encoded = Uri.encodeComponent(clean);
     return 'https://translate.google.com/translate_tts?ie=UTF-8&tl=$lang&client=tw-ob&q=$encoded';
   }
@@ -326,6 +331,10 @@ class AudioService extends ChangeNotifier {
     }
 
     final ttsUrl = _ttsUrl(clean, language: voice);
+    if (ttsUrl == null) {
+      debugPrint('Not spoken: no language is known for "$clean".');
+      return;
+    }
     await _playAudio(ttsUrl, session, playingKey: 'tts_${text.trim()}');
   }
 
@@ -341,7 +350,12 @@ class AudioService extends ChangeNotifier {
       // online TTS, which turns plain `zh` into `zh-CN`.
       final requested = language != null && TtsVoice.regionOf(language) != null
           ? language
-          : _resolveLanguageCode(language);
+          : _resolveLanguageCode(language, cleanText);
+      if (requested == null) {
+        _lastVoice = null;
+        debugPrint('Not spoken: no language is known for "$cleanText".');
+        return;
+      }
       final requestedLanguage = TtsVoice.languageOf(requested);
       final requestedRegion = TtsVoice.regionOf(requested);
       final availableVoices = await _tts.getVoices;
