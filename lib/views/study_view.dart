@@ -964,7 +964,13 @@ class _StudyViewState extends State<StudyView> {
     // Every way out of the review ends here. A review left with nothing
     // done in it keeps the one left before it for Undo.
     final left = _leftSession();
-    if (left != null) _provider.leftReview = left;
+    if (left != null) {
+      _provider.leftReview = left;
+    } else if (widget.reopened != null) {
+      // Everything in the reopened review was undone: leaving it is no
+      // longer an action to undo.
+      _provider.forgetLeftReview();
+    }
     _keyboardFocusNode.dispose();
     super.dispose();
   }

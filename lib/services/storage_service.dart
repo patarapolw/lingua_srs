@@ -37,6 +37,7 @@ class StorageService {
   static const String _keySyncRemoteActivity =
       'lingua_srs_sync_remote_activity';
   static const String _keyVocabMergeHistory = 'lingua_srs_vocab_merge_history';
+  static const String _keyLastReviewLeftAt = 'lingua_srs_last_review_left_at';
   static const String _keyAiDiscussions = 'lingua_srs_ai_discussions';
   static const String _keyTypedQuestions = 'lingua_srs_typed_questions';
   static const String _keyAutoplay = 'lingua_srs_autoplay';
@@ -162,6 +163,24 @@ class StorageService {
       await prefs.remove(_keySyncLastSyncedAt);
     } else {
       await prefs.setString(_keySyncLastSyncedAt, savedTime(time));
+    }
+  }
+
+  /// When a review was last left with something done in it, so that Undo
+  /// on the lesson list knows, even after a restart, that a merge before it
+  /// is no longer the last action.
+  static Future<DateTime?> loadLastReviewLeftAt() async {
+    final prefs = await SharedPreferences.getInstance();
+    final raw = prefs.getString(_keyLastReviewLeftAt);
+    return raw == null ? null : tryLoadedTime(raw);
+  }
+
+  static Future<void> saveLastReviewLeftAt(DateTime? time) async {
+    final prefs = await SharedPreferences.getInstance();
+    if (time == null) {
+      await prefs.remove(_keyLastReviewLeftAt);
+    } else {
+      await prefs.setString(_keyLastReviewLeftAt, savedTime(time));
     }
   }
 

@@ -119,6 +119,7 @@ class AppProvider extends ChangeNotifier implements SyncRecordStore {
   List<VocabMergeRecord> _mergeHistory = [];
   static const int _maxMergeHistory = 20;
   LeftReview? _leftReview;
+  DateTime? _lastReviewLeftAt;
   static const int _maxItemsPerRequest = 150;
   Map<String, List<AiDiscussionMessage>> _aiDiscussions = {};
 
@@ -321,8 +322,30 @@ class AppProvider extends ChangeNotifier implements SyncRecordStore {
 
   /// Set by the study view when it is left, and cleared when the review is
   /// reopened. Notifies nobody: it can be set while the study view is torn
-  /// down, and the lesson list reads it only when Undo is asked for.
-  set leftReview(LeftReview? review) => _leftReview = review;
+  /// down, and the lesson list reads it only when Undo is asked for. Setting
+  /// a review also saves when it was left ([lastReviewLeftAt]).
+  set leftReview(LeftReview? review) {
+    _leftReview = review;
+    if (review == null) return;
+    _lastReviewLeftAt = review.leftAt;
+    unawaited(StorageService.saveLastReviewLeftAt(review.leftAt));
+  }
+
+  /// When a review was last left with something done in it, saved so that
+  /// it outlasts [leftReview]: after a restart, or once that review is
+  /// dropped, a merge older than this is not the last action, so Undo does
+  /// not offer it.
+  DateTime? get lastReviewLeftAt => _lastReviewLeftAt;
+
+  /// Forgets the left review and when it was left: a reopened review was
+  /// left again with everything in it undone, so an earlier merge is the
+  /// last action again.
+  void forgetLeftReview() {
+    _leftReview = null;
+    _lastReviewLeftAt = null;
+    unawaited(StorageService.saveLastReviewLeftAt(null));
+  }
+
   bool get isLoading => _isLoading;
   String? get selectedLessonId => _selectedLessonId;
   int get maxReviews24h => _maxReviews24h;
@@ -650,6 +673,7 @@ class AppProvider extends ChangeNotifier implements SyncRecordStore {
     _syncPairing = await StorageService.loadSyncPairing();
     _lastSyncedAt = await StorageService.loadLastSyncedAt();
     _mergeHistory = await StorageService.loadMergeHistory();
+    _lastReviewLeftAt = await StorageService.loadLastReviewLeftAt();
     _aiDiscussions = results.$3;
     _maxReviews24h = results.$4;
     _reviewTimestamps24h = results.$5;

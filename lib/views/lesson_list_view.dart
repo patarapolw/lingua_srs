@@ -44,7 +44,12 @@ LessonListUndo? lessonListUndo(AppProvider provider) {
       (merge == null || !merge.createdAt.isAfter(review.leftAt))) {
     return (label: 'Undo: back to ${review.kind}', review: review, merge: null);
   }
-  if (merge != null) {
+  // A review left after the merge, even one that can no longer be reopened
+  // (the app restarted, or its cards changed), was the last action, so the
+  // merge is not offered.
+  final reviewLeftAt = provider.lastReviewLeftAt;
+  if (merge != null &&
+      (reviewLeftAt == null || merge.createdAt.isAfter(reviewLeftAt))) {
     return (label: 'Undo merge: ${merge.label}', review: null, merge: merge);
   }
   return null;
