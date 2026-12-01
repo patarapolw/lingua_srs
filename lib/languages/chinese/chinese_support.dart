@@ -1,0 +1,61 @@
+import '../language_support.dart';
+
+/// Chinese: pinyin readings, and Simplified and Traditional forms.
+class ChineseSupport extends LanguageSupport {
+  const ChineseSupport() : super.withCode('zh');
+
+  /// Whether [text] has Han characters in it.
+  static bool isWrittenIn(String text) => Scripts.han.hasMatch(text);
+
+  /// Whether [language] is written in Traditional characters by default:
+  /// `zh-TW`, `zh-HK`, `zh-MO` and `zh-Hant`.
+  static bool isTraditional(String language) =>
+      RegExp(r'^zh[-_](tw|hk|mo|hant)').hasMatch(language.toLowerCase());
+
+  @override
+  Set<WordForm> get formFields => const {
+    WordForm.reading,
+    WordForm.simplified,
+    WordForm.traditional,
+  };
+
+  @override
+  String get readingLabel => 'Pinyin (optional)';
+
+  @override
+  String get readingHint => 'e.g. xuésheng';
+
+  @override
+  String get readingKey => 'pinyin';
+
+  /// Han characters alone are the word's other form: Traditional in a
+  /// Simplified lesson, Simplified in a Traditional one ([isTraditional]).
+  /// Latin letters with tone marks or tone numbers are its pinyin.
+  @override
+  MapEntry<String, String>? classifyBracket(
+    String group,
+    String word,
+    String language,
+  ) {
+    if (_onlyHan.hasMatch(group)) {
+      return MapEntry(
+        isTraditional(language) ? 'simplified' : 'traditional',
+        group,
+      );
+    }
+    if (_pinyin.hasMatch(group) && _tone.hasMatch(group)) {
+      return MapEntry('reading', group);
+    }
+    return null;
+  }
+
+  static final _onlyHan = RegExp(r'^[\p{Script=Han}\s]+$', unicode: true);
+
+  // Pinyin has tone marks or tone numbers: `xuésheng`, `xue2sheng5`.
+  static final _pinyin = RegExp(
+    r"^[a-zA-ZāáǎàēéěèīíǐìōóǒòūúǔùǖǘǚǜüĀÁǍÀĒÉĚÈĪÍǏÌŌÓǑÒŪÚǓÙÜ1-5\s'·-]+$",
+  );
+  static final _tone = RegExp(
+    r'[āáǎàēéěèīíǐìōóǒòūúǔùǖǘǚǜĀÁǍÀĒÉĚÈĪÍǏÌŌÓǑÒŪÚǓÙ]|[a-zü][1-5]',
+  );
+}

@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 import 'package:uuid/uuid.dart';
 
+import '../languages/language_support.dart';
 import '../models/lesson.dart';
 import '../models/sentence.dart';
 import '../models/srs_card.dart';
@@ -1580,44 +1581,45 @@ class _VocabEditDialogState extends State<VocabEditDialog>
   /// *Also written* for every language. A field that already has text is
   /// always shown, whatever the language, so it can be edited or cleared.
   List<Widget> _writingFields(AppProvider provider) {
-    final language = provider.lessons
-        .where((lesson) => lesson.id == widget.lessonId)
-        .firstOrNull
-        ?.targetLanguageCode;
-    // With the lesson not found, only the fields every language has.
-    final korean = language == 'ko';
-    final chinese = language == 'zh';
-    final japanese = language == 'ja';
+    // With the lesson not found, the neutral fields.
+    final support = LanguageSupport.of(
+      provider.lessons
+          .where((lesson) => lesson.id == widget.lessonId)
+          .firstOrNull
+          ?.targetLanguage,
+    );
+    bool offers(WordForm form, String text) =>
+        support.formFields.contains(form) || text.isNotEmpty;
     final fields = [
-      if (!korean || widget.vocab.reading.isNotEmpty)
+      if (offers(WordForm.reading, widget.vocab.reading))
         (
           key: 'vocab-reading-field',
           controller: _readingCtrl,
-          label: chinese ? 'Pinyin (optional)' : 'Reading (optional)',
-          hint: chinese ? 'e.g. xuésheng' : null,
+          label: support.readingLabel,
+          hint: support.readingHint,
         ),
-      if (chinese || widget.vocab.simplified.isNotEmpty)
+      if (offers(WordForm.simplified, widget.vocab.simplified))
         (
           key: 'vocab-simplified-field',
           controller: _simplifiedCtrl,
           label: 'Simplified (optional)',
           hint: 'e.g. 学生',
         ),
-      if (chinese || widget.vocab.traditional.isNotEmpty)
+      if (offers(WordForm.traditional, widget.vocab.traditional))
         (
           key: 'vocab-traditional-field',
           controller: _traditionalCtrl,
           label: 'Traditional (optional)',
           hint: 'e.g. 學生',
         ),
-      if (korean || widget.vocab.hanja.isNotEmpty)
+      if (offers(WordForm.hanja, widget.vocab.hanja))
         (
           key: 'vocab-hanja-field',
           controller: _hanjaCtrl,
           label: 'Hanja (optional)',
           hint: 'e.g. 學生 for 학생',
         ),
-      if (japanese || widget.vocab.kanji.isNotEmpty)
+      if (offers(WordForm.kanji, widget.vocab.kanji))
         (
           key: 'vocab-kanji-field',
           controller: _kanjiCtrl,

@@ -11,9 +11,15 @@ lingua_srs/
 ├── lib/
 │   ├── main.dart                      # App entry point, MultiProvider, adaptive theming
 │   ├── languages/
+│   │   ├── language_support.dart      # What each language does differently (script, forms, reading key), looked up by code; neutral defaults
+│   │   ├── chinese/
+│   │   │   └── chinese_support.dart   # Chinese: pinyin readings, Simplified and Traditional forms
 │   │   ├── english/
 │   │   │   └── english_text_search.dart # English full-text search over vocabulary meanings
+│   │   ├── japanese/
+│   │   │   └── japanese_support.dart  # Japanese: kana readings, kanji of words written in kana
 │   │   └── korean/
+│   │       ├── korean_support.dart    # Korean: Hanja forms, `-다` stems, the pronunciation line
 │   │       ├── hangul_text.dart       # Composes Korean jamo (macOS NFD names) into syllables
 │   │       ├── korean_text_search.dart # Korean-aware sentence search tokenizer
 │   │       ├── korean_pronunciation_service.dart # Revised Romanization and IPA from how Korean sounds

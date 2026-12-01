@@ -8,6 +8,7 @@ import 'package:flutter/services.dart';
 
 import 'package:provider/provider.dart';
 
+import '../languages/language_support.dart';
 import '../models/srs_card.dart';
 import '../models/vocab_item.dart';
 import '../providers/app_provider.dart';
@@ -2456,7 +2457,8 @@ class _StudyViewState extends State<StudyView> {
                     (false, false) => 'Wrap up session',
                   },
                 ),
-                if (item.lesson.targetLanguageCode == 'ko') ...[
+                if (LanguageSupport.of(item.lesson.targetLanguage)
+                    .hasPronunciationLine) ...[
                   const PopupMenuDivider(),
                   PronunciationToggleMenuEntry(enabled: _isAnswerRevealed),
                 ],
