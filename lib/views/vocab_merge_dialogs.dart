@@ -478,7 +478,7 @@ Future<bool> showSuggestMerges(BuildContext context) async {
       SnackBar(
         content: Text(
           result.missing == 0
-              ? 'Merge undone.'
+              ? 'Merge undone: ${merge.label}'
               : 'Restored ${result.restored}; '
                     '${result.missing} entries were deleted or changed.',
         ),
@@ -582,10 +582,11 @@ class _DuplicateMergesDialogState extends State<DuplicateMergesDialog> {
   Widget _moreMenu() {
     final provider = context.watch<AppProvider>();
     final lastMerge = provider.mergeHistory.firstOrNull;
+    // Titles only: the undo snack bar names the merge, and a disabled AI
+    // item matches the other AI buttons without a key.
     return PopupMenuButton<_MoreMergeChoice>(
       tooltip: 'More merge options',
       icon: const Icon(Icons.more_vert),
-      constraints: const BoxConstraints(minWidth: 280, maxWidth: 360),
       onSelected: (choice) => Navigator.pop(context, choice),
       itemBuilder: (_) => [
         PopupMenuItem(
@@ -594,7 +595,6 @@ class _DuplicateMergesDialogState extends State<DuplicateMergesDialog> {
           child: ListTile(
             leading: const Icon(Icons.undo),
             title: const Text('Undo last merge'),
-            subtitle: Text(lastMerge?.label ?? 'Nothing merged yet.'),
             enabled: lastMerge != null,
             contentPadding: EdgeInsets.zero,
           ),
@@ -606,12 +606,7 @@ class _DuplicateMergesDialogState extends State<DuplicateMergesDialog> {
             enabled: provider.canUseAi,
             child: ListTile(
               leading: const Icon(Icons.auto_awesome),
-              title: const Text('Suggest merges with AI'),
-              subtitle: Text(
-                provider.canUseAi
-                    ? 'DeepSeek looks for duplicates in the whole collection.'
-                    : 'Needs a working DeepSeek API key in Settings.',
-              ),
+              title: const Text('Suggest with AI'),
               enabled: provider.canUseAi,
               contentPadding: EdgeInsets.zero,
             ),
@@ -622,7 +617,15 @@ class _DuplicateMergesDialogState extends State<DuplicateMergesDialog> {
 
   @override
   Widget build(BuildContext context) {
+    // On a phone, use most of the screen, and don't pop the keyboard up
+    // over the likely pairs before anyone asks to search.
+    final compact = MediaQuery.sizeOf(context).width < 600;
     return AlertDialog(
+      insetPadding: compact
+          ? const EdgeInsets.symmetric(horizontal: 12, vertical: 24)
+          : null,
+      contentPadding: compact ? const EdgeInsets.fromLTRB(16, 12, 16, 0) : null,
+      titlePadding: compact ? const EdgeInsets.fromLTRB(24, 16, 8, 0) : null,
       title: Row(
         children: [
           const Expanded(child: Text('Find duplicates')),
@@ -630,12 +633,13 @@ class _DuplicateMergesDialogState extends State<DuplicateMergesDialog> {
         ],
       ),
       content: SizedBox(
-        width: 520,
-        height: 440,
+        width: compact ? double.maxFinite : 520,
+        // AlertDialog shrinks this to what fits, keyboard included.
+        height: compact ? double.maxFinite : 440,
         child: Column(
           children: [
             TextField(
-              autofocus: true,
+              autofocus: !compact,
               decoration: const InputDecoration(
                 prefixIcon: Icon(Icons.search),
                 hintText: 'Search Korean or English',
