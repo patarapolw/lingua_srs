@@ -142,6 +142,9 @@ class KoreanTextSearch {
 
   static Set<String> tokenize(String text) => _tokens(_normalize(text));
 
+  /// Whether [text] has kana or Han characters: Japanese or Chinese.
+  static bool hasKanaOrHan(String text) => text.runes.any(_isKanaOrHan);
+
   /// True if [a] and [b] look like forms of the same Korean word: identical, or
   /// sharing a stem once endings, particles and irregular conjugation are
   /// removed. A one-syllable stem only counts as the dictionary stem of one of
@@ -174,10 +177,14 @@ class KoreanTextSearch {
         .trim();
   }
 
+  /// The words of [text]: runs of Hangul, of kana and Han characters
+  /// (Japanese and Chinese, which mix them within a word: 食べる), and of
+  /// ASCII letters and digits, each a word of its own. Anything else ends a
+  /// word (#293).
   static List<String> _words(String text) {
     final words = <String>[];
     final current = StringBuffer();
-    var currentIsHangul = false;
+    var currentScript = _Script.other;
 
     void flush() {
       if (current.isEmpty) return;
@@ -186,27 +193,45 @@ class KoreanTextSearch {
     }
 
     for (final rune in text.runes) {
-      final isHangul = _isHangul(rune);
-      final isAsciiWord =
-          (rune >= 0x30 && rune <= 0x39) ||
-          (rune >= 0x61 && rune <= 0x7a) ||
-          (rune >= 0x41 && rune <= 0x5a);
-      if (!isHangul && !isAsciiWord) {
+      final script = _scriptOf(rune);
+      if (script == _Script.other) {
         flush();
         continue;
       }
-      if (current.isNotEmpty && currentIsHangul != isHangul) flush();
-      currentIsHangul = isHangul;
+      if (current.isNotEmpty && currentScript != script) flush();
+      currentScript = script;
       current.writeCharCode(rune);
     }
     flush();
     return words;
   }
 
+  static _Script _scriptOf(int rune) {
+    if (_isHangul(rune)) return _Script.hangul;
+    if (_isKanaOrHan(rune)) return _Script.kanaHan;
+    final isAsciiWord =
+        (rune >= 0x30 && rune <= 0x39) ||
+        (rune >= 0x61 && rune <= 0x7a) ||
+        (rune >= 0x41 && rune <= 0x5a);
+    return isAsciiWord ? _Script.ascii : _Script.other;
+  }
+
   static bool _isHangul(int rune) =>
       (rune >= 0xac00 && rune <= 0xd7a3) ||
       (rune >= 0x1100 && rune <= 0x11ff) ||
       (rune >= 0x3130 && rune <= 0x318f);
+
+  /// Kana (with the long vowel mark ー and half-width katakana) and Han
+  /// characters, the scripts of Japanese and Chinese words.
+  static bool _isKanaOrHan(int rune) =>
+      (rune >= 0x3040 && rune <= 0x30ff) || // hiragana, katakana
+      (rune >= 0x31f0 && rune <= 0x31ff) || // katakana extensions
+      (rune >= 0xff66 && rune <= 0xff9f) || // half-width katakana
+      rune == 0x3005 || // 々
+      (rune >= 0x3400 && rune <= 0x4dbf) ||
+      (rune >= 0x4e00 && rune <= 0x9fff) ||
+      (rune >= 0xf900 && rune <= 0xfaff) ||
+      (rune >= 0x20000 && rune <= 0x3134f);
 
   static Set<String> _tokens(String text) {
     final tokens = <String>{};
@@ -250,9 +275,15 @@ class KoreanTextSearch {
     return variants.where((variant) => variant.isNotEmpty).toSet();
   }
 
+  /// Pairs of neighbouring characters of a Hangul word, or of a Japanese or
+  /// Chinese one, whose words aren't spaced apart: a part of a word is found
+  /// by the pairs it shares with it (学生 in 学生们, 食べ in 食べる).
   static Set<String> _bigrams(String word) {
     final runes = word.runes.toList(growable: false);
-    if (runes.length < 2 || !runes.every(_isHangul)) return const {};
+    if (runes.length < 2 ||
+        !(runes.every(_isHangul) || runes.every(_isKanaOrHan))) {
+      return const {};
+    }
     return {
       for (var index = 0; index < runes.length - 1; index++)
         String.fromCharCodes(runes.skip(index).take(2)),
@@ -347,3 +378,6 @@ class KoreanTextSearch {
     return stems;
   }
 }
+
+/// The scripts [KoreanTextSearch] splits words by.
+enum _Script { hangul, kanaHan, ascii, other }
