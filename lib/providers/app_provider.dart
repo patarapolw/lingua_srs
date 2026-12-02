@@ -1,3 +1,6 @@
+/// AppProvider: state management; startup, saving, and the area mixins below.
+library;
+
 import 'dart:async';
 import 'dart:collection';
 import 'dart:math';

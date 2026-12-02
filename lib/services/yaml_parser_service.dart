@@ -1,3 +1,6 @@
+/// Markdown/YAML lesson & sentence parser.
+library;
+
 import 'dart:convert';
 
 import 'package:crypto/crypto.dart';

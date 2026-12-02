@@ -1,3 +1,6 @@
+/// Theme, autoplay, review limits, backup, AI key and sync.
+library;
+
 import 'dart:convert';
 
 import 'package:file_picker/file_picker.dart';

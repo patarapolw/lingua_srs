@@ -1,3 +1,6 @@
+/// Lesson model with language pair and stats.
+library;
+
 import 'package:uuid/uuid.dart';
 
 import '../languages/korean/hangul_text.dart';

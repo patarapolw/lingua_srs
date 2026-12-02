@@ -1,3 +1,6 @@
+/// App entry point, MultiProvider, adaptive theming.
+library;
+
 import 'dart:async';
 
 import 'package:app_links/app_links.dart';

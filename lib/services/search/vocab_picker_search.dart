@@ -1,3 +1,7 @@
+/// Ranks vocabulary for the merge picker; scores a typed query; finds likely
+/// duplicate pairs.
+library;
+
 import 'dart:math';
 
 import 'package:flutter/foundation.dart' show compute;

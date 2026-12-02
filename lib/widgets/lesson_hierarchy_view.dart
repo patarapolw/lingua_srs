@@ -1,3 +1,6 @@
+/// Lesson folder tree with reordering.
+library;
+
 import 'package:material_ui/material_ui.dart';
 
 import '../models/lesson.dart';

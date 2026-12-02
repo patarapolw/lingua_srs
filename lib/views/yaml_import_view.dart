@@ -1,3 +1,6 @@
+/// File/folder import, editor, validator & preview.
+library;
+
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';

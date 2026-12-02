@@ -1,6 +1,6 @@
 # AGENTS.md
 
-Flutter app (Dart, `provider` state management). See [README.md](README.md) for an overview and [docs/architecture.md](docs/architecture.md) for the source layout.
+Flutter app (Dart, `provider` state management). See [README.md](README.md) for an overview and [docs/architecture.md](docs/architecture.md) for the source layout, folder by folder.
 
 ## Commands
 
@@ -17,7 +17,7 @@ Flutter app (Dart, `provider` state management). See [README.md](README.md) for 
 - 2-space indentation, Dart defaults.
 - Lesson/vocabulary parsing lives only in `lib/services/yaml_parser_service.dart`. Do not parse lesson syntax elsewhere.
 - SRS scheduling lives in `lib/services/srs_service.dart`.
-- `AppProvider` is one class built from area mixins in part files (`lib/providers/app_provider_<area>.dart`; docs/architecture.md lists them). Add a member to the mixin of its area, and its fields to `app_provider_state.dart`. A member one area calls on another is declared there too, abstract. Keep members instance methods, not extensions: tests subclass `AppProvider` and override them.
+- `AppProvider` is one class built from area mixins in part files (`lib/providers/app_provider_<area>.dart`, each named for its area). Add a member to the mixin of its area, and its fields to `app_provider_state.dart`. A member one area calls on another is declared there too, abstract. Keep members instance methods, not extensions: tests subclass `AppProvider` and override them.
 - Code about one language goes in `lib/languages/<language>/` (e.g. `lib/languages/korean/`), whatever its layer, widgets included. Shared code stays language-neutral: instead of checking `language == 'zh'`, it asks `LanguageSupport.of(language)` (`lib/languages/language_support.dart`), and a language's own rules go in its subclass there (`korean/korean_support.dart`). An unknown language gets the neutral defaults, never Korean's.
 - Group services by feature in `lib/services/<feature>/`: `sync/`, `ai/` (AI chats, prompts and suggestions, the DeepSeek client), `search/` (language-neutral search) and `audio/` (playback and TTS). Put a file in the feature it serves, even if its name doesn't match the folder's other files. Only general services stay directly in `lib/services/`.
 - Tests follow the `lib/` folders: a test goes in the `test/` folder that matches the `lib/` file it tests (`test/languages/korean/` for `lib/languages/korean/`, `test/services/sync/` for `lib/services/sync/`). Shared helpers (mocks, fakes) go in `test/support/`, and tests that check repo files rather than app code (docs, platform config) go in `test/repo/`. Only `main_test.dart` sits directly in `test/`, for `lib/main.dart`. Name a test file after the file it tests, or after its subject when one file has several (`app_provider_lessons_test.dart`), and don't start catch-all files. Widget tests of the whole app use `test/support/app_harness.dart` (`setUpAppHarness`, `pumpApp`, `pumpWith`).
@@ -30,7 +30,7 @@ Flutter app (Dart, `provider` state management). See [README.md](README.md) for 
 - Run `dart format lib test` before every commit and commit everything it changes, including files you didn't edit. Cloud agents often can't run the formatter, so unformatted code can reach `main`; the next local commit cleans it up.
 - Every behavior change or bug fix needs a test in `test/`.
 - When the lesson syntax changes, update `docs/lesson-format.md`. `test/repo/docs_test.dart` parses its examples and will fail if they break.
-- When you add, rename or delete a Dart file under `lib/`, update its line in `docs/architecture.md`. `test/repo/docs_test.dart` fails if a file is missing from it or listed after it is gone.
+- Start a new Dart file under `lib/` with a doc comment saying what it is for: on its first class or function, or as a library comment (`/// …` then `library;`). `docs/architecture.md` describes folders, not files: when you add, rename or remove a folder under `lib/`, `test/`, `worker/` or `tool/`, update its line there. `test/repo/docs_test.dart` fails if a folder is missing from it or listed after it is gone.
 - Keep `README.md` short; put detail in `docs/`.
 - Don't commit machine-specific paths or personal study data.
 - Never edit files in the pub cache (`~/.pub-cache`, or `%LOCALAPPDATA%\Pub\Cache` on Windows). Nothing in git shows the edit, CI and other machines don't have it, and it can break builds in ways that are hard to trace. For example, a `[lib] name` added to super_native_extensions' `Cargo.toml` misnamed its Android library (#255). Fix dependency problems in `pubspec.yaml` instead (a version constraint or `dependency_overrides`, with a comment saying why), and restore an edited cache with `dart pub cache repair`.

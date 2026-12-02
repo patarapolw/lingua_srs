@@ -1,3 +1,6 @@
+/// SRS state (SM-2 intervals, reps, due date).
+library;
+
 import 'package:uuid/uuid.dart';
 
 import 'saved_time.dart';

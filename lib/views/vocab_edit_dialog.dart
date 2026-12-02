@@ -1,3 +1,6 @@
+/// On-the-go editor for any field.
+library;
+
 import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';

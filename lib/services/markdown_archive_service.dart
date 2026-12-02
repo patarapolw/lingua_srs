@@ -1,3 +1,6 @@
+/// Reads Markdown files out of an imported ZIP.
+library;
+
 import 'dart:convert';
 
 import 'package:archive/archive.dart';

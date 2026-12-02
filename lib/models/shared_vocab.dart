@@ -1,3 +1,6 @@
+/// Details and SRS cards shared by every word with the same id.
+library;
+
 import 'srs_card.dart';
 
 enum DetailOrigin { manual, imported }

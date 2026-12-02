@@ -1,3 +1,6 @@
+/// English full-text search over vocabulary meanings.
+library;
+
 import '../../models/vocab_merge_record.dart';
 
 class VocabSearchHit {

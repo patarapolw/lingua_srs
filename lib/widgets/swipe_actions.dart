@@ -1,3 +1,6 @@
+/// Swipe-to-reveal action panel for list tiles.
+library;
+
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/semantics.dart';
 
