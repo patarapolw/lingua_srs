@@ -14,6 +14,7 @@ lingua_srs/
 │   ├── providers/                     # AppProvider (app_provider.dart)
 │   │   └── app_provider/              # AppProvider's parts: shared state, and a mixin per area
 │   ├── services/                      # The lesson parser, and the rest of the app's logic by feature
+│   │   ├── yaml_parser_service/       # The lesson parser's parts (yaml_parser_service.dart forwards to them): lesson files, sections, duplicates
 │   │   ├── ai/                        # AI chats, prompts and suggestions; the DeepSeek client
 │   │   ├── audio/                     # Playback, TTS text and device voices
 │   │   ├── lesson/                    # Lesson files: export, writing words back, links, Markdown storage, word matching

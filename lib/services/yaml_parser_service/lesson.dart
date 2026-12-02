@@ -1,0 +1,611 @@
+part of '../yaml_parser_service.dart';
+
+// Reading a lesson file: its frontmatter vocabulary, examples and notes.
+
+/// The fields of one example of a word: its sentence and translation as
+/// written (with any `**`), the keys they are under, and its recording,
+/// text-to-speech text and notes.
+({
+  String target,
+  String translation,
+  Object? targetKey,
+  Object? translationKey,
+  String? audio,
+  String? tts,
+  String notes,
+})
+_exampleFields(Map example) {
+  var target = '';
+  var translation = '';
+  Object? targetKey;
+  Object? translationKey;
+  String? tts;
+  for (final field in example.entries) {
+    final key = field.key.toString().trim().toLowerCase();
+    final value = field.value?.toString().trim() ?? '';
+    if (YamlParserService.knownLangKeys.contains(key) && target.isEmpty) {
+      target = value;
+      if (value.isNotEmpty) targetKey = field.key;
+    } else if (YamlParserService.knownNativeKeys.contains(key) &&
+        translation.isEmpty) {
+      translation = value;
+      if (value.isNotEmpty) translationKey = field.key;
+    } else if (_isTtsKey(key) && value.isNotEmpty) {
+      tts = value;
+    }
+  }
+  return (
+    target: target,
+    translation: translation,
+    targetKey: targetKey,
+    translationKey: translationKey,
+    audio: example['audio']?.toString().trim(),
+    tts: tts,
+    notes: example['notes'] == null ? '' : _notesText(example['notes']),
+  );
+}
+
+List<ExampleSentence> _parseExampleSentences(String yaml) {
+  final doc = loadYaml(yaml);
+  final examples = doc is Map ? doc['examples'] : null;
+  if (examples is! List) {
+    throw const FormatException('Expected an "examples:" list.');
+  }
+  return [
+    for (final example in examples)
+      if (example is Map)
+        if (_exampleFields(example) case final fields
+            when fields.target.isNotEmpty)
+          (
+            sentence: Sentence(
+              targetText: Sentence.stripEmphasis(fields.target),
+              translationText: Sentence.stripEmphasis(fields.translation),
+              audioUrl: fields.audio,
+              ttsText: fields.tts,
+              notes: fields.notes,
+            ),
+            emphasis: SentenceEmphasis(
+              target: fields.target,
+              translation: fields.translation,
+            ),
+          ),
+  ];
+}
+
+YamlParseResult _parseLessonYaml(
+  String yamlString, {
+  String? defaultTitle,
+  String? defaultUnitTitle,
+  bool allowMarkdown = true,
+  String? sourcePath,
+  String? language,
+}) {
+  final source = yamlString.trim();
+  // Markdown without frontmatter is a lesson when it has a `## Vocabulary`
+  // section: its words are read from the section.
+  final wordsFromSection =
+      !source.startsWith('---') && _isSectionOnlyMarkdown(source);
+  var frontMatter = wordsFromSection ? '---\n---\n$source' : source;
+  String? markdownTitle;
+  String markdownContent = '';
+  String? removedVocabularySection;
+  VocabularySectionReading? sectionReading;
+  String? sectionLanguage;
+  final isMarkdown = frontMatter.startsWith('---');
+  if (isMarkdown && !allowMarkdown) {
+    throw const FormatException(YamlParserService.markdownNotAllowed);
+  }
+  if (isMarkdown) {
+    final frontMatterParts = _splitMarkdownFrontmatter(frontMatter);
+    final markdownBody = frontMatterParts.$2;
+    final vocabularySection = YamlParserService.vocabularySectionPattern;
+    removedVocabularySection = _vocabularySectionOf(markdownBody);
+    if (wordsFromSection) {
+      sectionLanguage =
+          _guessSectionLanguage(
+            removedVocabularySection ?? '',
+            context: source,
+          ) ??
+          _usableLanguage(language) ??
+          (throw const LessonLanguageUnknownException());
+      sectionReading = _parseVocabularySection(
+        removedVocabularySection ?? '',
+        targetLanguage: sectionLanguage,
+      );
+    }
+    markdownContent = _withVocabularyNotes(
+      markdownBody,
+      sectionReading?.notes ?? '',
+    ).trim();
+    final bodyLines = markdownContent
+        .split(RegExp(r'\r?\n'))
+        .map((line) => line.trim())
+        .where((line) => line.isNotEmpty)
+        .toList();
+    if (vocabularySection.hasMatch(markdownBody) &&
+        bodyLines.length == 1 &&
+        RegExp(r'^#\s+.+$').hasMatch(bodyLines.single)) {
+      markdownContent = '';
+    }
+    final headingTitle = RegExp(
+      r'^#\s+(.+)$',
+      multiLine: true,
+    ).firstMatch(markdownBody)?.group(1)?.trim();
+    markdownTitle = headingTitle == null
+        ? null
+        : LessonLink.splitHeadingAttributes(headingTitle).$1
+              .replaceAll(r'\~', '~');
+    frontMatter = frontMatterParts.$1;
+  }
+
+  final doc = sectionReading == null
+      ? loadYaml(frontMatter)
+      : {
+          'target': sectionLanguage,
+          'vocabulary': {
+            for (final word in sectionReading.words) word.section: <Object>[],
+          },
+        };
+  if (sectionReading != null) {
+    final vocabulary = (doc as Map)['vocabulary'] as Map;
+    for (final word in sectionReading.words) {
+      (vocabulary[word.section] as List).add(
+        _sectionWordYaml(word, targetLanguage: sectionLanguage!),
+      );
+    }
+  }
+  if (doc is! Map) {
+    throw const FormatException('YAML root must be a map/dictionary.');
+  }
+  if (isMarkdown &&
+      (!doc.containsKey('vocabulary') ||
+          (doc['vocabulary'] != null && doc['vocabulary'] is! Map))) {
+    throw const FormatException(
+      'Markdown frontmatter must contain a vocabulary map.',
+    );
+  }
+
+  String title = defaultTitle ?? markdownTitle ?? 'Imported Lesson';
+  String? unitTitle = defaultUnitTitle;
+  // Set from `target:`, else decided below, before the entries are read.
+  String targetLang = '';
+  String nativeLang = 'en';
+  // The `target:` of the file, if it has one.
+  String? statedTargetLang;
+
+  // 1. Detect lesson title & languages if present at root
+  for (final key in doc.keys) {
+    final keyStr = key.toString().trim();
+    final lowerKey = keyStr.toLowerCase();
+    if (lowerKey == 'lesson' || lowerKey == 'title' || lowerKey == 'name') {
+      if (defaultTitle == null && markdownTitle == null) {
+        title = doc[key].toString().trim();
+      }
+    } else if (lowerKey == 'target' ||
+        lowerKey == 'target_lang' ||
+        lowerKey == 'language') {
+      targetLang = doc[key].toString().trim();
+      statedTargetLang = targetLang;
+    } else if (lowerKey == 'native' || lowerKey == 'native_lang') {
+      nativeLang = doc[key].toString().trim();
+    } else if (lowerKey == 'unit' || lowerKey == 'unit_title') {
+      unitTitle ??= doc[key].toString().trim();
+    }
+  }
+
+  final vocabulary = doc['vocabulary'];
+  final vocabularyDoc = isMarkdown
+      ? (vocabulary as Map? ?? const <dynamic, dynamic>{})
+      : vocabulary is Map
+      ? vocabulary
+      : doc;
+  if (statedTargetLang == null) {
+    final hint = _entryLanguageHint(vocabularyDoc);
+    targetLang =
+        hint.key ??
+        _scriptLanguage(hint.words, context: source) ??
+        // Words still in a `## Vocabulary` section, which import leaves
+        // out of the lesson text.
+        (removedVocabularySection == null
+            ? null
+            : _guessSectionLanguage(
+                removedVocabularySection,
+                context: source,
+              )) ??
+        _scriptLanguage([markdownContent], context: source) ??
+        _usableLanguage(language) ??
+        (throw const LessonLanguageUnknownException());
+  }
+  final List<VocabItem> vocabList = [];
+  final List<Sentence> allSentences = [];
+  final List<MissingEmphasis> missingEmphasis = [];
+  final locations = <VocabEntryLocation>[];
+  final sentenceById = <String, Sentence>{};
+  final sections = <String, VocabSectionLocation>{};
+  final vocabularyPath = <Object?>[
+    if (isMarkdown || vocabulary is Map) 'vocabulary',
+  ];
+
+  void parseSection(
+    String sectionName,
+    dynamic value,
+    List<String> parent,
+    List<Object?> yamlPath,
+  ) {
+    final sectionPath = [...parent, sectionName];
+    if (value is Map) {
+      sections.putIfAbsent(
+        YamlParseResult.sectionKey(sectionPath),
+        () => VocabSectionLocation(yamlPath, isList: false),
+      );
+      for (final child in value.entries) {
+        parseSection(child.key.toString().trim(), child.value, sectionPath, [
+          ...yamlPath,
+          child.key,
+        ]);
+      }
+      return;
+    }
+    if (value is! List) return;
+    sections.putIfAbsent(
+      YamlParseResult.sectionKey(sectionPath),
+      () => VocabSectionLocation(yamlPath, isList: true),
+    );
+
+    for (var itemIndex = 0; itemIndex < value.length; itemIndex++) {
+      final item = value[itemIndex];
+      if (item is! Map) continue;
+      Object? targetKey;
+      Object? translationKey;
+      Object? ttsKey;
+      final formKeys = <String, Object?>{};
+      final exampleLocations = <ExampleLocation>[];
+      String targetWord = '';
+      String translation = '';
+      String reading = '';
+      String simplified = '';
+      String traditional = '';
+      String hanja = '';
+      String kanji = '';
+      String variants = '';
+      String? vocabId;
+      String? vocabAudio;
+      String? ttsText;
+      String notes = '';
+      String disambiguation = '';
+      final List<String> itemSentenceIds = [];
+      final Map<String, SentenceEmphasis> itemEmphasis = {};
+
+      for (final field in item.entries) {
+        final key = field.key.toString().trim().toLowerCase();
+        if (['id', 'vocab_id', 'vocabid'].contains(key)) {
+          final value = field.value?.toString().trim();
+          if (value != null && value.isNotEmpty) vocabId = value;
+        }
+      }
+
+      if (item['audio'] != null) {
+        vocabAudio = item['audio'].toString().trim();
+      }
+      if (item['notes'] != null) {
+        notes = _notesText(item['notes']);
+      }
+      if (item['disambiguation'] != null) {
+        disambiguation = item['disambiguation'].toString().trim();
+      }
+
+      for (final field in item.entries) {
+        final fKey = field.key.toString().trim().toLowerCase();
+        final fVal = field.value?.toString().trim() ?? '';
+
+        if (YamlParserService.knownLangKeys.contains(fKey) &&
+            targetWord.isEmpty) {
+          targetWord = fVal;
+          if (fVal.isNotEmpty) targetKey = field.key;
+          if (fKey != 'target' && fKey != 'term' && fKey != 'word') {
+            targetLang = fKey; // Infer target lang from key
+          }
+        } else if (YamlParserService.knownNativeKeys.contains(fKey) &&
+            translation.isEmpty) {
+          translation = fVal;
+          if (fVal.isNotEmpty) translationKey = field.key;
+          if (fKey == 'en' || fKey == 'eng') {
+            nativeLang = 'en';
+          }
+        } else if (_isTtsKey(fKey) && fVal.isNotEmpty) {
+          ttsText = fVal; // tts: alternate text for TTS
+          ttsKey = field.key;
+        } else if (YamlParserService.readingKeys.contains(fKey) &&
+            reading.isEmpty) {
+          reading = _formText(field.value); // pinyin, or another reading
+          if (reading.isNotEmpty) {
+            formKeys[VocabSource.readingField] = field.key;
+          }
+        } else if (YamlParserService.simplifiedKeys.contains(fKey) &&
+            simplified.isEmpty) {
+          simplified = _formText(field.value);
+          if (simplified.isNotEmpty) {
+            formKeys[VocabSource.simplifiedField] = field.key;
+          }
+        } else if (YamlParserService.traditionalKeys.contains(fKey) &&
+            traditional.isEmpty) {
+          traditional = _formText(field.value);
+          if (traditional.isNotEmpty) {
+            formKeys[VocabSource.traditionalField] = field.key;
+          }
+        } else if (YamlParserService.hanjaKeys.contains(fKey) &&
+            hanja.isEmpty) {
+          hanja = _formText(field.value);
+          if (hanja.isNotEmpty) {
+            formKeys[VocabSource.hanjaField] = field.key;
+          }
+        } else if (YamlParserService.kanjiKeys.contains(fKey) &&
+            kanji.isEmpty) {
+          kanji = _formText(field.value);
+          if (kanji.isNotEmpty) {
+            formKeys[VocabSource.kanjiField] = field.key;
+          }
+        } else if (YamlParserService.variantsKeys.contains(fKey) &&
+            variants.isEmpty) {
+          variants = _formText(field.value);
+          if (variants.isNotEmpty) {
+            formKeys[VocabSource.variantsField] = field.key;
+          }
+        }
+      }
+
+      if (item['examples'] is List) {
+        final examples = item['examples'] as List;
+        for (var exIndex = 0; exIndex < examples.length; exIndex++) {
+          final ex = examples[exIndex];
+          if (ex is! Map) continue;
+          final (
+            target: exTarget,
+            translation: exTrans,
+            targetKey: exTargetKey,
+            translationKey: exTransKey,
+            audio: exAudio,
+            tts: exTts,
+            notes: exNotes,
+          ) = _exampleFields(
+            ex,
+          );
+
+          if (exTarget.isNotEmpty || exTrans.isNotEmpty) {
+            // The sentence is shared and kept plain; the `**` marking is
+            // this word's own.
+            if (exTarget.isNotEmpty && !Sentence.hasEmphasis(exTarget)) {
+              // Keep going: the whole file is reported at once.
+              missingEmphasis.add((word: targetWord, sentence: exTarget));
+              continue;
+            }
+            final sentence = Sentence(
+              targetText: Sentence.stripEmphasis(exTarget),
+              translationText: Sentence.stripEmphasis(exTrans),
+              audioUrl: exAudio,
+              ttsText: exTts,
+              notes: exNotes,
+            );
+            allSentences.add(sentence);
+            sentenceById[sentence.id] = sentence;
+            itemSentenceIds.add(sentence.id);
+            exampleLocations.add(
+              ExampleLocation(
+                index: exIndex,
+                sentenceId: sentence.id,
+                targetKey: exTargetKey,
+                translationKey: exTransKey,
+              ),
+            );
+            itemEmphasis[sentence.id] = SentenceEmphasis(
+              target: exTarget,
+              translation: exTrans,
+            );
+          }
+        }
+      }
+
+      if (targetWord.isNotEmpty || translation.isNotEmpty) {
+        final id =
+            vocabId ?? _generatedVocabId(targetLang, targetWord, translation);
+        final vocab = VocabItem(
+          id: id,
+          idIsExplicit: vocabId != null,
+          targetWord: targetWord,
+          translation: translation,
+          reading: reading,
+          simplified: simplified,
+          traditional: traditional,
+          hanja: hanja,
+          kanji: kanji,
+          variants: variants,
+          pos: sectionPath.last,
+          sectionPath: sectionPath,
+          audioUrl: vocabAudio,
+          ttsText: ttsText,
+          notes: notes,
+          disambiguation: disambiguation,
+          sentenceIds: itemSentenceIds,
+          sentenceEmphasis: itemEmphasis,
+        );
+        vocab.source = VocabSource(
+          targetWord: targetWord,
+          translation: translation,
+          reading: reading,
+          simplified: simplified,
+          traditional: traditional,
+          hanja: hanja,
+          kanji: kanji,
+          variants: variants,
+          sectionPath: sectionPath,
+          examples: [
+            for (final id in itemSentenceIds)
+              vocab.exampleKey(sentenceById[id]!),
+          ],
+        );
+        vocabList.add(vocab);
+        locations.add(
+          VocabEntryLocation(
+            path: [...yamlPath, itemIndex],
+            targetKey: targetKey,
+            translationKey: translationKey,
+            ttsKey: ttsKey,
+            formKeys: formKeys,
+            examples: exampleLocations,
+            hasExamples: item['examples'] is List,
+          ),
+        );
+      }
+    }
+  }
+
+  for (final entry in vocabularyDoc.entries) {
+    final sectionName = entry.key.toString().trim();
+    if (sectionName.isNotEmpty) {
+      parseSection(sectionName, entry.value, const [], [
+        ...vocabularyPath,
+        entry.key,
+      ]);
+    }
+  }
+
+  // Entries keyed by a language (`zh:`) say the language but not the region
+  // or script. The file's `target: zh-TW` says both, so it is kept when it
+  // is that same language: the region picks the voice and tells which
+  // characters the lesson is written in. A region that says nothing more
+  // than the language (`ko-KR`, `ja-JP`) is dropped. Generated ids were
+  // made from the language as it was read above, and still are.
+  final stated = statedTargetLang;
+  final lessonTargetLang = Lesson.withoutDefaultRegion(
+    stated != null &&
+            stated.toLowerCase() != targetLang &&
+            Lesson.languageCodeOf(stated) == targetLang
+        ? stated
+        : targetLang,
+  );
+
+  final lesson = Lesson(
+    title: title,
+    unitTitle: unitTitle,
+    targetLanguage: lessonTargetLang,
+    nativeLanguage: nativeLang,
+    vocabularies: vocabList,
+    markdownContent: markdownContent,
+    fileName: _markdownFileName(sourcePath),
+    fileFolder: _markdownFileName(sourcePath) == null
+        ? null
+        : _folderOf(sourcePath!),
+  );
+
+  if (missingEmphasis.isNotEmpty) {
+    throw MissingEmphasisException(missingEmphasis);
+  }
+
+  // Link sentence lessonId
+  for (final s in allSentences) {
+    s.lessonId = lesson.id;
+  }
+
+  return YamlParseResult(
+    lesson: lesson,
+    sentences: allSentences,
+    locations: locations,
+    sections: sections,
+    vocabularyPath: vocabularyPath,
+    vocabularySection: removedVocabularySection,
+    wordsFromSection: wordsFromSection,
+  );
+}
+
+/// [language] when it names one.
+String? _usableLanguage(String? language) {
+  final trimmed = language?.trim();
+  return trimmed == null || trimmed.isEmpty ? null : trimmed;
+}
+
+/// What the entries under [vocabulary] say about their language before
+/// they are read: the first language key an entry is keyed by (`ja:`),
+/// and the words of entries keyed by `target:`, `term:` or `word:`, whose
+/// script can tell it.
+({String? key, List<String> words}) _entryLanguageHint(Object? vocabulary) {
+  String? key;
+  final words = <String>[];
+  void visit(Object? node) {
+    if (node is List) {
+      node.forEach(visit);
+      return;
+    }
+    if (node is! Map) return;
+    for (final entry in node.entries) {
+      final name = entry.key.toString().trim().toLowerCase();
+      if (!YamlParserService.knownLangKeys.contains(name)) continue;
+      if (const {'target', 'term', 'word'}.contains(name)) {
+        words.add(entry.value?.toString() ?? '');
+      } else {
+        key ??= name;
+      }
+      return;
+    }
+    node.values.forEach(visit);
+  }
+
+  visit(vocabulary);
+  return (key: key, words: words);
+}
+
+String _formText(Object? value) => value is List
+    ? [
+        for (final item in value)
+          if ((item?.toString().trim() ?? '').isNotEmpty)
+            item.toString().trim(),
+      ].join(VocabItem.variantsSeparator)
+    : value?.toString().trim() ?? '';
+
+Object _formYaml(String value) {
+  final variants = VocabItem.variantsOf(value);
+  return switch (variants) {
+    [] => '',
+    [final single] => single,
+    _ => variants,
+  };
+}
+
+String _generatedVocabId(
+  String targetLanguage,
+  String targetWord,
+  String translation,
+) {
+  String normalize(String value) => value
+      .replaceAll(RegExp(r'<[^>]*>'), ' ')
+      .replaceAll(RegExp(r'[*_`~]'), '')
+      .toLowerCase()
+      .replaceAll(RegExp(r'\s+'), ' ')
+      .trim();
+
+  final identity = [
+    normalize(targetLanguage),
+    normalize(targetWord),
+    normalize(translation),
+  ].join('\u0000');
+  return 'auto-${sha256.convert(utf8.encode(identity))}';
+}
+
+/// `notes` may be one string or a list of strings (joined as paragraphs).
+String _notesText(dynamic value) {
+  if (value is List) {
+    return value
+        .map((note) => note.toString().trim())
+        .where((note) => note.isNotEmpty)
+        .join('\n\n');
+  }
+  return value.toString().trim();
+}
+
+/// `tts` holds alternate text for TTS. The old names `<lang>_text` (such as
+/// `ko_text`) and `target_text` (written by older exports) are still read.
+bool _isTtsKey(String key) =>
+    key == 'tts' ||
+    (key.endsWith('_text') &&
+        YamlParserService.knownLangKeys.contains(
+          key.substring(0, key.length - '_text'.length),
+        ));
