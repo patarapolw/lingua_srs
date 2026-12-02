@@ -124,7 +124,7 @@ vocabulary:
 
       await tester.runAsync(() => provider.importYaml(taiwan));
       await tester.pumpAndSettle();
-      expect(provider.activeLanguage, 'zh-tw');
+      expect(provider.activeLanguage, 'zh');
 
       await tester.tap(find.byTooltip('Settings'));
       await tester.pumpAndSettle();
@@ -137,7 +137,7 @@ vocabulary:
       await tester.pumpAndSettle();
 
       await saveReviewLimit(tester, '20');
-      expect(provider.maxReviews24hOf('zh-tw'), 20);
+      expect(provider.maxReviews24hOf('zh'), 20);
       expect(provider.maxReviews24hOf('ko'), 70);
     });
   });

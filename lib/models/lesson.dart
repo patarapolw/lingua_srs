@@ -4,6 +4,7 @@ library;
 import 'package:uuid/uuid.dart';
 
 import '../languages/korean/hangul_text.dart';
+import '../languages/language_support.dart';
 import 'vocab_item.dart';
 import 'srs_card.dart';
 
@@ -49,11 +50,16 @@ class Lesson {
   /// What tells this lesson's language from another's when lessons are
   /// shown one language at a time: [targetLanguage] in lower case with `-`
   /// between its parts, without a region that adds nothing (`ko` for
-  /// `ko-KR`). Regions that differ stay apart: `zh-cn` and `zh-tw`.
+  /// `ko-KR`). Regions that differ stay apart (`pt-br` and `pt-pt`), except
+  /// in a language whose variants are one ([LanguageSupport.mergesVariants]):
+  /// `zh-CN`, `zh-TW` and `cmn` are all `zh`, Mandarin.
   String get languageKey => languageKeyOf(targetLanguage);
 
-  static String languageKeyOf(String language) =>
-      withoutDefaultRegion(language).toLowerCase().replaceAll('_', '-');
+  static String languageKeyOf(String language) {
+    final support = LanguageSupport.of(language);
+    if (support.mergesVariants) return support.code;
+    return withoutDefaultRegion(language).toLowerCase().replaceAll('_', '-');
+  }
 
   /// [language] as a lowercase code without a region or script.
   static String languageCodeOf(String language) =>

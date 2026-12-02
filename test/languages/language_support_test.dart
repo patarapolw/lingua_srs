@@ -14,7 +14,14 @@ void main() {
       expect(LanguageSupport.of('ko-KR'), isA<KoreanSupport>());
       expect(LanguageSupport.of('zh-TW'), isA<ChineseSupport>());
       expect(LanguageSupport.of('ZH_hant'), isA<ChineseSupport>());
+      expect(LanguageSupport.of('cmn-TW'), isA<ChineseSupport>());
       expect(LanguageSupport.of(' ja '), isA<JapaneseSupport>());
+    });
+
+    test('only Mandarin merges its variants', () {
+      expect(const ChineseSupport().mergesVariants, isTrue);
+      expect(const KoreanSupport().mergesVariants, isFalse);
+      expect(LanguageSupport.neutral.mergesVariants, isFalse);
     });
 
     test('is neutral, not Korean, for an unknown or missing language', () {

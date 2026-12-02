@@ -163,7 +163,9 @@ class AppProvider extends _AppProviderState
     _syncPairing = await StorageService.loadSyncPairing();
     _lastSyncedAt = await StorageService.loadLastSyncedAt();
     _mergeHistory = await StorageService.loadMergeHistory();
-    _lastReviewLeftAt = await StorageService.loadLastReviewLeftAt();
+    _lastReviewLeftAt = _latestByKey(
+      await StorageService.loadLastReviewLeftAt(),
+    );
     _aiDiscussions = results.$3;
     _maxReviews24h = results.$4;
     _reviewTimestamps24h = results.$5;
@@ -174,16 +176,24 @@ class AppProvider extends _AppProviderState
     // Records only have `.wait` up to nine fields, so this loads on its own.
     _showAi = await StorageService.loadShowAi();
     _aiInstructions = await StorageService.loadAiInstructions();
-    _pickedLanguage = await StorageService.loadActiveLanguage();
-    _languageMaxReviews24h = await StorageService.loadLanguageMaxReviews24h();
-    _languageMaxNewCards24h = await StorageService.loadLanguageMaxNewCards24h();
+    _pickedLanguage = _currentKey(await StorageService.loadActiveLanguage());
+    _languageMaxReviews24h = _currentKeys(
+      await StorageService.loadLanguageMaxReviews24h(),
+    );
+    _languageMaxNewCards24h = _currentKeys(
+      await StorageService.loadLanguageMaxNewCards24h(),
+    );
     _typedQuestions = await StorageService.loadTypedQuestions();
     _dailyReviewCounts = await StorageService.loadDailyReviewCounts();
     _dailyRatingCounts = await StorageService.loadDailyRatingCounts();
     _dailyNewCardCounts = await StorageService.loadDailyNewCardCounts();
     _remoteActivity = await StorageService.loadSyncRemoteActivity();
-    _languageActivity = await StorageService.loadLanguageActivity();
-    _activityRestLanguage = await StorageService.loadActivityRestLanguage();
+    _languageActivity = (await StorageService.loadLanguageActivity()).rekeyed(
+      Lesson.languageKeyOf,
+    );
+    _activityRestLanguage = _currentKey(
+      await StorageService.loadActivityRestLanguage(),
+    );
     await _settleActivityRestLanguage();
     _lessons = await StorageService.loadLessons();
     if (_dailyReviewCounts.isEmpty && _backfillDailyReviewCounts()) {

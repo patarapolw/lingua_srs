@@ -51,10 +51,22 @@ class LanguageSupport {
   static LanguageSupport of(String? language) {
     final code = codeOf(language ?? '');
     for (final support in _languages) {
-      if (support.code == code) return support;
+      if (support.code == code || support.aliases.contains(code)) {
+        return support;
+      }
     }
     return neutral;
   }
+
+  /// Other codes, without a region, that stand for this language: `cmn`
+  /// for Mandarin.
+  Set<String> get aliases => const {};
+
+  /// Whether every variant of this language (each region, script and
+  /// [aliases] code) is learned as one language, under [code], in the
+  /// language switch. Otherwise a region that tells a variant apart keeps it
+  /// apart (`pt-br` and `pt-pt`).
+  bool get mergesVariants => false;
 
   /// [language] as a lowercase code without a region or script.
   static String codeOf(String language) =>

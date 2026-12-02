@@ -434,7 +434,7 @@ void main() {
       final provider = await loadedProvider(tester);
       final korean = await seedLesson(tester, provider, 2);
       final chinese = await seedChinese(tester, provider);
-      expect(provider.languages, ['ko', 'zh-cn']);
+      expect(provider.languages, ['ko', 'zh']);
       // Importing shows the lesson's language; start in Korean.
       await tester.runAsync(() => provider.setActiveLanguage('ko'));
       final koreanMerge = await merge(tester, provider, korean);
@@ -448,7 +448,7 @@ void main() {
       expect(provider.activeLanguage, 'ko');
       expect(lessonListUndo(provider)?.merge?.id, koreanMerge.id);
 
-      await tester.runAsync(() => provider.setActiveLanguage('zh-cn'));
+      await tester.runAsync(() => provider.setActiveLanguage('zh'));
       expect(provider.lastMerge, isNull);
       expect(provider.leftReview, isNull);
       expect(provider.lastReviewLeftAt, isNull);
@@ -480,12 +480,12 @@ void main() {
       provider.leftReview = koreanReview;
       provider.leftReview = _FakeLeftReview(DateTime.now(), [
         chinese.vocabularies.first.cardTargetToNative,
-      ], language: 'zh-cn');
+      ], language: 'zh');
 
       await tester.runAsync(() => provider.setActiveLanguage('ko'));
       expect(provider.leftReview, same(koreanReview));
-      await tester.runAsync(() => provider.setActiveLanguage('zh-cn'));
-      expect(provider.leftReview?.language, 'zh-cn');
+      await tester.runAsync(() => provider.setActiveLanguage('zh'));
+      expect(provider.leftReview?.language, 'zh');
     });
 
     testWidgets('Find duplicates finishes in a second language', (
@@ -498,7 +498,7 @@ void main() {
           '---\ntarget: zh-CN\nvocabulary:\n  nouns:\n'
           '    - zh: 学生\n      en: pupil\n---\n# More Chinese\n';
       await tester.runAsync(() => provider.importYaml(another));
-      await tester.runAsync(() => provider.setActiveLanguage('zh-cn'));
+      await tester.runAsync(() => provider.setActiveLanguage('zh'));
       await pumpLessonList(tester, provider);
 
       await openMoreOptions(tester);

@@ -6,6 +6,15 @@ import 'chinese_ai_questions.dart';
 class ChineseSupport extends LanguageSupport {
   const ChineseSupport() : super.withCode('zh');
 
+  /// `zh` is Mandarin, and so is `cmn`.
+  @override
+  Set<String> get aliases => const {'cmn'};
+
+  /// Mainland, Taiwan and every other Mandarin are one language to switch
+  /// to: their lessons, pools, study queue and limits are shared.
+  @override
+  bool get mergesVariants => true;
+
   /// Whether [text] has Han characters in it.
   static bool isWrittenIn(String text) => Scripts.han.hasMatch(text);
 

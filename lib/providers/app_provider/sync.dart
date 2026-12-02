@@ -180,8 +180,8 @@ mixin _SyncArea on _AppProviderState {
     _lessonHierarchyOrder = _composedKeys(data.lessonOrder);
     _maxReviews24h = data.maxReviews24h;
     _maxNewCards24h = data.maxNewCards24h;
-    _languageMaxReviews24h = data.languageMaxReviews24h;
-    _languageMaxNewCards24h = data.languageMaxNewCards24h;
+    _languageMaxReviews24h = _currentKeys(data.languageMaxReviews24h);
+    _languageMaxNewCards24h = _currentKeys(data.languageMaxNewCards24h);
     _autoplayAudio = data.autoplayAudio;
     _pronunciationOptions = data.pronunciationOptions;
     _showAi = data.showAi;

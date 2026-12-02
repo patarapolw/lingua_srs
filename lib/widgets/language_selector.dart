@@ -12,14 +12,11 @@ class LanguageSelector extends StatelessWidget {
   const LanguageSelector({super.key});
 
   /// The name shown for [language], a `Lesson.languageKey`:
-  /// `Mandarin Chinese (Taiwan)` for `zh-tw`.
+  /// `Mandarin Chinese` for `zh`, which stands for every Mandarin.
   static String nameOf(String language) =>
       _names[language.toLowerCase()] ?? LocaleNames.of(language);
 
-  static const _names = {
-    'zh-cn': 'Mandarin Chinese (Mainland)',
-    'zh-tw': 'Mandarin Chinese (Taiwan)',
-  };
+  static const _names = {'zh': 'Mandarin Chinese'};
 
   @override
   Widget build(BuildContext context) {
