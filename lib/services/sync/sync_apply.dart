@@ -27,7 +27,9 @@ class SyncAppData {
     required this.remoteActivity,
     this.showAi = true,
     this.aiInstructions = '',
-  }) : languageMaxReviews24h = languageMaxReviews24h ?? {},
+    Map<String, String>? languageAiInstructions,
+  }) : languageAiInstructions = languageAiInstructions ?? {},
+       languageMaxReviews24h = languageMaxReviews24h ?? {},
        languageMaxNewCards24h = languageMaxNewCards24h ?? {};
 
   final String deviceId;
@@ -52,6 +54,10 @@ class SyncAppData {
   Set<String> pronunciationOptions;
   bool showAi;
   String aiInstructions;
+
+  /// The learner's AI instructions for one language each, by
+  /// `Lesson.aiInstructionsKeyOf`.
+  Map<String, String> languageAiInstructions;
 
   /// Other devices' `activity` records, by local id (`<device id>:<day>`).
   Map<String, Map<String, dynamic>> remoteActivity;
@@ -401,7 +407,12 @@ abstract final class SyncApplier {
         }
         ..showAi = settings['showAi'] as bool? ?? data.showAi
         ..aiInstructions =
-            settings['aiInstructions'] as String? ?? data.aiInstructions;
+            settings['aiInstructions'] as String? ?? data.aiInstructions
+        // A record from an older app has no instructions by language: keep
+        // ours.
+        ..languageAiInstructions =
+            _languageTexts(settings['languageAiInstructions']) ??
+            data.languageAiInstructions;
     }
     return changed;
   }
@@ -501,5 +512,14 @@ Map<String, int?>? _languageLimits(Object? value) => value is Map
         for (final entry in value.entries)
           if (entry.value == null || entry.value is num)
             '${entry.key}': (entry.value as num?)?.toInt(),
+      }
+    : null;
+
+/// Texts by language from a pulled settings record, skipping entries that
+/// are not text. Null when the record has none, as from an older app.
+Map<String, String>? _languageTexts(Object? value) => value is Map
+    ? {
+        for (final entry in value.entries)
+          if (entry.value is String) '${entry.key}': entry.value as String,
       }
     : null;

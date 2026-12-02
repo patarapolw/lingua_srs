@@ -176,6 +176,9 @@ class AppProvider extends _AppProviderState
     // Records only have `.wait` up to nine fields, so this loads on its own.
     _showAi = await StorageService.loadShowAi();
     _aiInstructions = await StorageService.loadAiInstructions();
+    _languageAiInstructions = _currentInstructions(
+      await StorageService.loadLanguageAiInstructions(),
+    );
     _pickedLanguage = _currentKey(await StorageService.loadActiveLanguage());
     _languageMaxReviews24h = _currentLimits(
       await StorageService.loadLanguageMaxReviews24h(),

@@ -154,6 +154,23 @@ void main() {
     expect(restored.values.single.toJson(), question.toJson());
   });
 
+  test('backup keeps AI instructions by language and restore returns '
+      'them', () async {
+    await StorageService.saveLanguageAiInstructions({
+      'ko': 'Give Hanja readings.',
+      'zh': 'Explain tones.',
+    });
+    final backup = await BackupService.createBackup();
+    await StorageService.saveLanguageAiInstructions({});
+
+    await BackupService.restoreBackup(backup);
+
+    expect(await StorageService.loadLanguageAiInstructions(), {
+      'ko': 'Give Hanja readings.',
+      'zh': 'Explain tones.',
+    });
+  });
+
   test('restore rejects typed AI questions it cannot read', () async {
     final backup = jsonEncode({
       'format': 'lingua_srs_backup',

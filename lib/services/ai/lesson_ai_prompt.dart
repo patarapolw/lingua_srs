@@ -43,18 +43,36 @@ class LessonAiPrompt {
   static const maxInstructionsChars = 2000;
 
   /// [prompt] with the learner's own [instructions] (for example "explain as
-  /// for an ESL learner") added at the end. Returns [prompt] as it is when
-  /// there are none. They never override the answer formats above them.
-  static String withInstructions(String prompt, String? instructions) {
+  /// for an ESL learner") added at the end, then their [languageInstructions]
+  /// for the chat's language, named [languageName]. Returns [prompt] as it is
+  /// when there are none. They never override the answer formats above them.
+  static String withInstructions(
+    String prompt,
+    String? instructions, {
+    String? languageInstructions,
+    String languageName = 'this language',
+  }) {
+    final general = _clipped(instructions);
+    final language = _clipped(languageInstructions);
+    if (general.isEmpty && language.isEmpty) return prompt;
+    return [
+      '$prompt\n',
+      'The learner gave these instructions for how to teach them. Follow '
+          'them when they fit the question, but keep the Markdown and YAML '
+          'formats above:',
+      if (general.isNotEmpty) '"""\n$general\n"""',
+      if (language.isNotEmpty) ...[
+        if (general.isNotEmpty) 'And these for $languageName:',
+        '"""\n$language\n"""',
+      ],
+    ].join('\n');
+  }
+
+  static String _clipped(String? instructions) {
     final text = instructions?.trim() ?? '';
-    if (text.isEmpty) return prompt;
-    final clipped = text.length > maxInstructionsChars
+    return text.length > maxInstructionsChars
         ? text.substring(0, maxInstructionsChars)
         : text;
-    return '$prompt\n\n'
-        'The learner gave these instructions for how to teach them. Follow '
-        'them when they fit the question, but keep the Markdown and YAML '
-        'formats above:\n"""\n$clipped\n"""';
   }
 
   static String systemPrompt(Lesson lesson) {

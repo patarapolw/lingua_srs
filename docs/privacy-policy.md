@@ -93,8 +93,8 @@ When you create a sync account or choose a new password, the app checks it again
 
 The AI features only work after you enter your own DeepSeek API key, and they can be switched off in Settings. When you use them, your device sends the request straight to DeepSeek with your key. We never see it. Depending on the feature, the request contains:
 
-- **AI chat about a card**: the word, its meanings and notes, the example sentence, your questions, the earlier messages in that chat, and your custom AI instructions.
-- **AI chat about a lesson**: the lesson's text and vocabulary, your questions, earlier messages and custom AI instructions.
+- **AI chat about a card**: the word, its meanings and notes, the example sentence, your questions, the earlier messages in that chat, and your custom AI instructions (the general ones and those of the card's language).
+- **AI chat about a lesson**: the lesson's text and vocabulary, your questions, earlier messages and custom AI instructions (the general ones and those of the lesson's language).
 - **Suggested questions, hints and duplicate suggestions**: the words and meanings involved (for duplicates across your whole collection, a list of your words with their meanings and parts of speech).
 
 DeepSeek's use of this data is governed by its own terms and your agreement with it. [DeepSeek privacy policy](https://cdn.deepseek.com/policies/en-US/deepseek-privacy-policy.html)

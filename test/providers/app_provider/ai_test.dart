@@ -4,6 +4,8 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lingua_srs/models/srs_card.dart';
+import 'package:lingua_srs/providers/app_provider.dart';
+import 'package:lingua_srs/services/ai/lesson_ai_prompt.dart';
 import 'package:lingua_srs/services/ai/deepseek_service.dart';
 
 import '../../support/unit_test_storage.dart';
@@ -481,6 +483,70 @@ vocabulary:
         expect(provider.canUseAi, isFalse);
         provider.dispose();
       });
+    });
+  });
+
+  group('AI instructions by language', () {
+    test('each language has its own, and Mandarin regions share one', () async {
+      final provider = await newProvider();
+      await provider.setLanguageAiInstructions(
+        'ko-KR',
+        ' Give Hanja readings ',
+      );
+      await provider.setLanguageAiInstructions(
+        'zh-tw',
+        'Explain each character',
+      );
+
+      expect(provider.languageAiInstructions('ko'), 'Give Hanja readings');
+      expect(
+        provider.languageAiInstructions('zh-TW'),
+        'Explain each character',
+      );
+      expect(
+        provider.languageAiInstructions('zh-CN'),
+        'Explain each character',
+      );
+      expect(provider.languageAiInstructions('zh'), 'Explain each character');
+      expect(provider.languageAiInstructions('zh-HK'), isEmpty);
+      expect(provider.languageAiInstructions('ja'), isEmpty);
+
+      await provider.setLanguageAiInstructions('zh-cn', '  ');
+      expect(provider.languageAiInstructions('zh-TW'), isEmpty);
+      expect(provider.languageAiInstructions('ko'), 'Give Hanja readings');
+    });
+
+    test('a Chinese chat gets the general and Chinese instructions, not the '
+        'Korean ones', () async {
+      final provider = await newProvider();
+      await provider.setAiInstructions('I am an ESL learner.');
+      await provider.setLanguageAiInstructions('ko', 'Give Hanja readings.');
+      await provider.setLanguageAiInstructions('zh-TW', 'Explain tones.');
+
+      final prompt = LessonAiPrompt.withInstructions(
+        'base',
+        provider.aiInstructions,
+        languageInstructions: provider.languageAiInstructions('zh-CN'),
+        languageName: 'Mandarin Chinese',
+      );
+
+      expect(prompt, contains('I am an ESL learner.'));
+      expect(prompt, contains('Explain tones.'));
+      expect(prompt, isNot(contains('Hanja')));
+    });
+
+    test('survive a restart', () async {
+      final provider = await newProvider();
+      await provider.setLanguageAiInstructions('ko', 'Give Hanja readings.');
+      await provider.setLanguageAiInstructions('zh-TW', 'Explain tones.');
+
+      final restarted = AppProvider();
+      while (restarted.isLoading) {
+        await Future<void>.delayed(Duration.zero);
+      }
+
+      expect(restarted.languageAiInstructions('ko'), 'Give Hanja readings.');
+      expect(restarted.languageAiInstructions('zh-CN'), 'Explain tones.');
     });
   });
 }

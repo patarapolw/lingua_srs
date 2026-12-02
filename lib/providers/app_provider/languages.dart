@@ -158,6 +158,21 @@ Map<String, int?> _currentLimits(Map<String, int?> byLanguage) {
   return current;
 }
 
+/// [byLanguage], AI instructions by language, under the keys the app uses
+/// now ([Lesson.aiInstructionsKeyOf]). Texts that come to one key are joined,
+/// so none is lost.
+Map<String, String> _currentInstructions(Map<String, String> byLanguage) {
+  final current = <String, String>{};
+  for (final entry in byLanguage.entries) {
+    final text = entry.value.trim();
+    if (text.isEmpty) continue;
+    final key = Lesson.aiInstructionsKeyOf(entry.key);
+    final known = current[key];
+    current[key] = known == null || known == text ? text : '$known\n\n$text';
+  }
+  return current;
+}
+
 /// When a review of each language was last left, under the keys the app uses
 /// now ([_currentKey]): the latest of languages that come to one key.
 Map<String, DateTime> _latestByKey(Map<String, DateTime> leftAt) {

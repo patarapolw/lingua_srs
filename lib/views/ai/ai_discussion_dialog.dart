@@ -6,6 +6,7 @@ import 'package:provider/provider.dart';
 
 import '../../models/ai_discussion_message.dart';
 import '../../models/lesson.dart';
+import '../../widgets/language_selector.dart';
 import '../../models/typed_question.dart';
 import '../../models/vocab_item.dart';
 import '../../providers/app_provider.dart';
@@ -467,10 +468,19 @@ class _AiDiscussionDialogState extends State<AiDiscussionDialog> {
     );
   }
 
-  String _systemPrompt() => LessonAiPrompt.withInstructions(
-    _basePrompt(),
-    context.read<AppProvider>().aiInstructions,
-  );
+  String _systemPrompt() {
+    final provider = context.read<AppProvider>();
+    return LessonAiPrompt.withInstructions(
+      _basePrompt(),
+      provider.aiInstructions,
+      languageInstructions: provider.languageAiInstructions(
+        widget.targetLanguage,
+      ),
+      languageName: LanguageSelector.nameOf(
+        Lesson.aiInstructionsKeyOf(widget.targetLanguage),
+      ),
+    );
+  }
 
   String _basePrompt() {
     if (widget.lesson case final lesson?) {
@@ -872,7 +882,10 @@ class _AiDiscussionDialogState extends State<AiDiscussionDialog> {
                       onSelected: (action) {
                         switch (action) {
                           case _DialogMenuAction.aiSettings:
-                            AiSettingsDialog.show(context);
+                            AiSettingsDialog.show(
+                              context,
+                              language: widget.targetLanguage,
+                            );
                           case _DialogMenuAction.delete:
                             _deleteDiscussion();
                         }

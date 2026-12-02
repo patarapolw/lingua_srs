@@ -242,6 +242,55 @@ void customInstructionsTests() {
       expect(await StorageService.loadAiInstructions(), '');
     });
 
+    test('adds the language instructions after the general ones', () {
+      final out = LessonAiPrompt.withInstructions(
+        'base',
+        'Explain as ESL',
+        languageInstructions: ' Give the meaning of each character ',
+        languageName: 'Mandarin Chinese',
+      );
+      expect(
+        out,
+        'base\n\n'
+        'The learner gave these instructions for how to teach them. Follow '
+        'them when they fit the question, but keep the Markdown and YAML '
+        'formats above:\n'
+        '"""\nExplain as ESL\n"""\n'
+        'And these for Mandarin Chinese:\n'
+        '"""\nGive the meaning of each character\n"""',
+      );
+    });
+
+    test('sends the language instructions alone when there are no general '
+        'ones', () {
+      final out = LessonAiPrompt.withInstructions(
+        'base',
+        ' ',
+        languageInstructions: 'Give Hanja readings',
+        languageName: 'Korean',
+      );
+      expect(out, contains('formats above:\n"""\nGive Hanja readings\n"""'));
+      expect(out, isNot(contains('And these for')));
+      expect(
+        LessonAiPrompt.withInstructions('base', '', languageInstructions: ' '),
+        'base',
+      );
+    });
+
+    test('persists language instructions and drops empty ones', () async {
+      SharedPreferences.setMockInitialValues({});
+      await StorageService.saveLanguageAiInstructions({
+        'ko': 'Give Hanja readings',
+        'zh': 'Explain each character',
+      });
+      expect(await StorageService.loadLanguageAiInstructions(), {
+        'ko': 'Give Hanja readings',
+        'zh': 'Explain each character',
+      });
+      await StorageService.saveLanguageAiInstructions({});
+      expect(await StorageService.loadLanguageAiInstructions(), isEmpty);
+    });
+
     test('clips very long instructions', () {
       final out = LessonAiPrompt.withInstructions(
         'base',

@@ -16,6 +16,10 @@ abstract class _AppProviderState extends ChangeNotifier
 
   String _aiInstructions = '';
 
+  /// The learner's AI instructions for one language each, by
+  /// `Lesson.aiInstructionsKeyOf`, sent only with that language's chats.
+  Map<String, String> _languageAiInstructions = {};
+
   /// The language picked to be shown, as a [Lesson.languageKey]. See
   /// [activeLanguage] for the one in effect.
   String? _pickedLanguage;

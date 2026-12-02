@@ -46,6 +46,8 @@ class StorageService {
   static const String _keyAutoplay = 'lingua_srs_autoplay';
   static const String _keyShowAi = 'lingua_srs_show_ai';
   static const String _keyAiInstructions = 'lingua_srs_ai_instructions';
+  static const String _keyLanguageAiInstructions =
+      'lingua_srs_language_ai_instructions';
   static const String _keyActiveLanguage = 'lingua_srs_active_language';
   static const String _keyPronunciation = 'lingua_srs_pronunciation';
   static const String _keyLessonHierarchyOrder =
@@ -527,6 +529,39 @@ class StorageService {
       await prefs.remove(_keyAiInstructions);
     } else {
       await prefs.setString(_keyAiInstructions, text);
+    }
+  }
+
+  /// The learner's AI instructions for one language each, by
+  /// `Lesson.aiInstructionsKeyOf`. Entries that are not text are skipped.
+  static Future<Map<String, String>> loadLanguageAiInstructions() async {
+    final prefs = await SharedPreferences.getInstance();
+    final json = prefs.getString(_keyLanguageAiInstructions);
+    if (json == null || json.isEmpty) return {};
+    try {
+      final decoded = jsonDecode(json);
+      if (decoded is! Map) return {};
+      return {
+        for (final entry in decoded.entries)
+          if (entry.value is String && (entry.value as String).isNotEmpty)
+            '${entry.key}': entry.value as String,
+      };
+    } on FormatException {
+      return {};
+    }
+  }
+
+  static Future<void> saveLanguageAiInstructions(
+    Map<String, String> instructions,
+  ) async {
+    final prefs = await SharedPreferences.getInstance();
+    if (instructions.isEmpty) {
+      await prefs.remove(_keyLanguageAiInstructions);
+    } else {
+      await prefs.setString(
+        _keyLanguageAiInstructions,
+        jsonEncode(instructions),
+      );
     }
   }
 
