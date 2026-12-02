@@ -139,13 +139,20 @@ mixin _LanguagesArea on _AppProviderState {
 String? _currentKey(String? language) =>
     language == null ? null : Lesson.languageKeyOf(language);
 
-/// [byLanguage], saved by [Lesson.languageKey], under the keys the app uses
-/// now ([_currentKey]). Of languages that come to one key, the first keeps
-/// its value.
-Map<String, V> _currentKeys<V>(Map<String, V> byLanguage) {
-  final current = <String, V>{};
+/// Limit sizes by language, saved by [Lesson.languageKey], under the keys
+/// the app uses now ([_currentKey]). Of languages that come to one key, the
+/// stricter size is kept: the smaller, where null is no limit.
+Map<String, int?> _currentLimits(Map<String, int?> byLanguage) {
+  final current = <String, int?>{};
   for (final entry in byLanguage.entries) {
-    current.putIfAbsent(Lesson.languageKeyOf(entry.key), () => entry.value);
+    final key = Lesson.languageKeyOf(entry.key);
+    final size = entry.value;
+    if (!current.containsKey(key)) {
+      current[key] = size;
+    } else if (size != null) {
+      final known = current[key];
+      current[key] = known == null ? size : min(known, size);
+    }
   }
   return current;
 }

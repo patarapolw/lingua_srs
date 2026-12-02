@@ -11,9 +11,20 @@ class ChineseSupport extends LanguageSupport {
   Set<String> get aliases => const {'cmn'};
 
   /// Mainland, Taiwan and every other Mandarin are one language to switch
-  /// to: their lessons, pools, study queue and limits are shared.
+  /// to, `zh`: their lessons, pools, study queue and limits are shared.
+  /// Cantonese ([isCantonese]) is a language of its own, `yue`.
   @override
-  bool get mergesVariants => true;
+  String switchKey(String language) => isCantonese(language) ? 'yue' : code;
+
+  /// Whether [language], a `zh` tag, is Cantonese: `zh-yue`, or the
+  /// Chinese of Hong Kong or Macau (`zh-HK`, `zh-Hant-MO`), whose voices are
+  /// Cantonese.
+  static bool isCantonese(String language) {
+    final subtags = language.trim().toLowerCase().split(RegExp(r'[-_]'));
+    return subtags
+        .skip(1)
+        .any((tag) => const {'yue', 'hk', 'mo'}.contains(tag));
+  }
 
   /// Whether [text] has Han characters in it.
   static bool isWrittenIn(String text) => Scripts.han.hasMatch(text);

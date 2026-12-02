@@ -62,11 +62,10 @@ class LanguageSupport {
   /// for Mandarin.
   Set<String> get aliases => const {};
 
-  /// Whether every variant of this language (each region, script and
-  /// [aliases] code) is learned as one language, under [code], in the
-  /// language switch. Otherwise a region that tells a variant apart keeps it
-  /// apart (`pt-br` and `pt-pt`).
-  bool get mergesVariants => false;
+  /// The key [language], a tag of this language, has in the language
+  /// switch (`Lesson.languageKey`), when this language decides it: `zh` for
+  /// every Mandarin. Null leaves it to the rule for every language.
+  String? switchKey(String language) => null;
 
   /// [language] as a lowercase code without a region or script.
   static String codeOf(String language) =>

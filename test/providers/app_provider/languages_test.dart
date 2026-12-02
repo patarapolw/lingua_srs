@@ -132,11 +132,45 @@ void main() {
     for (final lesson in lessons) lesson.displayTitle,
   ];
 
-  test('languageKey tells regions apart and drops one that adds nothing', () {
-    expect(Lesson(targetLanguage: 'ko', title: 'L').languageKey, 'ko');
-    expect(Lesson(title: 'L', targetLanguage: 'ko-KR').languageKey, 'ko');
-    expect(Lesson(title: 'L', targetLanguage: 'pt_BR').languageKey, 'pt-br');
-    expect(Lesson(title: 'L', targetLanguage: 'pt-PT').languageKey, 'pt-pt');
+  test('languageKey is the language, its regions and scripts merged', () {
+    String keyOf(String language) =>
+        Lesson(title: 'L', targetLanguage: language).languageKey;
+    expect(keyOf('ko'), 'ko');
+    expect(keyOf('ko-KR'), 'ko');
+    expect(keyOf('de-AT'), 'de');
+    expect(keyOf('DE_ch'), 'de');
+    expect(keyOf('sr-Latn'), 'sr');
+    expect(keyOf('sr-Cyrl-RS'), 'sr');
+  });
+
+  test('languageKey keeps English, Spanish, Portuguese, French and Arabic '
+      'regions apart', () {
+    String keyOf(String language) =>
+        Lesson(title: 'L', targetLanguage: language).languageKey;
+    expect(keyOf('en'), 'en');
+    expect(keyOf('en_GB'), 'en-gb');
+    expect(keyOf('es-MX'), 'es-mx');
+    expect(keyOf('pt_BR'), 'pt-br');
+    expect(keyOf('pt-PT'), 'pt-pt');
+    expect(keyOf('fr-CA'), 'fr-ca');
+    expect(keyOf('ar-EG'), 'ar-eg');
+  });
+
+  test('languageKey is yue for Cantonese, apart from Mandarin', () {
+    for (final language in [
+      'yue',
+      'yue-HK',
+      'zh-yue',
+      'zh-HK',
+      'zh_Hant_HK',
+      'zh-MO',
+    ]) {
+      expect(
+        Lesson(title: 'L', targetLanguage: language).languageKey,
+        'yue',
+        reason: language,
+      );
+    }
   });
 
   test('languageKey is zh for every Mandarin', () {
@@ -364,20 +398,24 @@ void main() {
     });
   });
 
-  testWidgets('limit sizes saved under a Mandarin region go to zh', (
-    tester,
-  ) async {
-    final provider = await loadedProvider(tester, {
-      // As saved before Mandarin variants were one language.
-      'lingua_srs_language_max_new_cards_24h': '{"zh-tw":3,"ko":5}',
-    });
-    await import(tester, provider, _korean);
-    await import(tester, provider, _mainland);
+  testWidgets(
+    'the stricter limit sizes saved under Mandarin regions go to zh',
+    (tester) async {
+      final provider = await loadedProvider(tester, {
+        // As saved before Mandarin variants were one language.
+        'lingua_srs_language_max_new_cards_24h': '{"zh-tw":3,"zh-cn":2,"ko":5}',
+        'lingua_srs_language_max_reviews_24h': '{"zh-tw":null,"zh-cn":40}',
+      });
+      await import(tester, provider, _korean);
+      await import(tester, provider, _mainland);
 
-    expect(provider.languages, ['ko', 'zh']);
-    expect(provider.maxNewCards24hOf('zh'), 3);
-    expect(provider.maxNewCards24hOf('ko'), 5);
-  });
+      expect(provider.languages, ['ko', 'zh']);
+      // The stricter of the two: the smaller, and a size over no limit.
+      expect(provider.maxNewCards24hOf('zh'), 2);
+      expect(provider.maxReviews24hOf('zh'), 40);
+      expect(provider.maxNewCards24hOf('ko'), 5);
+    },
+  );
 
   group('activity and limits', () {
     final day = DateTime(2026, 1, 5);
