@@ -1,3 +1,6 @@
+/// Saved AI discussion messages.
+library;
+
 import 'saved_time.dart';
 
 class AiDiscussionMessage {

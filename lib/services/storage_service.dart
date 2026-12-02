@@ -1,3 +1,6 @@
+/// Local persistence and debug seed data.
+library;
+
 import 'dart:convert';
 import 'dart:io';
 

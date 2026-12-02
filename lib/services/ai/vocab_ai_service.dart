@@ -1,3 +1,6 @@
+/// AI merge suggestions and similar-meaning hints.
+library;
+
 import 'dart:convert';
 
 import '../../languages/language_support.dart';

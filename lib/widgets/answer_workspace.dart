@@ -1,3 +1,6 @@
+/// Per-card handwriting or typed answer area.
+library;
+
 import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';

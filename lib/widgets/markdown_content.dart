@@ -1,3 +1,6 @@
+/// Markdown renderer for notes and chat.
+library;
+
 import 'dart:ui' as ui;
 
 import 'package:material_ui/material_ui.dart';

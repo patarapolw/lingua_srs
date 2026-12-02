@@ -1,3 +1,6 @@
+/// New-account and password-change validation.
+library;
+
 import 'dart:convert';
 import 'dart:math';
 

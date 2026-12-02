@@ -93,27 +93,49 @@ void main() {
 
   group('docs/architecture.md', () {
     final architecture = _readDoc('docs/architecture.md');
-    final libFiles = [
-      for (final entity in Directory('lib').listSync(recursive: true))
-        if (entity is File && entity.path.endsWith('.dart'))
-          entity.uri.pathSegments.last,
-    ];
 
-    test('lists every Dart file under lib/', () {
+    /// The folders the layout describes, as their names.
+    final listed = {
+      for (final m in RegExp(r'([A-Za-z0-9_.-]+)/').allMatches(architecture))
+        m[1]!,
+    };
+
+    test('lists every source folder', () {
       final missing = [
-        for (final name in libFiles)
-          if (!architecture.contains(name)) name,
-      ];
+        for (final root in ['lib', 'test', 'worker', 'tool'])
+          for (final entity in Directory(root).listSync(recursive: true))
+            if (entity is Directory &&
+                !entity.path.contains('node_modules') &&
+                !entity.uri.pathSegments.any((s) => s.startsWith('.')))
+              entity.uri.pathSegments.where((s) => s.isNotEmpty).last,
+      ].where((name) => !listed.contains(name)).toSet();
       expect(missing, isEmpty, reason: 'Not in architecture.md: $missing');
     });
 
-    test('does not list Dart files that no longer exist', () {
-      final listed = RegExp(r'[a-z0-9_]+\.dart').allMatches(architecture);
-      final stale = [
-        for (final match in listed)
-          if (!libFiles.contains(match[0])) match[0]!,
-      ];
-      expect(stale, isEmpty, reason: 'Not in lib/: $stale');
+    test('lists no folder that no longer exists', () {
+      final names = <String>{};
+      void walk(Directory dir) {
+        for (final entity in dir.listSync()) {
+          if (entity is! Directory) continue;
+          final name = entity.uri.pathSegments.where((s) => s.isNotEmpty).last;
+          if (const {
+            '.git',
+            '.dart_tool',
+            'build',
+            'node_modules',
+          }.contains(name)) {
+            continue;
+          }
+          names.add(name);
+          walk(entity);
+        }
+      }
+
+      walk(Directory('.'));
+      final stale = listed.difference(names)
+        ..remove('lingua_srs')
+        ..remove('..');
+      expect(stale, isEmpty, reason: 'Not in the repo: $stale');
     });
   });
 

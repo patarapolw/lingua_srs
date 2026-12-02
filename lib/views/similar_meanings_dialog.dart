@@ -1,3 +1,6 @@
+/// Review AI-suggested hints for similar words.
+library;
+
 import 'package:material_ui/material_ui.dart';
 
 import '../models/lesson.dart';

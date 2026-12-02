@@ -1,3 +1,6 @@
+/// OS-backed secure storage for credentials.
+library;
+
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
 abstract interface class SecretStorage {

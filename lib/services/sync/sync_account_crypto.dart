@@ -1,3 +1,6 @@
+/// Password-derived sync keys and wrapped data key.
+library;
+
 import 'dart:convert';
 import 'dart:isolate';
 

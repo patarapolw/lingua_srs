@@ -1,3 +1,6 @@
+/// Exports lessons and units as a ZIP of Markdown files.
+library;
+
 import 'dart:convert';
 
 import 'package:archive/archive.dart';

@@ -1,3 +1,6 @@
+/// Sync account creation, confirmation, password changes and recovery codes.
+library;
+
 import 'dart:convert';
 import 'dart:math';
 

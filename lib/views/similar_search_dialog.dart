@@ -1,3 +1,6 @@
+/// Search similar English meanings to write a front hint.
+library;
+
 import 'package:material_ui/material_ui.dart';
 
 import '../models/lesson.dart';

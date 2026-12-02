@@ -1,3 +1,6 @@
+/// SM-2 algorithm implementation.
+library;
+
 import 'dart:io';
 import 'dart:math';
 

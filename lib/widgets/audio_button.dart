@@ -1,3 +1,6 @@
+/// Audio play/stop indicator.
+library;
+
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
