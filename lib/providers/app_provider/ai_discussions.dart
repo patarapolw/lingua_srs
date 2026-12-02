@@ -53,6 +53,36 @@ mixin _AiDiscussionsArea on _AppProviderState {
     notifyListeners();
   }
 
+  /// How often each offered question was tapped and sent as it was, by id.
+  /// See [SuggestedQuestionTaps].
+  Map<String, SuggestedQuestionTap> get suggestedQuestionTaps =>
+      Map.unmodifiable(_suggestedQuestionTaps);
+
+  /// Counts [question], offered from [source], as tapped and sent unchanged
+  /// in an AI chat about [subject] (a word, or a lesson's title). Saved on the
+  /// device only; nothing is shown and nothing syncs.
+  Future<void> recordSuggestedQuestionTap({
+    required String question,
+    required String subject,
+    required String language,
+    required TypedQuestionScope scope,
+    required SuggestedQuestionSource source,
+    DateTime? now,
+  }) async {
+    final next = SuggestedQuestionTaps.recordTap(
+      _suggestedQuestionTaps,
+      question: question,
+      subject: subject,
+      language: language,
+      scope: scope,
+      source: source,
+      now: now ?? DateTime.now(),
+    );
+    if (identical(next, _suggestedQuestionTaps)) return;
+    _suggestedQuestionTaps = next;
+    await StorageService.saveSuggestedQuestionTaps(_suggestedQuestionTaps);
+  }
+
   /// Stops offering the typed question with [id].
   Future<void> removeTypedQuestion(String id) async {
     if (!_typedQuestions.containsKey(id)) return;

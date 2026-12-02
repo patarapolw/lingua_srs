@@ -46,6 +46,10 @@ abstract class _AppProviderState extends ChangeNotifier
   /// [TypedQuestions].
   Map<String, TypedQuestion> _typedQuestions = {};
 
+  /// How often each offered AI question was tapped and sent, by id. See
+  /// [SuggestedQuestionTaps].
+  Map<String, SuggestedQuestionTap> _suggestedQuestionTaps = {};
+
   bool _isLoading = true;
 
   String? _selectedLessonId;
