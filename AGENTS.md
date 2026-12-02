@@ -53,6 +53,11 @@ Flutter app (Dart, `provider` state management). See [README.md](README.md) for 
   - When a task is mixed, say which part fits where.
 - Don't commit and push on every turn. Each one costs time, and each push starts CI again. Run the whole `flutter analyze` and `flutter test` once, when the change is done, not after every step. They are slow, but they catch before a push what CI would otherwise report after one. Then commit, and push only when the person asks. Before a push, check `git status -sb` to see where it goes.
 
+## Cloud sessions
+
+- Before making a code change that changes the UI in a way someone has to decide (which controls appear and where, their size and order, on-screen wording, what fits on a narrow phone), warn the person first, before writing the code. Name the UI choices, give your recommendation, and let them choose: decide now, or move that part to a local session, where the change can be seen on a device. A cloud session can't show the running app, so a layout it picks alone is often redone locally, as the No limit switch and limit chips of #331 were.
+- No warning is needed when there is no UI choice to make: logic, tests, docs, or a UI change whose look the issue or the person already settled.
+
 ## Flutter in a cloud session (optional)
 
 A cloud session can download the full Flutter SDK from the same host as the Dart SDK. This has been run end to end in a cloud session (Flutter 3.50.1): the download and extraction, `flutter pub get`, `flutter analyze` and `flutter test`.
