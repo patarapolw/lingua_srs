@@ -1,14 +1,18 @@
 import 'dart:convert';
 
 import '../../models/ai_discussion_message.dart';
+import '../../languages/language_ai_questions.dart';
+import '../../languages/language_support.dart';
 import '../../models/vocab_item.dart';
 
 /// The questions the AI chats offer as buttons.
 ///
 /// What is asked depends on the language being learned, so each language has
-/// its own set of questions, and a language without one gets no word questions
-/// and no AI suggestions. Korean and Mandarin Chinese have one. To add a
-/// language, extend [_LanguageQuestions] and list it in [_languages].
+/// its own set of questions ([LanguageSupport.aiQuestions]), and a language
+/// without one gets no word questions and no AI suggestions. Korean and
+/// Mandarin Chinese have one, in their folders under `lib/languages/`. To add
+/// a language, extend [LanguageAiQuestions] there and return it from its
+/// `LanguageSupport`.
 ///
 /// After an answer, a few of the fixed questions are swapped for questions the
 /// AI suggests from that answer, and the result never has more than
@@ -34,11 +38,6 @@ class AiQuestionSuggestions {
   /// Longest AI question that is shown, in case it did not keep to that.
   static const maxAiQuestionLength = 80;
 
-  static const Map<String, _LanguageQuestions> _languages = {
-    'ko': _KoreanQuestions(),
-    'zh': _MandarinQuestions(),
-  };
-
   /// Whether there are questions for [language], a code like `ko` (a region
   /// as in `ko-KR` and the English name are accepted too).
   static bool supports(String language) => _forLanguage(language) != null;
@@ -48,9 +47,11 @@ class AiQuestionSuggestions {
   /// [supports]ed keeps what comes before its region.
   static String languageCode(String language) {
     final code = language.trim().toLowerCase().split(RegExp(r'[-_]')).first;
-    for (final entry in _languages.entries) {
-      if (entry.key == code || entry.value.names.contains(code)) {
-        return entry.key;
+    for (final support in LanguageSupport.all) {
+      final questions = support.aiQuestions;
+      if (questions == null) continue;
+      if (support.code == code || questions.names.contains(code)) {
+        return support.code;
       }
     }
     return code;
@@ -323,17 +324,10 @@ class AiQuestionSuggestions {
   }
 
   /// The questions for [language], or null if there are none.
-  static _LanguageQuestions? _forLanguage(String language) {
-    final code = language.trim().toLowerCase().split(RegExp(r'[-_]')).first;
-    for (final entry in _languages.entries) {
-      if (entry.key == code || entry.value.names.contains(code)) {
-        return entry.value;
-      }
-    }
-    return null;
-  }
+  static LanguageAiQuestions? _forLanguage(String language) =>
+      LanguageSupport.of(languageCode(language)).aiQuestions;
 
-  static _LanguageQuestions _require(String language) =>
+  static LanguageAiQuestions _require(String language) =>
       _forLanguage(language) ??
       (throw ArgumentError.value(language, 'language', 'Not supported.'));
 
@@ -350,258 +344,4 @@ class AiQuestionSuggestions {
         ? trimmed
         : '${trimmed.substring(0, length)}…';
   }
-}
-
-/// The questions asked about the words of one language.
-abstract class _LanguageQuestions {
-  const _LanguageQuestions();
-
-  /// The English name of the language.
-  String get name;
-
-  /// What a lesson can call the language instead of its code, lower case.
-  List<String> get names => [name.toLowerCase()];
-
-  /// A line telling the AI what kind of follow-up questions are the most
-  /// useful to a learner of this language.
-  String get practicalFocus;
-
-  /// A few short questions that show the AI the style that is wanted.
-  List<String> get exampleQuestions;
-
-  /// Whether [word] looks like a verb or adjective in its dictionary form, for
-  /// when the data does not say. A guess that can be wrong.
-  bool looksLikeVerbOrAdjective(String word);
-
-  /// Whether [text] has words written in this language.
-  bool hasTargetText(String text);
-
-  /// For a chat with no messages. [AiQuestionSuggestions.maxQuestions] of them
-  /// are shown, from the first.
-  List<String> wordFirst({
-    required String word,
-    required bool hasSentence,
-    required bool verbOrAdjective,
-  });
-
-  /// For a chat with messages, most useful first.
-  List<String> wordFollowUps({
-    required String word,
-    required bool hasSentence,
-    required bool verbOrAdjective,
-  });
-}
-
-class _KoreanQuestions extends _LanguageQuestions {
-  const _KoreanQuestions();
-
-  @override
-  String get name => 'Korean';
-
-  @override
-  String get practicalFocus =>
-      'Favor practical use: common, natural ways to use a word, useful '
-      'expressions, how it sounds, and how Koreans actually say it. '
-      'A noun has a register (casual, neutral, formal, honorific words), not '
-      'speech levels. A verb or adjective takes speech-level endings, and its '
-      'dictionary form has none.';
-
-  /// Verbs and adjectives are listed ending in 다: 먹다, 예쁘다, 공부하다. A few
-  /// nouns end in it too, such as 바다, and are taken for verbs when nothing
-  /// else says they are not.
-  @override
-  bool looksLikeVerbOrAdjective(String word) => word.trim().endsWith('다');
-
-  /// Hangul syllables and jamo.
-  static final _hangul = RegExp(r'[\u1100-\u11FF\u3130-\u318F\uAC00-\uD7A3]');
-
-  @override
-  bool hasTargetText(String text) => _hangul.hasMatch(text);
-
-  @override
-  List<String> get exampleQuestions => const [
-    'How do I say this politely?',
-    'How else can I use this word?',
-    'How else could I say "[short phrase]"?',
-    'What are common mistakes with this word?',
-    'Show me a short dialogue using it.',
-  ];
-
-  // A verb or adjective is on the card in its dictionary form, so what is
-  // asked about it is its forms, and speech levels show in the endings. A noun
-  // has no endings, so it is asked about its register instead. A sentence has
-  // a speech level whatever the word is.
-
-  @override
-  List<String> wordFirst({
-    required String word,
-    required bool hasSentence,
-    required bool verbOrAdjective,
-  }) => [
-    _origin(word),
-    if (hasSentence) _sentenceGrammar,
-    if (verbOrAdjective) _irregular(word) else _register(word),
-    if (verbOrAdjective) _anotherExample(word),
-    if (verbOrAdjective) _speechLevels(word),
-    if (hasSentence) _sentenceSpeechLevel,
-    if (!verbOrAdjective) _anotherExample(word),
-  ];
-
-  @override
-  List<String> wordFollowUps({
-    required String word,
-    required bool hasSentence,
-    required bool verbOrAdjective,
-  }) => [
-    if (hasSentence) _sentenceSpeechLevel,
-    if (hasSentence) _sentenceExpressions,
-    if (verbOrAdjective) _irregular(word),
-    _otherUses(word),
-    _anotherExample(word),
-    verbOrAdjective ? _conjugatedSounds(word) : _pronunciation(word),
-    if (verbOrAdjective) _speechLevels(word) else _register(word),
-    verbOrAdjective ? _quizInSentences(word) : _quiz(word),
-    _similarWords(word),
-  ];
-
-  static String _origin(String word) =>
-      'Is "$word" Sino-Korean (Hanja) or native Korean?';
-
-  static const _sentenceGrammar =
-      "Break down this sentence's grammar and particles.";
-
-  static const _sentenceSpeechLevel =
-      'What speech level is this sentence in? Show the other levels.';
-
-  static const _sentenceExpressions =
-      'Which useful phrases from this sentence can I reuse?';
-
-  static String _otherUses(String word) => 'What other ways can I use "$word"?';
-
-  static String _register(String word) =>
-      'What register is "$word"? Is there a more polite word for it?';
-
-  static String _speechLevels(String word) =>
-      'Show "$word" in the different speech levels.';
-
-  static String _irregular(String word) =>
-      'Is "$word" irregular? If so, how does it change?';
-
-  static String _pronunciation(String word) =>
-      'How is "$word" pronounced? Which sound rules apply?';
-
-  static String _conjugatedSounds(String word) =>
-      'Which sound rules affect "$word" when it conjugates?';
-
-  static String _quiz(String word) =>
-      'Quiz me on "$word" with 3 short questions.';
-
-  static String _quizInSentences(String word) =>
-      'Quiz me on "$word" in sentences, 3 questions.';
-
-  static String _similarWords(String word) =>
-      'How is "$word" different from similar words?';
-
-  static String _anotherExample(String word) =>
-      'Show me more example sentences with "$word".';
-}
-
-class _MandarinQuestions extends _LanguageQuestions {
-  const _MandarinQuestions();
-
-  @override
-  String get name => 'Mandarin Chinese';
-
-  @override
-  List<String> get names => const ['mandarin chinese', 'mandarin', 'chinese'];
-
-  @override
-  String get practicalFocus =>
-      'Favor practical use: common, natural ways to use a word, its pinyin '
-      'and tones, what its characters mean, common collocations, and '
-      'measure words for nouns. Mandarin verbs and adjectives do not '
-      'conjugate: they take aspect particles (了, 过, 着) and complements.';
-
-  /// Nothing in how a Mandarin word is written says it is a verb.
-  @override
-  bool looksLikeVerbOrAdjective(String word) => false;
-
-  /// Han characters, simplified or traditional.
-  static final _han = RegExp(r'[\u3400-\u4DBF\u4E00-\u9FFF\uF900-\uFAFF]');
-
-  @override
-  bool hasTargetText(String text) => _han.hasMatch(text);
-
-  @override
-  List<String> get exampleQuestions => const [
-    'Which measure word goes with it?',
-    'How else can I use this word?',
-    'How else could I say "[short phrase]"?',
-    'What are common mistakes with this word?',
-    'Show me a short dialogue using it.',
-  ];
-
-  // A noun is asked its measure word; a verb or adjective, which has no
-  // forms to learn, how it takes aspect particles and complements.
-
-  @override
-  List<String> wordFirst({
-    required String word,
-    required bool hasSentence,
-    required bool verbOrAdjective,
-  }) => [
-    _characters(word),
-    if (hasSentence) _sentenceGrammar,
-    _pronunciation(word),
-    if (verbOrAdjective) _aspect(word) else _measureWord(word),
-    _anotherExample(word),
-  ];
-
-  @override
-  List<String> wordFollowUps({
-    required String word,
-    required bool hasSentence,
-    required bool verbOrAdjective,
-  }) => [
-    if (hasSentence) _sentenceExpressions,
-    _pronunciation(word),
-    if (verbOrAdjective) _aspect(word) else _measureWord(word),
-    _otherUses(word),
-    _anotherExample(word),
-    _otherForm(word),
-    _quiz(word),
-    _similarWords(word),
-  ];
-
-  static String _characters(String word) =>
-      'What does each character in "$word" mean?';
-
-  static const _sentenceGrammar =
-      "Break down this sentence's word order and grammar.";
-
-  static const _sentenceExpressions =
-      'Which useful phrases from this sentence can I reuse?';
-
-  static String _pronunciation(String word) =>
-      'How is "$word" pronounced? Give the pinyin and any tone changes.';
-
-  static String _measureWord(String word) =>
-      'Which measure word goes with "$word"?';
-
-  static String _aspect(String word) =>
-      'How is "$word" used with 了, 过 and complements?';
-
-  static String _otherUses(String word) => 'What other ways can I use "$word"?';
-
-  static String _otherForm(String word) =>
-      'How is "$word" written in simplified and traditional characters?';
-
-  static String _quiz(String word) =>
-      'Quiz me on "$word" with 3 short questions.';
-
-  static String _similarWords(String word) =>
-      'How is "$word" different from similar words?';
-
-  static String _anotherExample(String word) =>
-      'Show me more example sentences with "$word".';
 }
