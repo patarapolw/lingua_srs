@@ -793,17 +793,22 @@ void main() {
       expect(provider.remainingNewCards24h, 0);
     });
 
-    testWidgets('the No limit switch turns a limit off, and back on', (
+    testWidgets('the No limit checkbox turns a limit off, and back on', (
       tester,
     ) async {
       final provider = await loadedProvider(tester);
       await openSettings(tester, provider);
 
       final noNewCardLimit = find.byKey(const ValueKey('no-new-card-limit'));
+      bool? checked(Finder noLimit) => tester
+          .widget<Checkbox>(
+            find.descendant(of: noLimit, matching: find.byType(Checkbox)),
+          )
+          .value;
       await tester.ensureVisible(noNewCardLimit);
       await tester.tap(noNewCardLimit);
       await tester.pump();
-      // The field is not used while the switch is on.
+      // The field is not used while the box is ticked.
       expect(tester.widget<TextField>(newCardsField).enabled, isFalse);
       await tester.enterText(reviewsField, '');
       final noReviewLimit = find.byKey(const ValueKey('no-review-limit'));
@@ -821,16 +826,17 @@ void main() {
       expect(provider.remainingNewCards24h, greaterThan(1000));
       expect(await tester.runAsync(StorageService.loadMaxNewCards24h), isNull);
 
-      // Opened again, the switches are on and the fields keep a size.
+      // Opened again, the boxes are ticked and the fields keep a size.
       await openSettings(tester, provider);
-      expect(tester.widget<SwitchListTile>(noNewCardLimit).value, isTrue);
+      expect(checked(noNewCardLimit), isTrue);
       expect(textOf(tester, newCardsField), '10');
-      // A chip turns the switch off.
+      // A chip unticks it.
       final five = find.widgetWithText(ActionChip, '5');
       await tester.ensureVisible(five);
       await tester.tap(five);
       await tester.pump();
-      expect(tester.widget<SwitchListTile>(noNewCardLimit).value, isFalse);
+      expect(checked(noNewCardLimit), isFalse);
+      expect(tester.widget<TextField>(newCardsField).enabled, isTrue);
       await tester.ensureVisible(save);
       await tester.tap(save);
       await tester.pumpAndSettle();
@@ -838,24 +844,43 @@ void main() {
       expect(provider.maxReviews24h, isNull);
     });
 
-    testWidgets('the preset chips fill the new-card field', (tester) async {
+    testWidgets('the chips fill in a size, 0 included', (tester) async {
       final provider = await loadedProvider(tester);
       await openSettings(tester, provider);
 
-      final twenty = find.widgetWithText(ActionChip, '20');
-      await tester.ensureVisible(twenty);
-      await tester.tap(twenty);
+      final ten = find.widgetWithText(ActionChip, '10');
+      await tester.ensureVisible(ten);
+      await tester.tap(ten);
       await tester.pump();
-      expect(textOf(tester, newCardsField), '20');
+      expect(textOf(tester, newCardsField), '10');
 
-      // There is no Unlimited chip; 0 is a size.
-      expect(find.widgetWithText(ActionChip, 'Unlimited'), findsNothing);
       final zero = find.widgetWithText(ActionChip, '0');
       await tester.ensureVisible(zero);
       await tester.tap(zero);
       await tester.pump();
       expect(textOf(tester, newCardsField), '0');
       expect(textOf(tester, reviewsField), '100');
+    });
+
+    testWidgets('the chips and No limit share a line on a narrow phone', (
+      tester,
+    ) async {
+      tester.view
+        ..physicalSize = const Size(320 * 3, 640 * 3)
+        ..devicePixelRatio = 3;
+      addTearDown(tester.view.reset);
+      final provider = await loadedProvider(tester);
+      await openSettings(tester, provider);
+
+      final noNewCardLimit = find.byKey(const ValueKey('no-new-card-limit'));
+      await tester.ensureVisible(noNewCardLimit);
+      await tester.pump();
+      expect(tester.takeException(), isNull);
+      final line = tester.getCenter(noNewCardLimit).dy;
+      for (final value in ['0', '10']) {
+        final chip = find.widgetWithText(ActionChip, value);
+        expect((tester.getCenter(chip).dy - line).abs(), lessThan(8));
+      }
     });
 
     testWidgets('an invalid new-card value is rejected and nothing is saved', (

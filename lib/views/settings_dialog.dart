@@ -212,19 +212,64 @@ class _SettingsDialogState extends State<_SettingsDialogBody> {
     }
   }
 
-  /// A *No limit* switch for one of the 24-hour limits. While it is on,
-  /// the limit's field and its chips' number are not used.
-  Widget _noLimitSwitch({
-    required Key key,
-    required bool value,
-    required ValueChanged<bool> onChanged,
-  }) => SwitchListTile(
-    key: key,
-    contentPadding: EdgeInsets.zero,
-    title: const Text('No limit'),
-    value: value,
-    onChanged: _saving ? null : onChanged,
-  );
+  /// The row under one of the 24-hour limits' fields: compact chips that
+  /// fill in a common size on the left, and a *No limit* checkbox on the
+  /// right. While it is ticked, the field is disabled and not read; a chip
+  /// unticks it.
+  Widget _limitRow({
+    required Key noLimitKey,
+    required List<int> presets,
+    required bool noLimit,
+    required ValueChanged<bool> onNoLimit,
+    required ValueChanged<int> onPreset,
+  }) {
+    final enabled = !_saving;
+    return Padding(
+      padding: const EdgeInsets.only(top: 8),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Expanded(
+            child: Wrap(
+              spacing: 6,
+              runSpacing: 6,
+              children: [
+                for (final value in presets)
+                  ActionChip(
+                    label: Text('$value'),
+                    visualDensity: VisualDensity.compact,
+                    materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    onPressed: enabled ? () => onPreset(value) : null,
+                  ),
+              ],
+            ),
+          ),
+          InkWell(
+            key: noLimitKey,
+            borderRadius: BorderRadius.circular(8),
+            onTap: enabled ? () => onNoLimit(!noLimit) : null,
+            child: Padding(
+              padding: const EdgeInsets.only(right: 4),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Checkbox(
+                    value: noLimit,
+                    visualDensity: VisualDensity.compact,
+                    materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    onChanged: enabled
+                        ? (value) => onNoLimit(value ?? false)
+                        : null,
+                  ),
+                  const Text('No limit'),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
 
   Future<void> _removeApiKey() async {
     setState(() => _saving = true);
@@ -975,15 +1020,7 @@ class _SettingsDialogState extends State<_SettingsDialogBody> {
               const Text(
                 'Maximum number of due cards you can review in any rolling 24-hour window. At 0, only the short repeats of cards you got wrong come up.',
               ),
-              _noLimitSwitch(
-                key: const ValueKey('no-review-limit'),
-                value: _noReviewLimit,
-                onChanged: (value) => setState(() {
-                  _noReviewLimit = value;
-                  _maxReviewsError = null;
-                }),
-              ),
-              const SizedBox(height: 4),
+              const SizedBox(height: 12),
               TextField(
                 controller: _maxReviewsController,
                 enabled: !_noReviewLimit,
@@ -995,35 +1032,27 @@ class _SettingsDialogState extends State<_SettingsDialogBody> {
                   errorText: _maxReviewsError,
                 ),
               ),
-              const SizedBox(height: 12),
-              Wrap(
-                spacing: 8,
-                children: [50, 100, 200].map((value) {
-                  return ActionChip(
-                    label: Text('$value'),
-                    onPressed: () => setState(() {
-                      _noReviewLimit = false;
-                      _maxReviewsController.text = '$value';
-                      _maxReviewsError = null;
-                    }),
-                  );
-                }).toList(),
+              _limitRow(
+                noLimitKey: const ValueKey('no-review-limit'),
+                presets: const [50, 100, 200],
+                noLimit: _noReviewLimit,
+                onNoLimit: (value) => setState(() {
+                  _noReviewLimit = value;
+                  _maxReviewsError = null;
+                }),
+                onPreset: (value) => setState(() {
+                  _noReviewLimit = false;
+                  _maxReviewsController.text = '$value';
+                  _maxReviewsError = null;
+                }),
               ),
-              const SizedBox(height: 24),
+              const SizedBox(height: 16),
               Text('New cards', style: theme.textTheme.titleSmall),
               const SizedBox(height: 8),
               const Text(
                 'Maximum number of never-seen cards you can start in any rolling 24-hour window. They are studied after your due reviews and do not use up the review limit. At 0, no new cards start, and Learn New Words is not offered.',
               ),
-              _noLimitSwitch(
-                key: const ValueKey('no-new-card-limit'),
-                value: _noNewCardLimit,
-                onChanged: (value) => setState(() {
-                  _noNewCardLimit = value;
-                  _maxNewCardsError = null;
-                }),
-              ),
-              const SizedBox(height: 4),
+              const SizedBox(height: 12),
               TextField(
                 controller: _maxNewCardsController,
                 enabled: !_noNewCardLimit,
@@ -1035,21 +1064,21 @@ class _SettingsDialogState extends State<_SettingsDialogBody> {
                   errorText: _maxNewCardsError,
                 ),
               ),
-              const SizedBox(height: 12),
-              Wrap(
-                spacing: 8,
-                children: [0, 5, 10, 20].map((value) {
-                  return ActionChip(
-                    label: Text('$value'),
-                    onPressed: () => setState(() {
-                      _noNewCardLimit = false;
-                      _maxNewCardsController.text = '$value';
-                      _maxNewCardsError = null;
-                    }),
-                  );
-                }).toList(),
+              _limitRow(
+                noLimitKey: const ValueKey('no-new-card-limit'),
+                presets: const [0, 5, 10],
+                noLimit: _noNewCardLimit,
+                onNoLimit: (value) => setState(() {
+                  _noNewCardLimit = value;
+                  _maxNewCardsError = null;
+                }),
+                onPreset: (value) => setState(() {
+                  _noNewCardLimit = false;
+                  _maxNewCardsController.text = '$value';
+                  _maxNewCardsError = null;
+                }),
               ),
-              const SizedBox(height: 24),
+              const SizedBox(height: 16),
               Text('Backup and restore', style: theme.textTheme.titleSmall),
               const SizedBox(height: 8),
               Text(
