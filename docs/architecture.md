@@ -6,10 +6,10 @@ The source layout, folder by folder. Each Dart file says what it is for in the d
 lingua_srs/
 ├── lib/                               # The Flutter app; main.dart is its entry point
 │   ├── languages/                     # What each language does differently; language_support.dart looks them up by code
-│   │   ├── chinese/                   # Pinyin readings, Simplified and Traditional forms
-│   │   ├── english/                   # English full-text search over meanings
+│   │   ├── chinese/                   # Pinyin readings, Simplified and Traditional forms, AI chat questions
+│   │   ├── english/                   # English meanings: full-text search, senses compared without "to" or articles
 │   │   ├── japanese/                  # Kana readings, kanji of words written in kana
-│   │   └── korean/                    # Hanja, stems for search, romanization and IPA, jamo composition
+│   │   └── korean/                    # Hanja, stems for search, forms of a word, AI chat questions, romanization and IPA
 │   ├── models/                        # Lessons, words, sentences, SRS cards and the other saved data
 │   ├── providers/                     # AppProvider (app_provider.dart)
 │   │   └── app_provider/              # AppProvider's parts: shared state, and a mixin per area

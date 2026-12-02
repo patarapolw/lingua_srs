@@ -1,5 +1,8 @@
+import '../language_ai_questions.dart';
 import '../language_support.dart';
+import 'korean_ai_questions.dart';
 import 'korean_text_search.dart';
+import 'korean_word_forms.dart';
 
 /// Korean: a word's Hangul is how it is read, and its Hanja how a
 /// Sino-Korean word is written.
@@ -75,6 +78,17 @@ class KoreanSupport extends LanguageSupport {
 
   @override
   bool get hasPronunciationLine => true;
+
+  @override
+  LanguageAiQuestions get aiQuestions => const KoreanAiQuestions();
+
+  @override
+  Iterable<(String root, String suffix)> wordRoots(String word) =>
+      KoreanWordForms.roots(word);
+
+  @override
+  bool formsOfEachOther(String a, String b) =>
+      KoreanWordForms.formsOfEachOther(a, b);
 
   @override
   String get aiLessonWordFields =>

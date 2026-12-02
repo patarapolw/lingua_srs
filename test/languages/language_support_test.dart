@@ -278,4 +278,34 @@ void main() {
       expect(LanguageSupport.of('zh').aiSimilarMeaningExample, isNull);
     });
   });
+
+  group('AI questions', () {
+    test('Korean and Chinese have their own questions; others none', () {
+      expect(LanguageSupport.of('ko').aiQuestions?.name, 'Korean');
+      expect(LanguageSupport.of('zh-TW').aiQuestions?.name, 'Mandarin Chinese');
+      for (final language in ['ja', 'en', 'es', null]) {
+        expect(LanguageSupport.of(language).aiQuestions, isNull);
+      }
+    });
+  });
+
+  group('forms of a word', () {
+    test('a Korean word shares its root with its other forms', () {
+      const ko = KoreanSupport();
+      expect(ko.wordRoots('공부하다'), containsAll([('공부하다', ''), ('공부', '하다')]));
+      expect(ko.wordRoots('조용히'), contains(('조용', '히')));
+      expect(ko.formsOfEachOther('', '하다'), isTrue);
+      expect(ko.formsOfEachOther('', ''), isFalse);
+      expect(ko.formsOfEachOther('이', '하다'), isTrue);
+      expect(ko.formsOfEachOther('이', ''), isFalse);
+    });
+
+    test('other languages have no forms to point out', () {
+      for (final language in ['zh', 'ja', 'en', null]) {
+        final support = LanguageSupport.of(language);
+        expect(support.wordRoots('study'), isEmpty);
+        expect(support.formsOfEachOther('', 'ing'), isFalse);
+      }
+    });
+  });
 }

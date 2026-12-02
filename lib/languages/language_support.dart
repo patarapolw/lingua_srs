@@ -1,6 +1,7 @@
 import 'chinese/chinese_support.dart';
 import 'english/english_support.dart';
 import 'japanese/japanese_support.dart';
+import 'language_ai_questions.dart';
 import 'korean/korean_support.dart';
 
 /// A written form of a word besides the word itself, that the edit dialog
@@ -172,6 +173,21 @@ class LanguageSupport {
   /// AI prompt for similar meanings, such as `크다 "big" versus 넓다 "wide"`.
   /// Null when the language has none.
   String? get aiSimilarMeaningExample => null;
+
+  /// The questions the AI chats offer about this language's words, and what
+  /// the AI is told about it. Null for a language without its own questions:
+  /// its chats offer no word questions and no AI-suggested ones.
+  LanguageAiQuestions? get aiQuestions => null;
+
+  /// The roots [word] shares with its other forms, each with what was taken
+  /// off to get it ('' for the word itself), for pointing out an AI-suggested
+  /// word that is another form of one the learner has (공부 for 공부하다).
+  /// [word] has no spaces. Empty for a language without such forms.
+  Iterable<(String root, String suffix)> wordRoots(String word) => const [];
+
+  /// Whether two different words that share a root, taken off as [a] and [b]
+  /// ([wordRoots]), are forms of each other.
+  bool formsOfEachOther(String a, String b) => false;
 
   /// Every language with rules of its own.
   static List<LanguageSupport> get all => _languages;

@@ -1,4 +1,6 @@
+import '../language_ai_questions.dart';
 import '../language_support.dart';
+import 'chinese_ai_questions.dart';
 
 /// Chinese: pinyin readings, and Simplified and Traditional forms.
 class ChineseSupport extends LanguageSupport {
@@ -27,6 +29,9 @@ class ChineseSupport extends LanguageSupport {
 
   @override
   String get readingKey => 'pinyin';
+
+  @override
+  LanguageAiQuestions get aiQuestions => const ChineseAiQuestions();
 
   /// Han characters alone are the word's other form: Traditional in a
   /// Simplified lesson, Simplified in a Traditional one ([isTraditional]).
