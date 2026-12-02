@@ -15,7 +15,7 @@ Flutter app (Dart, `provider` state management). See [README.md](README.md) for 
 ## Conventions
 
 - 2-space indentation, Dart defaults.
-- Lesson/vocabulary parsing lives only in `lib/services/yaml_parser_service.dart`. Do not parse lesson syntax elsewhere.
+- Lesson/vocabulary parsing lives only in `lib/services/yaml_parser_service.dart` and its part files in `lib/services/yaml_parser_service/`. Do not parse lesson syntax elsewhere. `YamlParserService` is a class of statics, which Dart can't spread over files: each public static there forwards to a private function in a part file, where the code is; add new parsing code to the part for its topic, with a forwarder only if code outside the parser calls it.
 - SRS scheduling lives in `lib/services/study/srs_service.dart`.
 - `AppProvider` and the study screen's `State` (`lib/views/study_view.dart`) are each one class built from mixins in part files, in a folder named for the main file and a file named for each area (`lib/providers/app_provider/sync.dart`, `lib/views/study_view/rating.dart`). Split another large file the same way. Add a member to the mixin of its area, and fields to the folder's `state.dart`. A member one area calls on another is declared there too, abstract. Keep members instance methods, not extensions: tests subclass `AppProvider` and override them.
 - Code about one language goes in `lib/languages/<language>/` (e.g. `lib/languages/korean/`), whatever its layer, widgets included. Shared code stays language-neutral: instead of checking `language == 'zh'`, it asks `LanguageSupport.of(language)` (`lib/languages/language_support.dart`), and a language's own rules go in its subclass there (`korean/korean_support.dart`). An unknown language gets the neutral defaults, never Korean's.
