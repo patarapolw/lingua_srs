@@ -1,0 +1,676 @@
+import 'package:material_ui/material_ui.dart';
+import 'package:flutter/rendering.dart';
+import 'package:lingua_srs/models/lesson.dart';
+import 'package:lingua_srs/models/srs_card.dart';
+import 'package:lingua_srs/models/vocab_item.dart';
+import 'package:lingua_srs/views/study_view.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:lingua_srs/providers/app_provider.dart';
+
+import '../support/app_harness.dart';
+
+void main() {
+  setUpAppHarness();
+
+  group('Study progress label', () {
+    Future<Lesson> openStudy(
+      WidgetTester tester, {
+      required bool mistakes,
+    }) async {
+      final provider = await loadedProvider(tester);
+      final lesson = await seed(
+        tester,
+        provider,
+        'Progress',
+        'nouns',
+        '배',
+        'pear',
+      );
+      final vocab = only(lesson);
+      vocab.cardNativeToTarget.isEnabled = false;
+      final card = vocab.cardTargetToNative;
+      card.status = SrsStatus.learning;
+      card.lastRating = SrsRating.again;
+      card.lastMistakeDate = DateTime.now();
+      card.lastReviewed = DateTime.now();
+      await pumpWith(
+        tester,
+        provider,
+        StudyView(
+          lessonId: lesson.id,
+          cramMode: mistakes ? null : CramMode.practice,
+          recentMistakesOnly: mistakes,
+        ),
+      );
+      return lesson;
+    }
+
+    // Test fonts (Ahem) draw every glyph one em wide, about twice as wide as
+    // a real font, so halve the text scale to get realistic text widths.
+    Future<void> useWidth(WidgetTester tester, double width) async {
+      tester.view.physicalSize = Size(width, 2400);
+      tester.platformDispatcher.textScaleFactorTestValue = 0.5;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      await tester.pump();
+    }
+
+    // Nothing in the app bar may be cut off or overflow. A Text that is
+    // truncated (ellipsis or fade) is laid out narrower than its natural
+    // width.
+    void expectAppBarFits(WidgetTester tester) {
+      expect(tester.takeException(), isNull);
+      final paragraphs = tester.renderObjectList<RenderParagraph>(
+        find.descendant(
+          of: find.byType(AppBar),
+          matching: find.byType(RichText),
+        ),
+      );
+      expect(paragraphs, isNotEmpty);
+      for (final p in paragraphs) {
+        expect(
+          p.getMaxIntrinsicWidth(double.infinity),
+          lessThanOrEqualTo(p.size.width + 0.5),
+          reason: 'App bar text is cut off: "${p.text.toPlainText()}"',
+        );
+      }
+    }
+
+    testWidgets('Mistakes progress label, narrow', (tester) async {
+      await openStudy(tester, mistakes: true);
+      await useWidth(tester, 360);
+
+      expect(find.text('1 / 1'), findsOneWidget);
+      expect(find.textContaining('Card 1 of 1'), findsNothing);
+      expectAppBarFits(tester);
+    });
+
+    testWidgets('Mistakes progress label, wide', (tester) async {
+      final lesson = await openStudy(tester, mistakes: true);
+      await useWidth(tester, 1200);
+
+      expect(find.text('${lesson.displayTitle} (1/1)'), findsOneWidget);
+      expect(find.textContaining('Card 1 of 1'), findsNothing);
+      expect(find.text('Recent Mistakes Review'), findsOneWidget);
+      expectAppBarFits(tester);
+    });
+
+    testWidgets('Study progress label is unchanged', (tester) async {
+      final lesson = await openStudy(tester, mistakes: false);
+
+      await useWidth(tester, 1200);
+      expect(find.text('${lesson.displayTitle} (1/1)'), findsOneWidget);
+      expect(find.text('Recent Mistakes Review'), findsNothing);
+      expectAppBarFits(tester);
+
+      await useWidth(tester, 360);
+      expect(find.text('1 / 1'), findsOneWidget);
+      expectAppBarFits(tester);
+    });
+  });
+
+  group('Study card front hints', () {
+    Future<VocabItem> openStudy(
+      WidgetTester tester, {
+      required String pos,
+      required String ko,
+      required String en,
+      required CardDirection direction,
+      void Function(VocabItem)? configure,
+    }) async {
+      final provider = await loadedProvider(tester);
+      final lesson = await seed(tester, provider, 'Study hints', pos, ko, en);
+      final vocab = only(lesson);
+      vocab.cardTargetToNative.isEnabled =
+          direction == CardDirection.targetToNative;
+      vocab.cardNativeToTarget.isEnabled =
+          direction == CardDirection.nativeToTarget;
+      configure?.call(vocab);
+      await pumpWith(tester, provider, StudyView(lessonId: lesson.id));
+      return vocab;
+    }
+
+    Finder rich(String text) => find.textContaining(text, findRichText: true);
+
+    testWidgets(
+      'KO ➔ EN front shows its own hint, not the other direction\'s',
+      (tester) async {
+        await openStudy(
+          tester,
+          pos: 'nouns',
+          ko: '배',
+          en: 'pear',
+          direction: CardDirection.targetToNative,
+          configure: (v) {
+            v.cardTargetToNative.frontHint = 'fruit';
+            v.cardNativeToTarget.frontHint = 'wrong side';
+          },
+        );
+        expect(find.text('배'), findsWidgets);
+        expect(rich('fruit'), findsOneWidget);
+        expect(rich('wrong side'), findsNothing);
+      },
+    );
+
+    testWidgets(
+      'EN ➔ KO front shows its own hint, not the other direction\'s',
+      (tester) async {
+        await openStudy(
+          tester,
+          pos: 'adjectives',
+          ko: '크다',
+          en: 'big',
+          direction: CardDirection.nativeToTarget,
+          configure: (v) {
+            v.cardNativeToTarget.frontHint = 'general size';
+            v.cardTargetToNative.frontHint = 'wrong side';
+          },
+        );
+        expect(find.text('big'), findsWidgets);
+        expect(rich('general size'), findsOneWidget);
+        expect(rich('wrong side'), findsNothing);
+      },
+    );
+
+    testWidgets('falls back to the general hint when the direction has none', (
+      tester,
+    ) async {
+      await openStudy(
+        tester,
+        pos: 'nouns',
+        ko: '배',
+        en: 'pear',
+        direction: CardDirection.targetToNative,
+        configure: (v) => v.disambiguation = 'general hint',
+      );
+      expect(rich('general hint'), findsOneWidget);
+    });
+
+    testWidgets('the direction hint wins over the general hint', (
+      tester,
+    ) async {
+      await openStudy(
+        tester,
+        pos: 'nouns',
+        ko: '배',
+        en: 'pear',
+        direction: CardDirection.targetToNative,
+        configure: (v) {
+          v.disambiguation = 'general hint';
+          v.cardTargetToNative.frontHint = 'fruit';
+        },
+      );
+      expect(rich('fruit'), findsOneWidget);
+      expect(rich('general hint'), findsNothing);
+    });
+
+    testWidgets('the hint is a front-only cue: gone after Show Answer', (
+      tester,
+    ) async {
+      await openStudy(
+        tester,
+        pos: 'nouns',
+        ko: '배',
+        en: 'pear',
+        direction: CardDirection.targetToNative,
+        configure: (v) => v.cardTargetToNative.frontHint = 'fruit',
+      );
+      expect(rich('fruit'), findsOneWidget);
+      await tester.tap(find.textContaining('Show Answer'));
+      await tester.pump();
+      await tester.pump();
+      expect(rich('fruit'), findsNothing);
+      expect(rich('pear'), findsWidgets);
+    });
+  });
+
+  group('Study card pronunciation', () {
+    const withSentence = '''
+---
+vocabulary:
+  nouns:
+    - ko: 배
+      en: pear
+      examples:
+        - ko: 저는 **배**를 먹었어요
+          en: I ate a **pear**
+---
+# Pron
+''';
+    const sentenceRomanization = 'jeoneun baereul meogeosseoyo';
+    const sentenceIpa = '[t\u0361ɕʌ.nɯn pɛ.ɾɯl mʌ.ɡʌ.s\u0348ʌ.jo]';
+
+    Map<String, Object> options(List<String> enabled) => {
+      'lingua_srs_pronunciation': enabled,
+    };
+    final vocabOnly = options(['vocabulary_romanization', 'vocabulary_ipa']);
+    final sentenceOnly = options(['sentence_romanization', 'sentence_ipa']);
+    final everything = options([
+      'vocabulary_romanization',
+      'vocabulary_ipa',
+      'sentence_romanization',
+      'sentence_ipa',
+    ]);
+
+    Future<AppProvider> openStudy(
+      WidgetTester tester, {
+      required CardDirection direction,
+      Map<String, Object> prefs = const {},
+      String targetLanguage = 'ko',
+      String? yaml,
+    }) async {
+      final provider = await loadedProvider(tester, prefs);
+      final lesson = (await tester.runAsync(
+        () => provider.importYaml(
+          yaml ?? vocabYaml('Pron', 'nouns', '배', 'pear'),
+        ),
+      ))!;
+      lesson.targetLanguage = targetLanguage;
+      final vocab = only(lesson);
+      vocab.cardTargetToNative.isEnabled =
+          direction == CardDirection.targetToNative;
+      vocab.cardNativeToTarget.isEnabled =
+          direction == CardDirection.nativeToTarget;
+      await pumpWith(tester, provider, StudyView(lessonId: lesson.id));
+      return provider;
+    }
+
+    Future<void> reveal(WidgetTester tester) async {
+      await tester.tap(find.textContaining('Show Answer'));
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('answer pad stays by the sentence on both sides', (
+      tester,
+    ) async {
+      await openStudy(
+        tester,
+        direction: CardDirection.targetToNative,
+        yaml: withSentence,
+      );
+      final sentence = find.textContaining('저는 배를 먹었어요', findRichText: true);
+      final answerPad = find.text('Your answer');
+      expect(
+        tester.getRect(answerPad).top,
+        greaterThan(tester.getRect(sentence).bottom),
+      );
+
+      await tester.tap(answerPad);
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('Type'));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(TextField), 'keep this answer');
+
+      await reveal(tester);
+      expect(find.text('keep this answer'), findsOneWidget);
+      expect(
+        tester.getRect(answerPad).top,
+        greaterThan(tester.getRect(sentence).bottom),
+      );
+    });
+
+    testWidgets('answer and review note controls share a left margin', (
+      tester,
+    ) async {
+      await openStudy(
+        tester,
+        direction: CardDirection.targetToNative,
+        yaml: withSentence,
+      );
+      await reveal(tester);
+
+      expect(
+        tester.getRect(find.text('Your answer')).left,
+        tester.getRect(find.text('Add review note')).left,
+      );
+    });
+
+    testWidgets('nothing is shown by default', (tester) async {
+      await openStudy(
+        tester,
+        direction: CardDirection.targetToNative,
+        yaml: withSentence,
+      );
+      await reveal(tester);
+      expect(find.text('bae'), findsNothing);
+      expect(find.text('[pɛ]'), findsNothing);
+      expect(find.text(sentenceRomanization), findsNothing);
+    });
+
+    for (final direction in CardDirection.values) {
+      testWidgets('front never shows it ($direction)', (tester) async {
+        await openStudy(
+          tester,
+          direction: direction,
+          prefs: everything,
+          yaml: withSentence,
+        );
+        expect(find.text('bae'), findsNothing);
+        expect(find.text('[pɛ]'), findsNothing);
+        expect(find.text(sentenceRomanization), findsNothing);
+      });
+
+      testWidgets('back shows the vocabulary lines ($direction)', (
+        tester,
+      ) async {
+        await openStudy(tester, direction: direction, prefs: vocabOnly);
+        await reveal(tester);
+        expect(find.text('bae'), findsOneWidget);
+        expect(find.text('[pɛ]'), findsOneWidget);
+      });
+    }
+
+    testWidgets('sentence lines stay off while vocabulary lines are on', (
+      tester,
+    ) async {
+      await openStudy(
+        tester,
+        direction: CardDirection.targetToNative,
+        prefs: vocabOnly,
+        yaml: withSentence,
+      );
+      await reveal(tester);
+      expect(find.text('bae'), findsOneWidget);
+      expect(find.text(sentenceRomanization), findsNothing);
+      expect(find.text(sentenceIpa), findsNothing);
+    });
+
+    testWidgets('sentence lines show without the vocabulary lines', (
+      tester,
+    ) async {
+      await openStudy(
+        tester,
+        direction: CardDirection.targetToNative,
+        prefs: sentenceOnly,
+        yaml: withSentence,
+      );
+      await reveal(tester);
+      expect(find.text('bae'), findsNothing);
+      expect(find.text('[pɛ]'), findsNothing);
+      expect(find.text(sentenceRomanization), findsOneWidget);
+      expect(find.text(sentenceIpa), findsOneWidget);
+    });
+
+    Future<void> closeMenu(WidgetTester tester) async {
+      await tester.tapAt(Offset.zero); // tap the modal barrier
+      await tester.pumpAndSettle();
+    }
+
+    Finder menuItem(String value) => find.byWidgetPredicate(
+      (w) => w is PopupMenuItem<String> && w.value == value,
+    );
+
+    bool itemEnabled(WidgetTester tester, String value) =>
+        tester.widget<PopupMenuItem<String>>(menuItem(value)).enabled;
+
+    List<ToggleButtons> toggleGroups(WidgetTester tester) =>
+        tester.widgetList<ToggleButtons>(find.byType(ToggleButtons)).toList();
+
+    Future<void> openMore(WidgetTester tester) async {
+      await tester.tap(find.byTooltip('More'));
+      await tester.pumpAndSettle();
+    }
+
+    Finder toggle(String target, String kind) =>
+        find.byKey(ValueKey('pronunciation-$target-$kind'));
+
+    Future<void> tapToggle(
+      WidgetTester tester,
+      String target,
+      String kind,
+    ) async {
+      await tester.tap(toggle(target, kind));
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('toggles are not on the card, only inside the More menu', (
+      tester,
+    ) async {
+      await openStudy(
+        tester,
+        direction: CardDirection.targetToNative,
+        yaml: withSentence,
+      );
+      expect(toggle('vocabulary', 'romanization'), findsNothing); // front
+      await reveal(tester);
+      expect(toggle('vocabulary', 'romanization'), findsNothing); // back
+
+      await openMore(tester);
+      expect(find.text('Pronunciation cue'), findsOneWidget);
+      for (final target in ['vocabulary', 'sentence']) {
+        expect(toggle(target, 'romanization'), findsOneWidget);
+        expect(toggle(target, 'ipa'), findsOneWidget);
+      }
+      expect(find.text('RR'), findsNWidgets(2));
+      expect(find.text('IPA'), findsNWidgets(2));
+    });
+
+    for (final width in [1200.0, 360.0]) {
+      testWidgets(
+        'toggled from the More menu at ${width.toInt()}dp, live on the same card',
+        (tester) async {
+          final provider = await openStudy(
+            tester,
+            direction: CardDirection.targetToNative,
+            yaml: withSentence,
+          );
+          tester.view.physicalSize = Size(width, 2400);
+          await tester.pumpAndSettle();
+          expect(tester.takeException(), isNull); // app bar fits, no overflow
+
+          await reveal(tester);
+          expect(find.text('bae'), findsNothing);
+
+          await openMore(tester);
+          await tapToggle(tester, 'vocabulary', 'romanization');
+          expect(
+            provider.showRomanization(PronunciationTarget.vocabulary),
+            isTrue,
+          );
+          expect(find.text('bae'), findsOneWidget); // card updates behind menu
+          expect(find.text(sentenceRomanization), findsNothing);
+          expect(toggle('sentence', 'ipa'), findsOneWidget); // menu stays open
+
+          await tapToggle(tester, 'sentence', 'romanization');
+          expect(find.text(sentenceRomanization), findsOneWidget);
+
+          await tapToggle(tester, 'vocabulary', 'romanization'); // off again
+          expect(find.text('bae'), findsNothing);
+          expect(find.text(sentenceRomanization), findsOneWidget);
+          expect(tester.takeException(), isNull);
+        },
+      );
+    }
+
+    // Only Korean has the pronunciation line, so Chinese and Japanese
+    // lessons don't get its toggles either (#297).
+    for (final language in ['es', 'zh', 'ja']) {
+      testWidgets('no pronunciation toggles for a $language lesson', (
+        tester,
+      ) async {
+        await openStudy(
+          tester,
+          direction: CardDirection.targetToNative,
+          targetLanguage: language,
+        );
+        await reveal(tester);
+        await openMore(tester);
+
+        expect(toggle('vocabulary', 'romanization'), findsNothing);
+        expect(find.text('Pronunciation cue'), findsNothing);
+        expect(find.text('RR'), findsNothing);
+        expect(find.text('IPA'), findsNothing);
+      });
+    }
+
+    testWidgets('toggles are disabled until the back is shown', (tester) async {
+      final provider = await openStudy(
+        tester,
+        direction: CardDirection.targetToNative,
+        yaml: withSentence,
+      );
+      await openMore(tester); // front side
+      expect(find.byType(ToggleButtons), findsNWidgets(2));
+      expect(toggleGroups(tester).every((g) => g.onPressed == null), isTrue);
+
+      await tapToggle(tester, 'vocabulary', 'romanization');
+      await tapToggle(tester, 'sentence', 'ipa');
+      expect(
+        provider.showRomanization(PronunciationTarget.vocabulary),
+        isFalse,
+      );
+      expect(provider.showIpa(PronunciationTarget.sentence), isFalse);
+    });
+
+    testWidgets(
+      'toggles enable on reveal and disable again after flipping back',
+      (tester) async {
+        await openStudy(tester, direction: CardDirection.targetToNative);
+
+        Future<bool> togglesEnabled() async {
+          await openMore(tester);
+          final enabled = toggleGroups(tester)
+              .every((g) => g.onPressed != null);
+          await closeMenu(tester);
+          return enabled;
+        }
+
+        expect(await togglesEnabled(), isFalse);
+        await reveal(tester);
+        expect(await togglesEnabled(), isTrue);
+        await tester.tap(find.textContaining('Flip back to Front'));
+        await tester.pumpAndSettle();
+        expect(await togglesEnabled(), isFalse);
+      },
+    );
+
+    testWidgets('Edit and Ask AI are disabled until the back is shown', (
+      tester,
+    ) async {
+      await openStudy(tester, direction: CardDirection.targetToNative);
+      IconButton editButton() => tester.widget<IconButton>(
+        find.widgetWithIcon(IconButton, Icons.edit_outlined),
+      );
+
+      expect(editButton().onPressed, isNull);
+      await openMore(tester);
+      expect(itemEnabled(tester, 'ai'), isFalse);
+      await closeMenu(tester);
+
+      await reveal(tester);
+      expect(editButton().onPressed, isNotNull);
+      await openMore(tester);
+      expect(itemEnabled(tester, 'ai'), isTrue);
+    });
+
+    testWidgets(
+      'wide app bar (700dp): previous/next, undo, sound, edit, More',
+      (tester) async {
+        await openStudy(tester, direction: CardDirection.targetToNative);
+        tester.view.physicalSize = const Size(700, 2400); // boundary is wide
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull);
+
+        for (final icon in [
+          Icons.chevron_left,
+          Icons.chevron_right,
+          Icons.undo,
+          Icons.edit_outlined,
+        ]) {
+          expect(find.byIcon(icon), findsOneWidget, reason: '$icon');
+        }
+        expect(find.byTooltip('Autoplay audio'), findsOneWidget);
+        expect(
+          tester
+              .widget<IconButton>(find.widgetWithIcon(IconButton, Icons.undo))
+              .onPressed,
+          isNull,
+          reason: 'nothing to undo yet',
+        );
+
+        await openMore(tester);
+        expect(menuItem('ai'), findsOneWidget);
+        for (final value in ['undo', 'autoplay', 'edit']) {
+          expect(menuItem(value), findsNothing, reason: value);
+        }
+        expect(find.text('Pronunciation cue'), findsOneWidget);
+      },
+    );
+
+    testWidgets('narrow app bar (699dp): previous/next and More only', (
+      tester,
+    ) async {
+      await openStudy(tester, direction: CardDirection.targetToNative);
+      tester.view.physicalSize = const Size(699, 2400);
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+
+      expect(find.byIcon(Icons.chevron_left), findsOneWidget);
+      expect(find.byIcon(Icons.chevron_right), findsOneWidget);
+      expect(find.byIcon(Icons.undo), findsNothing);
+      expect(find.byIcon(Icons.edit_outlined), findsNothing);
+      expect(find.byTooltip('Autoplay audio'), findsNothing);
+
+      await openMore(tester);
+      for (final value in ['undo', 'autoplay', 'edit', 'ai']) {
+        expect(menuItem(value), findsOneWidget, reason: value);
+      }
+      expect(itemEnabled(tester, 'undo'), isFalse, reason: 'nothing to undo');
+    });
+
+    testWidgets('autoplay toggle button works at 1200dp', (tester) async {
+      final provider = await openStudy(
+        tester,
+        direction: CardDirection.targetToNative,
+      );
+      tester.view.physicalSize = Size(1200, 2400);
+      await tester.pumpAndSettle();
+      expect(provider.autoplayAudio, isTrue);
+      await tester.tap(find.byTooltip('Autoplay audio'));
+      await tester.pumpAndSettle();
+      expect(provider.autoplayAudio, isFalse);
+    });
+
+    testWidgets('autoplay at 300dp lives in the More menu and toggles', (
+      tester,
+    ) async {
+      final provider = await openStudy(
+        tester,
+        direction: CardDirection.targetToNative,
+      );
+      tester.view.physicalSize = const Size(300, 2400);
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      expect(find.byTooltip('Autoplay audio'), findsNothing);
+      expect(provider.autoplayAudio, isTrue);
+
+      await openMore(tester);
+      expect(find.text('Turn autoplay off'), findsOneWidget);
+      expect(find.byIcon(Icons.volume_up), findsOneWidget);
+      await tester.tap(menuItem('autoplay'));
+      await tester.pumpAndSettle();
+      expect(provider.autoplayAudio, isFalse);
+
+      await openMore(tester);
+      expect(find.text('Turn autoplay on'), findsOneWidget);
+      expect(find.byIcon(Icons.volume_off), findsOneWidget);
+    });
+
+    testWidgets('nothing for a non-Korean lesson', (tester) async {
+      await openStudy(
+        tester,
+        direction: CardDirection.targetToNative,
+        prefs: everything,
+        targetLanguage: 'es',
+        yaml: withSentence,
+      );
+      await reveal(tester);
+      expect(find.text('bae'), findsNothing);
+      expect(find.text('[pɛ]'), findsNothing);
+      expect(find.text(sentenceRomanization), findsNothing);
+      expect(
+        find.byKey(const ValueKey('pronunciation-vocabulary-ipa')),
+        findsNothing,
+      );
+    });
+  });
+}
