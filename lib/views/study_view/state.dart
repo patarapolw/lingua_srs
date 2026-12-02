@@ -99,6 +99,18 @@ abstract class _StudyViewStateBase extends State<StudyView> {
   int get rightCount;
   int get wrongCount;
   ({String label, String tooltip})? get _unscheduledChip;
+
+  // The parts of the screen that _buildScreen puts together.
+  List<Widget> _cardBack(BuildContext context, StudyCardItem item);
+  Widget _doneScreen(BuildContext context, AppProvider provider);
+  Widget _flashcard(BuildContext context, _CardOnScreen card);
+  Widget _pastCardBar(BuildContext context);
+  Widget _ratingBar(BuildContext context);
+  PreferredSizeWidget _studyAppBar(
+    BuildContext context,
+    _CardOnScreen card,
+    AppProvider provider,
+  );
 }
 
 const _changeSentenceButtonSize = 24.0;

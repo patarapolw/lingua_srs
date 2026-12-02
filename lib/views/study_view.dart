@@ -34,6 +34,11 @@ part 'study_view/actions.dart';
 part 'study_view/keyboard.dart';
 part 'study_view/sentences.dart';
 part 'study_view/screen.dart';
+part 'study_view/done_screen.dart';
+part 'study_view/app_bar.dart';
+part 'study_view/card.dart';
+part 'study_view/card_back.dart';
+part 'study_view/rating_bar.dart';
 part 'study_view/session_records.dart';
 
 class StudyView extends StatefulWidget {
@@ -86,7 +91,12 @@ class _StudyViewState extends _StudyViewStateBase
         _ActionsArea,
         _KeyboardArea,
         _SentencesArea,
-        _ScreenArea {
+        _ScreenArea,
+        _DoneScreenArea,
+        _AppBarArea,
+        _CardArea,
+        _CardBackArea,
+        _RatingBarArea {
   @override
   bool get _wrappedUp => _wrapUpRecord != null;
 

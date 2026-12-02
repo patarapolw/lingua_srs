@@ -1,0 +1,207 @@
+part of '../study_view.dart';
+
+/// The back of the card: the word with its forms and pronunciation, the full
+/// sentence, the answer workspace, and the notes.
+mixin _CardBackArea on _StudyViewStateBase {
+  @override
+  List<Widget> _cardBack(BuildContext context, StudyCardItem item) {
+    final theme = Theme.of(context);
+    return [
+      _backHeader(context, item),
+      const SizedBox(height: 20),
+
+      // Full Example Sentence
+      if (item.sentence != null) ...[
+        _backSentence(theme, item),
+        const SizedBox(height: 16),
+      ],
+      AnswerWorkspace(
+        key: ValueKey('answer-$_currentIndex-${item.card.id}'),
+        onSubmit: _submitAnswerWorkspace,
+      ),
+
+      ReviewNotesEditor(
+        key: ValueKey('review-notes-$_currentIndex-${item.card.id}'),
+        card: item.card,
+        lesson: item.lesson,
+        onSave: (text) {
+          item.card.backNotes = text;
+          context.read<AppProvider>().saveState();
+          setState(() {});
+        },
+      ),
+      if (item.sentence != null)
+        _notePanel(context, 'Sentence notes', item.sentence!.notes),
+
+      // Notes (Markdown)
+      if (item.vocab.notes.isNotEmpty) ...[
+        _vocabNotes(theme, item),
+        const SizedBox(height: 16),
+      ],
+
+      // Flip back button
+      Center(
+        child: OutlinedButton.icon(
+          icon: const Icon(Icons.flip_to_front),
+          label: Text(
+            _showKeyHints ? 'Flip back to Front (Space)' : 'Flip back to Front',
+          ),
+          onPressed: _toggleFlip,
+        ),
+      ),
+    ];
+  }
+
+  /// The word with its audio, forms and pronunciation, and its translation.
+  Widget _backHeader(BuildContext context, StudyCardItem item) {
+    final theme = Theme.of(context);
+    return Center(
+      child: Column(
+        children: [
+          Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Flexible(
+                child: CharacterZoom.tappable(
+                  context: context,
+                  vocab: item.vocab,
+                  child: Text(
+                    item.vocab.targetWord,
+                    style: theme.textTheme.headlineMedium?.copyWith(
+                      fontWeight: FontWeight.bold,
+                      color: theme.colorScheme.primary,
+                    ),
+                    textAlign: TextAlign.center,
+                  ),
+                ),
+              ),
+              AudioButton(
+                audioUrl: item.vocab.playableAudioUrl,
+                fallbackText: item.vocab.speechText,
+                language: item.lesson.targetLanguage,
+                compact: true,
+              ),
+            ],
+          ),
+          VocabForms(vocab: item.vocab),
+          PronunciationLine(
+            text: item.vocab.targetWord,
+            languageCode: item.lesson.targetLanguage,
+            target: PronunciationTarget.vocabulary,
+          ),
+          const SizedBox(height: 6),
+          Text(
+            item.vocab.translation,
+            style: theme.textTheme.titleLarge,
+            textAlign: TextAlign.center,
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// The full sentence with its audio, pronunciation and hidden translation.
+  Widget _backSentence(ThemeData theme, StudyCardItem item) {
+    return _withChangeSentenceButton(
+      Container(
+        padding: const EdgeInsets.all(16),
+        decoration: BoxDecoration(
+          color: theme.colorScheme.surfaceContainerHighest.withValues(
+            alpha: 0.3,
+          ),
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(color: theme.colorScheme.outlineVariant),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Expanded(
+                  child: EmphasisText(
+                    item.vocab.targetTextFor(item.sentence!),
+                    style: theme.textTheme.titleMedium?.copyWith(
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ),
+                AudioButton(
+                  audioUrl: item.sentence!.playableAudioUrl,
+                  fallbackText: item.sentence!.speechText,
+                  language: item.lesson.targetLanguage,
+                  compact: true,
+                ),
+              ],
+            ),
+            PronunciationLine(
+              text: item.sentence!.targetText,
+              languageCode: item.lesson.targetLanguage,
+              centered: false,
+              target: PronunciationTarget.sentence,
+            ),
+            const SizedBox(height: 6),
+            SpoilerBlock(
+              key: ValueKey('$_currentIndex-${item.sentence!.id}'),
+              child: EmphasisText(
+                item.vocab.translationTextFor(item.sentence!),
+                style: theme.textTheme.bodyMedium?.copyWith(
+                  color: theme.colorScheme.onSurfaceVariant,
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  /// The word's notes (Markdown).
+  Widget _vocabNotes(ThemeData theme, StudyCardItem item) {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: theme.colorScheme.secondaryContainer.withValues(alpha: 0.3),
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              const Icon(Icons.info_outline, size: 16),
+              const SizedBox(width: 6),
+              Text('Notes & Nuances:', style: theme.textTheme.labelMedium),
+            ],
+          ),
+          const SizedBox(height: 6),
+          MarkdownContent(content: item.vocab.notes, selectable: true),
+        ],
+      ),
+    );
+  }
+
+  Widget _notePanel(BuildContext context, String title, String content) {
+    if (content.trim().isEmpty) return const SizedBox.shrink();
+
+    final theme = Theme.of(context);
+    return Container(
+      width: double.infinity,
+      margin: const EdgeInsets.only(bottom: 16),
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: theme.colorScheme.secondaryContainer.withValues(alpha: 0.3),
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(title, style: theme.textTheme.labelMedium),
+          const SizedBox(height: 6),
+          MarkdownContent(content: content),
+        ],
+      ),
+    );
+  }
+}
