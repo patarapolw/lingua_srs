@@ -14,7 +14,7 @@ import 'package:lingua_srs/services/yaml_parser_service.dart';
 import 'package:lingua_srs/views/yaml_import_view.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-import '../support/secret_storage_mock.dart';
+import '../../support/secret_storage_mock.dart';
 
 /// Importing a lesson file again after its words were edited in the app
 /// (#187) or in the file (#186), and writing the app's words back to it.

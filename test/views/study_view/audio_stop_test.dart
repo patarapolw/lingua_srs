@@ -11,7 +11,7 @@ import 'package:lingua_srs/views/study_view.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-import '../support/secret_storage_mock.dart';
+import '../../support/secret_storage_mock.dart';
 
 /// Records what the review asks of the audio service, and touches no plugin.
 class _RecordingAudioService extends ChangeNotifier implements AudioService {
