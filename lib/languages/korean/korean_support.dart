@@ -1,4 +1,5 @@
 import '../language_support.dart';
+import 'korean_text_search.dart';
 
 /// Korean: a word's Hangul is how it is read, and its Hanja how a
 /// Sino-Korean word is written.
@@ -10,6 +11,9 @@ class KoreanSupport extends LanguageSupport {
 
   @override
   Set<WordForm> get formFields => const {WordForm.hanja};
+
+  @override
+  bool get targetWordIsReading => true;
 
   @override
   String get hanCharactersForm => 'hanja';
@@ -38,5 +42,33 @@ class KoreanSupport extends LanguageSupport {
   ];
 
   @override
+  String get inflectionPattern => '[가-힣]*';
+
+  @override
+  Set<String> searchVariants(String word, {bool expandIrregular = false}) =>
+      KoreanTextSearch.variants(word, expandIrregular: expandIrregular);
+
+  @override
   bool get hasPronunciationLine => true;
+
+  @override
+  String get aiLessonWordFields =>
+      '- "hanja": the Hanja of a Sino-Korean word.\n';
+
+  @override
+  String get aiSectionWordFields =>
+      '- "hanja": the Hanja of a Sino-Korean word, when the section '
+      'gives it.\n';
+
+  @override
+  ({String instruction, String yaml}) aiVocabularyYamlFields(String language) =>
+      (
+        instruction:
+            'Give a Sino-Korean word its `hanja`, and leave `hanja` out for a '
+            'native Korean word. ',
+        yaml: '      hanja: "..."\n',
+      );
+
+  @override
+  String get aiSimilarMeaningExample => '크다 "big" versus 넓다 "wide"';
 }

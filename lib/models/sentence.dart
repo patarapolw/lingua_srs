@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:uuid/uuid.dart';
 
+import '../languages/language_support.dart';
 import 'shared_vocab.dart';
 import '../services/audio/tts_text.dart';
 
@@ -107,13 +108,18 @@ class Sentence {
   /// translation may list several meanings (`a, b` or `a/b`); each one found is
   /// emphasized, so a sentence can end up with several segments. Text that
   /// already has `**` is returned unchanged.
+  ///
+  /// With [target], [vocabulary] is a word of that language rather than a
+  /// translation: it is looked for whole, and when it isn't found, by its
+  /// stems ([LanguageSupport.wordStems]) with the endings that can follow
+  /// them ([LanguageSupport.inflectionPattern]), as `먹어요` for `먹다`.
   static String suggestEmphasis(
     String text,
     String vocabulary, {
-    bool korean = false,
+    LanguageSupport? target,
   }) {
     if (text.contains('**')) return text;
-    final candidates = korean
+    final candidates = target != null
         ? [vocabulary.trim()]
         : vocabulary
               .split(RegExp(r'[,;/]'))
@@ -128,15 +134,11 @@ class Sentence {
         RegExp.escape(candidate),
         caseSensitive: false,
       ).allMatches(text).toList();
-      if (matches.isEmpty && korean) {
-        final stem = candidate.endsWith('하다')
-            ? candidate.substring(0, candidate.length - 2)
-            : candidate.endsWith('다')
-            ? candidate.substring(0, candidate.length - 1)
-            : candidate;
-        if (stem.isEmpty) continue;
+      if (matches.isEmpty && target != null) {
+        final stem = target.wordStems(candidate).firstOrNull;
+        if (stem == null || stem.isEmpty) continue;
         matches = RegExp(
-          '${RegExp.escape(stem)}[가-힣]*',
+          '${RegExp.escape(stem)}${target.inflectionPattern}',
           caseSensitive: false,
         ).allMatches(text).toList();
       }

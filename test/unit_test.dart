@@ -13,13 +13,15 @@ import 'package:lingua_srs/models/sentence.dart';
 import 'package:lingua_srs/models/vocab_item.dart';
 import 'package:lingua_srs/providers/app_provider.dart';
 import 'package:lingua_srs/services/ai/deepseek_service.dart';
-import 'package:lingua_srs/languages/korean/korean_text_search.dart';
+import 'package:lingua_srs/languages/korean/korean_support.dart';
 import 'package:lingua_srs/services/yaml_parser_service.dart';
 import 'package:lingua_srs/services/srs_service.dart';
 import 'package:lingua_srs/services/storage_service.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'secret_storage_mock.dart';
+
+import 'package:lingua_srs/services/search/text_search.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -1591,7 +1593,7 @@ vocabulary:
 
     test('Sentence search tokenizes Korean words and common inflections', () {
       expect(
-        KoreanTextSearch.matches(
+        TextSearch.matches(
           query: '목적지',
           targetText: '우리가 **목적지**에 거의 도착했어요',
           translationText: 'We have almost arrived at our destination',
@@ -1599,7 +1601,7 @@ vocabulary:
         isTrue,
       );
       expect(
-        KoreanTextSearch.matches(
+        TextSearch.matches(
           query: '도착하다',
           targetText: '기차가 곧 도착했어요',
           translationText: 'The train arrived soon',
@@ -1607,7 +1609,7 @@ vocabulary:
         isTrue,
       );
       expect(
-        KoreanTextSearch.matches(
+        TextSearch.matches(
           query: '보다',
           targetText: '이 영화를 봤어요',
           translationText: 'I watched this movie',
@@ -1615,7 +1617,7 @@ vocabulary:
         isTrue,
       );
       expect(
-        KoreanTextSearch.matches(
+        TextSearch.matches(
           query: '이용하다',
           targetText: '이 서비스를 이용합니다',
           translationText: 'Use this service',
@@ -1623,7 +1625,7 @@ vocabulary:
         isTrue,
       );
       expect(
-        KoreanTextSearch.matches(
+        TextSearch.matches(
           query: 'destination',
           targetText: '최종 목적지가 어디예요?',
           translationText: 'Where is your final destination?',
@@ -1631,7 +1633,7 @@ vocabulary:
         isTrue,
       );
       expect(
-        KoreanTextSearch.matches(
+        TextSearch.matches(
           query: '학교 복잡하다',
           targetText: '학교에서 공부해요',
           translationText: 'I study at school',
@@ -1641,11 +1643,8 @@ vocabulary:
     });
 
     test('Sentence search detects Korean irregular verbs', () {
-      bool m(String q, String target) => KoreanTextSearch.matches(
-        query: q,
-        targetText: target,
-        translationText: '',
-      );
+      bool m(String q, String target) =>
+          TextSearch.matches(query: q, targetText: target, translationText: '');
 
       // ㄷ irregular
       expect(m('듣다', '음악을 들었어요'), isTrue);
@@ -1670,11 +1669,8 @@ vocabulary:
     });
 
     test('Irregular verb expansion does not add false positives', () {
-      bool m(String q, String target) => KoreanTextSearch.matches(
-        query: q,
-        targetText: target,
-        translationText: '',
-      );
+      bool m(String q, String target) =>
+          TextSearch.matches(query: q, targetText: target, translationText: '');
 
       expect(m('가다', '그 사람은 학생이에요'), isFalse);
       expect(m('돕다', '학교에서 공부해요'), isFalse);
@@ -1704,7 +1700,11 @@ vocabulary:
 
     test('suggestEmphasis wraps every occurrence of the word', () {
       expect(
-        Sentence.suggestEmphasis('사과를 먹고 사과를 샀어요', '사과', korean: true),
+        Sentence.suggestEmphasis(
+          '사과를 먹고 사과를 샀어요',
+          '사과',
+          target: const KoreanSupport(),
+        ),
         '**사과**를 먹고 **사과**를 샀어요',
       );
     });
@@ -1726,14 +1726,22 @@ vocabulary:
         'an **abc** here',
       );
       expect(
-        Sentence.suggestEmphasis('저는 **배**를 먹어요', '사과', korean: true),
+        Sentence.suggestEmphasis(
+          '저는 **배**를 먹어요',
+          '사과',
+          target: const KoreanSupport(),
+        ),
         '저는 **배**를 먹어요',
       );
     });
 
     test('suggestEmphasis matches conjugated Korean verbs', () {
       expect(
-        Sentence.suggestEmphasis('우리는 정각에 도착했어요', '도착하다', korean: true),
+        Sentence.suggestEmphasis(
+          '우리는 정각에 도착했어요',
+          '도착하다',
+          target: const KoreanSupport(),
+        ),
         '우리는 정각에 **도착했어요**',
       );
     });

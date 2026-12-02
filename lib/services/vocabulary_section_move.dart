@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:yaml/yaml.dart';
 import 'package:yaml_edit/yaml_edit.dart';
 
+import '../languages/language_support.dart';
 import '../models/ai_discussion_message.dart';
 import '../models/lesson.dart';
 import '../models/vocab_item.dart';
@@ -223,16 +224,7 @@ class VocabularySectionMove {
   ) {
     final target = lesson.targetLanguage;
     final native = lesson.nativeLanguage;
-    final base = languageKey(target);
-    final forms = switch (base) {
-      'zh' =>
-        '- "reading": the pinyin, with tone marks.\n'
-            '- "simplified" and "traditional": the word\'s Simplified and '
-            'Traditional Chinese forms.\n',
-      'ko' => '- "hanja": the Hanja of a Sino-Korean word.\n',
-      'ja' => '- "reading": the kana reading of a word written in kanji.\n',
-      _ => '',
-    };
+    final forms = LanguageSupport.of(target).aiLessonWordFields;
     return [
       AiDiscussionMessage(
         role: 'system',
@@ -274,19 +266,7 @@ class VocabularySectionMove {
   static List<AiDiscussionMessage> prompt(String section, Lesson lesson) {
     final target = lesson.targetLanguage;
     final native = lesson.nativeLanguage;
-    final base = languageKey(target);
-    final forms = switch (base) {
-      'zh' =>
-        '- "reading": the pinyin, with tone marks, when the section gives '
-            'it.\n'
-            '- "simplified" and "traditional": the word\'s Simplified and '
-            'Traditional Chinese forms, when the section gives them.\n',
-      'ko' =>
-        '- "hanja": the Hanja of a Sino-Korean word, when the section '
-            'gives it.\n',
-      'ja' => '- "reading": the kana reading, when the section gives it.\n',
-      _ => '',
-    };
+    final forms = LanguageSupport.of(target).aiSectionWordFields;
     return [
       AiDiscussionMessage(
         role: 'system',

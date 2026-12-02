@@ -21,7 +21,7 @@ lingua_srs/
 │   │   └── korean/
 │   │       ├── korean_support.dart    # Korean: Hanja forms, `-다` stems, the pronunciation line
 │   │       ├── hangul_text.dart       # Composes Korean jamo (macOS NFD names) into syllables
-│   │       ├── korean_text_search.dart # Korean-aware sentence search tokenizer
+│   │       ├── korean_text_search.dart # Korean stemming for search: particles, endings, irregular verbs
 │   │       ├── korean_pronunciation_service.dart # Revised Romanization and IPA from how Korean sounds
 │   │       └── pronunciation_line.dart # Optional romanization and IPA lines under Korean text
 │   ├── models/
@@ -52,7 +52,8 @@ lingua_srs/
 │   │   │   └── tts_voice.dart         # Device TTS voices: locale/region matching (3-letter codes too), the voice last used
 │   │   ├── search/
 │   │   │   ├── vocab_picker_search.dart # Ranks vocabulary for the merge picker; scores a typed query; finds likely duplicate pairs
-│   │   │   └── vocab_pool_search.dart # Browse, search and POS filter for the Vocab Pool
+│   │   │   ├── vocab_pool_search.dart # Browse, search and POS filter for the Vocab Pool
+│   │   │   └── text_search.dart       # Search in any language: words by script, CJK character pairs, each language's word forms
 │   │   ├── sync/
 │   │   │   ├── sync_pairing.dart      # Sync account (email and password) and its `linguasrs://sync` sign-in link
 │   │   │   ├── sync_client.dart       # Cloudflare Worker sync and dictionary inbox client

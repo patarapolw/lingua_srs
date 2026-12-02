@@ -1,3 +1,4 @@
+import '../../languages/language_support.dart';
 import '../../models/lesson.dart';
 import '../../models/sentence.dart';
 import '../yaml_parser_service.dart';
@@ -83,20 +84,8 @@ class LessonAiPrompt {
     // Entries are keyed by the language alone: `zh`, not `zh-TW`.
     final target = lesson.targetLanguageCode;
     final native = lesson.nativeLanguage;
-    final extra = switch (target) {
-      'zh' => (
-        'Give every word its `pinyin` with tone marks, written in the '
-            '${_chineseScript(lesson.targetLanguage)} characters the lesson '
-            'uses. ',
-        '      pinyin: "..."\n',
-      ),
-      'ko' => (
-        'Give a Sino-Korean word its `hanja`, and leave `hanja` out for a '
-            'native Korean word. ',
-        '      hanja: "..."\n',
-      ),
-      _ => ('', ''),
-    };
+    final extra = LanguageSupport.of(lesson.targetLanguage)
+        .aiVocabularyYamlFields(lesson.targetLanguage);
     return [
       'Whenever you give the learner words to learn (they ask for more '
           'vocabulary, a word list, words on a topic, or words to add to '
@@ -106,7 +95,7 @@ class LessonAiPrompt {
           'part-of-speech keys (such as nouns, verbs, adjectives, adverbs, '
           'expressions) directly under `vocabulary:`. Verbs and adjectives '
           'are in their dictionary form. `notes` and `examples` are '
-          'optional. ${extra.$1}For each word, first look in the lesson '
+          'optional. ${extra.instruction}For each word, first look in the lesson '
           'content for sentences that use it, and reuse them as its examples '
           'exactly as written, with their translation if the lesson gives '
           'one; only write a new example when the lesson has none. In every '
@@ -119,7 +108,7 @@ class LessonAiPrompt {
           'vocabulary:\n'
           '  nouns:\n'
           '    - $target: "..."\n'
-          '${extra.$2}'
+          '${extra.yaml}'
           '      $native: "..."\n'
           '      notes: "..."\n'
           '      examples:\n'
@@ -128,15 +117,6 @@ class LessonAiPrompt {
           '```',
       'The learner can edit the list before adding it to the lesson.',
     ].join('\n');
-  }
-
-  /// Which characters a Chinese lesson is written in, from its language tag:
-  /// traditional for Taiwan, Hong Kong, Macau and `Hant`, else simplified.
-  static String _chineseScript(String language) {
-    final parts = language.toLowerCase().split(RegExp(r'[-_]')).skip(1);
-    return parts.any(const {'tw', 'hk', 'mo', 'hant'}.contains)
-        ? 'traditional'
-        : 'simplified';
   }
 
   /// The vocabulary YAML in an AI [answer]: the first fenced code block whose
