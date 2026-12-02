@@ -63,8 +63,8 @@ class LanguageSupport {
   Set<String> get aliases => const {};
 
   /// The key [language], a tag of this language, has in the language
-  /// switch (`Lesson.languageKey`), when this language decides it: `zh` for
-  /// every Mandarin. Null leaves it to the rule for every language.
+  /// switch (`Lesson.languageKey`), when this language decides it: `zh-cn`
+  /// for plain `zh`. Null leaves it to the rule for every language.
   String? switchKey(String language) => null;
 
   /// [language] as a lowercase code without a region or script.

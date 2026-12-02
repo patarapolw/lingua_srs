@@ -132,9 +132,10 @@ void main() {
     for (final lesson in lessons) lesson.displayTitle,
   ];
 
+  String keyOf(String language) =>
+      Lesson(title: 'L', targetLanguage: language).languageKey;
+
   test('languageKey is the language, its regions and scripts merged', () {
-    String keyOf(String language) =>
-        Lesson(title: 'L', targetLanguage: language).languageKey;
     expect(keyOf('ko'), 'ko');
     expect(keyOf('ko-KR'), 'ko');
     expect(keyOf('de-AT'), 'de');
@@ -145,8 +146,6 @@ void main() {
 
   test('languageKey keeps English, Spanish, Portuguese, French and Arabic '
       'regions apart', () {
-    String keyOf(String language) =>
-        Lesson(title: 'L', targetLanguage: language).languageKey;
     expect(keyOf('en'), 'en');
     expect(keyOf('en_GB'), 'en-gb');
     expect(keyOf('es-MX'), 'es-mx');
@@ -154,6 +153,33 @@ void main() {
     expect(keyOf('pt-PT'), 'pt-pt');
     expect(keyOf('fr-CA'), 'fr-ca');
     expect(keyOf('ar-EG'), 'ar-eg');
+  });
+
+  test('languageKey is zh-cn for Mainland Mandarin, plain zh included', () {
+    for (final language in [
+      'zh',
+      'ZH',
+      'zh-CN',
+      'zh_cn',
+      'zh-Hans',
+      'zh-SG',
+      'cmn',
+      'cmn-CN',
+    ]) {
+      expect(keyOf(language), 'zh-cn', reason: language);
+    }
+  });
+
+  test('languageKey is zh-tw for Taiwan and Traditional Mandarin', () {
+    for (final language in [
+      'zh-TW',
+      'zh_tw',
+      'zh-Hant',
+      'zh-Hant-TW',
+      'cmn-TW',
+    ]) {
+      expect(keyOf(language), 'zh-tw', reason: language);
+    }
   });
 
   test('languageKey is yue for Cantonese, apart from Mandarin', () {
@@ -165,30 +191,7 @@ void main() {
       'zh_Hant_HK',
       'zh-MO',
     ]) {
-      expect(
-        Lesson(title: 'L', targetLanguage: language).languageKey,
-        'yue',
-        reason: language,
-      );
-    }
-  });
-
-  test('languageKey is zh for every Mandarin', () {
-    for (final language in [
-      'zh',
-      'ZH',
-      'zh_TW',
-      'zh-CN',
-      'zh-Hant',
-      'zh-Hans-SG',
-      'cmn',
-      'cmn-TW',
-    ]) {
-      expect(
-        Lesson(title: 'L', targetLanguage: language).languageKey,
-        'zh',
-        reason: language,
-      );
+      expect(keyOf(language), 'yue', reason: language);
     }
   });
 
@@ -216,14 +219,14 @@ void main() {
       await import(tester, provider, _korean);
       await import(tester, provider, _taiwan);
 
-      expect(provider.languages, ['ko', 'zh']);
-      expect(provider.activeLanguage, 'zh');
+      expect(provider.languages, ['ko', 'zh-tw']);
+      expect(provider.activeLanguage, 'zh-tw');
       expect(titles(provider.activeLessons), ['Taiwan 1']);
 
-      // Mainland and Taiwan lessons are one language, Mandarin.
+      // Mainland and Taiwan lessons are apart too.
       await import(tester, provider, _mainland);
-      expect(provider.languages, ['ko', 'zh']);
-      expect(titles(provider.activeLessons), ['Taiwan 1', 'Mainland 1']);
+      expect(provider.languages, ['ko', 'zh-tw', 'zh-cn']);
+      expect(titles(provider.activeLessons), ['Mainland 1']);
     });
 
     testWidgets('importing a lesson again does not change the language', (
@@ -269,7 +272,7 @@ void main() {
         {'학생'},
       );
 
-      await tester.runAsync(() => provider.setActiveLanguage('zh'));
+      await tester.runAsync(() => provider.setActiveLanguage('zh-tw'));
 
       expect(titles(provider.activeLessons), ['Taiwan 1']);
       expect(
@@ -311,7 +314,7 @@ void main() {
       final provider = await loadedProvider(tester);
       await import(tester, provider, _korean);
       await import(tester, provider, _taiwan);
-      expect(provider.activeLanguage, 'zh');
+      expect(provider.activeLanguage, 'zh-tw');
 
       final taiwan = provider.lessons.last;
       await tester.runAsync(() => provider.deleteLesson(taiwan.id));
@@ -380,42 +383,45 @@ void main() {
       expect(shown(), ['저는 학생이에요.', '안녕하세요.']);
     });
 
-    testWidgets('Mainland and Taiwan lessons are shown together', (
-      tester,
-    ) async {
+    testWidgets('Mainland and Taiwan lessons share one pool', (tester) async {
       final provider = await loadedProvider(tester);
       await import(tester, provider, _korean);
       await import(tester, provider, _taiwan);
       await import(tester, provider, _mainland);
-      expect(provider.activeLanguage, 'zh');
-      expect(titles(provider.activeLessons), ['Taiwan 1', 'Mainland 1']);
+      expect(provider.activeLanguage, 'zh-cn');
 
       // The Mainland lesson has no sentence of its own.
       expect(
         [for (final sentence in provider.activeSentences) sentence.targetText],
         ['我是學生。'],
       );
+
+      // Words and lessons stay apart.
+      expect(
+        [for (final group in provider.vocabGroups) group.entry.targetWord],
+        ['学生'],
+      );
     });
   });
 
-  testWidgets(
-    'the stricter limit sizes saved under Mandarin regions go to zh',
-    (tester) async {
-      final provider = await loadedProvider(tester, {
-        // As saved before Mandarin variants were one language.
-        'lingua_srs_language_max_new_cards_24h': '{"zh-tw":3,"zh-cn":2,"ko":5}',
-        'lingua_srs_language_max_reviews_24h': '{"zh-tw":null,"zh-cn":40}',
-      });
-      await import(tester, provider, _korean);
-      await import(tester, provider, _mainland);
+  testWidgets('the stricter limit sizes saved under zh and zh-cn go to '
+      'zh-cn', (tester) async {
+    final provider = await loadedProvider(tester, {
+      // As saved before plain zh was Mainland Mandarin.
+      'lingua_srs_language_max_new_cards_24h':
+          '{"zh":3,"zh-cn":2,"zh-tw":4,"ko":5}',
+      'lingua_srs_language_max_reviews_24h': '{"zh":null,"zh-cn":40}',
+    });
+    await import(tester, provider, _korean);
+    await import(tester, provider, _mainland);
 
-      expect(provider.languages, ['ko', 'zh']);
-      // The stricter of the two: the smaller, and a size over no limit.
-      expect(provider.maxNewCards24hOf('zh'), 2);
-      expect(provider.maxReviews24hOf('zh'), 40);
-      expect(provider.maxNewCards24hOf('ko'), 5);
-    },
-  );
+    expect(provider.languages, ['ko', 'zh-cn']);
+    // The stricter of the two: the smaller, and a size over no limit.
+    expect(provider.maxNewCards24hOf('zh-cn'), 2);
+    expect(provider.maxReviews24hOf('zh-cn'), 40);
+    expect(provider.maxNewCards24hOf('zh-tw'), 4);
+    expect(provider.maxNewCards24hOf('ko'), 5);
+  });
 
   group('activity and limits', () {
     final day = DateTime(2026, 1, 5);
@@ -449,13 +455,13 @@ void main() {
         () => provider.recordCardReview(cardOf(provider, 0), SrsRating.good),
       );
 
-      expect(provider.dailyReviewCountsOf('zh')[today], 2);
+      expect(provider.dailyReviewCountsOf('zh-tw')[today], 2);
       expect(provider.dailyReviewCountsOf('ko')[today], 1);
       // Every language together, as before.
       expect(provider.dailyReviewCountsOf(null)[today], 3);
 
       // The getters without a language are of the one shown.
-      expect(provider.activeLanguage, 'zh');
+      expect(provider.activeLanguage, 'zh-tw');
       expect(provider.dailyReviewCounts[today], 2);
       expect(provider.dailyRatingCounts[today], {
         SrsRating.good: 1,
@@ -477,7 +483,7 @@ void main() {
       final provider = await studied(tester);
 
       expect(provider.dailyReviewCountsOf('ko')[day], 5);
-      expect(provider.dailyReviewCountsOf('zh')[day], isNull);
+      expect(provider.dailyReviewCountsOf('zh-tw')[day], isNull);
       expect(provider.dailyReviewCountsOf(null)[day], 5);
     });
 
@@ -489,16 +495,16 @@ void main() {
         () => provider.setMaxNewCards24h(1, language: 'ko'),
       );
       await tester.runAsync(
-        () => provider.setMaxNewCards24h(1, language: 'zh'),
+        () => provider.setMaxNewCards24h(1, language: 'zh-tw'),
       );
       expect(provider.remainingNewCards24hOf('ko'), 1);
-      expect(provider.remainingNewCards24hOf('zh'), 1);
+      expect(provider.remainingNewCards24hOf('zh-tw'), 1);
 
       await tester.runAsync(
         () => provider.recordCardReview(cardOf(provider, 1), SrsRating.good),
       );
 
-      expect(provider.remainingNewCards24hOf('zh'), 0);
+      expect(provider.remainingNewCards24hOf('zh-tw'), 0);
       expect(provider.remainingNewCards24hOf('ko'), 1);
       // The Korean queue still starts its new card.
       await tester.runAsync(() => provider.setActiveLanguage('ko'));
@@ -507,7 +513,7 @@ void main() {
         provider.getStudyQueue().where((item) => item.card.isNewCard),
         isNotEmpty,
       );
-      await tester.runAsync(() => provider.setActiveLanguage('zh'));
+      await tester.runAsync(() => provider.setActiveLanguage('zh-tw'));
       expect(
         provider.getStudyQueue().where((item) => item.card.isNewCard),
         isEmpty,
@@ -521,18 +527,18 @@ void main() {
       });
       await import(tester, provider, _korean);
       await import(tester, provider, _taiwan);
-      expect(provider.activeLanguage, 'zh');
+      expect(provider.activeLanguage, 'zh-tw');
 
       // Until set, every language uses the sizes set before.
       expect(provider.maxReviews24hOf('ko'), 80);
-      expect(provider.maxNewCards24hOf('zh'), 8);
+      expect(provider.maxNewCards24hOf('zh-tw'), 8);
 
       // Set without a language, they are the language shown's.
       await tester.runAsync(() => provider.setMaxReviews24h(30));
       await tester.runAsync(() => provider.setMaxNewCards24h(1));
       expect(provider.maxReviews24h, 30);
       expect(provider.maxNewCards24h, 1);
-      expect(provider.remainingNewCards24hOf('zh'), 1);
+      expect(provider.remainingNewCards24hOf('zh-tw'), 1);
       // Learn New Words starts a batch of the language's size.
       expect(provider.learnableNewCardCount(provider.lessons[1].id), 1);
       expect(provider.maxReviews24hOf('ko'), 80);
@@ -548,22 +554,22 @@ void main() {
       expect(provider.remainingNewCards24hOf('ko'), 999999);
       await tester.runAsync(() => provider.setMaxReviews24h(0, language: 'ko'));
       expect(provider.remainingReviews24hOf('ko'), 0);
-      expect(provider.maxNewCards24hOf('zh'), 1);
+      expect(provider.maxNewCards24hOf('zh-tw'), 1);
 
       // Kept on the device.
       final prefs = await tester.runAsync(SharedPreferences.getInstance);
       expect(
         prefs!.getString('lingua_srs_language_max_new_cards_24h'),
-        '{"zh":1,"ko":null}',
+        '{"zh-tw":1,"ko":null}',
       );
       expect(prefs.getInt('lingua_srs_max_new_cards_24h'), 8);
       final reloaded = await loadedProvider(tester, {
         for (final key in prefs.getKeys()) key: prefs.get(key)!,
       });
-      expect(reloaded.maxReviews24hOf('zh'), 30);
+      expect(reloaded.maxReviews24hOf('zh-tw'), 30);
       expect(reloaded.maxNewCards24hOf('ko'), isNull);
       expect(reloaded.maxReviews24hOf('ko'), 0);
-      expect(reloaded.maxNewCards24hOf('zh'), 1);
+      expect(reloaded.maxNewCards24hOf('zh-tw'), 1);
     });
 
     testWidgets('with one language the limit sizes are one setting', (
@@ -584,7 +590,7 @@ void main() {
 
       // A language added later starts from it.
       await import(tester, provider, _taiwan);
-      expect(provider.maxReviews24hOf('zh'), 60);
+      expect(provider.maxReviews24hOf('zh-tw'), 60);
     });
 
     testWidgets('undoing a review takes it back from its language', (
@@ -598,23 +604,23 @@ void main() {
           cardOf(provider, 1),
           SrsRating.good,
           at: at,
-          language: 'zh',
+          language: 'zh-tw',
         ),
       );
-      expect(provider.dailyReviewCountsOf('zh')[today], 1);
+      expect(provider.dailyReviewCountsOf('zh-tw')[today], 1);
 
       await tester.runAsync(
         () => provider.undoCardReview(
           at,
           SrsRating.good,
           startedNewCard: true,
-          language: 'zh',
+          language: 'zh-tw',
         ),
       );
 
-      expect(provider.dailyReviewCountsOf('zh')[today], isNull);
+      expect(provider.dailyReviewCountsOf('zh-tw')[today], isNull);
       expect(provider.dailyReviewCountsOf('ko')[today], isNull);
-      expect(provider.reviewsInLast24HoursOf('zh'), 0);
+      expect(provider.reviewsInLast24HoursOf('zh-tw'), 0);
     });
 
     testWidgets('with one language the counts are the totals', (tester) async {
@@ -629,8 +635,9 @@ void main() {
   });
 
   group('LanguageSelector', () {
-    test('names zh Mandarin Chinese', () {
-      expect(LanguageSelector.nameOf('zh'), 'Mandarin Chinese');
+    test('names Mandarin variants', () {
+      expect(LanguageSelector.nameOf('zh-cn'), 'Mandarin Chinese (Mainland)');
+      expect(LanguageSelector.nameOf('zh-tw'), 'Mandarin Chinese (Taiwan)');
     });
 
     Future<void> pump(WidgetTester tester, AppProvider provider) async {
@@ -670,7 +677,7 @@ void main() {
       await import(tester, provider, _taiwan);
       await pump(tester, provider);
 
-      expect(find.text('Mandarin Chinese'), findsOneWidget);
+      expect(find.text('Mandarin Chinese (Taiwan)'), findsOneWidget);
       expect(find.text('學生'), findsOneWidget);
       expect(find.text('학생'), findsNothing);
 

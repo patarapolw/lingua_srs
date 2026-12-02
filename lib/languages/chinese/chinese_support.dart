@@ -6,15 +6,22 @@ import 'chinese_ai_questions.dart';
 class ChineseSupport extends LanguageSupport {
   const ChineseSupport() : super.withCode('zh');
 
-  /// `zh` is Mandarin, and so is `cmn`.
+  /// `zh` is Chinese, and so is `cmn`, Mandarin.
   @override
   Set<String> get aliases => const {'cmn'};
 
-  /// Mainland, Taiwan and every other Mandarin are one language to switch
-  /// to, `zh`: their lessons, pools, study queue and limits are shared.
-  /// Cantonese ([isCantonese]) is a language of its own, `yue`.
+  /// Mandarin is two languages to switch to: `zh-tw` for Taiwan and
+  /// Traditional characters (`zh-TW`, `zh-Hant`, `cmn-TW`), and `zh-cn` for
+  /// the rest, plain `zh` and `cmn` included. Cantonese ([isCantonese]) is a
+  /// language of its own, `yue`.
   @override
-  String switchKey(String language) => isCantonese(language) ? 'yue' : code;
+  String switchKey(String language) {
+    if (isCantonese(language)) return 'yue';
+    final subtags = language.trim().toLowerCase().split(RegExp(r'[-_]'));
+    return subtags.skip(1).any((tag) => tag == 'tw' || tag == 'hant')
+        ? 'zh-tw'
+        : 'zh-cn';
+  }
 
   /// Whether [language], a `zh` tag, is Cantonese: `zh-yue`, or the
   /// Chinese of Hong Kong or Macau (`zh-HK`, `zh-Hant-MO`), whose voices are

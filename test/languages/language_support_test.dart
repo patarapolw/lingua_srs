@@ -18,11 +18,14 @@ void main() {
       expect(LanguageSupport.of(' ja '), isA<JapaneseSupport>());
     });
 
-    test('Chinese switches to zh for Mandarin and yue for Cantonese', () {
+    test('Chinese switches to zh-cn or zh-tw for Mandarin and yue for '
+        'Cantonese', () {
       const zh = ChineseSupport();
-      expect(zh.switchKey('zh-TW'), 'zh');
-      expect(zh.switchKey('cmn-CN'), 'zh');
-      expect(zh.switchKey('zh-Hant'), 'zh');
+      expect(zh.switchKey('zh'), 'zh-cn');
+      expect(zh.switchKey('cmn-CN'), 'zh-cn');
+      expect(zh.switchKey('zh-TW'), 'zh-tw');
+      expect(zh.switchKey('cmn-TW'), 'zh-tw');
+      expect(zh.switchKey('zh-Hant'), 'zh-tw');
       expect(zh.switchKey('zh-HK'), 'yue');
       expect(zh.switchKey('zh-yue'), 'yue');
       expect(const KoreanSupport().switchKey('ko-KR'), isNull);

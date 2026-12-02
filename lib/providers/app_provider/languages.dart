@@ -135,7 +135,8 @@ mixin _LanguagesArea on _AppProviderState {
 }
 
 /// [language], saved as a [Lesson.languageKey], under the key the app uses
-/// now: `zh` for a `zh-tw` saved before Mandarin variants were one language.
+/// now: `zh-cn` for a plain `zh` saved before it was Mainland Mandarin,
+/// `de` for a `de-at`.
 String? _currentKey(String? language) =>
     language == null ? null : Lesson.languageKeyOf(language);
 

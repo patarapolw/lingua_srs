@@ -124,11 +124,11 @@ vocabulary:
 
       await tester.runAsync(() => provider.importYaml(taiwan));
       await tester.pumpAndSettle();
-      expect(provider.activeLanguage, 'zh');
+      expect(provider.activeLanguage, 'zh-tw');
 
       await tester.tap(find.byTooltip('Settings'));
       await tester.pumpAndSettle();
-      expect(find.text('Limits for Mandarin Chinese'), findsOneWidget);
+      expect(find.text('Limits for Mandarin Chinese (Taiwan)'), findsOneWidget);
       expect(
         find.widgetWithText(TextField, 'Max reviews per 24 hours'),
         findsOneWidget,
@@ -137,7 +137,7 @@ vocabulary:
       await tester.pumpAndSettle();
 
       await saveReviewLimit(tester, '20');
-      expect(provider.maxReviews24hOf('zh'), 20);
+      expect(provider.maxReviews24hOf('zh-tw'), 20);
       expect(provider.maxReviews24hOf('ko'), 70);
     });
   });
