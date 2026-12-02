@@ -21,7 +21,7 @@ import '../services/web_demo.dart';
 import '../widgets/ai/ai_settings_fields.dart';
 import '../widgets/dialog_messenger.dart';
 import '../widgets/icon_switch.dart';
-import '../models/lesson.dart';
+import '../services/ai/ai_question_suggestions.dart';
 import '../widgets/language_selector.dart';
 import 'sync/pairing_confirmation.dart';
 import 'sync/recovery_code_dialog.dart';
@@ -1622,7 +1622,7 @@ class _SettingsDialogState extends State<_SettingsDialogBody> {
         languageName: _limitsLanguage == null
             ? ''
             : LanguageSelector.nameOf(
-                Lesson.aiInstructionsKeyOf(_limitsLanguage!),
+                AiQuestionSuggestions.learnerKey(_limitsLanguage!),
               ),
         onRemoveApiKey: provider.deepSeekApiKey.isNotEmpty
             ? _removeApiKey

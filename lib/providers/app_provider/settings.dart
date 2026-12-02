@@ -19,7 +19,7 @@ mixin _SettingsArea on _AppProviderState {
   /// [aiInstructions]. Mandarin's regions share theirs. Empty when there are
   /// none.
   String languageAiInstructions(String language) =>
-      _languageAiInstructions[Lesson.aiInstructionsKeyOf(language)] ?? '';
+      _languageAiInstructions[AiQuestionSuggestions.learnerKey(language)] ?? '';
 
   bool showRomanization(PronunciationTarget target) =>
       _pronunciationOptions.contains('${target.name}_romanization');
@@ -89,7 +89,7 @@ mixin _SettingsArea on _AppProviderState {
   /// Sets the instructions of [language] ([languageAiInstructions]). Empty
   /// removes them.
   Future<void> setLanguageAiInstructions(String language, String value) async {
-    final key = Lesson.aiInstructionsKeyOf(language);
+    final key = AiQuestionSuggestions.learnerKey(language);
     final text = value.trim();
     if ((_languageAiInstructions[key] ?? '') == text) return;
     _languageAiInstructions = {..._languageAiInstructions};

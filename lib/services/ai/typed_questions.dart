@@ -9,6 +9,11 @@ import 'ai_question_suggestions.dart';
 /// word. A question that still names something in the language being learned,
 /// or quotes something, is about that one card and is not kept. Two questions
 /// that differ only in case, spacing or punctuation are one question.
+///
+/// Questions are kept per language as the AI instructions are
+/// ([AiQuestionSuggestions.learnerKey]): Mandarin's regions share theirs,
+/// and Cantonese and the regions the language switch keeps apart (`en-gb`,
+/// `en-us`) have their own.
 abstract final class TypedQuestions {
   /// Longest question that is kept. Longer ones are rarely asked again, and
   /// would make a large button.
@@ -28,7 +33,7 @@ abstract final class TypedQuestions {
     TypedQuestionScope scope,
     String template,
   ) => [
-    AiQuestionSuggestions.languageCode(language),
+    AiQuestionSuggestions.learnerKey(language),
     scope.name,
     // The placeholder is kept apart from the words around it, so a question
     // that types the placeholder's name is not the same question.
@@ -93,7 +98,7 @@ abstract final class TypedQuestions {
       scope: scope,
     );
     if (text == null) return kept;
-    final code = AiQuestionSuggestions.languageCode(language);
+    final code = AiQuestionSuggestions.learnerKey(language);
     final key = idFor(code, scope, text);
     final existing = kept[key];
     final next = {
@@ -148,7 +153,7 @@ abstract final class TypedQuestions {
     Iterable<String> leaveOut = const [],
     int max = AiQuestionSuggestions.maxTypedQuestions,
   }) {
-    final code = AiQuestionSuggestions.languageCode(language);
+    final code = AiQuestionSuggestions.learnerKey(language);
     final leaveOutKeys = {
       for (final question in leaveOut)
         AiQuestionSuggestions.questionKey(question),

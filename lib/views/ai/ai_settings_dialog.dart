@@ -1,7 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
-import '../../models/lesson.dart';
+import '../../services/ai/ai_question_suggestions.dart';
 import '../../providers/app_provider.dart';
 import '../../widgets/language_selector.dart';
 import '../../widgets/ai/ai_settings_fields.dart';
@@ -138,7 +138,7 @@ class _AiSettingsDialogState extends State<_AiSettingsDialogBody> {
               languageName: _language == null
                   ? ''
                   : LanguageSelector.nameOf(
-                      Lesson.aiInstructionsKeyOf(_language!),
+                      AiQuestionSuggestions.learnerKey(_language!),
                     ),
               onRemoveApiKey: hasKey ? _removeApiKey : null,
               enabled: !_saving,

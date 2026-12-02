@@ -139,6 +139,54 @@ void main() {
       expect(kept.values.single.language, 'ko');
     });
 
+    test('keeps them by language as the AI instructions are', () {
+      String keyOf(String language) => _record(
+        const {},
+        'Is this formal?',
+        language: language,
+        now: first,
+      ).values.single.language;
+
+      // Mandarin's regions share one key, as before, so saved ids stay.
+      for (final language in ['zh', 'zh-TW', 'zh-CN', 'zh-Hant', 'Mandarin']) {
+        expect(keyOf(language), 'zh', reason: language);
+      }
+      expect(keyOf('ko-KR'), 'ko');
+      // Cantonese is its own language, however it is written.
+      expect(keyOf('zh-HK'), 'yue');
+      expect(keyOf('yue'), 'yue');
+      // Regions the language switch keeps apart keep their own (#12).
+      expect(keyOf('en-GB'), 'en-gb');
+      expect(keyOf('en-US'), 'en-us');
+    });
+
+    test('a question typed in one Mandarin region is offered in the other, '
+        'not in Cantonese', () {
+      final kept = _record(
+        const {},
+        'Is 學生 formal?',
+        subject: '學生',
+        language: 'zh-TW',
+        now: first,
+      );
+      List<String> offered(String language) => [
+        for (final offer in TypedQuestions.offer(
+          kept,
+          language: language,
+          scope: _word,
+          subject: '学习',
+        ))
+          offer.question,
+      ];
+
+      expect(offered('zh-CN'), ['Is 学习 formal?']);
+      expect(offered('zh-HK'), isEmpty);
+      expect(
+        TypedQuestions.idFor('zh-TW', _word, 'Is {word} formal?'),
+        startsWith('zh:word:'),
+      );
+    });
+
     test('keeps word and lesson questions apart', () {
       var kept = _record(const {}, 'Is this formal?', now: first);
       kept = _record(

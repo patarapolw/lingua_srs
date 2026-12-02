@@ -477,7 +477,7 @@ class _AiDiscussionDialogState extends State<AiDiscussionDialog> {
         widget.targetLanguage,
       ),
       languageName: LanguageSelector.nameOf(
-        Lesson.aiInstructionsKeyOf(widget.targetLanguage),
+        AiQuestionSuggestions.learnerKey(widget.targetLanguage),
       ),
     );
   }
