@@ -211,25 +211,25 @@ mixin _ActivityArea on _AppProviderState {
   int get remainingReviews24h => remainingReviews24hOf(activeLanguage);
 
   /// Reviews [language] has left in the 24-hour limit, which every language
-  /// has to itself.
+  /// has to itself, in its own size ([maxReviews24hOf]).
   @override
   int remainingReviews24hOf(String? language) {
-    if (_maxReviews24h <= 0) return 999999;
-    return max(
-      0,
-      _maxReviews24h - _reviewsOfSeenCardsInLast24HoursOf(language),
-    );
+    final limit = maxReviews24hOf(language);
+    if (limit <= 0) return 999999;
+    return max(0, limit - _reviewsOfSeenCardsInLast24HoursOf(language));
   }
 
   /// New cards of the language shown that can be started now.
   int get remainingNewCards24h => remainingNewCards24hOf(activeLanguage);
 
   /// New cards of [language] that can be started now. The limit, which
-  /// every language has to itself, refills 16 hours after a batch and stays
-  /// at most the limit per 24 hours on average; see [NewCardQuota].
+  /// every language has to itself in its own size ([maxNewCards24hOf]),
+  /// refills 16 hours after a batch and stays at most the limit per 24 hours
+  /// on average; see [NewCardQuota].
   @override
   int remainingNewCards24hOf(String? language) {
-    if (_maxNewCards24h <= 0) return 999999;
+    final limit = maxNewCards24hOf(language);
+    if (limit <= 0) return 999999;
     final starts = <String, DateTime>{};
     for (final lesson in _lessonsOf(language)) {
       for (final vocab in lesson.vocabularies) {
@@ -242,23 +242,44 @@ mixin _ActivityArea on _AppProviderState {
         }
       }
     }
-    return NewCardQuota.remaining(
-      _maxNewCards24h,
-      starts.values,
-      DateTime.now(),
-    );
+    return NewCardQuota.remaining(limit, starts.values, DateTime.now());
   }
 
-  Future<void> setMaxReviews24h(int limit) async {
-    _maxReviews24h = limit;
-    await StorageService.saveMaxReviews24h(limit);
+  /// Sets the review limit's size of [language], the language shown when
+  /// none is given. While one language is being learned this sets the
+  /// default, which languages added later start from; see [_setLimit].
+  Future<void> setMaxReviews24h(int limit, {String? language}) async {
+    if (_setLimit(_languageMaxReviews24h, limit, language ?? activeLanguage)) {
+      _maxReviews24h = limit;
+      await StorageService.saveMaxReviews24h(limit);
+    }
+    await StorageService.saveLanguageMaxReviews24h(_languageMaxReviews24h);
     notifyListeners();
   }
 
-  Future<void> setMaxNewCards24h(int limit) async {
-    _maxNewCards24h = limit;
-    await StorageService.saveMaxNewCards24h(limit);
+  /// Sets the new-card limit's size of [language], the language shown when
+  /// none is given. While one language is being learned this sets the
+  /// default, which languages added later start from; see [_setLimit].
+  Future<void> setMaxNewCards24h(int limit, {String? language}) async {
+    if (_setLimit(_languageMaxNewCards24h, limit, language ?? activeLanguage)) {
+      _maxNewCards24h = limit;
+      await StorageService.saveMaxNewCards24h(limit);
+    }
+    await StorageService.saveLanguageMaxNewCards24h(_languageMaxNewCards24h);
     notifyListeners();
+  }
+
+  /// Puts [limit] in [byLanguage] for [language] when two or more languages
+  /// are being learned. Otherwise drops [language]'s own size and returns
+  /// true: the caller sets the default instead, so that with one language
+  /// there is one setting, as before languages had their own.
+  bool _setLimit(Map<String, int> byLanguage, int limit, String? language) {
+    if (_isEveryLanguage(language)) {
+      byLanguage.remove(language);
+      return true;
+    }
+    byLanguage[language!] = limit;
+    return false;
   }
 }
 

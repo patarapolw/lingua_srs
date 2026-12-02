@@ -417,7 +417,12 @@ void main() {
       tester,
     ) async {
       final provider = await studied(tester);
-      await tester.runAsync(() => provider.setMaxNewCards24h(1));
+      await tester.runAsync(
+        () => provider.setMaxNewCards24h(1, language: 'ko'),
+      );
+      await tester.runAsync(
+        () => provider.setMaxNewCards24h(1, language: 'zh-tw'),
+      );
       expect(provider.remainingNewCards24hOf('ko'), 1);
       expect(provider.remainingNewCards24hOf('zh-tw'), 1);
 
@@ -439,6 +444,76 @@ void main() {
         provider.getStudyQueue().where((item) => item.card.isNewCard),
         isEmpty,
       );
+    });
+
+    testWidgets('each language has its own limit sizes', (tester) async {
+      final provider = await loadedProvider(tester, {
+        'lingua_srs_max_reviews_24h': 80,
+        'lingua_srs_max_new_cards_24h': 8,
+      });
+      await import(tester, provider, _korean);
+      await import(tester, provider, _taiwan);
+      expect(provider.activeLanguage, 'zh-tw');
+
+      // Until set, every language uses the sizes set before.
+      expect(provider.maxReviews24hOf('ko'), 80);
+      expect(provider.maxNewCards24hOf('zh-tw'), 8);
+
+      // Set without a language, they are the language shown's.
+      await tester.runAsync(() => provider.setMaxReviews24h(30));
+      await tester.runAsync(() => provider.setMaxNewCards24h(1));
+      expect(provider.maxReviews24h, 30);
+      expect(provider.maxNewCards24h, 1);
+      expect(provider.remainingNewCards24hOf('zh-tw'), 1);
+      // Learn New Words starts a batch of the language's size.
+      expect(provider.learnableNewCardCount(provider.lessons[1].id), 1);
+      expect(provider.maxReviews24hOf('ko'), 80);
+      expect(provider.maxNewCards24hOf('ko'), 8);
+      expect(provider.remainingNewCards24hOf('ko'), 8);
+
+      await tester.runAsync(() => provider.setActiveLanguage('ko'));
+      expect(provider.maxReviews24h, 80);
+      expect(provider.maxNewCards24h, 8);
+      await tester.runAsync(
+        () => provider.setMaxNewCards24h(0, language: 'ko'),
+      );
+      expect(provider.remainingNewCards24hOf('ko'), 999999);
+      expect(provider.maxNewCards24hOf('zh-tw'), 1);
+
+      // Kept on the device.
+      final prefs = await tester.runAsync(SharedPreferences.getInstance);
+      expect(
+        prefs!.getString('lingua_srs_language_max_new_cards_24h'),
+        '{"zh-tw":1,"ko":0}',
+      );
+      expect(prefs.getInt('lingua_srs_max_new_cards_24h'), 8);
+      final reloaded = await loadedProvider(tester, {
+        for (final key in prefs.getKeys()) key: prefs.get(key)!,
+      });
+      expect(reloaded.maxReviews24hOf('zh-tw'), 30);
+      expect(reloaded.maxNewCards24hOf('ko'), 0);
+      expect(reloaded.maxReviews24hOf('ko'), 80);
+    });
+
+    testWidgets('with one language the limit sizes are one setting', (
+      tester,
+    ) async {
+      final provider = await loadedProvider(tester, {
+        'lingua_srs_language_max_reviews_24h': '{"ko":40}',
+      });
+      await import(tester, provider, _korean);
+      // A size of its own, from when it was one of two languages.
+      expect(provider.maxReviews24h, 40);
+
+      await tester.runAsync(() => provider.setMaxReviews24h(60));
+      expect(provider.maxReviews24h, 60);
+      final prefs = await tester.runAsync(SharedPreferences.getInstance);
+      expect(prefs!.getInt('lingua_srs_max_reviews_24h'), 60);
+      expect(prefs.getString('lingua_srs_language_max_reviews_24h'), isNull);
+
+      // A language added later starts from it.
+      await import(tester, provider, _taiwan);
+      expect(provider.maxReviews24hOf('zh-tw'), 60);
     });
 
     testWidgets('undoing a review takes it back from its language', (

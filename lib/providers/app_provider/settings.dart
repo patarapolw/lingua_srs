@@ -37,9 +37,21 @@ mixin _SettingsArea on _AppProviderState {
 
   String? get selectedLessonId => _selectedLessonId;
 
-  int get maxReviews24h => _maxReviews24h;
+  /// The review limit's size of the language shown. 0 is unlimited.
+  int get maxReviews24h => maxReviews24hOf(activeLanguage);
 
-  int get maxNewCards24h => _maxNewCards24h;
+  /// The new-card limit's size of the language shown. 0 is unlimited.
+  int get maxNewCards24h => maxNewCards24hOf(activeLanguage);
+
+  /// The review limit's size of [language]: its own, else the default.
+  @override
+  int maxReviews24hOf(String? language) =>
+      _languageMaxReviews24h[language] ?? _maxReviews24h;
+
+  /// The new-card limit's size of [language]: its own, else the default.
+  @override
+  int maxNewCards24hOf(String? language) =>
+      _languageMaxNewCards24h[language] ?? _maxNewCards24h;
 
   void selectLesson(String? lessonId) {
     _selectedLessonId = lessonId;

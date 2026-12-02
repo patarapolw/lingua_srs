@@ -20,6 +20,7 @@ import '../services/web_demo.dart';
 import '../widgets/ai/ai_settings_fields.dart';
 import '../widgets/dialog_messenger.dart';
 import '../widgets/icon_switch.dart';
+import '../widgets/language_selector.dart';
 import 'sync/pairing_confirmation.dart';
 import 'sync/recovery_code_dialog.dart';
 
@@ -85,6 +86,10 @@ class _SettingsDialogState extends State<_SettingsDialogBody> {
   bool _changingSyncPassword = false;
   bool _saving = false;
   String? _maxReviewsError;
+
+  /// The language whose limits the two limit fields show and save: the one
+  /// shown when the dialog opened.
+  String? _limitsLanguage;
   String? _maxNewCardsError;
   String? _syncError;
   SyncAccountService get _syncAccounts =>
@@ -125,6 +130,8 @@ class _SettingsDialogState extends State<_SettingsDialogBody> {
     _aiInstructionsController = TextEditingController(
       text: provider.aiInstructions,
     );
+    // The limits of the language shown: each language has its own.
+    _limitsLanguage = provider.activeLanguage;
     _maxReviewsController = TextEditingController(
       text: '${provider.maxReviews24h > 0 ? provider.maxReviews24h : 0}',
     );
@@ -174,8 +181,8 @@ class _SettingsDialogState extends State<_SettingsDialogBody> {
     });
     try {
       final provider = context.read<AppProvider>();
-      await provider.setMaxReviews24h(maxReviews);
-      await provider.setMaxNewCards24h(maxNewCards);
+      await provider.setMaxReviews24h(maxReviews, language: _limitsLanguage);
+      await provider.setMaxNewCards24h(maxNewCards, language: _limitsLanguage);
       // The web demo has no AI settings to save ([WebDemo]).
       if (!WebDemo.enabled) {
         await provider.setDeepSeekApiKey(_apiKeyController.text);
@@ -924,6 +931,19 @@ class _SettingsDialogState extends State<_SettingsDialogBody> {
               ),
               const Divider(),
               const SizedBox(height: 8),
+              if (provider.languages.length > 1 && _limitsLanguage != null) ...[
+                Text(
+                  'Limits for ${LanguageSelector.nameOf(_limitsLanguage!)}',
+                  key: const ValueKey('limits-language'),
+                  style: theme.textTheme.titleMedium,
+                ),
+                const SizedBox(height: 4),
+                const Text(
+                  'Each language has its own limits. Pick another language '
+                  'in the app bar to set its limits.',
+                ),
+                const SizedBox(height: 16),
+              ],
               Text('Reviews', style: theme.textTheme.titleSmall),
               const SizedBox(height: 8),
               const Text(

@@ -79,6 +79,8 @@ class SyncSettings {
   const SyncSettings({
     required this.maxReviews24h,
     required this.maxNewCards24h,
+    this.languageMaxReviews24h = const {},
+    this.languageMaxNewCards24h = const {},
     required this.autoplayAudio,
     required this.pronunciationOptions,
     this.showAi = true,
@@ -87,6 +89,12 @@ class SyncSettings {
 
   final int maxReviews24h;
   final int maxNewCards24h;
+
+  /// The limits' sizes of languages that have their own, by
+  /// `Lesson.languageKey`. An older app ignores them and uses the two above
+  /// for every language.
+  final Map<String, int> languageMaxReviews24h;
+  final Map<String, int> languageMaxNewCards24h;
   final bool autoplayAudio;
   final Set<String> pronunciationOptions;
 
@@ -98,10 +106,18 @@ class SyncSettings {
   Map<String, dynamic> toJson() => {
     'maxReviews24h': maxReviews24h,
     'maxNewCards24h': maxNewCards24h,
+    'languageMaxReviews24h': _sorted(languageMaxReviews24h),
+    'languageMaxNewCards24h': _sorted(languageMaxNewCards24h),
     'autoplayAudio': autoplayAudio,
     'pronunciationOptions': pronunciationOptions.toList()..sort(),
     'showAi': showAi,
     'aiInstructions': aiInstructions,
+  };
+
+  /// [limits] with its keys in order, so that the record does not change
+  /// with the order they were set in.
+  static Map<String, int> _sorted(Map<String, int> limits) => {
+    for (final key in limits.keys.toList()..sort()) key: limits[key]!,
   };
 }
 

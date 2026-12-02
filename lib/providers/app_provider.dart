@@ -175,6 +175,8 @@ class AppProvider extends _AppProviderState
     _showAi = await StorageService.loadShowAi();
     _aiInstructions = await StorageService.loadAiInstructions();
     _pickedLanguage = await StorageService.loadActiveLanguage();
+    _languageMaxReviews24h = await StorageService.loadLanguageMaxReviews24h();
+    _languageMaxNewCards24h = await StorageService.loadLanguageMaxNewCards24h();
     _typedQuestions = await StorageService.loadTypedQuestions();
     _dailyReviewCounts = await StorageService.loadDailyReviewCounts();
     _dailyRatingCounts = await StorageService.loadDailyRatingCounts();

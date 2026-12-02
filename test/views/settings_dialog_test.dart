@@ -82,4 +82,63 @@ void main() {
       );
     });
   });
+
+  group('24-hour limits', () {
+    const taiwan = '''
+---
+target: zh-TW
+vocabulary:
+  nouns:
+    - zh: 學生
+      en: student
+---
+# Taiwan 1
+''';
+
+    Future<void> saveReviewLimit(WidgetTester tester, String value) async {
+      await tester.tap(find.byTooltip('Settings'));
+      await tester.pumpAndSettle();
+      final field = find.widgetWithText(TextField, 'Max reviews per 24 hours');
+      await tester.ensureVisible(field);
+      await tester.enterText(field, value);
+      await tester.tap(find.text('Save'));
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 50)),
+      );
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('set the limits of the language shown', (tester) async {
+      final provider = await pumpApp(tester);
+      await seed(tester, provider, 'Korean 1', 'nouns', '학생', 'student');
+      await tester.pumpAndSettle();
+
+      // One language: no language is named, and the size is the default.
+      await tester.tap(find.byTooltip('Settings'));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('limits-language')), findsNothing);
+      await tester.tap(find.text('Cancel'));
+      await tester.pumpAndSettle();
+      await saveReviewLimit(tester, '70');
+      expect(provider.maxReviews24hOf('ko'), 70);
+
+      await tester.runAsync(() => provider.importYaml(taiwan));
+      await tester.pumpAndSettle();
+      expect(provider.activeLanguage, 'zh-tw');
+
+      await tester.tap(find.byTooltip('Settings'));
+      await tester.pumpAndSettle();
+      expect(find.text('Limits for Mandarin Chinese (Taiwan)'), findsOneWidget);
+      expect(
+        find.widgetWithText(TextField, 'Max reviews per 24 hours'),
+        findsOneWidget,
+      );
+      await tester.tap(find.text('Cancel'));
+      await tester.pumpAndSettle();
+
+      await saveReviewLimit(tester, '20');
+      expect(provider.maxReviews24hOf('zh-tw'), 20);
+      expect(provider.maxReviews24hOf('ko'), 70);
+    });
+  });
 }

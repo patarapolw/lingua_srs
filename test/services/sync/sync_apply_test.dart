@@ -33,6 +33,8 @@ Map<SyncRecordKey, Map<String, dynamic>> _snapshot(
   settings: SyncSettings(
     maxReviews24h: data.maxReviews24h,
     maxNewCards24h: data.maxNewCards24h,
+    languageMaxReviews24h: data.languageMaxReviews24h,
+    languageMaxNewCards24h: data.languageMaxNewCards24h,
     autoplayAudio: data.autoplayAudio,
     pronunciationOptions: data.pronunciationOptions,
     showAi: data.showAi,
@@ -110,6 +112,8 @@ SyncAppData _filled() {
   data.lessonOrder = {'folder:food': 1};
   data.maxReviews24h = 50;
   data.maxNewCards24h = 5;
+  data.languageMaxReviews24h = {'zh-tw': 20, 'ko': 70};
+  data.languageMaxNewCards24h = {'zh-tw': 0};
   data.autoplayAudio = false;
   data.pronunciationOptions = {'vocabulary_ipa'};
   data.showAi = false;
@@ -118,6 +122,35 @@ SyncAppData _filled() {
 }
 
 void main() {
+  test('limit sizes by language sync, sorted by language', () {
+    final records = _snapshot(_filled());
+    final settings = records[const SyncRecordKey('settings', 'settings')]!;
+    expect(settings['languageMaxReviews24h'], {'ko': 70, 'zh-tw': 20});
+    expect((settings['languageMaxReviews24h'] as Map).keys, ['ko', 'zh-tw']);
+
+    final target = _empty('device-b');
+    SyncApplier.apply(target, records);
+    expect(target.languageMaxReviews24h, {'ko': 70, 'zh-tw': 20});
+    expect(target.languageMaxNewCards24h, {'zh-tw': 0});
+  });
+
+  test('a settings record from an older app keeps the sizes by language', () {
+    final target = _empty('device-b')
+      ..languageMaxReviews24h = {'ko': 70}
+      ..languageMaxNewCards24h = {'zh-tw': 2};
+    SyncApplier.apply(target, {
+      const SyncRecordKey('settings', 'settings'): {
+        'maxReviews24h': 90,
+        'maxNewCards24h': 9,
+        'autoplayAudio': true,
+        'pronunciationOptions': <String>[],
+      },
+    });
+    expect(target.maxReviews24h, 90);
+    expect(target.languageMaxReviews24h, {'ko': 70});
+    expect(target.languageMaxNewCards24h, {'zh-tw': 2});
+  });
+
   test('a whole snapshot applied to an empty device gives it back', () {
     final source = _filled();
     final records = _snapshot(source);
