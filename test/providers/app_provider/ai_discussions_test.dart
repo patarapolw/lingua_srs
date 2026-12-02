@@ -5,7 +5,7 @@ import 'package:lingua_srs/services/storage/storage_service.dart';
 import 'package:lingua_srs/services/sync/sync_records.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-import '../support/secret_storage_mock.dart';
+import '../../support/secret_storage_mock.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();

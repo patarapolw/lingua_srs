@@ -12,8 +12,8 @@ import 'package:lingua_srs/services/sync/sync_records.dart';
 import 'package:lingua_srs/services/yaml_parser_service.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-import '../support/debug_print_capture.dart';
-import '../support/secret_storage_mock.dart';
+import '../../support/debug_print_capture.dart';
+import '../../support/secret_storage_mock.dart';
 
 const _stateKey = 'lingua_srs_sync_state';
 const _settings = SyncRecordKey('settings', 'settings');

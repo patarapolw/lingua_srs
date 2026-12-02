@@ -10,7 +10,7 @@ import 'package:lingua_srs/services/yaml_parser_service.dart';
 import 'package:lingua_srs/services/storage/storage_service.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-import '../support/unit_test_storage.dart';
+import '../../support/unit_test_storage.dart';
 
 void main() {
   setUpUnitTestStorage();

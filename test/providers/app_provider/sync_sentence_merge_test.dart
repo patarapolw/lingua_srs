@@ -10,7 +10,7 @@ import 'package:lingua_srs/providers/app_provider.dart';
 import 'package:lingua_srs/services/sync/sync_records.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-import '../support/secret_storage_mock.dart';
+import '../../support/secret_storage_mock.dart';
 
 /// A lesson whose only word links [sentenceIds].
 Lesson _lesson(List<String> sentenceIds) => Lesson(

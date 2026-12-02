@@ -6,8 +6,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:lingua_srs/models/srs_card.dart';
 import 'package:lingua_srs/services/ai/deepseek_service.dart';
 
-import '../support/unit_test_storage.dart';
-import '../support/shared_vocab_fixtures.dart';
+import '../../support/unit_test_storage.dart';
+import '../../support/shared_vocab_fixtures.dart';
 
 void main() {
   setUpUnitTestStorage();
