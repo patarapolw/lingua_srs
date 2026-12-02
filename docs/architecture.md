@@ -26,7 +26,8 @@ lingua_srs/
 │   │   ├── lesson/                    # The lesson list, a lesson's words, the lesson reader
 │   │   ├── sync/                      # Pairing and recovery code dialogs
 │   │   ├── vocab/                     # Editing, merging and browsing words; similar-meaning hints
-│   │   └── study_view/                # The study screen's parts: session records, shared state, a mixin per part
+│   │   ├── study_view/                # The study screen's parts: session records, shared state, a mixin per part
+│   │   └── yaml_import_view/          # The import screen's parts: reading files, shared state, a mixin per part
 │   └── widgets/                       # Smaller pieces the screens are built from
 │       ├── ai/                        # Suggested questions and chats, AI settings fields
 │       ├── audio/                     # The audio button, audio and TTS fields, the TTS language sheet
