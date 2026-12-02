@@ -11,7 +11,7 @@ import 'package:lingua_srs/providers/app_provider.dart';
 import 'package:lingua_srs/services/audio/audio_service.dart';
 import 'package:lingua_srs/services/audio/tts_voice.dart';
 import 'package:lingua_srs/views/study_view.dart';
-import 'package:lingua_srs/views/vocab_edit_dialog.dart';
+import 'package:lingua_srs/views/vocab/vocab_edit_dialog.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 

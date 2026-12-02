@@ -9,7 +9,7 @@ import 'package:lingua_srs/models/vocab_item.dart';
 import 'package:lingua_srs/providers/app_provider.dart';
 import 'package:lingua_srs/services/audio/audio_service.dart';
 import 'package:lingua_srs/services/audio/tts_voice.dart';
-import 'package:lingua_srs/services/srs_service.dart';
+import 'package:lingua_srs/services/study/srs_service.dart';
 import 'package:lingua_srs/views/study_view.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';

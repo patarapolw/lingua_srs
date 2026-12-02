@@ -1,7 +1,7 @@
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:lingua_srs/services/vocabulary_section_move.dart';
+import 'package:lingua_srs/services/lesson/vocabulary_section_move.dart';
 import 'package:lingua_srs/services/yaml_parser_service.dart';
 
 /// What the app reads from a lesson, in the plain-text form the example

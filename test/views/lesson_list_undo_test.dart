@@ -10,7 +10,7 @@ import 'package:lingua_srs/models/vocab_merge_record.dart';
 import 'package:lingua_srs/providers/app_provider.dart';
 import 'package:lingua_srs/services/audio/audio_service.dart';
 import 'package:lingua_srs/services/audio/tts_voice.dart';
-import 'package:lingua_srs/views/lesson_list_view.dart';
+import 'package:lingua_srs/views/lesson/lesson_list_view.dart';
 import 'package:lingua_srs/views/study_view.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';

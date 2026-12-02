@@ -12,7 +12,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:lingua_srs/main.dart';
 import 'package:lingua_srs/models/vocab_merge_record.dart';
 import 'package:lingua_srs/providers/app_provider.dart';
-import 'package:lingua_srs/views/vocab_merge_dialogs.dart';
+import 'package:lingua_srs/views/vocab/vocab_merge_dialogs.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 

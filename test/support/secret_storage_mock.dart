@@ -1,5 +1,5 @@
-import 'package:lingua_srs/services/secret_storage.dart';
-import 'package:lingua_srs/services/storage_service.dart';
+import 'package:lingua_srs/services/storage/secret_storage.dart';
+import 'package:lingua_srs/services/storage/storage_service.dart';
 
 class MemorySecretStorage implements SecretStorage {
   final Map<String, String> values = {};

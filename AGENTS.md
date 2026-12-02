@@ -9,14 +9,14 @@ Flutter app (Dart, `provider` state management). See [README.md](README.md) for 
 - `dart format lib test`: format (the same folders `ci.yml` checks; the repo formats on save)
 - `flutter analyze`: must stay free of warnings
 - `flutter test integration_test -d macos` (or `-d linux`): keychain and network checks on a real desktop build; CI runs them in `.github/workflows/desktop.yml` when platform code changes
-- `flutter test --platform chrome test/services/web_smoke_test.dart test/services/indexed_db_preferences_store_test.dart`: the web demo's smoke test and its IndexedDB store in Chrome; CI's `check` job runs it and builds the demo; like `flutter test`, it needs `pkg-config` and `libgtk-3-dev` (docs/web-demo.md)
+- `flutter test --platform chrome test/services/web_smoke_test.dart test/services/storage/indexed_db_preferences_store_test.dart`: the web demo's smoke test and its IndexedDB store in Chrome; CI's `check` job runs it and builds the demo; like `flutter test`, it needs `pkg-config` and `libgtk-3-dev` (docs/web-demo.md)
 - `cd worker; npm test`: run the sync Worker tests (run from `worker/`; `npm run typecheck` type-checks it)
 
 ## Conventions
 
 - 2-space indentation, Dart defaults.
 - Lesson/vocabulary parsing lives only in `lib/services/yaml_parser_service.dart`. Do not parse lesson syntax elsewhere.
-- SRS scheduling lives in `lib/services/srs_service.dart`.
+- SRS scheduling lives in `lib/services/study/srs_service.dart`.
 - `AppProvider` and the study screen's `State` (`lib/views/study_view.dart`) are each one class built from mixins in part files, in a folder named for the main file and a file named for each area (`lib/providers/app_provider/sync.dart`, `lib/views/study_view/rating.dart`). Split another large file the same way. Add a member to the mixin of its area, and fields to the folder's `state.dart`. A member one area calls on another is declared there too, abstract. Keep members instance methods, not extensions: tests subclass `AppProvider` and override them.
 - Code about one language goes in `lib/languages/<language>/` (e.g. `lib/languages/korean/`), whatever its layer, widgets included. Shared code stays language-neutral: instead of checking `language == 'zh'`, it asks `LanguageSupport.of(language)` (`lib/languages/language_support.dart`), and a language's own rules go in its subclass there (`korean/korean_support.dart`). An unknown language gets the neutral defaults, never Korean's.
 - Group services by feature in `lib/services/<feature>/`: `sync/`, `ai/` (AI chats, prompts and suggestions, the DeepSeek client), `search/` (language-neutral search) and `audio/` (playback and TTS). Put a file in the feature it serves, even if its name doesn't match the folder's other files. Only general services stay directly in `lib/services/`.

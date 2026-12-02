@@ -2,7 +2,7 @@ import 'dart:convert';
 
 import 'package:crypto/crypto.dart';
 
-import '../language_activity.dart';
+import '../study/language_activity.dart';
 import '../../models/ai_discussion_message.dart';
 import '../../models/lesson.dart';
 import '../../models/sentence.dart';

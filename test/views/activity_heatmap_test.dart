@@ -4,7 +4,7 @@ import 'package:lingua_srs/models/lesson.dart';
 import 'package:lingua_srs/models/srs_card.dart';
 import 'package:lingua_srs/models/vocab_item.dart';
 import 'package:lingua_srs/providers/app_provider.dart';
-import 'package:lingua_srs/services/storage_service.dart';
+import 'package:lingua_srs/services/storage/storage_service.dart';
 import 'package:lingua_srs/views/activity_heatmap_view.dart';
 import 'package:lingua_srs/views/sentence_pool_view.dart';
 import 'package:lingua_srs/widgets/adaptive_scaffold.dart';

@@ -8,7 +8,7 @@ import 'package:lingua_srs/models/srs_card.dart';
 import 'package:lingua_srs/providers/app_provider.dart';
 import 'package:lingua_srs/services/audio/audio_service.dart';
 import 'package:lingua_srs/services/audio/tts_voice.dart';
-import 'package:lingua_srs/views/vocab_pool_view.dart';
+import 'package:lingua_srs/views/vocab/vocab_pool_view.dart';
 import 'package:lingua_srs/widgets/language_selector.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';

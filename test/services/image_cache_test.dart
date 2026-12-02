@@ -5,9 +5,9 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
-import 'package:lingua_srs/services/image_cache_service.dart';
-import 'package:lingua_srs/widgets/cached_markdown_image.dart';
-import 'package:lingua_srs/widgets/markdown_content.dart';
+import 'package:lingua_srs/services/storage/image_cache_service.dart';
+import 'package:lingua_srs/widgets/markdown/cached_markdown_image.dart';
+import 'package:lingua_srs/widgets/markdown/markdown_content.dart';
 
 /// A 1x1 PNG.
 final _png = base64Decode(

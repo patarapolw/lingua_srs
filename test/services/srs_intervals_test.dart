@@ -1,7 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lingua_srs/models/srs_card.dart';
-import 'package:lingua_srs/services/srs_service.dart';
-import 'package:lingua_srs/views/lesson_detail_view.dart';
+import 'package:lingua_srs/services/study/srs_service.dart';
+import 'package:lingua_srs/views/lesson/lesson_detail_view.dart';
 
 SrsCard cardWith({
   int interval = 0,

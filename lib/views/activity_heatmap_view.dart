@@ -9,7 +9,7 @@ import '../models/lesson.dart';
 import '../models/srs_card.dart';
 import '../models/vocab_item.dart';
 import '../providers/app_provider.dart';
-import '../services/study_stats.dart';
+import '../services/study/study_stats.dart';
 
 const _leechLapseThreshold = 8;
 

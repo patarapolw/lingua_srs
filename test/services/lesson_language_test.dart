@@ -2,10 +2,10 @@ import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lingua_srs/models/lesson.dart';
-import 'package:lingua_srs/services/vocabulary_section_move.dart';
+import 'package:lingua_srs/services/lesson/vocabulary_section_move.dart';
 import 'package:lingua_srs/services/yaml_parser_service.dart';
 import 'package:lingua_srs/views/yaml_import_view.dart';
-import 'package:lingua_srs/widgets/lesson_language_dialog.dart';
+import 'package:lingua_srs/widgets/lesson/lesson_language_dialog.dart';
 
 /// A lesson's language is the one it states, or one its script shows;
 /// nothing falls back to Korean (#296).

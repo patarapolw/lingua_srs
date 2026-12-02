@@ -2,7 +2,7 @@ import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
 import 'package:lingua_srs/models/vocab_item.dart';
-import 'package:lingua_srs/views/vocab_edit_dialog.dart';
+import 'package:lingua_srs/views/vocab/vocab_edit_dialog.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 

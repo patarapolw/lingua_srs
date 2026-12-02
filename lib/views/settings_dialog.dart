@@ -10,18 +10,18 @@ import 'package:qr_flutter/qr_flutter.dart';
 import 'package:provider/provider.dart';
 
 import '../providers/app_provider.dart';
-import '../services/backup_service.dart';
+import '../services/storage/backup_service.dart';
 import '../services/sync/sync_account_service.dart';
 import '../services/sync/sync_client.dart';
 import '../services/sync/sync_error_text.dart';
 import '../services/sync/sync_pairing.dart';
 import '../services/sync/sync_password_policy.dart';
 import '../services/web_demo.dart';
-import '../widgets/ai_settings_fields.dart';
+import '../widgets/ai/ai_settings_fields.dart';
 import '../widgets/dialog_messenger.dart';
 import '../widgets/icon_switch.dart';
-import 'pairing_confirmation.dart';
-import 'recovery_code_dialog.dart';
+import 'sync/pairing_confirmation.dart';
+import 'sync/recovery_code_dialog.dart';
 
 class SettingsDialog extends StatelessWidget {
   final bool isDarkMode;

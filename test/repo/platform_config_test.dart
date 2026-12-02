@@ -1,7 +1,7 @@
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:lingua_srs/services/secret_storage.dart';
+import 'package:lingua_srs/services/storage/secret_storage.dart';
 
 /// Whether the plist at [path] sets boolean [key] to true.
 bool _entitlementEnabled(String path, String key) {

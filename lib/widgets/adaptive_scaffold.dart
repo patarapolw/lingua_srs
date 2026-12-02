@@ -6,10 +6,10 @@ import 'package:provider/provider.dart';
 
 import '../providers/app_provider.dart';
 import '../views/activity_heatmap_view.dart';
-import '../views/recent_ai_discussions_view.dart';
-import '../views/lesson_list_view.dart';
+import '../views/ai/recent_ai_discussions_view.dart';
+import '../views/lesson/lesson_list_view.dart';
 import '../views/sentence_pool_view.dart';
-import '../views/vocab_pool_view.dart';
+import '../views/vocab/vocab_pool_view.dart';
 
 class AdaptiveScaffold extends StatefulWidget {
   final VoidCallback? onToggleTheme;

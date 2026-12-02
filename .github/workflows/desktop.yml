@@ -12,7 +12,7 @@ on:
     paths:
       - .github/workflows/desktop.yml
       - integration_test/**
-      - lib/services/secret_storage.dart
+      - lib/services/storage/secret_storage.dart
       - linux/**
       - macos/**
       - pubspec.yaml
@@ -21,7 +21,7 @@ on:
     paths:
       - .github/workflows/desktop.yml
       - integration_test/**
-      - lib/services/secret_storage.dart
+      - lib/services/storage/secret_storage.dart
       - linux/**
       - macos/**
       - pubspec.yaml

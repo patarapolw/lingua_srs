@@ -10,7 +10,7 @@ import 'package:lingua_srs/providers/app_provider.dart';
 import 'package:lingua_srs/services/ai/lesson_ai_prompt.dart';
 import 'package:lingua_srs/services/sync/sync_records.dart';
 import 'package:lingua_srs/services/yaml_parser_service.dart';
-import 'package:lingua_srs/views/lesson_list_view.dart';
+import 'package:lingua_srs/views/lesson/lesson_list_view.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 

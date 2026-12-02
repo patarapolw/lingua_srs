@@ -4,7 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:lingua_srs/models/lesson.dart';
 import 'package:lingua_srs/models/vocab_item.dart';
 import 'package:lingua_srs/providers/app_provider.dart';
-import 'package:lingua_srs/views/lesson_detail_view.dart';
+import 'package:lingua_srs/views/lesson/lesson_detail_view.dart';
 import 'package:lingua_srs/views/study_view.dart';
 
 void main() {

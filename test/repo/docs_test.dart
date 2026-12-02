@@ -1,7 +1,7 @@
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:lingua_srs/services/srs_service.dart';
+import 'package:lingua_srs/services/study/srs_service.dart';
 import 'package:lingua_srs/services/yaml_parser_service.dart';
 
 /// Returns the first fenced code block tagged [lang] in [markdown].
