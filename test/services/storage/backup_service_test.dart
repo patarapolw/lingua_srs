@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lingua_srs/models/lesson.dart';
+import 'package:lingua_srs/models/suggested_question_tap.dart';
 import 'package:lingua_srs/models/typed_question.dart';
 import 'package:lingua_srs/services/storage/backup_service.dart';
 import 'package:lingua_srs/services/storage/storage_service.dart';
@@ -153,6 +154,29 @@ void main() {
     expect(restored.keys, ['ko:word:is{}formal']);
     expect(restored.values.single.toJson(), question.toJson());
   });
+
+  test(
+    'backup keeps suggested question taps and restore returns them',
+    () async {
+      final tap = SuggestedQuestionTap(
+        language: 'ko',
+        scope: TypedQuestionScope.word,
+        source: SuggestedQuestionSource.ai,
+        template: null,
+        uses: 3,
+        lastUsed: DateTime.utc(2026, 12, 1),
+      );
+      await StorageService.saveSuggestedQuestionTaps({'ko:word:ai': tap});
+      final backup = await BackupService.createBackup();
+      await StorageService.saveSuggestedQuestionTaps({});
+
+      await BackupService.restoreBackup(backup);
+
+      final restored = await StorageService.loadSuggestedQuestionTaps();
+      expect(restored.keys, ['ko:word:ai']);
+      expect(restored.values.single.toJson(), tap.toJson());
+    },
+  );
 
   test('backup keeps AI instructions by language and restore returns '
       'them', () async {

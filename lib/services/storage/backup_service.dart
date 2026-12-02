@@ -39,6 +39,7 @@ class BackupService {
     'lingua_srs_vocab_merge_history',
     'lingua_srs_ai_discussions',
     'lingua_srs_typed_questions',
+    'lingua_srs_suggested_question_taps',
     'lingua_srs_lesson_hierarchy_order',
     'lingua_srs_lesson_folder_expansion',
   };
@@ -232,6 +233,14 @@ class BackupService {
       );
       if (typedQuestions != null) {
         StorageService.parseTypedQuestions(typedQuestions);
+      }
+
+      final suggestedQuestionTaps = _decodePreference(
+        preferences,
+        'lingua_srs_suggested_question_taps',
+      );
+      if (suggestedQuestionTaps != null) {
+        StorageService.parseSuggestedQuestionTaps(suggestedQuestionTaps);
       }
 
       final hierarchyOrder = _decodePreference(

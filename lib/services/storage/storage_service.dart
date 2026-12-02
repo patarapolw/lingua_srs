@@ -15,6 +15,7 @@ import '../../models/saved_time.dart';
 import '../../models/sentence.dart';
 import '../../models/shared_vocab.dart';
 import '../../models/srs_card.dart';
+import '../../models/suggested_question_tap.dart';
 import '../../models/typed_question.dart';
 import '../../models/vocab_item.dart';
 import '../../models/vocab_merge_record.dart';
@@ -43,6 +44,8 @@ class StorageService {
   static const String _keyLastReviewLeftAt = 'lingua_srs_last_review_left_at';
   static const String _keyAiDiscussions = 'lingua_srs_ai_discussions';
   static const String _keyTypedQuestions = 'lingua_srs_typed_questions';
+  static const String _keySuggestedQuestionTaps =
+      'lingua_srs_suggested_question_taps';
   static const String _keyAutoplay = 'lingua_srs_autoplay';
   static const String _keyShowAi = 'lingua_srs_show_ai';
   static const String _keyAiInstructions = 'lingua_srs_ai_instructions';
@@ -491,6 +494,49 @@ class StorageService {
       jsonEncode(
         questions.map((id, question) => MapEntry(id, question.toJson())),
       ),
+    );
+  }
+
+  /// How often each offered AI question was tapped and sent, by id. See
+  /// `SuggestedQuestionTaps`. Kept on the device and in backups; not synced.
+  static Future<Map<String, SuggestedQuestionTap>>
+  loadSuggestedQuestionTaps() async {
+    final prefs = await SharedPreferences.getInstance();
+    final json = prefs.getString(_keySuggestedQuestionTaps);
+    if (json == null || json.isEmpty) return {};
+    try {
+      return parseSuggestedQuestionTaps(jsonDecode(json));
+    } on FormatException {
+      // Only counts; starting again is better than failing to load.
+      return {};
+    }
+  }
+
+  /// [decoded] as stored by [saveSuggestedQuestionTaps]. Throws a
+  /// [FormatException] when it is not.
+  static Map<String, SuggestedQuestionTap> parseSuggestedQuestionTaps(
+    Object? decoded,
+  ) {
+    if (decoded is! Map) {
+      throw const FormatException('Suggested question taps must be a map.');
+    }
+    return {
+      for (final entry in decoded.entries)
+        entry.key.toString(): entry.value is Map
+            ? SuggestedQuestionTap.fromJson(
+                Map<String, dynamic>.from(entry.value),
+              )
+            : throw const FormatException('Invalid suggested question tap.'),
+    };
+  }
+
+  static Future<void> saveSuggestedQuestionTaps(
+    Map<String, SuggestedQuestionTap> taps,
+  ) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(
+      _keySuggestedQuestionTaps,
+      jsonEncode(taps.map((id, tap) => MapEntry(id, tap.toJson()))),
     );
   }
 

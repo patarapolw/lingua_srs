@@ -7,6 +7,7 @@ import 'package:provider/provider.dart';
 import '../../models/ai_discussion_message.dart';
 import '../../models/lesson.dart';
 import '../../widgets/language_selector.dart';
+import '../../models/suggested_question_tap.dart';
 import '../../models/typed_question.dart';
 import '../../models/vocab_item.dart';
 import '../../providers/app_provider.dart';
@@ -96,10 +97,11 @@ class _AiDiscussionDialogState extends State<AiDiscussionDialog> {
   int _suggestionRound = 0;
 
   /// The offered question last tapped, which fills the question field, and
-  /// whether it was one the learner typed before. A question sent as it was
-  /// tapped is not a typed one, unless it was offered as one.
+  /// where it came from: null for one the learner typed before. A question
+  /// sent as it was tapped is not a typed one, unless it was offered as one;
+  /// it is counted as a tap on its suggestion instead.
   String? _pickedQuestion;
-  bool _pickedTyped = false;
+  SuggestedQuestionSource? _pickedSource;
 
   /// An orphaned chat is only read until the learner chooses to continue.
   late bool _readOnly = widget.orphaned;
@@ -665,9 +667,40 @@ class _AiDiscussionDialogState extends State<AiDiscussionDialog> {
     );
   }
 
+  /// Where an offered [question] that the learner did not type came from:
+  /// the AI, unless it is one of the fixed questions of this chat.
+  SuggestedQuestionSource _sourceOf(String question) {
+    final key = AiQuestionSuggestions.questionKey(question);
+    bool listed(Iterable<String> questions) =>
+        questions.any((q) => AiQuestionSuggestions.questionKey(q) == key);
+    if (!listed(_aiQuestions)) return SuggestedQuestionSource.fixed;
+    final fixed = widget.lesson != null
+        ? [
+            ...LessonAiPrompt.suggestedQuestions(false),
+            ...LessonAiPrompt.suggestedQuestions(true),
+          ]
+        : [
+            ...AiQuestionSuggestions.wordFirstQuestions(
+              language: widget.targetLanguage,
+              word: widget.targetWord,
+              hasSentence: _hasSentence,
+              verbOrAdjective: _isVerbOrAdjective,
+            ),
+            ...AiQuestionSuggestions.wordFollowUps(
+              language: widget.targetLanguage,
+              word: widget.targetWord,
+              hasSentence: _hasSentence,
+              verbOrAdjective: _isVerbOrAdjective,
+            ),
+          ];
+    return listed(fixed)
+        ? SuggestedQuestionSource.fixed
+        : SuggestedQuestionSource.ai;
+  }
+
   void _selectSuggestedQuestion(String question, {bool typed = false}) {
     _pickedQuestion = question;
-    _pickedTyped = typed;
+    _pickedSource = typed ? null : _sourceOf(question);
     _questionController.value = TextEditingValue(
       text: question,
       selection: TextSelection.collapsed(offset: question.length),
@@ -708,13 +741,14 @@ class _AiDiscussionDialogState extends State<AiDiscussionDialog> {
     // A question tapped and sent as it was is the app's or the AI's, not
     // the learner's, unless it was offered as one they typed before.
     final picked = _pickedQuestion;
-    final typed =
-        picked == null ||
-        _pickedTyped ||
-        AiQuestionSuggestions.questionKey(picked) !=
+    final unchanged =
+        picked != null &&
+        AiQuestionSuggestions.questionKey(picked) ==
             AiQuestionSuggestions.questionKey(question);
+    final tapped = unchanged ? _pickedSource : null;
+    final typed = tapped == null;
     _pickedQuestion = null;
-    _pickedTyped = false;
+    _pickedSource = null;
 
     _questionController.clear();
     setState(() {
@@ -740,6 +774,19 @@ class _AiDiscussionDialogState extends State<AiDiscussionDialog> {
           );
         } catch (_) {
           // Offering it again later is a bonus; the answer still comes.
+        }
+      }
+      if (tapped != null && !widget.orphaned) {
+        try {
+          await provider.recordSuggestedQuestionTap(
+            question: question,
+            subject: widget.targetWord,
+            language: widget.targetLanguage,
+            scope: _scope,
+            source: tapped,
+          );
+        } catch (_) {
+          // Only a count; the answer still comes.
         }
       }
       final messages = [
