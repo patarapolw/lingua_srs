@@ -1,0 +1,173 @@
+part of 'app_provider.dart';
+
+/// The state [AppProvider]'s areas share. Each area of the provider
+/// (`app_provider_<area>.dart`) is a mixin on this class; members one
+/// area calls on another are declared here, abstract.
+abstract class _AppProviderState extends ChangeNotifier
+    implements SyncRecordStore {
+  List<Lesson> _lessons = [];
+
+  List<Sentence> _sentences = [];
+
+  bool _autoplayAudio = true;
+
+  /// Whether AI features are shown. A device-only preference, not synced.
+  bool _showAi = true;
+
+  String _aiInstructions = '';
+
+  /// The language picked to be shown, as a [Lesson.languageKey]. See
+  /// [activeLanguage] for the one in effect.
+  String? _pickedLanguage;
+
+  /// Enabled options as `<target>_romanization` / `<target>_ipa`.
+  Set<String> _pronunciationOptions = {};
+
+  String _deepSeekApiKey = '';
+
+  SyncPairing? _syncPairing;
+
+  bool _deepSeekKeyRejected = false;
+
+  List<VocabMergeRecord> _mergeHistory = [];
+
+  // By language ([LeftReview.language]).
+  final Map<String, LeftReview> _leftReviews = {};
+
+  Map<String, DateTime> _lastReviewLeftAt = {};
+
+  Map<String, List<AiDiscussionMessage>> _aiDiscussions = {};
+
+  /// Questions typed in AI chats, by id, to offer again. See
+  /// [TypedQuestions].
+  Map<String, TypedQuestion> _typedQuestions = {};
+
+  bool _isLoading = true;
+
+  String? _selectedLessonId;
+
+  Map<String, int> _lessonHierarchyOrder = {};
+
+  Map<String, bool> _lessonFolderExpansion = {};
+
+  /// Test hook: HTTP client used by the AI helpers when none is passed in.
+  @visibleForTesting
+  http.Client? aiClient;
+
+  int _maxReviews24h = StorageService.defaultMaxReviews24h;
+
+  int _maxNewCards24h = StorageService.defaultMaxNewCards24h;
+
+  List<DateTime> _reviewTimestamps24h = [];
+
+  Map<DateTime, int> _dailyReviewCounts = {};
+
+  /// This device's reviews per day and rating. Only reviews made since
+  /// ratings were counted are here, so a day's total in [_dailyReviewCounts]
+  /// can be larger than the sum of its ratings.
+  Map<DateTime, Map<SrsRating, int>> _dailyRatingCounts = {};
+
+  /// This device's new cards started per day: reviews of a card that was
+  /// still new. They are also in [_dailyReviewCounts].
+  Map<DateTime, int> _dailyNewCardCounts = {};
+
+  /// Other devices' activity records, pulled by sync. This device's own
+  /// counts stay in [_dailyReviewCounts] and [_reviewTimestamps24h].
+  Map<String, Map<String, dynamic>> _remoteActivity = {};
+
+  /// This device's reviews by language, next to the totals above. Only
+  /// reviews made since languages were recorded are in it.
+  LanguageActivity _languageActivity = LanguageActivity();
+
+  /// The language the reviews in no language's share belong to: those made
+  /// before languages were recorded, here or on a device with an older app.
+  /// Settled once, see [_settleActivityRestLanguage].
+  String? _activityRestLanguage;
+
+  bool _syncing = false;
+
+  DateTime? _lastSyncedAt;
+
+  String? _syncProblem;
+
+  /// Test hooks: where a sync unlocks the data key and sends its requests.
+  @visibleForTesting
+  SyncAccountService? syncAccounts;
+
+  @visibleForTesting
+  http.Client Function()? syncHttpClient;
+
+  bool _syncShouldRetry = false;
+
+  Future<void> _syncTracking = Future.value();
+
+  /// Where each sentence id was in [_sentences] when the index was last
+  /// built. The list changes in many places, so a lookup checks the entry
+  /// it finds and rebuilds the index when it is out of date.
+  Map<String, int> _sentenceIndexById = const {};
+
+  // Identity set of [_sentences], only maintained during a batch import.
+  Set<Sentence>? _importSentenceSet;
+
+  // Where the sentences merged away during one lesson import went. Two words
+  // of the same file can share a sentence, and the second one's upsert replaces
+  // the first's, so ids handed out earlier have to be followed.
+  Map<String, String>? _mergedInto;
+
+  // Members one area calls on another, implemented in their areas.
+  Future<void> saveState();
+  String? get activeLanguage;
+  List<Lesson> get activeLessons;
+  List<VocabGroup> get vocabGroups;
+  Sentence _upsertSentence(
+    Sentence incoming, {
+    Map<String, List<Sentence>>? bySignature,
+  });
+  void _linkSharedVocabProgress();
+  Future<void> _followVocabIdChanges(Map<VocabItem, String> before);
+  Map<VocabItem, String> _currentVocabIds();
+  List<String> get languages;
+  String? get _restLanguage;
+  Iterable<Lesson> _lessonsOf(String? language);
+  bool _isEveryLanguage(String? language);
+  String _followMerges(String id);
+  VocabItem? _findExistingVocab(
+    VocabItem imported,
+    Iterable<VocabItem> candidates,
+  );
+  int remainingReviews24hOf(String? language);
+  int remainingNewCards24hOf(String? language);
+  Sentence? getSentenceById(String id);
+  Sentence? getRandomSentenceForVocab(VocabItem vocab);
+  List<VocabItem> getDuplicateFrontVocabularies(
+    VocabItem vocab,
+    CardDirection direction,
+  );
+  bool get canUseAi;
+  Future<void> _settleActivityRestLanguage();
+  void _reuseVocabProgressFromIndex(
+    List<VocabItem> imported,
+    Map<String, VocabItem> index,
+    String lessonId,
+  );
+  void _reuseExistingVocabProgress(List<VocabItem> imported, String lessonId);
+  List<Lesson> _orderedLessons();
+  Map<String, VocabItem> _newVocabProgressIndex();
+  bool _moveAiDiscussions(Set<String> absorbedIds, String survivorId);
+  void _mergeImportedLesson(
+    Lesson lesson,
+    YamlParseResult parsed,
+    Map<String, List<Sentence>>? sentenceIndex, {
+    required bool edits,
+  });
+  void _joinAiDiscussion(String key, List<AiDiscussionMessage> messages);
+  bool _dedupeSentenceLinks();
+  bool _carryEmphasisTo(Sentence sentence);
+  bool _canonicalizeSentencePool();
+  Map<DateTime, ActivityShare> _activityDays(String? language);
+  ({bool lessons, bool chats}) _mergeSameVirtualPathLessons();
+}
+
+const int _maxMergeHistory = 20;
+
+const int _maxItemsPerRequest = 150;

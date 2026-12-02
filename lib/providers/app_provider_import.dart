@@ -1,0 +1,539 @@
+part of 'app_provider.dart';
+
+/// Importing lessons, file updates and same-named lessons.
+mixin _ImportArea on _AppProviderState {
+  // Import YAML
+  Future<Lesson> importYaml(
+    String yamlText, {
+    String? defaultTitle,
+    String? defaultUnitTitle,
+  }) async {
+    final parsed = YamlParserService.parseLessonYaml(
+      yamlText,
+      defaultTitle: defaultTitle,
+      defaultUnitTitle: defaultUnitTitle,
+    );
+    final before = _currentVocabIds();
+    final lesson = _applyParsedLesson(
+      parsed,
+      existing: _importTarget(parsed.lesson).$1,
+    );
+    _linkSharedVocabProgress();
+    await _followVocabIdChanges(before);
+    await _saveImportedLessons();
+    notifyListeners();
+    return lesson;
+  }
+
+  /// Imports [parsedLessons] in order. A lesson at the same virtual path as
+  /// one in its folder updates it. One that only shares its name (or, for a
+  /// lesson saved without a file name, the older `Lesson N` match) is a
+  /// [LessonNameClash]: [onClash] picks which lesson is kept, and without
+  /// it the imported lesson overwrites the saved one.
+  Future<List<Lesson>> importParsedLessons(
+    List<YamlParseResult> parsedLessons, {
+    void Function(int current, int total)? onProgress,
+    Future<LessonClashChoice> Function(LessonNameClash clash)? onClash,
+  }) async {
+    final importedLessons = <Lesson>[];
+    final sentenceIndex = <String, List<Sentence>>{};
+    for (final sentence in _sentences) {
+      sentenceIndex
+          .putIfAbsent(_sentenceSignature(sentence), () => [])
+          .add(sentence);
+    }
+    final vocabIndex = _newVocabProgressIndex();
+    final idsBefore = _currentVocabIds();
+    _importSentenceSet = HashSet<Sentence>.identity()..addAll(_sentences);
+    try {
+      for (var index = 0; index < parsedLessons.length; index++) {
+        final parsed = parsedLessons[index];
+        var (target, ask) = _importTarget(parsed.lesson);
+        if (target != null && ask) {
+          final clash = LessonNameClash(
+            existing: target,
+            incoming: parsed.lesson,
+            // Keep both renames it only when the names are the same, not
+            // for a clash by the older `Lesson <number>` rule.
+            renamedTitle: _sameName(target, parsed.lesson)
+                ? _unusedName(parsed.lesson, parsed.lesson.folderPath)
+                : parsed.lesson.displayTitle,
+          );
+          final choice = onClash == null
+              ? LessonClashChoice.keepIncoming
+              : await onClash(clash);
+          if (choice == LessonClashChoice.keepExisting) {
+            // A lesson saved before file names were kept takes the file's,
+            // so importing that file again finds it without asking.
+            if (target.fileName == null) {
+              target.fileName = parsed.lesson.fileName;
+              target.fileFolder = parsed.lesson.fileFolder;
+            }
+            importedLessons.add(target);
+            onProgress?.call(index + 1, parsedLessons.length);
+            continue;
+          }
+          if (choice == LessonClashChoice.keepBoth) {
+            if (_sameName(target, parsed.lesson)) {
+              _rename(parsed.lesson, clash.renamedTitle);
+            }
+            target = null;
+          }
+        }
+        importedLessons.add(
+          _applyParsedLesson(
+            parsed,
+            existing: target,
+            sentenceIndex: sentenceIndex,
+            vocabIndex: vocabIndex,
+          ),
+        );
+        onProgress?.call(index + 1, parsedLessons.length);
+        await Future<void>.delayed(Duration.zero);
+      }
+    } finally {
+      _importSentenceSet = null;
+    }
+    if (parsedLessons.isNotEmpty) {
+      _linkSharedVocabProgress();
+      await _followVocabIdChanges(idsBefore);
+      await _saveImportedLessons();
+      notifyListeners();
+    }
+    return importedLessons;
+  }
+
+  @override
+  String _followMerges(String id) {
+    final merges = _mergedInto;
+    if (merges == null) return id;
+    var current = id;
+    for (var hops = 0; merges.containsKey(current); hops++) {
+      if (hops > merges.length) break;
+      current = merges[current]!;
+    }
+    return current;
+  }
+
+  Lesson _applyParsedLesson(
+    YamlParseResult parsed, {
+    required Lesson? existing,
+    Map<String, List<Sentence>>? sentenceIndex,
+    Map<String, VocabItem>? vocabIndex,
+  }) {
+    _mergedInto = {};
+    final shownBefore = activeLanguage;
+    try {
+      final lesson = _applyParsedLessonTracked(
+        parsed,
+        existing: existing,
+        sentenceIndex: sentenceIndex,
+        vocabIndex: vocabIndex,
+      );
+      // A new lesson in a language that is not the one shown would be
+      // imported out of sight: show its language.
+      final language = lesson.languageKey;
+      if (existing == null && shownBefore != null && language != shownBefore) {
+        _pickedLanguage = language;
+        unawaited(StorageService.saveActiveLanguage(language));
+      }
+      return lesson;
+    } finally {
+      _mergedInto = null;
+    }
+  }
+
+  Lesson _applyParsedLessonTracked(
+    YamlParseResult parsed, {
+    required Lesson? existing,
+    Map<String, List<Sentence>>? sentenceIndex,
+    Map<String, VocabItem>? vocabIndex,
+  }) {
+    final existingLesson = existing;
+    if (existingLesson != null) {
+      // Only the file a lesson came from can have had its entries edited:
+      // another file that takes the lesson's name brings other words.
+      final sameFile =
+          _sameVirtualPath(existingLesson, parsed.lesson) ||
+          _sameSourcePath(existingLesson, parsed.lesson);
+      final sameFolder = isSameHierarchyPath(
+        existingLesson.folderPath,
+        parsed.lesson.folderPath,
+      );
+      // Keep a name given to tell it from another lesson in its folder.
+      final nameTaken = _lessons.any(
+        (other) =>
+            !identical(other, existingLesson) &&
+            isSameHierarchyPath(other.folderPath, parsed.lesson.folderPath) &&
+            _sameName(other, parsed.lesson),
+      );
+      if (!nameTaken) {
+        existingLesson.title = sameFolder
+            ? parsed.lesson.title
+            : parsed.lesson.displayTitle;
+      }
+      if (sameFolder) {
+        existingLesson.unitTitle =
+            parsed.lesson.unitTitle ?? existingLesson.unitTitle;
+      }
+      existingLesson.targetLanguage = parsed.lesson.targetLanguage;
+      existingLesson.nativeLanguage = parsed.lesson.nativeLanguage;
+      if (parsed.lesson.markdownContent.isNotEmpty) {
+        existingLesson.markdownContent = parsed.lesson.markdownContent;
+      }
+      if (parsed.lesson.fileName != null) {
+        existingLesson.fileName = parsed.lesson.fileName;
+        existingLesson.fileFolder = parsed.lesson.fileFolder;
+      }
+      _mergeImportedLesson(
+        existingLesson,
+        parsed,
+        sentenceIndex,
+        edits: sameFile,
+      );
+    } else {
+      if (vocabIndex == null) {
+        _reuseExistingVocabProgress(
+          parsed.lesson.vocabularies,
+          parsed.lesson.id,
+        );
+      } else {
+        _reuseVocabProgressFromIndex(
+          parsed.lesson.vocabularies,
+          vocabIndex,
+          parsed.lesson.id,
+        );
+      }
+      final sentenceIds = <String, String>{};
+      for (final sentence in parsed.sentences) {
+        sentenceIds[sentence.id] = _upsertSentence(
+          sentence,
+          bySignature: sentenceIndex,
+        ).id;
+      }
+      sentenceIds.updateAll((_, id) => _followMerges(id));
+      for (final vocab in parsed.lesson.vocabularies) {
+        _redirectSentences(vocab, sentenceIds);
+        vocab.shared.stampUnowned(parsed.lesson.id);
+      }
+      _lessons.add(parsed.lesson);
+      _selectedLessonId = parsed.lesson.id;
+    }
+    return existingLesson ?? parsed.lesson;
+  }
+
+  Future<void> _saveImportedLessons() async {
+    await StorageService.saveSentences(_sentences);
+    await StorageService.saveLessons(_lessons);
+  }
+
+  /// The saved lesson [incoming] would update, and whether that has to be
+  /// asked (see [importParsedLessons]).
+  (Lesson?, bool) _importTarget(Lesson incoming) {
+    final sourceMatches = _lessons
+        .where((lesson) => _sameSourcePath(lesson, incoming))
+        .toList();
+    if (sourceMatches.length == 1) return (sourceMatches.single, false);
+
+    final inFolder = _lessons
+        .where(
+          (lesson) =>
+              isSameHierarchyPath(lesson.folderPath, incoming.folderPath),
+        )
+        .toList();
+    for (final lesson in inFolder) {
+      if (_sameVirtualPath(lesson, incoming)) return (lesson, false);
+    }
+    for (final lesson in inFolder) {
+      if (_sameName(lesson, incoming) ||
+          (lesson.fileName == null &&
+              _lessonIdentity(lesson) == _lessonIdentity(incoming))) {
+        return (lesson, true);
+      }
+    }
+    return (null, false);
+  }
+
+  /// [lesson]'s name with the first ` (2)`, ` (3)`, … suffix no other lesson
+  /// in [folder] has.
+  String _unusedName(Lesson lesson, List<String> folder) {
+    final taken = {
+      for (final other in _lessons)
+        if (!identical(other, lesson) &&
+            isSameHierarchyPath(other.folderPath, folder))
+          other.displayTitle.trim().toLowerCase(),
+    };
+    final base = lesson.displayTitle.trim();
+    for (var n = 2; ; n++) {
+      final name = '$base ($n)';
+      if (!taken.contains(name.toLowerCase())) return name;
+    }
+  }
+
+  /// Whether a saved lesson is the one [file] would update when imported
+  /// (a lesson file without its vocabulary, from
+  /// [YamlParserService.lessonFileInfo]). A file whose lesson was deleted
+  /// has none, and is to be imported again even if it has not changed.
+  bool hasLessonForFile(Lesson file) => _importTarget(file).$1 != null;
+
+  /// The language of the lesson saved from [file] (a lesson without its
+  /// vocabulary, [YamlParserService.lessonFileInfo]), matched by its path,
+  /// or null. A file that doesn't say its language keeps the one it was
+  /// imported with, instead of asking again (#296).
+  String? savedLanguageForFile(Lesson file) {
+    final (lesson, ask) = _importTarget(file);
+    return lesson == null || ask ? null : lesson.targetLanguage;
+  }
+
+  /// What [markdown], the text of a lesson file, needs for its vocabulary
+  /// to say what the app does, or null when it needs nothing or no saved
+  /// lesson is at the file's virtual path. [file] is the file without its
+  /// vocabulary ([YamlParserService.lessonFileInfo]).
+  ///
+  /// Throws a [FormatException] when the file cannot be updated safely.
+  LessonFileUpdate? planFileUpdate(String markdown, Lesson file) {
+    final (lesson, ask) = _importTarget(file);
+    if (lesson == null || ask) return null;
+    return LessonFileUpdate.plan(markdown, lesson, {
+      for (final sentence in _sentences) sentence.id: sentence,
+    });
+  }
+
+  /// Records that the files of [written] now say what the app does, so the
+  /// next import of them takes only what is edited in them from then on.
+  Future<void> adoptFileUpdates(Iterable<LessonFileUpdate> written) async {
+    var changed = false;
+    for (final update in written) {
+      for (final entry in update.sources.entries) {
+        entry.key.source = entry.value;
+        changed = true;
+      }
+    }
+    if (changed) await StorageService.saveLessons(_lessons);
+  }
+
+  /// Gives saved lessons the real file paths of [files] (lessons without
+  /// vocabulary, from [YamlParserService.lessonFileInfo]): files a folder or
+  /// ZIP import skipped because they had not changed, so a lesson imported
+  /// before file paths were kept still follows its file. A lesson in the
+  /// same app folder with the same file name takes the file's folder names;
+  /// one with no file name takes both, when it is the only lesson in that
+  /// folder that the file matches the way an import would (by name, or the
+  /// older `Lesson <number>` rule). Returns how many lessons changed.
+  Future<int> adoptFilePaths(List<Lesson> files) async {
+    var changed = 0;
+    for (final file in files) {
+      final name = file.fileName?.toLowerCase();
+      if (name == null) continue;
+      final inFolder = _lessons
+          .where(
+            (lesson) => isSameHierarchyPath(lesson.folderPath, file.folderPath),
+          )
+          .toList();
+      final same = inFolder
+          .where((lesson) => lesson.fileName?.toLowerCase() == name)
+          .toList();
+      if (same.length == 1) {
+        if (same.single.fileFolder != file.fileFolder) {
+          same.single.fileFolder = file.fileFolder;
+          changed++;
+        }
+        continue;
+      }
+      if (same.isNotEmpty) continue;
+      final matches = inFolder
+          .where(
+            (lesson) =>
+                lesson.fileName == null &&
+                (_sameName(lesson, file) ||
+                    _lessonIdentity(lesson) == _lessonIdentity(file)),
+          )
+          .toList();
+      if (matches.length != 1) continue;
+      matches.single
+        ..fileName = file.fileName
+        ..fileFolder = file.fileFolder;
+      changed++;
+    }
+    if (changed > 0) await saveState();
+    return changed;
+  }
+
+  /// Saved lessons that share a name with an earlier lesson in their folder
+  /// (each against the first one), for the person to sort out. Lessons at
+  /// the same virtual path are merged without asking when loaded or synced.
+  List<LessonNameClash> get lessonNameClashes {
+    final byName = <String, Lesson>{};
+    final byPath = <String, Lesson>{};
+    final clashes = <LessonNameClash>[];
+    for (final lesson in _lessons) {
+      final nameKey =
+          '${hierarchyFolderKey(lesson.folderPath)}'
+          '\n${lesson.displayTitle.trim().toLowerCase()}';
+      final pathKey = _pathKey(lesson);
+      final earlier = byName[nameKey] ?? byPath[pathKey];
+      if (earlier == null) {
+        byName[nameKey] = lesson;
+        byPath[pathKey] = lesson;
+        continue;
+      }
+      final sameName = _sameName(earlier, lesson);
+      clashes.add(
+        LessonNameClash(
+          existing: earlier,
+          incoming: lesson,
+          renamedTitle: sameName
+              ? _unusedName(lesson, lesson.folderPath)
+              : lesson.displayTitle,
+          sameFile: _pathKey(earlier) == pathKey,
+        ),
+      );
+    }
+    return clashes;
+  }
+
+  /// Settles a clash from [lessonNameClashes]: the lesson [choice] keeps
+  /// overwrites the other (which goes, after giving the kept one any words
+  /// it lacks, so no study progress is lost), or both stay: the later one
+  /// is renamed if the names match, and lets go of the file if they share
+  /// one.
+  Future<void> resolveLessonNameClash(
+    LessonNameClash clash,
+    LessonClashChoice choice,
+  ) async {
+    var chatsMoved = false;
+    switch (choice) {
+      case LessonClashChoice.keepExisting:
+        chatsMoved = _absorbLesson(clash.existing, clash.incoming);
+      case LessonClashChoice.keepIncoming:
+        chatsMoved = _absorbLesson(clash.incoming, clash.existing);
+      case LessonClashChoice.keepBoth:
+        // Two lessons from one file: the first keeps it, so the next import
+        // of the file updates that one, and the second goes back to a
+        // virtual path from its title.
+        if (clash.sameFile) {
+          clash.incoming
+            ..fileName = null
+            ..fileFolder = null;
+        }
+        if (_sameName(clash.existing, clash.incoming)) {
+          _rename(
+            clash.incoming,
+            _unusedName(clash.incoming, clash.incoming.folderPath),
+          );
+        }
+    }
+    if (chatsMoved) await StorageService.saveAiDiscussions(_aiDiscussions);
+    await saveState();
+  }
+
+  /// Moves [other]'s words that [primary] lacks into [primary], joins
+  /// [other]'s AI chat into [primary]'s (oldest message first), then removes
+  /// [other]. Returns whether a chat moved.
+  bool _absorbLesson(Lesson primary, Lesson other) {
+    if (identical(primary, other)) return false;
+    final ids = {for (final vocab in primary.vocabularies) vocab.id};
+    for (final vocab in other.vocabularies) {
+      if (ids.add(vocab.id)) primary.vocabularies.add(vocab);
+    }
+    for (final sentence in _sentences) {
+      if (sentence.lessonId == other.id) sentence.lessonId = primary.id;
+    }
+    if (primary.markdownContent.trim().isEmpty) {
+      primary.markdownContent = other.markdownContent;
+    }
+    if (primary.fileName == null) {
+      primary.fileName = other.fileName;
+      primary.fileFolder = other.fileFolder;
+    }
+    _lessons.removeWhere((lesson) => identical(lesson, other));
+    if (_selectedLessonId == other.id) _selectedLessonId = primary.id;
+    if (primary.id == other.id) return false;
+    final chat = _aiDiscussions.remove(LessonAiPrompt.discussionId(other.id));
+    if (chat == null) return false;
+    _joinAiDiscussion(LessonAiPrompt.discussionId(primary.id), chat);
+    return true;
+  }
+
+  /// Merges saved lessons at the same virtual path (say, one file imported
+  /// on two devices before they synced) into the first of them, with their
+  /// AI chats, when that keeps all their text: the same text, or one has
+  /// none. Pairs whose texts differ are left for [lessonNameClashes]. Returns whether any lessons were merged, and whether any
+  /// chats moved.
+  @override
+  ({bool lessons, bool chats}) _mergeSameVirtualPathLessons() {
+    final first = <String, Lesson>{};
+    final merges = <(Lesson, Lesson)>[];
+    for (final lesson in _lessons) {
+      // As [_sameVirtualPath]: the app folders and the file name, so a
+      // lesson saved before original folder names were kept compares the
+      // same as one imported since.
+      final key = _pathKey(lesson);
+      final earlier = first[key];
+      if (earlier == null) {
+        first[key] = lesson;
+      } else if (_textFits(earlier, lesson)) {
+        merges.add((earlier, lesson));
+      }
+      // Otherwise merging would drop one lesson's text: the pair is left
+      // for the person to sort out ([lessonNameClashes]), where the
+      // warning says so.
+    }
+    var chats = false;
+    for (final (primary, other) in merges) {
+      if (_absorbLesson(primary, other)) chats = true;
+    }
+    return (lessons: merges.isNotEmpty, chats: chats);
+  }
+}
+
+/// [map] with Korean syllables in its keys composed, as lesson names are
+/// ([Lesson]), so the order and expansion saved for a folder whose name a
+/// Mac stored as separate jamo still find it.
+Map<String, V> _composedKeys<V>(Map<String, V> map) => {
+  for (final entry in map.entries) composeHangul(entry.key): entry.value,
+};
+
+bool _sameName(Lesson a, Lesson b) =>
+    a.displayTitle.trim().toLowerCase() == b.displayTitle.trim().toLowerCase();
+
+bool _sameVirtualPath(Lesson a, Lesson b) =>
+    isSameHierarchyPath(a.folderPath, b.folderPath) &&
+    a.virtualFileName.toLowerCase() == b.virtualFileName.toLowerCase();
+
+bool _sameSourcePath(Lesson a, Lesson b) =>
+    a.fileName != null &&
+    b.fileName != null &&
+    a.fileName!.toLowerCase() == b.fileName!.toLowerCase() &&
+    (a.fileFolder ?? '').toLowerCase() == (b.fileFolder ?? '').toLowerCase();
+
+void _rename(Lesson lesson, String name) {
+  final parts = splitHierarchyPath(lesson.title);
+  lesson.title = parts.length <= 1
+      ? name
+      : joinHierarchyPath([...parts.take(parts.length - 1), name]);
+}
+
+/// The app folders and file name of [lesson], ignoring case: two lessons
+/// with the same one come from the same file ([_sameVirtualPath]).
+String _pathKey(Lesson lesson) => [
+  for (final part in [...lesson.folderPath, lesson.virtualFileName])
+    part.toLowerCase(),
+].join('/');
+
+/// Whether merging [a] and [b] keeps all their text: the same text, or
+/// one of them has none.
+bool _textFits(Lesson a, Lesson b) {
+  final textA = a.markdownContent.trim();
+  final textB = b.markdownContent.trim();
+  return textA.isEmpty || textB.isEmpty || textA == textB;
+}
+
+String _lessonIdentity(Lesson lesson) {
+  final lessonNumber = RegExp(
+    r'^(Lesson\s+\d+)',
+    caseSensitive: false,
+  ).firstMatch(lesson.displayTitle.trim());
+  return lessonNumber?.group(1)?.toLowerCase() ??
+      lesson.displayTitle.trim().toLowerCase();
+}

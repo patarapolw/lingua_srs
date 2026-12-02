@@ -1,0 +1,459 @@
+part of 'app_provider.dart';
+
+/// Study queues, review recording and undo, and a left review.
+mixin _StudyArea on _AppProviderState {
+  /// The review of [activeLanguage] last left with something done in it,
+  /// for Undo on the lesson list to reopen. One is kept per language, in
+  /// memory only, so a restart drops it. Null once any of its cards is no
+  /// longer the app's own (lessons reloaded, synced or deleted, words
+  /// merged): its undo history would restore cards that are gone.
+  LeftReview? get leftReview {
+    final language = activeLanguage;
+    final review = _leftReviews[language];
+    if (language == null || review == null) return null;
+    final current = Set<SrsCard>.identity();
+    for (final lesson in _lessons) {
+      for (final vocab in lesson.vocabularies) {
+        current
+          ..add(vocab.cardTargetToNative)
+          ..add(vocab.cardNativeToTarget);
+      }
+    }
+    if (!review.cards.every(current.contains)) {
+      _leftReviews.remove(language);
+      return null;
+    }
+    return review;
+  }
+
+  /// Set by the study view when it is left, kept for the review's language;
+  /// null takes [activeLanguage]'s away, as reopening it does. Notifies
+  /// nobody: it can be set while the study view is torn down, and the lesson
+  /// list reads it only when Undo is asked for. Setting a review also saves
+  /// when it was left ([lastReviewLeftAt]).
+  set leftReview(LeftReview? review) {
+    if (review == null) {
+      _leftReviews.remove(activeLanguage);
+      return;
+    }
+    _leftReviews[review.language] = review;
+    _lastReviewLeftAt = {..._lastReviewLeftAt, review.language: review.leftAt};
+    unawaited(StorageService.saveLastReviewLeftAt(_lastReviewLeftAt));
+  }
+
+  /// When a review of [activeLanguage] was last left with something done in
+  /// it, saved so that it outlasts [leftReview]: after a restart, or once
+  /// that review is dropped, a merge in the language older than this is not
+  /// the last action, so Undo does not offer it.
+  DateTime? get lastReviewLeftAt => _lastReviewLeftAt[activeLanguage];
+
+  /// Forgets [language]'s left review and when it was left: a reopened
+  /// review was left again with everything in it undone, so an earlier
+  /// merge is the last action in the language again.
+  void forgetLeftReview(String language) {
+    _leftReviews.remove(language);
+    _lastReviewLeftAt = {..._lastReviewLeftAt}..remove(language);
+    unawaited(StorageService.saveLastReviewLeftAt(_lastReviewLeftAt));
+  }
+
+  /// Reviews of already-seen cards of the language shown today, on every
+  /// device: today's reviews less the new cards started today.
+  int get seenCardReviewsToday => _seenCardReviewsTodayOf(activeLanguage);
+
+  int _seenCardReviewsTodayOf(String? language) {
+    final now = DateTime.now();
+    final today = _activityDays(
+      language,
+    )[DateTime(now.year, now.month, now.day)];
+    return today == null ? 0 : max(0, today.count - today.newCards);
+  }
+
+  // Generate study queue for a lesson (or all)
+  List<StudyCardItem> getStudyQueue({
+    String? lessonId,
+    bool dueOnly = true,
+    bool mistakesOnly = false,
+  }) {
+    // Without a lesson: every lesson of the language shown.
+    final List<Lesson> targetLessons = lessonId == null
+        ? activeLessons
+        : _lessons.where((l) => l.id == lessonId).toList();
+    // The limits are the language's own: the one shown, or the lesson's.
+    final language = lessonId == null
+        ? activeLanguage
+        : targetLessons.firstOrNull?.languageKey;
+
+    final List<StudyCardItem> queue = [];
+    final seenCardIds = <String>{};
+    final rand = Random();
+
+    for (final lesson in targetLessons) {
+      final lessonItems = <StudyCardItem>[];
+      for (final vocab in lesson.vocabularies) {
+        for (final card in [
+          vocab.cardTargetToNative,
+          vocab.cardNativeToTarget,
+        ]) {
+          if (!card.isActive) continue;
+          final isEligible = mistakesOnly
+              ? card.hasRecentMistake
+              : (!dueOnly || card.isAvailable);
+          if (isEligible && seenCardIds.add(card.id)) {
+            lessonItems.add(
+              StudyCardItem(
+                vocab: vocab,
+                card: card,
+                lesson: lesson,
+                sentenceResolver: () => getRandomSentenceForVocab(vocab),
+              ),
+            );
+          }
+        }
+      }
+      // Shuffle within each lesson, interleaved across parts of speech.
+      queue.addAll(interleaveByGroup(lessonItems, AppProvider.posKeyOf, rand));
+    }
+
+    if (dueOnly && !mistakesOnly) {
+      // Each kind has its own limit (new cards: see NewCardQuota). Reviews
+      // are shuffled across lessons; new cards follow hierarchy order and
+      // favor lessons already in progress, and are mixed in after the day's
+      // first few reviews.
+      final due = <StudyCardItem>[];
+      final newCards = <StudyCardItem>[];
+      for (final item in queue) {
+        (item.card.isNewCard ? newCards : due).add(item);
+      }
+      final newCardsByLesson = <String, List<StudyCardItem>>{};
+      for (final item in newCards) {
+        newCardsByLesson.putIfAbsent(item.lesson.id, () => []).add(item);
+      }
+      // Continue from the lesson whose new cards were started most recently,
+      // not necessarily the topmost one.
+      final prioritizedLessons = lessonsFromMostRecentlyStarted(
+        _orderedLessons(),
+        (lesson) {
+          DateTime? latest;
+          for (final vocab in lesson.vocabularies) {
+            for (final card in [
+              vocab.cardTargetToNative,
+              vocab.cardNativeToTarget,
+            ]) {
+              final at = card.introducedAt;
+              if (at != null && (latest == null || at.isAfter(latest))) {
+                latest = at;
+              }
+            }
+          }
+          return latest;
+        },
+      );
+      final newCardsInPriorityOrder = <StudyCardItem>[
+        for (final lesson in prioritizedLessons)
+          ...?newCardsByLesson.remove(lesson.id),
+      ];
+      // Sub-24h intervals (1 h / 12 h) ignore the review limit and do not use
+      // up any of its quota.
+      var reviewBudget = remainingReviews24hOf(language);
+      final reviews = <StudyCardItem>[];
+      for (final item in interleaveByGroup(due, AppProvider.posKeyOf, rand)) {
+        if (item.card.isShortInterval) {
+          reviews.add(item);
+        } else if (reviewBudget > 0) {
+          reviews.add(item);
+          reviewBudget--;
+        }
+      }
+      final prioritizedNewCards = newCardsInPriorityOrder
+          .take(remainingNewCards24hOf(language))
+          .toList();
+      return mixNewCardsIntoReviews(
+        reviews: reviews,
+        newCards: prioritizedNewCards,
+        leadIn: newCardLeadIn(_seenCardReviewsTodayOf(language)),
+      );
+    }
+
+    return queue;
+  }
+
+  /// Cram queue: every enabled card that is not new, due or not, lesson by
+  /// lesson, ignoring the review limit. Crammed from one lesson
+  /// ([lessonId]), the lesson's new cards come first; practice does not
+  /// start them.
+  List<StudyCardItem> getCramQueue({String? lessonId}) {
+    final all = getStudyQueue(lessonId: lessonId, dueOnly: false);
+    final seen = [
+      for (final item in all)
+        if (!item.card.isNewCard) item,
+    ];
+    if (lessonId == null) return seen;
+    return [
+      for (final item in all)
+        if (item.card.isNewCard) item,
+      ...seen,
+    ];
+  }
+
+  /// New cards one Learn New Words session of [lessonId] starts: a batch the
+  /// size of the daily new-card limit (all of them while it is unlimited),
+  /// whatever is left of the limit. Learn New Words is how to learn more
+  /// than the limit, one lesson at a time; the cards it starts still count
+  /// toward the limit (see [NewCardQuota]), so normal study brings in fewer.
+  int learnableNewCardCount(String lessonId) {
+    final lesson = _lessons.where((l) => l.id == lessonId).firstOrNull;
+    if (lesson == null) return 0;
+    final count = lesson.newCardsCount;
+    return _maxNewCards24h > 0 ? min(count, _maxNewCards24h) : count;
+  }
+
+  /// Learn New Words queue for [lessonId]: a batch of its new cards (see
+  /// [learnableNewCardCount]), spread evenly among up to
+  /// [oldCardsPerNewCard] of the lesson's seen cards each, a new card first.
+  /// The seen cards are only there to mix with; the session does not
+  /// reschedule them.
+  List<StudyCardItem> getLearnNewQueue(
+    String lessonId, {
+    int oldCardsPerNewCard = 2,
+  }) {
+    final all = getStudyQueue(lessonId: lessonId, dueOnly: false);
+    final newCards = all
+        .where((item) => item.card.isNewCard)
+        .take(learnableNewCardCount(lessonId))
+        .toList();
+    if (newCards.isEmpty) return const [];
+    final seen = [
+      for (final item in all)
+        if (!item.card.isNewCard) item,
+    ]..shuffle();
+    return mixNewCardsIntoReviews(
+      reviews: seen.take(newCards.length * oldCardsPerNewCard).toList(),
+      newCards: newCards,
+      leadIn: 0,
+    );
+  }
+
+  @override
+  List<Lesson> _orderedLessons() {
+    final lastSavedRank = _lessonHierarchyOrder.values.fold<int>(
+      -1,
+      (maximum, rank) => rank > maximum ? rank : maximum,
+    );
+    final folderOrigins = <String, int>{};
+    for (var index = 0; index < _lessons.length; index++) {
+      final path = <String>[];
+      for (final folder in _lessons[index].folderPath) {
+        path.add(folder);
+        folderOrigins.putIfAbsent(hierarchyFolderKey(path), () => index);
+      }
+    }
+
+    final ranksByLesson = <String, List<int>>{};
+    for (var index = 0; index < _lessons.length; index++) {
+      final lesson = _lessons[index];
+      final ranks = <int>[];
+      final path = <String>[];
+      for (final folder in lesson.folderPath) {
+        path.add(folder);
+        final key = hierarchyFolderKey(path);
+        ranks.add(
+          _lessonHierarchyOrder[key] ?? lastSavedRank + folderOrigins[key]! + 1,
+        );
+      }
+      final key = 'lesson:${lesson.id}';
+      ranks.add(_lessonHierarchyOrder[key] ?? lastSavedRank + index + 1);
+      ranksByLesson[lesson.id] = ranks;
+    }
+
+    final originalIndexes = {
+      for (var index = 0; index < _lessons.length; index++)
+        _lessons[index].id: index,
+    };
+    final ordered = [..._lessons];
+    ordered.sort((first, second) {
+      final firstRanks = ranksByLesson[first.id]!;
+      final secondRanks = ranksByLesson[second.id]!;
+      for (
+        var index = 0;
+        index < min(firstRanks.length, secondRanks.length);
+        index++
+      ) {
+        final comparison = firstRanks[index].compareTo(secondRanks[index]);
+        if (comparison != 0) return comparison;
+      }
+      final lengthComparison = firstRanks.length.compareTo(secondRanks.length);
+      if (lengthComparison != 0) return lengthComparison;
+      return originalIndexes[first.id]!.compareTo(originalIndexes[second.id]!);
+    });
+    return ordered;
+  }
+
+  List<StudyCardItem> getRecentMistakesQueue({String? lessonId}) =>
+      getStudyQueue(lessonId: lessonId, mistakesOnly: true);
+
+  int getRecentMistakesCount({String? lessonId}) =>
+      getRecentMistakesQueue(lessonId: lessonId).length;
+
+  int get totalRecentMistakes => getRecentMistakesCount();
+
+  // Reviews made before daily counts were tracked: credit each card's last
+  // review to its day so the activity calendar is not empty.
+  bool _backfillDailyReviewCounts() {
+    final seen = <String>{};
+    for (final vocab in _lessons.expand((lesson) => lesson.vocabularies)) {
+      for (final card in [vocab.cardTargetToNative, vocab.cardNativeToTarget]) {
+        final reviewed = card.lastReviewed;
+        if (reviewed == null || !seen.add(card.id)) continue;
+        final date = DateTime(reviewed.year, reviewed.month, reviewed.day);
+        _dailyReviewCounts[date] = (_dailyReviewCounts[date] ?? 0) + 1;
+      }
+    }
+    return _dailyReviewCounts.isNotEmpty;
+  }
+
+  /// Answers an SRS review and counts it: one review on the day of [at]
+  /// (default: now), under its [rating] too, as a new card started if the
+  /// card was new, and, unless the card was on a sub-24h interval, a review
+  /// toward the 24-hour limit. Pass the same [at]
+  /// to [undoCardReview] to take the count back, or to [recountCardReview]
+  /// when the rating changes.
+  ///
+  /// The review is also counted for its language: [language], a
+  /// [Lesson.languageKey], or else that of a lesson [card] is in.
+  Future<void> recordCardReview(
+    SrsCard card,
+    SrsRating rating, {
+    DateTime? at,
+    String? language,
+  }) async {
+    // Decide before processReview reschedules the card: reviewing a card that
+    // was on a sub-24h interval does not count toward the 24 h review limit.
+    final countsTowardLimit = !card.isShortInterval;
+    final startsNewCard = card.status == SrsStatus.isNew;
+    SrsService.processReview(card, rating);
+    final now = at ?? DateTime.now();
+    final date = DateTime(now.year, now.month, now.day);
+    _dailyReviewCounts[date] = (_dailyReviewCounts[date] ?? 0) + 1;
+    _addRatingCount(date, rating, 1);
+    if (startsNewCard) {
+      _dailyNewCardCounts[date] = (_dailyNewCardCounts[date] ?? 0) + 1;
+    }
+    final reviewed = language ?? _languageOfCard(card);
+    if (reviewed != null) {
+      _languageActivity
+        ..prune(now)
+        ..record(
+          reviewed,
+          now,
+          rating,
+          newCard: startsNewCard,
+          timed: countsTowardLimit,
+        );
+      await StorageService.saveLanguageActivity(_languageActivity);
+      await _settleActivityRestLanguage();
+    }
+    await StorageService.saveDailyReviewCounts(_dailyReviewCounts);
+    await StorageService.saveDailyRatingCounts(_dailyRatingCounts);
+    if (startsNewCard) {
+      await StorageService.saveDailyNewCardCounts(_dailyNewCardCounts);
+    }
+    if (countsTowardLimit) {
+      _reviewTimestamps24h.removeWhere((t) => now.difference(t).inHours >= 24);
+      _reviewTimestamps24h.add(now);
+      await StorageService.saveReviewTimestamps(_reviewTimestamps24h);
+    }
+    await saveState();
+  }
+
+  /// Takes back what [recordCardReview] counted for the review made [at] and
+  /// rated [rating], when its rating is undone: one review on that day and
+  /// under that rating, the new card started if [startedNewCard], and its
+  /// entry toward the 24-hour limit if it had one. The card itself is
+  /// restored by the caller, before this call; this saves it, so the caller
+  /// doesn't call [saveState] as well.
+  Future<void> undoCardReview(
+    DateTime at,
+    SrsRating rating, {
+    bool startedNewCard = false,
+    String? language,
+  }) async {
+    final date = DateTime(at.year, at.month, at.day);
+    if (language != null) {
+      _languageActivity.undo(language, at, rating, newCard: startedNewCard);
+      await StorageService.saveLanguageActivity(_languageActivity);
+    }
+    _decrementDayCount(_dailyReviewCounts, date);
+    _addRatingCount(date, rating, -1);
+    if (startedNewCard) _decrementDayCount(_dailyNewCardCounts, date);
+    final hadTimestamp = _reviewTimestamps24h.remove(at);
+    notifyListeners();
+    await StorageService.saveLessons(_lessons);
+    await StorageService.saveDailyReviewCounts(_dailyReviewCounts);
+    await StorageService.saveDailyRatingCounts(_dailyRatingCounts);
+    if (startedNewCard) {
+      await StorageService.saveDailyNewCardCounts(_dailyNewCardCounts);
+    }
+    if (hadTimestamp) {
+      await StorageService.saveReviewTimestamps(_reviewTimestamps24h);
+    }
+  }
+
+  /// Moves the review made [at] from rating [from] to [to], when an answered
+  /// card is re-rated. It is still one review, so no total changes. The
+  /// caller reschedules the card before this call; this saves it, so the
+  /// caller doesn't call [saveState] as well.
+  Future<void> recountCardReview(
+    DateTime at,
+    SrsRating from,
+    SrsRating to, {
+    String? language,
+  }) async {
+    if (from == to) return;
+    final date = DateTime(at.year, at.month, at.day);
+    if (language != null) {
+      _languageActivity.recount(language, at, from, to);
+      await StorageService.saveLanguageActivity(_languageActivity);
+    }
+    _addRatingCount(date, from, -1);
+    _addRatingCount(date, to, 1);
+    notifyListeners();
+    await StorageService.saveLessons(_lessons);
+    await StorageService.saveDailyRatingCounts(_dailyRatingCounts);
+  }
+
+  /// The language of a lesson [card] is in, or null when no lesson has it.
+  String? _languageOfCard(SrsCard card) {
+    for (final lesson in _lessons) {
+      for (final vocab in lesson.vocabularies) {
+        if (vocab.cardTargetToNative.id == card.id ||
+            vocab.cardNativeToTarget.id == card.id) {
+          return lesson.languageKey;
+        }
+      }
+    }
+    return null;
+  }
+
+  /// Adds [delta] to [rating]'s count on [date], dropping counts and days that
+  /// reach zero.
+  void _addRatingCount(DateTime date, SrsRating rating, int delta) {
+    final day = _dailyRatingCounts.putIfAbsent(date, () => {});
+    final count = (day[rating] ?? 0) + delta;
+    if (count > 0) {
+      day[rating] = count;
+    } else {
+      day.remove(rating);
+    }
+    if (day.isEmpty) _dailyRatingCounts.remove(date);
+  }
+}
+
+/// Takes one off [date] in [counts], dropping the day when it reaches zero.
+void _decrementDayCount(Map<DateTime, int> counts, DateTime date) {
+  final count = counts[date] ?? 0;
+  if (count <= 1) {
+    counts.remove(date);
+  } else {
+    counts[date] = count - 1;
+  }
+}

@@ -1,0 +1,195 @@
+part of 'app_provider.dart';
+
+/// Editing, deleting and resetting words and cards.
+mixin _VocabArea on _AppProviderState {
+  @override
+  List<VocabItem> getDuplicateFrontVocabularies(
+    VocabItem vocab,
+    CardDirection direction,
+  ) {
+    final prompt = direction == CardDirection.targetToNative
+        ? vocab.targetWord
+        : vocab.translation;
+    final normalizedPrompt = _normalizeVocabWord(prompt);
+    if (normalizedPrompt.isEmpty) return [];
+
+    return _lessons.expand((lesson) => lesson.vocabularies).where((candidate) {
+      if (identical(candidate, vocab) ||
+          candidate.id == vocab.id ||
+          _normalizeVocabWord(
+                direction == CardDirection.targetToNative
+                    ? candidate.targetWord
+                    : candidate.translation,
+              ) !=
+              normalizedPrompt) {
+        return false;
+      }
+      return direction == CardDirection.targetToNative
+          ? candidate.cardTargetToNative.isActive
+          : candidate.cardNativeToTarget.isActive;
+    }).toList();
+  }
+
+  /// Suspends [card], taking it out of reviews with its progress kept, or
+  /// unsuspends it.
+  Future<void> setCardSuspended(SrsCard card, bool suspended) async {
+    if (card.isSuspended == suspended) return;
+    card.isSuspended = suspended;
+    notifyListeners(); // Screens update before the save finishes.
+    await saveState();
+  }
+
+  // Toggle card directions
+  Future<void> toggleCardDirection(
+    VocabItem vocab,
+    CardDirection direction,
+  ) async {
+    if (direction == CardDirection.targetToNative) {
+      vocab.cardTargetToNative.isEnabled = !vocab.cardTargetToNative.isEnabled;
+    } else {
+      vocab.cardNativeToTarget.isEnabled = !vocab.cardNativeToTarget.isEnabled;
+    }
+    await saveState();
+  }
+
+  /// Re-points [vocab] after its id was edited. Call BEFORE writing detail or
+  /// card edits, so they land on the right SharedVocab.
+  void rebindVocabId(VocabItem vocab, String? previousId) {
+    if (previousId == null || previousId == vocab.id) return;
+    VocabItem? sibling;
+    for (final c in _lessons.expand((l) => l.vocabularies)) {
+      if (c.id == vocab.id && !identical(c, vocab)) {
+        sibling = c;
+        break;
+      }
+    }
+    vocab.shared = sibling?.shared ?? vocab.shared.detachedCopy();
+  }
+
+  // Update vocabulary fields
+  Future<void> updateVocab(VocabItem vocab, {String? previousId}) async {
+    final idsBefore = _currentVocabIds();
+    if (previousId != null) idsBefore[vocab] = previousId;
+    final existing = _findExistingVocab(
+      vocab,
+      _lessons
+          .expand((lesson) => lesson.vocabularies)
+          .where((candidate) => !identical(candidate, vocab)),
+    );
+    if (existing != null) {
+      String? lessonId;
+      for (final l in _lessons) {
+        if (l.vocabularies.contains(vocab)) {
+          lessonId = l.id;
+          break;
+        }
+      }
+      _reuseProgress(vocab, existing, lessonId: lessonId);
+    } else {
+      _linkSharedVocabProgress();
+    }
+    await _followVocabIdChanges(idsBefore);
+    await saveState();
+  }
+
+  // Add vocabulary to a lesson
+  Future<void> addVocabToLesson(String lessonId, VocabItem vocab) async {
+    final lesson = _lessons.firstWhere((l) => l.id == lessonId);
+    final existing = _findExistingVocab(
+      vocab,
+      _lessons.expand((candidate) => candidate.vocabularies),
+    );
+    if (existing != null) _reuseProgress(vocab, existing, lessonId: lessonId);
+    lesson.vocabularies.add(vocab);
+    await saveState();
+  }
+
+  // Delete vocabulary
+  Future<void> deleteVocab(String lessonId, VocabItem vocab) async {
+    final lesson = _lessons.firstWhere((l) => l.id == lessonId);
+    if (!lesson.vocabularies.contains(vocab)) return;
+    // Another copy of the word, in this lesson or another, keeps the
+    // progress they share.
+    lesson.vocabularies.remove(vocab);
+    await saveState();
+  }
+
+  /// Removes [vocab] from every lesson that has it. Returns how many lessons
+  /// it was removed from.
+  Future<int> deleteVocabEverywhere(VocabItem vocab) async {
+    var removed = 0;
+    for (final lesson in _lessons) {
+      final before = lesson.vocabularies.length;
+      lesson.vocabularies.removeWhere((item) => item.id == vocab.id);
+      if (lesson.vocabularies.length != before) removed++;
+    }
+    if (removed > 0) await saveState();
+    return removed;
+  }
+
+  Future<void> deleteSection(String lessonId, List<String> sectionPath) async {
+    final lesson = _lessons.firstWhere((l) => l.id == lessonId);
+    bool isInSection(VocabItem vocab) {
+      final path = vocab.effectiveSectionPath;
+      if (path.length < sectionPath.length) return false;
+      for (var index = 0; index < sectionPath.length; index++) {
+        if (path[index].toLowerCase() != sectionPath[index].toLowerCase()) {
+          return false;
+        }
+      }
+      return true;
+    }
+
+    // As in [deleteVocab], words that stay keep their progress.
+    lesson.vocabularies.removeWhere(isInSection);
+    await saveState();
+  }
+
+  void _resetSharedProgress(Iterable<VocabItem> vocabularies) {
+    final ids = vocabularies.map((vocab) => vocab.id).toSet();
+    for (final vocab in _lessons.expand((lesson) => lesson.vocabularies)) {
+      if (!ids.contains(vocab.id)) continue;
+      vocab.cardTargetToNative.resetProgress();
+      vocab.cardNativeToTarget.resetProgress();
+    }
+  }
+
+  // Reset SRS learning state for an individual vocabulary item
+  Future<void> resetVocabSrs(VocabItem vocab) async {
+    vocab.cardTargetToNative.resetProgress();
+    vocab.cardNativeToTarget.resetProgress();
+    _resetSharedProgress([vocab]);
+    await saveState();
+  }
+
+  // Reset SRS learning state for a single card (one direction of a vocabulary
+  // item); the other direction keeps its progress.
+  Future<void> resetCardSrs(SrsCard card) async {
+    card.resetProgress();
+    await saveState();
+  }
+
+  // Reset SRS learning state for all vocabulary items in a lesson
+  Future<void> resetLessonSrs(String lessonId) async {
+    final lesson = _lessons.firstWhere((l) => l.id == lessonId);
+    _resetLessonSrsProgress(lesson);
+    await saveState();
+  }
+
+  Future<void> resetLessonGroupSrs(List<String> folderPath) async {
+    final lessons = activeLessons.where(
+      (lesson) => isHierarchyPathWithin(lesson.folderPath, folderPath),
+    );
+    for (final lesson in lessons) {
+      _resetLessonSrsProgress(lesson);
+    }
+    await saveState();
+  }
+
+  void _resetLessonSrsProgress(Lesson lesson) {
+    for (final vocab in lesson.vocabularies) {
+      vocab.cardTargetToNative.resetProgress();
+      vocab.cardNativeToTarget.resetProgress();
+    }
+  }
+}

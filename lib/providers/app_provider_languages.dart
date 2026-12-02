@@ -1,0 +1,134 @@
+part of 'app_provider.dart';
+
+/// The languages of the lessons, and the one shown.
+mixin _LanguagesArea on _AppProviderState {
+  List<Lesson> get lessons => _lessons;
+
+  /// The languages being learned, as [Lesson.languageKey]s, in the order
+  /// their first lessons were added.
+  @override
+  List<String> get languages {
+    final seen = <String>{};
+    return [
+      for (final lesson in _lessons)
+        if (seen.add(lesson.languageKey)) lesson.languageKey,
+    ];
+  }
+
+  /// The language shown: lessons, pools, the study queue and Study activity
+  /// are of one language at a time, so that Korean and Chinese do not mix.
+  /// The one picked with [setActiveLanguage] while it still has lessons,
+  /// else the first there is. Null while there are no lessons.
+  @override
+  String? get activeLanguage {
+    final all = languages;
+    if (all.isEmpty) return null;
+    return all.contains(_pickedLanguage) ? _pickedLanguage : all.first;
+  }
+
+  /// The lessons of [activeLanguage]: all of them while only one language
+  /// is being learned.
+  @override
+  List<Lesson> get activeLessons {
+    final all = languages;
+    if (all.length < 2) return _lessons;
+    final active = all.contains(_pickedLanguage) ? _pickedLanguage : all.first;
+    return [
+      for (final lesson in _lessons)
+        if (lesson.languageKey == active) lesson,
+    ];
+  }
+
+  /// The Sentence Pool of [activeLanguage]. A pool is shared by the regions
+  /// of a language, so Mainland and Taiwan Mandarin lessons have one pool,
+  /// and every sentence is in exactly one: see [_sentenceLanguages].
+  List<Sentence> get activeSentences {
+    final active = activeLanguage;
+    if (active == null || languages.length < 2) return _sentences;
+    final code = Lesson.languageCodeOf(active);
+    final codes = {
+      for (final language in languages) Lesson.languageCodeOf(language),
+    };
+    if (codes.length < 2) return _sentences;
+    final languageOf = _sentenceLanguages(codes);
+    return [
+      for (final sentence in _sentences)
+        if (languageOf[sentence.id] == code) sentence,
+    ];
+  }
+
+  /// The language of every sentence, as one of [codes] (language codes
+  /// without a region):
+  /// - that of the lessons whose words use it, the first of them if they
+  ///   are of several languages;
+  /// - else that of the lesson it came with;
+  /// - else the language it was added to the pool in ([Sentence.language]);
+  /// - else the language its script says ([LanguageSupport.detect]);
+  /// - else that of the first lesson.
+  Map<String, String> _sentenceLanguages(Set<String> codes) {
+    final byUse = <String, String>{};
+    final byLesson = <String, String>{};
+    for (final lesson in _lessons) {
+      final code = lesson.targetLanguageCode;
+      byLesson[lesson.id] = code;
+      for (final vocab in lesson.vocabularies) {
+        for (final id in vocab.sentenceIds) {
+          byUse.putIfAbsent(id, () => code);
+        }
+      }
+    }
+    final fallback = _lessons.first.targetLanguageCode;
+    String? known(String? code) => codes.contains(code) ? code : null;
+    return {
+      for (final sentence in _sentences)
+        sentence.id:
+            byUse[sentence.id] ??
+            byLesson[sentence.lessonId] ??
+            known(sentence.language) ??
+            known(LanguageSupport.detect([sentence.targetText])) ??
+            fallback,
+    };
+  }
+
+  /// Shows [language], a [Lesson.languageKey], from now on. Kept on this
+  /// device only.
+  Future<void> setActiveLanguage(String language) async {
+    if (_pickedLanguage == language) return;
+    final shown = activeLanguage;
+    _pickedLanguage = language;
+    if (shown != activeLanguage) notifyListeners();
+    await StorageService.saveActiveLanguage(language);
+  }
+
+  /// Whether [language] stands for every lesson: while one language is
+  /// being learned nothing is told apart, and counts are the totals.
+  @override
+  bool _isEveryLanguage(String? language) =>
+      language == null || languages.length < 2;
+
+  /// The lessons of [language]: all of them when [_isEveryLanguage].
+  @override
+  Iterable<Lesson> _lessonsOf(String? language) => _isEveryLanguage(language)
+      ? _lessons
+      : _lessons.where((lesson) => lesson.languageKey == language);
+
+  /// The language that takes the reviews recorded without one: the one
+  /// settled on while it still has lessons, else the first there is.
+  @override
+  String? get _restLanguage {
+    final all = languages;
+    if (all.isEmpty) return null;
+    return all.contains(_activityRestLanguage)
+        ? _activityRestLanguage
+        : all.first;
+  }
+
+  Lesson? get currentLesson {
+    if (_selectedLessonId == null) return null;
+    try {
+      return _lessons.firstWhere((l) => l.id == _selectedLessonId);
+    } catch (_) {
+      return null;
+    }
+  }
+}

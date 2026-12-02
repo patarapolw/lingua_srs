@@ -1,0 +1,240 @@
+part of 'app_provider.dart';
+
+/// AI helpers: reading vocabulary sections, merge and hint suggestions.
+mixin _AiArea on _AppProviderState {
+  // ------------------------------------------------------------- AI helpers
+
+  Future<T> _withAi<T>(Future<T> Function() call) async {
+    if (!canUseAi) {
+      throw StateError('Add a DeepSeek API key in settings first.');
+    }
+    try {
+      return await call();
+    } on DeepSeekException catch (error) {
+      if (error.isAuthError && !_deepSeekKeyRejected) {
+        _deepSeekKeyRejected = true;
+        notifyListeners();
+      }
+      rethrow;
+    }
+  }
+
+  /// The words of [section], a lesson's `## Vocabulary` section, as an AI
+  /// reads them, for [VocabularySectionMove.apply].
+  Future<VocabularySectionReading> readVocabularySection(
+    String section,
+    Lesson lesson, {
+    http.Client? client,
+  }) => _withAi(
+    () async => VocabularySectionMove.parseReply(
+      await DeepSeekService.completeJson(
+        apiKey: _deepSeekApiKey,
+        messages: VocabularySectionMove.prompt(section, lesson),
+        client: client,
+      ),
+    ),
+  );
+
+  /// The words an AI finds in [markdown], the text of [lesson] with no list
+  /// of words, for [VocabularySectionMove.apply]. Each word gets
+  /// [LessonAiPrompt.aiWordNote], as it is the AI's suggestion.
+  Future<VocabularySectionReading> generateLessonVocabulary(
+    String markdown,
+    Lesson lesson, {
+    http.Client? client,
+  }) => _withAi(() async {
+    final reading = VocabularySectionMove.parseReply(
+      await DeepSeekService.completeJson(
+        apiKey: _deepSeekApiKey,
+        messages: VocabularySectionMove.lessonPrompt(markdown, lesson),
+        client: client,
+      ),
+    );
+    for (final word in reading.words) {
+      word.notes.add(LessonAiPrompt.aiWordNote);
+    }
+    // Only words: the lesson's text stays as it is.
+    return VocabularySectionReading(words: reading.words);
+  });
+
+  Future<List<VocabMergeSuggestion>> suggestVocabMerges({http.Client? client}) {
+    return _withAi(() async {
+      final groups = vocabGroups;
+      final reviewsById = {for (final g in groups) g.id: g.reviews};
+      final suggestions = <VocabMergeSuggestion>[];
+      for (final batch in _mergeBatches(
+        VocabSimilarity.findCandidateGroups(groups),
+      )) {
+        suggestions.addAll(await _suggestMergesFor(batch, client));
+      }
+      return [for (final s in suggestions) s.withSurvivor(reviewsById)];
+    });
+  }
+
+  /// One request. If the answer is cut off or unreadable, retry in halves.
+  Future<List<VocabMergeSuggestion>> _suggestMergesFor(
+    List<VocabMergeGroup> batch,
+    http.Client? client,
+  ) async {
+    try {
+      final reply = await DeepSeekService.completeJson(
+        apiKey: _deepSeekApiKey,
+        messages: VocabAiPrompts.mergeMessages(batch),
+        client: client ?? aiClient,
+      );
+      return VocabAiPrompts.parseMergeSuggestions(reply, batch);
+    } on DeepSeekTruncatedException {
+      return _retrySmaller(batch, client);
+    } on FormatException {
+      return _retrySmaller(batch, client);
+    }
+  }
+
+  /// A single group that still fails is skipped, so one bad group cannot throw
+  /// away the suggestions for all the others.
+  Future<List<VocabMergeSuggestion>> _retrySmaller(
+    List<VocabMergeGroup> batch,
+    http.Client? client,
+  ) async {
+    if (batch.length < 2) return const [];
+    final middle = batch.length ~/ 2;
+    return [
+      ...await _suggestMergesFor(batch.sublist(0, middle), client),
+      ...await _suggestMergesFor(batch.sublist(middle), client),
+    ];
+  }
+
+  /// Merge suggestions for one vocabulary. Only words spelled like it are sent,
+  /// and only suggestions that involve it are returned.
+  Future<List<VocabMergeSuggestion>> suggestMergesForVocab(
+    VocabItem vocab, {
+    http.Client? client,
+  }) {
+    return _withAi(() async {
+      final groups = vocabGroups;
+      final self = groups.where((g) => g.id == vocab.id).firstOrNull;
+      final others = VocabSimilarity.sameFormPool(vocab, groups);
+      if (self == null || others.isEmpty) return const <VocabMergeSuggestion>[];
+      final reviewsById = {for (final g in groups) g.id: g.reviews};
+      final group = VocabMergeGroup(
+        1,
+        VocabSimilarity.normalizeTarget(vocab.targetWord),
+        [self, ...others],
+      );
+      final suggestions = await _suggestMergesFor([group], client);
+      return [
+        for (final s in suggestions)
+          if (s.keepId == vocab.id || s.mergeIds.contains(vocab.id))
+            s.withSurvivor(reviewsById),
+      ];
+    });
+  }
+
+  /// The language of the lesson [vocab] is in, or null.
+  String? _languageOfVocab(VocabItem vocab) => _lessons
+      .where(
+        (lesson) => lesson.vocabularies.any(
+          (word) => identical(word, vocab) || word.id == vocab.id,
+        ),
+      )
+      .firstOrNull
+      ?.targetLanguage;
+
+  /// Target ➔ EN: only words with the same spelling matter. No request is
+  /// made when there are none. [language] is the word's lesson language,
+  /// for a word not saved yet; else it is looked up.
+  Future<SimilarMeaningResult> suggestKoEnHint(
+    VocabItem vocab, {
+    String? language,
+    http.Client? client,
+  }) {
+    return _withAi(() async {
+      final sameForm = VocabSimilarity.sameFormPool(vocab, vocabGroups);
+      if (sameForm.isEmpty) {
+        return const SimilarMeaningResult(hint: '', similar: []);
+      }
+      final prompt = VocabAiPrompts.koEnPrompt(
+        vocab,
+        sameForm,
+        language: language ?? _languageOfVocab(vocab),
+      );
+      final reply = await DeepSeekService.completeJson(
+        apiKey: _deepSeekApiKey,
+        messages: prompt.messages,
+        client: client ?? aiClient,
+      );
+      return VocabAiPrompts.parseSimilarResult(reply, prompt.ids);
+    });
+  }
+
+  /// EN ➔ target: near-synonyms with different forms, from all same-POS
+  /// vocab. [language] is as for [suggestKoEnHint].
+  Future<SimilarMeaningResult> suggestEnKoHint(
+    VocabItem vocab, {
+    String? language,
+    http.Client? client,
+  }) {
+    return _withAi(() async {
+      final sameFront = getDuplicateFrontVocabularies(
+        vocab,
+        CardDirection.nativeToTarget,
+      );
+      final pool = VocabSimilarity.shortlist(
+        vocab,
+        VocabSimilarity.similarPool(vocab, vocabGroups),
+      );
+      final prompt = VocabAiPrompts.enKoPrompt(
+        vocab,
+        sameFront,
+        pool,
+        language: language ?? _languageOfVocab(vocab),
+      );
+      final reply = await DeepSeekService.completeJson(
+        apiKey: _deepSeekApiKey,
+        messages: prompt.messages,
+        client: client ?? aiClient,
+      );
+      return VocabAiPrompts.parseSimilarResult(reply, prompt.ids);
+    });
+  }
+
+  /// Sets [direction]'s front hint on vocab that have none. Returns the count.
+  Future<int> applyFrontHints(
+    Map<String, String> hintsByVocabId,
+    CardDirection direction,
+  ) async {
+    var changed = 0;
+    final seen = <String>{};
+    for (final vocab in _lessons.expand((l) => l.vocabularies)) {
+      final hint = hintsByVocabId[vocab.id];
+      if (hint == null || !seen.add(vocab.id)) continue;
+      final card = direction == CardDirection.targetToNative
+          ? vocab.cardTargetToNative
+          : vocab.cardNativeToTarget;
+      if (!SharedVocab.isBlank(card.frontHint)) continue;
+      card.frontHint = hint; // cards are shared, so every lesson sees it
+      changed++;
+    }
+    if (changed > 0) await saveState();
+    return changed;
+  }
+}
+
+/// Packs groups into requests of at most [_maxItemsPerRequest] entries.
+List<List<VocabMergeGroup>> _mergeBatches(List<VocabMergeGroup> groups) {
+  final batches = <List<VocabMergeGroup>>[];
+  var current = <VocabMergeGroup>[];
+  var items = 0;
+  for (final group in groups) {
+    if (current.isNotEmpty &&
+        items + group.items.length > _maxItemsPerRequest) {
+      batches.add(current);
+      current = [];
+      items = 0;
+    }
+    current.add(group);
+    items += group.items.length;
+  }
+  if (current.isNotEmpty) batches.add(current);
+  return batches;
+}

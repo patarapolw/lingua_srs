@@ -1,0 +1,274 @@
+part of 'app_provider.dart';
+
+/// Reviews and new cards per day and per language, and the 24-hour limits.
+mixin _ActivityArea on _AppProviderState {
+  /// Settles which language the reviews recorded without one belong to, once
+  /// there are lessons: the language reviewed the most so far. For someone
+  /// who studied one language before adding another, that is the first one.
+  @override
+  Future<void> _settleActivityRestLanguage() async {
+    if (_activityRestLanguage != null || _lessons.isEmpty) return;
+    final reviews = <String, int>{};
+    for (final lesson in _lessons) {
+      var count = 0;
+      for (final vocab in lesson.vocabularies) {
+        count +=
+            vocab.cardTargetToNative.repetitions +
+            vocab.cardNativeToTarget.repetitions;
+      }
+      reviews[lesson.languageKey] = (reviews[lesson.languageKey] ?? 0) + count;
+    }
+    var most = languages.first;
+    for (final language in languages) {
+      if (reviews[language]! > reviews[most]!) most = language;
+    }
+    _activityRestLanguage = most;
+    await StorageService.saveActivityRestLanguage(most);
+  }
+
+  /// Reviews per day of [language] on every device: this one's and those
+  /// pulled by sync. Each day's reviews, ratings and new cards started.
+  @override
+  Map<DateTime, ActivityShare> _activityDays(String? language) {
+    final every = _isEveryLanguage(language);
+    final takesRest = language == _restLanguage;
+    final days = <DateTime, ActivityShare>{};
+    void add(
+      DateTime day,
+      ActivityShare total,
+      Map<String, ActivityShare> Function() byLanguage,
+    ) {
+      final share = every
+          ? total
+          : ActivityShare.of(
+              total,
+              byLanguage(),
+              language!,
+              takesRest: takesRest,
+            );
+      if (share.isEmpty) return;
+      days.putIfAbsent(day, ActivityShare.new).add(share);
+    }
+
+    for (final day in {
+      ..._dailyReviewCounts.keys,
+      ..._dailyRatingCounts.keys,
+      ..._dailyNewCardCounts.keys,
+    }) {
+      add(
+        day,
+        ActivityShare(
+          count: _dailyReviewCounts[day] ?? 0,
+          ratings: {...?_dailyRatingCounts[day]},
+          newCards: _dailyNewCardCounts[day] ?? 0,
+        ),
+        () => _languageActivity.sharesOn(day),
+      );
+    }
+    for (final activity in _remoteActivity.values) {
+      final day = DateTime.tryParse('${activity['day']}');
+      if (day == null) continue;
+      add(
+        DateTime(day.year, day.month, day.day),
+        ActivityShare.fromJson(activity),
+        () => _remoteShares(activity),
+      );
+    }
+    return days;
+  }
+
+  /// Reviews per day of the language shown ([activeLanguage]), on every
+  /// device.
+  Map<DateTime, int> get dailyReviewCounts =>
+      dailyReviewCountsOf(activeLanguage);
+
+  /// Reviews per day of [language], a [Lesson.languageKey], on every device:
+  /// this one's and those pulled by sync. Null for every language.
+  Map<DateTime, int> dailyReviewCountsOf(String? language) => Map.unmodifiable({
+    for (final entry in _activityDays(language).entries)
+      if (entry.value.count > 0) entry.key: entry.value.count,
+  });
+
+  /// Reviews per day and rating of the language shown, on every device.
+  /// Reviews counted before ratings were recorded, here or on a device with
+  /// an older app, are only in [dailyReviewCounts], so a day's ratings can
+  /// add up to less than its total.
+  Map<DateTime, Map<SrsRating, int>> get dailyRatingCounts => Map.unmodifiable({
+    for (final entry in _activityDays(activeLanguage).entries)
+      if (entry.value.ratings.isNotEmpty)
+        entry.key: Map<SrsRating, int>.unmodifiable(entry.value.ratings),
+  });
+
+  /// New cards started per day of the language shown, on every device. Days
+  /// from before this was counted, here or on a device with an older app,
+  /// have none.
+  Map<DateTime, int> get dailyNewCardCounts => Map.unmodifiable({
+    for (final entry in _activityDays(activeLanguage).entries)
+      if (entry.value.newCards > 0) entry.key: entry.value.newCards,
+  });
+
+  Map<String, List<AiDiscussionMessage>> get aiDiscussions => Map.unmodifiable(
+    _aiDiscussions.map<String, List<AiDiscussionMessage>>(
+      (id, messages) =>
+          MapEntry(id, List<AiDiscussionMessage>.unmodifiable(messages)),
+    ),
+  );
+
+  Map<String, int> get lessonHierarchyOrder =>
+      Map.unmodifiable(_lessonHierarchyOrder);
+
+  Map<String, bool> get lessonFolderExpansion =>
+      Map.unmodifiable(_lessonFolderExpansion);
+
+  /// Reviews of the language shown on every device in the last 24 hours,
+  /// so studying on two devices does not double the limit.
+  int get reviewsInLast24Hours => reviewsInLast24HoursOf(activeLanguage);
+
+  /// Reviews of [language] on every device in the last 24 hours. Each
+  /// language has the 24-hour limits to itself.
+  int reviewsInLast24HoursOf(String? language) {
+    final now = DateTime.now();
+    bool recent(DateTime time) => now.difference(time).inHours < 24;
+    int recentIn(Object? reviews) {
+      if (reviews is! List) return 0;
+      var count = 0;
+      for (final review in reviews) {
+        final time = DateTime.tryParse('$review');
+        if (time != null && recent(time)) count++;
+      }
+      return count;
+    }
+
+    _reviewTimestamps24h.removeWhere((time) => !recent(time));
+    final every = _isEveryLanguage(language);
+    final takesRest = language == _restLanguage;
+    // What of [all] reviews is the language's, given each language's own.
+    int share(int all, Map<String, int> byLanguage) {
+      if (every) return all;
+      var own = byLanguage[language] ?? 0;
+      if (takesRest) {
+        final recorded = byLanguage.values.fold(0, (sum, n) => sum + n);
+        if (all > recorded) own += all - recorded;
+      }
+      return own;
+    }
+
+    var count = share(_reviewTimestamps24h.length, {
+      for (final entry in _languageActivity.reviewTimes.entries)
+        entry.key: entry.value.where(recent).length,
+    });
+    for (final activity in _remoteActivity.values) {
+      final byLanguage = activity['languages'];
+      count += share(recentIn(activity['reviews']), {
+        if (byLanguage is Map)
+          for (final entry in byLanguage.entries)
+            if (entry.value is Map)
+              '${entry.key}': recentIn((entry.value as Map)['reviews']),
+      });
+    }
+    return count;
+  }
+
+  /// Cards of the language shown seen for the first time in the last 24
+  /// hours.
+  int get newCardsIntroducedLast24h =>
+      newCardsIntroducedLast24hOf(activeLanguage);
+
+  /// Cards of [language] seen for the first time in the last 24 hours.
+  /// Derived from the cards, so undoing or re-rating a first review gives
+  /// the quota back.
+  int newCardsIntroducedLast24hOf(String? language) {
+    final now = DateTime.now();
+    final counted = <String>{};
+    for (final lesson in _lessonsOf(language)) {
+      for (final vocab in lesson.vocabularies) {
+        for (final card in [
+          vocab.cardTargetToNative,
+          vocab.cardNativeToTarget,
+        ]) {
+          final introducedAt = card.introducedAt;
+          if (introducedAt != null &&
+              now.difference(introducedAt).inHours < 24) {
+            counted.add(card.id);
+          }
+        }
+      }
+    }
+    return counted.length;
+  }
+
+  /// Reviews of already-seen cards of the language shown. A card's first
+  /// review counts against the new-card limit instead.
+  int get reviewsOfSeenCardsInLast24Hours =>
+      _reviewsOfSeenCardsInLast24HoursOf(activeLanguage);
+
+  int _reviewsOfSeenCardsInLast24HoursOf(String? language) => max(
+    0,
+    reviewsInLast24HoursOf(language) - newCardsIntroducedLast24hOf(language),
+  );
+
+  /// Reviews the language shown has left in its 24-hour limit.
+  int get remainingReviews24h => remainingReviews24hOf(activeLanguage);
+
+  /// Reviews [language] has left in the 24-hour limit, which every language
+  /// has to itself.
+  @override
+  int remainingReviews24hOf(String? language) {
+    if (_maxReviews24h <= 0) return 999999;
+    return max(
+      0,
+      _maxReviews24h - _reviewsOfSeenCardsInLast24HoursOf(language),
+    );
+  }
+
+  /// New cards of the language shown that can be started now.
+  int get remainingNewCards24h => remainingNewCards24hOf(activeLanguage);
+
+  /// New cards of [language] that can be started now. The limit, which
+  /// every language has to itself, refills 16 hours after a batch and stays
+  /// at most the limit per 24 hours on average; see [NewCardQuota].
+  @override
+  int remainingNewCards24hOf(String? language) {
+    if (_maxNewCards24h <= 0) return 999999;
+    final starts = <String, DateTime>{};
+    for (final lesson in _lessonsOf(language)) {
+      for (final vocab in lesson.vocabularies) {
+        for (final card in [
+          vocab.cardTargetToNative,
+          vocab.cardNativeToTarget,
+        ]) {
+          final introducedAt = card.introducedAt;
+          if (introducedAt != null) starts[card.id] = introducedAt;
+        }
+      }
+    }
+    return NewCardQuota.remaining(
+      _maxNewCards24h,
+      starts.values,
+      DateTime.now(),
+    );
+  }
+
+  Future<void> setMaxReviews24h(int limit) async {
+    _maxReviews24h = limit;
+    await StorageService.saveMaxReviews24h(limit);
+    notifyListeners();
+  }
+
+  Future<void> setMaxNewCards24h(int limit) async {
+    _maxNewCards24h = limit;
+    await StorageService.saveMaxNewCards24h(limit);
+    notifyListeners();
+  }
+}
+
+/// The shares by language in another device's activity record. A record
+/// from an older app has none.
+Map<String, ActivityShare> _remoteShares(Map<String, dynamic> activity) {
+  final byLanguage = activity['languages'];
+  return {
+    if (byLanguage is Map)
+      for (final entry in byLanguage.entries)
+        '${entry.key}': ActivityShare.fromJson(entry.value),
+  };
+}
