@@ -252,13 +252,15 @@ Preview text.
 
   /// Waits, in real time, for the editor's save to write the lesson and
   /// close the editor: a fixed wait was too short with the whole suite
-  /// running. Gives up after 5 seconds and lets the test's checks fail.
+  /// running. Each round also moves the test clock on, so that the editor's
+  /// closing transition can end and the wait stops once it has. Gives up
+  /// after 100 rounds and lets the test's checks fail.
   Future<void> waitForSave(WidgetTester tester) async {
     for (var i = 0; i < 100; i++) {
       await tester.runAsync(
         () => Future<void>.delayed(const Duration(milliseconds: 50)),
       );
-      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
       if (find.byType(MarkdownEditor).evaluate().isEmpty) return;
     }
   }
