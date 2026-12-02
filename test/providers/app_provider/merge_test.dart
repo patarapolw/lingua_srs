@@ -3,8 +3,8 @@ import 'package:lingua_srs/models/lesson.dart';
 import 'package:lingua_srs/providers/app_provider.dart';
 import 'package:lingua_srs/services/yaml_parser_service.dart';
 
-import '../support/unit_test_storage.dart';
-import '../support/shared_vocab_fixtures.dart';
+import '../../support/unit_test_storage.dart';
+import '../../support/shared_vocab_fixtures.dart';
 
 void main() {
   setUpUnitTestStorage();

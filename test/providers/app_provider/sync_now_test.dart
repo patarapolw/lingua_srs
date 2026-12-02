@@ -14,8 +14,8 @@ import 'package:lingua_srs/services/sync/sync_record_cipher.dart';
 import 'package:lingua_srs/services/sync/sync_records.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-import '../support/fake_sync_worker.dart';
-import '../support/secret_storage_mock.dart';
+import '../../support/fake_sync_worker.dart';
+import '../../support/secret_storage_mock.dart';
 
 final _endpoint = Uri.parse('https://sync.example.com');
 final _dataKey = List<int>.generate(32, (i) => i);
