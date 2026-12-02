@@ -162,7 +162,6 @@ void main() {
       'zh-CN',
       'zh_cn',
       'zh-Hans',
-      'zh-SG',
       'cmn',
       'cmn-CN',
     ]) {
@@ -180,6 +179,13 @@ void main() {
     ]) {
       expect(keyOf(language), 'zh-tw', reason: language);
     }
+  });
+
+  test('languageKey keeps another Mandarin region apart', () {
+    expect(keyOf('zh-SG'), 'zh-sg');
+    expect(keyOf('zh-Hans-SG'), 'zh-sg');
+    expect(keyOf('cmn_SG'), 'zh-sg');
+    expect(keyOf('zh-MY'), 'zh-my');
   });
 
   test('languageKey is yue for Cantonese, apart from Mandarin', () {
@@ -638,6 +644,8 @@ void main() {
     test('names Mandarin variants', () {
       expect(LanguageSelector.nameOf('zh-cn'), 'Mandarin Chinese (Mainland)');
       expect(LanguageSelector.nameOf('zh-tw'), 'Mandarin Chinese (Taiwan)');
+      expect(LanguageSelector.nameOf('zh-sg'), 'Mandarin Chinese (Singapore)');
+      expect(LanguageSelector.nameOf('yue'), 'Cantonese');
     });
 
     Future<void> pump(WidgetTester tester, AppProvider provider) async {

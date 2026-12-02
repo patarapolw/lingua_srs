@@ -51,9 +51,8 @@ class Lesson {
   /// shown one language at a time: the language's code, so that its regions
   /// and scripts are one language (`de` for `de-AT`, `sr` for `sr-Latn`).
   /// A language with rules of its own decides
-  /// ([LanguageSupport.switchKey]): Mandarin is `zh-tw` for Taiwan and
-  /// Traditional, else `zh-cn` (plain `zh` and `cmn` too), and Cantonese is
-  /// `yue`. The languages of [_regionalLanguages]
+  /// ([LanguageSupport.switchKey]): Mandarin keeps its region (`zh-tw`,
+  /// `zh-sg`), plain `zh` and `cmn` are `zh-cn`, and Cantonese is `yue`. The languages of [_regionalLanguages]
   /// keep a region that tells a variant apart, in lower case with `-`
   /// between its parts (`en-gb`, `pt-br`).
   String get languageKey => languageKeyOf(targetLanguage);

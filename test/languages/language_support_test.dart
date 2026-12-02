@@ -26,6 +26,7 @@ void main() {
       expect(zh.switchKey('zh-TW'), 'zh-tw');
       expect(zh.switchKey('cmn-TW'), 'zh-tw');
       expect(zh.switchKey('zh-Hant'), 'zh-tw');
+      expect(zh.switchKey('zh-SG'), 'zh-sg');
       expect(zh.switchKey('zh-HK'), 'yue');
       expect(zh.switchKey('zh-yue'), 'yue');
       expect(const KoreanSupport().switchKey('ko-KR'), isNull);

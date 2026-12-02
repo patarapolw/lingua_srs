@@ -10,18 +10,22 @@ class ChineseSupport extends LanguageSupport {
   @override
   Set<String> get aliases => const {'cmn'};
 
-  /// Mandarin is two languages to switch to: `zh-tw` for Taiwan and
-  /// Traditional characters (`zh-TW`, `zh-Hant`, `cmn-TW`), and `zh-cn` for
-  /// the rest, plain `zh` and `cmn` included. Cantonese ([isCantonese]) is a
-  /// language of its own, `yue`.
+  /// Mandarin is a language to switch to per region: `zh-cn` for the
+  /// Mainland, `zh-tw` for Taiwan, `zh-sg` for Singapore (`zh-Hans-SG`,
+  /// `cmn-SG`). Without a region, Traditional characters (`zh-Hant`) are
+  /// Taiwan's and the rest (plain `zh`, `zh-Hans`, `cmn`) the Mainland's.
+  /// Cantonese ([isCantonese]) is a language of its own, `yue`.
   @override
   String switchKey(String language) {
     if (isCantonese(language)) return 'yue';
     final subtags = language.trim().toLowerCase().split(RegExp(r'[-_]'));
-    return subtags.skip(1).any((tag) => tag == 'tw' || tag == 'hant')
-        ? 'zh-tw'
-        : 'zh-cn';
+    final region = subtags.skip(1).where(_region.hasMatch).firstOrNull;
+    if (region != null) return 'zh-$region';
+    return subtags.contains('hant') ? 'zh-tw' : 'zh-cn';
   }
+
+  /// A region subtag: two letters (`tw`) or three digits (`419`).
+  static final _region = RegExp(r'^([a-z]{2}|\d{3})$');
 
   /// Whether [language], a `zh` tag, is Cantonese: `zh-yue`, or the
   /// Chinese of Hong Kong or Macau (`zh-HK`, `zh-Hant-MO`), whose voices are
