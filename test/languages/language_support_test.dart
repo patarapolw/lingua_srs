@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lingua_srs/languages/chinese/chinese_support.dart';
+import 'package:lingua_srs/languages/english/english_support.dart';
 import 'package:lingua_srs/languages/japanese/japanese_support.dart';
 import 'package:lingua_srs/languages/korean/korean_support.dart';
 import 'package:lingua_srs/languages/language_support.dart';
@@ -17,7 +18,7 @@ void main() {
     });
 
     test('is neutral, not Korean, for an unknown or missing language', () {
-      for (final language in [null, '', 'es', 'fr-CA', 'en']) {
+      for (final language in [null, '', 'es', 'fr-CA']) {
         final support = LanguageSupport.of(language);
         expect(support, same(LanguageSupport.neutral), reason: '$language');
         expect(support.code, isEmpty);
@@ -119,11 +120,60 @@ void main() {
   });
 
   group('word identity', () {
-    test('only Korean words are written as they are read', () {
-      expect(LanguageSupport.of('ko').targetWordIsReading, isTrue);
+    test('a Korean word is compared by its Hangul, its Hanja the form', () {
+      const ko = KoreanSupport();
+      expect(ko.wordIdentity(word: '사기', reading: '', hanja: '詐欺'), (
+        key: '사기',
+        form: '詐欺',
+        reading: '사기',
+      ));
+      // A word written in Hanja is its form, and has no reading to go by.
+      expect(ko.wordIdentity(word: '學生', reading: '', hanja: ''), (
+        key: '學生',
+        form: '學生',
+        reading: '',
+      ));
+      expect(ko.wordIdentity(word: '學生', reading: '학생', hanja: ''), (
+        key: '학생',
+        form: '學生',
+        reading: '학생',
+      ));
+    });
+
+    test('a word of another language is compared by how it is written', () {
       for (final language in ['zh', 'ja', 'es', null]) {
-        expect(LanguageSupport.of(language).targetWordIsReading, isFalse);
+        expect(
+          LanguageSupport.of(language)
+              .wordIdentity(word: '行', reading: 'xíng', hanja: ''),
+          (key: '行', form: '行', reading: 'xíng'),
+        );
       }
+    });
+  });
+
+  group('meanings', () {
+    test('English senses drop a leading "to", "be" or article', () {
+      expect(LanguageSupport.of('en'), isA<EnglishSupport>());
+      const en = EnglishSupport();
+      expect(en.senseCore('to be pretty'), 'pretty');
+      expect(en.senseCore('the house'), 'house');
+      expect(en.senseCore('pretty'), 'pretty');
+    });
+
+    test('other languages keep a sense as it is', () {
+      for (final language in ['fr', 'ko', 'es', null]) {
+        expect(
+          LanguageSupport.of(language).senseCore('to be pretty'),
+          'to be pretty',
+        );
+      }
+    });
+
+    test('English otherwise has the neutral rules', () {
+      const en = EnglishSupport();
+      expect(en.formFields, LanguageSupport.neutral.formFields);
+      expect(en.readingKey, 'reading');
+      expect(en.hasPronunciationLine, isFalse);
     });
   });
 

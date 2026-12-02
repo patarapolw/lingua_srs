@@ -258,12 +258,18 @@ class YamlParserService {
 
   static const traditionalKeys = ['traditional'];
 
-  /// Whether translations [a] and [b] have a meaning in common: a sense,
-  /// split at commas, semicolons and slashes, that is the same once notes in
-  /// parentheses, punctuation, case and a leading "to", "be" or article are
-  /// set aside ("to be pretty" and "Pretty!" share one). A translation that is
-  /// empty, or has no sense but "to be", has one in common with any.
-  static bool meaningsOverlap(String a, String b) => _meaningsOverlap(a, b);
+  /// Whether translations [a] and [b], written in [nativeLanguage], have a
+  /// meaning in common: a sense, split at commas, semicolons and slashes,
+  /// that is the same once notes in parentheses, punctuation and case are set
+  /// aside, and what that language sets aside ([LanguageSupport.senseCore]):
+  /// in English, a leading "to", "be" or article, so "to be pretty" and
+  /// "Pretty!" share one. A translation that is empty, or has no sense left,
+  /// has one in common with any.
+  static bool meaningsOverlap(
+    String a,
+    String b, {
+    required String nativeLanguage,
+  }) => _meaningsOverlap(a, b, nativeLanguage: nativeLanguage);
 
   /// [yaml], plain vocabulary YAML, without the entries that duplicate a word
   /// in [known] or an earlier entry in [yaml]. The rest of the text is kept
@@ -275,10 +281,10 @@ class YamlParserService {
   /// Korean word read the same, unless both have a written form and the forms
   /// differ, or both have a reading and the readings differ: then they are
   /// different words, such as 사기 詐欺 (fraud) and 사기 士氣 (morale), or
-  /// 行 xíng and 行 háng. See [_identity] for what a word's form and reading
-  /// are. If their translations have no meaning in common
-  /// ([meaningsOverlap]), the entry is kept but listed in
-  /// [VocabularyYamlFilter.possibleDuplicates].
+  /// 行 xíng and 行 háng. [LanguageSupport.wordIdentity] says what a word's
+  /// form and reading are in [language]. If their translations, written in
+  /// [nativeLanguage], have no meaning in common ([meaningsOverlap]), the
+  /// entry is kept but listed in [VocabularyYamlFilter.possibleDuplicates].
   ///
   /// [known] should only have words of [language], the language of the
   /// YAML: the same characters can be another word in another language, as
@@ -287,7 +293,13 @@ class YamlParserService {
     String yaml,
     Iterable<KnownVocabulary> known, {
     required String language,
-  }) => _withoutKnownVocabulary(yaml, known, language: language);
+    required String nativeLanguage,
+  }) => _withoutKnownVocabulary(
+    yaml,
+    known,
+    language: language,
+    nativeLanguage: nativeLanguage,
+  );
 
   /// The language of a lesson from [lessonFileInfo] whose language was not
   /// read (BCP 47 `und`, undetermined). Such a lesson only names a file; it

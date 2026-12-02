@@ -12,8 +12,33 @@ class KoreanSupport extends LanguageSupport {
   @override
   Set<WordForm> get formFields => const {WordForm.hanja};
 
+  /// A Korean word's Hangul is how it is read, and its Hanja how it is
+  /// written. The `hangul` field ([reading]) is always its reading; the word
+  /// as written in a lesson ([word]) is its reading too unless it has Hanja
+  /// in it, and then it is its form, as the `hanja` field is. It is compared
+  /// under its reading, or its form if it has none.
   @override
-  bool get targetWordIsReading => true;
+  ({String key, String form, String reading}) wordIdentity({
+    required String word,
+    required String reading,
+    required String hanja,
+  }) {
+    final wordIsForm = _hanja.hasMatch(word);
+    final form = hanja.isNotEmpty
+        ? hanja
+        : wordIsForm
+        ? word
+        : '';
+    final read = reading.isNotEmpty
+        ? reading
+        : wordIsForm
+        ? ''
+        : word;
+    return (key: read.isNotEmpty ? read : form, form: form, reading: read);
+  }
+
+  /// Hanja (CJK ideographs).
+  static final _hanja = RegExp(r'[\u3400-\u4DBF\u4E00-\u9FFF\uF900-\uFAFF]');
 
   @override
   String get hanCharactersForm => 'hanja';

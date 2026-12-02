@@ -1,4 +1,5 @@
 import 'chinese/chinese_support.dart';
+import 'english/english_support.dart';
 import 'japanese/japanese_support.dart';
 import 'korean/korean_support.dart';
 
@@ -37,6 +38,7 @@ class LanguageSupport {
   final String code;
 
   static const _languages = <LanguageSupport>[
+    EnglishSupport(),
     KoreanSupport(),
     ChineseSupport(),
     JapaneseSupport(),
@@ -98,10 +100,22 @@ class LanguageSupport {
   /// The key a word's reading is written under in lesson YAML.
   String get readingKey => 'reading';
 
-  /// Whether a word as written in a lesson is how it is read, with its
-  /// written form in another field: Korean Hangul, with its Hanja. When
-  /// false, the word is its written form, and its reading a separate field.
-  bool get targetWordIsReading => false;
+  /// How a word of this language is told apart from words written alike,
+  /// from the word as a lesson writes it ([word]) and its `reading` and
+  /// `hanja` fields: the text it is compared under ([key]), its written form
+  /// and its reading. Form and reading can be unknown (empty). By default the
+  /// word is its written form, and is compared under it.
+  ({String key, String form, String reading}) wordIdentity({
+    required String word,
+    required String reading,
+    required String hanja,
+  }) => (key: word, form: word, reading: reading);
+
+  /// The part of one sense of a meaning written in this language that tells
+  /// it apart from others, once case and punctuation are set aside: for
+  /// English, without a leading "to", "be" or article, so that "to be pretty"
+  /// and "Pretty!" are the same sense. By default the sense as it is.
+  String senseCore(String sense) => sense;
 
   /// The form a bare `漢字` label or table column stands for: `hanja` in
   /// Korean, `kanji` in Japanese. Null when the language doesn't say.
