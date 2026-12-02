@@ -2,7 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lingua_srs/services/yaml_parser_service.dart';
 import 'package:lingua_srs/views/yaml_import_view.dart';
-import 'package:lingua_srs/widgets/markdown_text_field.dart';
+import 'package:lingua_srs/widgets/markdown/markdown_text_field.dart';
 
 void main() {
   testWidgets('offers separate file and folder import actions', (tester) async {

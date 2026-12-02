@@ -13,14 +13,25 @@ lingua_srs/
 │   ├── models/                        # Lessons, words, sentences, SRS cards and the other saved data
 │   ├── providers/                     # AppProvider (app_provider.dart)
 │   │   └── app_provider/              # AppProvider's parts: shared state, and a mixin per area
-│   ├── services/                      # Parsing, storage, SRS, import and export, and the rest of the app's logic
+│   ├── services/                      # The lesson parser, and the rest of the app's logic by feature
 │   │   ├── ai/                        # AI chats, prompts and suggestions; the DeepSeek client
 │   │   ├── audio/                     # Playback, TTS text and device voices
+│   │   ├── lesson/                    # Lesson files: export, writing words back, links, Markdown storage, word matching
 │   │   ├── search/                    # Language-neutral search: words, the Vocab Pool, the merge picker
+│   │   ├── storage/                   # Saved data: local storage, backups, secrets, preferences stores, image cache
+│   │   ├── study/                     # SM-2, the study queue order, daily new-card limits, study stats
 │   │   └── sync/                      # Sync account, encryption, records, and the client for the Worker
 │   ├── views/                         # Screens and full dialogs
+│   │   ├── ai/                        # AI chats, recent and related chats, AI settings
+│   │   ├── lesson/                    # The lesson list, a lesson's words, the lesson reader
+│   │   ├── sync/                      # Pairing and recovery code dialogs
+│   │   ├── vocab/                     # Editing, merging and browsing words; similar-meaning hints
 │   │   └── study_view/                # The study screen's parts: session records, shared state, a mixin per part
 │   └── widgets/                       # Smaller pieces the screens are built from
+│       ├── ai/                        # Suggested questions and chats, AI settings fields
+│       ├── audio/                     # The audio button, audio and TTS fields, the TTS language sheet
+│       ├── lesson/                    # The lesson reader's page, the lesson tree, lesson dialogs
+│       └── markdown/                  # Markdown rendering and editing, images and YouTube embeds
 ├── test/                              # Tests in folders matching lib/
 │   ├── support/                       # Shared helpers: the app harness, storage setup, mocks and fakes
 │   └── repo/                          # Checks on repo files rather than app code: docs, platform config

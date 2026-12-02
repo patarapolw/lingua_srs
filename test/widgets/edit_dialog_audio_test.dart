@@ -8,9 +8,9 @@ import 'package:lingua_srs/providers/app_provider.dart';
 import 'package:lingua_srs/services/audio/audio_service.dart';
 import 'package:lingua_srs/services/audio/tts_voice.dart';
 import 'package:lingua_srs/views/sentence_pool_view.dart';
-import 'package:lingua_srs/widgets/audio_button.dart';
-import 'package:lingua_srs/widgets/audio_edit_fields.dart';
-import 'package:lingua_srs/widgets/markdown_content.dart';
+import 'package:lingua_srs/widgets/audio/audio_button.dart';
+import 'package:lingua_srs/widgets/audio/audio_edit_fields.dart';
+import 'package:lingua_srs/widgets/markdown/markdown_content.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 

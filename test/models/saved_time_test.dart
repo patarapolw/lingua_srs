@@ -1,7 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lingua_srs/models/saved_time.dart';
 import 'package:lingua_srs/models/srs_card.dart';
-import 'package:lingua_srs/services/storage_service.dart';
+import 'package:lingua_srs/services/storage/storage_service.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {

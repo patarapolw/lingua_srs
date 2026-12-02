@@ -3,7 +3,7 @@ import 'package:lingua_srs/models/lesson.dart';
 import 'package:lingua_srs/models/srs_card.dart';
 import 'package:lingua_srs/models/vocab_item.dart';
 import 'package:lingua_srs/providers/app_provider.dart';
-import 'package:lingua_srs/services/srs_service.dart';
+import 'package:lingua_srs/services/study/srs_service.dart';
 import 'package:lingua_srs/views/study_view.dart';
 
 StudyCardItem itemFor(String word) => StudyCardItem(

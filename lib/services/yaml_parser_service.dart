@@ -10,7 +10,7 @@ import '../languages/language_support.dart';
 import '../models/lesson.dart';
 import '../models/vocab_item.dart';
 import '../models/sentence.dart';
-import 'lesson_links.dart';
+import 'lesson/lesson_links.dart';
 
 class YamlParseResult {
   final Lesson lesson;

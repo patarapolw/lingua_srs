@@ -8,7 +8,7 @@ import 'package:lingua_srs/models/srs_card.dart';
 import 'package:lingua_srs/providers/app_provider.dart';
 import 'package:lingua_srs/services/audio/audio_service.dart';
 import 'package:lingua_srs/services/audio/tts_voice.dart';
-import 'package:lingua_srs/services/storage_service.dart';
+import 'package:lingua_srs/services/storage/storage_service.dart';
 import 'package:lingua_srs/services/sync/sync_records.dart';
 import 'package:lingua_srs/views/study_view.dart';
 import 'package:provider/provider.dart';

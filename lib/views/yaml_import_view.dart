@@ -15,15 +15,15 @@ import 'package:provider/provider.dart';
 import '../models/lesson.dart';
 import '../providers/app_provider.dart';
 import '../services/ai/lesson_ai_prompt.dart';
-import '../services/lesson_file_update.dart';
-import '../services/markdown_archive_service.dart';
-import '../services/storage_service.dart';
-import '../services/vocabulary_section_move.dart';
+import '../services/lesson/lesson_file_update.dart';
+import '../services/lesson/markdown_archive_service.dart';
+import '../services/storage/storage_service.dart';
+import '../services/lesson/vocabulary_section_move.dart';
 import '../services/yaml_parser_service.dart';
-import '../widgets/lesson_clash_dialog.dart';
-import '../widgets/lesson_language_dialog.dart';
-import '../widgets/markdown_editor.dart';
-import '../widgets/markdown_text_field.dart';
+import '../widgets/lesson/lesson_clash_dialog.dart';
+import '../widgets/lesson/lesson_language_dialog.dart';
+import '../widgets/markdown/markdown_editor.dart';
+import '../widgets/markdown/markdown_text_field.dart';
 
 class YamlImportView extends StatefulWidget {
   /// Overrides the platform check for folder import in tests.

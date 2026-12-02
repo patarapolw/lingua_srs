@@ -2,7 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:lingua_srs/models/lesson.dart';
 import 'package:lingua_srs/models/vocab_item.dart';
 import 'package:lingua_srs/services/ai/lesson_ai_prompt.dart';
-import 'package:lingua_srs/services/storage_service.dart';
+import 'package:lingua_srs/services/storage/storage_service.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:lingua_srs/services/yaml_parser_service.dart';
 

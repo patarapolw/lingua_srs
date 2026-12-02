@@ -10,7 +10,7 @@ import 'package:lingua_srs/models/vocab_merge_record.dart';
 import 'package:lingua_srs/providers/app_provider.dart';
 import 'package:lingua_srs/services/ai/ai_discussion_search.dart';
 import 'package:lingua_srs/services/ai/lesson_ai_prompt.dart';
-import 'package:lingua_srs/services/storage_service.dart';
+import 'package:lingua_srs/services/storage/storage_service.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../support/secret_storage_mock.dart';

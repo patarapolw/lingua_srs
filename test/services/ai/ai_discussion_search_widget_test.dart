@@ -11,13 +11,13 @@ import 'package:lingua_srs/providers/app_provider.dart';
 import 'package:lingua_srs/services/audio/audio_service.dart';
 import 'package:lingua_srs/services/audio/tts_voice.dart';
 import 'package:lingua_srs/services/ai/lesson_ai_prompt.dart';
-import 'package:lingua_srs/services/storage_service.dart';
+import 'package:lingua_srs/services/storage/storage_service.dart';
 import 'package:lingua_srs/services/yaml_parser_service.dart';
-import 'package:lingua_srs/views/ai_discussion_dialog.dart';
-import 'package:lingua_srs/views/ai_settings_dialog.dart';
-import 'package:lingua_srs/views/recent_ai_discussions_view.dart';
+import 'package:lingua_srs/views/ai/ai_discussion_dialog.dart';
+import 'package:lingua_srs/views/ai/ai_settings_dialog.dart';
+import 'package:lingua_srs/views/ai/recent_ai_discussions_view.dart';
 import 'package:lingua_srs/views/yaml_import_view.dart';
-import 'package:lingua_srs/widgets/ai_question_chip.dart';
+import 'package:lingua_srs/widgets/ai/ai_question_chip.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 

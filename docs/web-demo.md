@@ -36,7 +36,7 @@ flutter build web --release --no-web-resources-cdn --base-href /lingua_srs/demo/
 
 - `test/services/web_demo_test.dart` runs with the other tests, on the VM, with `WebDemo.debugEnabled` on.
 - `flutter test --platform chrome test/services/web_smoke_test.dart` runs in Chrome, where `kIsWeb` is true. It opens the pages that once threw on the web. Plain `flutter test` skips it. Browser tests serve no assets, so it leaves out the sample lessons.
-- `flutter test --platform chrome test/services/indexed_db_preferences_store_test.dart` checks the IndexedDB store: a value larger than localStorage allows, each value type, and the move from localStorage.
+- `flutter test --platform chrome test/services/storage/indexed_db_preferences_store_test.dart` checks the IndexedDB store: a value larger than localStorage allows, each value type, and the move from localStorage.
 - CI's `check` job runs both Chrome tests and builds the demo on every pull request, after the VM tests. The Chrome run needs the same GTK and Rust setup: it runs super_clipboard's build hook too.
 
 ## Deploying it

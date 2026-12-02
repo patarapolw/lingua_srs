@@ -2,8 +2,8 @@ import 'package:material_ui/material_ui.dart';
 
 import '../models/lesson.dart';
 import '../models/srs_card.dart';
-import 'markdown_content.dart';
-import 'markdown_text_field.dart';
+import 'markdown/markdown_content.dart';
+import 'markdown/markdown_text_field.dart';
 
 /// True while a text field has focus, so single-key shortcuts (space, R, 1-4,
 /// ...) must not fire.

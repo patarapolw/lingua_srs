@@ -8,8 +8,8 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_tts/flutter_tts.dart';
 import 'package:lingua_srs/services/audio/audio_service.dart';
-import 'package:lingua_srs/widgets/audio_edit_fields.dart';
-import 'package:lingua_srs/widgets/tts_language_sheet.dart';
+import 'package:lingua_srs/widgets/audio/audio_edit_fields.dart';
+import 'package:lingua_srs/widgets/audio/tts_language_sheet.dart';
 import 'package:lingua_srs/models/vocab_item.dart';
 import 'package:provider/provider.dart';
 
