@@ -128,7 +128,7 @@ vocabulary:
 
       await tester.tap(find.byTooltip('Settings'));
       await tester.pumpAndSettle();
-      expect(find.text('Limits for Mandarin Chinese (Taiwan)'), findsOneWidget);
+      expect(find.text('Limits for Mandarin Chinese'), findsOneWidget);
       expect(
         find.widgetWithText(TextField, 'Max reviews per 24 hours'),
         findsOneWidget,
