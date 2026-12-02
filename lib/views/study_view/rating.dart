@@ -1,4 +1,4 @@
-part of 'study_view.dart';
+part of '../study_view.dart';
 
 /// Revealing and rating cards, re-rating past ones, undo, skipping and sending to the back.
 mixin _RatingArea on _StudyViewStateBase {

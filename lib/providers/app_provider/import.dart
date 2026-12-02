@@ -1,4 +1,4 @@
-part of 'app_provider.dart';
+part of '../app_provider.dart';
 
 /// Importing lessons, file updates and same-named lessons.
 mixin _ImportArea on _AppProviderState {

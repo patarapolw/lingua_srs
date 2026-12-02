@@ -1,4 +1,4 @@
-part of 'study_view.dart';
+part of '../study_view.dart';
 
 /// Keyboard shortcuts and focus.
 mixin _KeyboardArea on _StudyViewStateBase {

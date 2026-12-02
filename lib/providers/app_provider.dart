@@ -43,20 +43,20 @@ import '../services/vocabulary_section_move.dart';
 import '../services/web_demo.dart';
 import '../services/yaml_parser_service.dart';
 
-part 'app_provider_state.dart';
-part 'app_provider_languages.dart';
-part 'app_provider_activity.dart';
-part 'app_provider_settings.dart';
-part 'app_provider_study.dart';
-part 'app_provider_merge.dart';
-part 'app_provider_sync.dart';
-part 'app_provider_ai_discussions.dart';
-part 'app_provider_sentences.dart';
-part 'app_provider_import.dart';
-part 'app_provider_import_merge.dart';
-part 'app_provider_vocab.dart';
-part 'app_provider_ai.dart';
-part 'app_provider_lessons.dart';
+part 'app_provider/state.dart';
+part 'app_provider/languages.dart';
+part 'app_provider/activity.dart';
+part 'app_provider/settings.dart';
+part 'app_provider/study.dart';
+part 'app_provider/merge.dart';
+part 'app_provider/sync.dart';
+part 'app_provider/ai_discussions.dart';
+part 'app_provider/sentences.dart';
+part 'app_provider/import.dart';
+part 'app_provider/import_merge.dart';
+part 'app_provider/vocab.dart';
+part 'app_provider/ai.dart';
+part 'app_provider/lessons.dart';
 
 class StudyCardItem {
   final VocabItem vocab;

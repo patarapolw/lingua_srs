@@ -11,13 +11,15 @@ lingua_srs/
 │   │   ├── japanese/                  # Kana readings, kanji of words written in kana
 │   │   └── korean/                    # Hanja, stems for search, romanization and IPA, jamo composition
 │   ├── models/                        # Lessons, words, sentences, SRS cards and the other saved data
-│   ├── providers/                     # AppProvider, one class built from an area mixin per part file
+│   ├── providers/                     # AppProvider (app_provider.dart)
+│   │   └── app_provider/              # AppProvider's parts: shared state, and a mixin per area
 │   ├── services/                      # Parsing, storage, SRS, import and export, and the rest of the app's logic
 │   │   ├── ai/                        # AI chats, prompts and suggestions; the DeepSeek client
 │   │   ├── audio/                     # Playback, TTS text and device voices
 │   │   ├── search/                    # Language-neutral search: words, the Vocab Pool, the merge picker
 │   │   └── sync/                      # Sync account, encryption, records, and the client for the Worker
 │   ├── views/                         # Screens and full dialogs
+│   │   └── study_view/                # The study screen's parts: session records, shared state, a mixin per part
 │   └── widgets/                       # Smaller pieces the screens are built from
 ├── test/                              # Tests in folders matching lib/
 │   ├── support/                       # Shared helpers: the app harness, storage setup, mocks and fakes

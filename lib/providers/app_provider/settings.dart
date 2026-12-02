@@ -1,4 +1,4 @@
-part of 'app_provider.dart';
+part of '../app_provider.dart';
 
 /// Settings: autoplay, AI, pronunciation lines and the DeepSeek key.
 mixin _SettingsArea on _AppProviderState {

@@ -1,4 +1,4 @@
-part of 'study_view.dart';
+part of '../study_view.dart';
 
 /// Building the study screen.
 mixin _ScreenArea on _StudyViewStateBase {

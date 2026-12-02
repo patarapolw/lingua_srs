@@ -1,7 +1,7 @@
-part of 'study_view.dart';
+part of '../study_view.dart';
 
 /// The state of the study screen its parts share. Each part
-/// (`study_view_<part>.dart`) is a mixin on this class; members one
+/// (`study_view/<part>.dart`) is a mixin on this class; members one
 /// part calls on another are declared here, abstract.
 abstract class _StudyViewStateBase extends State<StudyView> {
   List<StudyCardItem> _queue = [];

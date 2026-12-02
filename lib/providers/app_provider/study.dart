@@ -1,4 +1,4 @@
-part of 'app_provider.dart';
+part of '../app_provider.dart';
 
 /// Study queues, review recording and undo, and a left review.
 mixin _StudyArea on _AppProviderState {

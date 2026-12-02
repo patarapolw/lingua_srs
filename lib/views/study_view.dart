@@ -27,14 +27,14 @@ import '../widgets/vocab_forms.dart';
 import 'ai_discussion_dialog.dart';
 import 'vocab_edit_dialog.dart';
 
-part 'study_view_state.dart';
-part 'study_view_session.dart';
-part 'study_view_rating.dart';
-part 'study_view_actions.dart';
-part 'study_view_keyboard.dart';
-part 'study_view_sentences.dart';
-part 'study_view_screen.dart';
-part 'study_view_session_records.dart';
+part 'study_view/state.dart';
+part 'study_view/session.dart';
+part 'study_view/rating.dart';
+part 'study_view/actions.dart';
+part 'study_view/keyboard.dart';
+part 'study_view/sentences.dart';
+part 'study_view/screen.dart';
+part 'study_view/session_records.dart';
 
 class StudyView extends StatefulWidget {
   final String? lessonId;

@@ -1,4 +1,4 @@
-part of 'study_view.dart';
+part of '../study_view.dart';
 
 /// Card actions: suspend, reset, edit, AI chat; wrapping up, moving between cards, leaving.
 mixin _ActionsArea on _StudyViewStateBase {

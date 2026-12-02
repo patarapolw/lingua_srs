@@ -1,4 +1,4 @@
-part of 'app_provider.dart';
+part of '../app_provider.dart';
 
 /// Words grouped across lessons, merging them and undoing a merge.
 mixin _MergeArea on _AppProviderState {

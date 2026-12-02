@@ -1,4 +1,4 @@
-part of 'study_view.dart';
+part of '../study_view.dart';
 
 /// A study-session action that Undo takes back, newest last: a rating
 /// ([ReviewHistoryRecord]), [SendToBackRecord], [SuspendRecord] or

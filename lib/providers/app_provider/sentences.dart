@@ -1,4 +1,4 @@
-part of 'app_provider.dart';
+part of '../app_provider.dart';
 
 /// The Sentence Pool: lookup, upsert, links to words, and its upkeep.
 mixin _SentencesArea on _AppProviderState {

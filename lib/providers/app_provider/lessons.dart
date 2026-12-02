@@ -1,4 +1,4 @@
-part of 'app_provider.dart';
+part of '../app_provider.dart';
 
 /// Deleting, moving and renaming lessons and folders; saving the hierarchy.
 mixin _LessonsArea on _AppProviderState {

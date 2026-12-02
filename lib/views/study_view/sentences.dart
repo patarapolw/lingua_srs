@@ -1,4 +1,4 @@
-part of 'study_view.dart';
+part of '../study_view.dart';
 
 /// Replaying audio, and changing a card's example sentence.
 mixin _SentencesArea on _StudyViewStateBase {

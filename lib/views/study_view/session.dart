@@ -1,4 +1,4 @@
-part of 'study_view.dart';
+part of '../study_view.dart';
 
 /// The session: its queue and counts, loading, starting, reopening and preloading.
 mixin _SessionArea on _StudyViewStateBase {
