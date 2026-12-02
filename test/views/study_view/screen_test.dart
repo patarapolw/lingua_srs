@@ -7,7 +7,7 @@ import 'package:lingua_srs/views/study_view.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lingua_srs/providers/app_provider.dart';
 
-import '../support/app_harness.dart';
+import '../../support/app_harness.dart';
 
 void main() {
   setUpAppHarness();

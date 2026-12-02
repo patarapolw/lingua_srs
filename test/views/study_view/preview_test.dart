@@ -12,7 +12,7 @@ import 'package:lingua_srs/views/lesson/lesson_detail_view.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-import '../support/secret_storage_mock.dart';
+import '../../support/secret_storage_mock.dart';
 
 /// The review screen must not touch real audio plugins.
 class _FakeAudioService extends ChangeNotifier implements AudioService {

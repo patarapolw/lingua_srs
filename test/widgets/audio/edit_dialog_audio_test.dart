@@ -14,7 +14,7 @@ import 'package:lingua_srs/widgets/markdown/markdown_content.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-import '../support/secret_storage_mock.dart';
+import '../../support/secret_storage_mock.dart';
 
 /// Records what the buttons ask to play, without touching audio plugins.
 class _RecordingAudio extends ChangeNotifier implements AudioService {

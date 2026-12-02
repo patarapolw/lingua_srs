@@ -14,7 +14,7 @@ import 'package:lingua_srs/views/lesson/lesson_list_view.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-import '../support/secret_storage_mock.dart';
+import '../../support/secret_storage_mock.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
