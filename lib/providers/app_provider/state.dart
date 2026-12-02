@@ -58,6 +58,13 @@ abstract class _AppProviderState extends ChangeNotifier
 
   int _maxNewCards24h = StorageService.defaultMaxNewCards24h;
 
+  /// The limits' sizes of languages that have their own, by
+  /// [Lesson.languageKey]. A language without one uses [_maxReviews24h] or
+  /// [_maxNewCards24h], the default.
+  Map<String, int> _languageMaxReviews24h = {};
+
+  Map<String, int> _languageMaxNewCards24h = {};
+
   List<DateTime> _reviewTimestamps24h = [];
 
   Map<DateTime, int> _dailyReviewCounts = {};
@@ -137,6 +144,8 @@ abstract class _AppProviderState extends ChangeNotifier
   );
   int remainingReviews24hOf(String? language);
   int remainingNewCards24hOf(String? language);
+  int maxReviews24hOf(String? language);
+  int maxNewCards24hOf(String? language);
   Sentence? getSentenceById(String id);
   Sentence? getRandomSentenceForVocab(VocabItem vocab);
   List<VocabItem> getDuplicateFrontVocabularies(

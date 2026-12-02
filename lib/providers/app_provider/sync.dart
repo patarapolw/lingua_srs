@@ -162,6 +162,8 @@ mixin _SyncArea on _AppProviderState {
       lessonOrder: _lessonHierarchyOrder,
       maxReviews24h: _maxReviews24h,
       maxNewCards24h: _maxNewCards24h,
+      languageMaxReviews24h: {..._languageMaxReviews24h},
+      languageMaxNewCards24h: {..._languageMaxNewCards24h},
       autoplayAudio: _autoplayAudio,
       pronunciationOptions: _pronunciationOptions,
       showAi: _showAi,
@@ -178,6 +180,8 @@ mixin _SyncArea on _AppProviderState {
     _lessonHierarchyOrder = _composedKeys(data.lessonOrder);
     _maxReviews24h = data.maxReviews24h;
     _maxNewCards24h = data.maxNewCards24h;
+    _languageMaxReviews24h = data.languageMaxReviews24h;
+    _languageMaxNewCards24h = data.languageMaxNewCards24h;
     _autoplayAudio = data.autoplayAudio;
     _pronunciationOptions = data.pronunciationOptions;
     _showAi = data.showAi;
@@ -241,6 +245,8 @@ mixin _SyncArea on _AppProviderState {
     if (changed.contains(SyncAppPart.settings)) {
       await StorageService.saveMaxReviews24h(_maxReviews24h);
       await StorageService.saveMaxNewCards24h(_maxNewCards24h);
+      await StorageService.saveLanguageMaxReviews24h(_languageMaxReviews24h);
+      await StorageService.saveLanguageMaxNewCards24h(_languageMaxNewCards24h);
       await StorageService.saveAutoplay(_autoplayAudio);
       await StorageService.savePronunciationOptions(_pronunciationOptions);
       await StorageService.saveShowAi(_showAi);
@@ -265,6 +271,8 @@ mixin _SyncArea on _AppProviderState {
         settings: SyncSettings(
           maxReviews24h: _maxReviews24h,
           maxNewCards24h: _maxNewCards24h,
+          languageMaxReviews24h: _languageMaxReviews24h,
+          languageMaxNewCards24h: _languageMaxNewCards24h,
           autoplayAudio: _autoplayAudio,
           pronunciationOptions: _pronunciationOptions,
           showAi: _showAi,

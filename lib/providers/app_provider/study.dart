@@ -204,7 +204,8 @@ mixin _StudyArea on _AppProviderState {
     final lesson = _lessons.where((l) => l.id == lessonId).firstOrNull;
     if (lesson == null) return 0;
     final count = lesson.newCardsCount;
-    return _maxNewCards24h > 0 ? min(count, _maxNewCards24h) : count;
+    final limit = maxNewCards24hOf(lesson.languageKey);
+    return limit > 0 ? min(count, limit) : count;
   }
 
   /// Learn New Words queue for [lessonId]: a batch of its new cards (see

@@ -57,6 +57,10 @@ class StorageService {
 
   static const String _keyMaxReviews24h = 'lingua_srs_max_reviews_24h';
   static const String _keyMaxNewCards24h = 'lingua_srs_max_new_cards_24h';
+  static const String _keyLanguageMaxReviews24h =
+      'lingua_srs_language_max_reviews_24h';
+  static const String _keyLanguageMaxNewCards24h =
+      'lingua_srs_language_max_new_cards_24h';
   static const String _keyReviewTimestamps = 'lingua_srs_review_timestamps_24h';
   static const String _keyDailyReviewCounts = 'lingua_srs_daily_review_counts';
   static const String _keyDailyRatingCounts = 'lingua_srs_daily_rating_counts';
@@ -609,6 +613,51 @@ class StorageService {
   static Future<void> saveMaxNewCards24h(int limit) async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setInt(_keyMaxNewCards24h, limit);
+  }
+
+  /// The review limit's size of each language that has its own, by
+  /// `Lesson.languageKey`. Other languages use [loadMaxReviews24h].
+  static Future<Map<String, int>> loadLanguageMaxReviews24h() =>
+      _loadLanguageLimits(_keyLanguageMaxReviews24h);
+
+  static Future<void> saveLanguageMaxReviews24h(Map<String, int> limits) =>
+      _saveLanguageLimits(_keyLanguageMaxReviews24h, limits);
+
+  /// The new-card limit's size of each language that has its own, by
+  /// `Lesson.languageKey`. Other languages use [loadMaxNewCards24h].
+  static Future<Map<String, int>> loadLanguageMaxNewCards24h() =>
+      _loadLanguageLimits(_keyLanguageMaxNewCards24h);
+
+  static Future<void> saveLanguageMaxNewCards24h(Map<String, int> limits) =>
+      _saveLanguageLimits(_keyLanguageMaxNewCards24h, limits);
+
+  /// Sizes by language, skipping any entry that is not a whole number.
+  static Future<Map<String, int>> _loadLanguageLimits(String key) async {
+    final prefs = await SharedPreferences.getInstance();
+    final json = prefs.getString(key);
+    if (json == null || json.isEmpty) return {};
+    try {
+      final decoded = jsonDecode(json);
+      if (decoded is! Map) return {};
+      return {
+        for (final entry in decoded.entries)
+          if (entry.value is int) '${entry.key}': entry.value as int,
+      };
+    } on FormatException {
+      return {};
+    }
+  }
+
+  static Future<void> _saveLanguageLimits(
+    String key,
+    Map<String, int> limits,
+  ) async {
+    final prefs = await SharedPreferences.getInstance();
+    if (limits.isEmpty) {
+      await prefs.remove(key);
+    } else {
+      await prefs.setString(key, jsonEncode(limits));
+    }
   }
 
   static Future<List<DateTime>> loadReviewTimestamps() async {
