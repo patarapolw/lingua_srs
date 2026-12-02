@@ -4,6 +4,7 @@ library;
 import 'package:uuid/uuid.dart';
 
 import '../languages/korean/hangul_text.dart';
+import '../languages/language_support.dart';
 import 'vocab_item.dart';
 import 'srs_card.dart';
 
@@ -47,13 +48,27 @@ class Lesson {
       (toNative ? 'Word ➔ meaning' : 'Meaning ➔ word');
 
   /// What tells this lesson's language from another's when lessons are
-  /// shown one language at a time: [targetLanguage] in lower case with `-`
-  /// between its parts, without a region that adds nothing (`ko` for
-  /// `ko-KR`). Regions that differ stay apart: `zh-cn` and `zh-tw`.
+  /// shown one language at a time: the language's code, so that its regions
+  /// and scripts are one language (`de` for `de-AT`, `sr` for `sr-Latn`).
+  /// A language with rules of its own decides
+  /// ([LanguageSupport.switchKey]): Mandarin keeps its region (`zh-tw`,
+  /// `zh-sg`), plain `zh` and `cmn` are `zh-cn`, and Cantonese is `yue`. The languages of [_regionalLanguages]
+  /// keep a region that tells a variant apart, in lower case with `-`
+  /// between its parts (`en-gb`, `pt-br`).
   String get languageKey => languageKeyOf(targetLanguage);
 
-  static String languageKeyOf(String language) =>
-      withoutDefaultRegion(language).toLowerCase().replaceAll('_', '-');
+  static String languageKeyOf(String language) {
+    final key = LanguageSupport.of(language).switchKey(language);
+    if (key != null) return key;
+    final code = languageCodeOf(language);
+    if (!_regionalLanguages.contains(code)) return code;
+    return withoutDefaultRegion(language).toLowerCase().replaceAll('_', '-');
+  }
+
+  /// Languages whose regions are learned apart, as their variants differ
+  /// in spelling, words or voice so much that none is plainly the language:
+  /// English, Spanish, Portuguese, French and Arabic.
+  static const _regionalLanguages = {'en', 'es', 'pt', 'fr', 'ar'};
 
   /// [language] as a lowercase code without a region or script.
   static String languageCodeOf(String language) =>

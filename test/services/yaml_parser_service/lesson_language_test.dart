@@ -16,6 +16,20 @@ void main() {
         language: language,
       ).lesson.targetLanguage;
 
+  group('Cantonese and Mandarin by their own codes', () {
+    for (final code in ['yue', 'cmn']) {
+      test('a `$code:` entry is the word of a `target: $code` lesson', () {
+        final lesson = YamlParserService.parseLessonYaml(
+          '---\ntarget: $code\nvocabulary:\n  nouns:\n'
+          '    - $code: 巴士\n      en: bus\n---\n# L\n',
+        ).lesson;
+        expect(lesson.targetLanguage, code);
+        expect(lesson.vocabularies.single.targetWord, '巴士');
+        expect(lesson.vocabularies.single.translation, 'bus');
+      });
+    }
+  });
+
   group('a lesson without target:', () {
     test('takes the language its entries are keyed by', () {
       expect(languageOf('vocabulary:\n  words:\n    - es: hola\n'), 'es');

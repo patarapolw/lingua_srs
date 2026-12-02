@@ -69,7 +69,8 @@ mixin _LanguagesArea on _AppProviderState {
     final byUse = <String, String>{};
     final byLesson = <String, String>{};
     for (final lesson in _lessons) {
-      final code = lesson.targetLanguageCode;
+      // From the key, so that `cmn` is in the pool of `zh`.
+      final code = Lesson.languageCodeOf(lesson.languageKey);
       byLesson[lesson.id] = code;
       for (final vocab in lesson.vocabularies) {
         for (final id in vocab.sentenceIds) {
@@ -77,7 +78,7 @@ mixin _LanguagesArea on _AppProviderState {
         }
       }
     }
-    final fallback = _lessons.first.targetLanguageCode;
+    final fallback = Lesson.languageCodeOf(_lessons.first.languageKey);
     String? known(String? code) => codes.contains(code) ? code : null;
     return {
       for (final sentence in _sentences)
@@ -131,4 +132,40 @@ mixin _LanguagesArea on _AppProviderState {
       return null;
     }
   }
+}
+
+/// [language], saved as a [Lesson.languageKey], under the key the app uses
+/// now: `zh-cn` for a plain `zh` saved before it was Mainland Mandarin,
+/// `de` for a `de-at`.
+String? _currentKey(String? language) =>
+    language == null ? null : Lesson.languageKeyOf(language);
+
+/// Limit sizes by language, saved by [Lesson.languageKey], under the keys
+/// the app uses now ([_currentKey]). Of languages that come to one key, the
+/// stricter size is kept: the smaller, where null is no limit.
+Map<String, int?> _currentLimits(Map<String, int?> byLanguage) {
+  final current = <String, int?>{};
+  for (final entry in byLanguage.entries) {
+    final key = Lesson.languageKeyOf(entry.key);
+    final size = entry.value;
+    if (!current.containsKey(key)) {
+      current[key] = size;
+    } else if (size != null) {
+      final known = current[key];
+      current[key] = known == null ? size : min(known, size);
+    }
+  }
+  return current;
+}
+
+/// When a review of each language was last left, under the keys the app uses
+/// now ([_currentKey]): the latest of languages that come to one key.
+Map<String, DateTime> _latestByKey(Map<String, DateTime> leftAt) {
+  final current = <String, DateTime>{};
+  for (final entry in leftAt.entries) {
+    final key = Lesson.languageKeyOf(entry.key);
+    final known = current[key];
+    if (known == null || entry.value.isAfter(known)) current[key] = entry.value;
+  }
+  return current;
 }

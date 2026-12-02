@@ -159,12 +159,18 @@ mixin _ActivityArea on _AppProviderState {
     });
     for (final activity in _remoteActivity.values) {
       final byLanguage = activity['languages'];
-      count += share(recentIn(activity['reviews']), {
-        if (byLanguage is Map)
-          for (final entry in byLanguage.entries)
-            if (entry.value is Map)
-              '${entry.key}': recentIn((entry.value as Map)['reviews']),
-      });
+      // Another device may still record a language under an older key.
+      final recentByLanguage = <String, int>{};
+      if (byLanguage is Map) {
+        for (final entry in byLanguage.entries) {
+          if (entry.value is! Map) continue;
+          final key = Lesson.languageKeyOf('${entry.key}');
+          recentByLanguage[key] =
+              (recentByLanguage[key] ?? 0) +
+              recentIn((entry.value as Map)['reviews']);
+        }
+      }
+      count += share(recentIn(activity['reviews']), recentByLanguage);
     }
     return count;
   }
@@ -287,12 +293,17 @@ mixin _ActivityArea on _AppProviderState {
 }
 
 /// The shares by language in another device's activity record. A record
-/// from an older app has none.
+/// from an older app has none. Languages it records under an older key
+/// ([Lesson.languageKeyOf]) are added to the one that key is now.
 Map<String, ActivityShare> _remoteShares(Map<String, dynamic> activity) {
   final byLanguage = activity['languages'];
-  return {
-    if (byLanguage is Map)
-      for (final entry in byLanguage.entries)
-        '${entry.key}': ActivityShare.fromJson(entry.value),
-  };
+  final shares = <String, ActivityShare>{};
+  if (byLanguage is Map) {
+    for (final entry in byLanguage.entries) {
+      shares
+          .putIfAbsent(Lesson.languageKeyOf('${entry.key}'), ActivityShare.new)
+          .add(ActivityShare.fromJson(entry.value));
+    }
+  }
+  return shares;
 }

@@ -278,7 +278,9 @@ class AudioService extends ChangeNotifier {
     final lower = lang.toLowerCase().trim();
     final parts = lower.split(RegExp('[-_]'));
     if (parts.first == 'zh' || parts.first == 'chinese') {
-      const traditional = {'tw', 'hant', 'hk', 'mo'};
+      // Hong Kong and Macau speak Cantonese, not Taiwan's Mandarin.
+      if (TtsVoice.languageOf(lower) == 'yue') return 'yue';
+      const traditional = {'tw', 'hant'};
       return parts.skip(1).any(traditional.contains) ? 'zh-TW' : 'zh-CN';
     }
     if (lower == 'ko' || lower == 'korean') return 'ko';

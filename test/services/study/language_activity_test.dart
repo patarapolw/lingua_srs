@@ -143,6 +143,27 @@ void main() {
       expect(loaded.reviewTimes['zh-tw'], [noon]);
     });
 
+    test('rekeyed adds together languages that come to one key', () {
+      final activity = LanguageActivity()
+        ..record('ko', morning, SrsRating.good, newCard: true, timed: true)
+        ..record('zh-tw', noon, SrsRating.again, newCard: false, timed: true)
+        ..record('zh-cn', morning, SrsRating.good, newCard: true, timed: true);
+
+      final rekeyed = activity.rekeyed(
+        (language) => language.startsWith('zh') ? 'zh' : language,
+      );
+
+      expect(rekeyed.sharesOn(day).keys, {'ko', 'zh'});
+      final zh = rekeyed.sharesOn(day)['zh']!;
+      expect(zh.count, 2);
+      expect(zh.newCards, 1);
+      expect(zh.ratings, {SrsRating.again: 1, SrsRating.good: 1});
+      expect(rekeyed.reviewTimes['zh'], [morning, noon]);
+      expect(rekeyed.reviewTimes['ko'], [morning]);
+      // The activity rekeyed is left as it was.
+      expect(activity.sharesOn(day).keys, {'ko', 'zh-tw', 'zh-cn'});
+    });
+
     test('anything that is not its format loads as nothing', () {
       for (final json in [
         null,

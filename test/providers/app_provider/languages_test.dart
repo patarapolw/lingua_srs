@@ -132,12 +132,73 @@ void main() {
     for (final lesson in lessons) lesson.displayTitle,
   ];
 
-  test('languageKey tells regions apart and drops one that adds nothing', () {
-    expect(Lesson(targetLanguage: 'ko', title: 'L').languageKey, 'ko');
-    expect(Lesson(title: 'L', targetLanguage: 'ko-KR').languageKey, 'ko');
-    expect(Lesson(title: 'L', targetLanguage: 'zh_TW').languageKey, 'zh-tw');
-    expect(Lesson(title: 'L', targetLanguage: 'zh-CN').languageKey, 'zh-cn');
-    expect(Lesson(title: 'L', targetLanguage: 'ZH').languageKey, 'zh');
+  String keyOf(String language) =>
+      Lesson(title: 'L', targetLanguage: language).languageKey;
+
+  test('languageKey is the language, its regions and scripts merged', () {
+    expect(keyOf('ko'), 'ko');
+    expect(keyOf('ko-KR'), 'ko');
+    expect(keyOf('de-AT'), 'de');
+    expect(keyOf('DE_ch'), 'de');
+    expect(keyOf('sr-Latn'), 'sr');
+    expect(keyOf('sr-Cyrl-RS'), 'sr');
+  });
+
+  test('languageKey keeps English, Spanish, Portuguese, French and Arabic '
+      'regions apart', () {
+    expect(keyOf('en'), 'en');
+    expect(keyOf('en_GB'), 'en-gb');
+    expect(keyOf('es-MX'), 'es-mx');
+    expect(keyOf('pt_BR'), 'pt-br');
+    expect(keyOf('pt-PT'), 'pt-pt');
+    expect(keyOf('fr-CA'), 'fr-ca');
+    expect(keyOf('ar-EG'), 'ar-eg');
+  });
+
+  test('languageKey is zh-cn for Mainland Mandarin, plain zh included', () {
+    for (final language in [
+      'zh',
+      'ZH',
+      'zh-CN',
+      'zh_cn',
+      'zh-Hans',
+      'cmn',
+      'cmn-CN',
+    ]) {
+      expect(keyOf(language), 'zh-cn', reason: language);
+    }
+  });
+
+  test('languageKey is zh-tw for Taiwan and Traditional Mandarin', () {
+    for (final language in [
+      'zh-TW',
+      'zh_tw',
+      'zh-Hant',
+      'zh-Hant-TW',
+      'cmn-TW',
+    ]) {
+      expect(keyOf(language), 'zh-tw', reason: language);
+    }
+  });
+
+  test('languageKey keeps another Mandarin region apart', () {
+    expect(keyOf('zh-SG'), 'zh-sg');
+    expect(keyOf('zh-Hans-SG'), 'zh-sg');
+    expect(keyOf('cmn_SG'), 'zh-sg');
+    expect(keyOf('zh-MY'), 'zh-my');
+  });
+
+  test('languageKey is yue for Cantonese, apart from Mandarin', () {
+    for (final language in [
+      'yue',
+      'yue-HK',
+      'zh-yue',
+      'zh-HK',
+      'zh_Hant_HK',
+      'zh-MO',
+    ]) {
+      expect(keyOf(language), 'yue', reason: language);
+    }
   });
 
   group('one language', () {
@@ -347,6 +408,25 @@ void main() {
         ['学生'],
       );
     });
+  });
+
+  testWidgets('the stricter limit sizes saved under zh and zh-cn go to '
+      'zh-cn', (tester) async {
+    final provider = await loadedProvider(tester, {
+      // As saved before plain zh was Mainland Mandarin.
+      'lingua_srs_language_max_new_cards_24h':
+          '{"zh":3,"zh-cn":2,"zh-tw":4,"ko":5}',
+      'lingua_srs_language_max_reviews_24h': '{"zh":null,"zh-cn":40}',
+    });
+    await import(tester, provider, _korean);
+    await import(tester, provider, _mainland);
+
+    expect(provider.languages, ['ko', 'zh-cn']);
+    // The stricter of the two: the smaller, and a size over no limit.
+    expect(provider.maxNewCards24hOf('zh-cn'), 2);
+    expect(provider.maxReviews24hOf('zh-cn'), 40);
+    expect(provider.maxNewCards24hOf('zh-tw'), 4);
+    expect(provider.maxNewCards24hOf('ko'), 5);
   });
 
   group('activity and limits', () {
@@ -564,6 +644,8 @@ void main() {
     test('names Mandarin variants', () {
       expect(LanguageSelector.nameOf('zh-cn'), 'Mandarin Chinese (Mainland)');
       expect(LanguageSelector.nameOf('zh-tw'), 'Mandarin Chinese (Taiwan)');
+      expect(LanguageSelector.nameOf('zh-sg'), 'Mandarin Chinese (Singapore)');
+      expect(LanguageSelector.nameOf('yue'), 'Cantonese');
     });
 
     Future<void> pump(WidgetTester tester, AppProvider provider) async {

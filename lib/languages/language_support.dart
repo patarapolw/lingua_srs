@@ -51,10 +51,21 @@ class LanguageSupport {
   static LanguageSupport of(String? language) {
     final code = codeOf(language ?? '');
     for (final support in _languages) {
-      if (support.code == code) return support;
+      if (support.code == code || support.aliases.contains(code)) {
+        return support;
+      }
     }
     return neutral;
   }
+
+  /// Other codes, without a region, that stand for this language: `cmn`
+  /// for Mandarin.
+  Set<String> get aliases => const {};
+
+  /// The key [language], a tag of this language, has in the language
+  /// switch (`Lesson.languageKey`), when this language decides it: `zh-cn`
+  /// for plain `zh`. Null leaves it to the rule for every language.
+  String? switchKey(String language) => null;
 
   /// [language] as a lowercase code without a region or script.
   static String codeOf(String language) =>

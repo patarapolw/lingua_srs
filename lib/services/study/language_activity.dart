@@ -164,6 +164,28 @@ class LanguageActivity {
         entry.key: share,
   };
 
+  /// The same activity with each language's key passed through [keyOf]:
+  /// languages that come to the same key are added together, so that
+  /// reviews recorded under a key the app no longer uses still count.
+  LanguageActivity rekeyed(String Function(String language) keyOf) {
+    final rekeyed = LanguageActivity();
+    for (final language in days.entries) {
+      final byDay = rekeyed.days.putIfAbsent(keyOf(language.key), () => {});
+      for (final day in language.value.entries) {
+        byDay.putIfAbsent(day.key, ActivityShare.new).add(day.value);
+      }
+    }
+    for (final entry in reviewTimes.entries) {
+      rekeyed.reviewTimes
+          .putIfAbsent(keyOf(entry.key), () => [])
+          .addAll(entry.value);
+    }
+    for (final times in rekeyed.reviewTimes.values) {
+      times.sort();
+    }
+    return rekeyed;
+  }
+
   /// Drops review times older than 24 hours before [now].
   void prune(DateTime now) {
     for (final times in reviewTimes.values) {

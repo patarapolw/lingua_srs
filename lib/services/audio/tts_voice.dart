@@ -91,16 +91,29 @@ class TtsVoice {
 
   static String _regionAlias(String subtag) => _regionAliases[subtag] ?? subtag;
 
-  /// The two-letter language of a locale tag.
+  /// The two-letter language of a locale tag. Cantonese is `yue`, however
+  /// the engine or the lesson writes it: `yue-HK`, or Chinese of Hong Kong
+  /// or Macau (`zh-HK`, `zho-HKG`, `zh-yue`), so a Cantonese lesson gets a
+  /// Cantonese voice, not a Mandarin one.
   static String languageOf(String tag) {
-    final language = _subtags(tag).first;
-    return _languageAliases[language] ?? language;
+    final subtags = _subtags(tag);
+    final language = _languageAliases[subtags.first] ?? subtags.first;
+    if (language == 'zh' &&
+        subtags.skip(1).map(_regionAlias).any(_cantonese.contains)) {
+      return 'yue';
+    }
+    return language;
   }
+
+  /// Subtags that make a Chinese tag Cantonese.
+  static const _cantonese = {'yue', 'hk', 'mo'};
 
   /// The region of a locale tag, lower case and two letters where known, or
   /// null when it has none. A four-letter subtag is a script, not a region.
   static String? regionOf(String tag) {
     for (final subtag in _subtags(tag).skip(1)) {
+      // `zh-yue` is a language, Cantonese, not a region.
+      if (subtag == 'yue') continue;
       if (subtag.length == 2 || subtag.length == 3) return _regionAlias(subtag);
     }
     return null;

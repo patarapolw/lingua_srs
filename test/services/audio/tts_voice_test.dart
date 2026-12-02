@@ -23,6 +23,23 @@ void main() {
       expect(TtsVoice.regionOf('kor-KOR'), 'kr');
     });
 
+    test('Cantonese is yue, however it is written', () {
+      for (final tag in [
+        'yue',
+        'yue-HK',
+        'zh-HK',
+        'zh_hk',
+        'zh-Hant-HK',
+        'zh-MO',
+        'zh-yue',
+        'zho-HKG',
+      ]) {
+        expect(TtsVoice.languageOf(tag), 'yue', reason: tag);
+      }
+      expect(TtsVoice.languageOf('zh-Hant'), 'zh');
+      expect(TtsVoice.languageOf('zh-TW'), 'zh');
+    });
+
     test('a voice without a region in its locale is placed by its name', () {
       expect(_voice('cmn-tw-x-ctc-local', 'zh').isInRegion('tw'), isTrue);
       expect(_voice('cmn-cn-x-ccc-local', 'zh').isInRegion('tw'), isFalse);

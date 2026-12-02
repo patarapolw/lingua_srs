@@ -12,9 +12,15 @@ class LanguageSelector extends StatelessWidget {
   const LanguageSelector({super.key});
 
   /// The name shown for [language], a `Lesson.languageKey`:
-  /// `Mandarin Chinese (Taiwan)` for `zh-tw`.
-  static String nameOf(String language) =>
-      _names[language.toLowerCase()] ?? LocaleNames.of(language);
+  /// `Mandarin Chinese (Taiwan)` for `zh-tw`, and `Mandarin Chinese
+  /// (Singapore)` for another Mandarin region.
+  static String nameOf(String language) {
+    final key = language.toLowerCase();
+    final name = _names[key] ?? LocaleNames.of(language);
+    return key.startsWith('zh-') && !_names.containsKey(key)
+        ? 'Mandarin $name'
+        : name;
+  }
 
   static const _names = {
     'zh-cn': 'Mandarin Chinese (Mainland)',
