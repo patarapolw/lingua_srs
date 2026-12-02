@@ -19,7 +19,7 @@ import 'package:lingua_srs/services/srs_service.dart';
 import 'package:lingua_srs/services/storage_service.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-import 'secret_storage_mock.dart';
+import 'support/secret_storage_mock.dart';
 
 import 'package:lingua_srs/services/search/text_search.dart';
 
