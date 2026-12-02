@@ -35,7 +35,21 @@ lingua_srs/
 │   │   ├── ai_discussion_message.dart # Saved AI discussion messages
 │   │   └── typed_question.dart        # A question typed in an AI chat, to offer again
 │   ├── providers/
-│   │   └── app_provider.dart          # State management (lessons, queues, review handling)
+│   │   ├── app_provider.dart          # AppProvider: state management; startup, saving, and the area mixins below
+│   │   ├── app_provider_state.dart    # The state the areas share, and members one area calls on another
+│   │   ├── app_provider_languages.dart # The languages of the lessons, and the one shown
+│   │   ├── app_provider_activity.dart # Reviews and new cards per day and language; the 24-hour limits
+│   │   ├── app_provider_settings.dart # Autoplay, AI, pronunciation lines and the DeepSeek key
+│   │   ├── app_provider_study.dart    # Study queues, recording and undoing reviews, a left review
+│   │   ├── app_provider_sentences.dart # The Sentence Pool: lookup, upsert, links to words, upkeep
+│   │   ├── app_provider_import.dart   # Importing lessons, file updates, same-named lessons
+│   │   ├── app_provider_import_merge.dart # Merging an imported lesson into the saved one; reusing progress
+│   │   ├── app_provider_vocab.dart    # Editing, deleting and resetting words and cards
+│   │   ├── app_provider_merge.dart    # Words grouped across lessons, merging and undoing merges
+│   │   ├── app_provider_lessons.dart  # Deleting, moving and renaming lessons and folders
+│   │   ├── app_provider_sync.dart     # Sync: the account, running a sync, applying pulled records
+│   │   ├── app_provider_ai_discussions.dart # Saved AI chats and the questions typed in them
+│   │   └── app_provider_ai.dart       # AI helpers: vocabulary sections, merge and hint suggestions
 │   ├── services/
 │   │   ├── ai/
 │   │   │   ├── deepseek_service.dart  # DeepSeek chat client for quiz discussions
