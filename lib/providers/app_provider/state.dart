@@ -50,6 +50,10 @@ abstract class _AppProviderState extends ChangeNotifier
   /// builds. See [ReviewLog].
   List<ReviewLogEntry> _reviewLog = [];
 
+  /// How often each offered AI question was tapped and sent, by id. See
+  /// [SuggestedQuestionTaps].
+  Map<String, SuggestedQuestionTap> _suggestedQuestionTaps = {};
+
   bool _isLoading = true;
 
   String? _selectedLessonId;

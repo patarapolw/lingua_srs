@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:lingua_srs/models/suggested_question_tap.dart';
 import 'package:lingua_srs/models/typed_question.dart';
 import 'package:lingua_srs/providers/app_provider.dart';
 import 'package:lingua_srs/services/storage/storage_service.dart';
@@ -59,6 +60,38 @@ void main() {
   test('does not keep a question about one card', () async {
     await ask('What does 맛있게 mean here?', '먹다');
     expect(provider.typedQuestions, isEmpty);
+  });
+
+  test('counts a tapped suggestion, keeps it after a restart, does not sync '
+      'it', () async {
+    for (final word in ['사과', '먹다']) {
+      await provider.recordSuggestedQuestionTap(
+        question: 'Give me a mnemonic for "$word" based on its etymology.',
+        subject: word,
+        language: 'ko',
+        scope: TypedQuestionScope.word,
+        source: SuggestedQuestionSource.fixed,
+        now: DateTime.utc(2026, 12, 1),
+      );
+    }
+    final count = provider.suggestedQuestionTaps.values.single;
+    expect(count.uses, 2);
+    expect(provider.typedQuestions, isEmpty);
+
+    final restarted = AppProvider();
+    addTearDown(restarted.dispose);
+    for (var i = 0; i < 100 && restarted.isLoading; i++) {
+      await Future<void>.delayed(const Duration(milliseconds: 10));
+    }
+    expect(
+      restarted.suggestedQuestionTaps.values.single.toJson(),
+      count.toJson(),
+    );
+
+    expect(
+      provider.syncSnapshot('device-a').values.map((value) => '$value'),
+      everyElement(isNot(contains('mnemonic'))),
+    );
   });
 
   test('removes a typed question so it is no longer offered', () async {
