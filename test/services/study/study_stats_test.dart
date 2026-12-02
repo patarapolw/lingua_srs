@@ -348,6 +348,8 @@ void main() {
 
     test('null with nothing left or no limit', () {
       expect(daysToFinishNewCards(0, 10), isNull);
+      expect(daysToFinishNewCards(50, null), isNull);
+      // A limit of 0 starts none.
       expect(daysToFinishNewCards(50, 0), isNull);
     });
   });

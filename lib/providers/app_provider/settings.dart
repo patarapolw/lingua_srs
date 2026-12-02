@@ -37,21 +37,28 @@ mixin _SettingsArea on _AppProviderState {
 
   String? get selectedLessonId => _selectedLessonId;
 
-  /// The review limit's size of the language shown. 0 is unlimited.
-  int get maxReviews24h => maxReviews24hOf(activeLanguage);
+  /// The review limit's size of the language shown, null for no limit.
+  int? get maxReviews24h => maxReviews24hOf(activeLanguage);
 
-  /// The new-card limit's size of the language shown. 0 is unlimited.
-  int get maxNewCards24h => maxNewCards24hOf(activeLanguage);
+  /// The new-card limit's size of the language shown, null for no limit. At
+  /// 0 no new cards start.
+  int? get maxNewCards24h => maxNewCards24hOf(activeLanguage);
 
-  /// The review limit's size of [language]: its own, else the default.
+  /// The review limit's size of [language]: its own, else the default. Null
+  /// is no limit.
   @override
-  int maxReviews24hOf(String? language) =>
-      _languageMaxReviews24h[language] ?? _maxReviews24h;
+  int? maxReviews24hOf(String? language) =>
+      _languageMaxReviews24h.containsKey(language)
+      ? _languageMaxReviews24h[language]
+      : _maxReviews24h;
 
   /// The new-card limit's size of [language]: its own, else the default.
+  /// Null is no limit.
   @override
-  int maxNewCards24hOf(String? language) =>
-      _languageMaxNewCards24h[language] ?? _maxNewCards24h;
+  int? maxNewCards24hOf(String? language) =>
+      _languageMaxNewCards24h.containsKey(language)
+      ? _languageMaxNewCards24h[language]
+      : _maxNewCards24h;
 
   void selectLesson(String? lessonId) {
     _selectedLessonId = lessonId;

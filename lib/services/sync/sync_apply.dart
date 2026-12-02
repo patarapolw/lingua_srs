@@ -20,8 +20,8 @@ class SyncAppData {
     required this.lessonOrder,
     required this.maxReviews24h,
     required this.maxNewCards24h,
-    Map<String, int>? languageMaxReviews24h,
-    Map<String, int>? languageMaxNewCards24h,
+    Map<String, int?>? languageMaxReviews24h,
+    Map<String, int?>? languageMaxNewCards24h,
     required this.autoplayAudio,
     required this.pronunciationOptions,
     required this.remoteActivity,
@@ -39,13 +39,15 @@ class SyncAppData {
   /// Questions typed in AI chats, by id. See `TypedQuestions`.
   Map<String, TypedQuestion> typedQuestions;
   Map<String, int> lessonOrder;
-  int maxReviews24h;
-  int maxNewCards24h;
+
+  /// The limits' default sizes, null for no limit. 0 is a size.
+  int? maxReviews24h;
+  int? maxNewCards24h;
 
   /// The limits' sizes of languages that have their own, by
   /// `Lesson.languageKey`; the others use the two above.
-  Map<String, int> languageMaxReviews24h;
-  Map<String, int> languageMaxNewCards24h;
+  Map<String, int?> languageMaxReviews24h;
+  Map<String, int?> languageMaxNewCards24h;
   bool autoplayAudio;
   Set<String> pronunciationOptions;
   bool showAi;
@@ -376,10 +378,13 @@ abstract final class SyncApplier {
     if (settings != null) {
       changed.add(SyncAppPart.settings);
       data
-        ..maxReviews24h =
-            (settings['maxReviews24h'] as num?)?.toInt() ?? data.maxReviews24h
-        ..maxNewCards24h =
-            (settings['maxNewCards24h'] as num?)?.toInt() ?? data.maxNewCards24h
+        // Null is no limit; a record without the field keeps ours.
+        ..maxReviews24h = settings.containsKey('maxReviews24h')
+            ? (settings['maxReviews24h'] as num?)?.toInt()
+            : data.maxReviews24h
+        ..maxNewCards24h = settings.containsKey('maxNewCards24h')
+            ? (settings['maxNewCards24h'] as num?)?.toInt()
+            : data.maxNewCards24h
         // A record from an older app has no sizes by language: keep ours.
         ..languageMaxReviews24h =
             _languageLimits(settings['languageMaxReviews24h']) ??
@@ -489,10 +494,12 @@ abstract final class SyncApplier {
   }
 }
 
-/// Sizes by language from a `settings` record, or null when it has none.
-Map<String, int>? _languageLimits(Object? value) => value is Map
+/// Sizes by language from a `settings` record (a null size is no limit),
+/// or null when it has none.
+Map<String, int?>? _languageLimits(Object? value) => value is Map
     ? {
         for (final entry in value.entries)
-          if (entry.value is num) '${entry.key}': (entry.value as num).toInt(),
+          if (entry.value == null || entry.value is num)
+            '${entry.key}': (entry.value as num?)?.toInt(),
       }
     : null;

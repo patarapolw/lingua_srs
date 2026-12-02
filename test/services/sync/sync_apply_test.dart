@@ -134,6 +134,27 @@ void main() {
     expect(target.languageMaxNewCards24h, {'zh-tw': 0});
   });
 
+  test('no limit syncs as null, and 0 as a size', () {
+    final source = _empty('device-a')
+      ..maxReviews24h = null
+      ..maxNewCards24h = 0
+      ..languageMaxReviews24h = {'ko': null}
+      ..languageMaxNewCards24h = {'ko': 0};
+    final records = _snapshot(source);
+    final settings = records[const SyncRecordKey('settings', 'settings')]!;
+    expect(settings['maxReviews24h'], isNull);
+    expect(settings.containsKey('maxReviews24h'), isTrue);
+    expect(settings['maxNewCards24h'], 0);
+    expect(settings['languageMaxReviews24h'], {'ko': null});
+
+    final target = _empty('device-b');
+    SyncApplier.apply(target, records);
+    expect(target.maxReviews24h, isNull);
+    expect(target.maxNewCards24h, 0);
+    expect(target.languageMaxReviews24h, {'ko': null});
+    expect(target.languageMaxNewCards24h, {'ko': 0});
+  });
+
   test('a settings record from an older app keeps the sizes by language', () {
     final target = _empty('device-b')
       ..languageMaxReviews24h = {'ko': 70}

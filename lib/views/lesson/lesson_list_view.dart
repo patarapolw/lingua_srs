@@ -188,7 +188,8 @@ class LessonListView extends StatelessWidget {
     }
   }
 
-  static String _limitText(int limit) => limit > 0 ? '$limit' : 'unlimited';
+  static String _limitText(int? limit) =>
+      limit == null ? 'no limit' : 'limit $limit';
 
   Future<String?> _promptForName(
     BuildContext context, {
@@ -251,8 +252,8 @@ class LessonListView extends StatelessWidget {
       builder: (ctx) => AlertDialog(
         title: const Text('Daily 24h Limit Reached'),
         content: Text(
-          'In the last 24 hours you reviewed ${provider.reviewsOfSeenCardsInLast24Hours} cards (limit ${_limitText(provider.maxReviews24h)}) '
-          'and started ${provider.newCardsIntroducedLast24h} new cards (limit ${_limitText(provider.maxNewCards24h)}). '
+          'In the last 24 hours you reviewed ${provider.reviewsOfSeenCardsInLast24Hours} cards (${_limitText(provider.maxReviews24h)}) '
+          'and started ${provider.newCardsIntroducedLast24h} new cards (${_limitText(provider.maxNewCards24h)}). '
           'New cards refill 16 hours after a batch, and average out to the '
           'limit per day.\n\n'
           'You can adjust your limits in Settings, or cram the cards you have '

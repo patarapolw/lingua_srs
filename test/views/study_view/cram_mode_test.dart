@@ -302,14 +302,24 @@ void main() {
       expect(provider.learnableNewCardCount(lesson.id), 1);
     });
 
-    test('0 (unlimited) learns every new card in one batch', () async {
-      final provider = await newProvider(maxNewCards: 0);
+    test('no limit learns every new card in one batch', () async {
+      // No limit is saved as -1.
+      final provider = await newProvider(maxNewCards: -1);
       final lesson = lessonWith('All', [
         for (var i = 0; i < 25; i++) newVocab('새$i'),
       ]);
       provider.lessons.add(lesson);
 
       expect(provider.learnableNewCardCount(lesson.id), 25);
+    });
+
+    test('a limit of 0 offers no Learn New Words', () async {
+      final provider = await newProvider(maxNewCards: 0);
+      final lesson = lessonWith('None', [newVocab('새')]);
+      provider.lessons.add(lesson);
+
+      expect(provider.learnableNewCardCount(lesson.id), 0);
+      expect(provider.getLearnNewQueue(lesson.id), isEmpty);
     });
 
     test('no new cards left: nothing to learn', () async {

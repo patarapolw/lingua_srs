@@ -11,6 +11,7 @@ import 'package:provider/provider.dart';
 
 import '../providers/app_provider.dart';
 import '../services/storage/backup_service.dart';
+import '../services/storage/storage_service.dart';
 import '../services/sync/sync_account_service.dart';
 import '../services/sync/sync_client.dart';
 import '../services/sync/sync_error_text.dart';
@@ -90,6 +91,10 @@ class _SettingsDialogState extends State<_SettingsDialogBody> {
   /// The language whose limits the two limit fields show and save: the one
   /// shown when the dialog opened.
   String? _limitsLanguage;
+
+  /// Whether the *No limit* switches are on. 0 in a field is a limit of 0.
+  late bool _noReviewLimit;
+  late bool _noNewCardLimit;
   String? _maxNewCardsError;
   String? _syncError;
   SyncAccountService get _syncAccounts =>
@@ -132,11 +137,17 @@ class _SettingsDialogState extends State<_SettingsDialogBody> {
     );
     // The limits of the language shown: each language has its own.
     _limitsLanguage = provider.activeLanguage;
+    // With no limit, the field keeps the default size, ready for when the
+    // switch is turned off.
+    final maxReviews = provider.maxReviews24h;
+    final maxNewCards = provider.maxNewCards24h;
+    _noReviewLimit = maxReviews == null;
+    _noNewCardLimit = maxNewCards == null;
     _maxReviewsController = TextEditingController(
-      text: '${provider.maxReviews24h > 0 ? provider.maxReviews24h : 0}',
+      text: '${maxReviews ?? StorageService.defaultMaxReviews24h}',
     );
     _maxNewCardsController = TextEditingController(
-      text: '${provider.maxNewCards24h > 0 ? provider.maxNewCards24h : 0}',
+      text: '${maxNewCards ?? StorageService.defaultMaxNewCards24h}',
     );
   }
 
@@ -157,20 +168,21 @@ class _SettingsDialogState extends State<_SettingsDialogBody> {
   }
 
   Future<void> _save() async {
-    const limitError = 'Enter a whole number, or 0 for unlimited.';
-    final maxReviews = int.tryParse(_maxReviewsController.text.trim());
-    final maxNewCards = int.tryParse(_maxNewCardsController.text.trim());
-    if (maxReviews == null ||
-        maxReviews < 0 ||
-        maxNewCards == null ||
-        maxNewCards < 0) {
+    const limitError = 'Enter a whole number: 0 or more.';
+    // A field is not read while its No limit switch is on.
+    int? parsed(TextEditingController controller) {
+      final value = int.tryParse(controller.text.trim());
+      return value == null || value < 0 ? null : value;
+    }
+
+    final maxReviews = _noReviewLimit ? null : parsed(_maxReviewsController);
+    final maxNewCards = _noNewCardLimit ? null : parsed(_maxNewCardsController);
+    final reviewsInvalid = !_noReviewLimit && maxReviews == null;
+    final newCardsInvalid = !_noNewCardLimit && maxNewCards == null;
+    if (reviewsInvalid || newCardsInvalid) {
       setState(() {
-        _maxReviewsError = maxReviews == null || maxReviews < 0
-            ? limitError
-            : null;
-        _maxNewCardsError = maxNewCards == null || maxNewCards < 0
-            ? limitError
-            : null;
+        _maxReviewsError = reviewsInvalid ? limitError : null;
+        _maxNewCardsError = newCardsInvalid ? limitError : null;
       });
       return;
     }
@@ -198,6 +210,65 @@ class _SettingsDialogState extends State<_SettingsDialogBody> {
     } finally {
       if (mounted) setState(() => _saving = false);
     }
+  }
+
+  /// The row under one of the 24-hour limits' fields: compact chips that
+  /// fill in a common size on the left, and a *No limit* checkbox on the
+  /// right. While it is ticked, the field is disabled and not read; a chip
+  /// unticks it.
+  Widget _limitRow({
+    required Key noLimitKey,
+    required List<int> presets,
+    required bool noLimit,
+    required ValueChanged<bool> onNoLimit,
+    required ValueChanged<int> onPreset,
+  }) {
+    final enabled = !_saving;
+    return Padding(
+      padding: const EdgeInsets.only(top: 8),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Expanded(
+            child: Wrap(
+              spacing: 6,
+              runSpacing: 6,
+              children: [
+                for (final value in presets)
+                  ActionChip(
+                    label: Text('$value'),
+                    visualDensity: VisualDensity.compact,
+                    materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    onPressed: enabled ? () => onPreset(value) : null,
+                  ),
+              ],
+            ),
+          ),
+          InkWell(
+            key: noLimitKey,
+            borderRadius: BorderRadius.circular(8),
+            onTap: enabled ? () => onNoLimit(!noLimit) : null,
+            child: Padding(
+              padding: const EdgeInsets.only(right: 4),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Checkbox(
+                    value: noLimit,
+                    visualDensity: VisualDensity.compact,
+                    materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    onChanged: enabled
+                        ? (value) => onNoLimit(value ?? false)
+                        : null,
+                  ),
+                  const Text('No limit'),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
   }
 
   Future<void> _removeApiKey() async {
@@ -947,11 +1018,12 @@ class _SettingsDialogState extends State<_SettingsDialogBody> {
               Text('Reviews', style: theme.textTheme.titleSmall),
               const SizedBox(height: 8),
               const Text(
-                'Maximum number of due cards you can review in any rolling 24-hour window. Enter 0 for unlimited.',
+                'Maximum number of due cards you can review in any rolling 24-hour window. At 0, only the short repeats of cards you got wrong come up.',
               ),
               const SizedBox(height: 12),
               TextField(
                 controller: _maxReviewsController,
+                enabled: !_noReviewLimit,
                 keyboardType: TextInputType.number,
                 decoration: InputDecoration(
                   labelText: 'Max reviews per 24 hours',
@@ -960,28 +1032,30 @@ class _SettingsDialogState extends State<_SettingsDialogBody> {
                   errorText: _maxReviewsError,
                 ),
               ),
-              const SizedBox(height: 12),
-              Wrap(
-                spacing: 8,
-                children: [50, 100, 200, 0].map((value) {
-                  return ActionChip(
-                    label: Text(value == 0 ? 'Unlimited' : '$value'),
-                    onPressed: () => setState(() {
-                      _maxReviewsController.text = '$value';
-                      _maxReviewsError = null;
-                    }),
-                  );
-                }).toList(),
+              _limitRow(
+                noLimitKey: const ValueKey('no-review-limit'),
+                presets: const [50, 100, 200],
+                noLimit: _noReviewLimit,
+                onNoLimit: (value) => setState(() {
+                  _noReviewLimit = value;
+                  _maxReviewsError = null;
+                }),
+                onPreset: (value) => setState(() {
+                  _noReviewLimit = false;
+                  _maxReviewsController.text = '$value';
+                  _maxReviewsError = null;
+                }),
               ),
-              const SizedBox(height: 24),
+              const SizedBox(height: 16),
               Text('New cards', style: theme.textTheme.titleSmall),
               const SizedBox(height: 8),
               const Text(
-                'Maximum number of never-seen cards you can start in any rolling 24-hour window. They are studied after your due reviews and do not use up the review limit. Enter 0 for unlimited.',
+                'Maximum number of never-seen cards you can start in any rolling 24-hour window. They are studied after your due reviews and do not use up the review limit. At 0, no new cards start, and Learn New Words is not offered.',
               ),
               const SizedBox(height: 12),
               TextField(
                 controller: _maxNewCardsController,
+                enabled: !_noNewCardLimit,
                 keyboardType: TextInputType.number,
                 decoration: InputDecoration(
                   labelText: 'Max new cards per 24 hours',
@@ -990,20 +1064,21 @@ class _SettingsDialogState extends State<_SettingsDialogBody> {
                   errorText: _maxNewCardsError,
                 ),
               ),
-              const SizedBox(height: 12),
-              Wrap(
-                spacing: 8,
-                children: [5, 10, 20, 0].map((value) {
-                  return ActionChip(
-                    label: Text(value == 0 ? 'Unlimited' : '$value'),
-                    onPressed: () => setState(() {
-                      _maxNewCardsController.text = '$value';
-                      _maxNewCardsError = null;
-                    }),
-                  );
-                }).toList(),
+              _limitRow(
+                noLimitKey: const ValueKey('no-new-card-limit'),
+                presets: const [0, 5, 10],
+                noLimit: _noNewCardLimit,
+                onNoLimit: (value) => setState(() {
+                  _noNewCardLimit = value;
+                  _maxNewCardsError = null;
+                }),
+                onPreset: (value) => setState(() {
+                  _noNewCardLimit = false;
+                  _maxNewCardsController.text = '$value';
+                  _maxNewCardsError = null;
+                }),
               ),
-              const SizedBox(height: 24),
+              const SizedBox(height: 16),
               Text('Backup and restore', style: theme.textTheme.titleSmall),
               const SizedBox(height: 8),
               Text(
