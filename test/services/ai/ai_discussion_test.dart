@@ -1,0 +1,221 @@
+import 'dart:convert';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+import 'package:lingua_srs/models/ai_discussion_message.dart';
+import 'package:lingua_srs/services/ai/deepseek_service.dart';
+import 'package:lingua_srs/services/storage_service.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+import '../../support/secret_storage_mock.dart';
+
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+  setUp(setUpSecretStorage);
+
+  group('DeepSeek discussions', () {
+    test('streams saved conversation context from DeepSeek', () async {
+      final client = MockClient((request) async {
+        expect(request.method, 'POST');
+        expect(request.url, Uri.https('api.deepseek.com', '/chat/completions'));
+        expect(request.headers['Authorization'], 'Bearer test-key');
+        final body = jsonDecode(request.body) as Map<String, dynamic>;
+        expect(body['model'], 'deepseek-chat');
+        expect(body['stream'], isTrue);
+        expect(body['messages'], [
+          {'role': 'system', 'content': 'You are a tutor.'},
+          {'role': 'user', 'content': 'What does this word mean?'},
+        ]);
+        return http.Response(
+          [
+            'data: ${jsonEncode({
+              'choices': [
+                {
+                  'delta': {'content': 'It means '},
+                },
+              ],
+            })}',
+            'data: ${jsonEncode({
+              'choices': [
+                {
+                  'delta': {'content': '**a helpful thing.**'},
+                },
+              ],
+            })}',
+            'data: [DONE]',
+            '',
+          ].join('\n\n'),
+          200,
+          headers: {'content-type': 'text/event-stream'},
+        );
+      });
+
+      final chunks = await DeepSeekService.replyStream(
+        apiKey: ' test-key ',
+        messages: const [
+          AiDiscussionMessage(role: 'system', content: 'You are a tutor.'),
+          AiDiscussionMessage(
+            role: 'user',
+            content: 'What does this word mean?',
+          ),
+        ],
+        client: client,
+      ).toList();
+
+      expect(chunks, ['It means ', '**a helpful thing.**']);
+      client.close();
+    });
+
+    test('reports unsuccessful API responses', () async {
+      final client = MockClient(
+        (_) async => http.Response('invalid API key', 401),
+      );
+
+      await expectLater(
+        DeepSeekService.replyStream(
+          apiKey: 'test-key',
+          messages: const [
+            AiDiscussionMessage(role: 'user', content: 'Question'),
+          ],
+          client: client,
+        ).toList(),
+        throwsA(isA<DeepSeekException>()),
+      );
+      client.close();
+    });
+
+    test('persists API key and saved conversation threads', () async {
+      SharedPreferences.setMockInitialValues({});
+
+      await StorageService.saveDeepSeekApiKey(' test-key ');
+      expect(await StorageService.loadDeepSeekApiKey(), 'test-key');
+
+      final updatedAt = DateTime.utc(2026, 10, 17, 12);
+      final messages = [
+        AiDiscussionMessage(role: 'user', content: 'Question'),
+        AiDiscussionMessage(
+          role: 'assistant',
+          content: 'Answer',
+          createdAt: updatedAt,
+        ),
+      ];
+      await StorageService.saveAiDiscussions({'vocab:sentence': messages});
+      final restored = await StorageService.loadAiDiscussions();
+      expect(restored['vocab:sentence']?.map((message) => message.content), [
+        'Question',
+        'Answer',
+      ]);
+      // Saved in UTC and read back as local time: the same instant.
+      final restoredAt = restored['vocab:sentence']?.last.createdAt;
+      expect(restoredAt?.isAtSameMomentAs(updatedAt), isTrue);
+      expect(restoredAt?.isUtc, isFalse);
+
+      expect(
+        AiDiscussionMessage.fromJson({'role': 'user', 'content': 'Legacy'})
+            .createdAt,
+        isNull,
+      );
+
+      await StorageService.saveAiDiscussions({});
+      expect(await StorageService.loadAiDiscussions(), isEmpty);
+      await StorageService.saveDeepSeekApiKey('');
+      expect(await StorageService.loadDeepSeekApiKey(), isEmpty);
+    });
+
+    test('completeJson requests JSON mode and returns the content', () async {
+      final client = MockClient((request) async {
+        final body = jsonDecode(request.body) as Map<String, dynamic>;
+        expect(body['stream'], isFalse);
+        expect(body['response_format'], {'type': 'json_object'});
+        expect(request.headers['Authorization'], 'Bearer test-key');
+        return http.Response(
+          jsonEncode({
+            'choices': [
+              {
+                'message': {'content': '{"hint":"fruit"}'},
+              },
+            ],
+          }),
+          200,
+        );
+      });
+      final text = await DeepSeekService.completeJson(
+        apiKey: ' test-key ',
+        messages: const [AiDiscussionMessage(role: 'user', content: 'json')],
+        client: client,
+      );
+      expect(text, '{"hint":"fruit"}');
+    });
+
+    test('completeJson reports 401 as an auth error', () async {
+      final client = MockClient((_) async => http.Response('bad key', 401));
+      await expectLater(
+        DeepSeekService.completeJson(
+          apiKey: 'k',
+          messages: const [AiDiscussionMessage(role: 'user', content: 'json')],
+          client: client,
+        ),
+        throwsA(
+          isA<DeepSeekException>().having(
+            (e) => e.isAuthError,
+            'isAuthError',
+            isTrue,
+          ),
+        ),
+      );
+    });
+
+    test('completeJson asks for a generous max_tokens', () async {
+      final client = MockClient((request) async {
+        final body = jsonDecode(request.body) as Map<String, dynamic>;
+        expect(body['max_tokens'], 4096);
+        return http.Response(
+          jsonEncode({
+            'choices': [
+              {
+                'message': {'content': '{}'},
+                'finish_reason': 'stop',
+              },
+            ],
+          }),
+          200,
+        );
+      });
+      expect(
+        await DeepSeekService.completeJson(
+          apiKey: 'k',
+          messages: const [AiDiscussionMessage(role: 'user', content: 'json')],
+          client: client,
+        ),
+        '{}',
+      );
+    });
+
+    test('completeJson reports an answer cut off by the token limit', () async {
+      final client = MockClient(
+        (_) async => http.Response(
+          jsonEncode({
+            'choices': [
+              {
+                'message': {
+                  'content': '{"merges":[{"keep":1,"merge":[2],"reason',
+                },
+                'finish_reason': 'length',
+              },
+            ],
+          }),
+          200,
+        ),
+      );
+      await expectLater(
+        DeepSeekService.completeJson(
+          apiKey: 'k',
+          messages: const [AiDiscussionMessage(role: 'user', content: 'json')],
+          client: client,
+        ),
+        throwsA(isA<DeepSeekTruncatedException>()),
+      );
+    });
+  });
+}

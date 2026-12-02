@@ -32,7 +32,7 @@ import 'package:lingua_srs/providers/app_provider.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-import 'secret_storage_mock.dart';
+import 'support/secret_storage_mock.dart';
 
 /// A study screen must not touch real audio plugins.
 class _FakeAudioService extends ChangeNotifier implements AudioService {

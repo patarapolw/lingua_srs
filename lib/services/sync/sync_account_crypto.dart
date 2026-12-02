@@ -55,8 +55,9 @@ class SyncAccountCrypto {
   /// It uses hashlib's pure Dart Argon2id, about twice as fast as
   /// cryptography_plus's `DartArgon2id` and giving the same bytes, so
   /// existing accounts keep their keys (#167). The known-answer test in
-  /// `test/sync_account_crypto_test.dart` guards that. A native Argon2 is not
-  /// used: `serverpod_argon2` failed to load on Android.
+  /// `test/services/sync/sync_account_crypto_test.dart` guards that. A
+  /// native Argon2 is not used: `serverpod_argon2` failed to load on
+  /// Android.
   @visibleForTesting
   static List<int> argon2id(List<int> password, String email) => Argon2(
     type: Argon2Type.argon2id,

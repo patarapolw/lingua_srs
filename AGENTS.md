@@ -5,11 +5,11 @@ Flutter app (Dart, `provider` state management). See [README.md](README.md) for 
 ## Commands
 
 - `flutter pub get`: install dependencies
-- `flutter test`: run all tests (`flutter test test/<file>.dart` for one)
+- `flutter test`: run all tests (`flutter test test/<folder>/<file>.dart` for one)
 - `dart format lib test`: format (the same folders `ci.yml` checks; the repo formats on save)
 - `flutter analyze`: must stay free of warnings
 - `flutter test integration_test -d macos` (or `-d linux`): keychain and network checks on a real desktop build; CI runs them in `.github/workflows/desktop.yml` when platform code changes
-- `flutter test --platform chrome test/web_smoke_test.dart test/indexed_db_preferences_store_test.dart`: the web demo's smoke test and its IndexedDB store in Chrome; CI's `check` job runs it and builds the demo; like `flutter test`, it needs `pkg-config` and `libgtk-3-dev` (docs/web-demo.md)
+- `flutter test --platform chrome test/services/web_smoke_test.dart test/services/indexed_db_preferences_store_test.dart`: the web demo's smoke test and its IndexedDB store in Chrome; CI's `check` job runs it and builds the demo; like `flutter test`, it needs `pkg-config` and `libgtk-3-dev` (docs/web-demo.md)
 - `cd worker; npm test`: run the sync Worker tests (run from `worker/`; `npm run typecheck` type-checks it)
 
 ## Conventions
@@ -19,7 +19,7 @@ Flutter app (Dart, `provider` state management). See [README.md](README.md) for 
 - SRS scheduling lives in `lib/services/srs_service.dart`.
 - Code about one language goes in `lib/languages/<language>/` (e.g. `lib/languages/korean/`), whatever its layer, widgets included. Shared code stays language-neutral: instead of checking `language == 'zh'`, it asks `LanguageSupport.of(language)` (`lib/languages/language_support.dart`), and a language's own rules go in its subclass there (`korean/korean_support.dart`). An unknown language gets the neutral defaults, never Korean's.
 - Group services by feature in `lib/services/<feature>/`: `sync/`, `ai/` (AI chats, prompts and suggestions, the DeepSeek client), `search/` (language-neutral search) and `audio/` (playback and TTS). Put a file in the feature it serves, even if its name doesn't match the folder's other files. Only general services stay directly in `lib/services/`.
-- Tests follow the `lib/` folders: a test goes in the `test/` folder that matches the `lib/` file it tests (`test/languages/korean/` for `lib/languages/korean/`, `test/services/sync/` for `lib/services/sync/`). Shared helpers (mocks, fakes) go in `test/support/`, and tests that check repo files rather than app code (docs, platform config) go in `test/repo/`. Older tests still sit directly in `test/` until #234 moves them; put new test files in their folder.
+- Tests follow the `lib/` folders: a test goes in the `test/` folder that matches the `lib/` file it tests (`test/languages/korean/` for `lib/languages/korean/`, `test/services/sync/` for `lib/services/sync/`). Shared helpers (mocks, fakes) go in `test/support/`, and tests that check repo files rather than app code (docs, platform config) go in `test/repo/`. Only `unit_test.dart` and `widget_test.dart` sit directly in `test/`: they mix subjects and are split by subject under #234; put no new tests in them.
 - Make commits using a conventional commit message with a scope and a detailed body, e.g. `feat(study): …` or `fix(sync): …`. The scope is the area of the app; `git log` shows the ones in use.
 - Name branches `<type>-<issue>-<what-it-does>`: the conventional commit type, the issue number when there is one, and a few lowercase hyphenated words, e.g. `fix-92-undo-review-count` or `docs-agents-branch-naming`. Claude agents prefix the name with `claude/` (`claude/fix-92-undo-review-count`). A session may start on, or be told to push to, a generated name such as `ccr-…`: rename the branch to a meaningful one (`git branch -m <name>`) before the first push to `origin` and before opening a PR. If the generated branch was already pushed, still rename it before opening the PR and push it under the new name (`git push -u origin <name>`). A PR can't change its branch later. Use one branch per PR; after a merge, start a new branch. The person may merge or close a PR without telling you, so before pushing to a PR's branch or editing its description, check the PR's state: if it was merged, start a new branch from the latest `main` for the follow-up; if it was closed, ask before going on.
 - Start a branch from the latest `main` with `git fetch origin` and `git switch --no-track -c <name> origin/main`. Without `--no-track` the branch tracks `origin/main`, so a plain `git push` from it goes to `main` instead of a new branch. Push the first time with `git push -u origin <name>`.
@@ -28,8 +28,8 @@ Flutter app (Dart, `provider` state management). See [README.md](README.md) for 
 
 - Run `dart format lib test` before every commit and commit everything it changes, including files you didn't edit. Cloud agents often can't run the formatter, so unformatted code can reach `main`; the next local commit cleans it up.
 - Every behavior change or bug fix needs a test in `test/`.
-- When the lesson syntax changes, update `docs/lesson-format.md`. `test/docs_test.dart` parses its examples and will fail if they break.
-- When you add, rename or delete a Dart file under `lib/`, update its line in `docs/architecture.md`. `test/docs_test.dart` fails if a file is missing from it or listed after it is gone.
+- When the lesson syntax changes, update `docs/lesson-format.md`. `test/repo/docs_test.dart` parses its examples and will fail if they break.
+- When you add, rename or delete a Dart file under `lib/`, update its line in `docs/architecture.md`. `test/repo/docs_test.dart` fails if a file is missing from it or listed after it is gone.
 - Keep `README.md` short; put detail in `docs/`.
 - Don't commit machine-specific paths or personal study data.
 - Never edit files in the pub cache (`~/.pub-cache`, or `%LOCALAPPDATA%\Pub\Cache` on Windows). Nothing in git shows the edit, CI and other machines don't have it, and it can break builds in ways that are hard to trace. For example, a `[lib] name` added to super_native_extensions' `Cargo.toml` misnamed its Android library (#255). Fix dependency problems in `pubspec.yaml` instead (a version constraint or `dependency_overrides`, with a comment saying why), and restore an edited cache with `dart pub cache repair`.
@@ -59,7 +59,7 @@ A cloud session can download the full Flutter SDK from the same host as the Dart
 - Install it with `tool/install_flutter_sdk.sh`, which prints the path of `flutter` (latest stable, like CI; pass a channel to pick another). It downloads the release's archive (about 1.5 GB) from `storage.googleapis.com`, checks its SHA-256 and extracts it into `~/.flutter-sdk`, outside the repository, so `"$(tool/install_flutter_sdk.sh)" analyze` works. Don't commit the SDK or its path. It extracts with `--no-same-owner`: as root, git would otherwise reject the SDK with "detected dubious ownership" and `flutter` would not start.
 - Rough cost: about 2 minutes to install, 45 s for `flutter pub get`, 20 s for `flutter analyze`, and about 2 minutes for the first `flutter test` file, most of it the Rust build below. Later test files skip that build. Nothing is kept between sessions.
 - `flutter test` needs more than the SDK. As in `ci.yml`, super_clipboard's build hook compiles Rust: it needs `pkg-config` and `libgtk-3-dev` (`apt-get update`, then `apt-get install -y --no-install-recommends pkg-config libgtk-3-dev`; the environment's setup script may have installed them already) and downloads a Rust toolchain. If that step fails or is blocked, run `flutter analyze` and leave the tests to CI.
-- Use it only when it will pay off, such as a change with new or changed tests. Then run `flutter analyze` and only the test files you changed (`flutter test test/<file>.dart`), not the whole suite, which CI runs anyway. For a small change, the rules below (push and let CI run it) are cheaper.
+- Use it only when it will pay off, such as a change with new or changed tests. Then run `flutter analyze` and only the test files you changed (`flutter test test/<folder>/<file>.dart`), not the whole suite, which CI runs anyway. For a small change, the rules below (push and let CI run it) are cheaper.
 - If the person says not to download Flutter, don't.
 
 ## Environments without Flutter/Dart (e.g. cloud agents)

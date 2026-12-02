@@ -2,7 +2,7 @@
 
 Lesson files with a `## Vocabulary` section, each followed by the frontmatter that **Move words to frontmatter** gives it, and what the app then reads. The rules are in [lesson-format.md](lesson-format.md#vocabulary-sections); whole lessons in frontmatter form are in [lesson-examples.md](lesson-examples.md).
 
-*The app reads* lists the lesson's title and languages, then one line per word: `[part of speech] word = meaning`, with its other fields under it and its example sentences as `example: sentence = translation`, the word marked in `**`. The last line names the headings of the lesson text the reader shows. For a file without frontmatter, the app reads the same words before the move, from the section. The lesson text can differ: a file that is only a title and the section has no lesson text before the move, and shows the title after it. `test/docs_examples_test.dart` checks every example here.
+*The app reads* lists the lesson's title and languages, then one line per word: `[part of speech] word = meaning`, with its other fields under it and its example sentences as `example: sentence = translation`, the word marked in `**`. The last line names the headings of the lesson text the reader shows. For a file without frontmatter, the app reads the same words before the move, from the section. The lesson text can differ: a file that is only a title and the section has no lesson text before the move, and shows the title after it. `test/repo/docs_examples_test.dart` checks every example here.
 
 ## Separators
 

@@ -2,7 +2,7 @@
 
 Whole lesson files, each followed by what the app reads from it. The rules are in [lesson-format.md](lesson-format.md); examples of `## Vocabulary` sections, and how they move into the frontmatter, are in [vocabulary-section-examples.md](vocabulary-section-examples.md).
 
-*The app reads* lists the lesson's title and languages, then one line per word: `[part of speech] word = meaning`, with the word's other fields under it and its example sentences as `example: sentence = translation`, the word marked in `**` as the cards blank it. The last line names the headings of the lesson text the reader shows. `test/docs_examples_test.dart` reads every example here and checks it reads as shown.
+*The app reads* lists the lesson's title and languages, then one line per word: `[part of speech] word = meaning`, with the word's other fields under it and its example sentences as `example: sentence = translation`, the word marked in `**` as the cards blank it. The last line names the headings of the lesson text the reader shows. `test/repo/docs_examples_test.dart` reads every example here and checks it reads as shown.
 
 ## A first lesson
 

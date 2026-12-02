@@ -65,7 +65,7 @@ dependencies:
   # Its builds log "[SEVERE] RustBuilder: Failed to find lib.name"; that is
   # harmless. Don't add a `[lib] name` to its Cargo.toml in the pub cache: the
   # Android library would then be misnamed and fail to load (#255,
-  # test/android_native_library_names_test.dart).
+  # test/repo/android_native_library_names_test.dart).
   super_clipboard: ^0.10.0-dev.2
   cryptography_plus: ^3.0.0
   # Argon2id for the sync account key: pure Dart, about twice as fast as
