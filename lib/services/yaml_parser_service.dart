@@ -25,6 +25,9 @@ class YamlParserService {
     'ko',
     'ja',
     'zh',
+    // Mandarin and Cantonese by their own codes, for `target: cmn` or `yue`.
+    'cmn',
+    'yue',
     'es',
     'fr',
     'de',

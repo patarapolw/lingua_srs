@@ -285,6 +285,40 @@ void main() {
       expect(service.lastVoice!.requested, 'ja');
     });
 
+    test(
+      'a Cantonese lesson gets a Cantonese voice, not a Mandarin one',
+      () async {
+        for (final language in ['zh-HK', 'yue', 'zh-yue']) {
+          final tts = _VoicesTts([
+            _voice('mainland', 'zh-CN'),
+            _voice('taiwan', 'zh-TW'),
+            _voice('cantonese', 'yue-HK'),
+          ]);
+          final service = offlineService(tts);
+
+          for (var i = 0; i < 10; i++) {
+            await service.speak('巴士', language: language);
+          }
+
+          expect(tts.voiceUsed.toSet(), {'cantonese'}, reason: language);
+          expect(service.lastVoice!.isSubstitute, isFalse, reason: language);
+        }
+      },
+    );
+
+    test(
+      'a Cantonese lesson speaks nothing with Mandarin voices only',
+      () async {
+        final tts = _VoicesTts([_voice('taiwan', 'zh-TW')]);
+        final service = offlineService(tts);
+
+        await service.speak('巴士', language: 'zh-HK');
+
+        expect(tts.voiceUsed, isEmpty);
+        expect(service.lastVoice!.voice, isNull);
+      },
+    );
+
     test('finds a region voice reported with three-letter codes', () async {
       final tts = _VoicesTts([
         _voice('mainland', 'zh-CN'),
@@ -518,6 +552,10 @@ void main() {
           .queryParameters;
       expect(korean['q'], '세 개');
       expect(korean['tl'], 'ko');
+
+      final cantonese = Uri.parse(service.getTtsUrl('巴士', language: 'zh-HK')!)
+          .queryParameters;
+      expect(cantonese['tl'], 'yue');
     });
 
     test('the online TTS URL leaves out bracketed text too', () {
