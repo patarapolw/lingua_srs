@@ -1,7 +1,7 @@
-part of 'app_provider.dart';
+part of '../app_provider.dart';
 
 /// The state [AppProvider]'s areas share. Each area of the provider
-/// (`app_provider_<area>.dart`) is a mixin on this class; members one
+/// (`app_provider/<area>.dart`) is a mixin on this class; members one
 /// area calls on another are declared here, abstract.
 abstract class _AppProviderState extends ChangeNotifier
     implements SyncRecordStore {

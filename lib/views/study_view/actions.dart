@@ -1,0 +1,358 @@
+part of '../study_view.dart';
+
+/// Card actions: suspend, reset, edit, AI chat; wrapping up, moving between cards, leaving.
+mixin _ActionsArea on _StudyViewStateBase {
+  String _directionLabel(StudyCardItem item) {
+    final target = item.lesson.targetLanguage.toUpperCase();
+    final native = item.lesson.nativeLanguage.toUpperCase();
+    return item.isTargetToNative ? '$target ➔ $native' : '$native ➔ $target';
+  }
+
+  @override
+  Future<void> _confirmSuspendCurrentCard() async {
+    if (!_isOnUnansweredCard) return;
+    final item = _queue[_currentIndex];
+    final direction = _directionLabel(item);
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text('Suspend this card for "${item.vocab.targetWord}"?'),
+        content: Text(
+          'The $direction card is left out of reviews, with its progress '
+          'kept, until you unsuspend it from its chip in the lesson\'s '
+          'vocabulary list. The other direction is not affected.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Suspend'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+    // The card may have moved on while the dialog was open.
+    if (!_isOnUnansweredCard || _queue[_currentIndex] != item) return;
+
+    context.read<AudioService>().stop();
+    final provider = context.read<AppProvider>();
+    final saved = provider.setCardSuspended(item.card, true);
+    setState(() {
+      final skipped = _skipCurrentCard();
+      _undoStack.add(
+        SuspendRecord(
+          item: item,
+          index: skipped.index,
+          removed: skipped.removed,
+          wasInAgainSet: skipped.wasInAgainSet,
+        ),
+      );
+    });
+    _triggerPreload(_currentIndex);
+    await saved;
+    if (!mounted) return;
+    _showSnack('Suspended "${item.vocab.targetWord}" ($direction).');
+  }
+
+  @override
+  void _undoSuspend(SuspendRecord record) {
+    context.read<AppProvider>().setCardSuspended(record.item.card, false);
+    setState(() => _unskip(record));
+    _showSnack('Unsuspended "${record.item.vocab.targetWord}".');
+  }
+
+  void _wrapUp() {
+    if (_wrappedUp || _queue.isEmpty) return;
+    context.read<AudioService>().stop();
+    final provider = context.read<AppProvider>();
+    final from = _answeredCount;
+    final onScreen = _currentIndex < _queue.length
+        ? _queue[_currentIndex]
+        : null;
+    setState(() {
+      final lengthBefore = _queue.length;
+      final removed = wrapUpQueue(
+        queue: _queue,
+        fromIndex: from,
+        againCardIds: _againCardIds,
+        keep: _isAnswerRevealed || identical(onScreen, _revealedItem)
+            ? onScreen
+            : null,
+        makeDuplicate: (cardId) {
+          final source = _queue.lastWhere((i) => i.card.id == cardId);
+          return StudyCardItem(
+            vocab: source.vocab,
+            card: source.card,
+            lesson: source.lesson,
+            sentence: provider.getRandomSentenceForVocab(source.vocab),
+          );
+        },
+      );
+      final added = _queue.sublist(lengthBefore - removed.length);
+      _wrapUpRecord = WrapUpRecord(
+        fromIndex: from,
+        removed: removed,
+        added: added,
+      );
+      if (_currentIndex >= _queue.length || _queue[_currentIndex] != onScreen) {
+        _isAnswerRevealed = false;
+      }
+    });
+    _triggerPreload(_currentIndex);
+    final mistakes = _againCardIds.length;
+    final reviews = distinctCardCount(_queue.sublist(from)) - mistakes;
+    final parts = [
+      if (mistakes > 0) '$mistakes ${mistakes == 1 ? 'mistake' : 'mistakes'}',
+      if (reviews > 0) '$reviews ${reviews == 1 ? 'review' : 'reviews'}',
+    ];
+    if (parts.isNotEmpty) {
+      _showSnack('Wrapping up: ${parts.join(' and ')} left.');
+    }
+  }
+
+  /// Wrap up is a toggle: on, it drops unseen cards; off, they come back.
+  @override
+  void _toggleWrapUp() => _wrappedUp ? _resumeSession() : _wrapUp();
+
+  @override
+  void _resumeSession() {
+    final record = _wrapUpRecord;
+    if (record == null) return;
+    context.read<AudioService>().stop();
+    final onScreen = _currentIndex < _queue.length
+        ? _queue[_currentIndex]
+        : null;
+    setState(() {
+      resumeWrappedUpQueue(_queue, record, answeredCount: _answeredCount);
+      _wrapUpRecord = null;
+      if (_currentIndex >= _queue.length || _queue[_currentIndex] != onScreen) {
+        _isAnswerRevealed = false;
+      }
+    });
+    _triggerPreload(_currentIndex);
+    final back = distinctCardCount([for (final r in record.removed) r.item]);
+    _showSnack(
+      back == 0
+          ? 'Wrap up cancelled.'
+          : 'Wrap up cancelled: $back ${back == 1 ? 'card' : 'cards'} back.',
+    );
+  }
+
+  @override
+  void _navigateBack() {
+    if (_currentIndex > 0) {
+      context.read<AudioService>().stop();
+      setState(() {
+        _currentIndex--;
+        _isAnswerRevealed =
+            true; // Already answered card, show answer by default
+      });
+    }
+  }
+
+  @override
+  void _navigateForward() {
+    // Cannot go forward beyond unanswered cards
+    if (_currentIndex < _answeredCount) {
+      context.read<AudioService>().stop();
+      setState(() {
+        _currentIndex++;
+        // If arrived at the unanswered card, show front, otherwise back
+        _isAnswerRevealed = _currentIndex < _answeredCount;
+      });
+    }
+  }
+
+  @override
+  void _openEditCurrentCard() {
+    if (_currentIndex >= _queue.length) return;
+    final item = _queue[_currentIndex];
+    VocabEditDialog.show(context, item.vocab, lessonId: item.lesson.id).then((
+      _,
+    ) {
+      if (!mounted) return;
+      // The edit may have deselected the sentence on screen.
+      final changed = refreshStaleSentences(
+        provider: context.read<AppProvider>(),
+        queue: _queue,
+        fromIndex: _currentIndex,
+        vocab: item.vocab,
+      );
+      setState(() {});
+      if (changed) _triggerPreload(_currentIndex);
+    });
+  }
+
+  // Only the card being answered can be reset: a card already rated this
+  // position has history (undo, re-rate) that a reset would leave stale. A
+  // card that is still New has nothing to reset.
+  @override
+  bool get _canResetCurrentCard =>
+      _isAnswerRevealed &&
+      _currentIndex < _queue.length &&
+      !_isReviewingPast &&
+      _queue[_currentIndex].card.status != SrsStatus.isNew;
+
+  @override
+  Future<void> _confirmResetCurrentCard() async {
+    if (!_canResetCurrentCard) return;
+    final item = _queue[_currentIndex];
+    final direction = _directionLabel(item);
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text('Reset this card for "${item.vocab.targetWord}"?'),
+        content: Text(
+          'This resets the $direction card\'s repetitions, interval, and '
+          'review dates back to New, and leaves it out of the rest of this '
+          'session, like a suspend. The other direction is not affected.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Reset to New'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+    // The card may have moved on while the dialog was open.
+    if (_currentIndex >= _queue.length || _queue[_currentIndex] != item) return;
+    await _resetCurrentCard(item, direction);
+  }
+
+  /// Resets the card on screen to New and leaves it out of the rest of the
+  /// session unrated, like a suspend: it keeps its place, as a rated card
+  /// does, and the next card comes up. Undo restores its progress and puts
+  /// it back on screen.
+  Future<void> _resetCurrentCard(StudyCardItem item, String direction) async {
+    context.read<AudioService>().stop();
+    final provider = context.read<AppProvider>();
+    final index = _currentIndex;
+    final before = ReviewHistoryRecord.capture(
+      queueIndex: index,
+      card: item.card,
+      rating: SrsRating.again,
+    );
+    final saved = provider.resetCardSrs(item.card);
+    setState(() {
+      final skipped = _skipCurrentCard();
+      _undoStack.add(
+        ResetRecord(
+          item: item,
+          index: skipped.index,
+          removed: skipped.removed,
+          wasInAgainSet: skipped.wasInAgainSet,
+          before: before,
+        ),
+      );
+    });
+    _triggerPreload(_currentIndex);
+    await saved;
+    if (!mounted) return;
+    _showSnack('Reset "${item.vocab.targetWord}" ($direction) to New.');
+  }
+
+  @override
+  void _undoReset(ResetRecord record) {
+    record.before.restore();
+    context.read<AppProvider>().saveState();
+    setState(() => _unskip(record));
+    _showSnack('Undid reset of "${record.item.vocab.targetWord}".');
+  }
+
+  @override
+  void _openAiDiscussion(StudyCardItem item) {
+    final sentence = item.sentence;
+    showDialog<void>(
+      context: context,
+      builder: (_) => AiDiscussionDialog(
+        discussionId: AiDiscussionIds.forVocab(item.vocab.id),
+        targetWord: item.vocab.targetWord,
+        translation: item.vocab.translation,
+        targetLanguage: item.lesson.targetLanguage,
+        nativeLanguage: item.lesson.nativeLanguage,
+        categories: item.vocab.categoryLabels,
+        vocab: item.vocab,
+        sentenceTarget: sentence == null
+            ? null
+            : item.vocab.targetTextFor(sentence),
+        sentenceTranslation: sentence == null
+            ? null
+            : item.vocab.translationTextFor(sentence),
+      ),
+    );
+  }
+
+  /// Whether going back would leave cards of a started session unanswered:
+  /// an answer was shown, or something was rated or skipped, and cards are
+  /// still to come. Leaving a session not yet started, or a finished one,
+  /// needs no warning.
+  bool get _leavingDropsCards =>
+      (_isAnswerRevealed || _undoStack.isNotEmpty) &&
+      _currentIndex < _queue.length;
+
+  /// Asked when back is pressed in a started session: stay, leave, or wrap
+  /// up instead, which keeps the mistakes and a few reviews.
+  Future<void> _confirmLeave() async {
+    if (_confirmingLeave) return;
+    _confirmingLeave = true;
+    final left = distinctCardCount(_queue.sublist(_answeredCount));
+    final mistakes = _againCardIds.length;
+    final canWrapUp = !_wrappedUp;
+    final choice = await showDialog<LeaveReviewChoice>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Leave this review?'),
+        content: Text(
+          [
+            'Your answers so far are saved. '
+                '$left ${left == 1 ? 'card is' : 'cards are'} left in this '
+                'session.',
+            if (mistakes > 0)
+              '$mistakes ${mistakes == 1 ? 'card' : 'cards'} you got wrong '
+                  '${mistakes == 1 ? 'has' : 'have'} not been answered again '
+                  'yet.',
+            if (canWrapUp)
+              'Wrap up instead to finish with your mistakes and at most '
+                  '$wrapUpReviewCount more reviews.',
+          ].join('\n\n'),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, LeaveReviewChoice.stay),
+            child: const Text('Stay'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, LeaveReviewChoice.leave),
+            child: const Text('Leave'),
+          ),
+          if (canWrapUp)
+            FilledButton(
+              onPressed: () => Navigator.pop(ctx, LeaveReviewChoice.wrapUp),
+              child: const Text('Wrap up'),
+            ),
+        ],
+      ),
+    );
+    _confirmingLeave = false;
+    if (!mounted) return;
+    switch (choice) {
+      case LeaveReviewChoice.leave:
+        // Navigator.pop ignores canPop, so this leaves without asking again.
+        Navigator.of(context).pop();
+      case LeaveReviewChoice.wrapUp:
+        _wrapUp();
+      case LeaveReviewChoice.stay || null:
+        break;
+    }
+  }
+}

@@ -1,4 +1,4 @@
-part of 'app_provider.dart';
+part of '../app_provider.dart';
 
 /// The languages of the lessons, and the one shown.
 mixin _LanguagesArea on _AppProviderState {

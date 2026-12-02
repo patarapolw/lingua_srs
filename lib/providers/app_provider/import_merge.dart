@@ -1,4 +1,4 @@
-part of 'app_provider.dart';
+part of '../app_provider.dart';
 
 /// Merging an imported lesson into the saved one, and reusing progress.
 mixin _ImportMergeArea on _AppProviderState {

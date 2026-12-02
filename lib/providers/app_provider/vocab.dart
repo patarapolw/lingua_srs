@@ -1,4 +1,4 @@
-part of 'app_provider.dart';
+part of '../app_provider.dart';
 
 /// Editing, deleting and resetting words and cards.
 mixin _VocabArea on _AppProviderState {

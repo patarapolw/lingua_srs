@@ -1,4 +1,4 @@
-part of 'app_provider.dart';
+part of '../app_provider.dart';
 
 /// Reviews and new cards per day and per language, and the 24-hour limits.
 mixin _ActivityArea on _AppProviderState {

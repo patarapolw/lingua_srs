@@ -1,4 +1,4 @@
-part of 'app_provider.dart';
+part of '../app_provider.dart';
 
 /// AI helpers: reading vocabulary sections, merge and hint suggestions.
 mixin _AiArea on _AppProviderState {

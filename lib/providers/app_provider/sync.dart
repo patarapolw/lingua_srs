@@ -1,4 +1,4 @@
-part of 'app_provider.dart';
+part of '../app_provider.dart';
 
 /// Sync: the account, running a sync, and applying pulled records.
 mixin _SyncArea on _AppProviderState {

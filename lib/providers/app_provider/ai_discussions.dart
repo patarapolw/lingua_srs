@@ -1,4 +1,4 @@
-part of 'app_provider.dart';
+part of '../app_provider.dart';
 
 /// Saved AI chats and the questions typed in them.
 mixin _AiDiscussionsArea on _AppProviderState {
