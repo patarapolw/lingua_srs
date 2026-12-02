@@ -171,8 +171,9 @@ int newCardsLeft(Iterable<Lesson> lessons) {
 }
 
 /// Days to start [left] new cards at [limit] a day, rounded up, or null
-/// when there is nothing left or the limit is unlimited (0).
-int? daysToFinishNewCards(int left, int limit) {
-  if (left <= 0 || limit <= 0) return null;
+/// when there is nothing left, no limit (null), or a limit of 0, which
+/// starts none.
+int? daysToFinishNewCards(int left, int? limit) {
+  if (left <= 0 || limit == null || limit <= 0) return null;
   return (left + limit - 1) ~/ limit;
 }

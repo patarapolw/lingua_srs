@@ -70,9 +70,12 @@ class StorageService {
   static const String _keyActivityRestLanguage =
       'lingua_srs_activity_rest_language';
 
-  /// Defaults for the rolling 24-hour limits. 0 means unlimited.
+  /// Defaults for the rolling 24-hour limits.
   static const int defaultMaxReviews24h = 100;
   static const int defaultMaxNewCards24h = 10;
+
+  /// How a limit set to no limit is saved; 0 is a size like any other.
+  static const int _noLimit = -1;
   static final Map<String, String> _lessonMarkdownCache = {};
   static Set<String> _storedLessonMarkdownIds = {};
   static SecretStorage _secretStorage = const PlatformSecretStorage();
@@ -595,44 +598,52 @@ class StorageService {
     await prefs.setString(_keyLessonFolderExpansion, jsonEncode(expansion));
   }
 
-  static Future<int> loadMaxReviews24h() async {
+  /// The review limit's default size, or null for no limit.
+  static Future<int?> loadMaxReviews24h() =>
+      _loadLimit(_keyMaxReviews24h, defaultMaxReviews24h);
+
+  static Future<void> saveMaxReviews24h(int? limit) =>
+      _saveLimit(_keyMaxReviews24h, limit);
+
+  /// The new-card limit's default size, or null for no limit.
+  static Future<int?> loadMaxNewCards24h() =>
+      _loadLimit(_keyMaxNewCards24h, defaultMaxNewCards24h);
+
+  static Future<void> saveMaxNewCards24h(int? limit) =>
+      _saveLimit(_keyMaxNewCards24h, limit);
+
+  /// A limit's size: [fallback] when none was saved, null for no limit,
+  /// which is saved as [_noLimit]. 0 is a size.
+  static Future<int?> _loadLimit(String key, int fallback) async {
     final prefs = await SharedPreferences.getInstance();
-    return prefs.getInt(_keyMaxReviews24h) ?? defaultMaxReviews24h;
+    final value = prefs.getInt(key) ?? fallback;
+    return value < 0 ? null : value;
   }
 
-  static Future<void> saveMaxReviews24h(int limit) async {
+  static Future<void> _saveLimit(String key, int? limit) async {
     final prefs = await SharedPreferences.getInstance();
-    await prefs.setInt(_keyMaxReviews24h, limit);
-  }
-
-  static Future<int> loadMaxNewCards24h() async {
-    final prefs = await SharedPreferences.getInstance();
-    return prefs.getInt(_keyMaxNewCards24h) ?? defaultMaxNewCards24h;
-  }
-
-  static Future<void> saveMaxNewCards24h(int limit) async {
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setInt(_keyMaxNewCards24h, limit);
+    await prefs.setInt(key, limit ?? _noLimit);
   }
 
   /// The review limit's size of each language that has its own, by
   /// `Lesson.languageKey`. Other languages use [loadMaxReviews24h].
-  static Future<Map<String, int>> loadLanguageMaxReviews24h() =>
+  static Future<Map<String, int?>> loadLanguageMaxReviews24h() =>
       _loadLanguageLimits(_keyLanguageMaxReviews24h);
 
-  static Future<void> saveLanguageMaxReviews24h(Map<String, int> limits) =>
+  static Future<void> saveLanguageMaxReviews24h(Map<String, int?> limits) =>
       _saveLanguageLimits(_keyLanguageMaxReviews24h, limits);
 
   /// The new-card limit's size of each language that has its own, by
   /// `Lesson.languageKey`. Other languages use [loadMaxNewCards24h].
-  static Future<Map<String, int>> loadLanguageMaxNewCards24h() =>
+  static Future<Map<String, int?>> loadLanguageMaxNewCards24h() =>
       _loadLanguageLimits(_keyLanguageMaxNewCards24h);
 
-  static Future<void> saveLanguageMaxNewCards24h(Map<String, int> limits) =>
+  static Future<void> saveLanguageMaxNewCards24h(Map<String, int?> limits) =>
       _saveLanguageLimits(_keyLanguageMaxNewCards24h, limits);
 
-  /// Sizes by language, skipping any entry that is not a whole number.
-  static Future<Map<String, int>> _loadLanguageLimits(String key) async {
+  /// Sizes by language, null for no limit, skipping any other entry that is
+  /// not a whole number.
+  static Future<Map<String, int?>> _loadLanguageLimits(String key) async {
     final prefs = await SharedPreferences.getInstance();
     final json = prefs.getString(key);
     if (json == null || json.isEmpty) return {};
@@ -641,7 +652,8 @@ class StorageService {
       if (decoded is! Map) return {};
       return {
         for (final entry in decoded.entries)
-          if (entry.value is int) '${entry.key}': entry.value as int,
+          if (entry.value == null || entry.value is int)
+            '${entry.key}': entry.value as int?,
       };
     } on FormatException {
       return {};
@@ -650,7 +662,7 @@ class StorageService {
 
   static Future<void> _saveLanguageLimits(
     String key,
-    Map<String, int> limits,
+    Map<String, int?> limits,
   ) async {
     final prefs = await SharedPreferences.getInstance();
     if (limits.isEmpty) {

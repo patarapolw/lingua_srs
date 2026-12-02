@@ -69,7 +69,8 @@ int activityLevel(int count, int busiest) {
 
 /// The number of reviews that the calendar's darkest shade ends at: the
 /// 24-hour review [limit], so a shade means the same share of a full day from
-/// one month to the next, or with no limit (0) the [busiest] day shown.
+/// one month to the next, or the [busiest] day shown when there is no limit,
+/// or a limit of 0 (pass 0 for either).
 @visibleForTesting
 int activityScaleTop({required int limit, required int busiest}) =>
     limit > 0 ? limit : busiest;
@@ -81,11 +82,11 @@ int activityScaleTop({required int limit, required int busiest}) =>
 DateTime calendarWeekStart(DateTime day) =>
     DateTime(day.year, day.month, day.day - (day.weekday - DateTime.monday));
 
-/// New cards started in the last 24 hours against the daily limit (0 is
-/// unlimited), e.g. "4 of 10 started in the last 24 hours". Learn New Words
+/// New cards started in the last 24 hours against the daily limit (null is
+/// no limit), e.g. "4 of 10 started in the last 24 hours". Learn New Words
 /// can go past the limit.
 @visibleForTesting
-String newCardsLimitText(int started, int limit) => limit > 0
+String newCardsLimitText(int started, int? limit) => limit != null
     ? '${formatCount(started)} of ${formatCount(limit)} started in the last '
           '24 hours'
     : '${formatCount(started)} started in the last 24 hours (no limit)';
@@ -94,7 +95,7 @@ String newCardsLimitText(int started, int limit) => limit > 0
 /// refills 16 hours after a batch (see `NewCardQuota`), so a bar and the
 /// "started in the last 24 hours" line can differ from the limit line.
 @visibleForTesting
-String newCardsChartCaption(int limit) => limit > 0
+String newCardsChartCaption(int? limit) => limit != null && limit > 0
     ? '*per calendar day. The limit refills 16 hours after a batch, '
           'and averages out to the limit per day.'
     : '*per calendar day.';
@@ -102,13 +103,13 @@ String newCardsChartCaption(int limit) => limit > 0
 /// The new cards not started yet, and how long they take at [limit] a day,
 /// e.g. "312 new left, about 32 days at 10 a day".
 @visibleForTesting
-String newCardsLeftText(int left, int limit) {
+String newCardsLeftText(int left, int? limit) {
   if (left <= 0) return 'Every card has been started';
   final cards = '${formatCount(left)} new ${left == 1 ? 'card' : 'cards'} left';
   final days = daysToFinishNewCards(left, limit);
   if (days == null) return cards;
   return '$cards, about ${formatCount(days)} '
-      '${days == 1 ? 'day' : 'days'} at ${formatCount(limit)} a day';
+      '${days == 1 ? 'day' : 'days'} at ${formatCount(limit!)} a day';
 }
 
 /// The line over the Next 48 hours chart, e.g. "12 due now · 30 more in the
@@ -251,9 +252,11 @@ class _ActivityHeatmapViewState extends State<ActivityHeatmapView> {
             0,
             (maximum, count) => count > maximum ? count : maximum,
           );
-          final hasReviewLimit = provider.maxReviews24h > 0;
+          // A limit of 0 has no quarters, so it is scaled as no limit is.
+          final reviewLimit = provider.maxReviews24h ?? 0;
+          final hasReviewLimit = reviewLimit > 0;
           final scaleTop = activityScaleTop(
-            limit: provider.maxReviews24h,
+            limit: reviewLimit,
             busiest: busiest,
           );
           final ratingCounts = provider.dailyRatingCounts;
@@ -319,7 +322,7 @@ class _ActivityHeatmapViewState extends State<ActivityHeatmapView> {
                       forecast: forecast,
                       today: today,
                       maxDue: maxDue,
-                      maxReviews24h: provider.maxReviews24h,
+                      maxReviews24h: reviewLimit,
                     )
                   : null;
               final newCardsSection =
@@ -1356,7 +1359,7 @@ class _ActivityHeatmapViewState extends State<ActivityHeatmapView> {
     required List<int> perDay,
     required DateTime today,
     required int startedLast24h,
-    required int limit,
+    required int? limit,
     required int left,
   }) {
     final theme = Theme.of(context);
@@ -1383,7 +1386,7 @@ class _ActivityHeatmapViewState extends State<ActivityHeatmapView> {
     BuildContext context,
     List<int> perDay,
     DateTime today,
-    int limit,
+    int? limit,
   ) {
     final theme = Theme.of(context);
     final quiet = theme.textTheme.labelSmall?.copyWith(
@@ -1391,7 +1394,7 @@ class _ActivityHeatmapViewState extends State<ActivityHeatmapView> {
     );
     const plotHeight = 80.0;
     final busiest = perDay.fold(0, (maximum, n) => n > maximum ? n : maximum);
-    final top = limit > busiest ? limit : busiest;
+    final top = limit != null && limit > busiest ? limit : busiest;
     final days = perDay.length;
     final firstDay = DateTime(today.year, today.month, today.day - (days - 1));
     return Column(
@@ -1458,7 +1461,7 @@ class _ActivityHeatmapViewState extends State<ActivityHeatmapView> {
                   ],
                 ),
               ),
-              if (limit > 0) ...[
+              if (limit != null && limit > 0) ...[
                 Positioned(
                   left: 0,
                   right: 0,

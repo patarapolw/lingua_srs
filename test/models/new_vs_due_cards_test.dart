@@ -433,14 +433,33 @@ void main() {
       expect(queue.where((item) => item.card.isNewCard), hasLength(2));
     });
 
-    test('0 means unlimited new cards', () async {
-      final provider = await newProvider(maxNewCards: 0);
+    test('no limit starts every new card', () async {
+      // No limit is saved as -1.
+      final provider = await newProvider(maxNewCards: -1);
       provider.lessons.add(
         lessonWith('Unlimited', [for (var i = 0; i < 25; i++) newVocab('새$i')]),
       );
 
+      expect(provider.maxNewCards24h, isNull);
       expect(provider.remainingNewCards24h, greaterThan(1000));
       expect(provider.getStudyQueue(dueOnly: true), hasLength(25));
+    });
+
+    test('a new-card limit of 0 starts none', () async {
+      final provider = await newProvider(maxNewCards: 0);
+      provider.lessons.add(
+        lessonWith('None', [for (var i = 0; i < 3; i++) newVocab('새$i')]),
+      );
+
+      expect(provider.maxNewCards24h, 0);
+      expect(provider.remainingNewCards24h, 0);
+      expect(provider.getStudyQueue(dueOnly: true), isEmpty);
+    });
+
+    test('a review limit of 0 leaves only short repeats', () async {
+      final provider = await newProvider(maxReviews: 0);
+      expect(provider.maxReviews24h, 0);
+      expect(provider.remainingReviews24h, 0);
     });
 
     test(

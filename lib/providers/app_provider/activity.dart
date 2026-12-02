@@ -215,7 +215,7 @@ mixin _ActivityArea on _AppProviderState {
   @override
   int remainingReviews24hOf(String? language) {
     final limit = maxReviews24hOf(language);
-    if (limit <= 0) return 999999;
+    if (limit == null) return 999999;
     return max(0, limit - _reviewsOfSeenCardsInLast24HoursOf(language));
   }
 
@@ -229,7 +229,8 @@ mixin _ActivityArea on _AppProviderState {
   @override
   int remainingNewCards24hOf(String? language) {
     final limit = maxNewCards24hOf(language);
-    if (limit <= 0) return 999999;
+    if (limit == null) return 999999;
+    if (limit == 0) return 0;
     final starts = <String, DateTime>{};
     for (final lesson in _lessonsOf(language)) {
       for (final vocab in lesson.vocabularies) {
@@ -245,10 +246,11 @@ mixin _ActivityArea on _AppProviderState {
     return NewCardQuota.remaining(limit, starts.values, DateTime.now());
   }
 
-  /// Sets the review limit's size of [language], the language shown when
+  /// Sets the review limit's size of [language] (null for no limit), the
+  /// language shown when
   /// none is given. While one language is being learned this sets the
   /// default, which languages added later start from; see [_setLimit].
-  Future<void> setMaxReviews24h(int limit, {String? language}) async {
+  Future<void> setMaxReviews24h(int? limit, {String? language}) async {
     if (_setLimit(_languageMaxReviews24h, limit, language ?? activeLanguage)) {
       _maxReviews24h = limit;
       await StorageService.saveMaxReviews24h(limit);
@@ -257,10 +259,11 @@ mixin _ActivityArea on _AppProviderState {
     notifyListeners();
   }
 
-  /// Sets the new-card limit's size of [language], the language shown when
+  /// Sets the new-card limit's size of [language] (null for no limit), the
+  /// language shown when
   /// none is given. While one language is being learned this sets the
   /// default, which languages added later start from; see [_setLimit].
-  Future<void> setMaxNewCards24h(int limit, {String? language}) async {
+  Future<void> setMaxNewCards24h(int? limit, {String? language}) async {
     if (_setLimit(_languageMaxNewCards24h, limit, language ?? activeLanguage)) {
       _maxNewCards24h = limit;
       await StorageService.saveMaxNewCards24h(limit);
@@ -273,7 +276,7 @@ mixin _ActivityArea on _AppProviderState {
   /// are being learned. Otherwise drops [language]'s own size and returns
   /// true: the caller sets the default instead, so that with one language
   /// there is one setting, as before languages had their own.
-  bool _setLimit(Map<String, int> byLanguage, int limit, String? language) {
+  bool _setLimit(Map<String, int?> byLanguage, int? limit, String? language) {
     if (_isEveryLanguage(language)) {
       byLanguage.remove(language);
       return true;

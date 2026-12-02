@@ -1004,7 +1004,7 @@ void main() {
         await Future<void>.delayed(const Duration(milliseconds: 10));
       }
       // No review limit: the scale ends at the busiest day.
-      await fresh.setMaxReviews24h(0);
+      await fresh.setMaxReviews24h(null);
     });
     addTearDown(fresh.dispose);
 
@@ -1048,7 +1048,7 @@ void main() {
         await Future<void>.delayed(const Duration(milliseconds: 10));
       }
       // No review limit: the scale ends at the busiest day.
-      await fresh.setMaxReviews24h(0);
+      await fresh.setMaxReviews24h(null);
     });
     addTearDown(fresh.dispose);
 
@@ -1238,7 +1238,7 @@ void main() {
     test('the limit line', () {
       expect(newCardsLimitText(4, 10), '4 of 10 started in the last 24 hours');
       expect(
-        newCardsLimitText(12, 0),
+        newCardsLimitText(12, null),
         '12 started in the last 24 hours (no limit)',
       );
     });
@@ -1249,6 +1249,7 @@ void main() {
         '*per calendar day. The limit refills 16 hours after a batch, '
         'and averages out to the limit per day.',
       );
+      expect(newCardsChartCaption(null), '*per calendar day.');
       expect(newCardsChartCaption(0), '*per calendar day.');
     });
 
@@ -1261,6 +1262,7 @@ void main() {
         newCardsLeftText(1, 10),
         '1 new card left, about 1 day at 10 a day',
       );
+      expect(newCardsLeftText(1500, null), '1,500 new cards left');
       expect(newCardsLeftText(1500, 0), '1,500 new cards left');
       expect(newCardsLeftText(0, 10), 'Every card has been started');
     });

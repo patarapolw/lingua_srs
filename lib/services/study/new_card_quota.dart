@@ -30,7 +30,8 @@ class NewCardQuota {
 
   /// New cards that can be started at [now] under a limit of [limit] per
   /// day, given the times new cards were started ([startTimes], any order).
-  /// [limit] 0 or less is unlimited and is not handled here.
+  /// [limit] must be above 0: no limit, and a limit of 0, are handled by
+  /// the caller.
   static int remaining(int limit, Iterable<DateTime> startTimes, DateTime now) {
     if (limit <= 0) throw ArgumentError.value(limit, 'limit');
     // Every start is replayed, from a full allowance before the first one.

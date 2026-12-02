@@ -778,7 +778,7 @@ void main() {
       expect(find.byType(SettingsDialog), findsNothing);
     });
 
-    testWidgets('0 means unlimited new cards', (tester) async {
+    testWidgets('0 is a limit: no new cards start', (tester) async {
       final provider = await loadedProvider(tester);
       await openSettings(tester, provider);
 
@@ -790,7 +790,52 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(provider.maxNewCards24h, 0);
+      expect(provider.remainingNewCards24h, 0);
+    });
+
+    testWidgets('the No limit switch turns a limit off, and back on', (
+      tester,
+    ) async {
+      final provider = await loadedProvider(tester);
+      await openSettings(tester, provider);
+
+      final noNewCardLimit = find.byKey(const ValueKey('no-new-card-limit'));
+      await tester.ensureVisible(noNewCardLimit);
+      await tester.tap(noNewCardLimit);
+      await tester.pump();
+      // The field is not used while the switch is on.
+      expect(tester.widget<TextField>(newCardsField).enabled, isFalse);
+      await tester.enterText(reviewsField, '');
+      final noReviewLimit = find.byKey(const ValueKey('no-review-limit'));
+      await tester.ensureVisible(noReviewLimit);
+      await tester.tap(noReviewLimit);
+      await tester.pump();
+      final save = find.widgetWithText(FilledButton, 'Save');
+      await tester.ensureVisible(save);
+      await tester.tap(save);
+      await tester.pumpAndSettle();
+
+      expect(find.byType(SettingsDialog), findsNothing);
+      expect(provider.maxNewCards24h, isNull);
+      expect(provider.maxReviews24h, isNull);
       expect(provider.remainingNewCards24h, greaterThan(1000));
+      expect(await tester.runAsync(StorageService.loadMaxNewCards24h), isNull);
+
+      // Opened again, the switches are on and the fields keep a size.
+      await openSettings(tester, provider);
+      expect(tester.widget<SwitchListTile>(noNewCardLimit).value, isTrue);
+      expect(textOf(tester, newCardsField), '10');
+      // A chip turns the switch off.
+      final five = find.widgetWithText(ActionChip, '5');
+      await tester.ensureVisible(five);
+      await tester.tap(five);
+      await tester.pump();
+      expect(tester.widget<SwitchListTile>(noNewCardLimit).value, isFalse);
+      await tester.ensureVisible(save);
+      await tester.tap(save);
+      await tester.pumpAndSettle();
+      expect(provider.maxNewCards24h, 5);
+      expect(provider.maxReviews24h, isNull);
     });
 
     testWidgets('the preset chips fill the new-card field', (tester) async {
@@ -803,10 +848,11 @@ void main() {
       await tester.pump();
       expect(textOf(tester, newCardsField), '20');
 
-      // Both limit sections have an Unlimited chip; the new-card one is last.
-      final unlimited = find.widgetWithText(ActionChip, 'Unlimited').last;
-      await tester.ensureVisible(unlimited);
-      await tester.tap(unlimited);
+      // There is no Unlimited chip; 0 is a size.
+      expect(find.widgetWithText(ActionChip, 'Unlimited'), findsNothing);
+      final zero = find.widgetWithText(ActionChip, '0');
+      await tester.ensureVisible(zero);
+      await tester.tap(zero);
       await tester.pump();
       expect(textOf(tester, newCardsField), '0');
       expect(textOf(tester, reviewsField), '100');
@@ -826,10 +872,7 @@ void main() {
       await tester.tap(save);
       await tester.pumpAndSettle();
 
-      expect(
-        find.text('Enter a whole number, or 0 for unlimited.'),
-        findsOneWidget,
-      );
+      expect(find.text('Enter a whole number: 0 or more.'), findsOneWidget);
       expect(find.byType(SettingsDialog), findsOneWidget);
       expect(provider.maxReviews24h, 100);
       expect(provider.maxNewCards24h, 10);
@@ -846,10 +889,7 @@ void main() {
       await tester.tap(save);
       await tester.pumpAndSettle();
 
-      expect(
-        find.text('Enter a whole number, or 0 for unlimited.'),
-        findsOneWidget,
-      );
+      expect(find.text('Enter a whole number: 0 or more.'), findsOneWidget);
       expect(provider.maxNewCards24h, 10);
     });
   });

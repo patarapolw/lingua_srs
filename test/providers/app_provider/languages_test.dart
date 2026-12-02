@@ -475,24 +475,27 @@ void main() {
       expect(provider.maxReviews24h, 80);
       expect(provider.maxNewCards24h, 8);
       await tester.runAsync(
-        () => provider.setMaxNewCards24h(0, language: 'ko'),
+        () => provider.setMaxNewCards24h(null, language: 'ko'),
       );
       expect(provider.remainingNewCards24hOf('ko'), 999999);
+      await tester.runAsync(() => provider.setMaxReviews24h(0, language: 'ko'));
+      expect(provider.remainingReviews24hOf('ko'), 0);
       expect(provider.maxNewCards24hOf('zh-tw'), 1);
 
       // Kept on the device.
       final prefs = await tester.runAsync(SharedPreferences.getInstance);
       expect(
         prefs!.getString('lingua_srs_language_max_new_cards_24h'),
-        '{"zh-tw":1,"ko":0}',
+        '{"zh-tw":1,"ko":null}',
       );
       expect(prefs.getInt('lingua_srs_max_new_cards_24h'), 8);
       final reloaded = await loadedProvider(tester, {
         for (final key in prefs.getKeys()) key: prefs.get(key)!,
       });
       expect(reloaded.maxReviews24hOf('zh-tw'), 30);
-      expect(reloaded.maxNewCards24hOf('ko'), 0);
-      expect(reloaded.maxReviews24hOf('ko'), 80);
+      expect(reloaded.maxNewCards24hOf('ko'), isNull);
+      expect(reloaded.maxReviews24hOf('ko'), 0);
+      expect(reloaded.maxNewCards24hOf('zh-tw'), 1);
     });
 
     testWidgets('with one language the limit sizes are one setting', (

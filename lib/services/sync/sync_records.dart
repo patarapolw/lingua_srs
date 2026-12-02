@@ -87,14 +87,16 @@ class SyncSettings {
     this.aiInstructions = '',
   });
 
-  final int maxReviews24h;
-  final int maxNewCards24h;
+  /// The limits' default sizes, null for no limit. 0 is a size: an app
+  /// from before #331 reads it as no limit.
+  final int? maxReviews24h;
+  final int? maxNewCards24h;
 
   /// The limits' sizes of languages that have their own, by
   /// `Lesson.languageKey`. An older app ignores them and uses the two above
   /// for every language.
-  final Map<String, int> languageMaxReviews24h;
-  final Map<String, int> languageMaxNewCards24h;
+  final Map<String, int?> languageMaxReviews24h;
+  final Map<String, int?> languageMaxNewCards24h;
   final bool autoplayAudio;
   final Set<String> pronunciationOptions;
 
@@ -116,8 +118,8 @@ class SyncSettings {
 
   /// [limits] with its keys in order, so that the record does not change
   /// with the order they were set in.
-  static Map<String, int> _sorted(Map<String, int> limits) => {
-    for (final key in limits.keys.toList()..sort()) key: limits[key]!,
+  static Map<String, int?> _sorted(Map<String, int?> limits) => {
+    for (final key in limits.keys.toList()..sort()) key: limits[key],
   };
 }
 
