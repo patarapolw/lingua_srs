@@ -234,6 +234,7 @@ void main() {
         'pronunciationOptions': ['sentence_romanization', 'vocabulary_ipa'],
         'showAi': true,
         'aiInstructions': '',
+        'languageAiInstructions': <String, String>{},
       });
     });
 

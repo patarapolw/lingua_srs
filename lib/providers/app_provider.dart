@@ -19,6 +19,7 @@ import '../models/typed_question.dart';
 import '../models/vocab_item.dart';
 import '../models/vocab_merge_record.dart';
 import '../services/ai/ai_discussion_search.dart';
+import '../services/ai/ai_question_suggestions.dart';
 import '../services/ai/deepseek_service.dart';
 import '../languages/korean/hangul_text.dart';
 import '../services/study/language_activity.dart';
@@ -176,6 +177,9 @@ class AppProvider extends _AppProviderState
     // Records only have `.wait` up to nine fields, so this loads on its own.
     _showAi = await StorageService.loadShowAi();
     _aiInstructions = await StorageService.loadAiInstructions();
+    _languageAiInstructions = _currentInstructions(
+      await StorageService.loadLanguageAiInstructions(),
+    );
     _pickedLanguage = _currentKey(await StorageService.loadActiveLanguage());
     _languageMaxReviews24h = _currentLimits(
       await StorageService.loadLanguageMaxReviews24h(),

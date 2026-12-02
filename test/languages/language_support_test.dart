@@ -4,6 +4,7 @@ import 'package:lingua_srs/languages/english/english_support.dart';
 import 'package:lingua_srs/languages/japanese/japanese_support.dart';
 import 'package:lingua_srs/languages/korean/korean_support.dart';
 import 'package:lingua_srs/languages/language_support.dart';
+import 'package:lingua_srs/models/lesson.dart';
 import 'package:lingua_srs/models/sentence.dart';
 import 'package:lingua_srs/services/search/text_search.dart';
 
@@ -31,6 +32,36 @@ void main() {
       expect(zh.switchKey('zh-yue'), 'yue');
       expect(const KoreanSupport().switchKey('ko-KR'), isNull);
       expect(LanguageSupport.neutral.switchKey('de-AT'), isNull);
+    });
+
+    test('Mandarin regions share one key for AI instructions, and '
+        'Cantonese keeps its own', () {
+      for (final language in [
+        'zh',
+        'zh-CN',
+        'zh-TW',
+        'zh-Hant',
+        'cmn',
+        'zh-SG',
+        'zh-tw',
+        'zh-cn',
+      ]) {
+        expect(Lesson.aiInstructionsKeyOf(language), 'zh', reason: language);
+      }
+      for (final language in ['yue', 'zh-HK', 'zh-Hant-MO', 'zh-yue']) {
+        expect(Lesson.aiInstructionsKeyOf(language), 'yue', reason: language);
+      }
+    });
+
+    test('other languages keep their AI instructions under their switch '
+        'key', () {
+      expect(Lesson.aiInstructionsKeyOf('ko-KR'), 'ko');
+      expect(Lesson.aiInstructionsKeyOf('ja'), 'ja');
+      expect(Lesson.aiInstructionsKeyOf('de-AT'), 'de');
+      // Regions the switch keeps apart keep their own text, for now (#12).
+      expect(Lesson.aiInstructionsKeyOf('en-GB'), 'en-gb');
+      expect(Lesson.aiInstructionsKeyOf('en-US'), 'en-us');
+      expect(Lesson.aiInstructionsKeyOf('pt-BR'), 'pt-br');
     });
 
     test('is neutral, not Korean, for an unknown or missing language', () {

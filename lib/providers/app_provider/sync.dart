@@ -168,6 +168,7 @@ mixin _SyncArea on _AppProviderState {
       pronunciationOptions: _pronunciationOptions,
       showAi: _showAi,
       aiInstructions: _aiInstructions,
+      languageAiInstructions: {..._languageAiInstructions},
       remoteActivity: {..._remoteActivity},
     );
     final changed = {...SyncApplier.apply(data, changes, firstSync: firstSync)};
@@ -186,6 +187,7 @@ mixin _SyncArea on _AppProviderState {
     _pronunciationOptions = data.pronunciationOptions;
     _showAi = data.showAi;
     _aiInstructions = data.aiInstructions;
+    _languageAiInstructions = _currentInstructions(data.languageAiInstructions);
     _remoteActivity = data.remoteActivity;
     // A pulled sentence's text may have been edited on another device, while
     // its words' emphasis came in an older lesson record (one edited here won
@@ -251,6 +253,7 @@ mixin _SyncArea on _AppProviderState {
       await StorageService.savePronunciationOptions(_pronunciationOptions);
       await StorageService.saveShowAi(_showAi);
       await StorageService.saveAiInstructions(_aiInstructions);
+      await StorageService.saveLanguageAiInstructions(_languageAiInstructions);
     }
     if (changed.contains(SyncAppPart.remoteActivity)) {
       await StorageService.saveSyncRemoteActivity(_remoteActivity);
@@ -277,6 +280,7 @@ mixin _SyncArea on _AppProviderState {
           pronunciationOptions: _pronunciationOptions,
           showAi: _showAi,
           aiInstructions: _aiInstructions,
+          languageAiInstructions: _languageAiInstructions,
         ),
         dailyReviewCounts: _dailyReviewCounts,
         dailyRatingCounts: _dailyRatingCounts,

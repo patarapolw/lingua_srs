@@ -1068,6 +1068,36 @@ void main() {
       expect(provider.showAi, isTrue);
     });
 
+    testWidgets('shows and saves the instructions of the chat\'s language', (
+      tester,
+    ) async {
+      final (provider, _) = await loadedProvider(tester);
+      await tester.runAsync(() async {
+        await provider.setLanguageAiInstructions('ko', 'Give Hanja readings.');
+        await provider.setLanguageAiInstructions('zh-TW', 'Explain tones.');
+      });
+      await openChat(tester, provider);
+
+      await openAiSettings(tester);
+      final languageField = find.widgetWithText(
+        TextField,
+        'Korean AI instructions',
+      );
+      expect(
+        tester.widget<TextField>(languageField).controller!.text,
+        'Give Hanja readings.',
+      );
+      expect(find.text('Sent only with Korean chats.'), findsOneWidget);
+      expect(find.text('Sent with every AI chat.'), findsOneWidget);
+
+      await tester.enterText(languageField, 'Compare with Japanese.');
+      await tester.tap(find.widgetWithText(FilledButton, 'Save'));
+      await tester.pumpAndSettle();
+
+      expect(provider.languageAiInstructions('ko'), 'Compare with Japanese.');
+      expect(provider.languageAiInstructions('zh-TW'), 'Explain tones.');
+    });
+
     testWidgets('Cancel changes nothing', (tester) async {
       final (provider, _) = await loadedProvider(tester);
       await tester.runAsync(

@@ -25,7 +25,8 @@ class TypedQuestion {
     required this.lastUsed,
   });
 
-  /// The language being learned, as a code such as `ko`.
+  /// The language being learned, as `AiQuestionSuggestions.learnerKey`
+  /// gives it: `ko`, `zh` for every Mandarin region, `yue`, `en-gb`.
   final String language;
   final TypedQuestionScope scope;
 

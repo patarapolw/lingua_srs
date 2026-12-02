@@ -141,4 +141,75 @@ vocabulary:
       expect(provider.maxReviews24hOf('ko'), 70);
     });
   });
+
+  group('AI instructions by language', () {
+    const taiwan = '''
+---
+target: zh-TW
+vocabulary:
+  nouns:
+    - zh: 學生
+      en: student
+---
+# Taiwan 1
+''';
+
+    Finder languageField() =>
+        find.byKey(const ValueKey('language-ai-instructions'));
+
+    Future<void> saveLanguageInstructions(
+      WidgetTester tester,
+      String label,
+      String value,
+    ) async {
+      await tester.tap(find.byTooltip('Settings'));
+      await tester.pumpAndSettle();
+      final field = find.widgetWithText(TextField, label);
+      await tester.ensureVisible(field);
+      await tester.enterText(field, value);
+      await tester.tap(find.text('Save'));
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 50)),
+      );
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('no lessons, no field for a language', (tester) async {
+      await pumpApp(tester);
+      await tester.tap(find.byTooltip('Settings'));
+      await tester.pumpAndSettle();
+      expect(
+        find.widgetWithText(TextField, 'Custom AI instructions'),
+        findsOneWidget,
+      );
+      expect(languageField(), findsNothing);
+    });
+
+    testWidgets('edit the instructions of the language shown', (tester) async {
+      final provider = await pumpApp(tester);
+      await seed(tester, provider, 'Korean 1', 'nouns', '학생', 'student');
+      await tester.pumpAndSettle();
+
+      // One language: the field is that language's.
+      await saveLanguageInstructions(
+        tester,
+        'Korean AI instructions',
+        'Give Hanja readings.',
+      );
+      expect(provider.languageAiInstructions('ko'), 'Give Hanja readings.');
+
+      await tester.runAsync(() => provider.importYaml(taiwan));
+      await tester.pumpAndSettle();
+      expect(provider.activeLanguage, 'zh-tw');
+
+      // Every Mandarin region shares one text, named without the region.
+      await saveLanguageInstructions(
+        tester,
+        'Mandarin Chinese AI instructions',
+        'Explain tones.',
+      );
+      expect(provider.languageAiInstructions('zh-CN'), 'Explain tones.');
+      expect(provider.languageAiInstructions('ko'), 'Give Hanja readings.');
+    });
+  });
 }

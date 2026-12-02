@@ -39,6 +39,7 @@ Map<SyncRecordKey, Map<String, dynamic>> _snapshot(
     pronunciationOptions: data.pronunciationOptions,
     showAi: data.showAi,
     aiInstructions: data.aiInstructions,
+    languageAiInstructions: data.languageAiInstructions,
   ),
   dailyReviewCounts: dailyReviewCounts,
   reviewTimestamps: const [],
@@ -118,6 +119,10 @@ SyncAppData _filled() {
   data.pronunciationOptions = {'vocabulary_ipa'};
   data.showAi = false;
   data.aiInstructions = 'Explain for an ESL learner.';
+  data.languageAiInstructions = {
+    'zh': 'Explain tones.',
+    'ko': 'Give Hanja readings.',
+  };
   return data;
 }
 
@@ -132,6 +137,36 @@ void main() {
     SyncApplier.apply(target, records);
     expect(target.languageMaxReviews24h, {'ko': 70, 'zh-tw': 20});
     expect(target.languageMaxNewCards24h, {'zh-tw': 0});
+  });
+
+  test('AI instructions by language sync, sorted by language', () {
+    final records = _snapshot(_filled());
+    final settings = records[const SyncRecordKey('settings', 'settings')]!;
+    expect((settings['languageAiInstructions'] as Map).keys, ['ko', 'zh']);
+
+    final target = _empty('device-b');
+    SyncApplier.apply(target, records);
+    expect(target.languageAiInstructions, {
+      'ko': 'Give Hanja readings.',
+      'zh': 'Explain tones.',
+    });
+  });
+
+  test('a settings record from an older app keeps the AI instructions by '
+      'language', () {
+    final target = _empty('device-b')
+      ..languageAiInstructions = {'ko': 'Give Hanja readings.'};
+    SyncApplier.apply(target, {
+      const SyncRecordKey('settings', 'settings'): {
+        'maxReviews24h': 90,
+        'maxNewCards24h': 9,
+        'autoplayAudio': true,
+        'pronunciationOptions': <String>[],
+        'aiInstructions': 'Explain simply.',
+      },
+    });
+    expect(target.aiInstructions, 'Explain simply.');
+    expect(target.languageAiInstructions, {'ko': 'Give Hanja readings.'});
   });
 
   test('no limit syncs as null, and 0 as a size', () {

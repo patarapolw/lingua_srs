@@ -85,6 +85,7 @@ class SyncSettings {
     required this.pronunciationOptions,
     this.showAi = true,
     this.aiInstructions = '',
+    this.languageAiInstructions = const {},
   });
 
   /// The limits' default sizes, null for no limit. 0 is a size: an app
@@ -105,6 +106,11 @@ class SyncSettings {
   final bool showAi;
   final String aiInstructions;
 
+  /// The learner's instructions for one language each, by
+  /// `Lesson.aiInstructionsKeyOf`, added only to that language's chats. An
+  /// older app ignores them.
+  final Map<String, String> languageAiInstructions;
+
   Map<String, dynamic> toJson() => {
     'maxReviews24h': maxReviews24h,
     'maxNewCards24h': maxNewCards24h,
@@ -114,6 +120,10 @@ class SyncSettings {
     'pronunciationOptions': pronunciationOptions.toList()..sort(),
     'showAi': showAi,
     'aiInstructions': aiInstructions,
+    'languageAiInstructions': {
+      for (final key in languageAiInstructions.keys.toList()..sort())
+        key: languageAiInstructions[key],
+    },
   };
 
   /// [limits] with its keys in order, so that the record does not change

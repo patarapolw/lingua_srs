@@ -24,6 +24,13 @@ class ChineseSupport extends LanguageSupport {
     return subtags.contains('hant') ? 'zh-tw' : 'zh-cn';
   }
 
+  /// Mandarin's regions share one text of AI instructions, `zh`: how the
+  /// learner wants characters and tones explained fits every region.
+  /// Cantonese (`yue`) keeps its own.
+  @override
+  String aiInstructionsKey(String switchKey) =>
+      switchKey == 'yue' ? switchKey : code;
+
   /// A region subtag: two letters (`tw`) or three digits (`419`).
   static final _region = RegExp(r'^([a-z]{2}|\d{3})$');
 

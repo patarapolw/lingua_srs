@@ -65,6 +65,13 @@ class Lesson {
     return withoutDefaultRegion(language).toLowerCase().replaceAll('_', '-');
   }
 
+  /// The key under which the learner's AI instructions for [language] are
+  /// kept: its [languageKeyOf], except that Mandarin's regions share `zh`
+  /// ([LanguageSupport.aiInstructionsKey]). Works on a key as well as a
+  /// tag: `zh-tw` gives `zh`.
+  static String aiInstructionsKeyOf(String language) =>
+      LanguageSupport.of(language).aiInstructionsKey(languageKeyOf(language));
+
   /// Languages whose regions are learned apart, as their variants differ
   /// in spelling, words or voice so much that none is plainly the language:
   /// English, Spanish, Portuguese, French and Arabic.

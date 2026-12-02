@@ -13,7 +13,9 @@ class LanguageSelector extends StatelessWidget {
 
   /// The name shown for [language], a `Lesson.languageKey`:
   /// `Mandarin Chinese (Taiwan)` for `zh-tw`, and `Mandarin Chinese
-  /// (Singapore)` for another Mandarin region.
+  /// (Singapore)` for another Mandarin region. `zh`, under which every
+  /// region keeps its AI instructions (`Lesson.aiInstructionsKeyOf`), is
+  /// `Mandarin Chinese`.
   static String nameOf(String language) {
     final key = language.toLowerCase();
     final name = _names[key] ?? LocaleNames.of(language);
@@ -23,6 +25,7 @@ class LanguageSelector extends StatelessWidget {
   }
 
   static const _names = {
+    'zh': 'Mandarin Chinese',
     'zh-cn': 'Mandarin Chinese (Mainland)',
     'zh-tw': 'Mandarin Chinese (Taiwan)',
   };

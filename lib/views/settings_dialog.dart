@@ -21,6 +21,7 @@ import '../services/web_demo.dart';
 import '../widgets/ai/ai_settings_fields.dart';
 import '../widgets/dialog_messenger.dart';
 import '../widgets/icon_switch.dart';
+import '../services/ai/ai_question_suggestions.dart';
 import '../widgets/language_selector.dart';
 import 'sync/pairing_confirmation.dart';
 import 'sync/recovery_code_dialog.dart';
@@ -67,6 +68,10 @@ class _SettingsDialogBody extends StatefulWidget {
 class _SettingsDialogState extends State<_SettingsDialogBody> {
   late final TextEditingController _apiKeyController;
   late final TextEditingController _aiInstructionsController;
+
+  /// The AI instructions of [_limitsLanguage], the language shown. Null
+  /// while there are no lessons.
+  TextEditingController? _languageAiInstructionsController;
   late final TextEditingController _maxReviewsController;
   late final TextEditingController _maxNewCardsController;
   final _syncEmailController = TextEditingController();
@@ -135,8 +140,14 @@ class _SettingsDialogState extends State<_SettingsDialogBody> {
     _aiInstructionsController = TextEditingController(
       text: provider.aiInstructions,
     );
-    // The limits of the language shown: each language has its own.
+    // The limits of the language shown: each language has its own. So do
+    // its AI instructions.
     _limitsLanguage = provider.activeLanguage;
+    if (_limitsLanguage case final language?) {
+      _languageAiInstructionsController = TextEditingController(
+        text: provider.languageAiInstructions(language),
+      );
+    }
     // With no limit, the field keeps the default size, ready for when the
     // switch is turned off.
     final maxReviews = provider.maxReviews24h;
@@ -155,6 +166,7 @@ class _SettingsDialogState extends State<_SettingsDialogBody> {
   void dispose() {
     _apiKeyController.dispose();
     _aiInstructionsController.dispose();
+    _languageAiInstructionsController?.dispose();
     _maxReviewsController.dispose();
     _maxNewCardsController.dispose();
     _syncEmailController.dispose();
@@ -199,6 +211,12 @@ class _SettingsDialogState extends State<_SettingsDialogBody> {
       if (!WebDemo.enabled) {
         await provider.setDeepSeekApiKey(_apiKeyController.text);
         await provider.setAiInstructions(_aiInstructionsController.text);
+        if ((_limitsLanguage, _languageAiInstructionsController) case (
+          final language?,
+          final controller?,
+        )) {
+          await provider.setLanguageAiInstructions(language, controller.text);
+        }
       }
       if (mounted) Navigator.of(context).pop();
     } catch (error) {
@@ -1600,6 +1618,12 @@ class _SettingsDialogState extends State<_SettingsDialogBody> {
       AiSettingsFields(
         apiKeyController: _apiKeyController,
         instructionsController: _aiInstructionsController,
+        languageInstructionsController: _languageAiInstructionsController,
+        languageName: _limitsLanguage == null
+            ? ''
+            : LanguageSelector.nameOf(
+                AiQuestionSuggestions.learnerKey(_limitsLanguage!),
+              ),
         onRemoveApiKey: provider.deepSeekApiKey.isNotEmpty
             ? _removeApiKey
             : null,

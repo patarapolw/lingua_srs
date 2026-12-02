@@ -67,6 +67,11 @@ class LanguageSupport {
   /// for plain `zh`. Null leaves it to the rule for every language.
   String? switchKey(String language) => null;
 
+  /// The key under which the learner's AI instructions for this language
+  /// are kept, given its [switchKey] (`Lesson.languageKey`). By default the
+  /// same: each language in the switch has its own instructions.
+  String aiInstructionsKey(String switchKey) => switchKey;
+
   /// [language] as a lowercase code without a region or script.
   static String codeOf(String language) =>
       language.trim().toLowerCase().split(RegExp(r'[-_]')).first;

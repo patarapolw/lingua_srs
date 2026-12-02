@@ -4,6 +4,7 @@ import '../../models/ai_discussion_message.dart';
 import '../../languages/language_ai_questions.dart';
 import '../../languages/language_support.dart';
 import '../locale_names.dart';
+import '../../models/lesson.dart';
 import '../../models/vocab_item.dart';
 
 /// The questions the AI chats offer as buttons.
@@ -61,6 +62,17 @@ class AiQuestionSuggestions {
       }
     }
     return code;
+  }
+
+  /// The key under which what the learner keeps per language is kept, their
+  /// AI instructions and the questions they typed: [Lesson.aiInstructionsKeyOf]
+  /// of [language], a code (`zh-TW`), a key (`zh-tw`) or an English name
+  /// (`Korean`). Mandarin's regions share `zh`; Cantonese is `yue`.
+  static String learnerKey(String language) {
+    final code = languageCode(language);
+    // A name ('Korean') is taken as its code; a code keeps its region.
+    final named = code != Lesson.languageCodeOf(language);
+    return Lesson.aiInstructionsKeyOf(named ? code : language);
   }
 
   /// Whether [text] has words written in [language], such as a word or phrase

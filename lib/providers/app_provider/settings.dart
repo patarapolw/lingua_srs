@@ -14,6 +14,13 @@ mixin _SettingsArea on _AppProviderState {
   /// The learner's own instructions added to every AI chat's system prompt.
   String get aiInstructions => _aiInstructions;
 
+  /// The learner's own instructions added only to the AI chats of
+  /// [language] (a lesson's language or a `Lesson.languageKey`), after
+  /// [aiInstructions]. Mandarin's regions share theirs. Empty when there are
+  /// none.
+  String languageAiInstructions(String language) =>
+      _languageAiInstructions[AiQuestionSuggestions.learnerKey(language)] ?? '';
+
   bool showRomanization(PronunciationTarget target) =>
       _pronunciationOptions.contains('${target.name}_romanization');
 
@@ -76,6 +83,22 @@ mixin _SettingsArea on _AppProviderState {
     if (_aiInstructions == text) return;
     _aiInstructions = text;
     await StorageService.saveAiInstructions(text);
+    notifyListeners();
+  }
+
+  /// Sets the instructions of [language] ([languageAiInstructions]). Empty
+  /// removes them.
+  Future<void> setLanguageAiInstructions(String language, String value) async {
+    final key = AiQuestionSuggestions.learnerKey(language);
+    final text = value.trim();
+    if ((_languageAiInstructions[key] ?? '') == text) return;
+    _languageAiInstructions = {..._languageAiInstructions};
+    if (text.isEmpty) {
+      _languageAiInstructions.remove(key);
+    } else {
+      _languageAiInstructions[key] = text;
+    }
+    await StorageService.saveLanguageAiInstructions(_languageAiInstructions);
     notifyListeners();
   }
 
