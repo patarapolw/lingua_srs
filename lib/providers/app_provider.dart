@@ -15,6 +15,7 @@ import '../models/lesson.dart';
 import '../models/sentence.dart';
 import '../models/shared_vocab.dart';
 import '../models/srs_card.dart';
+import '../models/review_log_entry.dart';
 import '../models/typed_question.dart';
 import '../models/vocab_item.dart';
 import '../models/vocab_merge_record.dart';
@@ -27,6 +28,7 @@ import '../services/ai/lesson_ai_prompt.dart';
 import '../services/lesson/lesson_file_update.dart';
 import '../services/lesson/lesson_word_match.dart';
 import '../services/study/new_card_quota.dart';
+import '../services/study/review_log.dart';
 import '../services/study/srs_service.dart';
 import '../services/storage/storage_service.dart';
 import '../services/study/study_queue_order.dart';
@@ -188,6 +190,7 @@ class AppProvider extends _AppProviderState
       await StorageService.loadLanguageMaxNewCards24h(),
     );
     _typedQuestions = await StorageService.loadTypedQuestions();
+    _reviewLog = await StorageService.loadReviewLog();
     _dailyReviewCounts = await StorageService.loadDailyReviewCounts();
     _dailyRatingCounts = await StorageService.loadDailyRatingCounts();
     _dailyNewCardCounts = await StorageService.loadDailyNewCardCounts();

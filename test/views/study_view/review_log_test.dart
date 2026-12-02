@@ -1,0 +1,198 @@
+import 'dart:io';
+
+import 'package:material_ui/material_ui.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:lingua_srs/models/review_log_entry.dart';
+import 'package:lingua_srs/models/srs_card.dart';
+import 'package:lingua_srs/providers/app_provider.dart';
+import 'package:lingua_srs/services/audio/audio_service.dart';
+import 'package:lingua_srs/services/audio/tts_voice.dart';
+import 'package:lingua_srs/services/study/review_log.dart';
+import 'package:lingua_srs/views/study_view.dart';
+import 'package:provider/provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+import '../../support/secret_storage_mock.dart';
+
+/// Touches no audio plugin.
+class _SilentAudioService extends ChangeNotifier implements AudioService {
+  @override
+  TtsVoiceUsed? get lastVoice => null;
+  @override
+  bool get isPlaying => false;
+  @override
+  String? get currentlyPlayingKey => null;
+  @override
+  bool get usesOfflineTts => true;
+  @override
+  void prefetchAudios(List<String?> urls) {}
+  @override
+  String getTtsUrl(String text, {String? language}) => '';
+  @override
+  Future<void> stop() async {}
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => Future<void>.value();
+}
+
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+  setUp(setUpSecretStorage);
+  setUp(() => ReviewLog.enabled = true);
+
+  const pathProviderChannel = MethodChannel('plugins.flutter.io/path_provider');
+  late Directory storageDirectory;
+
+  setUp(() {
+    storageDirectory = Directory.systemTemp.createTempSync(
+      'lingua_srs_review_log_view_test_',
+    );
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(pathProviderChannel, (call) async {
+          if (call.method == 'getApplicationSupportDirectory') {
+            return storageDirectory.path;
+          }
+          throw MissingPluginException('Unexpected method: ${call.method}');
+        });
+  });
+
+  tearDown(() async {
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(pathProviderChannel, null);
+    if (storageDirectory.existsSync()) {
+      await storageDirectory.delete(recursive: true);
+    }
+  });
+
+  /// A study session over two new Korean words, one direction each.
+  Future<AppProvider> openSession(WidgetTester tester) async {
+    SharedPreferences.setMockInitialValues({
+      'lingua_srs_windows_legacy_migration_complete': true,
+    });
+    final provider = AppProvider();
+    addTearDown(provider.dispose);
+    for (var i = 0; i < 100 && provider.isLoading; i++) {
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 20)),
+      );
+      await tester.pump(const Duration(milliseconds: 20));
+    }
+    expect(provider.isLoading, isFalse, reason: 'provider never loaded');
+    final lesson = (await tester.runAsync(
+      () => provider.importYaml(
+        '---\nvocabulary:\n  nouns:\n    - ko: 단어\n      en: word\n'
+        '    - ko: 문장\n      en: sentence\n---\n# Lesson\n',
+      ),
+    ))!;
+    for (final vocab in lesson.vocabularies) {
+      vocab.cardNativeToTarget.isEnabled = false;
+    }
+
+    tester.view.physicalSize = const Size(800, 1280);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    await tester.pumpWidget(
+      MultiProvider(
+        providers: [
+          ChangeNotifierProvider<AppProvider>.value(value: provider),
+          ChangeNotifierProvider<AudioService>(
+            create: (_) => _SilentAudioService(),
+          ),
+        ],
+        child: MaterialApp(home: StudyView(lessonId: lesson.id)),
+      ),
+    );
+    await tester.pumpAndSettle();
+    return provider;
+  }
+
+  testWidgets('a rating is logged with its word, session and answer times', (
+    tester,
+  ) async {
+    final provider = await openSession(tester);
+
+    await tester.tap(find.textContaining('Show Answer'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.textContaining('Good'));
+    await tester.pumpAndSettle();
+
+    final entry = provider.reviewLog.single;
+    final words = provider.lessons.single.vocabularies;
+    expect(
+      words.map((word) => word.cardTargetToNative.id),
+      contains(entry.cardId),
+    );
+    expect(
+      entry.wordId,
+      words.firstWhere((w) => w.cardTargetToNative.id == entry.cardId).id,
+    );
+    expect(entry.session, ReviewSessionKind.review);
+    expect(entry.rating, SrsRating.good);
+    expect(entry.before.status, SrsStatus.isNew);
+    expect(entry.after.interval, 1);
+    expect(entry.thinkMs, isNotNull);
+    expect(entry.answerMs, isNotNull);
+  });
+
+  testWidgets('re-rating an answered card changes its entry', (tester) async {
+    final provider = await openSession(tester);
+
+    await tester.tap(find.textContaining('Show Answer'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.textContaining('Good'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byIcon(Icons.chevron_left));
+    await tester.pumpAndSettle();
+    await tester.tap(find.textContaining('Again'));
+    await tester.pumpAndSettle();
+
+    final entry = provider.reviewLog.single;
+    expect(entry.rating, SrsRating.again);
+    expect(entry.after.lapses, 1);
+    expect(entry.after.interval, 0);
+  });
+
+  testWidgets('undo removes the entry, and rating again logs it once', (
+    tester,
+  ) async {
+    final provider = await openSession(tester);
+
+    await tester.tap(find.textContaining('Show Answer'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.textContaining('Good'));
+    await tester.pumpAndSettle();
+    expect(provider.reviewLog, hasLength(1));
+
+    await tester.tap(
+      find.byWidgetPredicate(
+        (widget) =>
+            widget is IconButton && (widget.tooltip ?? '').startsWith('Undo'),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(provider.reviewLog, isEmpty);
+
+    await tester.tap(find.textContaining('Again'));
+    await tester.pumpAndSettle();
+    final entry = provider.reviewLog.single;
+    expect(entry.rating, SrsRating.again);
+    // Undo showed the answer at once, so there is nothing to time.
+    expect(entry.thinkMs, isNull);
+  });
+
+  testWidgets('nothing is logged when the log is off', (tester) async {
+    ReviewLog.enabled = false;
+    addTearDown(() => ReviewLog.enabled = true);
+    final provider = await openSession(tester);
+
+    await tester.tap(find.textContaining('Show Answer'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.textContaining('Good'));
+    await tester.pumpAndSettle();
+
+    expect(provider.reviewLog, isEmpty);
+    expect(provider.dailyReviewCounts.values.single, 1);
+  });
+}

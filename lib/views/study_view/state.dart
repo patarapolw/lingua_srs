@@ -34,6 +34,12 @@ abstract class _StudyViewStateBase extends State<StudyView> {
 
   final Set<String> _sessionRatedCardIds = {};
 
+  // For the review log's answer times: the card on screen, when its front was
+  // first shown, and when its answer was first shown.
+  StudyCardItem? _timedItem;
+  DateTime? _frontShownAt;
+  DateTime? _answerShownAt;
+
   final FocusNode _keyboardFocusNode = FocusNode();
 
   // Held so dispose() can stop audio without a BuildContext lookup.

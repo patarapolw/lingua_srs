@@ -4,6 +4,8 @@ import 'dart:io';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lingua_srs/models/lesson.dart';
+import 'package:lingua_srs/models/review_log_entry.dart';
+import 'package:lingua_srs/models/srs_card.dart';
 import 'package:lingua_srs/models/typed_question.dart';
 import 'package:lingua_srs/services/storage/backup_service.dart';
 import 'package:lingua_srs/services/storage/storage_service.dart';
@@ -152,6 +154,37 @@ void main() {
     final restored = await StorageService.loadTypedQuestions();
     expect(restored.keys, ['ko:word:is{}formal']);
     expect(restored.values.single.toJson(), question.toJson());
+  });
+
+  test('backup keeps the review log and restore returns it', () async {
+    final state = ReviewCardState(
+      status: SrsStatus.review,
+      interval: 6,
+      repetitions: 2,
+      ease: 2.5,
+      lapses: 0,
+      due: DateTime.utc(2026, 12, 1),
+    );
+    final entry = ReviewLogEntry(
+      at: DateTime.utc(2026, 12, 2, 9),
+      cardId: 'v-apple_targetToNative',
+      wordId: 'v-apple',
+      direction: CardDirection.targetToNative,
+      language: 'ko',
+      rating: SrsRating.good,
+      session: ReviewSessionKind.review,
+      lastReviewed: DateTime.utc(2026, 11, 25, 9),
+      before: state,
+      after: state,
+    );
+    await StorageService.saveReviewLog([entry]);
+    final backup = await BackupService.createBackup();
+    await StorageService.saveReviewLog([]);
+
+    await BackupService.restoreBackup(backup);
+
+    final restored = await StorageService.loadReviewLog();
+    expect(restored.single.toJson(), entry.toJson());
   });
 
   test('backup keeps AI instructions by language and restore returns '

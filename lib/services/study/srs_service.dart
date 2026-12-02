@@ -1,10 +1,7 @@
 /// SM-2 algorithm implementation.
 library;
 
-import 'dart:io';
 import 'dart:math';
-
-import 'package:flutter/foundation.dart';
 
 import '../../models/srs_card.dart';
 
@@ -30,7 +27,7 @@ class SrsService {
       card.lastMistakeDate,
       card.introducedAt,
     );
-    processReview(card, rating, log: false);
+    processReview(card, rating);
     final result = card.dueDate.difference(card.lastReviewed ?? DateTime.now());
     card.lastReviewed = saved.$1;
     card.lastRating = saved.$2;
@@ -94,9 +91,9 @@ class SrsService {
   /// Applies the SM-2 algorithm to update an SRS card based on user rating.
   ///
   /// Again and Hard are rescheduled within 24 h ([againDelay], [hardDelay]).
-  /// Their intervals in days are not visible there, so they are logged
-  /// (`adb logcat -s flutter`) unless [log] is false.
-  static void processReview(SrsCard card, SrsRating rating, {bool log = true}) {
+  /// The interval in days they leave on the card is not shown; in debug
+  /// builds the review log keeps it (`ReviewLog`).
+  static void processReview(SrsCard card, SrsRating rating) {
     final now = DateTime.now();
     card.lastReviewed = now;
     card.lastRating = rating;
@@ -111,10 +108,6 @@ class SrsService {
         card.dueDate = now.add(againDelay);
         card.lapses += 1;
         card.lastMistakeDate = now;
-        if (log) {
-          // Interval the card gets when the retry is answered Good.
-          _log(card, rating, againDelay, goodInterval(card));
-        }
         break;
 
       case SrsRating.hard:
@@ -124,7 +117,6 @@ class SrsService {
         card.easeFactor = max(1.3, card.easeFactor - 0.15);
         card.status = SrsStatus.review;
         card.dueDate = now.add(hardDelay);
-        if (log) _log(card, rating, hardDelay, hidden);
         break;
 
       case SrsRating.good:
@@ -142,20 +134,5 @@ class SrsService {
         card.dueDate = now.add(Duration(days: card.interval));
         break;
     }
-  }
-
-  static void _log(
-    SrsCard card,
-    SrsRating rating,
-    Duration shown,
-    int hiddenDays,
-  ) {
-    // Keep `flutter test` output quiet; this is for logcat only.
-    if (!kIsWeb && Platform.environment.containsKey('FLUTTER_TEST')) return;
-    debugPrint(
-      'SRS ${rating.name}: card ${card.id} shown ${formatDuration(shown)}, '
-      'hidden interval ${hiddenDays}d, reps ${card.repetitions}, '
-      'ease ${card.easeFactor.toStringAsFixed(2)}',
-    );
   }
 }

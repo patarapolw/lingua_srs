@@ -9,11 +9,13 @@ import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
 import '../languages/language_support.dart';
+import '../models/review_log_entry.dart';
 import '../models/srs_card.dart';
 import '../models/vocab_item.dart';
 import '../providers/app_provider.dart';
 import '../services/ai/ai_discussion_search.dart';
 import '../services/audio/audio_service.dart';
+import '../services/study/review_log.dart';
 import '../services/study/srs_service.dart';
 import '../services/study/study_queue_order.dart';
 import '../widgets/audio/audio_button.dart';
@@ -144,6 +146,7 @@ class _StudyViewState extends _StudyViewStateBase
 
   @override
   Widget build(BuildContext context) {
+    _noteCardOnScreen();
     // Stop audio the moment the review is left, not when the exit animation
     // ends and dispose() runs. This is tied to the route being popped, never
     // to layout, so rotating the device does not cut audio off.
