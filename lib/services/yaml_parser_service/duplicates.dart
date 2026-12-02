@@ -5,67 +5,46 @@ part of '../yaml_parser_service.dart';
 String _vocabularyKey(String word) =>
     word.trim().replaceAll(RegExp(r'\s+'), ' ').toLowerCase();
 
-/// Hanja (CJK ideographs).
-final _hanja = RegExp(r'[\u3400-\u4DBF\u4E00-\u9FFF\uF900-\uFAFF]');
-
 /// What tells [word], a word of the language [support] is for, apart from
-/// words written alike.
-///
-/// In a language whose words are written as they are read
-/// ([LanguageSupport.targetWordIsReading]), such as Korean, whose Hangul is
-/// how a word is read and its Hanja how it is written: the `hangul` field
-/// ([KnownVocabulary.reading]) is always its reading; the `ko` field
-/// ([KnownVocabulary.word]) is its reading too unless it has Hanja in it,
-/// and then it is its form, as the `hanja` field is. It is compared under
-/// its reading, or its form if it has none.
-///
-/// A word in any other language is written as its target word, which it
-/// is compared under, and read as its `reading` or `pinyin`.
+/// words written alike: its written form and reading, as the language tells
+/// them ([LanguageSupport.wordIdentity]), and the key it is compared under.
 _WordIdentity _identity(KnownVocabulary word, LanguageSupport support) {
-  final target = word.word.trim();
-  if (!support.targetWordIsReading) {
-    return (
-      key: _vocabularyKey(target),
-      form: target,
-      reading: word.reading.trim(),
-    );
-  }
-  final targetIsForm = _hanja.hasMatch(target);
-  final form = word.hanja.trim().isNotEmpty
-      ? word.hanja.trim()
-      : targetIsForm
-      ? target
-      : '';
-  final reading = word.reading.trim().isNotEmpty
-      ? word.reading.trim()
-      : targetIsForm
-      ? ''
-      : target;
+  final identity = support.wordIdentity(
+    word: word.word.trim(),
+    reading: word.reading.trim(),
+    hanja: word.hanja.trim(),
+  );
   return (
-    key: _vocabularyKey(reading.isNotEmpty ? reading : form),
-    form: form,
-    reading: reading,
+    key: _vocabularyKey(identity.key),
+    form: identity.form,
+    reading: identity.reading,
   );
 }
 
-bool _meaningsOverlap(String a, String b) {
-  final senses = _senses(a);
-  final others = _senses(b);
+bool _meaningsOverlap(String a, String b, {required String nativeLanguage}) {
+  final native = LanguageSupport.of(nativeLanguage);
+  final senses = _senses(a, native);
+  final others = _senses(b, native);
   if (senses.isEmpty || others.isEmpty) return true;
   return senses.any(others.contains);
 }
 
-Set<String> _senses(String meaning) => {
+/// The senses of [meaning], written in the language [native] is for: its
+/// parts between commas, semicolons and slashes, in lowercase, without notes
+/// in brackets, punctuation, or what the language sets aside
+/// ([LanguageSupport.senseCore]).
+Set<String> _senses(String meaning, LanguageSupport native) => {
   for (final part
       in meaning
           .toLowerCase()
           .replaceAll(RegExp(r'\([^)]*\)|\[[^\]]*\]'), ' ')
           .split(RegExp(r'[,;/]')))
-    if (part
-            .replaceAll(RegExp(r'[^\p{L}\p{N}\s]+', unicode: true), ' ')
-            .trim()
-            .replaceAll(RegExp(r'\s+'), ' ')
-            .replaceFirst(RegExp(r'^(to )?(be )?((a|an|the) )?'), '')
+    if (native.senseCore(
+          part
+              .replaceAll(RegExp(r'[^\p{L}\p{N}\s]+', unicode: true), ' ')
+              .trim()
+              .replaceAll(RegExp(r'\s+'), ' '),
+        )
         case final sense when sense.isNotEmpty)
       sense,
 };
@@ -74,6 +53,7 @@ VocabularyYamlFilter _withoutKnownVocabulary(
   String yaml,
   Iterable<KnownVocabulary> known, {
   required String language,
+  required String nativeLanguage,
 }) {
   final support = LanguageSupport.of(language);
   final YamlNode root;
@@ -193,7 +173,11 @@ VocabularyYamlFilter _withoutKnownVocabulary(
             other,
       ];
       final duplicate = same.any(
-        (other) => _meaningsOverlap(entry.meaning, other.word.meaning),
+        (other) => _meaningsOverlap(
+          entry.meaning,
+          other.word.meaning,
+          nativeLanguage: nativeLanguage,
+        ),
       );
       if (block && duplicate) {
         removed.add(word);

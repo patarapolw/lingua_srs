@@ -257,15 +257,20 @@ class _AiDiscussionDialogState extends State<AiDiscussionDialog> {
               language)
             ...other.vocabularies,
       ];
-      final filter = YamlParserService.withoutKnownVocabulary(yaml, [
-        for (final vocab in vocabularies)
-          (
-            word: vocab.targetWord,
-            meaning: vocab.translation,
-            hanja: vocab.hanja,
-            reading: vocab.reading,
-          ),
-      ], language: lesson.targetLanguage);
+      final filter = YamlParserService.withoutKnownVocabulary(
+        yaml,
+        [
+          for (final vocab in vocabularies)
+            (
+              word: vocab.targetWord,
+              meaning: vocab.translation,
+              hanja: vocab.hanja,
+              reading: vocab.reading,
+            ),
+        ],
+        language: lesson.targetLanguage,
+        nativeLanguage: lesson.nativeLanguage,
+      );
       return (
         filter: filter,
         hints: SuggestedVocabularyHints.forEntries(
