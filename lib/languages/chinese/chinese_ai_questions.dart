@@ -1,7 +1,8 @@
 import '../language_ai_questions.dart';
 
-/// The questions Mandarin Chinese words get in AI chats: pinyin and tones,
-/// measure words, usage and the like.
+/// What Mandarin Chinese words get in AI chats besides the questions every
+/// language has: follow-ups about pinyin and tones, measure words, characters
+/// and the like, and what the AI is told about Mandarin.
 class ChineseAiQuestions extends LanguageAiQuestions {
   const ChineseAiQuestions();
 
@@ -37,46 +38,28 @@ class ChineseAiQuestions extends LanguageAiQuestions {
     'Show me a short dialogue using it.',
   ];
 
+  @override
+  String get sentenceGrammar =>
+      "Break down this sentence's word order and grammar.";
+
   // A noun is asked its measure word; a verb or adjective, which has no
   // forms to learn, how it takes aspect particles and complements.
 
   @override
-  List<String> wordFirst({
+  List<String> languageFollowUps({
     required String word,
     required bool hasSentence,
     required bool verbOrAdjective,
   }) => [
     _characters(word),
-    if (hasSentence) _sentenceGrammar,
     _pronunciation(word),
     if (verbOrAdjective) _aspect(word) else _measureWord(word),
-    _anotherExample(word),
-  ];
-
-  @override
-  List<String> wordFollowUps({
-    required String word,
-    required bool hasSentence,
-    required bool verbOrAdjective,
-  }) => [
-    if (hasSentence) _sentenceExpressions,
-    _pronunciation(word),
-    if (verbOrAdjective) _aspect(word) else _measureWord(word),
-    _otherUses(word),
-    _anotherExample(word),
     _otherForm(word),
     _quiz(word),
-    _similarWords(word),
   ];
 
   static String _characters(String word) =>
       'What does each character in "$word" mean?';
-
-  static const _sentenceGrammar =
-      "Break down this sentence's word order and grammar.";
-
-  static const _sentenceExpressions =
-      'Which useful phrases from this sentence can I reuse?';
 
   static String _pronunciation(String word) =>
       'How is "$word" pronounced? Give the pinyin and any tone changes.';
@@ -87,17 +70,9 @@ class ChineseAiQuestions extends LanguageAiQuestions {
   static String _aspect(String word) =>
       'How is "$word" used with 了, 过 and complements?';
 
-  static String _otherUses(String word) => 'What other ways can I use "$word"?';
-
   static String _otherForm(String word) =>
       'How is "$word" written in simplified and traditional characters?';
 
   static String _quiz(String word) =>
       'Quiz me on "$word" with 3 short questions.';
-
-  static String _similarWords(String word) =>
-      'How is "$word" different from similar words?';
-
-  static String _anotherExample(String word) =>
-      'Show me more example sentences with "$word".';
 }

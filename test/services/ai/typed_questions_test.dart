@@ -103,12 +103,15 @@ void main() {
       expect(_template('Is it formal?\nOr casual?'), isNull);
     });
 
-    test('names no other text for a language without questions', () {
-      expect(
-        _template('Is it 丁寧?', subject: '食べる', language: 'ja'),
-        'Is it 丁寧?',
-      );
-    });
+    test(
+      'names no other text in a language its script does not tell apart',
+      () {
+        expect(
+          _template('Is it 丁寧?', subject: '食べる', language: 'ja'),
+          'Is it 丁寧?',
+        );
+      },
+    );
   });
 
   group('TypedQuestions.recordUse', () {

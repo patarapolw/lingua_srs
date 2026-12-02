@@ -527,7 +527,7 @@ void main() {
     ) async {
       final (provider, _) = await loadedProvider(tester);
       await openDialog(tester, provider, 'v-apple:new');
-      const question = 'Is "사과" Sino-Korean (Hanja) or native Korean?';
+      const question = 'Give me a mnemonic for "사과" based on its etymology.';
 
       await tester.tap(find.text(question));
       await tester.pumpAndSettle();

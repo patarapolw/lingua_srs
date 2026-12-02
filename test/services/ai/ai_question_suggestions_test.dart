@@ -33,65 +33,113 @@ void main() {
   const sentenceGrammar = "Break down this sentence's grammar and particles.";
   const sentenceSpeechLevel =
       'What speech level is this sentence in? Show the other levels.';
+  const phrases = 'Which useful phrases from this sentence can I reuse?';
+  const similarIdea = 'Which other words express a similar idea?';
+  String mnemonic(String word) =>
+      'Give me a mnemonic for "$word" based on its etymology.';
+  String soundAlike(String word) =>
+      'Which words sound like "$word", and how do I tell them apart?';
+  String otherUses(String word) => 'What other ways can I use "$word"?';
 
   group('AiQuestionSuggestions.wordFirstQuestions', () {
-    test('a noun with a sentence is asked its register and the sentence', () {
-      expect(first(hasSentence: true, verbOrAdjective: false), [
-        'Is "사과" Sino-Korean (Hanja) or native Korean?',
-        sentenceGrammar,
-        'What register is "사과"? Is there a more polite word for it?',
-        sentenceSpeechLevel,
-      ]);
-    });
-
-    test('a noun without a sentence is asked its register and an example', () {
-      expect(first(hasSentence: false, verbOrAdjective: false), [
-        'Is "사과" Sino-Korean (Hanja) or native Korean?',
-        'What register is "사과"? Is there a more polite word for it?',
-        'Show me more example sentences with "사과".',
-      ]);
-    });
-
-    test(
-      'a verb with a sentence is asked if it is irregular and for examples',
-      () {
-        expect(first(hasSentence: true, verbOrAdjective: true), [
-          'Is "먹다" Sino-Korean (Hanja) or native Korean?',
+    test('a Korean word with a sentence starts with a mnemonic and the '
+        'sentence', () {
+      for (final verb in [true, false]) {
+        final word = verb ? '먹다' : '사과';
+        expect(first(hasSentence: true, verbOrAdjective: verb), [
+          mnemonic(word),
           sentenceGrammar,
-          'Is "먹다" irregular? If so, how does it change?',
-          'Show me more example sentences with "먹다".',
+          phrases,
+          similarIdea,
         ]);
-      },
-    );
-
-    test(
-      'a verb without a sentence is asked for examples and speech levels',
-      () {
-        expect(first(hasSentence: false, verbOrAdjective: true), [
-          'Is "먹다" Sino-Korean (Hanja) or native Korean?',
-          'Is "먹다" irregular? If so, how does it change?',
-          'Show me more example sentences with "먹다".',
-          'Show "먹다" in the different speech levels.',
-        ]);
-      },
-    );
-
-    test('only a verb or adjective is asked about forms and endings', () {
-      final noun = first(hasSentence: true, verbOrAdjective: false).join('\n');
-
-      expect(noun, isNot(contains('irregular')));
-      expect(noun, isNot(contains('conjugates')));
-      expect(noun, isNot(contains('speech levels')));
+      }
     });
 
-    test('only a noun and other words are asked their register', () {
-      for (final hasSentence in [true, false]) {
-        final verb = first(
-          hasSentence: hasSentence,
-          verbOrAdjective: true,
-        ).join('\n');
+    test('a Korean word without a sentence gets the questions every '
+        'language has', () {
+      for (final verb in [true, false]) {
+        final word = verb ? '먹다' : '사과';
+        expect(first(hasSentence: false, verbOrAdjective: verb), [
+          mnemonic(word),
+          similarIdea,
+          soundAlike(word),
+          otherUses(word),
+        ]);
+      }
+    });
 
-        expect(verb, isNot(contains('register')));
+    test('Japanese and Spanish words get the same questions', () {
+      for (final (language, word) in [('ja', '食べる'), ('es-MX', 'comer')]) {
+        expect(
+          AiQuestionSuggestions.wordFirstQuestions(
+            language: language,
+            word: word,
+            hasSentence: false,
+            verbOrAdjective: false,
+          ),
+          [mnemonic(word), similarIdea, soundAlike(word), otherUses(word)],
+          reason: language,
+        );
+        expect(
+          AiQuestionSuggestions.wordFirstQuestions(
+            language: language,
+            word: word,
+            hasSentence: true,
+            verbOrAdjective: true,
+          ),
+          [
+            mnemonic(word),
+            "Break down this sentence's grammar.",
+            phrases,
+            similarIdea,
+          ],
+          reason: language,
+        );
+      }
+    });
+
+    test('a Mandarin sentence is broken down by its word order', () {
+      expect(
+        AiQuestionSuggestions.wordFirstQuestions(
+          language: 'zh-TW',
+          word: '學生',
+          hasSentence: true,
+          verbOrAdjective: false,
+        ),
+        [
+          mnemonic('學生'),
+          "Break down this sentence's word order and grammar.",
+          phrases,
+          similarIdea,
+        ],
+      );
+    });
+
+    test('never asks for more example sentences', () {
+      for (final language in ['ko', 'zh', 'ja']) {
+        for (final hasSentence in [true, false]) {
+          for (final verb in [true, false]) {
+            final questions = [
+              ...AiQuestionSuggestions.wordFirstQuestions(
+                language: language,
+                word: 'w',
+                hasSentence: hasSentence,
+                verbOrAdjective: verb,
+              ),
+              ...AiQuestionSuggestions.wordFollowUps(
+                language: language,
+                word: 'w',
+                hasSentence: hasSentence,
+                verbOrAdjective: verb,
+              ),
+            ];
+            expect(
+              questions.join('\n'),
+              isNot(contains('example sentences')),
+              reason: language,
+            );
+          }
+        }
       }
     });
 
@@ -121,58 +169,60 @@ void main() {
   });
 
   group('AiQuestionSuggestions.wordFollowUps', () {
-    test('a noun with a sentence starts with the sentence speech level', () {
+    test('a Korean noun with a sentence: the shared questions, then '
+        'Korean ones', () {
       expect(followUps(hasSentence: true, verbOrAdjective: false), [
+        phrases,
+        similarIdea,
+        soundAlike('사과'),
+        otherUses('사과'),
+        mnemonic('사과'),
         sentenceSpeechLevel,
-        'Which useful phrases from this sentence can I reuse?',
-        'What other ways can I use "사과"?',
-        'Show me more example sentences with "사과".',
-        'How is "사과" pronounced? Which sound rules apply?',
+        'Is "사과" Sino-Korean (Hanja) or native Korean?',
         'What register is "사과"? Is there a more polite word for it?',
+        'How is "사과" pronounced? Which sound rules apply?',
         'Quiz me on "사과" with 3 short questions.',
-        'How is "사과" different from similar words?',
       ]);
     });
 
-    test('a noun without a sentence has nothing about a sentence', () {
-      expect(followUps(hasSentence: false, verbOrAdjective: false), [
-        'What other ways can I use "사과"?',
-        'Show me more example sentences with "사과".',
-        'How is "사과" pronounced? Which sound rules apply?',
-        'What register is "사과"? Is there a more polite word for it?',
-        'Quiz me on "사과" with 3 short questions.',
-        'How is "사과" different from similar words?',
-      ]);
-    });
-
-    test('a verb with a sentence is asked about its forms and sounds', () {
-      expect(followUps(hasSentence: true, verbOrAdjective: true), [
-        sentenceSpeechLevel,
-        'Which useful phrases from this sentence can I reuse?',
+    test('a Korean verb is asked about its forms and sounds', () {
+      expect(followUps(hasSentence: false, verbOrAdjective: true), [
+        similarIdea,
+        soundAlike('먹다'),
+        otherUses('먹다'),
+        mnemonic('먹다'),
+        'Is "먹다" Sino-Korean (Hanja) or native Korean?',
         'Is "먹다" irregular? If so, how does it change?',
-        'What other ways can I use "먹다"?',
-        'Show me more example sentences with "먹다".',
         'Which sound rules affect "먹다" when it conjugates?',
         'Show "먹다" in the different speech levels.',
         'Quiz me on "먹다" in sentences, 3 questions.',
-        'How is "먹다" different from similar words?',
       ]);
     });
 
-    test('a verb without a sentence has nothing about a sentence', () {
-      final questions = followUps(hasSentence: false, verbOrAdjective: true);
+    test('only a Korean verb or adjective is asked about forms and '
+        'endings, and only a noun its register', () {
+      for (final hasSentence in [true, false]) {
+        final noun = followUps(
+          hasSentence: hasSentence,
+          verbOrAdjective: false,
+        ).join('\n');
+        final verb = followUps(
+          hasSentence: hasSentence,
+          verbOrAdjective: true,
+        ).join('\n');
 
-      expect(questions.first, 'Is "먹다" irregular? If so, how does it change?');
-      expect(questions, contains('What other ways can I use "먹다"?'));
-      expect(questions, contains('Show me more example sentences with "먹다".'));
-      expect(questions.join('\n'), isNot(contains('this sentence')));
+        expect(noun, isNot(contains('irregular')));
+        expect(noun, isNot(contains('conjugates')));
+        expect(noun, isNot(contains('different speech levels')));
+        expect(verb, isNot(contains('register')));
+      }
     });
 
-    test('a sentence has a speech level whatever the word is', () {
+    test('a Korean sentence has a speech level whatever the word is', () {
       for (final verb in [true, false]) {
         expect(
-          followUps(hasSentence: true, verbOrAdjective: verb).first,
-          sentenceSpeechLevel,
+          followUps(hasSentence: true, verbOrAdjective: verb),
+          contains(sentenceSpeechLevel),
         );
         expect(
           followUps(hasSentence: false, verbOrAdjective: verb),
@@ -181,19 +231,43 @@ void main() {
       }
     });
 
-    test('a conjugated verb has sound rules, a noun is just pronounced', () {
-      final verb = followUps(hasSentence: false, verbOrAdjective: true);
-      final noun = followUps(hasSentence: false, verbOrAdjective: false);
+    test('a word without a sentence has nothing about a sentence', () {
+      for (final language in ['ko', 'zh', 'ja']) {
+        for (final verb in [true, false]) {
+          final questions = AiQuestionSuggestions.wordFollowUps(
+            language: language,
+            word: 'w',
+            hasSentence: false,
+            verbOrAdjective: verb,
+          );
+          expect(
+            questions.join('\n'),
+            isNot(contains('this sentence')),
+            reason: language,
+          );
+        }
+      }
+    });
 
-      expect(
-        verb,
-        contains('Which sound rules affect "먹다" when it conjugates?'),
-      );
-      expect(verb.join('\n'), isNot(contains('pronounced')));
-      expect(
-        noun,
-        contains('How is "사과" pronounced? Which sound rules apply?'),
-      );
+    test('a Japanese or Spanish word gets only the shared questions', () {
+      for (final language in ['ja', 'es']) {
+        expect(
+          AiQuestionSuggestions.wordFollowUps(
+            language: language,
+            word: 'w',
+            hasSentence: true,
+            verbOrAdjective: true,
+          ),
+          [
+            phrases,
+            similarIdea,
+            soundAlike('w'),
+            otherUses('w'),
+            mnemonic('w'),
+          ],
+          reason: language,
+        );
+      }
     });
 
     test('leaves the sound rules to the AI to name', () {
@@ -211,32 +285,50 @@ void main() {
     });
 
     test('has no repeated question', () {
-      for (final hasSentence in [true, false]) {
-        for (final verb in [true, false]) {
-          final questions = followUps(
-            hasSentence: hasSentence,
-            verbOrAdjective: verb,
-          );
+      for (final language in ['ko', 'zh', 'ja']) {
+        for (final hasSentence in [true, false]) {
+          for (final verb in [true, false]) {
+            final questions = AiQuestionSuggestions.wordFollowUps(
+              language: language,
+              word: 'w',
+              hasSentence: hasSentence,
+              verbOrAdjective: verb,
+            );
 
-          expect(questions.toSet(), hasLength(questions.length));
+            expect(questions.toSet(), hasLength(questions.length));
+          }
         }
       }
     });
 
     test('offers a first question again if it was skipped', () {
-      for (final hasSentence in [true, false]) {
-        for (final verb in [true, false]) {
-          final later = followUps(
-            hasSentence: hasSentence,
-            verbOrAdjective: verb,
-          );
-          final firsts = first(hasSentence: hasSentence, verbOrAdjective: verb);
+      for (final language in ['ko', 'zh', 'ja']) {
+        for (final hasSentence in [true, false]) {
+          for (final verb in [true, false]) {
+            List<String> questions(
+              List<String> Function({
+                required String language,
+                required String word,
+                required bool hasSentence,
+                required bool verbOrAdjective,
+              })
+              get,
+            ) => get(
+              language: language,
+              word: 'w',
+              hasSentence: hasSentence,
+              verbOrAdjective: verb,
+            );
+            final later = questions(AiQuestionSuggestions.wordFollowUps);
 
-          // The origin and the grammar of the sentence are asked once, at the
-          // start. All the others can be asked again if they were skipped.
-          for (final question in firsts.skip(1)) {
-            if (question == sentenceGrammar) continue;
-            expect(later, contains(question), reason: question);
+            // The grammar of the sentence is asked once, at the start. All the
+            // others can be asked again if they were skipped.
+            for (final question in questions(
+              AiQuestionSuggestions.wordFirstQuestions,
+            )) {
+              if (question.contains('Break down')) continue;
+              expect(later, contains(question), reason: question);
+            }
           }
         }
       }
@@ -321,9 +413,11 @@ void main() {
       expect(check('바다', ['nouns']), isFalse);
     });
 
-    test('is false in a language there are no questions for', () {
-      expect(check('먹다', ['verbs'], language: 'ja'), isFalse);
-      expect(check('먹다', const [], language: 'ja'), isFalse);
+    test('in a language with no questions of its own, only a category '
+        'tells', () {
+      expect(check('食べる', ['verbs'], language: 'ja'), isTrue);
+      expect(check('食べる', const [], language: 'ja'), isFalse);
+      expect(check('먹다', ['verbs'], language: ''), isFalse);
     });
   });
 
@@ -372,7 +466,7 @@ void main() {
 
     test('Mandarin words are asked about characters, pinyin and measure '
         'words, not Korean speech levels', () {
-      final noun = AiQuestionSuggestions.wordFirstQuestions(
+      final noun = AiQuestionSuggestions.wordFollowUps(
         language: 'zh-TW',
         word: '學生',
         hasSentence: false,
@@ -427,25 +521,26 @@ void main() {
       );
     });
 
-    test('does not support another language yet', () {
-      for (final language in ['ja', 'es', 'fr', '', 'kor']) {
+    test('supports every language, but not a lesson with none', () {
+      for (final language in ['ja', 'es', 'fr', 'en-GB', 'kor']) {
         expect(
           AiQuestionSuggestions.supports(language),
-          isFalse,
+          isTrue,
           reason: language,
         );
-        expect(first(language), isEmpty, reason: language);
-        expect(
-          AiQuestionSuggestions.wordFollowUps(
-            language: language,
-            word: '사과',
-            hasSentence: true,
-            verbOrAdjective: true,
-          ),
-          isEmpty,
-          reason: language,
-        );
+        expect(first(language), isNotEmpty, reason: language);
       }
+      expect(AiQuestionSuggestions.supports(''), isFalse);
+      expect(first(''), isEmpty);
+      expect(
+        AiQuestionSuggestions.wordFollowUps(
+          language: ' ',
+          word: '사과',
+          hasSentence: true,
+          verbOrAdjective: true,
+        ),
+        isEmpty,
+      );
     });
 
     test('names the subject in the language', () {
@@ -493,10 +588,26 @@ void main() {
       );
     });
 
-    test('will not build a request or a subject for another language', () {
+    test('names another language from its code', () {
+      expect(
+        AiQuestionSuggestions.wordSubject(
+          language: 'ja-JP',
+          word: '林檎',
+          translation: 'apple',
+        ),
+        'the Japanese word "林檎" (apple)',
+      );
+      expect(
+        AiQuestionSuggestions.lessonSubject(language: 'es', title: 'Comida'),
+        'the Spanish lesson "Comida"',
+      );
+    });
+
+    test('will not build a request or a subject for a lesson with no '
+        'language', () {
       expect(
         () => AiQuestionSuggestions.aiRequest(
-          language: 'ja',
+          language: '',
           subject: 's',
           nativeLanguage: 'en',
           question: 'q',
@@ -507,14 +618,10 @@ void main() {
       );
       expect(
         () => AiQuestionSuggestions.wordSubject(
-          language: 'ja',
-          word: 'りんご',
+          language: '',
+          word: 'w',
           translation: 'apple',
         ),
-        throwsArgumentError,
-      );
-      expect(
-        () => AiQuestionSuggestions.lessonSubject(language: 'ja', title: 'x'),
         throwsArgumentError,
       );
     });
@@ -853,6 +960,26 @@ void main() {
       expect(lines, contains('- question 8'));
       expect(lines, contains('- question 19'));
       expect(lines, isNot(contains('- question 7')));
+    });
+  });
+
+  group('AiQuestionSuggestions.aiRequest in another language', () {
+    test('asks a Spanish learner\'s questions with neutral advice', () {
+      final system = AiQuestionSuggestions.aiRequest(
+        language: 'es-MX',
+        subject: 'the Spanish word "comer" (to eat)',
+        nativeLanguage: 'en',
+        question: 'q',
+        answer: 'a',
+        asked: const [],
+      )[0].content;
+
+      expect(system, contains('learner of Spanish'));
+      expect(system, contains('how native speakers actually say it'));
+      expect(system, contains('"How else can I use this word?"'));
+      expect(system, isNot(contains('speech level')));
+      expect(system, isNot(contains('register')));
+      expect(system, isNot(contains('measure word')));
     });
   });
 
