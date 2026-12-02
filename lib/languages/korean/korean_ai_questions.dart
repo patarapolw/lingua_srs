@@ -1,7 +1,8 @@
 import '../language_ai_questions.dart';
 
-/// The questions Korean words get in AI chats: Sino-Korean or native, speech
-/// levels, conjugation, pronunciation and the like.
+/// What Korean words get in AI chats besides the questions every language
+/// has: follow-ups about Sino-Korean or native, speech levels, conjugation,
+/// pronunciation and the like, and what the AI is told about Korean.
 class KoreanAiQuestions extends LanguageAiQuestions {
   const KoreanAiQuestions();
 
@@ -37,56 +38,34 @@ class KoreanAiQuestions extends LanguageAiQuestions {
     'Show me a short dialogue using it.',
   ];
 
+  @override
+  String get sentenceGrammar =>
+      "Break down this sentence's grammar and particles.";
+
   // A verb or adjective is on the card in its dictionary form, so what is
   // asked about it is its forms, and speech levels show in the endings. A noun
   // has no endings, so it is asked about its register instead. A sentence has
   // a speech level whatever the word is.
 
   @override
-  List<String> wordFirst({
+  List<String> languageFollowUps({
     required String word,
     required bool hasSentence,
     required bool verbOrAdjective,
   }) => [
+    if (hasSentence) _sentenceSpeechLevel,
     _origin(word),
-    if (hasSentence) _sentenceGrammar,
     if (verbOrAdjective) _irregular(word) else _register(word),
-    if (verbOrAdjective) _anotherExample(word),
-    if (verbOrAdjective) _speechLevels(word),
-    if (hasSentence) _sentenceSpeechLevel,
-    if (!verbOrAdjective) _anotherExample(word),
-  ];
-
-  @override
-  List<String> wordFollowUps({
-    required String word,
-    required bool hasSentence,
-    required bool verbOrAdjective,
-  }) => [
-    if (hasSentence) _sentenceSpeechLevel,
-    if (hasSentence) _sentenceExpressions,
-    if (verbOrAdjective) _irregular(word),
-    _otherUses(word),
-    _anotherExample(word),
     verbOrAdjective ? _conjugatedSounds(word) : _pronunciation(word),
-    if (verbOrAdjective) _speechLevels(word) else _register(word),
+    if (verbOrAdjective) _speechLevels(word),
     verbOrAdjective ? _quizInSentences(word) : _quiz(word),
-    _similarWords(word),
   ];
 
   static String _origin(String word) =>
       'Is "$word" Sino-Korean (Hanja) or native Korean?';
 
-  static const _sentenceGrammar =
-      "Break down this sentence's grammar and particles.";
-
   static const _sentenceSpeechLevel =
       'What speech level is this sentence in? Show the other levels.';
-
-  static const _sentenceExpressions =
-      'Which useful phrases from this sentence can I reuse?';
-
-  static String _otherUses(String word) => 'What other ways can I use "$word"?';
 
   static String _register(String word) =>
       'What register is "$word"? Is there a more polite word for it?';
@@ -108,10 +87,4 @@ class KoreanAiQuestions extends LanguageAiQuestions {
 
   static String _quizInSentences(String word) =>
       'Quiz me on "$word" in sentences, 3 questions.';
-
-  static String _similarWords(String word) =>
-      'How is "$word" different from similar words?';
-
-  static String _anotherExample(String word) =>
-      'Show me more example sentences with "$word".';
 }

@@ -3,16 +3,21 @@ import 'dart:convert';
 import '../../models/ai_discussion_message.dart';
 import '../../languages/language_ai_questions.dart';
 import '../../languages/language_support.dart';
+import '../locale_names.dart';
 import '../../models/vocab_item.dart';
 
 /// The questions the AI chats offer as buttons.
 ///
-/// What is asked depends on the language being learned, so each language has
-/// its own set of questions ([LanguageSupport.aiQuestions]), and a language
-/// without one gets no word questions and no AI suggestions. Korean and
-/// Mandarin Chinese have one, in their folders under `lib/languages/`. To add
-/// a language, extend [LanguageAiQuestions] there and return it from its
-/// `LanguageSupport`.
+/// Every language gets the same word questions, which work whatever the
+/// language: a mnemonic from the word's etymology, other words for the same
+/// idea, words that sound alike, other uses, and for a card with a sentence
+/// its grammar and the phrases it has to reuse. A language with its own set
+/// ([LanguageSupport.aiQuestions]) words the grammar question for itself and
+/// adds follow-ups of its own after the shared ones; Korean and Mandarin
+/// Chinese have one, in their folders under `lib/languages/`. To add one,
+/// extend [LanguageAiQuestions] there and return it from its
+/// `LanguageSupport`. Any other language gets [NeutralAiQuestions], named
+/// from its code.
 ///
 /// After an answer, a few of the fixed questions are swapped for questions the
 /// AI suggests from that answer, and the result never has more than
@@ -39,7 +44,8 @@ class AiQuestionSuggestions {
   static const maxAiQuestionLength = 80;
 
   /// Whether there are questions for [language], a code like `ko` (a region
-  /// as in `ko-KR` and the English name are accepted too).
+  /// as in `ko-KR` and the English name are accepted too). Every language has
+  /// them; only a lesson with no language has none.
   static bool supports(String language) => _forLanguage(language) != null;
 
   /// [language] as a lowercase code without a region: `ko` for `ko-KR` and
@@ -58,7 +64,8 @@ class AiQuestionSuggestions {
   }
 
   /// Whether [text] has words written in [language], such as a word or phrase
-  /// it asks about. False for a language that is not [supports]ed.
+  /// it asks about. False for a language that is not [supports]ed, and for one
+  /// whose script does not tell it apart.
   static bool hasTargetText({required String language, required String text}) =>
       _forLanguage(language)?.hasTargetText(text) ?? false;
 
@@ -97,38 +104,70 @@ class AiQuestionSuggestions {
     r'interjection|counter)',
   );
 
-  /// Questions for a word chat that has no messages yet. Nothing is asked of
-  /// the AI to show them. None for a language that is not [supports]ed.
+  /// Questions for a word chat that has no messages yet, the same in every
+  /// language but for the wording of the grammar question. Nothing is asked
+  /// of the AI to show them. None for a language that is not [supports]ed.
   static List<String> wordFirstQuestions({
     required String language,
     required String word,
     required bool hasSentence,
     required bool verbOrAdjective,
-  }) =>
-      (_forLanguage(language)?.wordFirst(
-                word: word,
-                hasSentence: hasSentence,
-                verbOrAdjective: verbOrAdjective,
-              ) ??
-              const <String>[])
-          .take(maxQuestions)
-          .toList();
+  }) {
+    final questions = _forLanguage(language);
+    if (questions == null) return const [];
+    return [
+      mnemonic(word),
+      if (hasSentence) questions.sentenceGrammar,
+      if (hasSentence) sentenceExpressions,
+      similarIdea,
+      soundAlike(word),
+      otherUses(word),
+    ].take(maxQuestions).toList();
+  }
 
-  /// Questions for a word chat that has messages, most useful first. Those
-  /// already asked are left out by [followUps]. None for a language that is
-  /// not [supports]ed.
+  /// Questions for a word chat that has messages, most useful first: the ones
+  /// every language has, then the language's own. Those already asked are
+  /// left out by [followUps]. None for a language that is not [supports]ed.
   static List<String> wordFollowUps({
     required String language,
     required String word,
     required bool hasSentence,
     required bool verbOrAdjective,
-  }) =>
-      _forLanguage(language)?.wordFollowUps(
+  }) {
+    final questions = _forLanguage(language);
+    if (questions == null) return const [];
+    return [
+      if (hasSentence) sentenceExpressions,
+      similarIdea,
+      soundAlike(word),
+      otherUses(word),
+      mnemonic(word),
+      ...questions.languageFollowUps(
         word: word,
         hasSentence: hasSentence,
         verbOrAdjective: verbOrAdjective,
-      ) ??
-      const [];
+      ),
+    ];
+  }
+
+  /// Asks for a way to remember [word] from where it comes from, which works
+  /// in any language, with or without Chinese characters.
+  static String mnemonic(String word) =>
+      'Give me a mnemonic for "$word" based on its etymology.';
+
+  /// Asks for other words for the idea of the chat's word.
+  static const similarIdea = 'Which other words express a similar idea?';
+
+  /// Asks for words that are easy to mix up with [word] by their sound.
+  static String soundAlike(String word) =>
+      'Which words sound like "$word", and how do I tell them apart?';
+
+  /// Asks how else [word] is used.
+  static String otherUses(String word) => 'What other ways can I use "$word"?';
+
+  /// Asks for the phrases of the card's sentence worth learning.
+  static const sentenceExpressions =
+      'Which useful phrases from this sentence can I reuse?';
 
   /// What the AI is asked about when it suggests questions about a word. A verb
   /// or adjective is on the card in its dictionary form, and the AI is told.
@@ -323,9 +362,14 @@ class AiQuestionSuggestions {
     return questions;
   }
 
-  /// The questions for [language], or null if there are none.
-  static LanguageAiQuestions? _forLanguage(String language) =>
-      LanguageSupport.of(languageCode(language)).aiQuestions;
+  /// The questions for [language]: its own, or else the neutral ones named
+  /// after it. Null for a lesson with no language.
+  static LanguageAiQuestions? _forLanguage(String language) {
+    final code = languageCode(language);
+    if (code.isEmpty) return null;
+    return LanguageSupport.of(code).aiQuestions ??
+        NeutralAiQuestions(LocaleNames.of(code));
+  }
 
   static LanguageAiQuestions _require(String language) =>
       _forLanguage(language) ??

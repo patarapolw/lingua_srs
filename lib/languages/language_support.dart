@@ -185,9 +185,10 @@ class LanguageSupport {
   /// Null when the language has none.
   String? get aiSimilarMeaningExample => null;
 
-  /// The questions the AI chats offer about this language's words, and what
-  /// the AI is told about it. Null for a language without its own questions:
-  /// its chats offer no word questions and no AI-suggested ones.
+  /// The follow-up questions the AI chats offer about this language's words
+  /// besides those every language gets, and what the AI is told about it.
+  /// Null for a language without its own: it gets the neutral ones
+  /// (`NeutralAiQuestions`).
   LanguageAiQuestions? get aiQuestions => null;
 
   /// The roots [word] shares with its other forms, each with what was taken
