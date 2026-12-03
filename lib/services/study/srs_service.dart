@@ -46,7 +46,8 @@ class SrsService {
   static const int daysPerMonth = 30;
 
   /// The shortest gap between Good and Easy once Easy is a month or more:
-  /// 0.1 month, so the two never show the same month label.
+  /// 0.1 month, so the two never show the same month label
+  /// ([formatGoodEasy]).
   static const int monthGapDays = daysPerMonth ~/ 10;
 
   /// A short label for [d]: minutes, hours, days, then months with one
@@ -57,15 +58,52 @@ class SrsService {
     if (d.inHours < 24) return '${d.inHours}h';
     final days = d.inDays;
     if (days < daysPerMonth) return '${days}d';
-    if (days < 365) {
-      final months = days / daysPerMonth;
-      final tenths = (months * 10).round();
-      if (tenths >= 100) return '${months.round()}mo';
-      final whole = tenths ~/ 10;
-      final tenth = tenths % 10;
-      return tenth == 0 ? '${whole}mo' : '$whole.${tenth}mo';
-    }
+    if (days < 365) return _monthLabel(days, decimalFrom10: false);
     return '${(days / 365).toStringAsFixed(1)}y';
+  }
+
+  /// [days] in months with one decimal, without a trailing `.0`. Past
+  /// 10 months the decimal is kept only when [decimalFrom10].
+  static String _monthLabel(int days, {required bool decimalFrom10}) {
+    final tenths = (days * 10 / daysPerMonth).round();
+    if (tenths >= 100 && !decimalFrom10) return '${(tenths / 10).round()}mo';
+    final whole = tenths ~/ 10;
+    final tenth = tenths % 10;
+    return tenth == 0 ? '${whole}mo' : '$whole.${tenth}mo';
+  }
+
+  /// The labels for the Good and Easy buttons, given how long each would
+  /// wait. They are [formatDuration] unless that shows both the same (from
+  /// 10 months, where months are whole, or in years): then both are given
+  /// in months with one decimal, which [easyInterval]'s [monthGapDays]
+  /// keeps apart.
+  static ({String good, String easy}) formatGoodEasy(
+    Duration good,
+    Duration easy,
+  ) {
+    final goodLabel = formatDuration(good);
+    final easyLabel = formatDuration(easy);
+    if (goodLabel != easyLabel || good.inDays < daysPerMonth) {
+      return (good: goodLabel, easy: easyLabel);
+    }
+    return (
+      good: _monthLabel(good.inDays, decimalFrom10: true),
+      easy: _monthLabel(easy.inDays, decimalFrom10: true),
+    );
+  }
+
+  /// The label on [rating]'s button for [card]: how long until it is next
+  /// due, as [formatDuration] gives it, with Good and Easy kept apart by
+  /// [formatGoodEasy].
+  static String nextInLabel(SrsCard card, SrsRating rating) {
+    if (rating != SrsRating.good && rating != SrsRating.easy) {
+      return formatDuration(previewInterval(card, rating));
+    }
+    final labels = formatGoodEasy(
+      previewInterval(card, SrsRating.good),
+      previewInterval(card, SrsRating.easy),
+    );
+    return rating == SrsRating.good ? labels.good : labels.easy;
   }
 
   /// Days until the next review if [card] is rated Good now. Past the first

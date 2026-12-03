@@ -71,7 +71,7 @@ mixin _SessionArea on _StudyViewStateBase {
         status: record.oldStatus,
       );
     }
-    return SrsService.formatDuration(SrsService.previewInterval(card, rating));
+    return SrsService.nextInLabel(card, rating);
   }
 
   @override
