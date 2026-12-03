@@ -228,7 +228,7 @@ class _VocabEditDialogState extends State<VocabEditDialog>
                         ],
                       ),
                       if (!widget.isNew) ...[
-                        ..._writingFields(provider),
+                        ..._writingFields(provider, theme),
                         const SizedBox(height: 16),
                         _duplicateFrontWarning(
                           provider,
@@ -1592,65 +1592,118 @@ class _VocabEditDialogState extends State<VocabEditDialog>
   /// reading and kanji for Japanese, and a reading for any other language;
   /// *Also written* for every language. A field that already has text is
   /// always shown, whatever the language, so it can be edited or cleared.
-  List<Widget> _writingFields(AppProvider provider) {
+  ///
+  /// The reading is always shown. The other forms show only when the word
+  /// has them; empty ones wait in *Other forms*, which starts collapsed
+  /// (#349). Whether a form has text is read from the saved word, so a field
+  /// being cleared stays out until the dialog is saved, and one being filled
+  /// in stays in the section.
+  List<Widget> _writingFields(AppProvider provider, ThemeData theme) {
     // With the lesson not found, the neutral fields.
     final support = _language(provider);
     bool offers(WordForm form, String text) =>
         support.formFields.contains(form) || text.isNotEmpty;
-    final fields = [
-      if (offers(WordForm.reading, widget.vocab.reading))
-        (
-          key: 'vocab-reading-field',
-          controller: _readingCtrl,
-          label: support.readingLabel,
-          hint: support.readingHint,
-        ),
+    final forms = [
       if (offers(WordForm.simplified, widget.vocab.simplified))
         (
           key: 'vocab-simplified-field',
           controller: _simplifiedCtrl,
+          name: 'Simplified',
           label: 'Simplified (optional)',
+          saved: widget.vocab.simplified,
           hint: 'e.g. 学生',
         ),
       if (offers(WordForm.traditional, widget.vocab.traditional))
         (
           key: 'vocab-traditional-field',
           controller: _traditionalCtrl,
+          name: 'Traditional',
           label: 'Traditional (optional)',
+          saved: widget.vocab.traditional,
           hint: 'e.g. 學生',
         ),
       if (offers(WordForm.hanja, widget.vocab.hanja))
         (
           key: 'vocab-hanja-field',
           controller: _hanjaCtrl,
+          name: 'Hanja',
           label: 'Hanja (optional)',
+          saved: widget.vocab.hanja,
           hint: 'e.g. 學生 for 학생',
         ),
       if (offers(WordForm.kanji, widget.vocab.kanji))
         (
           key: 'vocab-kanji-field',
           controller: _kanjiCtrl,
+          name: 'Kanji',
           label: 'Kanji (optional)',
+          saved: widget.vocab.kanji,
           hint: 'e.g. 寿司 for すし',
         ),
       (
         key: 'vocab-variants-field',
         controller: _variantsCtrl,
+        name: 'Also written',
         label: 'Also written (optional)',
+        saved: widget.vocab.variants,
         hint: 'Other spellings or variant characters',
       ),
     ];
+    Widget fieldOf(
+      String key,
+      TextEditingController controller,
+      String label,
+      String? hint,
+    ) => TextField(
+      key: ValueKey(key),
+      controller: controller,
+      decoration: InputDecoration(
+        labelText: label,
+        hintText: hint,
+        helperText: 'Separate alternatives with /',
+        border: const OutlineInputBorder(),
+      ),
+    );
+    final shown = forms.where((form) => form.saved.isNotEmpty);
+    final empty = forms.where((form) => form.saved.isEmpty).toList();
     return [
-      for (final field in fields) ...[
+      if (offers(WordForm.reading, widget.vocab.reading)) ...[
         const SizedBox(height: 16),
-        TextField(
-          key: ValueKey(field.key),
-          controller: field.controller,
-          decoration: InputDecoration(
-            labelText: field.label,
-            hintText: field.hint,
-            helperText: 'Separate alternatives with /',
-            border: const OutlineInputBorder(),
+        fieldOf(
+          'vocab-reading-field',
+          _readingCtrl,
+          support.readingLabel,
+          support.readingHint,
+        ),
+      ],
+      for (final form in shown) ...[
+        const SizedBox(height: 16),
+        fieldOf(form.key, form.controller, form.label, form.hint),
+      ],
+      if (empty.isNotEmpty) ...[
+        const SizedBox(height: 8),
+        Theme(
+          data: theme.copyWith(dividerColor: Colors.transparent),
+          child: ExpansionTile(
+            key: const ValueKey('vocab-other-forms'),
+            maintainState: true,
+            tilePadding: EdgeInsets.zero,
+            title: Text(
+              'Other forms',
+              style: theme.textTheme.titleSmall?.copyWith(
+                fontWeight: FontWeight.bold,
+              ),
+            ),
+            subtitle: Text(
+              empty.map((form) => form.name).join(', '),
+              style: theme.textTheme.bodySmall,
+            ),
+            children: [
+              for (final form in empty) ...[
+                const SizedBox(height: 8),
+                fieldOf(form.key, form.controller, form.label, form.hint),
+              ],
+            ],
           ),
         ),
       ],

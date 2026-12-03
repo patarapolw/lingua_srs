@@ -67,6 +67,9 @@ void main() {
 
     // The word's field is named after its lesson's language (#296).
     expect(find.widgetWithText(TextField, 'Korean *'), findsOneWidget);
+    // Empty, Hanja waits in the collapsed section (#349).
+    expect(find.widgetWithText(TextField, 'Hanja (optional)'), findsNothing);
+    await openOtherForms(tester);
     expect(find.widgetWithText(TextField, 'Hanja (optional)'), findsOneWidget);
     expect(find.widgetWithText(TextField, 'Pinyin (optional)'), findsNothing);
     expect(find.widgetWithText(TextField, 'Reading (optional)'), findsNothing);
@@ -113,7 +116,10 @@ void main() {
     // Korean offers no reading field, but one with text stays editable.
     final reading = find.widgetWithText(TextField, 'Reading (optional)');
     expect(tester.widget<TextField>(reading).controller!.text, 'haksaeng');
-    expect(find.widgetWithText(TextField, 'Hanja (optional)'), findsOneWidget);
+    expect(
+      find.widgetWithText(TextField, 'Hanja (optional)', skipOffstage: false),
+      findsOneWidget,
+    );
   });
 
   testWidgets('Edit dialog offers a reading and kanji for a Japanese word', (
@@ -144,6 +150,9 @@ void main() {
       find.widgetWithText(TextField, 'Reading (optional)'),
       findsOneWidget,
     );
+    // Empty, Kanji waits in the collapsed section (#349).
+    expect(find.widgetWithText(TextField, 'Kanji (optional)'), findsNothing);
+    await openOtherForms(tester);
     expect(find.widgetWithText(TextField, 'Kanji (optional)'), findsOneWidget);
     expect(find.widgetWithText(TextField, 'Hanja (optional)'), findsNothing);
     expect(find.widgetWithText(TextField, 'Pinyin (optional)'), findsNothing);
@@ -248,6 +257,7 @@ void main() {
 
     final pinyin = find.widgetWithText(TextField, 'Pinyin (optional)');
     expect(tester.widget<TextField>(pinyin).controller!.text, 'xuésheng');
+    await openOtherForms(tester);
     expect(
       find.widgetWithText(TextField, 'Simplified (optional)'),
       findsOneWidget,
@@ -338,4 +348,131 @@ void main() {
       findsOneWidget,
     );
   });
+
+  group('Other forms (#349)', () {
+    /// Opens [vocab] in a Mandarin lesson, returning the lesson's id.
+    Future<String> open(WidgetTester tester, VocabItem vocab) async {
+      final provider = await pumpApp(tester);
+      final lesson = Lesson(
+        title: 'Chinese',
+        targetLanguage: 'zh-CN',
+        vocabularies: [vocab],
+      );
+      provider.lessons.add(lesson);
+      unawaited(
+        VocabEditDialog.show(
+          tester.element(find.byType(Scaffold).first),
+          vocab,
+          lessonId: lesson.id,
+        ),
+      );
+      await tester.pumpAndSettle();
+      return lesson.id;
+    }
+
+    Finder field(String label) =>
+        find.widgetWithText(TextField, '$label (optional)');
+
+    testWidgets('hold the empty forms, collapsed, under the reading', (
+      tester,
+    ) async {
+      await open(
+        tester,
+        VocabItem(
+          targetWord: '学生',
+          translation: 'student',
+          reading: 'xuésheng',
+          pos: 'nouns',
+        ),
+      );
+
+      expect(field('Pinyin'), findsOneWidget);
+      expect(field('Simplified'), findsNothing);
+      expect(field('Traditional'), findsNothing);
+      expect(field('Also written'), findsNothing);
+      expect(
+        find.text('Simplified, Traditional, Also written'),
+        findsOneWidget,
+      );
+
+      await openOtherForms(tester);
+      expect(field('Simplified'), findsOneWidget);
+      expect(field('Traditional'), findsOneWidget);
+      expect(field('Also written'), findsOneWidget);
+    });
+
+    testWidgets('leave out a form with text', (tester) async {
+      await open(
+        tester,
+        VocabItem(
+          targetWord: '学生',
+          translation: 'student',
+          traditional: '學生',
+          pos: 'nouns',
+        ),
+      );
+
+      expect(field('Traditional'), findsOneWidget);
+      expect(find.text('Simplified, Also written'), findsOneWidget);
+    });
+
+    testWidgets('keep a field being cleared out until saved', (tester) async {
+      await open(
+        tester,
+        VocabItem(
+          targetWord: '学生',
+          translation: 'student',
+          traditional: '學生',
+          pos: 'nouns',
+        ),
+      );
+
+      await tester.enterText(field('Traditional'), '');
+      await tester.pumpAndSettle();
+      expect(field('Traditional'), findsOneWidget);
+    });
+
+    testWidgets('save a form typed there, shown out of it next time', (
+      tester,
+    ) async {
+      final vocab = VocabItem(
+        targetWord: '学生',
+        translation: 'student',
+        pos: 'nouns',
+      );
+      final lessonId = await open(tester, vocab);
+
+      await openOtherForms(tester);
+      await tester.enterText(field('Traditional'), '學生');
+      await tester.pumpAndSettle();
+      // Still in the section while it is being typed.
+      expect(
+        find.text('Simplified, Traditional, Also written'),
+        findsOneWidget,
+      );
+      await tester.tap(find.widgetWithText(FilledButton, 'Save'));
+      await tester.pumpAndSettle();
+      expect(vocab.traditional, '學生');
+
+      unawaited(
+        VocabEditDialog.show(
+          tester.element(find.byType(Scaffold).first),
+          vocab,
+          lessonId: lessonId,
+        ),
+      );
+      await tester.pumpAndSettle();
+      final traditional = field('Traditional');
+      expect(tester.widget<TextField>(traditional).controller!.text, '學生');
+      expect(find.text('Simplified, Also written'), findsOneWidget);
+    });
+  });
+}
+
+/// Opens the edit dialog's collapsed *Other forms* section (#349).
+Future<void> openOtherForms(WidgetTester tester) async {
+  final title = find.text('Other forms');
+  await tester.ensureVisible(title);
+  await tester.tap(title);
+  await tester.pumpAndSettle();
 }
