@@ -91,6 +91,70 @@ void main() {
     });
   });
 
+  group('Month labels', () {
+    String label(int days) => SrsService.formatDuration(Duration(days: days));
+
+    test('show one decimal below 10 months', () {
+      expect(label(29), '29d');
+      expect(label(33), '1.1mo');
+      expect(label(45), '1.5mo');
+      expect(label(100), '3.3mo');
+      expect(label(296), '9.9mo');
+    });
+
+    test('drop a trailing .0', () {
+      expect(label(30), '1mo');
+      expect(label(60), '2mo');
+      expect(label(271), '9mo');
+    });
+
+    test('are whole from 10 months', () {
+      expect(label(299), '10mo');
+      expect(label(300), '10mo');
+      expect(label(330), '11mo');
+      expect(label(364), '12mo');
+      expect(label(365), '1.0y');
+    });
+
+    test('Good and Easy never share a month label', () {
+      // An ease below the 1.3 floor (as old or imported data may hold) is
+      // where Easy's own growth no longer keeps it 0.1 month ahead.
+      for (var repetitions = 2; repetitions < 8; repetitions++) {
+        for (var interval = 15; interval < 300; interval++) {
+          for (final ease in [0.8, 1.0, 1.3, 2.5]) {
+            final card = cardWith(
+              interval: interval,
+              repetitions: repetitions,
+              easeFactor: ease,
+            );
+            final good = SrsService.goodInterval(card);
+            final easy = SrsService.easyInterval(card);
+            final reason = 'reps $repetitions, interval $interval, ease $ease';
+
+            if (good + 1 >= SrsService.daysPerMonth) {
+              expect(easy - good, greaterThanOrEqualTo(3), reason: reason);
+            }
+            if (easy < 299) {
+              expect(
+                SrsService.formatDuration(Duration(days: easy)),
+                isNot(SrsService.formatDuration(Duration(days: good))),
+                reason: reason,
+              );
+            }
+          }
+        }
+      }
+    });
+
+    test('Easy is pushed 3 days past Good when its growth is too small', () {
+      // 30 * 0.8 = 24, so Good is 31; Easy's 30 * 0.8 * 1.3 = 31.2 -> 31.
+      final card = cardWith(interval: 30, repetitions: 3, easeFactor: 0.8);
+
+      expect(SrsService.goodInterval(card), 31);
+      expect(SrsService.easyInterval(card), 34);
+    });
+  });
+
   group('Good growth', () {
     test('Good always leaves a 1 day card, even at the ease floor', () {
       final card = cardWith(interval: 1, repetitions: 5, easeFactor: 1.3);

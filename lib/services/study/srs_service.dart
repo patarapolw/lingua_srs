@@ -42,12 +42,29 @@ class SrsService {
     return result;
   }
 
+  /// Days in a month, as [formatDuration] counts them.
+  static const int daysPerMonth = 30;
+
+  /// The shortest gap between Good and Easy once Easy is a month or more:
+  /// 0.1 month, so the two never show the same month label.
+  static const int monthGapDays = daysPerMonth ~/ 10;
+
+  /// A short label for [d]: minutes, hours, days, then months with one
+  /// decimal below 10 (`1.5mo`, a whole number without `.0`: `2mo`), whole
+  /// months from 10, and years past 365 days.
   static String formatDuration(Duration d) {
     if (d.inMinutes < 60) return '${max(1, d.inMinutes)}m';
     if (d.inHours < 24) return '${d.inHours}h';
     final days = d.inDays;
-    if (days < 30) return '${days}d';
-    if (days < 365) return '${(days / 30).round()}mo';
+    if (days < daysPerMonth) return '${days}d';
+    if (days < 365) {
+      final months = days / daysPerMonth;
+      final tenths = (months * 10).round();
+      if (tenths >= 100) return '${months.round()}mo';
+      final whole = tenths ~/ 10;
+      final tenth = tenths % 10;
+      return tenth == 0 ? '${whole}mo' : '$whole.${tenth}mo';
+    }
     return '${(days / 365).toStringAsFixed(1)}y';
   }
 
@@ -63,7 +80,8 @@ class SrsService {
   }
 
   /// Days until the next review if [card] is rated Easy now. Always longer
-  /// than [goodInterval], and at least 2 days.
+  /// than [goodInterval], and at least 2 days. Once Easy would reach a month,
+  /// it is at least [monthGapDays] past Good, so their month labels differ.
   static int easyInterval(SrsCard card) {
     final repetitions = card.repetitions + 1;
     final int raw;
@@ -74,7 +92,9 @@ class SrsService {
     } else {
       raw = (card.interval * card.easeFactor * 1.3).round();
     }
-    return max(max(2, goodInterval(card) + 1), raw);
+    final good = goodInterval(card);
+    final gap = good + 1 >= daysPerMonth ? monthGapDays : 1;
+    return max(max(2, good + gap), raw);
   }
 
   /// The hidden interval in days that a Hard review gives the card. It is not
