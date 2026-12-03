@@ -88,13 +88,24 @@ class SrsService {
     return min(raw, good - 1);
   }
 
+  /// Whether [card] was rated Again and has not been answered right since:
+  /// it is in the 1 h relearning step, waiting for Hard, Good or Easy.
+  static bool isRelearning(SrsCard card) =>
+      card.status == SrsStatus.learning && card.interval == 0;
+
   /// Applies the SM-2 algorithm to update an SRS card based on user rating.
   ///
   /// Again and Hard are rescheduled within 24 h ([againDelay], [hardDelay]).
   /// The interval in days they leave on the card is not shown; while
   /// `ReviewLog.enabled`, the review log keeps it.
+  ///
+  /// Again on a card that is still relearning ([isRelearning]) brings it back
+  /// in [againDelay] as usual, but counts no new lapse and takes no more ease:
+  /// those belong to forgetting a learned card, not to failing the relearning
+  /// step (#344).
   static void processReview(SrsCard card, SrsRating rating) {
     final now = DateTime.now();
+    final relearning = isRelearning(card);
     card.lastReviewed = now;
     card.lastRating = rating;
     if (card.status == SrsStatus.isNew) card.introducedAt = now;
@@ -103,10 +114,12 @@ class SrsService {
       case SrsRating.again:
         card.repetitions = 0;
         card.interval = 0;
-        card.easeFactor = max(1.3, card.easeFactor - 0.2);
+        if (!relearning) {
+          card.easeFactor = max(1.3, card.easeFactor - 0.2);
+          card.lapses += 1;
+        }
         card.status = SrsStatus.learning;
         card.dueDate = now.add(againDelay);
-        card.lapses += 1;
         card.lastMistakeDate = now;
         break;
 
