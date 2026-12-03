@@ -1,8 +1,11 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:lingua_srs/providers/app_provider.dart';
 import 'package:lingua_srs/services/yaml_parser_service.dart';
 import 'package:lingua_srs/views/yaml_import_view.dart';
 import 'package:lingua_srs/widgets/markdown/markdown_text_field.dart';
+import 'package:provider/provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
   testWidgets('offers separate file and folder import actions', (tester) async {
@@ -18,6 +21,77 @@ void main() {
     expect(find.textContaining('.md, .yaml, .yml, or .zip'), findsNothing);
     expect(find.text('Pick File'), findsNothing);
     expect(find.text('Pick ZIP'), findsNothing);
+  });
+
+  group('Pleco export', () {
+    // Narrower than 700, as a phone: the file button is an icon, its tooltip
+    // seen on long press.
+    Future<void> open(WidgetTester tester, String? shown) async {
+      await tester.binding.setSurfaceSize(const Size(600, 800));
+      YamlImportView.debugSupportsFolderImport = false;
+      addTearDown(() {
+        YamlImportView.debugSupportsFolderImport = null;
+        tester.binding.setSurfaceSize(null);
+      });
+      SharedPreferences.setMockInitialValues({
+        'lingua_srs_windows_legacy_migration_complete': true,
+      });
+      final provider = _ShownLanguage(shown);
+      addTearDown(provider.dispose);
+      for (var i = 0; i < 100 && provider.isLoading; i++) {
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 20)),
+        );
+        await tester.pump(const Duration(milliseconds: 20));
+      }
+      await tester.pumpWidget(
+        ChangeNotifierProvider<AppProvider>.value(
+          value: provider,
+          child: const MaterialApp(home: YamlImportView()),
+        ),
+      );
+      await tester.pumpAndSettle();
+    }
+
+    final hint = find.byKey(const ValueKey('import-app-export'));
+    final tooltip = find.byTooltip(
+      'Import Markdown, YAML, or ZIP files, or a Pleco export (Chinese)',
+    );
+
+    testWidgets('is named under the editor while Mandarin is shown', (
+      tester,
+    ) async {
+      await open(tester, 'zh-tw');
+
+      expect(hint, findsOneWidget);
+      expect(
+        tester.widget<Text>(hint).data,
+        'Or pick a Pleco flashcard export (.xml) with the file button above.',
+      );
+      expect(tooltip, findsOneWidget);
+    });
+
+    testWidgets('is only in the tooltip for another language, or none', (
+      tester,
+    ) async {
+      for (final shown in ['ko', null]) {
+        await open(tester, shown);
+
+        expect(hint, findsNothing, reason: '$shown');
+        expect(tooltip, findsOneWidget, reason: '$shown');
+      }
+    });
+
+    testWidgets('is not offered when adding vocabulary to a lesson', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        const MaterialApp(home: YamlImportView(vocabularyOnly: true)),
+      );
+      await tester.pumpAndSettle();
+
+      expect(hint, findsNothing);
+    });
   });
 
   testWidgets('hides folder import where there are no desktop folders', (
@@ -562,4 +636,14 @@ vocabulary:
         .dy;
     expect(caretTop, greaterThanOrEqualTo(fieldTop));
   });
+}
+
+/// The app showing the lessons of [shown], a language key.
+class _ShownLanguage extends AppProvider {
+  _ShownLanguage(this.shown);
+
+  final String? shown;
+
+  @override
+  String? get activeLanguage => shown;
 }

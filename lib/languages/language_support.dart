@@ -117,6 +117,11 @@ class LanguageSupport {
   /// The key a word's reading is written under in lesson YAML.
   String get readingKey => 'reading';
 
+  /// Another app's export that lessons of this language can be imported
+  /// from, as the import screen names it (`a Pleco flashcard export
+  /// (.xml)` for Chinese), or null when there is none.
+  String? get appExport => null;
+
   /// [reading], a word's reading as its lesson writes it, as it is shown.
   /// By default the same.
   String displayReading(String reading) => reading;
