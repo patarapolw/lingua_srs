@@ -10,6 +10,8 @@ import 'package:lingua_srs/models/vocab_item.dart';
 import 'package:lingua_srs/providers/app_provider.dart';
 import 'package:lingua_srs/services/audio/audio_service.dart';
 import 'package:lingua_srs/services/audio/tts_voice.dart';
+import 'package:lingua_srs/services/yaml_parser_service.dart';
+import 'package:lingua_srs/views/ai/ai_discussion_dialog.dart';
 import 'package:lingua_srs/views/study_view.dart';
 import 'package:lingua_srs/views/vocab/vocab_edit_dialog.dart';
 import 'package:provider/provider.dart';
@@ -306,6 +308,28 @@ void main() {
 
       expect(changed, isFalse);
       expect(current.sentence, same(a));
+    });
+
+    test('shows a newly linked sentence on cards that had none', () async {
+      final provider = await newProvider();
+      final a = poolSentence(provider, 'unrelated');
+      final vocab = vocabWith([]);
+      final answered = itemFor(vocab, null);
+      final current = itemFor(vocab, null);
+      final requeued = itemFor(vocab, null);
+
+      vocab.sentenceIds = [a.id];
+      final changed = refreshStaleSentences(
+        provider: provider,
+        queue: [answered, current, requeued],
+        fromIndex: 1,
+        vocab: vocab,
+      );
+
+      expect(changed, isTrue);
+      expect(current.sentence, same(a));
+      expect(requeued.sentence, same(a));
+      expect(answered.sentence, isNull);
     });
 
     test('drops the sentence when none remain for the word', () async {
@@ -613,6 +637,69 @@ void main() {
       expect(vocab.sentenceIds, [other.id]);
       expect(showing(onScreen), findsNothing);
       expect(showing(other), findsWidgets);
+    });
+
+    testWidgets('a sentence added in Ask AI shows on a card that had none', (
+      tester,
+    ) async {
+      final provider = await loadedProvider(tester);
+      const yaml =
+          '---\nvocabulary:\n  nouns:\n    - ko: 천혜향\n      en: cheonhyehyang\n'
+          '---\n# Lesson\n';
+      final lesson = (await tester.runAsync(() => provider.importYaml(yaml)))!;
+      final vocab = lesson.vocabularies.single;
+      expect(provider.getRandomSentenceForVocab(vocab), isNull);
+      await tester.runAsync(() => provider.setShowAi(true));
+
+      tester.view.physicalSize = const Size(1200, 2400);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      await tester.pumpWidget(
+        MultiProvider(
+          providers: [
+            ChangeNotifierProvider<AppProvider>.value(value: provider),
+            ChangeNotifierProvider<AudioService>(
+              create: (_) => _FakeAudioService(),
+            ),
+          ],
+          child: MaterialApp(home: StudyView(lessonId: lesson.id)),
+        ),
+      );
+      await tester.pump();
+      await tester.pump();
+      await tester.tap(find.textContaining('Show Answer'));
+      await tester.pumpAndSettle();
+
+      const added = '천혜향 하나 주세요';
+      Finder showing() => find.textContaining(added, findRichText: true);
+      expect(showing(), findsNothing);
+
+      await tester.tap(find.byTooltip('More'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Ask AI'));
+      await tester.pumpAndSettle();
+      expect(find.byType(AiDiscussionDialog), findsOneWidget);
+
+      // What adding an example the AI suggested does, without the network.
+      final ExampleSentence example = (
+        sentence: Sentence(
+          targetText: added,
+          translationText: 'One cheonhyehyang, please',
+        ),
+        emphasis: const SentenceEmphasis(target: '', translation: ''),
+      );
+      await tester.runAsync(
+        () => provider.addSuggestedExamples(vocab, [example]),
+      );
+      expect(vocab.sentenceIds, hasLength(1));
+
+      Navigator.of(tester.element(find.byType(AiDiscussionDialog))).pop();
+      await tester.pumpAndSettle();
+      await tester.pump(const Duration(seconds: 1));
+
+      expect(find.byType(AiDiscussionDialog), findsNothing);
+      expect(showing(), findsWidgets);
     });
   });
 }

@@ -175,16 +175,24 @@ mixin _ActionsArea on _StudyViewStateBase {
       _,
     ) {
       if (!mounted) return;
-      // The edit may have deselected the sentence on screen.
-      final changed = refreshStaleSentences(
-        provider: context.read<AppProvider>(),
-        queue: _queue,
-        fromIndex: _currentIndex,
-        vocab: item.vocab,
-      );
-      setState(() {});
-      if (changed) _triggerPreload(_currentIndex);
+      // The edit may have deselected the sentence on screen, or linked the
+      // first one to a word that had none.
+      _refreshSentencesOf(item.vocab);
     });
+  }
+
+  /// Re-picks the sentences of the cards still to come that show [vocab],
+  /// after its sentences changed: one deselected is swapped out, and a card
+  /// that had none shows one just added.
+  void _refreshSentencesOf(VocabItem vocab) {
+    final changed = refreshStaleSentences(
+      provider: context.read<AppProvider>(),
+      queue: _queue,
+      fromIndex: _currentIndex,
+      vocab: vocab,
+    );
+    setState(() {});
+    if (changed) _triggerPreload(_currentIndex);
   }
 
   // Only the card being answered can be reset: a card already rated this
@@ -289,7 +297,10 @@ mixin _ActionsArea on _StudyViewStateBase {
             ? null
             : item.vocab.translationTextFor(sentence),
       ),
-    );
+    ).then((_) {
+      // The chat may have added example sentences to the word.
+      if (mounted) _refreshSentencesOf(item.vocab);
+    });
   }
 
   /// Whether going back would leave cards of a started session unanswered:
