@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lingua_srs/languages/chinese/pleco_flashcards.dart';
+import 'package:lingua_srs/languages/note_formats.dart';
 import 'package:lingua_srs/models/srs_card.dart';
 import 'package:lingua_srs/services/yaml_parser_service.dart';
 
@@ -119,15 +120,15 @@ void main() {
       expect(
         files.last.contents,
         contains(
-          '## Words\n\n| # | Word | Pinyin | Meaning |\n| ---: | --- | --- | --- |\n'
-          '| 201 | 字200 | zì | character 200 |\n',
+          '## Words\n\n| # | Word | Meaning |\n| ---: | --- | --- |\n'
+          '| 201 | 字200<br>zì | character 200 |\n',
         ),
       );
       final parsed = YamlParserService.parseLessonYaml(
         files.last.contents,
         sourcePath: files.last.path,
       );
-      expect(parsed.lesson.markdownContent, contains('| 205 | 字204 |'));
+      expect(parsed.lesson.markdownContent, contains('| 205 | 字204<br>zì |'));
       final last = _vocabulary(files.last)['nouns'] as List;
       expect(last.map((entry) => entry['zh']), [
         for (var i = 200; i < count; i++) '字$i',
@@ -185,44 +186,71 @@ void main() {
       expect(entry['en'], 'gentle; mild; harmonious');
     });
 
-    test('the notes are the definition in Markdown, a part of speech each', () {
-      final entry = _only(
-        one(
-          '和',
-          'he2',
+    test('the notes keep the definition as Pleco wrote it, in a block', () {
+      const defn =
           'adjective 1 gentle; mild 温和 wēnhé mild 2 harmonious\n'
-              'verb sports draw; tie 那盘棋和了。 Nà pán qí hé le. The game '
-              'was a draw.',
-        ),
+          'verb sports draw; tie 那盘棋和了。 Nà pán qí hé le. The game '
+          'was a draw.';
+      final entry = _only(
+        PlecoFlashcards.read(
+          _export([_card('学', 'xue2', defn, traditional: '學')]),
+        ).single,
       );
 
-      expect(entry['notes'], [
-        '**adjective**\n'
-            '\n'
-            '1. gentle; mild\n'
-            '   - 温**和** *wēnhé* — mild\n'
-            '2. harmonious',
-        '**verb** *sports*\n'
-            '\n'
-            'draw; tie\n'
-            '- 那盘棋**和**了。 *Nà pán qí hé le.* — The game was a draw.',
-      ]);
+      expect(entry['notes'], '```pleco 学 學\n$defn\n```');
     });
+
+    test(
+      'the notes show the definition in Markdown, a part of speech each',
+      () {
+        final notes = _only(
+          one(
+            '和',
+            'he2',
+            'adjective 1 gentle; mild 温和 wēnhé mild 2 harmonious\n'
+                'verb sports draw; tie 那盘棋和了。 Nà pán qí hé le. The game '
+                'was a draw.',
+          ),
+        )['notes'];
+
+        expect(
+          NoteFormats.expand(notes as String),
+          '**adjective**\n'
+          '\n'
+          '1. gentle; mild\n'
+          '   - 温**和** *wēnhé* — mild\n'
+          '2. harmonious\n'
+          '\n'
+          '**verb** *sports*\n'
+          '\n'
+          'draw; tie\n'
+          '- 那盘棋**和**了。 *Nà pán qí hé le.* — The game was a draw.',
+        );
+      },
+    );
 
     test('examples under sense 10 and on stay nested in it', () {
       final senses = [for (var i = 1; i <= 10; i++) '$i sense $i'].join(' ');
-      final notes =
-          _only(one('打', 'da3', 'verb $senses 打球 dǎqiú play ball'))['notes']
-              as List;
+      final shown = PlecoDefinition.formatNote(
+        'verb $senses 打球 dǎqiú play ball',
+        ['打'],
+      );
 
-      expect(notes.single, contains('\n10. sense 10\n    - **打**球 *dǎqiú*'));
+      expect(shown, contains('\n10. sense 10\n    - **打**球 *dǎqiú*'));
     });
 
     test('Markdown marks in the definition are escaped in the notes', () {
-      final notes =
-          _only(one('星', 'xing1', 'noun star (*) or_so'))['notes'] as List;
+      expect(
+        PlecoDefinition.formatNote('noun star (*) or_so', ['星']),
+        endsWith(r'star (\*) or\_so'),
+      );
+    });
 
-      expect(notes.single, endsWith(r'star (\*) or\_so'));
+    test('a definition with a fence in it is written formatted', () {
+      expect(
+        PlecoDefinition.note('noun a ``` mark', {'号'}),
+        '**noun**\n\na \\`\\`\\` mark',
+      );
     });
 
     test('a label before the senses is put in brackets', () {
@@ -311,7 +339,10 @@ void main() {
       );
 
       expect(entry['en'], 'life');
-      expect(entry['notes'], ['**noun**\n\nlife See 命名']);
+      expect(
+        NoteFormats.expand(entry['notes'] as String),
+        '**noun**\n\nlife See 命名',
+      );
     });
 
     test('Chinese without pinyin ends the meaning, unless in brackets', () {

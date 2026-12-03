@@ -22,6 +22,29 @@ void main() {
     );
   });
 
+  testWidgets('shows a Pleco definition kept in notes formatted', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: Scaffold(
+          body: MarkdownContent(
+            content: '```pleco 学生\nnoun 1 student 2 pupil\n```',
+          ),
+        ),
+      ),
+    );
+
+    final text = tester
+        .widgetList<RichText>(find.byType(RichText))
+        .map((widget) => widget.text.toPlainText())
+        .join('\n');
+    expect(text, contains('student'));
+    expect(text, contains('pupil'));
+    expect(text, isNot(contains('pleco')));
+    expect(text, isNot(contains('noun 1')));
+  });
+
   testWidgets('renders horizontal rules as thin dividers', (tester) async {
     for (final content in [
       'before\n\n---\n\nafter',

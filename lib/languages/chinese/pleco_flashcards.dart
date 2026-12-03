@@ -135,9 +135,11 @@ abstract final class PlecoFlashcards {
 
   /// The words of a lesson that is part of a category, as a table for its
   /// text, to read at a glance: each card's place in the category, from
-  /// [firstNumber], its word (with its traditional form when that differs),
-  /// pinyin and meaning, in Pleco's order. Headed `## Words`, not
-  /// `## Vocabulary`, which an import would take out of the text.
+  /// [firstNumber], its word and meaning, in Pleco's order. The word cell
+  /// has the word, its traditional form when that differs, and its pinyin,
+  /// a line each, so the table has three columns and fits a phone's width.
+  /// Headed `## Words`, not `## Vocabulary`, which an import would take
+  /// out of the text.
   static String wordTable(List<PlecoCard> cards, int firstNumber) {
     String cell(String text) => text
         .replaceAll(RegExp(r'\s+'), ' ')
@@ -146,18 +148,19 @@ abstract final class PlecoFlashcards {
       for (final (index, card) in cards.indexed)
         [
           '${firstNumber + index}',
-          card.traditional == card.simplified
-              ? card.simplified
-              : '${card.simplified} (${card.traditional})',
-          cell(card.pinyin),
+          [
+            card.simplified,
+            if (card.traditional != card.simplified) card.traditional,
+            if (card.pinyin.isNotEmpty) cell(card.pinyin),
+          ].join('<br>'),
           cell(card.definition.meaning),
         ],
     ];
     return [
       '## Words',
       '',
-      '| # | Word | Pinyin | Meaning |',
-      '| ---: | --- | --- | --- |',
+      '| # | Word | Meaning |',
+      '| ---: | --- | --- |',
       for (final row in rows) '| ${row.join(' | ')} |',
       '',
     ].join('\n');
@@ -204,6 +207,10 @@ class PlecoCard {
   final String pinyin;
   final PlecoDefinition definition;
 
+  /// The definition as Pleco wrote it, kept for the notes
+  /// ([PlecoDefinition.note]).
+  final String rawDefinition;
+
   /// A stable id: the Pleco dictionary entry the card is from, or its
   /// headword and pinyin for a card of the person's own.
   final String id;
@@ -219,6 +226,7 @@ class PlecoCard {
     required this.traditional,
     required this.pinyin,
     required this.definition,
+    this.rawDefinition = '',
     required this.id,
     required this.categories,
     this.review,
@@ -245,8 +253,11 @@ class PlecoCard {
     final id = dictId != null && entryId != null
         ? 'pleco-$dictId-$entryId'
         : 'pleco-$simplified-${pron.replaceAll('//', '')}';
+    final rawDefinition = (entry.getElement('defn')?.innerText ?? '')
+        .replaceAll('\r', '')
+        .trim();
     final definition = PlecoDefinition.parse(
-      entry.getElement('defn')?.innerText ?? '',
+      rawDefinition,
       headwords: {simplified, traditional},
     );
     return PlecoCard(
@@ -254,6 +265,7 @@ class PlecoCard {
       traditional: traditional,
       pinyin: pinyin,
       definition: definition,
+      rawDefinition: rawDefinition,
       id: id,
       categories: [
         for (final assign in element.findElements('catassign'))
@@ -274,7 +286,8 @@ class PlecoCard {
     if (pinyin.isNotEmpty) 'pinyin': pinyin,
     if (traditional != simplified) 'traditional': traditional,
     'en': definition.meaning,
-    if (definition.notes.isNotEmpty) 'notes': definition.notes,
+    if (rawDefinition.isNotEmpty)
+      'notes': PlecoDefinition.note(rawDefinition, {simplified, traditional}),
     if (definition.examples.isNotEmpty)
       'examples': [
         for (final example in definition.examples)
@@ -352,6 +365,29 @@ typedef _Sense = ({
 /// definition as [notes] (a paragraph per part of speech), the [examples]
 /// in it, and the [section] its first part of speech goes in.
 class PlecoDefinition {
+  /// The tag of a fenced block in notes that holds a Pleco definition as
+  /// written ([note]), shown formatted ([formatNote]).
+  static const noteFormat = 'pleco';
+
+  /// The notes of a word written [headwords] whose Pleco definition is
+  /// [raw]: the definition as Pleco wrote it, in a block fenced with
+  /// [noteFormat] and the headwords. The notes show it formatted
+  /// ([formatNote], through `NoteFormats`), so a change to how it is shown
+  /// needs no new import. A definition with a fence in it, which would end
+  /// the block, is written formatted instead.
+  static String note(String raw, Set<String> headwords) {
+    if (raw.contains('```')) {
+      return parse(raw, headwords: headwords).notes.join('\n\n');
+    }
+    return '```$noteFormat ${headwords.join(' ')}\n$raw\n```';
+  }
+
+  /// [raw], a Pleco definition kept in notes ([note]), as Markdown to show:
+  /// a paragraph per part of speech ([notes]), with the first of [args],
+  /// the headwords, in bold in the examples.
+  static String formatNote(String raw, List<String> args) =>
+      parse(raw, headwords: {...args}).notes.join('\n\n');
+
   final String meaning;
   final List<String> notes;
   final List<PlecoExample> examples;
