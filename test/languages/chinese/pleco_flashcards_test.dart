@@ -69,6 +69,8 @@ void main() {
       ]);
       expect(files.first.folders, ['Pleco', 'HSK']);
       expect(files.first.contents, contains('\n# Level 1\n'));
+      // A lesson of a whole category has no table: View Vocabulary is it.
+      expect(files.first.contents, isNot(contains('## Words')));
     });
 
     test('a card in two categories is in both lessons, with one id', () {
@@ -113,6 +115,19 @@ void main() {
       ]);
       expect(files.first.folders, ['Pleco', 'HSK', 'Level 7-9']);
       expect(files.last.contents, contains('# Level 7-9 (201–205)'));
+      // Each part lists its words in its text, numbered in the category.
+      expect(
+        files.last.contents,
+        contains(
+          '## Words\n\n| # | Word | Pinyin | Meaning |\n| ---: | --- | --- | --- |\n'
+          '| 201 | 字200 | zì | character 200 |\n',
+        ),
+      );
+      final parsed = YamlParserService.parseLessonYaml(
+        files.last.contents,
+        sourcePath: files.last.path,
+      );
+      expect(parsed.lesson.markdownContent, contains('| 205 | 字204 |'));
       final last = _vocabulary(files.last)['nouns'] as List;
       expect(last.map((entry) => entry['zh']), [
         for (var i = 200; i < count; i++) '字$i',
@@ -168,10 +183,46 @@ void main() {
 
       expect(_vocabulary(file).keys, ['adjectives']);
       expect(entry['en'], 'gentle; mild; harmonious');
+    });
+
+    test('the notes are the definition in Markdown, a part of speech each', () {
+      final entry = _only(
+        one(
+          '和',
+          'he2',
+          'adjective 1 gentle; mild 温和 wēnhé mild 2 harmonious\n'
+              'verb sports draw; tie 那盘棋和了。 Nà pán qí hé le. The game '
+              'was a draw.',
+        ),
+      );
+
       expect(entry['notes'], [
-        '**adjective** 1 gentle; mild 温和 wēnhé mild 2 harmonious',
-        '**conjunction** and 我和你 wǒ hé nǐ you and me',
+        '**adjective**\n'
+            '\n'
+            '1. gentle; mild\n'
+            '   - 温**和** *wēnhé* — mild\n'
+            '2. harmonious',
+        '**verb** *sports*\n'
+            '\n'
+            'draw; tie\n'
+            '- 那盘棋**和**了。 *Nà pán qí hé le.* — The game was a draw.',
       ]);
+    });
+
+    test('examples under sense 10 and on stay nested in it', () {
+      final senses = [for (var i = 1; i <= 10; i++) '$i sense $i'].join(' ');
+      final notes =
+          _only(one('打', 'da3', 'verb $senses 打球 dǎqiú play ball'))['notes']
+              as List;
+
+      expect(notes.single, contains('\n10. sense 10\n    - **打**球 *dǎqiú*'));
+    });
+
+    test('Markdown marks in the definition are escaped in the notes', () {
+      final notes =
+          _only(one('星', 'xing1', 'noun star (*) or_so'))['notes'] as List;
+
+      expect(notes.single, endsWith(r'star (\*) or\_so'));
     });
 
     test('a label before the senses is put in brackets', () {
@@ -260,7 +311,7 @@ void main() {
       );
 
       expect(entry['en'], 'life');
-      expect(entry['notes'], ['**noun** life See 命名']);
+      expect(entry['notes'], ['**noun**\n\nlife See 命名']);
     });
 
     test('Chinese without pinyin ends the meaning, unless in brackets', () {
