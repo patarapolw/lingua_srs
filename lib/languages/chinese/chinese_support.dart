@@ -75,10 +75,14 @@ class ChineseSupport extends LanguageSupport {
 
   /// Pinyin written with tone numbers (`xue2sheng5`, as Pleco and
   /// CC-CEDICT write it) is shown with tone marks (`xuésheng`). A reading
-  /// with Han characters in it is shown as it is.
+  /// with Han characters in it is shown as it is, and so is the reading of
+  /// a Cantonese lesson ([isCantonese], `zh-HK`), which is Jyutping: its
+  /// tone numbers are how it is written (`nei5 hou2`).
   @override
-  String displayReading(String reading) =>
-      isWrittenIn(reading) ? reading : Pinyin.toToneMarks(reading);
+  String displayReading(String reading, String language) =>
+      isCantonese(language) || isWrittenIn(reading)
+      ? reading
+      : Pinyin.toToneMarks(reading);
 
   @override
   LanguageAiQuestions get aiQuestions => const ChineseAiQuestions();

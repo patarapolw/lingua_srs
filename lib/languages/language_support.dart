@@ -122,9 +122,10 @@ class LanguageSupport {
   /// (.xml)` for Chinese), or null when there is none.
   String? get appExport => null;
 
-  /// [reading], a word's reading as its lesson writes it, as it is shown.
-  /// By default the same.
-  String displayReading(String reading) => reading;
+  /// [reading], a word's reading as its lesson writes it, as it is shown in
+  /// a lesson of [language] (`zh-TW`, a tag of this language). By default
+  /// the same.
+  String displayReading(String reading, String language) => reading;
 
   /// How a word of this language is told apart from words written alike,
   /// from the word as a lesson writes it ([word]) and its `reading` and

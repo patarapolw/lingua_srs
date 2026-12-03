@@ -8,7 +8,8 @@ import '../models/vocab_item.dart';
 List<String> _readingsShown(VocabItem vocab, String? language) {
   final support = LanguageSupport.of(language);
   return [
-    for (final reading in vocab.readings) support.displayReading(reading),
+    for (final reading in vocab.readings)
+      support.displayReading(reading, language ?? ''),
   ];
 }
 
