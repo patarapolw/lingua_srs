@@ -81,4 +81,92 @@ void main() {
       expect(card.lapses, 1); // retains total lapse count
     });
   });
+  group('Again while relearning (#344)', () {
+    SrsCard reviewCard() => SrsCard(
+      direction: CardDirection.nativeToTarget,
+      interval: 10,
+      repetitions: 3,
+      easeFactor: 2.5,
+      status: SrsStatus.review,
+      lapses: 1,
+    );
+
+    void expectDueInAnHour(SrsCard card) {
+      final minutes = card.dueDate.difference(DateTime.now()).inMinutes;
+      expect(minutes, inInclusiveRange(55, 65));
+    }
+
+    test('Again on a review card counts a lapse and costs ease', () {
+      final card = reviewCard();
+      SrsService.processReview(card, SrsRating.again);
+      expect(card.lapses, 2);
+      expect(card.easeFactor, closeTo(2.3, 1e-9));
+      expect(card.status, SrsStatus.learning);
+      expect(SrsService.isRelearning(card), isTrue);
+      expectDueInAnHour(card);
+    });
+
+    test('Again again while relearning keeps lapses and ease', () {
+      final card = reviewCard();
+      SrsService.processReview(card, SrsRating.again);
+      final firstMistake = card.lastMistakeDate!;
+      card.lastMistakeDate = firstMistake.subtract(const Duration(hours: 2));
+
+      SrsService.processReview(card, SrsRating.again);
+      expect(card.lapses, 2);
+      expect(card.easeFactor, closeTo(2.3, 1e-9));
+      expect(card.status, SrsStatus.learning);
+      expect(card.interval, 0);
+      expect(card.repetitions, 0);
+      expectDueInAnHour(card);
+      expect(card.lastMistakeDate!.isBefore(firstMistake), isFalse);
+      expect(card.lastRating, SrsRating.again);
+    });
+
+    test('Good while relearning, then Again from review, lapses again', () {
+      final card = reviewCard();
+      SrsService.processReview(card, SrsRating.again);
+      SrsService.processReview(card, SrsRating.good);
+      expect(card.status, SrsStatus.review);
+      expect(SrsService.isRelearning(card), isFalse);
+
+      SrsService.processReview(card, SrsRating.again);
+      expect(card.lapses, 3);
+      expect(card.easeFactor, closeTo(2.1, 1e-9));
+    });
+
+    test("a new card's first Again still counts a lapse", () {
+      final card = SrsCard(direction: CardDirection.targetToNative);
+      SrsService.processReview(card, SrsRating.again);
+      expect(card.lapses, 1);
+      expect(card.easeFactor, closeTo(2.3, 1e-9));
+
+      SrsService.processReview(card, SrsRating.again);
+      expect(card.lapses, 1);
+      expect(card.easeFactor, closeTo(2.3, 1e-9));
+    });
+
+    test('previewInterval for Again while relearning is 1 h and changes '
+        'nothing', () {
+      final card = reviewCard();
+      SrsService.processReview(card, SrsRating.again);
+      final before = (
+        card.lapses,
+        card.easeFactor,
+        card.dueDate,
+        card.lastMistakeDate,
+        card.status,
+      );
+
+      final preview = SrsService.previewInterval(card, SrsRating.again);
+      expect(preview.inMinutes, inInclusiveRange(55, 65));
+      expect((
+        card.lapses,
+        card.easeFactor,
+        card.dueDate,
+        card.lastMistakeDate,
+        card.status,
+      ), before);
+    });
+  });
 }
