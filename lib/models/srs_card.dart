@@ -1,6 +1,8 @@
 /// SRS state (SM-2 intervals, reps, due date).
 library;
 
+import 'dart:math';
+
 import 'package:uuid/uuid.dart';
 
 import 'saved_time.dart';
@@ -53,6 +55,12 @@ class SrsCard {
   String frontHint;
   int interval; // in days
   int repetitions;
+
+  /// The lowest ease a card can have. Reviews never take it lower, and a
+  /// card loaded or imported with less is raised to it: below it, Easy no
+  /// longer grows enough past Good for their labels to differ.
+  static const double minEaseFactor = 1.3;
+
   double easeFactor;
   DateTime dueDate;
   DateTime? lastReviewed;
@@ -188,7 +196,10 @@ class SrsCard {
     frontHint: json['frontHint'] as String? ?? '',
     interval: json['interval'] as int? ?? 0,
     repetitions: json['repetitions'] as int? ?? 0,
-    easeFactor: (json['easeFactor'] as num?)?.toDouble() ?? 2.5,
+    easeFactor: max(
+      SrsCard.minEaseFactor,
+      (json['easeFactor'] as num?)?.toDouble() ?? 2.5,
+    ),
     dueDate: json['dueDate'] != null
         ? loadedTime(json['dueDate'] as String)
         : null,

@@ -91,6 +91,110 @@ void main() {
     });
   });
 
+  group('Month labels', () {
+    String label(int days) => SrsService.formatDuration(Duration(days: days));
+
+    test('show one decimal below 10 months', () {
+      expect(label(29), '29d');
+      expect(label(33), '1.1mo');
+      expect(label(45), '1.5mo');
+      expect(label(100), '3.3mo');
+      expect(label(296), '9.9mo');
+    });
+
+    test('drop a trailing .0', () {
+      expect(label(30), '1mo');
+      expect(label(60), '2mo');
+      expect(label(271), '9mo');
+    });
+
+    test('are whole from 10 months', () {
+      expect(label(299), '10mo');
+      expect(label(300), '10mo');
+      expect(label(330), '11mo');
+      expect(label(364), '12mo');
+      expect(label(365), '1.0y');
+    });
+
+    test('Good and Easy never share a label at any ease from the floor', () {
+      // Kept to about 50 000 cases so CI stays fast. Easy is about 1.3x
+      // Good, so the pair is closest at the floor ease: that one is checked
+      // at every interval up to about 55 years. Other eases, up to 5 in 0.1
+      // steps, are checked every day up to 400 days (Good past 500 days,
+      // through the month labels into years) and then every 7 days to 3000.
+      // Repetitions 0 and 1 give fixed intervals, so one case each covers
+      // them; from 2 on, the intervals depend only on interval and ease.
+      // One card, changed in place: a new card per case would make an id.
+      final card = cardWith();
+      var checked = 0;
+      void check(int repetitions, int interval, double ease) {
+        card
+          ..repetitions = repetitions
+          ..interval = interval
+          ..easeFactor = ease;
+        final good = SrsService.goodInterval(card);
+        final easy = SrsService.easyInterval(card);
+        final goodLabel = SrsService.formatDuration(Duration(days: good));
+        final easyLabel = SrsService.formatDuration(Duration(days: easy));
+        if (goodLabel == easyLabel) {
+          fail(
+            'reps $repetitions, interval $interval, ease $ease: '
+            'Good $good d and Easy $easy d both show $goodLabel',
+          );
+        }
+        checked++;
+      }
+
+      check(0, 0, 2.5);
+      check(1, 1, 2.5);
+      for (var interval = 0; interval <= 20000; interval++) {
+        check(2, interval, SrsCard.minEaseFactor);
+      }
+      for (var e = 14; e <= 50; e++) {
+        for (var interval = 0; interval <= 3000; interval++) {
+          if (interval > 400 && interval % 7 != 0) continue;
+          check(2, interval, e / 10);
+        }
+      }
+      expect(checked, greaterThan(40000));
+    });
+
+    test('the buttons show the same labels as formatDuration', () {
+      final card = cardWith(interval: 200, repetitions: 5, easeFactor: 1.3);
+      String nextIn(SrsRating rating) =>
+          SrsService.formatDuration(SrsService.previewInterval(card, rating));
+
+      // 200 * 1.3 = 260 d; 200 * 1.3 * 1.3 = 338 d.
+      expect(nextIn(SrsRating.good), '8.7mo');
+      expect(nextIn(SrsRating.easy), '11mo');
+    });
+  });
+
+  group('Ease floor', () {
+    test('a review never takes the ease below the floor', () {
+      final card = cardWith(interval: 10, repetitions: 4, easeFactor: 1.35);
+
+      SrsService.processReview(card, SrsRating.again);
+      expect(card.easeFactor, SrsCard.minEaseFactor);
+      SrsService.processReview(card, SrsRating.hard);
+      expect(card.easeFactor, SrsCard.minEaseFactor);
+    });
+
+    test('a card loaded with a lower ease is raised to the floor', () {
+      final json = cardWith(interval: 30, repetitions: 3).toJson()
+        ..['easeFactor'] = 0.8;
+
+      expect(SrsCard.fromJson(json).easeFactor, SrsCard.minEaseFactor);
+    });
+
+    test('a card loaded at or above the floor keeps its ease', () {
+      final json = cardWith(interval: 30, repetitions: 3).toJson()
+        ..['easeFactor'] = 2.1;
+
+      expect(SrsCard.fromJson(json).easeFactor, 2.1);
+    });
+  });
+
   group('Good growth', () {
     test('Good always leaves a 1 day card, even at the ease floor', () {
       final card = cardWith(interval: 1, repetitions: 5, easeFactor: 1.3);

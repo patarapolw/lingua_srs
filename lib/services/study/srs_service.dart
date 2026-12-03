@@ -42,13 +42,29 @@ class SrsService {
     return result;
   }
 
+  /// Days in a month, as [formatDuration] counts them.
+  static const int daysPerMonth = 30;
+
+  /// A short label for [d]: minutes, hours, days, then months with one
+  /// decimal below 10 (`1.5mo`, a whole number without `.0`: `2mo`), whole
+  /// months from 10, and years past 365 days.
   static String formatDuration(Duration d) {
     if (d.inMinutes < 60) return '${max(1, d.inMinutes)}m';
     if (d.inHours < 24) return '${d.inHours}h';
     final days = d.inDays;
-    if (days < 30) return '${days}d';
-    if (days < 365) return '${(days / 30).round()}mo';
+    if (days < daysPerMonth) return '${days}d';
+    if (days < 365) return _monthLabel(days);
     return '${(days / 365).toStringAsFixed(1)}y';
+  }
+
+  /// [days] in months: one decimal below 10 months, without a trailing
+  /// `.0`, and whole months from 10.
+  static String _monthLabel(int days) {
+    final tenths = (days * 10 / daysPerMonth).round();
+    if (tenths >= 100) return '${(tenths / 10).round()}mo';
+    final whole = tenths ~/ 10;
+    final tenth = tenths % 10;
+    return tenth == 0 ? '${whole}mo' : '$whole.${tenth}mo';
   }
 
   /// Days until the next review if [card] is rated Good now. Past the first
@@ -63,7 +79,9 @@ class SrsService {
   }
 
   /// Days until the next review if [card] is rated Easy now. Always longer
-  /// than [goodInterval], and at least 2 days.
+  /// than [goodInterval], and at least 2 days. With the ease at or above
+  /// [SrsCard.minEaseFactor], Easy grows about 1.3x Good, so their
+  /// [formatDuration] labels never match.
   static int easyInterval(SrsCard card) {
     final repetitions = card.repetitions + 1;
     final int raw;
@@ -115,7 +133,7 @@ class SrsService {
         card.repetitions = 0;
         card.interval = 0;
         if (!relearning) {
-          card.easeFactor = max(1.3, card.easeFactor - 0.2);
+          card.easeFactor = max(SrsCard.minEaseFactor, card.easeFactor - 0.2);
           card.lapses += 1;
         }
         card.status = SrsStatus.learning;
@@ -127,7 +145,7 @@ class SrsService {
         final hidden = hardInterval(card);
         card.repetitions += 1;
         card.interval = hidden;
-        card.easeFactor = max(1.3, card.easeFactor - 0.15);
+        card.easeFactor = max(SrsCard.minEaseFactor, card.easeFactor - 0.15);
         card.status = SrsStatus.review;
         card.dueDate = now.add(hardDelay);
         break;
