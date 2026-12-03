@@ -338,7 +338,7 @@ class PlecoCard {
       dueDate: lastReviewed.add(Duration(seconds: score * 864)),
       interval: (score / 100).round(),
       easeFactor: difficulty > 0
-          ? (2.5 * difficulty / 100).clamp(1.3, 5.0)
+          ? (2.5 * difficulty / 100).clamp(SrsCard.minEaseFactor, 5.0)
           : 2.5,
       repetitions: repetitions,
       lapses: number('incorrect'),

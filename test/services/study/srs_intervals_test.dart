@@ -116,85 +116,76 @@ void main() {
       expect(label(365), '1.0y');
     });
 
-    test('Good and Easy buttons never share a label', () {
-      // An ease below the 1.3 floor (as old or imported data may hold) is
-      // where Easy's own growth no longer keeps it 0.1 month ahead.
-      for (var repetitions = 0; repetitions < 8; repetitions++) {
-        for (var interval = 0; interval < 500; interval++) {
-          for (final ease in [0.8, 1.0, 1.3, 2.5]) {
-            final card = cardWith(
-              interval: interval,
-              repetitions: repetitions,
-              easeFactor: ease,
-            );
+    test('Good and Easy never share a label at any ease from the floor', () {
+      // Repetitions 0 and 1 give fixed intervals; from 2 on, both grow from
+      // the interval and ease, so one value of repetitions covers them all.
+      // Every interval up to about 55 years, every ease from the floor to 5
+      // in 0.05 steps.
+      final eases = [
+        for (var e = 130; e <= 500; e += 5) e / 100,
+        SrsCard.minEaseFactor,
+      ];
+      var checked = 0;
+      // One card, changed in place: a new card per case would spend the
+      // test making ids.
+      final card = cardWith();
+      for (final repetitions in [0, 1, 2]) {
+        for (var interval = 0; interval <= 20000; interval++) {
+          for (final ease in eases) {
+            card
+              ..repetitions = repetitions
+              ..interval = interval
+              ..easeFactor = ease;
             final good = SrsService.goodInterval(card);
             final easy = SrsService.easyInterval(card);
-            final reason = 'reps $repetitions, interval $interval, ease $ease';
-
-            expect(easy - good, greaterThanOrEqualTo(1), reason: reason);
-            if (good + 1 >= SrsService.daysPerMonth) {
-              expect(easy - good, greaterThanOrEqualTo(3), reason: reason);
+            final goodLabel = SrsService.formatDuration(Duration(days: good));
+            final easyLabel = SrsService.formatDuration(Duration(days: easy));
+            if (goodLabel == easyLabel) {
+              fail(
+                'reps $repetitions, interval $interval, ease $ease: '
+                'Good $good d and Easy $easy d both show $goodLabel',
+              );
             }
-            expect(
-              SrsService.nextInLabel(card, SrsRating.easy),
-              isNot(SrsService.nextInLabel(card, SrsRating.good)),
-              reason: reason,
-            );
+            checked++;
           }
         }
       }
+      expect(checked, greaterThan(1000000));
     });
 
-    test('Good and Easy get a decimal when whole months would match', () {
-      final labels = SrsService.formatGoodEasy(
-        const Duration(days: 300),
-        const Duration(days: 303),
-      );
+    test('the buttons show the same labels as formatDuration', () {
+      final card = cardWith(interval: 200, repetitions: 5, easeFactor: 1.3);
+      String nextIn(SrsRating rating) =>
+          SrsService.formatDuration(SrsService.previewInterval(card, rating));
 
-      expect(labels.good, '10mo');
-      expect(labels.easy, '10.1mo');
+      // 200 * 1.3 = 260 d; 200 * 1.3 * 1.3 = 338 d.
+      expect(nextIn(SrsRating.good), '8.7mo');
+      expect(nextIn(SrsRating.easy), '11mo');
+    });
+  });
+
+  group('Ease floor', () {
+    test('a review never takes the ease below the floor', () {
+      final card = cardWith(interval: 10, repetitions: 4, easeFactor: 1.35);
+
+      SrsService.processReview(card, SrsRating.again);
+      expect(card.easeFactor, SrsCard.minEaseFactor);
+      SrsService.processReview(card, SrsRating.hard);
+      expect(card.easeFactor, SrsCard.minEaseFactor);
     });
 
-    test('Good and Easy get months with a decimal when years would match', () {
-      final labels = SrsService.formatGoodEasy(
-        const Duration(days: 400),
-        const Duration(days: 403),
-      );
+    test('a card loaded with a lower ease is raised to the floor', () {
+      final json = cardWith(interval: 30, repetitions: 3).toJson()
+        ..['easeFactor'] = 0.8;
 
-      expect(labels.good, '13.3mo');
-      expect(labels.easy, '13.4mo');
+      expect(SrsCard.fromJson(json).easeFactor, SrsCard.minEaseFactor);
     });
 
-    test('Good and Easy keep the usual labels when they differ', () {
-      final labels = SrsService.formatGoodEasy(
-        const Duration(days: 300),
-        const Duration(days: 390),
-      );
+    test('a card loaded at or above the floor keeps its ease', () {
+      final json = cardWith(interval: 30, repetitions: 3).toJson()
+        ..['easeFactor'] = 2.1;
 
-      expect(labels.good, '10mo');
-      expect(labels.easy, '1.1y');
-      // Days are always at least a day apart.
-      final days = SrsService.formatGoodEasy(
-        const Duration(days: 6),
-        const Duration(days: 7),
-      );
-      expect(days.good, '6d');
-      expect(days.easy, '7d');
-    });
-
-    test('Other ratings keep their usual labels', () {
-      final card = cardWith(interval: 300, repetitions: 5);
-
-      expect(SrsService.nextInLabel(card, SrsRating.again), '1h');
-      expect(SrsService.nextInLabel(card, SrsRating.hard), '12h');
-    });
-
-    test('Easy is pushed 3 days past Good when its growth is too small', () {
-      // 30 * 0.8 = 24, so Good is 31; Easy's 30 * 0.8 * 1.3 = 31.2 -> 31.
-      final card = cardWith(interval: 30, repetitions: 3, easeFactor: 0.8);
-
-      expect(SrsService.goodInterval(card), 31);
-      expect(SrsService.easyInterval(card), 34);
+      expect(SrsCard.fromJson(json).easeFactor, 2.1);
     });
   });
 

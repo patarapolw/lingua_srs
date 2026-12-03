@@ -63,7 +63,7 @@ class ImportedReview {
       ..status = failed ? SrsStatus.learning : SrsStatus.review
       ..interval = failed ? 0 : max(1, interval)
       ..repetitions = failed ? 0 : repetitions
-      ..easeFactor = easeFactor
+      ..easeFactor = max(SrsCard.minEaseFactor, easeFactor)
       ..lapses = max(card.lapses, lapses)
       ..lastReviewed = lastReviewed
       ..lastRating = lastRating

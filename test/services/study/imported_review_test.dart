@@ -8,13 +8,14 @@ void main() {
   ImportedReview review({
     SrsRating rating = SrsRating.good,
     DateTime? lastReviewed,
+    double easeFactor = 2.7,
   }) => ImportedReview(
     vocabId: 'pleco-PACE-1',
     firstReviewed: DateTime(2026, 9, 1),
     lastReviewed: lastReviewed ?? last,
     dueDate: (lastReviewed ?? last).add(const Duration(days: 16)),
     interval: 16,
-    easeFactor: 2.7,
+    easeFactor: easeFactor,
     repetitions: 4,
     lapses: 1,
     lastRating: rating,
@@ -26,6 +27,13 @@ void main() {
     direction: CardDirection.targetToNative,
     dueDate: DateTime(2026, 1, 1),
   );
+
+  test('raises an ease below the floor to it', () {
+    final target = card();
+
+    expect(review(easeFactor: 0.8).applyTo(target), isTrue);
+    expect(target.easeFactor, SrsCard.minEaseFactor);
+  });
 
   test('puts the progress on a new card', () {
     final target = card();
