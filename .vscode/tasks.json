@@ -32,9 +32,9 @@
             "problemMatcher": []
         },
         {
-            "label": "Flutter: build release apk (review log)",
+            "label": "Flutter: build release apk (sync server, review log)",
             "type": "shell",
-            "command": "flutter build apk --release --dart-define=REVIEW_LOG=true",
+            "command": "flutter build apk --release --dart-define-from-file=env.json --dart-define=REVIEW_LOG=true",
             "problemMatcher": []
         },
         {
@@ -44,8 +44,8 @@
             "problemMatcher": []
         },
         {
-            "label": "Flutter: release update with review log (keep data)",
-            "dependsOn": ["Flutter: build release apk (review log)", "Flutter: adb reinstall release (keep data)"],
+            "label": "Flutter: release update with sync server and review log (keep data)",
+            "dependsOn": ["Flutter: build release apk (sync server, review log)", "Flutter: adb reinstall release (keep data)"],
             "dependsOrder": "sequence",
             "problemMatcher": []
         },
