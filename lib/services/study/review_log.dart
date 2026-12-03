@@ -24,13 +24,26 @@ class ReviewLogContext {
 /// card's schedule, to measure the scheduler before deciding between a
 /// modified SM-2 and FSRS.
 ///
-/// Recorded only while [enabled], which is debug builds for now. Kept on the
-/// device and in backups, never synced, and exported from Settings as
+/// Recorded only while [enabled]: in debug builds, and in profile and release
+/// builds made with `--dart-define=REVIEW_LOG=true` ([buildFlag], #361). Kept
+/// on the device and in backups, never synced, and exported from Settings as
 /// [toJsonl].
 abstract final class ReviewLog {
-  /// Whether reviews are recorded. Debug builds only; tests turn it off to
-  /// check that nothing is recorded in a release build.
-  static bool enabled = kDebugMode;
+  /// Whether the app was built with `--dart-define=REVIEW_LOG=true`, which
+  /// turns the log on in profile and release builds, for the maintainer's own
+  /// study without a slow debug build (#361). Public releases are built
+  /// without it.
+  static const buildFlag = bool.fromEnvironment('REVIEW_LOG');
+
+  /// Whether reviews are recorded: see [isEnabled]. Tests turn it off to check
+  /// that nothing is recorded in a release build.
+  static bool enabled = isEnabled(debug: kDebugMode, buildFlag: buildFlag);
+
+  /// Whether a build records reviews: every [debug] build, and any other
+  /// build made with the [buildFlag].
+  @visibleForTesting
+  static bool isEnabled({required bool debug, required bool buildFlag}) =>
+      debug || buildFlag;
 
   /// The file name the export is offered under.
   static const exportFileName = 'lingua_srs_review_log.jsonl';

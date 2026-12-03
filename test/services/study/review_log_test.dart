@@ -101,4 +101,21 @@ void main() {
     final json = entry(DateTime.utc(2026, 12, 2, 9)).toJson()..remove('before');
     expect(() => ReviewLogEntry.fromJson(json), throwsFormatException);
   });
+
+  group('isEnabled', () {
+    test('records in every debug build', () {
+      expect(ReviewLog.isEnabled(debug: true, buildFlag: false), isTrue);
+      expect(ReviewLog.isEnabled(debug: true, buildFlag: true), isTrue);
+    });
+
+    test('records in profile and release builds only with the flag', () {
+      expect(ReviewLog.isEnabled(debug: false, buildFlag: false), isFalse);
+      expect(ReviewLog.isEnabled(debug: false, buildFlag: true), isTrue);
+    });
+
+    test('is off unless REVIEW_LOG is defined', () {
+      // `flutter test` runs without --dart-define, like a public release.
+      expect(ReviewLog.buildFlag, isFalse);
+    });
+  });
 }

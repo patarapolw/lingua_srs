@@ -1151,7 +1151,8 @@ class _SettingsDialogState extends State<_SettingsDialogBody> {
                     icon: const Icon(Icons.upload),
                     label: const Text('Restore'),
                   ),
-                  // Debug builds only (#339); it is in backups too.
+                  // Debug builds and REVIEW_LOG builds (#339, #361); the log is
+                  // in backups too.
                   if (ReviewLog.enabled)
                     OutlinedButton.icon(
                       onPressed: _saving ? null : _exportReviewLog,
