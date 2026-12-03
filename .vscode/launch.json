@@ -45,6 +45,22 @@
             "flutterMode": "release",
             "toolArgs": ["--dart-define-from-file=env.json"]
         },
+        // The next two record the review log in a fast build and show
+        // Export review log in Backup and restore (#361).
+        {
+            "name": "lingua_srs (review log, profile mode)",
+            "request": "launch",
+            "type": "dart",
+            "flutterMode": "profile",
+            "toolArgs": ["--dart-define=REVIEW_LOG=true"]
+        },
+        {
+            "name": "lingua_srs (review log, release mode)",
+            "request": "launch",
+            "type": "dart",
+            "flutterMode": "release",
+            "toolArgs": ["--dart-define=REVIEW_LOG=true"]
+        },
         {
             "name": "lingua_srs (attach)",
             "type": "dart",

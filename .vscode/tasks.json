@@ -32,6 +32,24 @@
             "problemMatcher": []
         },
         {
+            "label": "Flutter: build release apk (review log)",
+            "type": "shell",
+            "command": "flutter build apk --release --dart-define=REVIEW_LOG=true",
+            "problemMatcher": []
+        },
+        {
+            "label": "Flutter: adb reinstall release (keep data)",
+            "type": "shell",
+            "command": "adb install -r build/app/outputs/flutter-apk/app-release.apk",
+            "problemMatcher": []
+        },
+        {
+            "label": "Flutter: release update with review log (keep data)",
+            "dependsOn": ["Flutter: build release apk (review log)", "Flutter: adb reinstall release (keep data)"],
+            "dependsOrder": "sequence",
+            "problemMatcher": []
+        },
+        {
             "label": "Worker: test",
             "type": "shell",
             "command": "npm test",
