@@ -1,0 +1,5 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Features and lesson format
+    url: https://github.com/patarapolw/lingua_srs/tree/main/docs
+    about: What the app does, how lessons are written, and known limits.
