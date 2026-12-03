@@ -1,0 +1,40 @@
+name: Feedback
+description: How studying with the app feels, especially the scheduling (SRS), lessons and AI.
+labels: [feedback]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Feedback from using the app for real study is what helps most: when cards come back too early or too late, lessons that are hard to split or organise, words that need more on them, AI answers that help or don't. Please leave out personal data and your DeepSeek API key.
+  - type: dropdown
+    id: area
+    attributes:
+      label: What is it about?
+      multiple: true
+      options:
+        - Scheduling (when cards come back, limits, ratings)
+        - Study sessions (review flow, cloze, sentences on cards)
+        - Lessons (format, import, grouping into units)
+        - A word's details (readings, notes, examples)
+        - AI chats and suggestions
+        - Something else
+    validations:
+      required: true
+  - type: textarea
+    id: feedback
+    attributes:
+      label: Your feedback
+      description: What works, what doesn't, and what you'd want instead.
+    validations:
+      required: true
+  - type: textarea
+    id: study
+    attributes:
+      label: How you study
+      description: Optional. Languages, how many reviews and new cards a day, and for how long you've used the app. It helps to judge scheduling feedback.
+      placeholder: Japanese with English meanings, about 100 reviews and 10 new cards a day, for 3 weeks
+  - type: input
+    id: version
+    attributes:
+      label: App version and platform
+      placeholder: 1.0.0, Android

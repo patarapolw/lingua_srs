@@ -1,0 +1,61 @@
+name: Bug report
+description: Something in the app doesn't work as it should.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting! Please leave out personal data, and your DeepSeek API key, from text and screenshots.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: What you did, step by step, and what you saw.
+      placeholder: |
+        1. Opened a lesson…
+        2. Tapped…
+        3. …
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What you expected
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: App version
+      description: From the name of the APK you installed, or the release you downloaded it from.
+      placeholder: 1.0.0
+    validations:
+      required: true
+  - type: dropdown
+    id: platform
+    attributes:
+      label: Platform
+      options:
+        - Android
+        - Web demo
+        - Windows
+        - Linux
+        - Other
+    validations:
+      required: true
+  - type: input
+    id: device
+    attributes:
+      label: Device and system version
+      placeholder: Galaxy S24, Android 16
+  - type: input
+    id: language
+    attributes:
+      label: Lesson language
+      description: The language being studied, and the language of the meanings.
+      placeholder: Japanese, meanings in English
+  - type: textarea
+    id: sample
+    attributes:
+      label: Sample lesson or screenshot
+      description: A small lesson file that shows the problem helps most. Paste it here, or attach files and screenshots.
