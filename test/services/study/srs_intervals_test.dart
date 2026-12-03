@@ -117,40 +117,46 @@ void main() {
     });
 
     test('Good and Easy never share a label at any ease from the floor', () {
-      // Repetitions 0 and 1 give fixed intervals; from 2 on, both grow from
-      // the interval and ease, so one value of repetitions covers them all.
-      // Every interval up to about 55 years, every ease from the floor to 5
-      // in 0.05 steps.
-      final eases = [
-        for (var e = 130; e <= 500; e += 5) e / 100,
-        SrsCard.minEaseFactor,
-      ];
-      var checked = 0;
-      // One card, changed in place: a new card per case would spend the
-      // test making ids.
+      // Kept to about 50 000 cases so CI stays fast. Easy is about 1.3x
+      // Good, so the pair is closest at the floor ease: that one is checked
+      // at every interval up to about 55 years. Other eases, up to 5 in 0.1
+      // steps, are checked every day up to 400 days (Good past 500 days,
+      // through the month labels into years) and then every 7 days to 3000.
+      // Repetitions 0 and 1 give fixed intervals, so one case each covers
+      // them; from 2 on, the intervals depend only on interval and ease.
+      // One card, changed in place: a new card per case would make an id.
       final card = cardWith();
-      for (final repetitions in [0, 1, 2]) {
-        for (var interval = 0; interval <= 20000; interval++) {
-          for (final ease in eases) {
-            card
-              ..repetitions = repetitions
-              ..interval = interval
-              ..easeFactor = ease;
-            final good = SrsService.goodInterval(card);
-            final easy = SrsService.easyInterval(card);
-            final goodLabel = SrsService.formatDuration(Duration(days: good));
-            final easyLabel = SrsService.formatDuration(Duration(days: easy));
-            if (goodLabel == easyLabel) {
-              fail(
-                'reps $repetitions, interval $interval, ease $ease: '
-                'Good $good d and Easy $easy d both show $goodLabel',
-              );
-            }
-            checked++;
-          }
+      var checked = 0;
+      void check(int repetitions, int interval, double ease) {
+        card
+          ..repetitions = repetitions
+          ..interval = interval
+          ..easeFactor = ease;
+        final good = SrsService.goodInterval(card);
+        final easy = SrsService.easyInterval(card);
+        final goodLabel = SrsService.formatDuration(Duration(days: good));
+        final easyLabel = SrsService.formatDuration(Duration(days: easy));
+        if (goodLabel == easyLabel) {
+          fail(
+            'reps $repetitions, interval $interval, ease $ease: '
+            'Good $good d and Easy $easy d both show $goodLabel',
+          );
+        }
+        checked++;
+      }
+
+      check(0, 0, 2.5);
+      check(1, 1, 2.5);
+      for (var interval = 0; interval <= 20000; interval++) {
+        check(2, interval, SrsCard.minEaseFactor);
+      }
+      for (var e = 14; e <= 50; e++) {
+        for (var interval = 0; interval <= 3000; interval++) {
+          if (interval > 400 && interval % 7 != 0) continue;
+          check(2, interval, e / 10);
         }
       }
-      expect(checked, greaterThan(1000000));
+      expect(checked, greaterThan(40000));
     });
 
     test('the buttons show the same labels as formatDuration', () {
