@@ -1,6 +1,16 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../languages/language_support.dart';
 import '../models/vocab_item.dart';
+
+/// The readings of [vocab] as a lesson of [language] shows them
+/// ([LanguageSupport.displayReading]: `xue2sheng5` is shown `xuésheng`).
+List<String> _readingsShown(VocabItem vocab, String? language) {
+  final support = LanguageSupport.of(language);
+  return [
+    for (final reading in vocab.readings) support.displayReading(reading),
+  ];
+}
 
 /// A word's reading and the other ways it is written, under the word: the
 /// reading as a line of text, its alternatives split by a muted ` / `
@@ -12,11 +22,16 @@ class VocabForms extends StatelessWidget {
   const VocabForms({
     super.key,
     required this.vocab,
+    this.language,
     this.alignment = WrapAlignment.center,
     this.readingStyle,
   });
 
   final VocabItem vocab;
+
+  /// The language of the lesson, which says how the reading is shown
+  /// (`LanguageSupport.displayReading`).
+  final String? language;
 
   /// How the reading and the tags line up: centred on a card, at the start
   /// in a list.
@@ -28,7 +43,7 @@ class VocabForms extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final readings = vocab.readings;
+    final readings = _readingsShown(vocab, language);
     final forms = vocab.otherForms;
     if (readings.isEmpty && forms.isEmpty) return const SizedBox.shrink();
     final muted = theme.colorScheme.onSurfaceVariant;
@@ -83,7 +98,11 @@ class VocabForms extends StatelessWidget {
                     child: InkWell(
                       borderRadius: BorderRadius.circular(8),
                       onTap: CharacterZoom.canZoom(vocab)
-                          ? () => CharacterZoom.show(context, vocab)
+                          ? () => CharacterZoom.show(
+                              context,
+                              vocab,
+                              language: language,
+                            )
                           : null,
                       child: Padding(
                         padding: const EdgeInsets.symmetric(
@@ -130,9 +149,13 @@ class VocabForms extends StatelessWidget {
 /// The dialog is as wide as its characters, up to 440 pixels, and wraps
 /// the forms onto more rows past that.
 class CharacterZoom extends StatelessWidget {
-  const CharacterZoom({super.key, required this.vocab});
+  const CharacterZoom({super.key, required this.vocab, this.language});
 
   final VocabItem vocab;
+
+  /// The language of the lesson, which says how the reading in the heading
+  /// is shown (`LanguageSupport.displayReading`).
+  final String? language;
 
   static final _han = RegExp(r'\p{Script=Han}', unicode: true);
 
@@ -151,11 +174,14 @@ class CharacterZoom extends StatelessWidget {
   /// another form of it.
   static bool canZoom(VocabItem vocab) => zoomForms(vocab).isNotEmpty;
 
-  static Future<void> show(BuildContext context, VocabItem vocab) =>
-      showDialog<void>(
-        context: context,
-        builder: (_) => CharacterZoom(vocab: vocab),
-      );
+  static Future<void> show(
+    BuildContext context,
+    VocabItem vocab, {
+    String? language,
+  }) => showDialog<void>(
+    context: context,
+    builder: (_) => CharacterZoom(vocab: vocab, language: language),
+  );
 
   /// Wraps [child] (the word as shown) so that tapping it opens the zoom,
   /// when [canZoom]; otherwise returns [child] as it is.
@@ -163,6 +189,7 @@ class CharacterZoom extends StatelessWidget {
     required BuildContext context,
     required VocabItem vocab,
     required Widget child,
+    String? language,
   }) {
     if (!canZoom(vocab)) return child;
     return Tooltip(
@@ -170,7 +197,7 @@ class CharacterZoom extends StatelessWidget {
       child: InkWell(
         key: const ValueKey('vocab-zoom-word'),
         borderRadius: BorderRadius.circular(8),
-        onTap: () => show(context, vocab),
+        onTap: () => show(context, vocab, language: language),
         child: child,
       ),
     );
@@ -185,7 +212,7 @@ class CharacterZoom extends StatelessWidget {
     // word when it is not drawn below (a Hangul word with its Hanja).
     final heading = {
       if (forms.every((f) => f.form != word)) word,
-      vocab.readings.join(VocabItem.variantsSeparator),
+      _readingsShown(vocab, language).join(VocabItem.variantsSeparator),
     }.where((text) => text.isNotEmpty).join(' · ');
     return Dialog(
       key: const ValueKey('character-zoom'),

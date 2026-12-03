@@ -140,6 +140,16 @@ void main() {
       expect(zh.classifyBracket('student', '学生', 'zh'), isNull);
     });
 
+    test('Chinese shows pinyin with tone numbers with tone marks', () {
+      const zh = ChineseSupport();
+      expect(zh.displayReading('xue2sheng5'), 'xuésheng');
+      expect(zh.displayReading('shei2 / shui2'), 'shéi / shuí');
+      expect(zh.displayReading('xuésheng'), 'xuésheng');
+      // Not all pinyin: left as it is.
+      expect(zh.displayReading('学生 xue2'), '学生 xue2');
+      expect(LanguageSupport.neutral.displayReading('ma1'), 'ma1');
+    });
+
     test('Japanese: kana is the reading, kanji after kana the kanji', () {
       const ja = JapaneseSupport();
       expect(ja.classifyBracket('すし', '寿司', 'ja')?.key, 'reading');

@@ -65,6 +65,7 @@ mixin _CardBackArea on _StudyViewStateBase {
                 child: CharacterZoom.tappable(
                   context: context,
                   vocab: item.vocab,
+                  language: item.lesson.targetLanguage,
                   child: Text(
                     item.vocab.targetWord,
                     style: theme.textTheme.headlineMedium?.copyWith(
@@ -83,7 +84,7 @@ mixin _CardBackArea on _StudyViewStateBase {
               ),
             ],
           ),
-          VocabForms(vocab: item.vocab),
+          VocabForms(vocab: item.vocab, language: item.lesson.targetLanguage),
           PronunciationLine(
             text: item.vocab.targetWord,
             languageCode: item.lesson.targetLanguage,

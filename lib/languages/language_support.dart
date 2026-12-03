@@ -117,6 +117,10 @@ class LanguageSupport {
   /// The key a word's reading is written under in lesson YAML.
   String get readingKey => 'reading';
 
+  /// [reading], a word's reading as its lesson writes it, as it is shown.
+  /// By default the same.
+  String displayReading(String reading) => reading;
+
   /// How a word of this language is told apart from words written alike,
   /// from the word as a lesson writes it ([word]) and its `reading` and
   /// `hanja` fields: the text it is compared under ([key]), its written form

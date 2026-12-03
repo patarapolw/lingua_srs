@@ -904,6 +904,7 @@ class _LessonDetailViewState extends State<LessonDetailView> {
                                               CharacterZoom.tappable(
                                                 context: context,
                                                 vocab: vocab,
+                                                language: lesson.targetLanguage,
                                                 child: Text(
                                                   vocab.targetWord,
                                                   style: theme
@@ -937,6 +938,7 @@ class _LessonDetailViewState extends State<LessonDetailView> {
                                           ),
                                           VocabForms(
                                             vocab: vocab,
+                                            language: lesson.targetLanguage,
                                             alignment: WrapAlignment.start,
                                             readingStyle:
                                                 theme.textTheme.bodyLarge,

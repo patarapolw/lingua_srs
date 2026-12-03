@@ -1,6 +1,7 @@
 import '../language_ai_questions.dart';
 import '../language_support.dart';
 import 'chinese_ai_questions.dart';
+import 'pinyin.dart';
 
 /// Chinese: pinyin readings, and Simplified and Traditional forms.
 class ChineseSupport extends LanguageSupport {
@@ -67,6 +68,13 @@ class ChineseSupport extends LanguageSupport {
 
   @override
   String get readingKey => 'pinyin';
+
+  /// Pinyin written with tone numbers (`xue2sheng5`, as Pleco and
+  /// CC-CEDICT write it) is shown with tone marks (`xuésheng`). A reading
+  /// with Han characters in it is shown as it is.
+  @override
+  String displayReading(String reading) =>
+      isWrittenIn(reading) ? reading : Pinyin.toToneMarks(reading);
 
   @override
   LanguageAiQuestions get aiQuestions => const ChineseAiQuestions();
