@@ -186,7 +186,7 @@ void main() {
       expect(entry['en'], 'gentle; mild; harmonious');
     });
 
-    test('the notes keep the definition as Pleco wrote it, in a block', () {
+    test('the notes keep the definition in a block, laid out to read', () {
       const defn =
           'adjective 1 gentle; mild 温和 wēnhé mild 2 harmonious\n'
           'verb sports draw; tie 那盘棋和了。 Nà pán qí hé le. The game '
@@ -197,7 +197,50 @@ void main() {
         ).single,
       );
 
-      expect(entry['notes'], '```pleco 学 學\n$defn\n```');
+      expect(
+        entry['notes'],
+        '```pleco 学 學\n'
+        '\n'
+        'adjective\n'
+        '\n'
+        '1 gentle; mild\n'
+        '  温和 wēnhé mild\n'
+        '\n'
+        '2 harmonious\n'
+        '\n'
+        '\n'
+        'verb sports\n'
+        '\n'
+        'draw; tie\n'
+        '  那盘棋和了。 Nà pán qí hé le. The game was a draw.\n'
+        '```',
+      );
+    });
+
+    test('the layout shows as the definition as Pleco wrote it does', () {
+      for (final defn in [
+        'adjective 1 gentle; mild 温和 wēnhé mild 2 harmonious\n'
+            'verb sports draw; tie 那盘棋和了。 Nà pán qí hé le. The game.',
+        // A part without a part of speech, after one with.
+        'verb help 搀着他。 Chān zhe tā. Help him.\nVARIANT OF 掺 verb mix',
+        // A sense alone, numbered, starting with a label.
+        'verb 1 literary contain 蕴含哲理 yùnhán zhélǐ contain philosophy',
+        // CC-CEDICT: no parts of speech, a measure word.
+        '1 a monument 2 a stone tablet M: 块kuài [块]',
+      ]) {
+        expect(
+          NoteFormats.expand(PlecoDefinition.note(defn, {'和'})),
+          PlecoDefinition.formatNote(defn, ['和']),
+          reason: defn,
+        );
+      }
+    });
+
+    test('notes imported before, as Pleco wrote them, still show', () {
+      expect(
+        NoteFormats.expand('```pleco 和\nnoun 1 peace 2 a surname\n```'),
+        '**noun**\n\n1. peace\n2. a surname',
+      );
     });
 
     test(

@@ -370,23 +370,75 @@ class PlecoDefinition {
   static const noteFormat = 'pleco';
 
   /// The notes of a word written [headwords] whose Pleco definition is
-  /// [raw]: the definition as Pleco wrote it, in a block fenced with
-  /// [noteFormat] and the headwords. The notes show it formatted
-  /// ([formatNote], through `NoteFormats`), so a change to how it is shown
-  /// needs no new import. A definition with a fence in it, which would end
-  /// the block, is written formatted instead.
+  /// [raw]: the definition as text ([readable]), in a block fenced with
+  /// [noteFormat] and the headwords, starting with an empty line. The notes
+  /// show it formatted ([formatNote], through `NoteFormats`), so a change
+  /// to how it is shown needs no new import. A definition with a fence in
+  /// it, which would end the block, is written formatted instead.
   static String note(String raw, Set<String> headwords) {
     if (raw.contains('```')) {
       return parse(raw, headwords: headwords).notes.join('\n\n');
     }
-    return '```$noteFormat ${headwords.join(' ')}\n$raw\n```';
+    return '```$noteFormat ${headwords.join(' ')}\n\n${readable(raw)}\n```';
   }
 
-  /// [raw], a Pleco definition kept in notes ([note]), as Markdown to show:
-  /// a paragraph per part of speech ([notes]), with the first of [args],
-  /// the headwords, in bold in the examples.
-  static String formatNote(String raw, List<String> args) =>
-      parse(raw, headwords: {...args}).notes.join('\n\n');
+  /// [raw], a Pleco definition, laid out to read as text: each part of
+  /// speech with its labels on a line (`verb sports`), each sense on a
+  /// line under it, numbered as Pleco numbers them, each example on a line
+  /// under its sense, indented, and an empty line between them; two empty
+  /// lines between parts of speech, which tell apart a part without one
+  /// (`VARIANT OF 掺 …`). Links to other entries are their headwords. Its
+  /// lines joined read as [raw] does ([formatNote]).
+  static String readable(String raw) {
+    final blocks = <String>[];
+    for (final line in _clean(raw).split('\n')) {
+      if (line.trim().isEmpty) continue;
+      final (:pos, :labels, :rest) = _label(line.trim());
+      final (:senseText, :classifier) = _classifier(rest);
+      final senses = _senses(senseText);
+      // Numbered as Pleco numbers them, even a sense alone (`verb 1
+      // literary contain`), where the number keeps `literary` in the sense.
+      final numbered = senseText.startsWith('1 ');
+      final parts = [
+        if (pos != null || labels.isNotEmpty) [?pos, ...labels].join(' '),
+        for (final (index, text) in senses.indexed)
+          if (_readSense(text) case final sense)
+            [
+              [
+                if (numbered) '${index + 1}',
+                if (sense.text.isNotEmpty) sense.text,
+              ].join(' '),
+              for (final example in sense.examples)
+                '  ${[example.chinese, example.pinyin, example.english].where((part) => part.isNotEmpty).join(' ')}',
+            ].where((line) => line.trim().isNotEmpty).join('\n'),
+        ?classifier,
+      ];
+      blocks.add(parts.where((part) => part.isNotEmpty).join('\n\n'));
+    }
+    return blocks.join('\n\n\n');
+  }
+
+  /// [text], a Pleco definition kept in notes ([note]), as Markdown to
+  /// show: a paragraph per part of speech ([notes]), with the first of
+  /// [args], the headwords, in bold in the examples. Text that starts with
+  /// an empty line is laid out as [readable] writes it; other text is the
+  /// definition as Pleco wrote it, as notes imported before were written.
+  static String formatNote(String text, List<String> args) => parse(
+    text.startsWith('\n') ? _fromReadable(text) : text,
+    headwords: {...args},
+  ).notes.join('\n\n');
+
+  /// [text], laid out by [readable], as Pleco writes it: a line per part of
+  /// speech, the parts split where two empty lines are, and the lines of
+  /// each joined by spaces.
+  static String _fromReadable(String text) => [
+    for (final block in text.split(RegExp(r'\n[ \t]*\n[ \t]*\n')))
+      if (block.trim().isNotEmpty)
+        [
+          for (final line in block.split('\n'))
+            if (line.trim().isNotEmpty) line.trim(),
+        ].join(' '),
+  ].join('\n');
 
   final String meaning;
   final List<String> notes;
