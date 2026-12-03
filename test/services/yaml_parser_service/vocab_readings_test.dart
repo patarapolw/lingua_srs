@@ -775,6 +775,16 @@ vocabulary:
       expect(find.textContaining('Simplified'), findsNothing);
     });
 
+    testWidgets('shows pinyin written with tone numbers with tone marks', (
+      tester,
+    ) async {
+      await study(tester, _mandarinYaml.replaceFirst('xuésheng', 'xue2sheng5'));
+      await reveal(tester);
+
+      expect(find.text('xuésheng'), findsOneWidget);
+      expect(find.textContaining('xue2'), findsNothing);
+    });
+
     testWidgets('shows the Hanja of a Korean word', (tester) async {
       await study(
         tester,

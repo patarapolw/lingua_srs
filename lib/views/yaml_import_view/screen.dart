@@ -6,6 +6,11 @@ mixin _ScreenArea on _YamlImportViewStateBase {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final compactBar = MediaQuery.sizeOf(context).width < 700;
+    // Another app's export the language shown can be imported from (a
+    // Pleco export for Mandarin): named only then, to keep the screen quiet.
+    final appExport = LanguageSupport.of(
+      context.read<AppProvider?>()?.activeLanguage,
+    ).appExport;
     final vocabularyOnly = widget.vocabularyOnly;
 
     return Scaffold(
@@ -24,7 +29,7 @@ mixin _ScreenArea on _YamlImportViewStateBase {
           else if (compactBar) ...[
             IconButton(
               icon: const Icon(Icons.file_open_outlined),
-              tooltip: 'Import Markdown, YAML, or ZIP files',
+              tooltip: _pickFilesTooltip,
               onPressed: _isParsing ? null : _pickFiles,
             ),
             // Folders are for VitePress-compatible lesson folders, which
@@ -37,7 +42,7 @@ mixin _ScreenArea on _YamlImportViewStateBase {
               ),
           ] else ...[
             Tooltip(
-              message: 'Import Markdown, YAML, or ZIP files',
+              message: _pickFilesTooltip,
               child: TextButton.icon(
                 icon: const Icon(Icons.file_open_outlined),
                 label: const Text('Files'),
@@ -188,6 +193,13 @@ mixin _ScreenArea on _YamlImportViewStateBase {
                                   'heading, as below. YAML frontmatter '
                                   'with vocabulary:, or plain YAML, '
                                   'works too.',
+                                  style: theme.textTheme.bodySmall,
+                                ),
+                              if (!vocabularyOnly && appExport != null)
+                                Text(
+                                  'Or pick $appExport with the file button '
+                                  'above.',
+                                  key: const ValueKey('import-app-export'),
                                   style: theme.textTheme.bodySmall,
                                 ),
                               if (!vocabularyOnly && widget.aiSuggested)
@@ -623,3 +635,9 @@ mixin _ScreenArea on _YamlImportViewStateBase {
   bool get _supportsFolderImport =>
       YamlImportView.debugSupportsFolderImport ?? _isDesktop;
 }
+
+/// What the file button picks, for its tooltip. Pleco is named whatever
+/// language is shown, so that someone with no Chinese lessons yet can find
+/// it too; the screen's text names it only for Mandarin.
+const _pickFilesTooltip =
+    'Import Markdown, YAML, or ZIP files, or a Pleco export (Chinese)';

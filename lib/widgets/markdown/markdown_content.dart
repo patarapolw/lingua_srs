@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../../languages/note_formats.dart';
 import '../audio/audio_button.dart';
 import 'cached_markdown_image.dart';
 import 'markdown_details.dart';
@@ -72,7 +73,8 @@ class MarkdownContent extends StatelessWidget {
 
   /// Cleans up raw HTML <p> tags into markdown friendly newlines
   String _normalizeContent(String input) {
-    String text = prepareYouTube(input);
+    // Notes kept in another app's format, such as a Pleco definition.
+    String text = prepareYouTube(NoteFormats.expand(input));
     // Replace <p> with empty or single newline and </p> with double newlines
     text = text.replaceAll(RegExp(r'<p\s*>', caseSensitive: false), '');
     text = text.replaceAll(RegExp(r'</p\s*>', caseSensitive: false), '\n\n');

@@ -1,0 +1,144 @@
+import 'dart:math';
+
+/// Pinyin written with tone numbers (`xue2sheng5`), as Pleco and CC-CEDICT
+/// write it, turned into pinyin with tone marks (`xuésheng`).
+abstract final class Pinyin {
+  /// [text] with every syllable that ends in a tone number given its tone
+  /// mark instead: `zhong1guo2` is `zhōngguó`, `nu:3` and `nv3` are `nǚ`, and
+  /// tone 5 (or 0), the neutral tone, has no mark (`sheng5` is `sheng`). A
+  /// syllable that starts with a, e or o after another one in the same word
+  /// gets an apostrophe (`xi1an1` is `xī'ān`); erhua `r5` is `r`. Letters
+  /// before a number that are no syllable, such as `MP3`, are left as they
+  /// are, and so is everything else in [text].
+  static String toToneMarks(String text) {
+    final out = StringBuffer();
+    var last = 0;
+    for (final match in _numbered.allMatches(text)) {
+      out.write(text.substring(last, match.start));
+      final letters = match.group(1)!;
+      final tone = int.parse(match.group(2)!);
+      final syllable = _marked(letters, tone);
+      if (syllable == null) {
+        out.write(match.group(0));
+      } else {
+        final written = out.toString();
+        final afterSyllable =
+            written.isNotEmpty &&
+            RegExp(r'\p{L}$', unicode: true).hasMatch(written);
+        if (afterSyllable && _startsWithVowel.hasMatch(syllable)) {
+          out.write("'");
+        }
+        out.write(syllable);
+      }
+      last = match.end;
+    }
+    out.write(text.substring(last));
+    return out.toString();
+  }
+
+  /// Whether [text] has a syllable with a tone number in it (`xue2`).
+  static bool hasToneNumbers(String text) => _numbered
+      .allMatches(text)
+      .any(
+        (match) => _marked(match.group(1)!, int.parse(match.group(2)!)) != null,
+      );
+
+  /// How many syllables [word], pinyin with or without tone marks, splits
+  /// into (`Xiāofèizhě` is 3, `fānggér` is 2), or null when it does not
+  /// split into syllables. Where it splits more than one way, the fewest.
+  static int? syllableCount(String word) {
+    final plain = _withoutMarks(word.toLowerCase());
+    if (plain.isEmpty) return null;
+    // fewest[i]: the fewest syllables plain[0, i) splits into.
+    final fewest = List<int?>.filled(plain.length + 1, null)..[0] = 0;
+    for (var end = 1; end <= plain.length; end++) {
+      for (var start = max(0, end - 7); start < end; start++) {
+        final before = fewest[start];
+        if (before == null) continue;
+        if (!_syllable.hasMatch(plain.substring(start, end))) continue;
+        final count = before + 1;
+        if (fewest[end] == null || count < fewest[end]!) fewest[end] = count;
+      }
+    }
+    return fewest[plain.length];
+  }
+
+  /// [text], lowercase, with tone marks taken off its vowels (and any
+  /// combining mark), and `v` and `u:` as `ü`.
+  static String _withoutMarks(String text) {
+    final out = StringBuffer();
+    for (final char in text.replaceAll('u:', 'ü').split('')) {
+      if (_combiningMark.hasMatch(char)) continue;
+      out.write(_base[char] ?? (char == 'v' ? 'ü' : char));
+    }
+    return out.toString();
+  }
+
+  static final _combiningMark = RegExp(r'[̀-ͯ]');
+
+  static final Map<String, String> _base = {
+    for (final MapEntry(key: base, value: marked) in _marks.entries)
+      if (base == base.toLowerCase())
+        for (final mark in marked.split('')) mark: base,
+    // A dot below, as one dictionary's pinyin has it by mistake (zhạ̌o).
+    'ạ': 'a',
+  };
+
+  // Letters, `ü`, `v` (for ü) and `u:` (CC-CEDICT's ü), then a tone number.
+  static final _numbered = RegExp(r'([A-Za-zÜüVv:]+)([0-5])');
+  static final _startsWithVowel = RegExp(r'^[aeoāáǎàēéěèōóǒòAEOĀÁǍÀĒÉĚÈŌÓǑÒ]');
+
+  /// [letters] with tone [tone] marked, or null when they are no syllable.
+  static String? _marked(String letters, int tone) {
+    final plain = letters
+        .replaceAll('u:', 'ü')
+        .replaceAll('U:', 'Ü')
+        .replaceAll('v', 'ü')
+        .replaceAll('V', 'Ü');
+    if (plain.contains(':')) return null;
+    if (plain.toLowerCase() == 'r' && (tone == 5 || tone == 0)) return plain;
+    final lower = plain.toLowerCase();
+    if (!_syllable.hasMatch(lower)) return null;
+    if (tone == 5 || tone == 0) return plain;
+    // a or e take the mark; in ou, the o; otherwise the last vowel.
+    final int at;
+    if (lower.contains('a')) {
+      at = lower.indexOf('a');
+    } else if (lower.contains('e')) {
+      at = lower.indexOf('e');
+    } else if (lower.contains('ou')) {
+      at = lower.indexOf('o');
+    } else {
+      at = lower.lastIndexOf(RegExp('[iouü]'));
+    }
+    final vowel = plain[at];
+    final marks = _marks[vowel];
+    if (marks == null) return null;
+    return plain.replaceRange(at, at + 1, marks[tone - 1]);
+  }
+
+  /// A Mandarin syllable without its tone: an optional initial, then a
+  /// final.
+  static final _syllable = RegExp(
+    '^(zh|ch|sh|[bpmfdtnlgkhjqxrzcsyw])?'
+    '(a|ai|ao|an|ang|o|ou|ong|e|ei|en|eng|er|ê|'
+    'i|ia|iao|ian|iang|ie|iu|in|ing|io|iong|'
+    'u|ua|uai|uan|uang|uo|ui|un|ueng|'
+    'ü|üan|üe|ün|ue|uan)r?\$',
+  );
+
+  static const _marks = {
+    'a': 'āáǎà',
+    'e': 'ēéěè',
+    'i': 'īíǐì',
+    'o': 'ōóǒò',
+    'u': 'ūúǔù',
+    'ü': 'ǖǘǚǜ',
+    'A': 'ĀÁǍÀ',
+    'E': 'ĒÉĚÈ',
+    'I': 'ĪÍǏÌ',
+    'O': 'ŌÓǑÒ',
+    'U': 'ŪÚǓÙ',
+    'Ü': 'ǕǗǙǛ',
+  };
+}

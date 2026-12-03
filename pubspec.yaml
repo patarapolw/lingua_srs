@@ -56,6 +56,7 @@ dependencies:
   markdown: ^7.3.1
   archive: ^4.5.2
   html: ^0.15.4
+  xml: ^7.1.0 # reads Pleco flashcard exports
   html2md: ^1.3.2 # paste HTML as Markdown
   # Reads HTML from the clipboard. The stable 0.9.1 builds its Android part with
   # a cargokit Gradle plugin that calls Project.exec(), removed in Gradle 9, and

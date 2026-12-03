@@ -147,6 +147,11 @@ void main() {
       expect(css, contains('color-scheme: dark'));
       expect(css, contains('font: 20.0px/1.6'));
       expect(css, contains('max-width: 900px'));
+      // A narrow screen does not squeeze a column below its longest word.
+      expect(
+        RegExp(r'th, td \{[^}]*overflow-wrap: break-word').hasMatch(css),
+        isTrue,
+      );
     });
 
     test('a page holds the style, the body, the script and the start', () {

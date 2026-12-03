@@ -1,0 +1,913 @@
+import 'dart:convert';
+import 'dart:math';
+
+import 'package:xml/xml.dart';
+
+import '../../models/srs_card.dart';
+import '../../services/study/imported_review.dart';
+import 'pinyin.dart';
+
+/// Reads a Pleco flashcard export (the XML Pleco's *Export Cards* writes,
+/// `<plecoflash>`) as lesson files: one lesson per Pleco category, in parts
+/// of [PlecoFlashcards.partSize] cards for a big one, with each card's
+/// review history to put on its word's card (#209).
+abstract final class PlecoFlashcards {
+  /// How many cards a lesson holds at most. A category with more is split
+  /// into parts, in Pleco's order, so a card added to it later goes into the
+  /// last part and the other parts stay as they were.
+  static const partSize = 100;
+
+  /// The folder all the lessons go in.
+  static const folder = 'Pleco';
+
+  /// Whether [text] is a Pleco flashcard export.
+  static bool isExport(String text) =>
+      text.contains('<plecoflash') && text.contains('</plecoflash>');
+
+  /// The lesson files of the export [xmlText], in the order of its
+  /// categories as they first come up, then the cards in no category.
+  ///
+  /// Throws a [FormatException] when it is not a Pleco export.
+  static List<PlecoLessonFile> read(String xmlText) {
+    final XmlDocument document;
+    try {
+      document = XmlDocument.parse(xmlText);
+    } on XmlException catch (error) {
+      throw FormatException('Not a Pleco flashcard export: ${error.message}');
+    }
+    final root = document.rootElement;
+    if (root.name.local != 'plecoflash') {
+      throw const FormatException('Not a Pleco flashcard export.');
+    }
+    final byCategory = <String, List<PlecoCard>>{};
+    final uncategorized = <PlecoCard>[];
+    for (final element in root.findAllElements('card')) {
+      final card = PlecoCard.fromXml(element);
+      if (card == null) continue;
+      if (card.categories.isEmpty) uncategorized.add(card);
+      for (final category in card.categories) {
+        byCategory.putIfAbsent(category, () => []).add(card);
+      }
+    }
+    return [
+      for (final entry in byCategory.entries)
+        ..._lessonFiles(entry.key.split('/'), entry.value),
+      if (uncategorized.isNotEmpty)
+        ..._lessonFiles(const ['Uncategorized'], uncategorized),
+    ];
+  }
+
+  /// The lessons of the category at [path] (`HSK 3.0 (2026)`, `Level 7-9`),
+  /// holding [cards].
+  static List<PlecoLessonFile> _lessonFiles(
+    List<String> path,
+    List<PlecoCard> cards,
+  ) {
+    final parts = [
+      for (final part in path)
+        if (part.trim().isNotEmpty) part.trim(),
+    ];
+    final name = parts.isEmpty ? 'Uncategorized' : parts.last;
+    final category = parts.join('/');
+    if (cards.length <= partSize) {
+      return [
+        _lessonFile(
+          folders: [folder, ...parts.take(parts.length - 1)],
+          fileName: name,
+          title: name,
+          note:
+              'Words from the Pleco flashcard category *$category*, '
+              '${cards.length} cards.',
+          cards: cards,
+        ),
+      ];
+    }
+    final width = '${cards.length}'.length;
+    return [
+      for (var start = 0; start < cards.length; start += partSize)
+        () {
+          final end = min(start + partSize, cards.length);
+          final first = '${start + 1}';
+          final last = '$end';
+          return _lessonFile(
+            folders: [folder, ...parts],
+            fileName:
+                '${first.padLeft(width, '0')}-${last.padLeft(width, '0')}',
+            title: '$name ($first–$last)',
+            note:
+                'Words from the Pleco flashcard category *$category*, '
+                'cards $first–$last of ${cards.length}.',
+            cards: cards.sublist(start, end),
+            firstNumber: start + 1,
+          );
+        }(),
+    ];
+  }
+
+  static PlecoLessonFile _lessonFile({
+    required List<String> folders,
+    required String fileName,
+    required String title,
+    required String note,
+    required List<PlecoCard> cards,
+    int? firstNumber,
+  }) {
+    final vocabulary = <String, List<Map<String, Object>>>{};
+    for (final card in cards) {
+      vocabulary.putIfAbsent(card.section, () => []).add(card.toYaml());
+    }
+    final frontMatter = const JsonEncoder.withIndent('  ')
+        .convert({'target': 'zh-CN', 'vocabulary': vocabulary});
+    final reviews = [for (final card in cards) ?card.review];
+    return PlecoLessonFile(
+      path: [
+        ...folders.map(_safeSegment),
+        '${_safeSegment(fileName)}.md',
+      ].join('/'),
+      folders: folders,
+      contents: [
+        '---\n$frontMatter\n---\n\n# $title\n\n$note\n',
+        if (firstNumber != null) '\n${wordTable(cards, firstNumber)}',
+      ].join(),
+      reviews: reviews,
+    );
+  }
+
+  /// The words of a lesson that is part of a category, as a table for its
+  /// text, to read at a glance: each card's place in the category, from
+  /// [firstNumber], its word and meaning, in Pleco's order. The word cell
+  /// has the word, its traditional form when that differs, and its pinyin,
+  /// a line each, so the table has three columns and fits a phone's width.
+  /// Headed `## Words`, not `## Vocabulary`, which an import would take
+  /// out of the text.
+  static String wordTable(List<PlecoCard> cards, int firstNumber) {
+    String cell(String text) => text
+        .replaceAll(RegExp(r'\s+'), ' ')
+        .replaceAllMapped(RegExp(r'[\\|*_`<>]'), (m) => '\\${m[0]}');
+    final rows = [
+      for (final (index, card) in cards.indexed)
+        [
+          '${firstNumber + index}',
+          [
+            card.simplified,
+            if (card.traditional != card.simplified) card.traditional,
+            if (card.pinyin.isNotEmpty) cell(card.pinyin),
+          ].join('<br>'),
+          cell(card.definition.meaning),
+        ],
+    ];
+    return [
+      '## Words',
+      '',
+      '| # | Word | Meaning |',
+      '| ---: | --- | --- |',
+      for (final row in rows) '| ${row.join(' | ')} |',
+      '',
+    ].join('\n');
+  }
+
+  /// [value] as a file or folder name: characters no file name can hold
+  /// made `_`.
+  static String _safeSegment(String value) =>
+      value.replaceAll(RegExp(r'[\\/:*?"<>|]'), '_').trim();
+}
+
+/// A lesson made from Pleco cards: its virtual [path]
+/// (`Pleco/HSK 3.0 (2026)/Level 7-9/0001-0100.md`), the app [folders] it
+/// goes in, as named in Pleco, its Markdown [contents], and the review
+/// history of its cards.
+class PlecoLessonFile {
+  final String path;
+  final List<String> folders;
+  final String contents;
+  final List<ImportedReview> reviews;
+
+  const PlecoLessonFile({
+    required this.path,
+    required this.folders,
+    required this.contents,
+    required this.reviews,
+  });
+
+  /// What the reviews say, to tell this file from the same lesson with
+  /// other progress when it is imported again.
+  String get reviewsDigest => [
+    for (final review in reviews)
+      '${review.vocabId}@${review.lastReviewed.millisecondsSinceEpoch}',
+  ].join(',');
+}
+
+/// One Pleco flashcard as a lesson entry.
+class PlecoCard {
+  /// The simplified and traditional headwords.
+  final String simplified;
+  final String traditional;
+
+  /// The pinyin with tone marks.
+  final String pinyin;
+  final PlecoDefinition definition;
+
+  /// The definition as Pleco wrote it, kept for the notes
+  /// ([PlecoDefinition.note]).
+  final String rawDefinition;
+
+  /// A stable id: the Pleco dictionary entry the card is from, or its
+  /// headword and pinyin for a card of the person's own.
+  final String id;
+
+  /// The categories it is in, as Pleco writes them (`HSK 3.0 (2026)/Level
+  /// 1`).
+  final List<String> categories;
+
+  final ImportedReview? review;
+
+  PlecoCard({
+    required this.simplified,
+    required this.traditional,
+    required this.pinyin,
+    required this.definition,
+    this.rawDefinition = '',
+    required this.id,
+    required this.categories,
+    this.review,
+  });
+
+  /// The card [element] (`<card>`), or null when it has no headword.
+  static PlecoCard? fromXml(XmlElement element) {
+    final entry = element.getElement('entry');
+    if (entry == null) return null;
+    String? headword(String charset) => entry
+        .findElements('headword')
+        .where((e) => e.getAttribute('charset') == charset)
+        .firstOrNull
+        ?.innerText
+        .trim();
+    final simplified = headword('sc') ?? headword('tc');
+    if (simplified == null || simplified.isEmpty) return null;
+    final traditional = headword('tc') ?? simplified;
+    final pron = entry.getElement('pron')?.innerText.trim() ?? '';
+    final pinyin = Pinyin.toToneMarks(pron.replaceAll('//', ''));
+    final dictref = element.getElement('dictref');
+    final dictId = dictref?.getAttribute('dictid');
+    final entryId = dictref?.getAttribute('entryid');
+    final id = dictId != null && entryId != null
+        ? 'pleco-$dictId-$entryId'
+        : 'pleco-$simplified-${pron.replaceAll('//', '')}';
+    final rawDefinition = (entry.getElement('defn')?.innerText ?? '')
+        .replaceAll('\r', '')
+        .trim();
+    final definition = PlecoDefinition.parse(
+      rawDefinition,
+      headwords: {simplified, traditional},
+    );
+    return PlecoCard(
+      simplified: simplified,
+      traditional: traditional,
+      pinyin: pinyin,
+      definition: definition,
+      rawDefinition: rawDefinition,
+      id: id,
+      categories: [
+        for (final assign in element.findElements('catassign'))
+          if (assign.getAttribute('category') case final category?
+              when category.trim().isNotEmpty)
+            category.trim(),
+      ],
+      review: _review(id, element.getElement('scoreinfo')),
+    );
+  }
+
+  /// The section the entry goes in: its first part of speech.
+  String get section => definition.section;
+
+  Map<String, Object> toYaml() => {
+    'id': id,
+    'zh': simplified,
+    if (pinyin.isNotEmpty) 'pinyin': pinyin,
+    if (traditional != simplified) 'traditional': traditional,
+    'en': definition.meaning,
+    if (rawDefinition.isNotEmpty)
+      'notes': PlecoDefinition.note(rawDefinition, {simplified, traditional}),
+    if (definition.examples.isNotEmpty)
+      'examples': [
+        for (final example in definition.examples)
+          {'zh': example.chinese, 'en': example.english},
+      ],
+  };
+
+  /// Pleco's spaced-repetition record [info] (`<scoreinfo>`) as progress
+  /// for the card, or null when the card was never reviewed.
+  ///
+  /// Pleco keeps the interval as its `score`, in hundredths of a day (400 is
+  /// 4 days, 100 the least), and the card's ease as its `difficulty`, a
+  /// percentage of the usual growth (100; 50 to 200). Its `history` is the
+  /// grades given, oldest first, 1 to 6: 6 easy, 5 right, 4 right but hard,
+  /// and 1 to 3 wrong.
+  static ImportedReview? _review(String id, XmlElement? info) {
+    if (info == null) return null;
+    int number(String name) =>
+        int.tryParse(info.getAttribute(name)?.trim() ?? '') ?? 0;
+    final last = number('lastreviewedtime');
+    if (number('reviewed') <= 0 || last <= 0) return null;
+    final first = number('firstreviewedtime');
+    final score = max(100, number('score'));
+    final difficulty = number('difficulty');
+    final grades = [
+      for (final char in (info.getAttribute('history') ?? '').split(''))
+        ?int.tryParse(char),
+    ];
+    final lastGrade = grades.isEmpty ? 5 : grades.last;
+    final rating = switch (lastGrade) {
+      >= 6 => SrsRating.easy,
+      5 => SrsRating.good,
+      4 => SrsRating.hard,
+      _ => SrsRating.again,
+    };
+    var repetitions = 0;
+    for (final grade in grades.reversed) {
+      if (grade < 4) break;
+      repetitions++;
+    }
+    DateTime time(int seconds) =>
+        DateTime.fromMillisecondsSinceEpoch(seconds * 1000);
+    final lastReviewed = time(last);
+    return ImportedReview(
+      vocabId: id,
+      firstReviewed: time(first > 0 ? first : last),
+      lastReviewed: lastReviewed,
+      dueDate: lastReviewed.add(Duration(seconds: score * 864)),
+      interval: (score / 100).round(),
+      easeFactor: difficulty > 0
+          ? (2.5 * difficulty / 100).clamp(1.3, 5.0)
+          : 2.5,
+      repetitions: repetitions,
+      lapses: number('incorrect'),
+      lastRating: rating,
+      lastMistake: rating == SrsRating.again ? lastReviewed : null,
+    );
+  }
+}
+
+/// An example sentence from a Pleco definition: the Chinese with the word in
+/// `**`, and its English.
+typedef PlecoExample = ({String chinese, String english});
+
+/// A sense of a Pleco definition: its [gloss] for the meaning (cut where
+/// Chinese without pinyin starts), all its [text] that is not an example,
+/// and its examples as written, with their pinyin.
+typedef _Sense = ({
+  String gloss,
+  String text,
+  List<({String chinese, String pinyin, String english})> examples,
+});
+
+/// A Pleco definition read for a lesson entry: a short [meaning], the whole
+/// definition as [notes] (a paragraph per part of speech), the [examples]
+/// in it, and the [section] its first part of speech goes in.
+class PlecoDefinition {
+  /// The tag of a fenced block in notes that holds a Pleco definition as
+  /// written ([note]), shown formatted ([formatNote]).
+  static const noteFormat = 'pleco';
+
+  /// The notes of a word written [headwords] whose Pleco definition is
+  /// [raw]: the definition as text ([readable]), in a block fenced with
+  /// [noteFormat] and the headwords, starting with an empty line. The notes
+  /// show it formatted ([formatNote], through `NoteFormats`), so a change
+  /// to how it is shown needs no new import. A definition with a fence in
+  /// it, which would end the block, is written formatted instead.
+  static String note(String raw, Set<String> headwords) {
+    if (raw.contains('```')) {
+      return parse(raw, headwords: headwords).notes.join('\n\n');
+    }
+    return '```$noteFormat ${headwords.join(' ')}\n\n${readable(raw)}\n```';
+  }
+
+  /// [raw], a Pleco definition, laid out to read as text: each part of
+  /// speech with its labels on a line (`verb sports`), each sense on a
+  /// line under it, numbered as Pleco numbers them, each example on a line
+  /// under its sense, indented, and an empty line between them; two empty
+  /// lines between parts of speech, which tell apart a part without one
+  /// (`VARIANT OF 掺 …`). Links to other entries are their headwords. Its
+  /// lines joined read as [raw] does ([formatNote]).
+  static String readable(String raw) {
+    final blocks = <String>[];
+    for (final line in _clean(raw).split('\n')) {
+      if (line.trim().isEmpty) continue;
+      final (:pos, :labels, :rest) = _label(line.trim());
+      final (:senseText, :classifier) = _classifier(rest);
+      final senses = _senses(senseText);
+      // Numbered as Pleco numbers them, even a sense alone (`verb 1
+      // literary contain`), where the number keeps `literary` in the sense.
+      final numbered = senseText.startsWith('1 ');
+      final parts = [
+        if (pos != null || labels.isNotEmpty) [?pos, ...labels].join(' '),
+        for (final (index, text) in senses.indexed)
+          if (_readSense(text) case final sense)
+            [
+              [
+                if (numbered) '${index + 1}',
+                if (sense.text.isNotEmpty) sense.text,
+              ].join(' '),
+              for (final example in sense.examples)
+                '  ${[example.chinese, example.pinyin, example.english].where((part) => part.isNotEmpty).join(' ')}',
+            ].where((line) => line.trim().isNotEmpty).join('\n'),
+        ?classifier,
+      ];
+      blocks.add(parts.where((part) => part.isNotEmpty).join('\n\n'));
+    }
+    return blocks.join('\n\n\n');
+  }
+
+  /// [text], a Pleco definition kept in notes ([note]), as Markdown to
+  /// show: a paragraph per part of speech ([notes]), with the first of
+  /// [args], the headwords, in bold in the examples. Text that starts with
+  /// an empty line is laid out as [readable] writes it; other text is the
+  /// definition as Pleco wrote it, as notes imported before were written.
+  static String formatNote(String text, List<String> args) => parse(
+    text.startsWith('\n') ? _fromReadable(text) : text,
+    headwords: {...args},
+  ).notes.join('\n\n');
+
+  /// [text], laid out by [readable], as Pleco writes it: a line per part of
+  /// speech, the parts split where two empty lines are, and the lines of
+  /// each joined by spaces.
+  static String _fromReadable(String text) => [
+    for (final block in text.split(RegExp(r'\n[ \t]*\n[ \t]*\n')))
+      if (block.trim().isNotEmpty)
+        [
+          for (final line in block.split('\n'))
+            if (line.trim().isNotEmpty) line.trim(),
+        ].join(' '),
+  ].join('\n');
+
+  final String meaning;
+  final List<String> notes;
+  final List<PlecoExample> examples;
+  final String section;
+
+  const PlecoDefinition({
+    required this.meaning,
+    required this.notes,
+    required this.examples,
+    required this.section,
+  });
+
+  /// Reads [text], the definition of a word written [headwords] (its
+  /// simplified and traditional forms), as Pleco exports it: a line per part
+  /// of speech (`noun 1 peace 2 (Hé) a surname`), senses numbered, each
+  /// sense's examples after it in Chinese, pinyin and English, and links to
+  /// other entries in Pleco's private-use marks.
+  static PlecoDefinition parse(String text, {required Set<String> headwords}) {
+    final lines = [
+      for (final line in _clean(text).split('\n'))
+        if (line.trim().isNotEmpty) line.trim(),
+    ];
+    var meaning = '';
+    String? section;
+    final notes = <String>[];
+    final examples = <PlecoExample>[];
+    final seen = <String>{};
+    for (final line in lines) {
+      final (:pos, :labels, :rest) = _label(line);
+      section ??= pos == null
+          ? (rest.contains('(idiom)') ? 'idioms' : null)
+          : _sections[pos];
+      final glosses = <String>[];
+      final senses = <_Sense>[];
+      final (:senseText, :classifier) = _classifier(rest);
+      for (final text in _senses(senseText)) {
+        final sense = _readSense(text);
+        senses.add(sense);
+        if (sense.gloss.isNotEmpty) glosses.add(sense.gloss);
+        for (final example in sense.examples) {
+          final chinese = _emphasized(example.chinese, headwords);
+          if (chinese == null || example.english.isEmpty) continue;
+          if (seen.add(chinese)) {
+            examples.add((chinese: chinese, english: example.english));
+          }
+        }
+      }
+      notes.add(_note(pos, labels, senses, classifier, headwords));
+      if (meaning.isEmpty && glosses.isNotEmpty) {
+        meaning = [
+          if (labels.isNotEmpty) '(${labels.join(', ')})',
+          _shortened({...glosses}),
+        ].join(' ');
+      }
+    }
+    return PlecoDefinition(
+      meaning: meaning,
+      notes: notes,
+      examples: examples,
+      section: section ?? 'words',
+    );
+  }
+
+  /// About how long a meaning gets: senses after the first are left out
+  /// once it is longer. The notes have them all.
+  static const meaningLength = 80;
+
+  /// [glosses] joined by `; `, as many as fit in [meaningLength], and at
+  /// least the first.
+  static String _shortened(Iterable<String> glosses) {
+    final kept = <String>[];
+    var length = 0;
+    for (final gloss in glosses) {
+      if (kept.isNotEmpty && length + 2 + gloss.length > meaningLength) break;
+      kept.add(gloss);
+      length += (kept.length > 1 ? 2 : 0) + gloss.length;
+    }
+    return kept.join('; ');
+  }
+
+  /// [text] with Pleco's marks taken out: a link to another entry becomes
+  /// that entry's headword, bold marks go, and so does every other
+  /// private-use character.
+  static String _clean(String text) => text
+      .replaceAllMapped(
+        RegExp(
+          '[^]*([^]*)[^]*'
+          '[^]*',
+        ),
+        (match) => match.group(1)!,
+      )
+      .replaceAll(RegExp('[-]'), '')
+      .replaceAll(' ', ' ')
+      .replaceAll('\r', '');
+
+  /// The part of speech at the start of [line], with the labels after it
+  /// (`literary`, `sports`), and the rest.
+  static ({String? pos, List<String> labels, String rest}) _label(String line) {
+    String? pos;
+    var rest = line;
+    for (final name in _posNames) {
+      if (rest == name || rest.startsWith('$name ')) {
+        pos = name;
+        rest = rest.substring(name.length).trim();
+        break;
+      }
+    }
+    final labels = <String>[];
+    while (true) {
+      final word = rest.split(' ').first;
+      if (!_labels.contains(word)) break;
+      labels.add(word);
+      rest = rest.substring(word.length).trim();
+    }
+    return (pos: pos, labels: labels, rest: rest);
+  }
+
+  /// [line] split into its senses and a CC-CEDICT measure word note
+  /// (`M: 块kuài [块]`), which is not a sense.
+  static ({String senseText, String? classifier}) _classifier(String line) {
+    final match = RegExp(r'(^|\s)(M: .*)$').firstMatch(line);
+    if (match == null) return (senseText: line, classifier: null);
+    return (
+      senseText: line.substring(0, match.start).trim(),
+      classifier: match.group(2)!.trim(),
+    );
+  }
+
+  /// A part of speech of the definition as a note in Markdown: its name in
+  /// bold and its labels in italics, then its senses, numbered when there
+  /// are more than one, each with its examples under it, one per item:
+  /// the Chinese with the word in bold, its pinyin in italics, and its
+  /// English.
+  static String _note(
+    String? pos,
+    List<String> labels,
+    List<_Sense> senses,
+    String? classifier,
+    Set<String> headwords,
+  ) {
+    final lines = <String>[];
+    final heading = [
+      if (pos != null) '**$pos**',
+      if (labels.isNotEmpty) '*${labels.join(', ')}*',
+    ].join(' ');
+    if (heading.isNotEmpty) lines.addAll([heading, '']);
+    final numbered = senses.length > 1;
+    for (final (index, sense) in senses.indexed) {
+      // Under the item's text, as wide as `1. ` or `10. `, to nest.
+      final indent = numbered ? ' ' * '${index + 1}. '.length : '';
+      final text = _escape(sense.text);
+      if (numbered) {
+        lines.add('${index + 1}. $text'.trimRight());
+      } else if (text.isNotEmpty) {
+        lines.add(text);
+      }
+      for (final example in sense.examples) {
+        final chinese =
+            _emphasized(example.chinese, headwords) ?? example.chinese;
+        lines.add(
+          [
+            '$indent- $chinese',
+            if (example.pinyin.isNotEmpty) '*${_escape(example.pinyin)}*',
+            if (example.english.isNotEmpty) '— ${_escape(example.english)}',
+          ].join(' '),
+        );
+      }
+    }
+    if (classifier != null) {
+      if (lines.isNotEmpty) lines.add('');
+      lines.add(_escape(classifier));
+    }
+    return lines.join('\n').trim();
+  }
+
+  /// [text] with the marks Markdown would read escaped.
+  static String _escape(String text) =>
+      text.replaceAllMapped(RegExp(r'[\\*_`<>]'), (m) => '\\${m[0]}');
+
+  /// The senses of [line]: the parts between its sense numbers 1, 2, 3, …,
+  /// or the whole line when it has none.
+  static List<String> _senses(String line) {
+    final senses = <String>[];
+    var rest = line;
+    if (!rest.startsWith('1 ')) return [line];
+    rest = rest.substring(2);
+    for (var number = 2; ; number++) {
+      final at = rest.indexOf(' $number ');
+      if (at < 0) break;
+      senses.add(rest.substring(0, at));
+      rest = rest.substring(at + ' $number '.length);
+    }
+    senses.add(rest);
+    return senses;
+  }
+
+  /// A sense: its gloss, then its examples, each Chinese, then its pinyin,
+  /// then its English. A run of Han characters not followed by as many
+  /// syllables of pinyin is part of the text it is in (`VARIANT OF 铰`).
+  static _Sense _readSense(String sense) {
+    final gloss = StringBuffer();
+    // All the text that is not an example, for the notes.
+    final text = StringBuffer();
+    // Chinese the gloss can't hold, such as an example without its pinyin,
+    // ends it.
+    var glossEnded = false;
+    final found = <({String chinese, String pinyin, StringBuffer english})>[];
+    void addText(String part) {
+      if (found.isNotEmpty) {
+        found.last.english.write(part);
+        return;
+      }
+      text.write(part);
+      if (!glossEnded) gloss.write(part);
+    }
+
+    var at = 0;
+    while (at < sense.length) {
+      final start = sense.indexOf(_chineseStart, at);
+      if (start < 0) {
+        addText(sense.substring(at));
+        break;
+      }
+      addText(sense.substring(at, start));
+      final end = _chineseEnd(sense, start);
+      final chinese = sense.substring(start, end).trim();
+      final englishStart = _afterPinyin(sense, end, chinese);
+      if (englishStart == null) {
+        if (found.isEmpty && !_holdsChinese(gloss.toString())) {
+          glossEnded = true;
+        }
+        addText(sense.substring(start, end));
+        at = end;
+        continue;
+      }
+      found.add((
+        chinese: chinese,
+        pinyin: sense.substring(end, englishStart).trim(),
+        english: StringBuffer(),
+      ));
+      at = englishStart;
+    }
+    return (
+      gloss: _tidyGloss(gloss.toString()),
+      text: _tidyText(text.toString()),
+      examples: [
+        for (final example in found)
+          (
+            chinese: example.chinese,
+            pinyin: example.pinyin,
+            english: _tidyText(example.english.toString()),
+          ),
+      ],
+    );
+  }
+
+  /// [text] with its spaces collapsed and without a separator at its end.
+  static String _tidyText(String text) => text
+      .replaceAll(RegExp(r'\s+'), ' ')
+      .trim()
+      .replaceAll(RegExp(r'[;,]$'), '')
+      .trim();
+
+  /// Whether Chinese after [gloss] belongs in it: in brackets (`(opp. 竖)`),
+  /// or after `VARIANT OF`, `=` or `opp.`.
+  static bool _holdsChinese(String gloss) {
+    int count(String char) => char.allMatches(gloss).length;
+    if (count('(') > count(')') || count('[') > count(']')) return true;
+    return RegExp(r'(\bOF|=|\bopp\.|\b[Ss]ee)\s*$').hasMatch(gloss);
+  }
+
+  /// [gloss] without links to other entries (`See 和盘托出`), stray
+  /// separators and spaces.
+  static String _tidyGloss(String gloss) => gloss
+      .replaceAll(RegExp(r'\bSee\s+\p{Script=Han}+', unicode: true), '')
+      .replaceAll(RegExp(r'\s+'), ' ')
+      .trim()
+      .replaceAll(RegExp(r'^[;,]\s*|[;,]$'), '')
+      .trim();
+
+  /// [chinese] with the first of [headwords] in it marked `**`, or null
+  /// when neither is in it.
+  static String? _emphasized(String chinese, Set<String> headwords) {
+    for (final word in headwords) {
+      final at = chinese.indexOf(word);
+      if (at >= 0) {
+        return '${chinese.substring(0, at)}**$word**'
+            '${chinese.substring(at + word.length)}';
+      }
+    }
+    return null;
+  }
+
+  /// Where the Chinese starting at [start] in [text] ends: after its Han
+  /// characters and Chinese punctuation, and the `, ` and spaces between
+  /// them.
+  static int _chineseEnd(String text, int start) {
+    var end = start;
+    var at = start;
+    while (at < text.length) {
+      final char = text[at];
+      if (_han.hasMatch(char) || _chinesePunctuation.contains(char)) {
+        at++;
+        end = at;
+      } else if (char == ' ' || char == ',') {
+        // Go on only when more Chinese follows.
+        var next = at;
+        while (next < text.length && (text[next] == ' ' || text[next] == ',')) {
+          next++;
+        }
+        if (next < text.length &&
+            (_han.hasMatch(text[next]) ||
+                _chinesePunctuation.contains(text[next]))) {
+          at = next;
+        } else {
+          break;
+        }
+      } else {
+        break;
+      }
+    }
+    return end;
+  }
+
+  /// Where the English after [chinese] starts, when the pinyin after it, from
+  /// [from] in [text], has a syllable for each of its characters (an erhua
+  /// 儿 may have none); otherwise null.
+  static int? _afterPinyin(String text, int from, String chinese) {
+    final characters = _han.allMatches(chinese).length;
+    final erhua = '儿'.allMatches(chinese.substring(1)).length;
+    final least = max(1, characters - erhua);
+    var syllables = 0;
+    var at = from;
+    while (syllables < characters) {
+      final match = _word.matchAsPrefix(text, at);
+      if (match == null) break;
+      // Punctuation between the syllables (`：`) counts for none.
+      if (_punctuationOnly.hasMatch(match.group(1)!)) {
+        at = match.end;
+        continue;
+      }
+      final count = _syllableCount(match.group(1)!);
+      if (count == null) break;
+      if (syllables >= least && !_toneMark.hasMatch(match.group(1)!)) break;
+      syllables += count;
+      at = match.end;
+    }
+    return syllables >= least ? at : null;
+  }
+
+  /// How many syllables [word] is as pinyin (`Xiāofèizhě` is 3), or null
+  /// when it is not pinyin.
+  static int? _syllableCount(String word) {
+    final plain = word
+        .replaceAll(_punctuation, '')
+        .split(RegExp("[-'·]"))
+        .where((part) => part.isNotEmpty)
+        .toList();
+    if (plain.isEmpty) return null;
+    var total = 0;
+    for (final part in plain) {
+      final count = Pinyin.syllableCount(part);
+      if (count == null) return null;
+      total += count;
+    }
+    return total;
+  }
+
+  static final _han = RegExp(r'\p{Script=Han}', unicode: true);
+  static final _punctuation = RegExp('[《》“”"‘’.,!?;:()（）。，！？：；、…—]');
+  static final _punctuationOnly = RegExp('^[《》“”"‘’.,!?;:()（）。，！？：；、…—]+\$');
+  static final _chineseStart = RegExp(r'[《“「]?\p{Script=Han}', unicode: true);
+  static const _chinesePunctuation = '。，！？、；：《》“”‘’…—「」（）·';
+  static final _word = RegExp(r'\s*(\S+)');
+  static final _toneMark = RegExp(
+    '[āáǎàēéěèīíǐìōóǒòūúǔùǖǘǚǜĀÁǍÀĒÉĚÈĪÍǏÌŌÓǑÒŪÚǓÙ]',
+  );
+
+  /// Parts of speech as Pleco's dictionaries write them, longest first, and
+  /// the section each goes in.
+  static const _sections = {
+    'measure word': 'measure words',
+    'noun': 'nouns',
+    'verb': 'verbs',
+    'adjective': 'adjectives',
+    'adverb': 'adverbs',
+    'idiom': 'idioms',
+    'conjunction': 'conjunctions',
+    'preposition': 'prepositions',
+    'pronoun': 'pronouns',
+    'numeral': 'numerals',
+    'number': 'numerals',
+    'interjection': 'interjections',
+    'particle': 'particles',
+    'auxiliary': 'verbs',
+    'onomatopoeia': 'onomatopoeia',
+    'prefix': 'affixes',
+    'suffix': 'affixes',
+    'phrase': 'phrases',
+    // ABC Chinese-English Dictionary
+    'V.P.': 'phrases',
+    'S.V.': 'adjectives',
+    'F.E.': 'expressions',
+    'ADV.': 'adverbs',
+    'CONJ.': 'conjunctions',
+    'PREP.': 'prepositions',
+    'AUX.': 'verbs',
+    'NUM.': 'numerals',
+    'PR.': 'pronouns',
+    'ID.': 'idioms',
+    'M.': 'measure words',
+    'N.': 'nouns',
+    'V.': 'verbs',
+  };
+  static final _posNames = _sections.keys.toList();
+
+  /// Labels Pleco's dictionaries put before a sense: register and subject.
+  static const _labels = {
+    'literary',
+    'colloquial',
+    'dated',
+    'formal',
+    'informal',
+    'dialect',
+    'figurative',
+    'derogatory',
+    'humorous',
+    'polite',
+    'archaic',
+    'slang',
+    'honorific',
+    'euphemistic',
+    'written',
+    'spoken',
+    'sports',
+    'mathematics',
+    'chemistry',
+    'physics',
+    'medicine',
+    'law',
+    'music',
+    'military',
+    'economics',
+    'finance',
+    'linguistics',
+    'computing',
+    'biology',
+    'botany',
+    'zoology',
+    'religion',
+    'Buddhism',
+    'history',
+    'physiology',
+    'electricity',
+    'mechanics',
+    'architecture',
+    'commerce',
+    'agriculture',
+    'geology',
+    'geography',
+    'astronomy',
+    'philosophy',
+    'politics',
+    'printing',
+    'photography',
+    'theatre',
+    'theater',
+    'abbreviation',
+    'statistics',
+  };
+}

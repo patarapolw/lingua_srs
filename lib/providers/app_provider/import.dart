@@ -103,6 +103,27 @@ mixin _ImportArea on _AppProviderState {
     return importedLessons;
   }
 
+  /// Puts [reviews], study progress words bring from another app (a Pleco
+  /// export), on the target-to-native cards of the words they name, where
+  /// it is newer than the card's own ([ImportedReview.applyTo]). Call it
+  /// after the words are imported. Returns how many cards changed.
+  Future<int> applyImportedReviews(Iterable<ImportedReview> reviews) async {
+    if (reviews.isEmpty) return 0;
+    final byId = <String, VocabItem>{};
+    for (final vocab in _lessons.expand((lesson) => lesson.vocabularies)) {
+      byId.putIfAbsent(vocab.id, () => vocab);
+    }
+    var changed = 0;
+    for (final review in reviews) {
+      final vocab = byId[review.vocabId];
+      if (vocab != null && review.applyTo(vocab.cardTargetToNative)) {
+        changed++;
+      }
+    }
+    if (changed > 0) await saveState();
+    return changed;
+  }
+
   @override
   String _followMerges(String id) {
     final merges = _mergedInto;

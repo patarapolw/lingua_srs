@@ -29,7 +29,7 @@ SRS that puts language learning first: custom lessons, lesson-by-lesson vocabula
 ## Highlights
 
 - **Lessons as Markdown + YAML** (see [lesson format](docs/lesson-format.md)):
-  - Write lessons in-app, or import files, folders and ZIPs.
+  - Write lessons in-app, or import files, folders, ZIPs and Chinese flashcards from [Pleco](docs/lesson-format.md#importing-pleco-flashcards).
   - Group lessons into units and nested folders with `::`.
   - Read the full Markdown lesson in-app.
   - Re-importing updates in place and keeps your progress.

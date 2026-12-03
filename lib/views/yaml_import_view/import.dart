@@ -92,6 +92,9 @@ mixin _ImportArea on _YamlImportViewStateBase {
           });
         },
       );
+      await provider.applyImportedReviews([
+        for (final file in selectedFiles) ...file.reviews,
+      ]);
       final importedCount = importedLessons.length;
       final importedSources =
           await StorageService.loadImportedMarkdownSources();

@@ -28,6 +28,7 @@ import '../services/study/language_activity.dart';
 import '../services/ai/lesson_ai_prompt.dart';
 import '../services/lesson/lesson_file_update.dart';
 import '../services/lesson/lesson_word_match.dart';
+import '../services/study/imported_review.dart';
 import '../services/study/new_card_quota.dart';
 import '../services/study/review_log.dart';
 import '../services/study/srs_service.dart';

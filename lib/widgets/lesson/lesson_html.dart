@@ -162,7 +162,7 @@ pre { background: ${hex(scheme.surfaceContainerHighest)}; padding: 12px; border-
 pre code { padding: 0; background: none; }
 blockquote { margin: 1em 0; padding: 0.1em 1em; border-left: 3px solid ${hex(scheme.primary)}; background: ${hex(scheme.surfaceContainerHighest)}; }
 table { border-collapse: collapse; display: block; overflow-x: auto; max-width: 100%; }
-th, td { border: 1px solid ${hex(theme.dividerColor)}; padding: 6px 10px; }
+th, td { border: 1px solid ${hex(theme.dividerColor)}; padding: 6px 10px; overflow-wrap: break-word; } /* not body's anywhere, which lets a narrow screen squeeze a column below its longest word */
 img, video { max-width: 100%; height: auto; }
 mark { background: ${dark ? '#665c00' : '#fff3a3'}; color: inherit; }
 details { margin: 1em 0; }
