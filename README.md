@@ -70,7 +70,7 @@ flutter test
 
 ## Docs
 
-- [Features](docs/features.md), and [testing and feedback](docs/testing.md): what helps, and what the app records
+- [Features](docs/features.md), and [feedback and testing](docs/feedback.md): what helps, and what the app records
 - [Lesson format](docs/lesson-format.md), with [lesson examples](docs/lesson-examples.md) and [Vocabulary section examples](docs/vocabulary-section-examples.md), and [previewing lessons with VitePress](docs/vitepress.md) while writing them
 - [Keyboard shortcuts](docs/hotkeys.md)
 - [Architecture](docs/architecture.md)

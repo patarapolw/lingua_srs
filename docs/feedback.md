@@ -1,4 +1,4 @@
-# Testing and feedback
+# Feedback and testing
 
 LinguaSRS is a personal project, made for and used in its maintainer's own language study. Feedback from people who use it for their own study is the most helpful kind.
 
