@@ -61,7 +61,7 @@ class ChineseSupport extends LanguageSupport {
   };
 
   @override
-  String get readingLabel => 'Pinyin (optional)';
+  String get readingLabel => 'Pinyin';
 
   @override
   String get readingHint => 'e.g. xuésheng';

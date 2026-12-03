@@ -109,7 +109,7 @@ class LanguageSupport {
   Set<WordForm> get formFields => const {WordForm.reading};
 
   /// The label of the reading field in the edit dialog.
-  String get readingLabel => 'Reading (optional)';
+  String get readingLabel => 'Reading';
 
   /// The hint of the reading field in the edit dialog, if any.
   String? get readingHint => null;
