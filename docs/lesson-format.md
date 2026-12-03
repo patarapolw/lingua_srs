@@ -348,7 +348,7 @@ Obsidian, VS Code's Markdown preview and GitHub work for the same files, without
 
 The import button stays disabled until the input can be previewed. Fix any displayed parse errors, review the preview, then import.
 
-- **Pick File** loads a YAML/YML/TXT/Markdown file, or a ZIP archive (the way to batch-import on Android, where directory import is restricted). Dragging files onto the import screen is no longer supported; pick them instead.
+- **Pick File** loads a YAML/YML/TXT/Markdown file, a ZIP archive (the way to batch-import on Android, where directory import is restricted), or a [Pleco flashcard export](#importing-pleco-flashcards). Dragging files onto the import screen is no longer supported; pick them instead.
 - **Pick Folder** (desktop only, for VitePress-compatible folders; not shown on mobile) scans Markdown files recursively. Multiple folders can be selected together on macOS; other platforms select one at a time. Nested folder and archive paths preserve lesson hierarchy.
 - **Order.** Folder and ZIP lessons are listed, and added to the lesson list, in natural order of their paths: folder by folder, ignoring case, with numbers compared as numbers (`lesson-2`, `lesson-9`, `lesson-10`; `lesson-02` sorts with `lesson-2`). Folders and files are not separated. VitePress has no sort of its own (its sidebar is whatever the folder's config lists), so this is the usual natural file-name order rather than a VitePress rule; list the lessons in the sidebar in the same order to keep the preview and the app alike.
 - Folder and ZIP results start unchecked; select lessons individually or use **Check all** / **Uncheck all**.
@@ -392,6 +392,14 @@ After **Pick Folder**, tick **Write words from the app back to the files** to br
 - **Nothing is removed from a file except examples you removed from a word.** A word deleted in the app stays in the file, and is added again if that file is imported after a change. A word that came from a file and is no longer in it is not put back.
 - **A file edited after the folder was scanned** is skipped. A file that cannot be updated safely is left as it is and listed: the app reads its own result back before it writes.
 - **Only folders, so only on a computer.** A ZIP, and a file picked or dropped by itself, cannot be written to, and Android cannot pick a folder. Words edited on a phone reach the folder through sync: once the computer has synced, import the folder there with the box ticked. An exported ZIP is not a substitute for a folder kept in Git: export writes every file again in its own layout.
+
+### Importing Pleco flashcards
+
+Pleco's flashcards come in as Mandarin lessons. In Pleco, export the cards as an XML file (*Export Cards*), then pick the `.xml` file with **Pick File**. Pleco's backup file (`.pqb`) cannot be read: most of its cards have no definition of their own.
+
+- **Lessons.** Each Pleco category is a lesson in the folder *Pleco*, under the category's own folders: *HSK 3.0 (2026)/Level 1* is the lesson *Level 1* in *Pleco › HSK 3.0 (2026)*. Cards in no category are the lesson *Uncategorized*. A category of more than 100 cards is split into lessons of 100 in a folder of its own (*Level 7-9 (1–100)*, *Level 7-9 (101–200)*, …), in Pleco's order, which is the order the cards were added: cards added to the category later go into the last part, so the other parts stay as they were when you import a later export. A card in two categories is in both lessons, as one word.
+- **Words.** The word is the simplified headword, with its pinyin in tone marks and its traditional form when that differs. Its meaning is the senses of the first part of speech of Pleco's definition, as many as fit in about 80 characters, and the word goes in that part of speech's section (`nouns`, `verbs`, `idioms`, …; `words` for a dictionary without parts of speech). The whole definition is in its notes, a paragraph per part of speech. The example sentences in the definition become its examples, with the word in `**` and their English; an example without the word in it stays in the notes only. Each entry has an `id` made from the Pleco dictionary entry, so it stays the same word when imported again.
+- **Importing again.** The lessons are matched by their path, as for a ZIP. A lesson whose words have not changed since the last import is skipped.
 
 ### Adding vocabulary to an existing lesson
 

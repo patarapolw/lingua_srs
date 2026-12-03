@@ -6,9 +6,10 @@ mixin _SourcesArea on _YamlImportViewStateBase {
   Future<void> _pickFiles() async {
     try {
       final files = await FilePicker.pickFiles(
-        dialogTitle: 'Select Markdown, YAML, or ZIP lesson files',
+        dialogTitle:
+            'Select Markdown, YAML, or ZIP lesson files, or a Pleco export',
         type: FileType.custom,
-        allowedExtensions: ['yaml', 'yml', 'txt', 'md', 'zip'],
+        allowedExtensions: ['yaml', 'yml', 'txt', 'md', 'zip', 'xml'],
       );
       if (files.isEmpty) return;
 
@@ -199,7 +200,7 @@ mixin _SourcesArea on _YamlImportViewStateBase {
       final selectedPaths = await FilePicker.pickFileAndDirectoryPaths(
         dialogTitle: 'Select lesson folders and files',
         type: FileType.custom,
-        allowedExtensions: ['yaml', 'yml', 'txt', 'md', 'zip'],
+        allowedExtensions: ['yaml', 'yml', 'txt', 'md', 'zip', 'xml'],
       );
       if (selectedPaths.isEmpty) return;
 

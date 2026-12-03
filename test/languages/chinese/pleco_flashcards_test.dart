@@ -1,0 +1,312 @@
+import 'dart:convert';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:lingua_srs/languages/chinese/pleco_flashcards.dart';
+import 'package:lingua_srs/services/yaml_parser_service.dart';
+
+/// A card as Pleco exports it.
+String _card(
+  String simplified,
+  String pinyin,
+  String definition, {
+  String? traditional,
+  List<String> categories = const [],
+  String? dictionary = 'PACE',
+  int entry = 1,
+  String? scoreinfo,
+}) =>
+    '<card language="chinese"><entry>'
+    '<headword charset="sc">$simplified</headword>'
+    '<headword charset="tc">${traditional ?? simplified}</headword>'
+    '<pron type="hypy" tones="numbers">$pinyin</pron>'
+    '<defn>$definition</defn></entry>'
+    '${dictionary == null ? '' : '<dictref dictid="$dictionary" entryid="$entry"/>'}'
+    '${categories.map((c) => '<catassign category="$c"/>').join()}'
+    '${scoreinfo ?? ''}</card>';
+
+String _export(List<String> cards) =>
+    '<?xml version="1.0" encoding="UTF-8"?>'
+    '<plecoflash formatversion="2" generator="Pleco 2.0 Flashcard Exporter">'
+    '<cards>${cards.join()}</cards></plecoflash>';
+
+/// The entries of [file]'s frontmatter, by section.
+Map<String, dynamic> _vocabulary(PlecoLessonFile file) {
+  final json = file.contents.split('\n---\n').first.substring(4);
+  return (jsonDecode(json) as Map)['vocabulary'] as Map<String, dynamic>;
+}
+
+Map<String, dynamic> _only(PlecoLessonFile file) =>
+    (_vocabulary(file).values.single as List).single as Map<String, dynamic>;
+
+void main() {
+  test('isExport tells a Pleco export from other XML', () {
+    expect(PlecoFlashcards.isExport(_export([])), isTrue);
+    expect(PlecoFlashcards.isExport('<rss></rss>'), isFalse);
+  });
+
+  group('lessons', () {
+    test('one per category, in a Pleco folder', () {
+      final files = PlecoFlashcards.read(
+        _export([
+          _card(
+            '学生',
+            'xue2sheng5',
+            'noun student',
+            categories: ['HSK/Level 1'],
+          ),
+          _card('老师', 'lao3shi1', 'noun teacher', categories: ['HSK/Level 2']),
+          _card('猫', 'mao1', 'noun cat', categories: ['Animals']),
+          _card('狗', 'gou3', 'noun dog'),
+        ]),
+      );
+
+      expect(files.map((file) => file.path), [
+        'Pleco/HSK/Level 1.md',
+        'Pleco/HSK/Level 2.md',
+        'Pleco/Animals.md',
+        'Pleco/Uncategorized.md',
+      ]);
+      expect(files.first.folders, ['Pleco', 'HSK']);
+      expect(files.first.contents, contains('\n# Level 1\n'));
+    });
+
+    test('a card in two categories is in both lessons, with one id', () {
+      final files = PlecoFlashcards.read(
+        _export([
+          _card(
+            '和',
+            'he2',
+            'conjunction and',
+            categories: ['HSK/Level 1', 'HSK/Level 7-9'],
+            entry: 42,
+          ),
+        ]),
+      );
+
+      expect(files, hasLength(2));
+      expect(files.map((file) => _only(file)['id']), [
+        'pleco-PACE-42',
+        'pleco-PACE-42',
+      ]);
+    });
+
+    test('a big category is split into parts, in Pleco\'s order', () {
+      final count = PlecoFlashcards.partSize * 2 + 5;
+      final files = PlecoFlashcards.read(
+        _export([
+          for (var i = 0; i < count; i++)
+            _card(
+              '字$i',
+              'zi4',
+              'noun character $i',
+              categories: ['HSK/Level 7-9'],
+              entry: i,
+            ),
+        ]),
+      );
+
+      expect(files.map((file) => file.path), [
+        'Pleco/HSK/Level 7-9/001-100.md',
+        'Pleco/HSK/Level 7-9/101-200.md',
+        'Pleco/HSK/Level 7-9/201-205.md',
+      ]);
+      expect(files.first.folders, ['Pleco', 'HSK', 'Level 7-9']);
+      expect(files.last.contents, contains('# Level 7-9 (201–205)'));
+      final last = _vocabulary(files.last)['nouns'] as List;
+      expect(last.map((entry) => entry['zh']), [
+        for (var i = 200; i < count; i++) '字$i',
+      ]);
+    });
+
+    test('import as Chinese lessons with pinyin and the other form', () {
+      final file = PlecoFlashcards.read(
+        _export([
+          _card(
+            '学生',
+            'xue2sheng5',
+            'noun student',
+            traditional: '學生',
+            categories: ['HSK/Level 1'],
+          ),
+        ]),
+      ).single;
+      final parsed = YamlParserService.parseLessonYaml(
+        file.contents,
+        sourcePath: file.path,
+      );
+
+      expect(parsed.lesson.targetLanguage, 'zh-CN');
+      final word = parsed.lesson.vocabularies.single;
+      expect(word.targetWord, '学生');
+      expect(word.reading, 'xuésheng');
+      expect(word.traditional, '學生');
+      expect(word.translation, 'student');
+      expect(word.pos, 'nouns');
+    });
+  });
+
+  group('entries', () {
+    PlecoLessonFile one(String simplified, String pinyin, String defn) =>
+        PlecoFlashcards.read(_export([_card(simplified, pinyin, defn)])).single;
+
+    test('the pinyin of a separable verb has no //', () {
+      expect(
+        _only(one('见面', 'jian4//mian4', 'verb meet'))['pinyin'],
+        'jiànmiàn',
+      );
+    });
+
+    test('the meaning is the senses of the first part of speech', () {
+      final file = one(
+        '和',
+        'he2',
+        'adjective 1 gentle; mild 温和 wēnhé mild 2 harmonious\n'
+            'conjunction and 我和你 wǒ hé nǐ you and me',
+      );
+      final entry = _only(file);
+
+      expect(_vocabulary(file).keys, ['adjectives']);
+      expect(entry['en'], 'gentle; mild; harmonious');
+      expect(entry['notes'], [
+        '**adjective** 1 gentle; mild 温和 wēnhé mild 2 harmonious',
+        '**conjunction** and 我和你 wǒ hé nǐ you and me',
+      ]);
+    });
+
+    test('a label before the senses is put in brackets', () {
+      expect(
+        _only(one('诞辰', 'dan4chen2', 'noun literary birthday'))['en'],
+        '(literary) birthday',
+      );
+    });
+
+    test('a long meaning keeps the senses that fit', () {
+      final entry = _only(
+        one(
+          '打',
+          'da3',
+          'verb 1 strike; hit 2 break; smash 3 fight; attack '
+              '4 build; construct 5 mix; stir 6 knit; weave 7 send; dispatch '
+              '8 buy; purchase',
+        ),
+      );
+      final meaning = entry['en'] as String;
+
+      expect(meaning, startsWith('strike; hit; break; smash'));
+      expect(meaning.length, lessThanOrEqualTo(PlecoDefinition.meaningLength));
+    });
+
+    test('examples are the word in **, and their English', () {
+      final entry = _only(
+        one(
+          '和',
+          'he2',
+          'conjunction and 我和你 Wǒ hé nǐ you and me '
+              '老师和学生 lǎoshī hé xuésheng teachers and students',
+        ),
+      );
+
+      expect(entry['en'], 'and');
+      expect(entry['examples'], [
+        {'zh': '我**和**你', 'en': 'you and me'},
+        {'zh': '老师**和**学生', 'en': 'teachers and students'},
+      ]);
+    });
+
+    test('a sentence with punctuation in it and its pinyin', () {
+      final entry = _only(
+        one(
+          '恰好',
+          'qia4hao3',
+          'adverb just right 我正要找你, 恰好你来了。 Wǒ zhèngyào zhǎo nǐ, '
+              'qiàhǎo nǐ lái le. I was looking for you, and here you are.',
+        ),
+      );
+
+      expect(entry['examples'], [
+        {
+          'zh': '我正要找你, **恰好**你来了。',
+          'en': 'I was looking for you, and here you are.',
+        },
+      ]);
+    });
+
+    test('an example without the word is left in the notes only', () {
+      final entry = _only(one('满', 'man3', 'adjective full 爆满 bàomǎn packed'));
+
+      // 爆满 has 满: an example.
+      expect(entry['examples'], hasLength(1));
+      final other = _only(
+        one(
+          '隆重',
+          'long2zhong4',
+          'adjective grand 盛大的典礼 shèngdà de diǎnlǐ a '
+              'grand ceremony',
+        ),
+      );
+      expect(other.containsKey('examples'), isFalse);
+      expect(other['en'], 'grand');
+    });
+
+    test('a link to another entry is its headword, and not in the meaning', () {
+      final entry = _only(
+        one(
+          '命',
+          'ming4',
+          'noun life See 26955520命名ming4ming2'
+              '命名',
+        ),
+      );
+
+      expect(entry['en'], 'life');
+      expect(entry['notes'], ['**noun** life See 命名']);
+    });
+
+    test('Chinese without pinyin ends the meaning, unless in brackets', () {
+      expect(
+        _only(
+          one('斑点', 'ban1dian3', 'noun spot; stain 斑斑点点 full of spots'),
+        )['en'],
+        'spot; stain',
+      );
+      expect(
+        _only(
+          one('背面', 'bei4mian4', 'noun back; reverse side (opp. 正面)'),
+        )['en'],
+        'back; reverse side (opp. 正面)',
+      );
+    });
+
+    test('a CC-CEDICT entry: numbered senses, its measure word left out', () {
+      final file = PlecoFlashcards.read(
+        _export([
+          _card(
+            '碑',
+            'bei1',
+            '1 a monument 2 a stone tablet M: 块kuài [块]',
+            dictionary: 'PCED',
+          ),
+        ]),
+      ).single;
+      final entry = _only(file);
+
+      expect(_vocabulary(file).keys, ['words']);
+      expect(entry['en'], 'a monument; a stone tablet');
+      expect(entry.containsKey('examples'), isFalse);
+    });
+
+    test('a card of the person\'s own is keyed by headword and pinyin', () {
+      final file = PlecoFlashcards.read(
+        _export([_card('畅谈', 'chang4tan2', '', dictionary: null)]),
+      ).single;
+
+      expect(_only(file)['id'], 'pleco-畅谈-chang4tan2');
+      expect(_only(file)['en'], '');
+    });
+  });
+
+  test('throws on XML that is not a Pleco export', () {
+    expect(() => PlecoFlashcards.read('<rss></rss>'), throwsFormatException);
+    expect(() => PlecoFlashcards.read('<plecoflash'), throwsFormatException);
+  });
+}

@@ -308,7 +308,8 @@ Set<String> _lessonlessFiles(
       result.unchangedKeys[index],
 };
 
-/// Reads Markdown files and ZIP archives that were picked or dropped. A file
+/// Reads Markdown files, ZIP archives and Pleco flashcard exports
+/// ([PlecoFlashcards]) that were picked or dropped. A file
 /// that has not changed since it was imported is counted, not offered,
 /// unless its source key is in [reimport]. [languages] gives the language,
 /// by source key, of files that don't say or show their own.
@@ -335,7 +336,9 @@ MarkdownDirectoryResult parsePickedMarkdownSources(
     required bool requireLessonMarkdown,
     String? hierarchyPath,
     String? legacySourceKey,
+    String? unitTitle,
   }) {
+    final unit = unitTitle ?? _unitTitleForPath(hierarchyPath ?? path);
     try {
       final sourceHash = sha256.convert(utf8.encode(contents)).toString();
       if (!reimport.contains(sourceKey) &&
@@ -346,7 +349,7 @@ MarkdownDirectoryResult parsePickedMarkdownSources(
         final lesson = YamlParserService.lessonFileInfo(
           contents,
           sourcePath: hierarchyPath ?? path,
-          defaultUnitTitle: _unitTitleForPath(hierarchyPath ?? path),
+          defaultUnitTitle: unit,
         );
         if (lesson != null) {
           unchangedLessons.add(lesson);
@@ -363,7 +366,7 @@ MarkdownDirectoryResult parsePickedMarkdownSources(
       final preview = YamlParserService.parseLessonYaml(
         contents,
         defaultTitle: defaultTitle,
-        defaultUnitTitle: _unitTitleForPath(hierarchyPath ?? path),
+        defaultUnitTitle: unit,
         sourcePath: hierarchyPath ?? path,
         language: languages[sourceKey],
       );
@@ -382,7 +385,7 @@ MarkdownDirectoryResult parsePickedMarkdownSources(
         file: YamlParserService.lessonFileInfo(
           contents,
           sourcePath: hierarchyPath ?? path,
-          defaultUnitTitle: _unitTitleForPath(hierarchyPath ?? path),
+          defaultUnitTitle: unit,
         ),
       ));
     } catch (error) {
@@ -411,6 +414,24 @@ MarkdownDirectoryResult parsePickedMarkdownSources(
             legacySourceKey: markdownSourceKey(
               '${source.sourceKey}!/${file.path}',
             ),
+          );
+        }
+      } else if (source.name.toLowerCase().endsWith('.xml')) {
+        final text = utf8.decode(source.bytes);
+        if (!PlecoFlashcards.isExport(text)) {
+          throw const FormatException(
+            'Only Pleco flashcard exports can be imported from XML.',
+          );
+        }
+        for (final file in PlecoFlashcards.read(text)) {
+          parseMarkdown(
+            '${source.name}/${file.path}',
+            plecoSourceKey(file.path),
+            file.contents,
+            defaultTitle: null,
+            requireLessonMarkdown: true,
+            hierarchyPath: file.path,
+            unitTitle: joinHierarchyPath(file.folders),
           );
         }
       } else {
@@ -578,6 +599,11 @@ MarkdownDirectoryResult _combineMarkdownDirectoryResults(
 /// entry is only skipped when its contents are the same, and the same path
 /// is the same lesson.
 String zipEntrySourceKey(String path) => 'zip:${path.replaceAll('\\', '/')}';
+
+/// The key a lesson made from a Pleco export is remembered by, like
+/// [zipEntrySourceKey]: its path (`Pleco/HSK 3.0 (2026)/Level 1.md`), so a
+/// later export of the same cards is skipped where nothing changed.
+String plecoSourceKey(String path) => 'pleco:$path';
 
 /// The key a folder file's import is remembered by: its path with `/`
 /// between folders, and lowercase on Windows, where names ignore case.
