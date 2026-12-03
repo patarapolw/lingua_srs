@@ -321,18 +321,43 @@ mixin _StudyArea on _AppProviderState {
   ///
   /// The review is also counted for its language: [language], a
   /// [Lesson.languageKey], or else that of a lesson [card] is in.
+  ///
+  /// With [log], and while [ReviewLog.enabled], the review is also added to
+  /// the review log, under [at].
   Future<void> recordCardReview(
     SrsCard card,
     SrsRating rating, {
     DateTime? at,
     String? language,
+    ReviewLogContext? log,
   }) async {
     // Decide before processReview reschedules the card: reviewing a card that
     // was on a sub-24h interval does not count toward the 24 h review limit.
     final countsTowardLimit = !card.isShortInterval;
     final startsNewCard = card.status == SrsStatus.isNew;
+    final before = ReviewCardState.of(card);
+    final lastReviewed = card.lastReviewed;
     SrsService.processReview(card, rating);
     final now = at ?? DateTime.now();
+    if (log != null && ReviewLog.enabled) {
+      _reviewLog.add(
+        ReviewLogEntry(
+          at: now,
+          cardId: card.id,
+          wordId: log.wordId,
+          direction: card.direction,
+          language: language ?? _languageOfCard(card),
+          rating: rating,
+          session: log.session,
+          lastReviewed: lastReviewed,
+          before: before,
+          after: ReviewCardState.of(card),
+          thinkMs: log.thinkMs,
+          answerMs: log.answerMs,
+        ),
+      );
+      await StorageService.saveReviewLog(_reviewLog);
+    }
     final date = DateTime(now.year, now.month, now.day);
     _dailyReviewCounts[date] = (_dailyReviewCounts[date] ?? 0) + 1;
     _addRatingCount(date, rating, 1);
@@ -366,10 +391,15 @@ mixin _StudyArea on _AppProviderState {
     await saveState();
   }
 
+  /// The review log, oldest first: every rating that changed a card's
+  /// schedule while [ReviewLog.enabled]. See [ReviewLog].
+  List<ReviewLogEntry> get reviewLog => List.unmodifiable(_reviewLog);
+
   /// Takes back what [recordCardReview] counted for the review made [at] and
   /// rated [rating], when its rating is undone: one review on that day and
   /// under that rating, the new card started if [startedNewCard], and its
-  /// entry toward the 24-hour limit if it had one. The card itself is
+  /// entry toward the 24-hour limit if it had one, and its entry in the review
+  /// log. The card itself is
   /// restored by the caller, before this call; this saves it, so the caller
   /// doesn't call [saveState] as well.
   Future<void> undoCardReview(
@@ -382,6 +412,11 @@ mixin _StudyArea on _AppProviderState {
     if (language != null) {
       _languageActivity.undo(language, at, rating, newCard: startedNewCard);
       await StorageService.saveLanguageActivity(_languageActivity);
+    }
+    final logged = _reviewLog.length;
+    _reviewLog.removeWhere((entry) => entry.at == at);
+    if (_reviewLog.length != logged) {
+      await StorageService.saveReviewLog(_reviewLog);
     }
     _decrementDayCount(_dailyReviewCounts, date);
     _addRatingCount(date, rating, -1);
@@ -402,14 +437,24 @@ mixin _StudyArea on _AppProviderState {
   /// Moves the review made [at] from rating [from] to [to], when an answered
   /// card is re-rated. It is still one review, so no total changes. The
   /// caller reschedules the card before this call; this saves it, so the
-  /// caller doesn't call [saveState] as well.
+  /// caller doesn't call [saveState] as well. With the rescheduled [card],
+  /// the review's entry in the review log takes the new rating and schedule.
   Future<void> recountCardReview(
     DateTime at,
     SrsRating from,
     SrsRating to, {
     String? language,
+    SrsCard? card,
   }) async {
     if (from == to) return;
+    final logged = _reviewLog.indexWhere((entry) => entry.at == at);
+    if (logged >= 0 && card != null) {
+      _reviewLog[logged] = _reviewLog[logged].rerated(
+        to,
+        ReviewCardState.of(card),
+      );
+      await StorageService.saveReviewLog(_reviewLog);
+    }
     final date = DateTime(at.year, at.month, at.day);
     if (language != null) {
       _languageActivity.recount(language, at, from, to);

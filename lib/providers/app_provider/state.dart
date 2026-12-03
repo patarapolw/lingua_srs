@@ -46,6 +46,10 @@ abstract class _AppProviderState extends ChangeNotifier
   /// [TypedQuestions].
   Map<String, TypedQuestion> _typedQuestions = {};
 
+  /// Every rating that changed a card's schedule, oldest first, in debug
+  /// builds. See [ReviewLog].
+  List<ReviewLogEntry> _reviewLog = [];
+
   /// How often each offered AI question was tapped and sent, by id. See
   /// [SuggestedQuestionTaps].
   Map<String, SuggestedQuestionTap> _suggestedQuestionTaps = {};

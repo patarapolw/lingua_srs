@@ -12,6 +12,7 @@ import 'package:provider/provider.dart';
 import '../providers/app_provider.dart';
 import '../services/storage/backup_service.dart';
 import '../services/storage/storage_service.dart';
+import '../services/study/review_log.dart';
 import '../services/sync/sync_account_service.dart';
 import '../services/sync/sync_client.dart';
 import '../services/sync/sync_error_text.dart';
@@ -924,6 +925,37 @@ class _SettingsDialogState extends State<_SettingsDialogBody> {
     }
   }
 
+  /// Saves the review log as JSON Lines, one review per line (#339).
+  Future<void> _exportReviewLog() async {
+    final entries = context.read<AppProvider>().reviewLog;
+    final messenger = ScaffoldMessenger.of(context);
+    if (entries.isEmpty) {
+      messenger.showSnackBar(
+        const SnackBar(content: Text('No reviews logged yet.')),
+      );
+      return;
+    }
+    setState(() => _saving = true);
+    try {
+      final saved = await FilePicker.saveFile(
+        dialogTitle: 'Save review log',
+        fileName: ReviewLog.exportFileName,
+        bytes: Uint8List.fromList(utf8.encode(ReviewLog.toJsonl(entries))),
+      );
+      if (saved != null) {
+        messenger.showSnackBar(
+          SnackBar(content: Text('Saved ${entries.length} reviews.')),
+        );
+      }
+    } catch (error) {
+      messenger.showSnackBar(
+        SnackBar(content: Text('Could not export the review log: $error')),
+      );
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+  }
+
   Future<void> _restoreData() async {
     final provider = context.read<AppProvider>();
     setState(() => _saving = true);
@@ -1119,6 +1151,13 @@ class _SettingsDialogState extends State<_SettingsDialogBody> {
                     icon: const Icon(Icons.upload),
                     label: const Text('Restore'),
                   ),
+                  // Debug builds only (#339); it is in backups too.
+                  if (ReviewLog.enabled)
+                    OutlinedButton.icon(
+                      onPressed: _saving ? null : _exportReviewLog,
+                      icon: const Icon(Icons.query_stats),
+                      label: const Text('Export review log'),
+                    ),
                 ],
               ),
               const SizedBox(height: 24),

@@ -13,12 +13,44 @@ mixin _RatingArea on _StudyViewStateBase {
     }
   }
 
+  /// Notes when a card first comes on screen, for the review log's answer
+  /// times. Called on every build; only a different card restarts the clock.
+  void _noteCardOnScreen() {
+    final item = _currentIndex < _queue.length ? _queue[_currentIndex] : null;
+    if (identical(item, _timedItem)) return;
+    _timedItem = item;
+    _frontShownAt = DateTime.now();
+    _answerShownAt = null;
+  }
+
+  /// What the review log needs from this screen about rating [item] now.
+  /// The times are null when the answer was never shown, as after Undo.
+  ReviewLogContext _reviewLogContext(StudyCardItem item) {
+    final now = DateTime.now();
+    final timed = identical(item, _timedItem);
+    final front = timed ? _frontShownAt : null;
+    final answer = timed ? _answerShownAt : null;
+    return ReviewLogContext(
+      session: switch (_cramMode) {
+        CramMode.reschedule => ReviewSessionKind.cram,
+        CramMode.learnNew => ReviewSessionKind.learnNew,
+        CramMode.practice || null => ReviewSessionKind.review,
+      },
+      wordId: item.vocab.id,
+      thinkMs: front == null || answer == null
+          ? null
+          : answer.difference(front).inMilliseconds,
+      answerMs: answer == null ? null : now.difference(answer).inMilliseconds,
+    );
+  }
+
   @override
   void _revealAnswer() {
     setState(() {
       _isAnswerRevealed = true;
       if (_currentIndex < _queue.length) _revealedItem = _queue[_currentIndex];
     });
+    _answerShownAt ??= DateTime.now();
 
     final provider = context.read<AppProvider>();
     if (provider.autoplayAudio && _currentIndex < _queue.length) {
@@ -91,6 +123,7 @@ mixin _RatingArea on _StudyViewStateBase {
           SrsRating.again,
           at: countedAt,
           language: _languageOf(card),
+          log: _reviewLogContext(item),
         );
       }
 
@@ -135,6 +168,7 @@ mixin _RatingArea on _StudyViewStateBase {
           rating,
           at: countedAt,
           language: _languageOf(card),
+          log: _reviewLogContext(item),
         );
       }
     }
@@ -200,6 +234,7 @@ mixin _RatingArea on _StudyViewStateBase {
         previousRating,
         rating,
         language: _languageOf(record.card),
+        card: record.card,
       );
     } else if (changedCard) {
       provider.saveState();

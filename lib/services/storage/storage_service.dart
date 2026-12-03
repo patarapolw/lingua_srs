@@ -11,6 +11,7 @@ import '../study/language_activity.dart';
 import '../lesson/lesson_markdown_store.dart';
 import '../../models/ai_discussion_message.dart';
 import '../../models/lesson.dart';
+import '../../models/review_log_entry.dart';
 import '../../models/saved_time.dart';
 import '../../models/sentence.dart';
 import '../../models/shared_vocab.dart';
@@ -44,6 +45,7 @@ class StorageService {
   static const String _keyLastReviewLeftAt = 'lingua_srs_last_review_left_at';
   static const String _keyAiDiscussions = 'lingua_srs_ai_discussions';
   static const String _keyTypedQuestions = 'lingua_srs_typed_questions';
+  static const String _keyReviewLog = 'lingua_srs_review_log';
   static const String _keySuggestedQuestionTaps =
       'lingua_srs_suggested_question_taps';
   static const String _keyAutoplay = 'lingua_srs_autoplay';
@@ -494,6 +496,55 @@ class StorageService {
       jsonEncode(
         questions.map((id, question) => MapEntry(id, question.toJson())),
       ),
+    );
+  }
+
+  /// The review log, oldest first. See `ReviewLog`. An entry that can't be
+  /// read is left out rather than losing the rest.
+  static Future<List<ReviewLogEntry>> loadReviewLog() async {
+    final prefs = await SharedPreferences.getInstance();
+    final json = prefs.getString(_keyReviewLog);
+    if (json == null || json.isEmpty) return [];
+    final Object? decoded;
+    try {
+      decoded = jsonDecode(json);
+    } on FormatException {
+      return [];
+    }
+    if (decoded is! List) return [];
+    return [
+      for (final item in decoded)
+        if (item is Map) ?_tryReviewLogEntry(item),
+    ];
+  }
+
+  static ReviewLogEntry? _tryReviewLogEntry(Map item) {
+    try {
+      return ReviewLogEntry.fromJson(Map<String, dynamic>.from(item));
+    } on FormatException {
+      return null;
+    }
+  }
+
+  /// [decoded] as stored by [saveReviewLog]. Throws a [FormatException] when
+  /// it is not.
+  static List<ReviewLogEntry> parseReviewLog(Object? decoded) {
+    if (decoded is! List) {
+      throw const FormatException('The review log must be a list.');
+    }
+    return [
+      for (final item in decoded)
+        item is Map
+            ? ReviewLogEntry.fromJson(Map<String, dynamic>.from(item))
+            : throw const FormatException('Invalid review log entry.'),
+    ];
+  }
+
+  static Future<void> saveReviewLog(List<ReviewLogEntry> entries) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(
+      _keyReviewLog,
+      jsonEncode([for (final entry in entries) entry.toJson()]),
     );
   }
 
