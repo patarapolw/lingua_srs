@@ -1,6 +1,6 @@
 # LinguaSRS
 
-SRS that puts language learning first: custom lessons, lesson-by-lesson vocabulary review, and a shared sentence pool. Built for studying on your phone (**Android and iOS**), with the same app on **Windows, macOS and Linux**. It uses an Anki-style SM-2 spaced repetition system. [Try the web demo](https://patarapolw.github.io/lingua_srs/demo/) in a browser, without AI or sync ([what differs](docs/web-demo.md)).
+SRS that puts language learning first: custom lessons, lesson-by-lesson vocabulary review, and a shared sentence pool. It uses an Anki-style SM-2 spaced repetition system. It's made and tested on **Android**. Other platforms aren't released: the project has folders for iOS, macOS and Linux, but the app has never been tried on them; it has run on Windows, which is no longer maintained; and a [web demo](https://patarapolw.github.io/lingua_srs/demo/) without AI or sync ([what differs](docs/web-demo.md)) has only been tried briefly. A personal project, made for and used in the maintainer's own study of Korean and Mandarin Chinese. [Feedback](https://github.com/patarapolw/lingua_srs/issues/new?template=feedback.yml) and [bug reports](https://github.com/patarapolw/lingua_srs/issues/new?template=bug_report.yml) are welcome.
 
 ## Screenshots
 
@@ -74,7 +74,7 @@ flutter test
 - [Lesson format](docs/lesson-format.md), with [lesson examples](docs/lesson-examples.md) and [Vocabulary section examples](docs/vocabulary-section-examples.md), and [previewing lessons with VitePress](docs/vitepress.md) while writing them
 - [Keyboard shortcuts](docs/hotkeys.md)
 - [Architecture](docs/architecture.md)
-- [Using sync](docs/sync-guide.md), its design: [sync and dictionary import](docs/sync.md), and [server administration](docs/admin.md)
+- [Using sync](docs/sync-guide.md) (not in releases; it needs a server you run yourself), its design: [sync and dictionary import](docs/sync.md), and [server administration](docs/admin.md)
 - [Privacy policy](docs/privacy-policy.md)
-- [Issues](https://github.com/patarapolw/lingua_srs/issues): bugs, ideas and planned work
+- [Issues](https://github.com/patarapolw/lingua_srs/issues): bugs, ideas and plans, with no dates attached
 - [AGENTS.md](AGENTS.md): conventions for contributors and coding agents
