@@ -91,8 +91,8 @@ class SrsService {
   /// Applies the SM-2 algorithm to update an SRS card based on user rating.
   ///
   /// Again and Hard are rescheduled within 24 h ([againDelay], [hardDelay]).
-  /// The interval in days they leave on the card is not shown; in debug
-  /// builds the review log keeps it (`ReviewLog`).
+  /// The interval in days they leave on the card is not shown; while
+  /// `ReviewLog.enabled`, the review log keeps it.
   static void processReview(SrsCard card, SrsRating rating) {
     final now = DateTime.now();
     card.lastReviewed = now;

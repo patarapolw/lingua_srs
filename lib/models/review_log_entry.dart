@@ -78,8 +78,8 @@ class ReviewCardState {
 /// to measure how well the scheduler works: retention by interval, how ease
 /// moves, and what FSRS would have done with the same reviews.
 ///
-/// Recorded in debug builds only, on the device, and kept in backups; not
-/// synced. See `ReviewLog`.
+/// Recorded only while `ReviewLog.enabled`, on the device, and kept in
+/// backups; not synced. See `ReviewLog`.
 class ReviewLogEntry {
   const ReviewLogEntry({
     required this.at,
