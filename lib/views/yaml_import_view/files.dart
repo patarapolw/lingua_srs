@@ -11,12 +11,17 @@ class MarkdownImportFile {
   /// written back to.
   final String? filePath;
 
+  /// Study progress its words bring from another app (a Pleco export), to
+  /// put on their cards once the file is imported.
+  final List<ImportedReview> reviews;
+
   const MarkdownImportFile({
     required this.path,
     required this.sourceKey,
     required this.sourceHash,
     required this.preview,
     this.filePath,
+    this.reviews = const [],
   });
 
   LessonFileRef? get fileRef => filePath == null
@@ -337,10 +342,16 @@ MarkdownDirectoryResult parsePickedMarkdownSources(
     String? hierarchyPath,
     String? legacySourceKey,
     String? unitTitle,
+    String hashed = '',
+    List<ImportedReview> reviews = const [],
   }) {
     final unit = unitTitle ?? _unitTitleForPath(hierarchyPath ?? path);
     try {
-      final sourceHash = sha256.convert(utf8.encode(contents)).toString();
+      // [hashed] is what else the file brings, such as study progress: when
+      // it changes, the file is offered again.
+      final sourceHash = sha256
+          .convert(utf8.encode(hashed.isEmpty ? contents : '$contents$hashed'))
+          .toString();
       if (!reimport.contains(sourceKey) &&
           (importedSources[sourceKey] == sourceHash ||
               (legacySourceKey != null &&
@@ -376,6 +387,7 @@ MarkdownDirectoryResult parsePickedMarkdownSources(
           sourceKey: sourceKey,
           sourceHash: sourceHash,
           preview: preview,
+          reviews: reviews,
         ),
       );
     } on LessonLanguageUnknownException {
@@ -432,6 +444,8 @@ MarkdownDirectoryResult parsePickedMarkdownSources(
             requireLessonMarkdown: true,
             hierarchyPath: file.path,
             unitTitle: joinHierarchyPath(file.folders),
+            hashed: file.reviewsDigest,
+            reviews: file.reviews,
           );
         }
       } else {

@@ -19,6 +19,7 @@ import '../services/ai/lesson_ai_prompt.dart';
 import '../services/lesson/lesson_file_update.dart';
 import '../services/lesson/markdown_archive_service.dart';
 import '../services/storage/storage_service.dart';
+import '../services/study/imported_review.dart';
 import '../services/lesson/vocabulary_section_move.dart';
 import '../services/yaml_parser_service.dart';
 import '../widgets/lesson/lesson_clash_dialog.dart';

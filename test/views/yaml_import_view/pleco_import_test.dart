@@ -69,9 +69,11 @@ void main() {
       result.imports.last.sourceKey,
       plecoSourceKey('Pleco/HSK 3.0 (2026)/Level 7-9.md'),
     );
+    expect(result.imports.first.reviews, isEmpty);
+    expect(result.imports.last.reviews.single.vocabId, 'pleco-PACE-1');
   });
 
-  test('a later export is skipped where the words did not change', () {
+  test('a later export is skipped where neither words nor reviews changed', () {
     final first = parsePickedMarkdownSources([
       _export([
         ('学生', 'xue2sheng5', 'noun student', 'A', null),
@@ -82,11 +84,11 @@ void main() {
       for (final file in first.imports) file.sourceKey: file.sourceHash,
     };
 
-    // Picked from elsewhere, named otherwise, and B's definition edited.
+    // Picked from elsewhere, named otherwise, and B studied once more.
     final again = parsePickedMarkdownSources([
       _export([
         ('学生', 'xue2sheng5', 'noun student', 'A', null),
-        ('冷静', 'leng3jing4', 'adjective calm; cool', 'B', 1790000000),
+        ('冷静', 'leng3jing4', 'adjective calm', 'B', 1790086400),
       ], name: 'flash-2612101019.xml'),
     ], saved);
 

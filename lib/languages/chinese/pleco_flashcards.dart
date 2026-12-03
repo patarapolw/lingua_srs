@@ -3,11 +3,14 @@ import 'dart:math';
 
 import 'package:xml/xml.dart';
 
+import '../../models/srs_card.dart';
+import '../../services/study/imported_review.dart';
 import 'pinyin.dart';
 
 /// Reads a Pleco flashcard export (the XML Pleco's *Export Cards* writes,
 /// `<plecoflash>`) as lesson files: one lesson per Pleco category, in parts
-/// of [PlecoFlashcards.partSize] cards for a big one (#209).
+/// of [PlecoFlashcards.partSize] cards for a big one, with each card's
+/// review history to put on its word's card (#209).
 abstract final class PlecoFlashcards {
   /// How many cards a lesson holds at most. A category with more is split
   /// into parts, in Pleco's order, so a card added to it later goes into the
@@ -113,6 +116,7 @@ abstract final class PlecoFlashcards {
     }
     final frontMatter = const JsonEncoder.withIndent('  ')
         .convert({'target': 'zh-CN', 'vocabulary': vocabulary});
+    final reviews = [for (final card in cards) ?card.review];
     return PlecoLessonFile(
       path: [
         ...folders.map(_safeSegment),
@@ -120,6 +124,7 @@ abstract final class PlecoFlashcards {
       ].join('/'),
       folders: folders,
       contents: '---\n$frontMatter\n---\n\n# $title\n\n$note\n',
+      reviews: reviews,
     );
   }
 
@@ -131,17 +136,27 @@ abstract final class PlecoFlashcards {
 
 /// A lesson made from Pleco cards: its virtual [path]
 /// (`Pleco/HSK 3.0 (2026)/Level 7-9/0001-0100.md`), the app [folders] it
-/// goes in, as named in Pleco, and its Markdown [contents].
+/// goes in, as named in Pleco, its Markdown [contents], and the review
+/// history of its cards.
 class PlecoLessonFile {
   final String path;
   final List<String> folders;
   final String contents;
+  final List<ImportedReview> reviews;
 
   const PlecoLessonFile({
     required this.path,
     required this.folders,
     required this.contents,
+    required this.reviews,
   });
+
+  /// What the reviews say, to tell this file from the same lesson with
+  /// other progress when it is imported again.
+  String get reviewsDigest => [
+    for (final review in reviews)
+      '${review.vocabId}@${review.lastReviewed.millisecondsSinceEpoch}',
+  ].join(',');
 }
 
 /// One Pleco flashcard as a lesson entry.
@@ -162,6 +177,8 @@ class PlecoCard {
   /// 1`).
   final List<String> categories;
 
+  final ImportedReview? review;
+
   PlecoCard({
     required this.simplified,
     required this.traditional,
@@ -169,6 +186,7 @@ class PlecoCard {
     required this.definition,
     required this.id,
     required this.categories,
+    this.review,
   });
 
   /// The card [element] (`<card>`), or null when it has no headword.
@@ -208,6 +226,7 @@ class PlecoCard {
               when category.trim().isNotEmpty)
             category.trim(),
       ],
+      review: _review(id, element.getElement('scoreinfo')),
     );
   }
 
@@ -227,6 +246,58 @@ class PlecoCard {
           {'zh': example.chinese, 'en': example.english},
       ],
   };
+
+  /// Pleco's spaced-repetition record [info] (`<scoreinfo>`) as progress
+  /// for the card, or null when the card was never reviewed.
+  ///
+  /// Pleco keeps the interval as its `score`, in hundredths of a day (400 is
+  /// 4 days, 100 the least), and the card's ease as its `difficulty`, a
+  /// percentage of the usual growth (100; 50 to 200). Its `history` is the
+  /// grades given, oldest first, 1 to 6: 6 easy, 5 right, 4 right but hard,
+  /// and 1 to 3 wrong.
+  static ImportedReview? _review(String id, XmlElement? info) {
+    if (info == null) return null;
+    int number(String name) =>
+        int.tryParse(info.getAttribute(name)?.trim() ?? '') ?? 0;
+    final last = number('lastreviewedtime');
+    if (number('reviewed') <= 0 || last <= 0) return null;
+    final first = number('firstreviewedtime');
+    final score = max(100, number('score'));
+    final difficulty = number('difficulty');
+    final grades = [
+      for (final char in (info.getAttribute('history') ?? '').split(''))
+        ?int.tryParse(char),
+    ];
+    final lastGrade = grades.isEmpty ? 5 : grades.last;
+    final rating = switch (lastGrade) {
+      >= 6 => SrsRating.easy,
+      5 => SrsRating.good,
+      4 => SrsRating.hard,
+      _ => SrsRating.again,
+    };
+    var repetitions = 0;
+    for (final grade in grades.reversed) {
+      if (grade < 4) break;
+      repetitions++;
+    }
+    DateTime time(int seconds) =>
+        DateTime.fromMillisecondsSinceEpoch(seconds * 1000);
+    final lastReviewed = time(last);
+    return ImportedReview(
+      vocabId: id,
+      firstReviewed: time(first > 0 ? first : last),
+      lastReviewed: lastReviewed,
+      dueDate: lastReviewed.add(Duration(seconds: score * 864)),
+      interval: (score / 100).round(),
+      easeFactor: difficulty > 0
+          ? (2.5 * difficulty / 100).clamp(1.3, 5.0)
+          : 2.5,
+      repetitions: repetitions,
+      lapses: number('incorrect'),
+      lastRating: rating,
+      lastMistake: rating == SrsRating.again ? lastReviewed : null,
+    );
+  }
 }
 
 /// An example sentence from a Pleco definition: the Chinese with the word in

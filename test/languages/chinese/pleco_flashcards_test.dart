@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lingua_srs/languages/chinese/pleco_flashcards.dart';
+import 'package:lingua_srs/models/srs_card.dart';
 import 'package:lingua_srs/services/yaml_parser_service.dart';
 
 /// A card as Pleco exports it.
@@ -302,6 +303,78 @@ void main() {
 
       expect(_only(file)['id'], 'pleco-畅谈-chang4tan2');
       expect(_only(file)['en'], '');
+    });
+  });
+
+  group('review history', () {
+    PlecoLessonFile reviewed(String scoreinfo) => PlecoFlashcards.read(
+      _export([
+        _card('学生', 'xue2sheng5', 'noun student', scoreinfo: scoreinfo),
+      ]),
+    ).single;
+
+    final last = DateTime.utc(2026, 11, 1);
+    final lastSeconds = last.millisecondsSinceEpoch ~/ 1000;
+
+    test('score is the interval in hundredths of a day', () {
+      final file = reviewed(
+        '<scoreinfo scorefile="Default" score="1650" difficulty="120" '
+        'history="45556" correct="5" incorrect="0" reviewed="5" '
+        'sincelast="0" firstreviewedtime="${lastSeconds - 86400 * 30}" '
+        'lastreviewedtime="$lastSeconds"/>',
+      );
+      final review = file.reviews.single;
+
+      expect(review.vocabId, 'pleco-PACE-1');
+      expect(review.lastReviewed, last.toLocal());
+      expect(
+        review.firstReviewed,
+        last.subtract(const Duration(days: 30)).toLocal(),
+      );
+      expect(review.interval, 17);
+      expect(
+        review.dueDate,
+        last.add(const Duration(days: 16, hours: 12)).toLocal(),
+      );
+      expect(review.easeFactor, closeTo(3.0, 0.001));
+      expect(review.repetitions, 5);
+      expect(review.lastRating, SrsRating.easy);
+      expect(review.lastMistake, isNull);
+    });
+
+    test('a wrong last answer is Again, with no correct answers in a row', () {
+      final review = reviewed(
+        '<scoreinfo score="100" difficulty="40" history="5552" '
+        'correct="3" incorrect="1" reviewed="4" '
+        'firstreviewedtime="$lastSeconds" lastreviewedtime="$lastSeconds"/>',
+      ).reviews.single;
+
+      expect(review.lastRating, SrsRating.again);
+      expect(review.repetitions, 0);
+      expect(review.lapses, 1);
+      expect(review.easeFactor, 1.3);
+      expect(review.lastMistake, review.lastReviewed);
+    });
+
+    test('a card never reviewed has none', () {
+      expect(
+        reviewed(
+          '<scoreinfo score="0" difficulty="100" history="" reviewed="0" '
+          'firstreviewedtime="0" lastreviewedtime="0"/>',
+        ).reviews,
+        isEmpty,
+      );
+      expect(reviewed('').reviews, isEmpty);
+    });
+
+    test('the digest changes with the reviews', () {
+      String digest(int at) => reviewed(
+        '<scoreinfo score="400" difficulty="100" history="5" reviewed="1" '
+        'firstreviewedtime="$at" lastreviewedtime="$at"/>',
+      ).reviewsDigest;
+
+      expect(digest(lastSeconds), digest(lastSeconds));
+      expect(digest(lastSeconds), isNot(digest(lastSeconds + 60)));
     });
   });
 
