@@ -197,8 +197,8 @@ void main() {
         findsOneWidget,
       );
       for (final hidden in [
-        'ID (optional)',
-        'Front hint, both directions (optional)',
+        'ID',
+        'Front hint, both directions',
         'KO ➔ EN',
         'EN ➔ KO (cloze)',
       ]) {
@@ -898,11 +898,8 @@ void main() {
       expect(find.text('사과'), findsWidgets);
       expect(find.text('Add vocabulary'), findsNothing);
       expect(find.text('Audio URL', skipOffstage: false), findsOneWidget);
-      expect(
-        find.text('Korean TTS text (optional)', skipOffstage: false),
-        findsOneWidget,
-      );
-      expect(find.text('ID (optional)', skipOffstage: false), findsOneWidget);
+      expect(find.text('Korean TTS text', skipOffstage: false), findsOneWidget);
+      expect(find.text('ID', skipOffstage: false), findsOneWidget);
       expect(find.text('KO ➔ EN', skipOffstage: false), findsWidgets);
     });
 
@@ -993,7 +990,7 @@ void main() {
       // Hints, the ID and the other fields are outside the audio pair.
       for (final other in [
         find.text('Hints'),
-        find.widgetWithText(TextField, 'ID (optional)'),
+        find.widgetWithText(TextField, 'ID'),
         find.widgetWithText(TextField, 'Part of speech'),
         find.widgetWithText(TextField, 'Korean *'),
       ]) {
@@ -1086,7 +1083,7 @@ void main() {
       final lesson = await seed(tester, provider, 'L1', 'nouns', '사과', 'apple');
       await openEdit(tester, provider, lesson);
 
-      const label = 'Front hint, both directions (optional)';
+      const label = 'Front hint, both directions';
       expect(find.widgetWithText(TextField, label), findsNothing);
       expect(find.text('Hints', skipOffstage: false), findsOneWidget);
 
@@ -1114,10 +1111,7 @@ void main() {
       await openEdit(tester, provider, second);
 
       expect(
-        find.widgetWithText(
-          TextField,
-          'Front hint, both directions (optional)',
-        ),
+        find.widgetWithText(TextField, 'Front hint, both directions'),
         findsOneWidget,
       );
       expect(find.textContaining('has the same front prompt'), findsOneWidget);
@@ -1147,10 +1141,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.byType(VocabEditDialog), findsOneWidget);
       expect(
-        find.widgetWithText(
-          TextField,
-          'Front hint, both directions (optional)',
-        ),
+        find.widgetWithText(TextField, 'Front hint, both directions'),
         findsOneWidget,
       );
     });

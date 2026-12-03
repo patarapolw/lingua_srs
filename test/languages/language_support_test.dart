@@ -107,11 +107,11 @@ void main() {
     });
 
     test('Chinese reads and exports pinyin; others a reading', () {
-      expect(LanguageSupport.of('zh').readingLabel, 'Pinyin (optional)');
+      expect(LanguageSupport.of('zh').readingLabel, 'Pinyin');
       expect(LanguageSupport.of('zh').readingKey, 'pinyin');
       for (final language in ['ko', 'ja', 'es', null]) {
         final support = LanguageSupport.of(language);
-        expect(support.readingLabel, 'Reading (optional)');
+        expect(support.readingLabel, 'Reading');
         expect(support.readingKey, 'reading');
       }
     });

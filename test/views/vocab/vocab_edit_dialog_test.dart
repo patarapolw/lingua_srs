@@ -68,20 +68,14 @@ void main() {
     // The word's field is named after its lesson's language (#296).
     expect(find.widgetWithText(TextField, 'Korean *'), findsOneWidget);
     // Empty, Hanja waits in the collapsed section (#349).
-    expect(find.widgetWithText(TextField, 'Hanja (optional)'), findsNothing);
+    expect(find.widgetWithText(TextField, 'Hanja'), findsNothing);
     await openOtherForms(tester);
-    expect(find.widgetWithText(TextField, 'Hanja (optional)'), findsOneWidget);
-    expect(find.widgetWithText(TextField, 'Pinyin (optional)'), findsNothing);
-    expect(find.widgetWithText(TextField, 'Reading (optional)'), findsNothing);
-    expect(
-      find.widgetWithText(TextField, 'Traditional (optional)'),
-      findsNothing,
-    );
+    expect(find.widgetWithText(TextField, 'Hanja'), findsOneWidget);
+    expect(find.widgetWithText(TextField, 'Pinyin'), findsNothing);
+    expect(find.widgetWithText(TextField, 'Reading'), findsNothing);
+    expect(find.widgetWithText(TextField, 'Traditional'), findsNothing);
 
-    await tester.enterText(
-      find.widgetWithText(TextField, 'Hanja (optional)'),
-      ' 學生 ',
-    );
+    await tester.enterText(find.widgetWithText(TextField, 'Hanja'), ' 學生 ');
     await tester.tap(find.widgetWithText(FilledButton, 'Save'));
     await tester.pumpAndSettle();
 
@@ -114,10 +108,10 @@ void main() {
     await tester.pumpAndSettle();
 
     // Korean offers no reading field, but one with text stays editable.
-    final reading = find.widgetWithText(TextField, 'Reading (optional)');
+    final reading = find.widgetWithText(TextField, 'Reading');
     expect(tester.widget<TextField>(reading).controller!.text, 'haksaeng');
     expect(
-      find.widgetWithText(TextField, 'Hanja (optional)', skipOffstage: false),
+      find.widgetWithText(TextField, 'Hanja', skipOffstage: false),
       findsOneWidget,
     );
   });
@@ -146,25 +140,16 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(
-      find.widgetWithText(TextField, 'Reading (optional)'),
-      findsOneWidget,
-    );
+    expect(find.widgetWithText(TextField, 'Reading'), findsOneWidget);
     // Empty, Kanji waits in the collapsed section (#349).
-    expect(find.widgetWithText(TextField, 'Kanji (optional)'), findsNothing);
+    expect(find.widgetWithText(TextField, 'Kanji'), findsNothing);
     await openOtherForms(tester);
-    expect(find.widgetWithText(TextField, 'Kanji (optional)'), findsOneWidget);
-    expect(find.widgetWithText(TextField, 'Hanja (optional)'), findsNothing);
-    expect(find.widgetWithText(TextField, 'Pinyin (optional)'), findsNothing);
-    expect(
-      find.widgetWithText(TextField, 'Simplified (optional)'),
-      findsNothing,
-    );
+    expect(find.widgetWithText(TextField, 'Kanji'), findsOneWidget);
+    expect(find.widgetWithText(TextField, 'Hanja'), findsNothing);
+    expect(find.widgetWithText(TextField, 'Pinyin'), findsNothing);
+    expect(find.widgetWithText(TextField, 'Simplified'), findsNothing);
 
-    await tester.enterText(
-      find.widgetWithText(TextField, 'Kanji (optional)'),
-      ' 寿司 ',
-    );
+    await tester.enterText(find.widgetWithText(TextField, 'Kanji'), ' 寿司 ');
     await tester.tap(find.widgetWithText(FilledButton, 'Save'));
     await tester.pumpAndSettle();
 
@@ -187,11 +172,8 @@ void main() {
 
     // Not Korean: only the fields every language has (#296).
     expect(find.widgetWithText(TextField, 'Word *'), findsOneWidget);
-    expect(find.widgetWithText(TextField, 'Hanja (optional)'), findsNothing);
-    expect(
-      find.widgetWithText(TextField, 'Reading (optional)'),
-      findsOneWidget,
-    );
+    expect(find.widgetWithText(TextField, 'Hanja'), findsNothing);
+    expect(find.widgetWithText(TextField, 'Reading'), findsOneWidget);
   });
 
   testWidgets('Edit dialog names card directions in the lesson languages', (
@@ -255,18 +237,12 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    final pinyin = find.widgetWithText(TextField, 'Pinyin (optional)');
+    final pinyin = find.widgetWithText(TextField, 'Pinyin');
     expect(tester.widget<TextField>(pinyin).controller!.text, 'xuésheng');
     await openOtherForms(tester);
-    expect(
-      find.widgetWithText(TextField, 'Simplified (optional)'),
-      findsOneWidget,
-    );
-    expect(
-      find.widgetWithText(TextField, 'Traditional (optional)'),
-      findsOneWidget,
-    );
-    expect(find.widgetWithText(TextField, 'Hanja (optional)'), findsNothing);
+    expect(find.widgetWithText(TextField, 'Simplified'), findsOneWidget);
+    expect(find.widgetWithText(TextField, 'Traditional'), findsOneWidget);
+    expect(find.widgetWithText(TextField, 'Hanja'), findsNothing);
   });
 
   testWidgets('Edit dialog shows one AI button per direction with a key', (
@@ -370,8 +346,7 @@ void main() {
       return lesson.id;
     }
 
-    Finder field(String label) =>
-        find.widgetWithText(TextField, '$label (optional)');
+    Finder field(String label) => find.widgetWithText(TextField, label);
 
     testWidgets('hold the empty forms, collapsed, under the reading', (
       tester,

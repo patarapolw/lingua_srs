@@ -270,8 +270,7 @@ class _VocabEditDialogState extends State<VocabEditDialog>
                               TextField(
                                 controller: _disambiguationCtrl,
                                 decoration: const InputDecoration(
-                                  labelText:
-                                      'Front hint, both directions (optional)',
+                                  labelText: 'Front hint, both directions',
                                   hintText: 'e.g. fruit, vehicle',
                                   helperText: 'Shown on card fronts unless a direction-specific hint below is set.',
                                   helperMaxLines: 3,
@@ -318,6 +317,10 @@ class _VocabEditDialogState extends State<VocabEditDialog>
                             setState(() => _useAudio = value),
                         ttsText: _ttsCtrl,
                         spokenFallback: _targetWordCtrl,
+                        // Optional fields say so only when adding a word.
+                        ttsLabel: widget.isNew
+                            ? 'Korean TTS text (optional)'
+                            : 'Korean TTS text',
                         ttsHintText: 'e.g. 세 개 for 3개',
                         ttsHelperText: 'Spoken instead of the Korean word when there is no recording.',
                       ),
@@ -326,7 +329,7 @@ class _VocabEditDialogState extends State<VocabEditDialog>
                         TextField(
                           controller: _idCtrl,
                           decoration: const InputDecoration(
-                            labelText: 'ID (optional)',
+                            labelText: 'ID',
                             helperText: 'Same ID shares SRS progress. Blank uses word + meaning.',
                             helperMaxLines: 3,
                             border: OutlineInputBorder(),
@@ -1609,7 +1612,7 @@ class _VocabEditDialogState extends State<VocabEditDialog>
           key: 'vocab-simplified-field',
           controller: _simplifiedCtrl,
           name: 'Simplified',
-          label: 'Simplified (optional)',
+          label: 'Simplified',
           saved: widget.vocab.simplified,
           hint: 'e.g. 学生',
         ),
@@ -1618,7 +1621,7 @@ class _VocabEditDialogState extends State<VocabEditDialog>
           key: 'vocab-traditional-field',
           controller: _traditionalCtrl,
           name: 'Traditional',
-          label: 'Traditional (optional)',
+          label: 'Traditional',
           saved: widget.vocab.traditional,
           hint: 'e.g. 學生',
         ),
@@ -1627,7 +1630,7 @@ class _VocabEditDialogState extends State<VocabEditDialog>
           key: 'vocab-hanja-field',
           controller: _hanjaCtrl,
           name: 'Hanja',
-          label: 'Hanja (optional)',
+          label: 'Hanja',
           saved: widget.vocab.hanja,
           hint: 'e.g. 學生 for 학생',
         ),
@@ -1636,7 +1639,7 @@ class _VocabEditDialogState extends State<VocabEditDialog>
           key: 'vocab-kanji-field',
           controller: _kanjiCtrl,
           name: 'Kanji',
-          label: 'Kanji (optional)',
+          label: 'Kanji',
           saved: widget.vocab.kanji,
           hint: 'e.g. 寿司 for すし',
         ),
@@ -1644,7 +1647,7 @@ class _VocabEditDialogState extends State<VocabEditDialog>
         key: 'vocab-variants-field',
         controller: _variantsCtrl,
         name: 'Also written',
-        label: 'Also written (optional)',
+        label: 'Also written',
         saved: widget.vocab.variants,
         hint: 'Other spellings or variant characters',
       ),

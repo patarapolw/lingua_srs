@@ -80,6 +80,7 @@ class AudioEditFields extends StatelessWidget {
 
   /// What TTS speaks while [ttsText] is blank: the word or the sentence.
   final TextEditingController spokenFallback;
+  final String ttsLabel;
   final String? ttsHintText;
   final String? ttsHelperText;
 
@@ -91,6 +92,7 @@ class AudioEditFields extends StatelessWidget {
     required this.ttsText,
     required this.spokenFallback,
     this.audioUrlLabel = 'Audio URL',
+    this.ttsLabel = 'Korean TTS text (optional)',
     this.ttsHintText,
     this.ttsHelperText,
   });
@@ -110,6 +112,7 @@ class AudioEditFields extends StatelessWidget {
         TtsTextField(
           controller: ttsText,
           spokenFallback: spokenFallback,
+          labelText: ttsLabel,
           hintText: ttsHintText,
           helperText: ttsHelperText,
         ),
