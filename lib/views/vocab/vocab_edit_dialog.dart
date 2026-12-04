@@ -110,8 +110,6 @@ class _VocabEditDialogState extends State<VocabEditDialog>
 
   late bool _enableTargetToNative;
   late bool _enableNativeToTarget;
-  late bool _suspendTargetToNative;
-  late bool _suspendNativeToTarget;
   late List<String> _sentenceIds;
 
   /// Examples typed while adding a word. Like a YAML import, they join the
@@ -188,6 +186,14 @@ class _VocabEditDialogState extends State<VocabEditDialog>
                         overflow: TextOverflow.ellipsis,
                       ),
                     ),
+                    if (_isSaved &&
+                        widget.copyOf == null &&
+                        widget.lessonId != null)
+                      IconButton(
+                        icon: const Icon(Icons.copy_all_outlined),
+                        tooltip: 'Copy as new word',
+                        onPressed: _copyAsNewWord,
+                      ),
                     IconButton(
                       icon: const Icon(Icons.close),
                       tooltip: 'Close',
@@ -395,12 +401,6 @@ class _VocabEditDialogState extends State<VocabEditDialog>
                                     () => _enableTargetToNative = val,
                                   ),
                                 ),
-                                if (_enableTargetToNative)
-                                  _suspendedTile(
-                                    CardDirection.targetToNative,
-                                    _suspendTargetToNative,
-                                    (val) => _suspendTargetToNative = val,
-                                  ),
                                 SwitchListTile(
                                   title: Text(
                                     '${_direction(context, toNative: false)} (cloze)',
@@ -413,12 +413,6 @@ class _VocabEditDialogState extends State<VocabEditDialog>
                                     () => _enableNativeToTarget = val,
                                   ),
                                 ),
-                                if (_enableNativeToTarget)
-                                  _suspendedTile(
-                                    CardDirection.nativeToTarget,
-                                    _suspendNativeToTarget,
-                                    (val) => _suspendNativeToTarget = val,
-                                  ),
                               ],
                             ),
                           ),
@@ -686,27 +680,26 @@ class _VocabEditDialogState extends State<VocabEditDialog>
 
     _enableTargetToNative = widget.vocab.cardTargetToNative.isEnabled;
     _enableNativeToTarget = widget.vocab.cardNativeToTarget.isEnabled;
-    _suspendTargetToNative = widget.vocab.cardTargetToNative.isSuspended;
-    _suspendNativeToTarget = widget.vocab.cardNativeToTarget.isSuspended;
     _sentenceIds = List<String>.from(widget.vocab.sentenceIds);
   }
 
-  /// Suspends or unsuspends a studied direction, under its switch. Like the
-  /// switch, it is applied on Save. A hidden direction keeps its suspension.
-  Widget _suspendedTile(
-    CardDirection direction,
-    bool value,
-    void Function(bool) set,
-  ) => CheckboxListTile(
-    key: ValueKey('suspend-${direction.name}'),
-    dense: true,
-    controlAffinity: ListTileControlAffinity.leading,
-    contentPadding: const EdgeInsets.only(left: 16),
-    title: const Text('Suspended'),
-    subtitle: const Text('Set aside, with its progress kept'),
-    value: value,
-    onChanged: (val) => setState(() => set(val ?? false)),
-  );
+  /// Opens the editor again over this one, on a copy of the word as it is
+  /// saved ([VocabItem.copyAsNewWord]), to be saved as a new word in the
+  /// same lesson. Edits not yet saved here are not in the copy, and stay
+  /// here to be saved or dropped.
+  Future<void> _copyAsNewWord() async {
+    final copy = widget.vocab.copyAsNewWord();
+    final saved = await VocabEditDialog.show(
+      context,
+      copy,
+      lessonId: widget.lessonId,
+      copyOf: widget.vocab,
+    );
+    if (saved != true || !mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text('Added "${copy.targetWord}" as a new word.')),
+    );
+  }
 
   void _applyChoice(CardDirection direction, SimilarMeaningsChoice choice) {
     final controller = direction == CardDirection.nativeToTarget
@@ -1928,14 +1921,8 @@ class _VocabEditDialogState extends State<VocabEditDialog>
         if (emphasis[id] != null) id: emphasis[id]!,
     };
 
-    widget.vocab.cardTargetToNative.setStudyState(
-      enabled: _enableTargetToNative,
-      suspended: _suspendTargetToNative,
-    );
-    widget.vocab.cardNativeToTarget.setStudyState(
-      enabled: _enableNativeToTarget,
-      suspended: _suspendNativeToTarget,
-    );
+    widget.vocab.cardTargetToNative.isEnabled = _enableTargetToNative;
+    widget.vocab.cardNativeToTarget.isEnabled = _enableNativeToTarget;
     widget.vocab.cardTargetToNative.backNotes = _targetToNativeBackNotesCtrl
         .text
         .trim();

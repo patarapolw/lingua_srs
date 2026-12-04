@@ -1,6 +1,6 @@
 part of '../study_view.dart';
 
-/// Card actions: suspend, reset, edit, copy, AI chat; wrapping up, moving between cards, leaving.
+/// Card actions: suspend, reset, edit, AI chat; wrapping up, moving between cards, leaving.
 mixin _ActionsArea on _StudyViewStateBase {
   String _directionLabel(StudyCardItem item) {
     final target = item.lesson.targetLanguage.toUpperCase();
@@ -184,9 +184,8 @@ mixin _ActionsArea on _StudyViewStateBase {
   }
 
   /// Takes the unanswered copies of [vocab]'s cards that an edit turned off
-  /// or suspended out of the rest of the session. The card on screen stays
-  /// to be answered: Suspend sets it aside, with Undo. A card turned back on
-  /// is studied from the next session.
+  /// out of the rest of the session. The card on screen stays to be
+  /// answered. A card turned back on is studied from the next session.
   void _leaveOutInactiveCards(VocabItem vocab) {
     final from = _isReviewingPast ? _answeredCount : _currentIndex + 1;
     var removed = false;
@@ -200,24 +199,6 @@ mixin _ActionsArea on _StudyViewStateBase {
       ).isNotEmpty;
     }
     if (removed) setState(() {});
-  }
-
-  @override
-  Future<void> _copyCurrentWord() async {
-    if (_currentIndex >= _queue.length) return;
-    final item = _queue[_currentIndex];
-    final copy = item.vocab.copyAsNewWord();
-    final saved = await VocabEditDialog.show(
-      context,
-      copy,
-      lessonId: item.lesson.id,
-      copyOf: item.vocab,
-    );
-    if (saved != true || !mounted) return;
-    _showSnack(
-      'Added "${copy.targetWord}" to ${item.lesson.displayTitle} '
-      'as a new word.',
-    );
   }
 
   /// Re-picks the sentences of the cards still to come that show [vocab],

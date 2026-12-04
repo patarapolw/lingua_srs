@@ -162,8 +162,6 @@ mixin _AppBarArea on _StudyViewStateBase {
             _openEditCurrentCard();
           case 'ai':
             _openAiDiscussion(item);
-          case 'copy':
-            _copyCurrentWord();
           case 'reset':
             _confirmResetCurrentCard();
           case 'back':
@@ -210,13 +208,6 @@ mixin _AppBarArea on _StudyViewStateBase {
           Icons.swap_horiz,
           _showKeyHints ? 'Change sentence (N)' : 'Change sentence',
           enabled: _canChangeSentence,
-        ),
-        // Like Edit, it shows the answer, so it waits for it.
-        _moreItem(
-          'copy',
-          Icons.copy_all_outlined,
-          'Copy as new word',
-          enabled: _isAnswerRevealed,
         ),
         const PopupMenuDivider(),
         _moreItem(
