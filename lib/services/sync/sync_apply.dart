@@ -1,5 +1,6 @@
 import '../../models/ai_discussion_message.dart';
 import '../../models/lesson.dart';
+import '../../models/saved_time.dart';
 import '../../models/sentence.dart';
 import '../../models/shared_vocab.dart';
 import '../../models/srs_card.dart';
@@ -197,6 +198,9 @@ abstract final class SyncApplier {
         'direction': json['direction'],
         'isEnabled': current.isEnabled,
         'isSuspended': current.isSuspended,
+        'suspendedAt': current.suspendedAt == null
+            ? null
+            : savedTime(current.suspendedAt!),
         'frontHint': current.frontHint,
         'backNotes': current.backNotes,
       });
@@ -461,6 +465,7 @@ abstract final class SyncApplier {
     return current
       ..isEnabled = incoming.isEnabled
       ..isSuspended = incoming.isSuspended
+      ..suspendedAt = incoming.suspendedAt
       ..backNotes = incoming.backNotes
       ..frontHint = incoming.frontHint
       ..interval = incoming.interval

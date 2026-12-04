@@ -255,6 +255,8 @@ mixin _RatingArea on _StudyViewStateBase {
         _undoSuspend(record);
       case final ResetRecord record:
         _undoReset(record);
+      case final TurnOffRecord record:
+        _undoTurnOff(record);
     }
   }
 

@@ -1,7 +1,10 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
+import '../../widgets/card_direction_chip.dart';
 import '../../widgets/language_selector.dart';
+import '../../models/lesson.dart';
+import '../../models/srs_card.dart';
 import '../../models/vocab_merge_record.dart';
 import '../../providers/app_provider.dart';
 import '../../services/search/vocab_pool_search.dart';
@@ -22,21 +25,29 @@ class _VocabPoolViewState extends State<VocabPoolView> {
   String _filter = '';
   String? _pos;
 
+  /// Only words with a suspended card, the latest suspended first.
+  bool _suspendedOnly = false;
+
   @override
   void dispose() {
     _searchCtrl.dispose();
     super.dispose();
   }
 
-  void _edit(AppProvider provider, VocabGroup group) {
-    String? lessonId;
+  /// The lesson [group]'s entry is in.
+  Lesson? _lessonOf(AppProvider provider, VocabGroup group) {
     for (final lesson in provider.lessons) {
-      if (lesson.vocabularies.contains(group.entry)) {
-        lessonId = lesson.id;
-        break;
-      }
+      if (lesson.vocabularies.contains(group.entry)) return lesson;
     }
-    VocabEditDialog.show(context, group.entry, lessonId: lessonId);
+    return null;
+  }
+
+  void _edit(AppProvider provider, VocabGroup group) {
+    VocabEditDialog.show(
+      context,
+      group.entry,
+      lessonId: _lessonOf(provider, group)?.id,
+    );
   }
 
   Future<void> _confirmDelete(AppProvider provider, VocabGroup group) async {
@@ -66,6 +77,25 @@ class _VocabPoolViewState extends State<VocabPoolView> {
     await provider.deleteVocabEverywhere(vocab);
   }
 
+  Widget _directionChips(AppProvider provider, VocabGroup group) {
+    final lesson = _lessonOf(provider, group);
+    return Wrap(
+      spacing: 8,
+      runSpacing: 4,
+      children: [
+        for (final direction in CardDirection.values)
+          CardDirectionChip(
+            vocab: group.entry,
+            direction: direction,
+            name: Lesson.directionLabelOf(
+              lesson,
+              toNative: direction == CardDirection.targetToNative,
+            ),
+          ),
+      ],
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final provider = context.watch<AppProvider>();
@@ -75,8 +105,17 @@ class _VocabPoolViewState extends State<VocabPoolView> {
     final posOptions = VocabPoolSearch.posOptions(groups);
     // The selected part of speech can disappear after an edit or a merge.
     final selectedPos = posOptions.contains(_pos) ? _pos : null;
-    final filtered = VocabPoolSearch.search(_filter, groups, pos: selectedPos);
-    final isFiltered = _filter.isNotEmpty || selectedPos != null;
+    final suspendedCount = groups.where(VocabPoolSearch.isSuspended).length;
+    // Unsuspending the last card leaves the filter on, showing none, until
+    // it is turned off.
+    final filtered = VocabPoolSearch.search(
+      _filter,
+      groups,
+      pos: selectedPos,
+      suspendedOnly: _suspendedOnly,
+    );
+    final isFiltered =
+        _filter.isNotEmpty || selectedPos != null || _suspendedOnly;
 
     // On a narrow screen the search box takes the whole width, so its hint is
     // never cut, and the count becomes a caption line under it.
@@ -113,6 +152,17 @@ class _VocabPoolViewState extends State<VocabPoolView> {
     );
 
     final posChips = [
+      if (suspendedCount > 0 || _suspendedOnly)
+        Padding(
+          padding: const EdgeInsets.only(right: 8),
+          child: FilterChip(
+            avatar: const Icon(Icons.pause_circle_outline, size: 18),
+            label: Text('Suspended ($suspendedCount)'),
+            tooltip: 'Words with a suspended card, the latest first',
+            selected: _suspendedOnly,
+            onSelected: (on) => setState(() => _suspendedOnly = on),
+          ),
+        ),
       if (posOptions.isNotEmpty)
         Padding(
           padding: const EdgeInsets.only(right: 8),
@@ -166,7 +216,7 @@ class _VocabPoolViewState extends State<VocabPoolView> {
                     ],
                   ),
           ),
-          if (posOptions.isNotEmpty)
+          if (posChips.isNotEmpty)
             SizedBox(
               height: 48,
               child: ListView(
@@ -191,6 +241,8 @@ class _VocabPoolViewState extends State<VocabPoolView> {
                         Text(
                           groups.isEmpty
                               ? 'The Vocab Pool is currently empty.'
+                              : _suspendedOnly && suspendedCount == 0
+                              ? 'No card is suspended.'
                               : 'No vocabulary matched your query.',
                           style: theme.textTheme.titleMedium,
                         ),
@@ -288,6 +340,12 @@ class _VocabPoolViewState extends State<VocabPoolView> {
                                             ),
                                           ],
                                         ),
+                                        // Which cards are suspended, and a
+                                        // tap to unsuspend them.
+                                        if (_suspendedOnly) ...[
+                                          const SizedBox(height: 8),
+                                          _directionChips(provider, group),
+                                        ],
                                       ],
                                     ),
                                   ),

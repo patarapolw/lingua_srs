@@ -7,38 +7,14 @@ import '../../models/vocab_item.dart';
 import '../../models/srs_card.dart';
 import '../../providers/app_provider.dart';
 import '../../services/study/card_preview.dart';
-import '../../services/study/srs_service.dart';
 import '../../widgets/audio/audio_button.dart';
+import '../../widgets/card_direction_chip.dart';
 import '../../widgets/emphasis_text.dart';
 import '../../widgets/markdown/markdown_content.dart';
 import '../../widgets/vocab_forms.dart';
 import '../vocab/vocab_edit_dialog.dart';
 import '../study_view.dart';
 import '../yaml_import_view.dart';
-
-/// Short state shown on a card chip: Hidden, New, Due, or its interval.
-String cardStatusLabel(SrsCard card) {
-  if (!card.isEnabled) return 'Hidden';
-  if (card.isSuspended) return 'Suspended';
-  if (card.isNewCard) return 'New';
-  if (card.isDue) return 'Due';
-  // Again and Hard come back within 24 h; their interval in days is hidden.
-  if (card.isShortInterval) {
-    return SrsService.formatDuration(card.dueDate.difference(DateTime.now()));
-  }
-  return '${card.interval}d';
-}
-
-/// A shown card that is suspended: tapping its chip unsuspends it. A hidden
-/// card's chip shows it first, as it would without the suspension.
-bool _isUnsuspendable(SrsCard card) => card.isEnabled && card.isSuspended;
-
-/// Icon of a direction chip: shown, hidden, or suspended.
-IconData _directionChipIcon(SrsCard card) {
-  if (!card.isEnabled) return Icons.visibility_off;
-  if (card.isSuspended) return Icons.pause_circle_outline;
-  return Icons.visibility;
-}
 
 /// Label of a lesson's Study button: how many cards the session will hold.
 /// Only as many new cards as the daily limit still allows are counted.
@@ -271,32 +247,6 @@ class _LessonDetailViewState extends State<LessonDetailView> {
 
   /// Warns when an enabled card has the same front prompt as another card.
   /// Uses the same check as the edit dialog; tapping opens it to add a hint.
-  /// Shows, hides, or unsuspends one direction of [vocab].
-  Widget _directionChip(
-    AppProvider provider,
-    VocabItem vocab,
-    CardDirection direction,
-    String name,
-  ) {
-    final card = direction == CardDirection.targetToNative
-        ? vocab.cardTargetToNative
-        : vocab.cardNativeToTarget;
-    final unsuspendable = _isUnsuspendable(card);
-    return FilterChip(
-      avatar: Icon(_directionChipIcon(card), size: 16),
-      tooltip: unsuspendable ? 'Suspended: tap to unsuspend' : null,
-      label: Text('$name (${cardStatusLabel(card)})'),
-      selected: card.isActive,
-      onSelected: (_) {
-        if (unsuspendable) {
-          provider.setCardSuspended(card, false);
-        } else {
-          provider.toggleCardDirection(vocab, direction);
-        }
-      },
-    );
-  }
-
   List<Widget> _duplicateFrontNotices(
     AppProvider provider,
     Lesson lesson,
@@ -1085,17 +1035,18 @@ class _LessonDetailViewState extends State<LessonDetailView> {
                                   runSpacing: 8,
                                   crossAxisAlignment: WrapCrossAlignment.center,
                                   children: [
-                                    _directionChip(
-                                      provider,
-                                      vocab,
-                                      CardDirection.targetToNative,
-                                      lesson.directionLabel(toNative: true),
+                                    CardDirectionChip(
+                                      vocab: vocab,
+                                      direction: CardDirection.targetToNative,
+                                      name: lesson.directionLabel(
+                                        toNative: true,
+                                      ),
                                     ),
-                                    _directionChip(
-                                      provider,
-                                      vocab,
-                                      CardDirection.nativeToTarget,
-                                      '${lesson.directionLabel(toNative: false)} Cloze',
+                                    CardDirectionChip(
+                                      vocab: vocab,
+                                      direction: CardDirection.nativeToTarget,
+                                      name:
+                                          '${lesson.directionLabel(toNative: false)} Cloze',
                                     ),
                                   ],
                                 ),

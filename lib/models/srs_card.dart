@@ -51,6 +51,11 @@ class SrsCard {
   /// the word is studied at all (off by default for some words), this marks
   /// one card set aside, for example a leech.
   bool isSuspended;
+
+  /// When the card was last suspended; null when it is not suspended, or was
+  /// suspended before this was kept. The Vocab Pool lists the cards
+  /// suspended most recently first.
+  DateTime? suspendedAt;
   String backNotes;
   String frontHint;
   int interval; // in days
@@ -79,6 +84,7 @@ class SrsCard {
     required this.direction,
     this.isEnabled = true,
     this.isSuspended = false,
+    this.suspendedAt,
     this.backNotes = '',
     this.frontHint = '',
     this.interval = 0,
@@ -140,6 +146,16 @@ class SrsCard {
     return false;
   }
 
+  /// Sets whether this direction is studied ([isEnabled]) and whether it is
+  /// suspended, noting when it was suspended ([suspendedAt]). Its progress
+  /// is kept either way.
+  void setStudyState({required bool enabled, required bool suspended}) {
+    if (suspended && !isSuspended) suspendedAt = DateTime.now();
+    if (!suspended) suspendedAt = null;
+    isEnabled = enabled;
+    isSuspended = suspended;
+  }
+
   void resetProgress() {
     interval = 0;
     repetitions = 0;
@@ -159,6 +175,7 @@ class SrsCard {
     'direction': direction.name,
     'isEnabled': isEnabled,
     'isSuspended': isSuspended,
+    if (suspendedAt != null) 'suspendedAt': savedTime(suspendedAt!),
     'backNotes': backNotes,
     'frontHint': frontHint,
     'interval': interval,
@@ -192,6 +209,9 @@ class SrsCard {
     ),
     isEnabled: json['isEnabled'] as bool? ?? true,
     isSuspended: json['isSuspended'] as bool? ?? false,
+    suspendedAt: json['suspendedAt'] != null
+        ? loadedTime(json['suspendedAt'] as String)
+        : null,
     backNotes: json['backNotes'] as String? ?? '',
     frontHint: json['frontHint'] as String? ?? '',
     interval: json['interval'] as int? ?? 0,

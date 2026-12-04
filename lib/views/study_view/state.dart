@@ -99,6 +99,7 @@ abstract class _StudyViewStateBase extends State<StudyView> {
   void _undo();
   void _undoReset(ResetRecord record);
   void _undoSuspend(SuspendRecord record);
+  void _undoTurnOff(TurnOffRecord record);
   void _unskip(SkipRecord record);
   Widget _withChangeSentenceButton(Widget box);
   bool get _wrappedUp;

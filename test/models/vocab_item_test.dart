@@ -1,5 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:lingua_srs/models/srs_card.dart';
 import 'package:lingua_srs/models/vocab_item.dart';
+import 'package:lingua_srs/services/study/srs_service.dart';
 
 import '../support/unit_test_storage.dart';
 
@@ -30,6 +32,64 @@ void main() {
             .useAudio,
         isTrue,
       );
+    });
+  });
+
+  group('VocabItem.copyAsNewWord', () {
+    test('copies every field into a word of its own with new cards', () {
+      final word = VocabItem(
+        id: 'explicit',
+        idIsExplicit: true,
+        targetWord: '行',
+        translation: 'to walk',
+        reading: 'xíng',
+        traditional: '行',
+        variants: '衍',
+        pos: 'verbs',
+        sectionPath: ['Pleco', 'Verbs'],
+        notes: 'A note',
+        disambiguation: 'movement',
+        sentenceIds: ['s1'],
+        source: const VocabSource(targetWord: '行', translation: 'to walk'),
+      );
+      SrsService.processReview(word.cardNativeToTarget, SrsRating.good);
+      word.cardNativeToTarget
+        ..frontHint = 'on foot'
+        ..backNotes = 'Back'
+        ..isSuspended = true;
+      word.cardTargetToNative.isEnabled = false;
+
+      final copy = word.copyAsNewWord();
+
+      expect(copy.id, isNot(word.id));
+      expect(copy.idIsExplicit, isFalse);
+      expect(copy.source, isNull);
+      expect(copy.shared, isNot(same(word.shared)));
+      expect(copy.targetWord, '行');
+      expect(copy.translation, 'to walk');
+      expect(copy.reading, 'xíng');
+      expect(copy.traditional, '行');
+      expect(copy.variants, '衍');
+      expect(copy.pos, 'verbs');
+      expect(copy.sectionPath, ['Pleco', 'Verbs']);
+      expect(copy.notes, 'A note');
+      expect(copy.disambiguation, 'movement');
+      expect(copy.sentenceIds, ['s1']);
+
+      final card = copy.cardNativeToTarget;
+      expect(card.id, isNot(word.cardNativeToTarget.id));
+      expect(card.status, SrsStatus.isNew);
+      expect(card.repetitions, 0);
+      expect(card.isSuspended, isFalse);
+      expect(card.isEnabled, isTrue);
+      expect(card.frontHint, 'on foot');
+      expect(card.backNotes, 'Back');
+      expect(copy.cardTargetToNative.isEnabled, isFalse);
+
+      copy.sentenceIds.add('s2');
+      copy.sectionPath.add('More');
+      expect(word.sentenceIds, ['s1'], reason: 'lists are not shared');
+      expect(word.sectionPath, ['Pleco', 'Verbs']);
     });
   });
 }

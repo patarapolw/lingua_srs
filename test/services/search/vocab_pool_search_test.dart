@@ -23,6 +23,14 @@ VocabGroup vg(
 
 List<String> ids(List<VocabGroup> groups) => [for (final g in groups) g.id];
 
+/// [group] with its meaning ➔ word card suspended at [at].
+VocabGroup suspended(VocabGroup group, DateTime? at) {
+  group.entry.cardNativeToTarget
+    ..isSuspended = true
+    ..suspendedAt = at;
+  return group;
+}
+
 void main() {
   final eat = vg('eat', '먹다', 'to eat', pos: 'verbs');
   final drink = vg('drink', '마시다', 'to drink', pos: 'verbs');
@@ -202,6 +210,39 @@ void main() {
         VocabPoolSearch.posOptions([vg('x', '집', 'house', pos: '')]),
         isEmpty,
       );
+    });
+  });
+
+  group('VocabPoolSearch.search with suspendedOnly', () {
+    final old = suspended(vg('old', '가', 'a'), null);
+    final earlier = suspended(vg('earlier', '나', 'b'), DateTime(2026, 11, 1));
+    final latest = suspended(vg('latest', '다', 'c'), DateTime(2026, 12, 1));
+    final studied = vg('studied', '라', 'd');
+    final words = [old, studied, earlier, latest];
+
+    test('lists only words with a suspended card, the latest first', () {
+      expect(ids(VocabPoolSearch.search('', words, suspendedOnly: true)), [
+        'latest',
+        'earlier',
+        'old',
+      ]);
+    });
+
+    test('a query still orders by how well it matches', () {
+      expect(ids(VocabPoolSearch.search('다', words, suspendedOnly: true)), [
+        'latest',
+      ]);
+      expect(
+        ids(VocabPoolSearch.search('라', words, suspendedOnly: true)),
+        isEmpty,
+      );
+    });
+
+    test('a time kept from an earlier suspension does not count', () {
+      final unsuspended = vg('back', '마', 'e');
+      unsuspended.entry.cardNativeToTarget.suspendedAt = DateTime(2026, 12, 2);
+      expect(VocabPoolSearch.isSuspended(unsuspended), isFalse);
+      expect(VocabPoolSearch.lastSuspended(unsuspended), isNull);
     });
   });
 }

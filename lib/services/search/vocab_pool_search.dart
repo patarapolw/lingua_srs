@@ -33,27 +33,62 @@ class VocabPoolSearch {
     return [for (final k in keys) names[k]!];
   }
 
+  /// Whether a card of [group]'s word is suspended.
+  static bool isSuspended(VocabGroup group) =>
+      group.entry.cardTargetToNative.isSuspended ||
+      group.entry.cardNativeToTarget.isSuspended;
+
+  /// When a card of [group]'s word was last suspended, of those still
+  /// suspended; null when none is, or none says when.
+  static DateTime? lastSuspended(VocabGroup group) {
+    DateTime? latest;
+    for (final card in [
+      group.entry.cardTargetToNative,
+      group.entry.cardNativeToTarget,
+    ]) {
+      final at = card.isSuspended ? card.suspendedAt : null;
+      if (at != null && (latest == null || at.isAfter(latest))) latest = at;
+    }
+    return latest;
+  }
+
   /// Without a [query], every word sorted by its target form. With one, the
   /// words that match it, best first. [pos] keeps only that part of speech.
   /// Hangul, kana or Han characters in the query search the words, anything
   /// else the meanings ([VocabPickerSearch.hasTargetScript]).
+  ///
+  /// [suspendedOnly] keeps only words with a suspended card; without a
+  /// query, the one suspended most recently comes first, and those suspended
+  /// before the time was kept come last.
   static List<VocabGroup> search(
     String query,
     List<VocabGroup> groups, {
     String? pos,
+    bool suspendedOnly = false,
     int? limit,
   }) {
     final posKey = pos == null ? '' : _posKey(pos);
     final q = query.trim();
     final candidates = [
       for (final g in groups)
-        if (posKey.isEmpty || _posKey(g.entry.pos) == posKey) g,
+        if ((posKey.isEmpty || _posKey(g.entry.pos) == posKey) &&
+            (!suspendedOnly || isSuspended(g)))
+          g,
     ];
 
     final List<VocabGroup> result;
     if (q.isEmpty) {
       result = candidates
         ..sort((a, b) {
+          if (suspendedOnly) {
+            final at = lastSuspended(a);
+            final bt = lastSuspended(b);
+            if (at != bt) {
+              if (at == null) return 1;
+              if (bt == null) return -1;
+              return bt.compareTo(at);
+            }
+          }
           final byTarget = a.entry.targetWord.compareTo(b.entry.targetWord);
           return byTarget != 0
               ? byTarget

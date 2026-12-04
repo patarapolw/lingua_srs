@@ -42,27 +42,40 @@ class VocabEditDialog extends StatefulWidget {
   /// fields. Everything else is available by editing the word afterwards.
   final bool isNew;
 
+  /// The saved word [vocab] was copied from ([VocabItem.copyAsNewWord]):
+  /// every field is shown, as when editing, and Save adds [vocab] to the
+  /// lesson [lessonId] as a word of its own. It must differ from this word
+  /// in its word or its meaning, or the two would share their progress.
+  final VocabItem? copyOf;
+
   const VocabEditDialog({
     super.key,
     required this.vocab,
     this.lessonId,
     this.isNew = false,
+    this.copyOf,
   });
 
   @override
   State<VocabEditDialog> createState() => _VocabEditDialogState();
 
-  static Future<void> show(
+  /// Shows the dialog. Completes with true when it was saved.
+  static Future<bool?> show(
     BuildContext context,
     VocabItem vocab, {
     String? lessonId,
     bool isNew = false,
+    VocabItem? copyOf,
   }) {
-    return showDialog(
+    return showDialog<bool>(
       context: context,
       barrierDismissible: false,
-      builder: (ctx) =>
-          VocabEditDialog(vocab: vocab, lessonId: lessonId, isNew: isNew),
+      builder: (ctx) => VocabEditDialog(
+        vocab: vocab,
+        lessonId: lessonId,
+        isNew: isNew,
+        copyOf: copyOf,
+      ),
     );
   }
 }
@@ -154,6 +167,8 @@ class _VocabEditDialogState extends State<VocabEditDialog>
                     Icon(
                       widget.isNew
                           ? Icons.add_circle_outline
+                          : widget.copyOf != null
+                          ? Icons.copy_all_outlined
                           : Icons.edit_note_rounded,
                       size: 28,
                     ),
@@ -162,6 +177,8 @@ class _VocabEditDialogState extends State<VocabEditDialog>
                       child: Text(
                         widget.isNew
                             ? 'Add vocabulary'
+                            : widget.copyOf != null
+                            ? 'Copy of ${widget.copyOf!.targetWord}'
                             : widget.vocab.targetWord,
                         style: theme.textTheme.titleLarge?.copyWith(
                           fontWeight: FontWeight.bold,
@@ -169,6 +186,14 @@ class _VocabEditDialogState extends State<VocabEditDialog>
                         overflow: TextOverflow.ellipsis,
                       ),
                     ),
+                    if (_isSaved &&
+                        widget.copyOf == null &&
+                        widget.lessonId != null)
+                      IconButton(
+                        icon: const Icon(Icons.copy_all_outlined),
+                        tooltip: 'Copy as new word',
+                        onPressed: _copyAsNewWord,
+                      ),
                     IconButton(
                       icon: const Icon(Icons.close),
                       tooltip: 'Close',
@@ -216,6 +241,7 @@ class _VocabEditDialogState extends State<VocabEditDialog>
                               decoration: InputDecoration(
                                 labelText: 'English *',
                                 errorText: _translationError,
+                                errorMaxLines: 3,
                                 border: const OutlineInputBorder(),
                               ),
                               onChanged: (_) {
@@ -655,6 +681,24 @@ class _VocabEditDialogState extends State<VocabEditDialog>
     _enableTargetToNative = widget.vocab.cardTargetToNative.isEnabled;
     _enableNativeToTarget = widget.vocab.cardNativeToTarget.isEnabled;
     _sentenceIds = List<String>.from(widget.vocab.sentenceIds);
+  }
+
+  /// Opens the editor again over this one, on a copy of the word as it is
+  /// saved ([VocabItem.copyAsNewWord]), to be saved as a new word in the
+  /// same lesson. Edits not yet saved here are not in the copy, and stay
+  /// here to be saved or dropped.
+  Future<void> _copyAsNewWord() async {
+    final copy = widget.vocab.copyAsNewWord();
+    final saved = await VocabEditDialog.show(
+      context,
+      copy,
+      lessonId: widget.lessonId,
+      copyOf: widget.vocab,
+    );
+    if (saved != true || !mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text('Added "${copy.targetWord}" as a new word.')),
+    );
   }
 
   void _applyChoice(CardDirection direction, SimilarMeaningsChoice choice) {
@@ -1749,6 +1793,24 @@ class _VocabEditDialogState extends State<VocabEditDialog>
       }
       if (!mounted) return;
     }
+    final original = widget.copyOf;
+    if (original != null) {
+      String key(String text) =>
+          text.trim().toLowerCase().replaceAll(RegExp(r'\s+'), ' ');
+      final unchanged =
+          key(_targetWordCtrl.text) == key(original.targetWord) &&
+          key(_translationCtrl.text) == key(original.translation);
+      setState(() {
+        _targetError = _targetWordCtrl.text.trim().isEmpty ? 'Required' : null;
+        _translationError = _translationCtrl.text.trim().isEmpty
+            ? 'Required'
+            : unchanged
+            ? 'Change the word or its meaning: a copy the same as '
+                  '"${original.targetWord}" would share its progress'
+            : null;
+      });
+      if (_targetError != null || _translationError != null) return;
+    }
     final sentencePool = context.read<AppProvider>();
     // Before the emphasis edits: one of those may merge the sentence into a
     // duplicate, which keeps the choice made here.
@@ -1881,8 +1943,13 @@ class _VocabEditDialogState extends State<VocabEditDialog>
       }
     }
 
-    provider.updateVocab(widget.vocab, previousId: _originalId);
-    Navigator.of(context).pop();
+    final lessonId = widget.lessonId;
+    if (original != null && lessonId != null) {
+      unawaited(provider.addVocabToLesson(lessonId, widget.vocab));
+    } else {
+      provider.updateVocab(widget.vocab, previousId: _originalId);
+    }
+    Navigator.of(context).pop(true);
   }
 
   Future<void> _searchSimilar(AppProvider provider) async {

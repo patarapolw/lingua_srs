@@ -9,6 +9,7 @@ import 'package:lingua_srs/providers/app_provider.dart';
 import 'package:lingua_srs/services/study/srs_service.dart';
 import 'package:lingua_srs/services/storage/storage_service.dart';
 import 'package:lingua_srs/views/lesson/lesson_detail_view.dart';
+import 'package:lingua_srs/widgets/card_direction_chip.dart';
 import 'package:lingua_srs/views/lesson/lesson_list_view.dart';
 import 'package:lingua_srs/views/study_view.dart';
 import 'package:shared_preferences/shared_preferences.dart';

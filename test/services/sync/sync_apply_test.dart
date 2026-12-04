@@ -303,6 +303,30 @@ void main() {
     expect(card.interval, 2);
   });
 
+  test('a pulled suspension brings when it was suspended', () {
+    final data = _filled();
+    final vocab = _snapshot(data)[const SyncRecordKey('vocab', 'w1')]!;
+    final cards = Map<String, dynamic>.from(vocab['cards'] as Map);
+    final tn = Map<String, dynamic>.from(cards['targetToNative'] as Map);
+
+    SyncApplier.apply(data, {
+      const SyncRecordKey('vocab', 'w1'): {
+        ...vocab,
+        'cards': {
+          ...cards,
+          'targetToNative': {
+            ...tn,
+            'isSuspended': true,
+            'suspendedAt': '2026-12-01T09:00:00.000Z',
+          },
+        },
+      },
+    });
+
+    final card = data.lessons.first.vocabularies.first.cardTargetToNative;
+    expect(card.suspendedAt!.toUtc(), DateTime.utc(2026, 12, 1, 9));
+  });
+
   test('a vocab record from before suspension leaves cards unsuspended', () {
     final data = _filled();
     final vocab = _snapshot(data)[const SyncRecordKey('vocab', 'w1')]!;

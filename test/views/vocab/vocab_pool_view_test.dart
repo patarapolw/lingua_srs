@@ -143,6 +143,43 @@ void main() {
   }
 
   group('VocabPoolView', () {
+    testWidgets('Suspended lists words with a suspended card, latest first, '
+        'and a chip unsuspends one', (tester) async {
+      final provider = await seeded(tester);
+      VocabItem word(String ko) => provider.lessons
+          .expand((lesson) => lesson.vocabularies)
+          .firstWhere((vocab) => vocab.targetWord == ko);
+      await pumpWith(tester, provider, const VocabPoolView());
+      expect(find.textContaining('Suspended ('), findsNothing);
+
+      final apple = word('사과').cardTargetToNative;
+      final airport = word('공항').cardTargetToNative;
+      await tester.runAsync(() => provider.setCardSuspended(apple, true));
+      await tester.runAsync(() => provider.setCardSuspended(airport, true));
+      // 사과 was suspended first, whatever the clock says.
+      apple.suspendedAt = airport.suspendedAt!.subtract(
+        const Duration(minutes: 1),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('Suspended (2)'));
+      await tester.pumpAndSettle();
+      expect(find.text('2 of 4 words'), findsOneWidget);
+      expect(find.text('먹다'), findsNothing);
+      expect(
+        tester.getTopLeft(find.text('공항')).dy,
+        lessThan(tester.getTopLeft(find.text('사과')).dy),
+        reason: 'the latest suspended comes first',
+      );
+
+      await tester.tap(find.text('KO ➔ EN (Suspended)').first);
+      await tester.pumpAndSettle();
+      expect(airport.isSuspended, isFalse);
+      expect(find.text('Suspended (1)'), findsOneWidget);
+      expect(find.text('공항'), findsNothing);
+      expect(find.text('사과'), findsOneWidget);
+    });
+
     testWidgets('shows a message when there is no vocabulary', (tester) async {
       final provider = await loadedProvider(tester);
       await pumpWith(tester, provider, const VocabPoolView());

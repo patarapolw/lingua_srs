@@ -76,6 +76,20 @@ void main() {
       expect(SrsCard.fromJson(old).isSuspended, isFalse);
     });
 
+    test('keeps when it was suspended through JSON', () {
+      final at = DateTime.utc(2026, 12, 1, 9, 30);
+      final card = SrsCard(
+        direction: CardDirection.targetToNative,
+        isSuspended: true,
+        suspendedAt: at,
+      );
+      expect(SrsCard.fromJson(card.toJson()).suspendedAt!.toUtc(), at);
+
+      final unset = SrsCard(direction: CardDirection.targetToNative);
+      expect(unset.toJson().containsKey('suspendedAt'), isFalse);
+      expect(SrsCard.fromJson(unset.toJson()).suspendedAt, isNull);
+    });
+
     test('resetting progress keeps the suspension', () {
       final card = SrsCard(
         direction: CardDirection.targetToNative,
@@ -166,6 +180,37 @@ void main() {
 
       await provider.setCardSuspended(card, false);
       expect(queuedCardIds(), contains('a-tn'));
+    });
+
+    test('notes when the card was suspended, and forgets it after', () async {
+      final card =
+          provider.lessons.single.vocabularies.single.cardTargetToNative;
+      final before = DateTime.now();
+      await provider.setCardSuspended(card, true);
+      expect(card.suspendedAt, isNotNull);
+      expect(card.suspendedAt!.isBefore(before), isFalse);
+
+      await provider.setCardSuspended(card, false);
+      expect(card.suspendedAt, isNull);
+    });
+
+    test('setCardState turns a direction off or on and suspends it', () async {
+      final word = provider.lessons.single.vocabularies.single;
+      final card = word.cardNativeToTarget;
+
+      await provider.setCardState(card, enabled: false, suspended: false);
+      expect(queuedCardIds(), isNot(contains('a-nt')));
+      expect(card.isEnabled, isFalse);
+
+      await provider.setCardState(card, enabled: true, suspended: true);
+      expect(card.isEnabled, isTrue);
+      expect(card.isSuspended, isTrue);
+      expect(card.suspendedAt, isNotNull);
+      expect(queuedCardIds(), isNot(contains('a-nt')));
+
+      await provider.setCardState(card, enabled: true, suspended: false);
+      expect(queuedCardIds(), contains('a-nt'));
+      expect(card.suspendedAt, isNull);
     });
 
     test('is saved', () async {

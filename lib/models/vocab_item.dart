@@ -325,6 +325,41 @@ class VocabItem {
         (label: label, forms: forms),
   ];
 
+  /// A new word made from this one, to be edited into another entry (one
+  /// more sense of a dictionary word, say): every field and example is
+  /// copied, but it has an id of its own, cards with no progress, and no
+  /// lesson file entry it came from. Its cards keep which directions are
+  /// studied, their hints and their notes.
+  VocabItem copyAsNewWord() {
+    SrsCard freshCard(SrsCard card) => SrsCard(
+      direction: card.direction,
+      isEnabled: card.isEnabled,
+      frontHint: card.frontHint,
+      backNotes: card.backNotes,
+    );
+    return VocabItem(
+      targetWord: targetWord,
+      translation: translation,
+      reading: reading,
+      simplified: simplified,
+      traditional: traditional,
+      hanja: hanja,
+      kanji: kanji,
+      variants: variants,
+      pos: pos,
+      sectionPath: [...sectionPath],
+      audioUrl: audioUrl,
+      useAudio: useAudio,
+      ttsText: ttsText,
+      notes: notes,
+      disambiguation: disambiguation,
+      sentenceIds: [...sentenceIds],
+      sentenceEmphasis: {...sentenceEmphasis},
+      cardTargetToNative: freshCard(cardTargetToNative),
+      cardNativeToTarget: freshCard(cardNativeToTarget),
+    );
+  }
+
   List<String> get effectiveSectionPath =>
       sectionPath.isEmpty ? (pos.isEmpty ? const [] : [pos]) : sectionPath;
 
