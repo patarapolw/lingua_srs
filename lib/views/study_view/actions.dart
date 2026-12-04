@@ -20,7 +20,8 @@ mixin _ActionsArea on _StudyViewStateBase {
         content: Text(
           'The $direction card is left out of reviews, with its progress '
           'kept, until you unsuspend it from its chip in the lesson\'s '
-          'vocabulary list. The other direction is not affected.',
+          'vocabulary list or the Vocab Pool. The other direction is not '
+          'affected.',
         ),
         actions: [
           TextButton(

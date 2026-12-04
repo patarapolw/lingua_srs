@@ -19,6 +19,7 @@ import '../services/study/review_log.dart';
 import '../services/study/srs_service.dart';
 import '../services/study/study_queue_order.dart';
 import '../widgets/audio/audio_button.dart';
+import '../widgets/card_direction_chip.dart';
 import '../widgets/answer_workspace.dart';
 import '../widgets/emphasis_text.dart';
 import '../widgets/markdown/markdown_content.dart';
@@ -33,6 +34,7 @@ part 'study_view/state.dart';
 part 'study_view/session.dart';
 part 'study_view/rating.dart';
 part 'study_view/actions.dart';
+part 'study_view/word_cards.dart';
 part 'study_view/keyboard.dart';
 part 'study_view/sentences.dart';
 part 'study_view/screen.dart';
@@ -91,6 +93,7 @@ class _StudyViewState extends _StudyViewStateBase
         _SessionArea,
         _RatingArea,
         _ActionsArea,
+        _WordCardsArea,
         _KeyboardArea,
         _SentencesArea,
         _ScreenArea,

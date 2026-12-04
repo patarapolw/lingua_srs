@@ -124,6 +124,31 @@ void main() {
       );
     });
 
+    test('keeps when a card was suspended with its settings', () {
+      final word = _vocab();
+      word.cardTargetToNative
+        ..isSuspended = true
+        ..suspendedAt = DateTime.utc(2026, 12, 1);
+      final lesson = Lesson(
+        targetLanguage: 'ko',
+        id: 'lesson-1',
+        title: 'L1',
+        vocabularies: [word],
+      );
+
+      final records = _build(lessons: [lesson]);
+      final vocab = records[const SyncRecordKey('vocab', 'word')]!;
+      final card = records[const SyncRecordKey('card', 'card-tn')]!;
+      final settings = (vocab['cards'] as Map)['targetToNative'] as Map;
+
+      expect(
+        SrsCard.fromJson(Map<String, dynamic>.from(settings)).suspendedAt!
+            .toUtc(),
+        DateTime.utc(2026, 12, 1),
+      );
+      expect(card.containsKey('suspendedAt'), isFalse);
+    });
+
     test('keeps TTS text in vocab and sentence records under tts', () {
       final lesson = Lesson(
         targetLanguage: 'ko',

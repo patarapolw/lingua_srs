@@ -5,6 +5,7 @@ import 'package:crypto/crypto.dart';
 import '../study/language_activity.dart';
 import '../../models/ai_discussion_message.dart';
 import '../../models/lesson.dart';
+import '../../models/saved_time.dart';
 import '../../models/sentence.dart';
 import '../../models/shared_vocab.dart';
 import '../../models/srs_card.dart';
@@ -152,6 +153,7 @@ abstract final class SyncSnapshot {
   static const _cardSettingFields = {
     'isEnabled',
     'isSuspended',
+    'suspendedAt',
     'frontHint',
     'backNotes',
   };
@@ -292,6 +294,9 @@ abstract final class SyncSnapshot {
     'id': card.id,
     'isEnabled': card.isEnabled,
     'isSuspended': card.isSuspended,
+    // Left out when unset, so records saved before it was kept keep their
+    // hash.
+    if (card.suspendedAt != null) 'suspendedAt': savedTime(card.suspendedAt!),
     'frontHint': card.frontHint,
     'backNotes': card.backNotes,
   };

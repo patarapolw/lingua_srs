@@ -32,9 +32,23 @@ mixin _VocabArea on _AppProviderState {
 
   /// Suspends [card], taking it out of reviews with its progress kept, or
   /// unsuspends it.
-  Future<void> setCardSuspended(SrsCard card, bool suspended) async {
-    if (card.isSuspended == suspended) return;
-    card.isSuspended = suspended;
+  Future<void> setCardSuspended(SrsCard card, bool suspended) =>
+      setCardState(card, enabled: card.isEnabled, suspended: suspended);
+
+  /// Sets whether [card]'s direction is studied ([SrsCard.isEnabled]) and
+  /// whether it is suspended, keeping its progress either way. A card being
+  /// suspended notes when, for the Vocab Pool's list of suspended cards.
+  Future<void> setCardState(
+    SrsCard card, {
+    required bool enabled,
+    required bool suspended,
+  }) async {
+    if (card.isEnabled == enabled && card.isSuspended == suspended) return;
+    if (suspended && !card.isSuspended) card.suspendedAt = DateTime.now();
+    if (!suspended) card.suspendedAt = null;
+    card
+      ..isEnabled = enabled
+      ..isSuspended = suspended;
     notifyListeners(); // Screens update before the save finishes.
     await saveState();
   }

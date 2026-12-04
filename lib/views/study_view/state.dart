@@ -60,6 +60,7 @@ abstract class _StudyViewStateBase extends State<StudyView> {
   Widget _changeSentenceOverlay(StudyCardItem item, ThemeData theme);
   Future<void> _confirmResetCurrentCard();
   Future<void> _confirmSuspendCurrentCard();
+  Future<void> _copyCurrentWord();
   void _focusShortcutsOnNewCard();
   KeyEventResult _handleKeyEvent(KeyEvent event);
   bool get _isFreshCard;
@@ -85,6 +86,7 @@ abstract class _StudyViewStateBase extends State<StudyView> {
   void _resumeSession();
   void _revealAnswer();
   void _sendCurrentCardToBack();
+  Future<void> _showCardsOfWord();
   bool get _showKeyHints;
   void _showSnack(String message);
   SkipRecord? _skipAt(int index);
