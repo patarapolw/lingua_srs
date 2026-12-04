@@ -146,6 +146,16 @@ class SrsCard {
     return false;
   }
 
+  /// Sets whether this direction is studied ([isEnabled]) and whether it is
+  /// suspended, noting when it was suspended ([suspendedAt]). Its progress
+  /// is kept either way.
+  void setStudyState({required bool enabled, required bool suspended}) {
+    if (suspended && !isSuspended) suspendedAt = DateTime.now();
+    if (!suspended) suspendedAt = null;
+    isEnabled = enabled;
+    isSuspended = suspended;
+  }
+
   void resetProgress() {
     interval = 0;
     repetitions = 0;

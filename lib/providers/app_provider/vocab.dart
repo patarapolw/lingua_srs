@@ -44,11 +44,7 @@ mixin _VocabArea on _AppProviderState {
     required bool suspended,
   }) async {
     if (card.isEnabled == enabled && card.isSuspended == suspended) return;
-    if (suspended && !card.isSuspended) card.suspendedAt = DateTime.now();
-    if (!suspended) card.suspendedAt = null;
-    card
-      ..isEnabled = enabled
-      ..isSuspended = suspended;
+    card.setStudyState(enabled: enabled, suspended: suspended);
     notifyListeners(); // Screens update before the save finishes.
     await saveState();
   }

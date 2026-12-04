@@ -39,8 +39,10 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  group('Cards of this word', () {
-    testWidgets('waits for the answer, like Edit', (tester) async {
+  group('Directions from Edit card', () {
+    testWidgets('Copy as new word waits for the answer, like Edit', (
+      tester,
+    ) async {
       final provider = await loadedProvider(tester);
       final lesson = await seed(tester, provider, 'L', 'nouns', '단어', 'word');
       await pumpWith(tester, provider, StudyView(lessonId: lesson.id));
@@ -48,61 +50,73 @@ void main() {
 
       await tester.tap(find.byTooltip('More'));
       await tester.pumpAndSettle();
-      for (final item in ['Cards of this word', 'Copy as new word']) {
-        final entry = tester.widget<PopupMenuItem<String>>(
-          find.widgetWithText(PopupMenuItem<String>, item),
-        );
-        expect(entry.enabled, isFalse, reason: item);
-      }
+      final entry = tester.widget<PopupMenuItem<String>>(
+        find.widgetWithText(PopupMenuItem<String>, 'Copy as new word'),
+      );
+      expect(entry.enabled, isFalse);
     });
 
-    testWidgets('turning the other direction off takes it out of the session', (
+    testWidgets('suspending the other direction takes it out of the session', (
       tester,
     ) async {
       final (_, lesson) = await openBothDirections(tester);
       final word = only(lesson);
+      // The direction chip on the card says which one is on screen.
+      final onScreenToNative = find
+          .textContaining('KO ➔ EN')
+          .evaluate()
+          .isNotEmpty;
+      final other = onScreenToNative
+          ? word.cardNativeToTarget
+          : word.cardTargetToNative;
 
-      await chooseFromMenu(tester, 'Cards of this word');
-      expect(find.text('Cards of "단어"'), findsOneWidget);
-      expect(find.textContaining('On screen'), findsOneWidget);
-
-      await tester.tap(find.text('Off'));
+      await tester.tap(find.byTooltip('Edit card'));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Done'));
+      final checkbox = find.byKey(ValueKey('suspend-${other.direction.name}'));
+      await tester.ensureVisible(checkbox);
+      await tester.pumpAndSettle();
+      await tester.tap(checkbox);
+      await tester.pumpAndSettle();
+      expect(other.isSuspended, isFalse, reason: 'applied on Save');
+      await tester.tap(find.widgetWithText(FilledButton, 'Save'));
       await settleSave(tester);
 
-      final other = [
-        word.cardTargetToNative,
-        word.cardNativeToTarget,
-      ].singleWhere((card) => !card.isEnabled);
-      expect(other.isEnabled, isFalse);
-      expect(other.isSuspended, isFalse);
+      expect(other.isSuspended, isTrue);
+      expect(other.isEnabled, isTrue);
+      expect(other.suspendedAt, isNotNull);
       expect(find.textContaining('(1/1)'), findsOneWidget);
     });
 
-    testWidgets('suspending the other direction keeps it shown, set aside', (
+    testWidgets('a direction turned off leaves the session too', (
       tester,
     ) async {
       final (_, lesson) = await openBothDirections(tester);
       final word = only(lesson);
+      final onScreenToNative = find
+          .textContaining('KO ➔ EN')
+          .evaluate()
+          .isNotEmpty;
+      final other = onScreenToNative
+          ? word.cardNativeToTarget
+          : word.cardTargetToNative;
 
-      await chooseFromMenu(tester, 'Cards of this word');
-      await tester.tap(find.text('Suspended'));
+      await tester.tap(find.byTooltip('Edit card'));
       await tester.pumpAndSettle();
-
-      final other = [
-        word.cardTargetToNative,
-        word.cardNativeToTarget,
-      ].singleWhere((card) => card.isSuspended);
-      expect(other.isEnabled, isTrue);
-      expect(other.suspendedAt, isNotNull);
-
-      // Turned back on, it waits for the next session.
-      await tester.tap(find.text('On'));
+      final switches = find.byType(SwitchListTile);
+      final toggle = onScreenToNative ? switches.last : switches.first;
+      await tester.ensureVisible(toggle);
       await tester.pumpAndSettle();
-      expect(other.isActive, isTrue);
-      await tester.tap(find.text('Done'));
+      await tester.tap(toggle);
+      await tester.pumpAndSettle();
+      expect(
+        find.byKey(ValueKey('suspend-${other.direction.name}')),
+        findsNothing,
+        reason: 'a hidden direction has no Suspended box',
+      );
+      await tester.tap(find.widgetWithText(FilledButton, 'Save'));
       await settleSave(tester);
+
+      expect(other.isEnabled, isFalse);
       expect(find.textContaining('(1/1)'), findsOneWidget);
     });
   });

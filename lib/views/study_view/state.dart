@@ -86,7 +86,6 @@ abstract class _StudyViewStateBase extends State<StudyView> {
   void _resumeSession();
   void _revealAnswer();
   void _sendCurrentCardToBack();
-  Future<void> _showCardsOfWord();
   bool get _showKeyHints;
   void _showSnack(String message);
   SkipRecord? _skipAt(int index);

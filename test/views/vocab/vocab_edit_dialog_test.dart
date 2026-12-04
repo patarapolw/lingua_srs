@@ -41,6 +41,52 @@ void main() {
     },
   );
 
+  testWidgets('Edit dialog suspends and unsuspends a direction on Save', (
+    tester,
+  ) async {
+    final provider = await pumpApp(tester);
+    final vocab = VocabItem(targetWord: '배', translation: 'pear', pos: 'nouns')
+      ..cardNativeToTarget.isEnabled = true;
+    vocab.cardTargetToNative
+      ..isSuspended = true
+      ..suspendedAt = DateTime(2026, 11, 1);
+    final lesson = Lesson(
+      title: 'Korean',
+      targetLanguage: 'ko',
+      vocabularies: [vocab],
+    );
+    provider.lessons.add(lesson);
+    unawaited(
+      VocabEditDialog.show(
+        tester.element(find.byType(Scaffold).first),
+        vocab,
+        lessonId: lesson.id,
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    final toNative = find.byKey(const ValueKey('suspend-targetToNative'));
+    final toTarget = find.byKey(const ValueKey('suspend-nativeToTarget'));
+    expect(tester.widget<CheckboxListTile>(toNative).value, isTrue);
+    expect(tester.widget<CheckboxListTile>(toTarget).value, isFalse);
+    for (final box in [toNative, toTarget]) {
+      await tester.ensureVisible(box);
+      await tester.pumpAndSettle();
+      await tester.tap(box);
+      await tester.pumpAndSettle();
+    }
+    expect(vocab.cardTargetToNative.isSuspended, isTrue, reason: 'not saved');
+
+    await tester.tap(find.widgetWithText(FilledButton, 'Save'));
+    await tester.pumpAndSettle();
+
+    expect(vocab.cardTargetToNative.isSuspended, isFalse);
+    expect(vocab.cardTargetToNative.suspendedAt, isNull);
+    expect(vocab.cardNativeToTarget.isSuspended, isTrue);
+    expect(vocab.cardNativeToTarget.isEnabled, isTrue);
+    expect(vocab.cardNativeToTarget.suspendedAt, isNotNull);
+  });
+
   testWidgets('Edit dialog offers Hanja for a Korean word and saves it', (
     tester,
   ) async {
