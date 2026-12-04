@@ -10,7 +10,7 @@ Anki-style hotkeys for the study view.
 | `Backspace` | Submit **Again** (rating 1) |
 | `1` `2` `3` `4` | Again, Hard, Good, Easy (`2` and `4` do nothing on a new card's first review and on cards repeated after Again, which only offer Again and Good) |
 | `←` / `→` | Navigate back / forward through answered cards (cannot browse forward beyond unanswered cards) |
-| `Z` / `Ctrl+Z` | **Undo** the last card rating and restore its exact previous SRS state, or the last send to back, suspend or reset to New (not wrap up) |
+| `Z` / `Ctrl+Z` | **Undo** the last card rating and restore its exact previous SRS state, or the last send to back, suspend, reset to New or card turned off in Edit card (not wrap up) |
 | `R` / `S` | Replay vocabulary / sentence audio |
 | `E` | Edit the current card |
 | `N` | **Change sentence**: show the word's next example sentence on the card on screen |

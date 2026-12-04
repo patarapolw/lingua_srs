@@ -60,6 +60,53 @@ void main() {
     });
   });
 
+  group('Turning the card on screen off in Edit card', () {
+    testWidgets('moves on to the next card, and going back offers Undo', (
+      tester,
+    ) async {
+      final (_, lesson) = await openBothDirections(tester);
+      final word = only(lesson);
+      final onScreenToNative = find
+          .textContaining('KO ➔ EN')
+          .evaluate()
+          .isNotEmpty;
+      final onScreen = onScreenToNative
+          ? word.cardTargetToNative
+          : word.cardNativeToTarget;
+
+      await tester.tap(find.byTooltip('Edit card'));
+      await tester.pumpAndSettle();
+      final switches = find.byType(SwitchListTile);
+      final toggle = onScreenToNative ? switches.first : switches.last;
+      await tester.ensureVisible(toggle);
+      await tester.pumpAndSettle();
+      await tester.tap(toggle);
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(FilledButton, 'Save'));
+      await settleSave(tester);
+
+      expect(onScreen.isEnabled, isFalse);
+      // The other direction is up, unrevealed.
+      expect(find.textContaining('(2/2)'), findsOneWidget);
+      expect(find.textContaining('Show Answer'), findsOneWidget);
+
+      await tester.tap(find.byIcon(Icons.chevron_left));
+      // Let the snackbar close; it covers the button.
+      await tester.pump(const Duration(seconds: 2));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('(1/2)'), findsOneWidget);
+      expect(find.text('Turned off'), findsOneWidget);
+      expect(find.textContaining('Good'), findsNothing);
+
+      await tester.tap(find.text('Undo'));
+      await settleSave(tester);
+      expect(onScreen.isEnabled, isTrue);
+      expect(find.text('Turned off'), findsNothing);
+      expect(find.textContaining('(1/2)'), findsOneWidget);
+      expect(find.textContaining('Show Answer'), findsOneWidget);
+    });
+  });
+
   group('Copy as new word', () {
     testWidgets('opens every field filled in, and needs a change to save', (
       tester,

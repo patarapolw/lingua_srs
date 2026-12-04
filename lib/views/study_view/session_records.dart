@@ -258,8 +258,8 @@ class SendToBackRecord implements SessionUndoEntry {
   SendToBackRecord({required this.item, required this.fromIndex});
 }
 
-/// A card left out of the rest of the session unrated: [SuspendRecord] or
-/// [ResetRecord]. Like a rated card, it keeps its place at [index], so
+/// A card left out of the rest of the session unrated: [SuspendRecord],
+/// [ResetRecord] or [TurnOffRecord]. Like a rated card, it keeps its place at [index], so
 /// going back shows it; only its later copies ([removed]) leave the queue.
 sealed class SkipRecord implements SessionUndoEntry {
   StudyCardItem get item;
@@ -279,6 +279,26 @@ class SuspendRecord implements SkipRecord {
   @override
   final bool wasInAgainSet;
   SuspendRecord({
+    required this.item,
+    required this.index,
+    required this.removed,
+    required this.wasInAgainSet,
+  });
+}
+
+/// A card whose direction was turned off in Edit card while it was being
+/// answered, which leaves it out of the rest of the session, like a
+/// suspend, and the later copies it lost. Undo turns it back on.
+class TurnOffRecord implements SkipRecord {
+  @override
+  final StudyCardItem item;
+  @override
+  final int index;
+  @override
+  final List<RemovedQueueItem> removed;
+  @override
+  final bool wasInAgainSet;
+  TurnOffRecord({
     required this.item,
     required this.index,
     required this.removed,
@@ -551,6 +571,7 @@ List<StudyCardItem> previewQueue(List<StudyCardItem> cards, Random rand) =>
 String pastCardStatus({SrsRating? rating, SkipRecord? skip}) => switch (skip) {
   SuspendRecord() => 'Suspended',
   ResetRecord() => 'Reset to New',
+  TurnOffRecord() => 'Turned off',
   null => rating == null ? '' : 'Currently ${rating.name.toUpperCase()}',
 };
 

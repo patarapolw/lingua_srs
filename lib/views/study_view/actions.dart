@@ -176,11 +176,49 @@ mixin _ActionsArea on _StudyViewStateBase {
       _,
     ) {
       if (!mounted) return;
+      _skipIfTurnedOff(item);
       _leaveOutInactiveCards(item.vocab);
       // The edit may have deselected the sentence on screen, or linked the
       // first one to a word that had none.
       _refreshSentencesOf(item.vocab);
     });
+  }
+
+  /// When an edit turned off the direction of [item], the card being
+  /// answered, moves on to the next card as Suspend does: [item] keeps its
+  /// place, marked *Turned off* when gone back to, and Undo turns it back
+  /// on.
+  void _skipIfTurnedOff(StudyCardItem item) {
+    if (item.card.isEnabled || !_isOnUnansweredCard) return;
+    if (_queue[_currentIndex] != item) return;
+    context.read<AudioService>().stop();
+    setState(() {
+      final skipped = _skipCurrentCard();
+      _undoStack.add(
+        TurnOffRecord(
+          item: item,
+          index: skipped.index,
+          removed: skipped.removed,
+          wasInAgainSet: skipped.wasInAgainSet,
+        ),
+      );
+    });
+    _triggerPreload(_currentIndex);
+    _showSnack(
+      'Turned off "${item.vocab.targetWord}" (${_directionLabel(item)}).',
+    );
+  }
+
+  @override
+  void _undoTurnOff(TurnOffRecord record) {
+    final card = record.item.card;
+    context.read<AppProvider>().setCardState(
+      card,
+      enabled: true,
+      suspended: card.isSuspended,
+    );
+    setState(() => _unskip(record));
+    _showSnack('Turned "${record.item.vocab.targetWord}" back on.');
   }
 
   /// Takes the unanswered copies of [vocab]'s cards that an edit turned off
