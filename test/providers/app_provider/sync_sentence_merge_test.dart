@@ -73,10 +73,10 @@ void main() {
         .setMockMethodCallHandler(pathProviderChannel, null);
     await storageDirectory.delete(recursive: true);
   });
-  setUp(() {
+  setUp(() async {
     setUpSecretStorage();
     deleteSyncStateFile(storageDirectory);
-    deleteLibraryFiles(storageDirectory);
+    await deleteLibraryFiles(storageDirectory);
   });
 
   test('keeps the same copy of a duplicate whatever the order', () async {

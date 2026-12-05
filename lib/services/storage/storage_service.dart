@@ -113,15 +113,15 @@ class StorageService {
   static bool _libraryInPreferences = false;
 
   /// Keeps lessons, shared vocab and sentences in preferences, as on the
-  /// web, instead of their files ([LibraryStore]). For widget tests that
-  /// wait for a save in their fake-async zone, where the file, written off
-  /// the UI isolate, is never done. Tests of the files themselves are in
+  /// web, instead of their database ([LibraryStore]). For widget tests that
+  /// wait for a save in their fake-async zone, where the database, written
+  /// in a background isolate, is never done. Tests of the database are in
   /// `library_store_test.dart`.
   @visibleForTesting
   static set libraryInPreferencesForTesting(bool inPreferences) =>
       _libraryInPreferences = inPreferences;
 
-  /// Where lessons, shared vocab and sentences are kept: files, or
+  /// Where lessons, shared vocab and sentences are kept: a database, or
   /// preferences on the web and in tests that ask for them.
   static Future<LibraryStore> openLibraryStore([
     SharedPreferences? prefs,

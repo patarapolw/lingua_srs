@@ -1,25 +1,35 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:isolate';
 
 import 'package:flutter/foundation.dart';
 import 'package:path_provider/path_provider.dart';
+import 'package:sembast/sembast_io.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 /// Where the biggest parts of the library are kept: lessons, the shared part
-/// of each word and the sentence library, each in a file of its own in the
-/// app's support folder, or, on the web, which has no files, in a
-/// preference (the browser's IndexedDB, see IndexedDbPreferencesStore).
+/// of each word and the sentence library. Each used to be one preference
+/// holding all of it as JSON; on Android every save sent the whole value
+/// over the platform channel, and Android rewrote the whole preferences
+/// file, which had grown to about 97 MB, so each save took about a second
+/// (#386).
 ///
-/// In SharedPreferences every save sent the whole value over the platform
-/// channel, and Android rewrote the whole preferences file, which had grown
-/// to about 97 MB, so each save took about a second (#386).
+/// Off the web, they are kept in a sembast database (`library/library.db`
+/// in the app's support folder), as many small records: a record per
+/// lesson, per word of a lesson, per shared word and per sentence. A save
+/// still hands over the whole value, as the preference took it, but only
+/// the records that changed are written, in one transaction, so a review
+/// writes about one word, not the whole library. sembast appends each
+/// change to its file, which a crash mid-write cannot leave half done, and
+/// rewrites the file when old lines pile up. The database is opened, read,
+/// encoded, compared and written in a background isolate of its own
+/// (_LibraryWorker), never on the UI isolate, and it does one thing at a
+/// time, so saves land in order and a read sees every save before it.
 ///
-/// Each file holds the JSON its preference held. A file is written to a
-/// temporary file first, then renamed over the old one, so a crash mid-write
-/// never leaves half a file. Saves of the same file run one after another,
-/// so an older save never lands last. Files are encoded, written, read and
-/// decoded off the UI isolate.
+/// The web, which has no files, keeps the preferences (the browser's
+/// IndexedDB, see IndexedDbPreferencesStore), which write only what
+/// changed already.
 class LibraryStore {
   LibraryStore._(this._prefs, this._directory);
 
@@ -36,26 +46,23 @@ class LibraryStore {
   /// Backups still carry them under these names (BackupService).
   static const keys = [lessonsKey, sharedVocabKey, sentencesKey];
 
-  /// The folder in the app's support folder that holds the files. Android
+  /// The folder in the app's support folder that holds the database. Android
   /// backs it up (`android/app/src/main/res/xml/data_extraction_rules.xml`).
   static const folderName = 'library';
 
-  static const _fileNames = {
+  /// The database's file name in [folderName].
+  static const databaseName = 'library.db';
+
+  /// The files an earlier build of #386 kept each key in, before the
+  /// database. Read once if the database has nothing for the key yet.
+  static const _legacyFileNames = {
     lessonsKey: 'lessons.json',
     sharedVocabKey: 'shared_vocab.json',
     sentencesKey: 'sentences.json',
   };
 
-  /// The name of [key]'s file in [folderName].
-  static String fileName(String key) =>
-      _fileNames[key] ?? (throw ArgumentError.value(key, 'key'));
-
   final SharedPreferences _prefs;
   final Directory? _directory;
-
-  /// Saves under way, by file path: each save of a file waits for the one
-  /// before it, and a read for the last one.
-  static final Map<String, Future<void>> _writing = {};
 
   static Future<LibraryStore> open(SharedPreferences prefs) async {
     if (kIsWeb) return LibraryStore._(prefs, null);
@@ -71,34 +78,51 @@ class LibraryStore {
   static LibraryStore inPreferences(SharedPreferences prefs) =>
       LibraryStore._(prefs, null);
 
-  /// A store that keeps its files in [directory], for tests.
+  /// A store that keeps its database in [directory], for tests.
   @visibleForTesting
   static LibraryStore inDirectory(
     SharedPreferences prefs,
     Directory directory,
   ) => LibraryStore._(prefs, directory);
 
-  File? _file(String key) {
+  /// Closes the database once what was asked of it is done, so a test can
+  /// remove its folder. The next use opens it again.
+  @visibleForTesting
+  static Future<void> closeForTesting() => _LibraryWorker.close();
+
+  Future<_LibraryWorker>? _worker() {
     final directory = _directory;
     if (directory == null) return null;
-    return File('${directory.path}${Platform.pathSeparator}${fileName(key)}');
+    return _LibraryWorker.forPath(
+      '${directory.path}${Platform.pathSeparator}$databaseName',
+    );
   }
 
   /// The decoded JSON saved under [key], or null when there is none.
   /// Throws a [FormatException] when it cannot be decoded.
   ///
-  /// The first time, a value still in the preference is moved to the file:
-  /// written there, then removed from the preference. One that cannot be
-  /// decoded is kept in the preference, as it is the user's data, and no file
-  /// is written, so the next start tries again. A preference left beside a
-  /// file is left over from before, and removed.
+  /// The first time, a value still in the preference is moved to the
+  /// database: written there, then removed from the preference. One that
+  /// cannot be decoded is kept in the preference, as it is the user's data,
+  /// and nothing is written, so the next start tries again. A preference
+  /// left beside the database's value is left over from before, and
+  /// removed.
   Future<Object?> read(String key) async {
-    final file = _file(key);
-    if (file == null) return _decode(_prefs.getString(key));
-    await _waitForSaves(file.path);
-    if (await file.exists()) {
+    final worker = _worker();
+    if (worker == null) return _decode(_prefs.getString(key));
+    final (present, value) = await (await worker).read(key);
+    if (present) {
       if (_prefs.containsKey(key)) await _prefs.remove(key);
-      return _readFile(file.path);
+      return value;
+    }
+    final legacy = _legacyFile(key);
+    if (legacy != null && await legacy.exists()) {
+      final raw = await legacy.readAsString();
+      final decoded = _decode(raw);
+      await write(key, decoded);
+      await legacy.delete();
+      if (_prefs.containsKey(key)) await _prefs.remove(key);
+      return decoded;
     }
     final raw = _prefs.getString(key);
     if (raw == null) return null;
@@ -107,81 +131,392 @@ class LibraryStore {
       await _prefs.remove(key);
       return null;
     }
-    await writeRaw(key, raw);
+    await write(key, decoded);
     await _prefs.remove(key);
     return decoded;
   }
 
-  /// The JSON text saved under [key] as it is stored, without moving it or
-  /// checking it, for a backup; null when there is none.
+  /// The JSON text saved under [key], for a backup, without moving it or
+  /// checking it; null when there is none. A value still in its preference
+  /// is given as it is stored.
   Future<String?> readRaw(String key) async {
-    final file = _file(key);
-    if (file == null) return _prefs.getString(key);
-    await _waitForSaves(file.path);
-    if (await file.exists()) return _readFileRaw(file.path);
+    final worker = _worker();
+    if (worker == null) return _prefs.getString(key);
+    final raw = await (await worker).readRaw(key);
+    if (raw != null) return raw;
+    final legacy = _legacyFile(key);
+    if (legacy != null && await legacy.exists()) return legacy.readAsString();
     return _prefs.getString(key);
   }
 
   /// Saves [json], a value made of maps, lists, strings, numbers, booleans
   /// and nulls, under [key].
-  Future<void> write(String key, Object? json) {
-    final file = _file(key);
-    if (file == null) return _prefs.setString(key, jsonEncode(json));
-    return _queue(file.path, () => _writeFile(file.path, json, null));
+  Future<void> write(String key, Object? json) async {
+    final worker = _worker();
+    if (worker == null) {
+      await _prefs.setString(key, jsonEncode(json));
+      return;
+    }
+    await (await worker).write(key, json);
   }
 
-  /// Saves [raw], JSON text, under [key] as it is, for a restore or a
-  /// migration.
-  Future<void> writeRaw(String key, String raw) {
-    final file = _file(key);
-    if (file == null) return _prefs.setString(key, raw);
-    return _queue(file.path, () => _writeFile(file.path, null, raw));
+  /// Saves [raw], JSON text, under [key], for a restore or a migration.
+  /// Throws a [FormatException] when it is not JSON.
+  Future<void> writeRaw(String key, String raw) async {
+    final worker = _worker();
+    if (worker == null) {
+      await _prefs.setString(key, raw);
+      return;
+    }
+    await (await worker).writeRaw(key, raw);
   }
 
-  /// Removes what is saved under [key], file and preference both.
+  /// Removes what is saved under [key], in the database and the preference.
   Future<void> remove(String key) async {
-    final file = _file(key);
-    if (file != null) {
-      final path = file.path;
-      await _queue(path, () async {
-        if (await file.exists()) await file.delete();
-      });
+    final worker = _worker();
+    if (worker != null) {
+      await (await worker).remove(key);
+      await _legacyFile(key)?.delete().then((_) {}, onError: (_) {});
     }
     if (_prefs.containsKey(key)) await _prefs.remove(key);
   }
 
-  static Future<void> _waitForSaves(String path) =>
-      _writing[path] ?? Future.value();
-
-  static Future<void> _queue(String path, Future<void> Function() save) {
-    final result = _waitForSaves(path).then((_) => save());
-    final done = result.then<void>((_) {}, onError: (_) {});
-    _writing[path] = done;
-    // Forget the queue once it is empty, so the map does not keep it.
-    done.then((_) {
-      if (identical(_writing[path], done)) _writing.remove(path);
-    });
-    return result;
+  File? _legacyFile(String key) {
+    final directory = _directory;
+    final name = _legacyFileNames[key];
+    if (directory == null || name == null) return null;
+    return File('${directory.path}${Platform.pathSeparator}$name');
   }
 
   static Object? _decode(String? raw) {
     if (raw == null || raw.isEmpty) return null;
     return jsonDecode(raw);
   }
+}
 
-  // Static, so the closures sent to another isolate hold only what they
-  // name.
-  static Future<Object?> _readFile(String path) =>
-      Isolate.run(() => _decode(File(path).readAsStringSync()));
+/// The background isolate that owns the library database, and the UI
+/// isolate's handle on it. The app has one database, so one worker runs at
+/// a time; asking for another path closes the one before (tests use a
+/// folder each).
+class _LibraryWorker {
+  _LibraryWorker._(this.path, this._commands, this._isolate);
 
-  static Future<String> _readFileRaw(String path) =>
-      Isolate.run(() => File(path).readAsStringSync());
+  final String path;
+  final SendPort _commands;
+  final Isolate _isolate;
 
-  static Future<void> _writeFile(String path, Object? json, String? raw) =>
-      Isolate.run(() {
-        final temporary = File('$path.tmp');
-        temporary.parent.createSync(recursive: true);
-        temporary.writeAsStringSync(raw ?? jsonEncode(json), flush: true);
-        temporary.renameSync(path);
-      });
+  static Future<_LibraryWorker>? _current;
+
+  static Future<_LibraryWorker> forPath(String path) async {
+    final current = _current;
+    if (current != null) {
+      final worker = await current;
+      if (worker.path == path) return worker;
+      // Another caller may have switched while this one waited.
+      if (!identical(_current, current)) return forPath(path);
+    }
+    final starting = _startAfterClosing(current, path);
+    _current = starting;
+    return starting;
+  }
+
+  static Future<_LibraryWorker> _startAfterClosing(
+    Future<_LibraryWorker>? previous,
+    String path,
+  ) async {
+    if (previous != null) await (await previous)._close();
+    final ready = ReceivePort();
+    final isolate = await Isolate.spawn(_LibraryDatabase.main, [
+      ready.sendPort,
+      path,
+    ], debugName: 'library');
+    final reply = await ready.first as List<Object?>;
+    if (reply[0] != 'ok') {
+      _current = null;
+      throw FileSystemException('Could not open the library: ${reply[1]}');
+    }
+    return _LibraryWorker._(path, reply[1] as SendPort, isolate);
+  }
+
+  static Future<void> close() async {
+    final current = _current;
+    _current = null;
+    if (current != null) await (await current)._close();
+  }
+
+  Future<void> _close() async {
+    try {
+      await _ask('close', '', null);
+    } catch (_) {
+      // Its folder may be gone already; the isolate goes all the same.
+    }
+    _isolate.kill(priority: Isolate.beforeNextEvent);
+  }
+
+  Future<(bool, Object?)> read(String key) async {
+    final reply = await _ask('read', key, null) as List<Object?>;
+    return (reply[0] as bool, reply[1]);
+  }
+
+  Future<String?> readRaw(String key) async =>
+      await _ask('readRaw', key, null) as String?;
+
+  Future<void> write(String key, Object? json) => _ask('write', key, json);
+
+  Future<void> writeRaw(String key, String raw) => _ask('writeRaw', key, raw);
+
+  Future<void> remove(String key) => _ask('remove', key, null);
+
+  Future<Object?> _ask(String command, String key, Object? payload) async {
+    final port = ReceivePort();
+    _commands.send([port.sendPort, command, key, payload]);
+    final reply = await port.first as List<Object?>;
+    port.close();
+    return switch (reply) {
+      ['ok', final result] => result,
+      ['format', final String message] => throw FormatException(message),
+      [_, final message] => throw FileSystemException('$message', path),
+      _ => throw StateError('Unexpected reply from the library: $reply'),
+    };
+  }
+}
+
+/// The database, in the worker isolate. Records:
+/// - `lessons`: a record per lesson, keyed by its id, holding its order
+///   (`i`), its fields without `vocabularies` (`v`) and how many words it
+///   has (`n`).
+/// - `lesson_words`: a record per word of a lesson, keyed by the lesson's
+///   key, `/` and the word's place in the lesson.
+/// - `shared_vocab`: a record per word id.
+/// - `sentences`: a record per sentence, keyed by its id, holding its order
+///   (`i`) and the sentence (`v`).
+/// - `present`: a record per key ([LibraryStore.keys]) that has a value,
+///   so an empty library tells apart from none saved yet.
+///
+/// Records of a list are keyed by their element's `id`, with `#2`, `#3`
+/// and so on after the first for an id that comes again, so saving the
+/// same list with one element changed, added or removed writes only that
+/// one, besides the order of the ones after it.
+class _LibraryDatabase {
+  _LibraryDatabase(this._db);
+
+  final Database _db;
+
+  static final _lessons = stringMapStoreFactory.store('lessons');
+  static final _lessonWords = stringMapStoreFactory.store('lesson_words');
+  static final _sharedVocab = StoreRef<String, Object?>('shared_vocab');
+  static final _sentences = stringMapStoreFactory.store('sentences');
+  static final _present = StoreRef<String, bool>('present');
+
+  static Future<void> main(List<Object?> args) async {
+    final ready = args[0] as SendPort;
+    final Database db;
+    try {
+      db = await databaseFactoryIo.openDatabase(args[1] as String);
+    } catch (error) {
+      ready.send(['error', '$error']);
+      return;
+    }
+    final database = _LibraryDatabase(db);
+    final commands = ReceivePort();
+    ready.send(['ok', commands.sendPort]);
+    // One command at a time, in the order they came.
+    await for (final message in commands) {
+      final [reply as SendPort, command as String, key as String, payload] =
+          message as List<Object?>;
+      try {
+        if (command == 'close') {
+          await db.close();
+          reply.send(['ok', null]);
+          commands.close();
+          return;
+        }
+        reply.send(['ok', await database._run(command, key, payload)]);
+      } on FormatException catch (error) {
+        reply.send(['format', error.message]);
+      } catch (error) {
+        reply.send(['error', '$error']);
+      }
+    }
+  }
+
+  Future<Object?> _run(String command, String key, Object? payload) async {
+    switch (command) {
+      case 'read':
+        if (await _present.record(key).get(_db) != true) return [false, null];
+        return [true, await _read(key)];
+      case 'readRaw':
+        if (await _present.record(key).get(_db) != true) return null;
+        return jsonEncode(await _read(key));
+      case 'write':
+        await _write(key, payload);
+      case 'writeRaw':
+        await _write(key, jsonDecode(payload as String));
+      case 'remove':
+        await _db.transaction((txn) async {
+          for (final store in _storesOf(key)) {
+            await store.delete(txn);
+          }
+          await _present.record(key).delete(txn);
+        });
+      default:
+        throw ArgumentError.value(command, 'command');
+    }
+    return null;
+  }
+
+  static List<StoreRef<String, Object?>> _storesOf(String key) => switch (key) {
+    LibraryStore.lessonsKey => [_lessons, _lessonWords],
+    LibraryStore.sharedVocabKey => [_sharedVocab],
+    LibraryStore.sentencesKey => [_sentences],
+    _ => throw ArgumentError.value(key, 'key'),
+  };
+
+  Future<Object?> _read(String key) async {
+    switch (key) {
+      case LibraryStore.lessonsKey:
+        final words = <String, Map<int, Object?>>{};
+        for (final word in await _lessonWords.find(_db)) {
+          final slash = word.key.lastIndexOf('/');
+          words.putIfAbsent(
+            word.key.substring(0, slash),
+            () => {},
+          )[int.parse(word.key.substring(slash + 1))] = word.value;
+        }
+        return [
+          for (final lesson in _inOrder(await _lessons.find(_db)))
+            {
+              ...(_plain(lesson.value['v']) as Map<String, Object?>),
+              'vocabularies': [
+                for (var i = 0; i < (lesson.value['n'] as int); i++)
+                  _plain(words[lesson.key]?[i]),
+              ],
+            },
+        ];
+      case LibraryStore.sharedVocabKey:
+        return {
+          for (final record in await _sharedVocab.find(_db))
+            record.key: _plain(record.value),
+        };
+      case LibraryStore.sentencesKey:
+        return [
+          for (final sentence in _inOrder(await _sentences.find(_db)))
+            _plain(sentence.value['v']),
+        ];
+    }
+    throw ArgumentError.value(key, 'key');
+  }
+
+  static List<RecordSnapshot<String, Map<String, Object?>>> _inOrder(
+    List<RecordSnapshot<String, Map<String, Object?>>> records,
+  ) =>
+      records.toList()
+        ..sort((a, b) => (a.value['i'] as int).compareTo(b.value['i'] as int));
+
+  Future<void> _write(String key, Object? json) async {
+    final records = <StoreRef<String, Object?>, Map<String, Object?>>{};
+    switch (key) {
+      case LibraryStore.lessonsKey:
+        final lessons = <String, Object?>{};
+        final words = <String, Object?>{};
+        _forEachKeyed(_list(json), (lessonKey, i, lesson) {
+          final fields = Map<String, Object?>.of(_map(lesson));
+          final vocabularies = _list(fields.remove('vocabularies') ?? []);
+          lessons[lessonKey] = {'i': i, 'v': fields, 'n': vocabularies.length};
+          for (var j = 0; j < vocabularies.length; j++) {
+            words['$lessonKey/$j'] = vocabularies[j];
+          }
+        });
+        records[_lessons] = lessons;
+        records[_lessonWords] = words;
+      case LibraryStore.sharedVocabKey:
+        records[_sharedVocab] = Map<String, Object?>.of(_map(json));
+      case LibraryStore.sentencesKey:
+        final sentences = <String, Object?>{};
+        _forEachKeyed(_list(json), (sentenceKey, i, sentence) {
+          sentences[sentenceKey] = {'i': i, 'v': sentence};
+        });
+        records[_sentences] = sentences;
+      default:
+        throw ArgumentError.value(key, 'key');
+    }
+
+    await _db.transaction((txn) async {
+      for (final MapEntry(key: store, value: wanted) in records.entries) {
+        for (final record in await store.find(txn)) {
+          if (!wanted.containsKey(record.key)) {
+            await store.record(record.key).delete(txn);
+          }
+        }
+        for (final MapEntry(:key, :value) in wanted.entries) {
+          final saved = await store.record(key).get(txn);
+          if (saved == null || !_sameJson(saved, value)) {
+            await store.record(key).put(txn, value);
+          }
+        }
+      }
+      if (await _present.record(key).get(txn) != true) {
+        await _present.record(key).put(txn, true);
+      }
+    });
+  }
+
+  /// Calls [each] with a key for every element of [elements]: its `id`,
+  /// with `#2`, `#3`… for one that comes again, or `#` and its place for
+  /// one without; never a key given already.
+  static void _forEachKeyed(
+    List<Object?> elements,
+    void Function(String key, int index, Object? element) each,
+  ) {
+    final used = <String>{};
+    for (var i = 0; i < elements.length; i++) {
+      final element = elements[i];
+      final id = element is Map ? element['id'] : null;
+      final base = id is String ? id : '#$i';
+      var key = base;
+      for (var count = 2; !used.add(key); count++) {
+        key = '$base#$count';
+      }
+      each(key, i, element);
+    }
+  }
+
+  static List<Object?> _list(Object? json) => switch (json) {
+    final List<Object?> list => list,
+    _ => throw const FormatException('Expected a JSON list.'),
+  };
+
+  static Map<String, Object?> _map(Object? json) => switch (json) {
+    final Map<String, Object?> map => map,
+    final Map<Object?, Object?> map => map.cast<String, Object?>(),
+    _ => throw const FormatException('Expected a JSON object.'),
+  };
+
+  /// [value] as plain, changeable maps and lists: sembast's are read-only.
+  static Object? _plain(Object? value) => switch (value) {
+    final Map<Object?, Object?> map => {
+      for (final MapEntry(:key, :value) in map.entries)
+        key as String: _plain(value),
+    },
+    final List<Object?> list => [for (final item in list) _plain(item)],
+    _ => value,
+  };
+
+  static bool _sameJson(Object? a, Object? b) {
+    if (a is Map && b is Map) {
+      if (a.length != b.length) return false;
+      for (final MapEntry(:key, :value) in a.entries) {
+        if (!b.containsKey(key) || !_sameJson(value, b[key])) return false;
+      }
+      return true;
+    }
+    if (a is List && b is List) {
+      if (a.length != b.length) return false;
+      for (var i = 0; i < a.length; i++) {
+        if (!_sameJson(a[i], b[i])) return false;
+      }
+      return true;
+    }
+    return a == b;
+  }
 }

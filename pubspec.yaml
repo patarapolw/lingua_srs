@@ -78,6 +78,7 @@ dependencies:
   flutter_secure_storage: 11.2.0
   yaml_edit: ^2.2.4
   web: 1.1.2
+  sembast: ^3.10.1
 dev_dependencies:
   flutter_test:
     sdk: flutter

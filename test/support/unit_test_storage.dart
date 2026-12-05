@@ -16,10 +16,10 @@ void setUpUnitTestStorage() {
   final markdownStorageDirectory = Directory.systemTemp.createTempSync(
     'lingua_srs_markdown_test_',
   );
-  setUp(() {
+  setUp(() async {
     setUpSecretStorage();
     deleteSyncStateFile(markdownStorageDirectory);
-    deleteLibraryFiles(markdownStorageDirectory);
+    await deleteLibraryFiles(markdownStorageDirectory);
   });
   const pathProviderChannel = MethodChannel('plugins.flutter.io/path_provider');
   TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger

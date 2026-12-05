@@ -58,6 +58,7 @@ void main() {
   tearDown(() async {
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(pathProviderChannel, null);
+    await LibraryStore.closeForTesting();
     await storageDirectory.delete(recursive: true);
   });
 
@@ -272,25 +273,25 @@ void main() {
     },
   );
 
-  group('lessons, shared vocab and sentences in files', () {
-    File libraryFile(String key) => File(
-      '${storageDirectory.path}/${LibraryStore.folderName}/'
-      '${LibraryStore.fileName(key)}',
-    );
+  group('lessons, shared vocab and sentences in their database', () {
+    /// What the library store holds for [key], as JSON, or null.
+    Future<Object?> saved(String key) async {
+      final raw = await (await StorageService.openLibraryStore()).readRaw(key);
+      return raw == null ? null : jsonDecode(raw);
+    }
 
     test('a backup made after the move holds what one made before '
         'did', () async {
       final before = jsonDecode(await BackupService.createBackup()) as Map;
 
-      // Loading moves lessons and sentences to their files, and saving
+      // Loading moves lessons and sentences to the database, and saving
       // writes shared vocab there too.
       await StorageService.saveLessons(await StorageService.loadLessons());
       await StorageService.loadSentences();
-      expect(libraryFile(LibraryStore.lessonsKey).existsSync(), isTrue);
-      expect(libraryFile(LibraryStore.sentencesKey).existsSync(), isTrue);
       final prefs = await SharedPreferences.getInstance();
       for (final key in LibraryStore.keys) {
         expect(prefs.containsKey(key), isFalse, reason: key);
+        expect(await saved(key), isNotNull, reason: key);
       }
 
       final after = jsonDecode(await BackupService.createBackup()) as Map;
@@ -309,44 +310,44 @@ void main() {
       expect(after['lessonMarkdown'], before['lessonMarkdown']);
     });
 
-    test('restoring a backup made before the move writes the files', () async {
-      final sentences = jsonEncode([
-        Sentence(id: 's1', targetText: '안녕', translationText: 'hi').toJson(),
-      ]);
-      final backup = jsonEncode({
-        'format': 'lingua_srs_backup',
-        'version': 1,
-        'preferences': {
-          'lingua_srs_lessons': jsonEncode([
-            Lesson(targetLanguage: 'ko', id: 'old', title: 'Old').toJson(),
-          ]),
-          'lingua_srs_sentences': sentences,
-          'lingua_srs_max_reviews_24h': 20,
-        },
-        'lessonMarkdown': {},
-      });
+    test(
+      'restoring a backup made before the move writes the database',
+      () async {
+        final sentences = jsonEncode([
+          Sentence(id: 's1', targetText: '안녕', translationText: 'hi').toJson(),
+        ]);
+        final backup = jsonEncode({
+          'format': 'lingua_srs_backup',
+          'version': 1,
+          'preferences': {
+            'lingua_srs_lessons': jsonEncode([
+              Lesson(targetLanguage: 'ko', id: 'old', title: 'Old').toJson(),
+            ]),
+            'lingua_srs_sentences': sentences,
+            'lingua_srs_max_reviews_24h': 20,
+          },
+          'lessonMarkdown': {},
+        });
 
-      await BackupService.restoreBackup(backup);
+        await BackupService.restoreBackup(backup);
 
-      final prefs = await SharedPreferences.getInstance();
-      for (final key in LibraryStore.keys) {
-        expect(prefs.containsKey(key), isFalse, reason: key);
-      }
-      expect(prefs.getInt('lingua_srs_max_reviews_24h'), 20);
-      expect(
-        libraryFile(LibraryStore.sentencesKey).readAsStringSync(),
-        sentences,
-      );
-      expect(libraryFile(LibraryStore.sharedVocabKey).existsSync(), isFalse);
-      expect((await StorageService.loadLessons()).single.title, 'Old');
-      expect((await StorageService.loadSentences()).single.targetText, '안녕');
-    });
+        final prefs = await SharedPreferences.getInstance();
+        for (final key in LibraryStore.keys) {
+          expect(prefs.containsKey(key), isFalse, reason: key);
+        }
+        expect(prefs.getInt('lingua_srs_max_reviews_24h'), 20);
+        expect(await saved(LibraryStore.sentencesKey), jsonDecode(sentences));
+        expect(await saved(LibraryStore.sharedVocabKey), isNull);
+        expect((await StorageService.loadLessons()).single.title, 'Old');
+        expect((await StorageService.loadSentences()).single.targetText, '안녕');
+      },
+    );
 
-    test('restoring a backup without sentences removes their file', () async {
+    test('restoring a backup without sentences removes them', () async {
       await StorageService.saveSentences([
         Sentence(id: 's1', targetText: '안녕', translationText: 'hi'),
       ]);
-      expect(libraryFile(LibraryStore.sentencesKey).existsSync(), isTrue);
+      expect(await saved(LibraryStore.sentencesKey), hasLength(1));
       final backup = jsonEncode({
         'format': 'lingua_srs_backup',
         'version': 1,
@@ -356,7 +357,7 @@ void main() {
 
       await BackupService.restoreBackup(backup);
 
-      expect(libraryFile(LibraryStore.sentencesKey).existsSync(), isFalse);
+      expect(await saved(LibraryStore.sentencesKey), isNull);
       expect(await StorageService.loadSentences(), isEmpty);
       expect(await StorageService.loadLessons(), isEmpty);
     });

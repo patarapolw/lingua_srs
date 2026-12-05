@@ -10,9 +10,9 @@ import 'package:lingua_srs/services/storage/library_store.dart';
 import 'package:lingua_srs/services/storage/storage_service.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-/// Where StorageService keeps lessons, shared vocab and sentences: files of
-/// their own (LibraryStore, #386), moved there from the preferences that
-/// held them before. The store itself is tested in library_store_test.dart.
+/// Where StorageService keeps lessons, shared vocab and sentences: a
+/// database of their own (LibraryStore, #386), moved there from the
+/// preferences that held them before. The store itself is tested in library_store_test.dart.
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   const pathProviderChannel = MethodChannel('plugins.flutter.io/path_provider');
@@ -35,13 +35,21 @@ void main() {
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(pathProviderChannel, null);
     StorageService.libraryInPreferencesForTesting = false;
+    await LibraryStore.closeForTesting();
     await storageDirectory.delete(recursive: true);
   });
 
-  File libraryFile(String key) => File(
+  File database() => File(
     '${storageDirectory.path}/${LibraryStore.folderName}/'
-    '${LibraryStore.fileName(key)}',
+    '${LibraryStore.databaseName}',
   );
+
+  /// What the library store holds for [key], as JSON. With the preference
+  /// gone, this is what the database holds.
+  Future<Object?> saved(String key) async {
+    final raw = await (await StorageService.openLibraryStore()).readRaw(key);
+    return raw == null ? null : jsonDecode(raw);
+  }
 
   Lesson lesson(String id, String title) => Lesson(
     id: id,
@@ -53,33 +61,33 @@ void main() {
     ],
   );
 
-  test('lessons, shared vocab and sentences are saved to files', () async {
-    SharedPreferences.setMockInitialValues({});
+  test(
+    'lessons, shared vocab and sentences are saved to the database',
+    () async {
+      SharedPreferences.setMockInitialValues({});
 
-    await StorageService.saveLessons([lesson('l1', 'One')]);
-    await StorageService.saveSentences([
-      Sentence(id: 's1', targetText: '배', translationText: 'pear'),
-    ]);
+      await StorageService.saveLessons([lesson('l1', 'One')]);
+      await StorageService.saveSentences([
+        Sentence(id: 's1', targetText: '배', translationText: 'pear'),
+      ]);
 
-    for (final key in LibraryStore.keys) {
-      expect(libraryFile(key).existsSync(), isTrue, reason: key);
-    }
-    final prefs = await SharedPreferences.getInstance();
-    for (final key in LibraryStore.keys) {
-      expect(prefs.containsKey(key), isFalse, reason: key);
-    }
-    final shared = jsonDecode(
-      libraryFile(LibraryStore.sharedVocabKey).readAsStringSync(),
-    ) as Map;
-    expect(shared.keys, ['pear']);
+      expect(database().existsSync(), isTrue);
+      final prefs = await SharedPreferences.getInstance();
+      for (final key in LibraryStore.keys) {
+        expect(prefs.containsKey(key), isFalse, reason: key);
+        expect(await saved(key), isNotNull, reason: key);
+      }
+      final shared = await saved(LibraryStore.sharedVocabKey) as Map;
+      expect(shared.keys, ['pear']);
 
-    final lessons = await StorageService.loadLessons();
-    expect(lessons.single.title, 'One');
-    expect(lessons.single.vocabularies.single.notes, 'a fruit');
-    expect((await StorageService.loadSentences()).single.targetText, '배');
-  });
+      final lessons = await StorageService.loadLessons();
+      expect(lessons.single.title, 'One');
+      expect(lessons.single.vocabularies.single.notes, 'a fruit');
+      expect((await StorageService.loadSentences()).single.targetText, '배');
+    },
+  );
 
-  test('lessons and sentences in preferences move to the files', () async {
+  test('lessons and sentences in preferences move to the database', () async {
     final lessons = jsonEncode([lesson('l1', 'One').toJson()]);
     SharedPreferences.setMockInitialValues({
       LibraryStore.lessonsKey: lessons,
@@ -94,8 +102,9 @@ void main() {
     final prefs = await SharedPreferences.getInstance();
     expect(prefs.containsKey(LibraryStore.lessonsKey), isFalse);
     expect(prefs.containsKey(LibraryStore.sentencesKey), isFalse);
-    expect(libraryFile(LibraryStore.lessonsKey).readAsStringSync(), lessons);
-    // Loaded again, from the files.
+    expect(await saved(LibraryStore.lessonsKey), jsonDecode(lessons));
+    // Loaded again, from the database.
+    await LibraryStore.closeForTesting();
     expect((await StorageService.loadLessons()).single.title, 'One');
     expect((await StorageService.loadSentences()).single.id, 's1');
   });
@@ -110,27 +119,33 @@ void main() {
 
     final prefs = await SharedPreferences.getInstance();
     expect(prefs.getString(LibraryStore.lessonsKey), '[{"id": "l1"');
-    expect(libraryFile(LibraryStore.lessonsKey).existsSync(), isFalse);
+    // Nothing went to the database: the next start reads the preference
+    // again.
+    expect(await StorageService.loadLessons(), isEmpty);
+    expect(prefs.getString(LibraryStore.lessonsKey), '[{"id": "l1"');
   });
 
-  test('in preferences, as on the web, nothing is written to files', () async {
-    SharedPreferences.setMockInitialValues({});
-    StorageService.libraryInPreferencesForTesting = true;
+  test(
+    'in preferences, as on the web, nothing is written to the database',
+    () async {
+      SharedPreferences.setMockInitialValues({});
+      StorageService.libraryInPreferencesForTesting = true;
 
-    await StorageService.saveLessons([lesson('l1', 'One')]);
-    await StorageService.saveSentences([]);
+      await StorageService.saveLessons([lesson('l1', 'One')]);
+      await StorageService.saveSentences([]);
 
-    final prefs = await SharedPreferences.getInstance();
-    for (final key in LibraryStore.keys) {
-      expect(prefs.containsKey(key), isTrue, reason: key);
-    }
-    expect(
-      Directory('${storageDirectory.path}/${LibraryStore.folderName}')
-          .existsSync(),
-      isFalse,
-    );
-    expect((await StorageService.loadLessons()).single.title, 'One');
-  });
+      final prefs = await SharedPreferences.getInstance();
+      for (final key in LibraryStore.keys) {
+        expect(prefs.containsKey(key), isTrue, reason: key);
+      }
+      expect(
+        Directory('${storageDirectory.path}/${LibraryStore.folderName}')
+            .existsSync(),
+        isFalse,
+      );
+      expect((await StorageService.loadLessons()).single.title, 'One');
+    },
+  );
 
   group('the Windows migration from the old data folder', () {
     final legacyLessons = jsonEncode([
@@ -142,16 +157,13 @@ void main() {
       'flutter.lingua_srs_autoplay': false,
     };
 
-    test('writes the old lessons and sentences to the files', () async {
+    test('writes the old lessons and sentences to the database', () async {
       SharedPreferences.setMockInitialValues({});
 
       await StorageService.migrateLegacyWindowsStoreForTesting(legacyStore);
 
-      expect(
-        libraryFile(LibraryStore.lessonsKey).readAsStringSync(),
-        legacyLessons,
-      );
-      expect(libraryFile(LibraryStore.sentencesKey).readAsStringSync(), '[]');
+      expect(await saved(LibraryStore.lessonsKey), jsonDecode(legacyLessons));
+      expect(await saved(LibraryStore.sentencesKey), isEmpty);
       final prefs = await SharedPreferences.getInstance();
       expect(prefs.containsKey(LibraryStore.lessonsKey), isFalse);
       expect(prefs.getBool('lingua_srs_autoplay'), isFalse);
@@ -162,7 +174,7 @@ void main() {
       expect((await StorageService.loadLessons()).single.title, 'Old');
     });
 
-    test('keeps a library already in the files', () async {
+    test('keeps a library already in the database', () async {
       SharedPreferences.setMockInitialValues({});
       await StorageService.saveLessons([lesson('l1', 'Current')]);
 

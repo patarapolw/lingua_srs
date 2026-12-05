@@ -67,10 +67,10 @@ void main() {
   });
 
   late FakeWorker worker;
-  setUp(() {
+  setUp(() async {
     setUpSecretStorage();
     deleteSyncStateFile(storageDirectory);
-    deleteLibraryFiles(storageDirectory);
+    await deleteLibraryFiles(storageDirectory);
     SharedPreferences.setMockInitialValues({
       'lingua_srs_windows_legacy_migration_complete': true,
     });

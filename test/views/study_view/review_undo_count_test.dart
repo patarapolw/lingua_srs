@@ -14,6 +14,7 @@ import 'package:lingua_srs/views/study_view.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../../support/library_files.dart';
 import '../../support/secret_storage_mock.dart';
 
 /// Touches no audio plugin.
@@ -77,13 +78,12 @@ DateTime _today() {
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   setUp(setUpSecretStorage);
+  keepLibraryInPreferences();
 
   group('AppProvider.undoCardReview', () {
     late AppProvider provider;
 
     setUp(() async {
-      // These tests have no storage folder.
-      StorageService.libraryInPreferencesForTesting = true;
       SharedPreferences.setMockInitialValues({
         'lingua_srs_windows_legacy_migration_complete': true,
       });
@@ -94,10 +94,7 @@ void main() {
       expect(provider.isLoading, isFalse);
     });
 
-    tearDown(() {
-      provider.dispose();
-      StorageService.libraryInPreferencesForTesting = false;
-    });
+    tearDown(() => provider.dispose());
 
     test('takes back the day count and the 24-hour entry', () async {
       final at = DateTime.now();
