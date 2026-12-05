@@ -74,6 +74,7 @@ A cloud session can download the full Flutter SDK from the same host as the Dart
   - **Layout on a phone:** test at a phone's size with large text, for example `tester.view.physicalSize = const Size(360, 640)`, `devicePixelRatio = 1.0` and `tester.platformDispatcher.textScaleFactorTestValue = 1.3`. Check that nothing overflows (`tester.takeException()` is null), that text isn't cut off (`RenderParagraph.didExceedMaxLines` is false), that what must be tapped is on screen or can be scrolled to, and make sure the test fails on a much smaller screen.
   - **What a test can't show:** the test font draws every letter as a square, much wider than a phone's font, so don't assert where widths decide placement, such as two buttons side by side or a label on one line. Tests also can't show a real AI answer, sync with the real server, or how something looks. Only these stay manual checks.
   - Name in the PR the tests that replace each check, so the person can see what was covered.
+  - Something worth a look on a device, but not needed to merge, such as how a new layout feels, goes in the PR as a short note without a checkbox: a box is a task the PR waits on.
 - If the person says not to download Flutter, don't.
 
 ## Environments without Flutter/Dart (e.g. cloud agents)
