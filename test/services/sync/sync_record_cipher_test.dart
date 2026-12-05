@@ -362,5 +362,73 @@ void main() {
       // reports that it needs an update instead of losing records.
       expect(SyncRecordCipher.packSchema, greaterThan(SyncRecordCipher.schema));
     });
+
+    test('hold deletions with no contents', () async {
+      const kept = SyncRecordKey('lesson', 'l1');
+      const gone = SyncRecordKey('sentence', 's1');
+      final result = await cipher.pack('p', [
+        SyncPackEntry(kept, updatedAt: 10, data: {'title': 'Food'}),
+        SyncPackEntry.deleted(gone, updatedAt: 20),
+      ], updatedAt: 30);
+
+      final payload =
+          await cipher.decode(result.packs.single.record) as SyncPack;
+
+      expect(payload.entries.map((entry) => entry.key), [kept, gone]);
+      expect(payload.entries[0].deleted, isFalse);
+      expect(payload.entries[0].data, {'title': 'Food'});
+      expect(payload.entries[1].deleted, isTrue);
+      expect(payload.entries[1].data, isNull);
+      expect(payload.entries[1].updatedAt, 20);
+    });
+
+    test(
+      'carry a schema older apps without packed deletions do not read',
+      () async {
+        // Packs of schema 2 could not hold deletions. An app that reads only
+        // those sees a newer pack as contents of a newer schema, and reports
+        // that it needs an update instead of ignoring the deletions, as this
+        // app does with a pack newer than it knows.
+        expect(SyncRecordCipher.packSchema, greaterThan(2));
+        final newer = await cipher.pack(
+          'p',
+          [
+            SyncPackEntry.deleted(
+              const SyncRecordKey('lesson', 'l1'),
+              updatedAt: 1,
+            ),
+          ],
+          updatedAt: 1,
+          schemaVersion: SyncRecordCipher.packSchema + 1,
+        );
+
+        final payload = await cipher.decode(newer.packs.single.record);
+
+        expect(payload, isA<SyncContents>());
+        expect(
+          (payload as SyncContents).schema,
+          SyncRecordCipher.packSchema + 1,
+        );
+      },
+    );
+
+    test('written before they held deletions are still read', () async {
+      final old = await cipher.pack(
+        'p',
+        [
+          SyncPackEntry(
+            const SyncRecordKey('lesson', 'l1'),
+            updatedAt: 1,
+            data: {'title': 'Food'},
+          ),
+        ],
+        updatedAt: 1,
+        schemaVersion: 2,
+      );
+
+      final payload = await cipher.decode(old.packs.single.record) as SyncPack;
+
+      expect(payload.entries.single.data, {'title': 'Food'});
+    });
   });
 }

@@ -5,7 +5,6 @@ import 'package:lingua_srs/models/vocab_item.dart';
 import 'package:lingua_srs/views/lesson/lesson_detail_view.dart';
 import 'package:lingua_srs/views/vocab/vocab_edit_dialog.dart';
 import 'package:lingua_srs/views/yaml_import_view.dart';
-import 'package:lingua_srs/widgets/emphasis_field.dart';
 import 'package:lingua_srs/widgets/markdown/markdown_content.dart';
 import 'package:lingua_srs/widgets/markdown/markdown_notes_field.dart';
 import 'package:flutter/services.dart';
@@ -13,6 +12,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:lingua_srs/providers/app_provider.dart';
 
 import '../../support/app_harness.dart';
+import '../../support/emphasis_field_helpers.dart';
 
 void main() {
   setUpAppHarness();
@@ -84,7 +84,7 @@ void main() {
     );
 
     /// Selects [start]–[end] of the [label] field of the open dialog and taps
-    /// [button] (Emphasize or Remove emphasis) under it.
+    /// [button] (Emphasize or Remove emphasis) in its selection toolbar.
     Future<void> toggleEmphasis(
       WidgetTester tester,
       String label,
@@ -92,20 +92,8 @@ void main() {
       int end, {
       String button = 'Emphasize',
     }) async {
-      final field = inSentenceDialog(label);
-      await tester.tap(field);
-      await tester.pump();
-      tester.widget<TextField>(field).controller!.selection = TextSelection(
-        baseOffset: start,
-        extentOffset: end,
-      );
-      await tester.pump();
-      await tester.tap(
-        find.descendant(
-          of: find.ancestor(of: field, matching: find.byType(EmphasisField)),
-          matching: find.text(button),
-        ),
-      );
+      await selectWithToolbar(tester, inSentenceDialog(label), start, end);
+      await tester.tap(toolbarButton(button));
       await tester.pump();
     }
 

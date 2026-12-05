@@ -16,6 +16,11 @@ class FakeWorker {
   /// a batch that would pass it is refused whole with `429 quota_exceeded`.
   int? writesLeft;
 
+  /// Pushes the account may still make today; the one after is refused
+  /// with `429 quota_exceeded`, whatever it holds. Stops a push after a
+  /// given batch when its size in records is not known.
+  int? pushesLeft;
+
   /// The next push is stored, but its reply is lost: the device gets a
   /// server error.
   bool loseNextReply = false;
@@ -64,6 +69,10 @@ class FakeWorker {
                   utf8.encode(jsonEncode(record['data'])).length > 32768,
             )) {
           return json({'error': 'invalid_records'}, 400);
+        }
+        if (pushesLeft != null) {
+          if (pushesLeft == 0) return json({'error': 'quota_exceeded'}, 429);
+          pushesLeft = pushesLeft! - 1;
         }
         if (writesLeft != null) {
           if (count > writesLeft!) {
