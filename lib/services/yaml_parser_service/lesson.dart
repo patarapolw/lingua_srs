@@ -51,6 +51,12 @@ List<ExampleSentence> _parseExampleSentences(String yaml) {
   if (examples is! List) {
     throw const FormatException('Expected an "examples:" list.');
   }
+  return _exampleSentences(examples);
+}
+
+/// The examples in [examples], a YAML list written as in a word's `examples`
+/// in a lesson, skipping those without a sentence.
+List<ExampleSentence> _exampleSentences(List examples) {
   return [
     for (final example in examples)
       if (example is Map)
@@ -70,6 +76,48 @@ List<ExampleSentence> _parseExampleSentences(String yaml) {
             ),
           ),
   ];
+}
+
+NewWordSuggestion _parseNewWordSuggestion(String yaml) {
+  final doc = loadYaml(yaml);
+  final entry = doc is Map ? doc['new_word'] : null;
+  if (entry is! Map) {
+    throw const FormatException('Expected a "new_word:" map.');
+  }
+  var word = '';
+  var meaning = '';
+  String? reading;
+  for (final field in entry.entries) {
+    final value = field.value;
+    if (value is Map || value is List) continue;
+    final key = field.key.toString().trim().toLowerCase();
+    final text = value?.toString().trim() ?? '';
+    if (YamlParserService.knownLangKeys.contains(key) && word.isEmpty) {
+      word = text;
+    } else if (YamlParserService.knownNativeKeys.contains(key) &&
+        meaning.isEmpty) {
+      meaning = text;
+    } else if (YamlParserService.readingKeys.contains(key) && text.isNotEmpty) {
+      reading = text;
+    }
+  }
+  if (word.isEmpty || meaning.isEmpty) {
+    throw const FormatException('A new word needs a word and a meaning.');
+  }
+  final saved = entry['examples_of_this_word'];
+  final added = entry['examples'];
+  return (
+    word: word,
+    meaning: meaning,
+    reading: reading,
+    notes: entry['notes'] == null ? '' : _notesText(entry['notes']),
+    savedExamples: <int>{
+      if (saved is List)
+        for (final number in saved)
+          if (number is int && number >= 1) number - 1,
+    }.toList(),
+    newExamples: added is List ? _exampleSentences(added) : const [],
+  );
 }
 
 YamlParseResult _parseLessonYaml(

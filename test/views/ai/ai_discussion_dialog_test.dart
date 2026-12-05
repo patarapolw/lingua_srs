@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:lingua_srs/models/ai_discussion_message.dart';
 import 'package:lingua_srs/models/lesson.dart';
 import 'package:lingua_srs/models/suggested_question_tap.dart';
 import 'package:lingua_srs/models/vocab_item.dart';
@@ -10,7 +11,9 @@ import 'package:lingua_srs/providers/app_provider.dart';
 import 'package:lingua_srs/services/ai/ai_question_suggestions.dart';
 import 'package:lingua_srs/services/audio/audio_service.dart';
 import 'package:lingua_srs/services/audio/tts_voice.dart';
+import 'package:lingua_srs/services/ai/new_word_suggestions.dart';
 import 'package:lingua_srs/views/ai/ai_discussion_dialog.dart';
+import 'package:lingua_srs/views/vocab/vocab_edit_dialog.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -99,7 +102,12 @@ void main() {
     return provider;
   }
 
-  Future<void> openDialog(WidgetTester tester, AppProvider provider) async {
+  /// Opens the chat about 사과; with [vocab], as a chat opened with its word.
+  Future<void> openDialog(
+    WidgetTester tester,
+    AppProvider provider, {
+    VocabItem? vocab,
+  }) async {
     tester.view.physicalSize = const Size(1200, 2400);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.resetPhysicalSize);
@@ -118,12 +126,13 @@ void main() {
               builder: (context) => TextButton(
                 onPressed: () => showDialog<void>(
                   context: context,
-                  builder: (_) => const AiDiscussionDialog(
+                  builder: (_) => AiDiscussionDialog(
                     discussionId: 'v-apple:new',
                     targetWord: '사과',
                     translation: 'apple',
                     targetLanguage: 'ko',
                     nativeLanguage: 'en',
+                    vocab: vocab,
                   ),
                 ),
                 child: const Text('open'),
@@ -199,5 +208,84 @@ void main() {
       provider.typedQuestions.values.single.template,
       'Give me a short mnemonic for "{word}".',
     );
+  });
+
+  testWidgets('an answer suggesting a new word opens it in the editor', (
+    tester,
+  ) async {
+    final provider = await loadedProvider(tester);
+    final lesson = provider.lessons.single;
+    final apple = lesson.vocabularies.single;
+    await tester.runAsync(() async {
+      await provider.addAiDiscussionMessage(
+        'v-apple:new',
+        const AiDiscussionMessage(role: 'user', content: 'Does it mean sorry?'),
+      );
+      await provider.addAiDiscussionMessage(
+        'v-apple:new',
+        const AiDiscussionMessage(
+          role: 'assistant',
+          content:
+              '사과 (謝過) also means an apology, another word.\n\n'
+              '${NewWordSuggestions.summaryTag}\n\n'
+              '```yaml\n'
+              'new_word:\n'
+              '  ko: "사과"\n'
+              '  en: "apology"\n'
+              '  examples:\n'
+              '    - ko: "**사과**를 받았어요."\n'
+              '      en: "I got an **apology**."\n'
+              '```\n\n'
+              '</details>\n',
+        ),
+      );
+    });
+    await openDialog(tester, provider, vocab: apple);
+
+    final button = find.text('Add "사과" (apology) as a new word');
+    expect(button, findsOneWidget);
+    await tester.ensureVisible(button);
+    await tester.tap(button);
+    await tester.pumpAndSettle();
+
+    expect(find.text('Copy of 사과'), findsOneWidget);
+    Finder inEditor(Type type, String text) => find.descendant(
+      of: find.byType(VocabEditDialog),
+      matching: find.widgetWithText(type, text),
+    );
+    expect(inEditor(TextField, 'apology'), findsOneWidget);
+
+    await tester.tap(inEditor(FilledButton, 'Save'));
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 100)),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.byType(VocabEditDialog), findsNothing);
+    expect(lesson.vocabularies, hasLength(2));
+    final added = lesson.vocabularies.last;
+    expect(added.translation, 'apology');
+    expect(apple.translation, 'apple');
+    final sentence = provider.getSentenceById(added.sentenceIds.single)!;
+    expect(sentence.targetText, '사과를 받았어요.');
+    expect(added.sentenceEmphasis.values.single.target, '**사과**를 받았어요.');
+    expect(apple.sentenceIds, isEmpty);
+    expect(find.text('Added "사과" as a new word.'), findsOneWidget);
+  });
+
+  testWidgets('a chat without its word offers no new word', (tester) async {
+    final provider = await loadedProvider(tester);
+    await tester.runAsync(
+      () => provider.addAiDiscussionMessage(
+        'v-apple:new',
+        const AiDiscussionMessage(
+          role: 'assistant',
+          content: '```yaml\nnew_word:\n  ko: "사과"\n  en: "apology"\n```\n',
+        ),
+      ),
+    );
+    await openDialog(tester, provider);
+
+    expect(find.textContaining('as a new word'), findsNothing);
   });
 }
