@@ -799,6 +799,11 @@ void main() {
   });
   group('Batch merge', () {
     Future<void> tickUnderstood(WidgetTester tester) async {
+      // A batch can be taller than the screen: the box is at the bottom.
+      await tester.ensureVisible(
+        find.byKey(const ValueKey('merge-understood')),
+      );
+      await tester.pump();
       await tester.tap(find.byKey(const ValueKey('merge-understood')));
       await tester.pump();
     }

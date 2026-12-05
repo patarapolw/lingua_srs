@@ -15,10 +15,8 @@ void main() {
         isFalse,
       );
       expect(
-        VocabMergeSet([
-          vg('a', '가', 'x'),
-          vg('b', '가', 'y', reviews: 2),
-        ]).needsChoice,
+        VocabMergeSet([vg('a', '가', 'x'), vg('b', '가', 'y', reviews: 2)])
+            .needsChoice,
         isFalse,
       );
       expect(
@@ -40,7 +38,9 @@ void main() {
         'b',
       );
       expect(
-        VocabMergeSet([vg('a', '가', 'x'), vg('b', '가', 'y')]).defaultSurvivor.id,
+        VocabMergeSet([vg('a', '가', 'x'), vg('b', '가', 'y')])
+            .defaultSurvivor
+            .id,
         'a',
       );
     });
