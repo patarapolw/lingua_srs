@@ -116,7 +116,9 @@ void main() {
 
       await tester.tap(find.byTooltip('Edit card'));
       await tester.pumpAndSettle();
-      await tester.tap(find.byTooltip('Copy as new word'));
+      await tester.tap(find.byTooltip('More word actions'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Copy as new word'));
       await tester.pumpAndSettle();
       expect(find.text('Copy of 단어'), findsOneWidget);
       // The copy opens over the word's own editor.

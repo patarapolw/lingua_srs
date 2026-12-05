@@ -130,6 +130,49 @@ mixin _AiArea on _AppProviderState {
     });
   }
 
+  /// Other senses of [vocab] that its saved meaning does not cover, for
+  /// *Split off another sense…* in the word editor (#377), most useful
+  /// first; empty when the AI finds none. [savedExamples] are the ids of
+  /// [vocab]'s examples listed to the AI
+  /// ([NewWordSuggestions.savedExampleIds]).
+  Future<List<NewWordSuggestion>> suggestOtherSenses(
+    VocabItem vocab, {
+    required List<String> savedExamples,
+    http.Client? client,
+  }) {
+    return _withAi(() async {
+      final lesson = _lessons
+          .where(
+            (lesson) => lesson.vocabularies.any(
+              (word) => identical(word, vocab) || word.id == vocab.id,
+            ),
+          )
+          .firstOrNull;
+      final messages = NewWordSuggestions.otherSensesMessages(
+        // A saved word is in a lesson; a neutral language otherwise.
+        targetLanguage: lesson?.targetLanguage ?? '',
+        nativeLanguage: lesson?.nativeLanguage ?? 'en',
+        targetWord: vocab.targetWord,
+        translation: vocab.translation,
+        reading: vocab.reading,
+        savedExamples: [
+          for (final id in savedExamples)
+            if (getSentenceById(id) case final sentence?)
+              vocab.targetTextFor(sentence),
+        ],
+      );
+      final reply = await DeepSeekService.completeJson(
+        apiKey: _deepSeekApiKey,
+        messages: messages,
+        client: client ?? aiClient,
+      );
+      return NewWordSuggestions.parseOtherSenses(
+        reply,
+        translation: vocab.translation,
+      );
+    });
+  }
+
   /// The language of the lesson [vocab] is in, or null.
   String? _languageOfVocab(VocabItem vocab) => _lessons
       .where(
