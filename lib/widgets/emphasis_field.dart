@@ -7,13 +7,16 @@ import '../models/sentence.dart';
 /// A sentence field whose `**` emphasis is toggled on the selected text, so
 /// the markers never have to be typed at both ends.
 ///
-/// While text is selected, an *Emphasize* (or *Remove emphasis*) button shows
-/// under the field. On a computer, Ctrl+B (⌘B on a Mac) does the same, and
-/// with nothing selected toggles the word at the cursor.
+/// While text is selected, the selection toolbar (on a computer, the
+/// right-click menu) offers *Emphasize*, or *Remove emphasis*. On a computer,
+/// Ctrl+B (⌘B on a Mac) does the same, and with nothing selected toggles the
+/// word at the cursor. Nothing is added around the field: a button that
+/// appeared under it grew the dialog, which moved the field and lost a
+/// selection still being dragged (#369).
 ///
 /// While [textEditable] is false the field is read-only: text can be selected
 /// and its emphasis toggled, but the sentence itself cannot change.
-class EmphasisField extends StatefulWidget {
+class EmphasisField extends StatelessWidget {
   final TextEditingController controller;
   final InputDecoration decoration;
   final bool textEditable;
@@ -70,94 +73,56 @@ class EmphasisField extends StatefulWidget {
     );
   }
 
-  @override
-  State<EmphasisField> createState() => _EmphasisFieldState();
-}
-
-class _EmphasisFieldState extends State<EmphasisField> {
-  final _focusNode = FocusNode();
-
-  @override
-  void initState() {
-    super.initState();
-    widget.controller.addListener(_refresh);
-    _focusNode.addListener(_refresh);
-  }
-
-  @override
-  void didUpdateWidget(EmphasisField oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (oldWidget.controller != widget.controller) {
-      oldWidget.controller.removeListener(_refresh);
-      widget.controller.addListener(_refresh);
-    }
-  }
-
-  @override
-  void dispose() {
-    widget.controller.removeListener(_refresh);
-    _focusNode.dispose();
-    super.dispose();
-  }
-
-  void _refresh() {
-    if (mounted) setState(() {});
-  }
-
   void _toggle() {
-    final value = widget.controller.value;
-    final toggled = EmphasisField.toggle(value);
+    final value = controller.value;
+    final toggled = toggle(value);
     if (identical(toggled, value)) return;
-    widget.controller.value = toggled;
-    widget.onChanged?.call(toggled.text);
+    controller.value = toggled;
+    onChanged?.call(toggled.text);
+  }
+
+  /// The platform's selection toolbar, with Emphasize (or Remove emphasis)
+  /// first while text is selected.
+  Widget _contextMenu(BuildContext context, EditableTextState state) {
+    final selection = controller.selection;
+    return AdaptiveTextSelectionToolbar.buttonItems(
+      anchors: state.contextMenuAnchors,
+      buttonItems: [
+        if (selection.isValid && !selection.isCollapsed)
+          ContextMenuButtonItem(
+            label:
+                Sentence.isEmphasized(
+                  controller.text,
+                  selection.start,
+                  selection.end,
+                )
+                ? 'Remove emphasis'
+                : 'Emphasize',
+            onPressed: () {
+              state.hideToolbar();
+              _toggle();
+            },
+          ),
+        ...state.contextMenuButtonItems,
+      ],
+    );
   }
 
   @override
   Widget build(BuildContext context) {
-    final selection = widget.controller.selection;
-    final selecting =
-        _focusNode.hasFocus && selection.isValid && !selection.isCollapsed;
-    // The button counts as part of the field, so tapping it neither takes
-    // the focus away nor clears the selection it acts on.
-    return TextFieldTapRegion(
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          CallbackShortcuts(
-            bindings: {
-              const SingleActivator(LogicalKeyboardKey.keyB, control: true):
-                  _toggle,
-              const SingleActivator(LogicalKeyboardKey.keyB, meta: true):
-                  _toggle,
-            },
-            child: TextField(
-              controller: widget.controller,
-              focusNode: _focusNode,
-              readOnly: !widget.textEditable,
-              minLines: widget.minLines,
-              maxLines: widget.maxLines,
-              onChanged: widget.onChanged,
-              decoration: widget.decoration,
-            ),
-          ),
-          if (selecting)
-            Align(
-              alignment: Alignment.centerRight,
-              child: TextButton(
-                onPressed: _toggle,
-                child: Text(
-                  Sentence.isEmphasized(
-                        widget.controller.text,
-                        selection.start,
-                        selection.end,
-                      )
-                      ? 'Remove emphasis'
-                      : 'Emphasize',
-                ),
-              ),
-            ),
-        ],
+    return CallbackShortcuts(
+      bindings: {
+        const SingleActivator(LogicalKeyboardKey.keyB, control: true): _toggle,
+        const SingleActivator(LogicalKeyboardKey.keyB, meta: true): _toggle,
+      },
+      child: TextField(
+        controller: controller,
+        readOnly: !textEditable,
+        minLines: minLines,
+        maxLines: maxLines,
+        onChanged: onChanged,
+        decoration: decoration,
+        contextMenuBuilder: _contextMenu,
       ),
     );
   }

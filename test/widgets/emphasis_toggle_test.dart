@@ -1,10 +1,11 @@
 import 'package:flutter/foundation.dart';
-import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lingua_srs/models/sentence.dart';
 import 'package:lingua_srs/widgets/emphasis_field.dart';
 import 'package:material_ui/material_ui.dart';
+
+import '../support/emphasis_field_helpers.dart';
 
 /// [marked] after toggling the emphasis of [start]–[end], with the new
 /// selection written as `[…]` around what it covers.
@@ -88,9 +89,13 @@ void main() {
       await tester.pumpWidget(
         MaterialApp(
           home: Scaffold(
-            body: EmphasisField(
-              controller: controller,
-              textEditable: textEditable,
+            // Centered like the dialogs that hold it, so a field that grew
+            // would move.
+            body: Center(
+              child: EmphasisField(
+                controller: controller,
+                textEditable: textEditable,
+              ),
             ),
           ),
         ),
@@ -98,7 +103,7 @@ void main() {
       return controller;
     }
 
-    /// Focuses the field and selects [start]–[end] of it.
+    /// Focuses the field and selects [start]–[end] of it, with no toolbar.
     Future<void> select(
       WidgetTester tester,
       TextEditingController controller,
@@ -114,45 +119,62 @@ void main() {
       await tester.pump();
     }
 
-    testWidgets('Emphasize shows only while text is selected', (tester) async {
+    testWidgets('the toolbar offers Emphasize only while text is selected', (
+      tester,
+    ) async {
+      await pump(tester, text: '저는 배를 먹어요');
+      final field = find.byType(TextField);
+      await selectWithToolbar(tester, field, 3, 3);
+      expect(find.byType(AdaptiveTextSelectionToolbar), findsOneWidget);
+      expect(toolbarButton('Emphasize'), findsNothing, reason: 'a cursor');
+
+      await selectWithToolbar(tester, field, 3, 4);
+      expect(toolbarButton('Emphasize'), findsOneWidget);
+    });
+
+    testWidgets('selecting text adds nothing that moves the field (#369)', (
+      tester,
+    ) async {
       final controller = await pump(tester, text: '저는 배를 먹어요');
+      final before = tester.getRect(find.byType(TextField));
+      await select(tester, controller, 3, 4);
+      expect(tester.getRect(find.byType(TextField)), before);
       expect(find.text('Emphasize'), findsNothing);
 
-      await tester.tap(find.byType(TextField));
-      await tester.pump();
-      expect(find.text('Emphasize'), findsNothing, reason: 'only a cursor');
-
-      controller.selection = const TextSelection(
-        baseOffset: 3,
-        extentOffset: 4,
+      await selectWithToolbar(tester, find.byType(TextField), 3, 4);
+      expect(tester.getRect(find.byType(TextField)), before);
+      expect(
+        controller.selection,
+        const TextSelection(baseOffset: 3, extentOffset: 4),
       );
-      await tester.pump();
-      expect(find.text('Emphasize'), findsOneWidget);
     });
 
     testWidgets('Emphasize, then Remove emphasis, on the same selection', (
       tester,
     ) async {
       final controller = await pump(tester, text: '저는 배를 먹어요');
-      await select(tester, controller, 3, 4);
-      await tester.tap(find.text('Emphasize'));
+      final field = find.byType(TextField);
+      await selectWithToolbar(tester, field, 3, 4);
+      await tester.tap(toolbarButton('Emphasize'));
       await tester.pump();
       expect(controller.text, '저는 **배**를 먹어요');
-
+      expect(find.byType(AdaptiveTextSelectionToolbar), findsNothing);
       // The selection stays on 배, now inside the markers.
-      await tester.tap(find.text('Remove emphasis'));
+      expect(
+        controller.selection,
+        const TextSelection(baseOffset: 5, extentOffset: 6),
+      );
+
+      await selectWithToolbar(tester, field, 5, 6);
+      await tester.tap(toolbarButton('Remove emphasis'));
       await tester.pump();
       expect(controller.text, '저는 배를 먹어요');
     });
 
-    testWidgets('a mouse click on Emphasize keeps the selection it acts on', (
-      tester,
-    ) async {
-      final controller = await pump(tester, text: 'I eat a pear');
-      await select(tester, controller, 8, 12);
-      await tester.tap(find.text('Emphasize'), kind: PointerDeviceKind.mouse);
-      await tester.pump();
-      expect(controller.text, 'I eat a **pear**');
+    testWidgets('the toolbar keeps its own buttons', (tester) async {
+      await pump(tester, text: 'I eat a pear');
+      await selectWithToolbar(tester, find.byType(TextField), 8, 12);
+      expect(toolbarButton('Copy'), findsOneWidget);
     });
 
     testWidgets('Ctrl+B toggles emphasis', (tester) async {
@@ -176,8 +198,8 @@ void main() {
         isTrue,
       );
 
-      await select(tester, controller, 8, 12);
-      await tester.tap(find.text('Emphasize'));
+      await selectWithToolbar(tester, find.byType(TextField), 8, 12);
+      await tester.tap(toolbarButton('Emphasize'));
       await tester.pump();
       expect(controller.text, 'I eat a **pear**');
     });
