@@ -290,6 +290,50 @@ void main() {
     });
   });
 
+  group('saving the sync state (#371)', () {
+    test('a sync that pulls and pushes saves it twice', () async {
+      b.store.records[_lesson] = {'title': 'Food'};
+      await b.sync();
+      clock.now += 1000;
+      a.store.records[SyncRecordKey('vocab', 'w1')] = {'word': 'w1'};
+      var saves = 0;
+      a.onSave = () async => saves++;
+
+      final result = await a.sync();
+
+      expect(result.pulled, 1);
+      expect(result.pushed, greaterThanOrEqualTo(1));
+      // Before the push (with the pull) and after it, not after the pull too.
+      expect(saves, 2);
+    });
+
+    test('a sync with nothing new saves nothing', () async {
+      a.store.records[_lesson] = {'title': 'Food'};
+      await a.sync();
+      // Pulls past this device's own push, which moves the cursor.
+      await a.sync();
+      var saves = 0;
+      a.onSave = () async => saves++;
+
+      await a.sync();
+
+      expect(saves, 0);
+    });
+
+    test('a pull with nothing to push saves once', () async {
+      a.store.records[_lesson] = {'title': 'Food'};
+      await a.sync();
+      clock.now += 1000;
+      var saves = 0;
+      b.onSave = () async => saves++;
+
+      final result = await b.sync();
+
+      expect(result.pulled, 1);
+      expect(saves, 1);
+    });
+  });
+
   test('a second sync with nothing changed sends nothing', () async {
     a.store.records[_lesson] = {'title': 'Food'};
     await a.sync();

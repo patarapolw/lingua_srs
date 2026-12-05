@@ -99,6 +99,20 @@ void main() {
     expect(tracker.pending, containsAll([_settings, _lessonOrder]));
   });
 
+  test('tracking with nothing changed leaves the saved state alone', () async {
+    final provider = await _loadedProvider();
+    await provider.setSyncPairing(_pairing);
+    await provider.trackSyncChanges();
+    final file = _stateFile(storageDirectory);
+    final saved = file.readAsStringSync();
+    // A write would replace the file; a marker shows it stayed.
+    file.writeAsStringSync('$saved ');
+
+    expect(await provider.trackSyncChanges(), isEmpty);
+
+    expect(file.readAsStringSync(), '$saved ');
+  });
+
   test('syncs the current imported lesson hierarchy order', () async {
     final provider = await _loadedProvider();
     final parsed = [
