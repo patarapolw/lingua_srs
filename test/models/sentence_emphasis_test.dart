@@ -10,6 +10,7 @@ import 'package:lingua_srs/providers/app_provider.dart';
 import 'package:lingua_srs/services/yaml_parser_service.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../support/library_files.dart';
 import '../support/secret_storage_mock.dart';
 
 const _sharedSentenceYaml = '''
@@ -49,6 +50,7 @@ void main() {
   final storageDirectory = Directory.systemTemp.createTempSync(
     'lingua_srs_emphasis_test_',
   );
+  setUp(() => deleteLibraryFiles(storageDirectory));
   const pathProviderChannel = MethodChannel('plugins.flutter.io/path_provider');
   TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
       .setMockMethodCallHandler(pathProviderChannel, (call) async {

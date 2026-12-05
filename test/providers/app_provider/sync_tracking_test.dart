@@ -16,6 +16,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../support/debug_print_capture.dart';
 import '../../support/secret_storage_mock.dart';
+import '../../support/library_files.dart';
 import '../../support/sync_state_file.dart';
 
 const _stateKey = 'lingua_srs_sync_state';
@@ -61,6 +62,7 @@ void main() {
   setUp(() {
     setUpSecretStorage();
     deleteSyncStateFile(storageDirectory);
+    deleteLibraryFiles(storageDirectory);
     SharedPreferences.setMockInitialValues({
       'lingua_srs_windows_legacy_migration_complete': true,
     });

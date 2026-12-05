@@ -16,6 +16,7 @@ import 'package:lingua_srs/views/vocab/vocab_merge_dialogs.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'library_files.dart';
 import 'secret_storage_mock.dart';
 
 /// The setup and helpers widget tests of the whole app share.
@@ -68,6 +69,7 @@ http.Response aiOk(Object content) => http.Response(
 void setUpAppHarness() {
   TestWidgetsFlutterBinding.ensureInitialized();
   setUp(setUpSecretStorage);
+  keepLibraryInPreferences();
   const pathProviderChannel = MethodChannel('plugins.flutter.io/path_provider');
   const appLinksChannel = MethodChannel('com.llfbandit.app_links/events');
   late Directory storageDirectory;

@@ -14,6 +14,7 @@ import 'package:lingua_srs/views/lesson/lesson_list_view.dart';
 import 'package:lingua_srs/views/study_view.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../support/library_files.dart';
 import '../support/secret_storage_mock.dart';
 
 void main() {
@@ -22,6 +23,7 @@ void main() {
   final storageDirectory = Directory.systemTemp.createTempSync(
     'lingua_srs_new_vs_due_test_',
   );
+  setUp(() => deleteLibraryFiles(storageDirectory));
   const pathProviderChannel = MethodChannel('plugins.flutter.io/path_provider');
   TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
       .setMockMethodCallHandler(pathProviderChannel, (call) async {

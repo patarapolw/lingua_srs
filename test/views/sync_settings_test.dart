@@ -16,6 +16,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../support/debug_print_capture.dart';
 import '../support/odd_text.dart';
+import '../support/library_files.dart';
 import '../support/secret_storage_mock.dart';
 
 const _email = 'reader@example.com';
@@ -117,6 +118,7 @@ const _recoveryCodes = [
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   setUp(setUpSecretStorage);
+  keepLibraryInPreferences();
   const pathProviderChannel = MethodChannel('plugins.flutter.io/path_provider');
   late Directory storageDirectory;
   String? copied;

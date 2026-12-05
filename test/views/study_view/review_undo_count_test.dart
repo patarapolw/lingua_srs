@@ -82,6 +82,8 @@ void main() {
     late AppProvider provider;
 
     setUp(() async {
+      // These tests have no storage folder.
+      StorageService.libraryInPreferencesForTesting = true;
       SharedPreferences.setMockInitialValues({
         'lingua_srs_windows_legacy_migration_complete': true,
       });
@@ -92,7 +94,10 @@ void main() {
       expect(provider.isLoading, isFalse);
     });
 
-    tearDown(() => provider.dispose());
+    tearDown(() {
+      provider.dispose();
+      StorageService.libraryInPreferencesForTesting = false;
+    });
 
     test('takes back the day count and the 24-hour entry', () async {
       final at = DateTime.now();

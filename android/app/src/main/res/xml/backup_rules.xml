@@ -6,4 +6,5 @@
 <full-backup-content>
     <include domain="sharedpref" path="FlutterSharedPreferences.xml"/>
     <include domain="file" path="lesson_markdown"/>
+    <include domain="file" path="library"/>
 </full-backup-content>

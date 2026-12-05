@@ -7,10 +7,12 @@ import 'package:lingua_srs/models/lesson.dart';
 import 'package:lingua_srs/models/sentence.dart';
 import 'package:lingua_srs/models/vocab_item.dart';
 import 'package:lingua_srs/providers/app_provider.dart';
+import 'package:lingua_srs/services/storage/library_store.dart';
 import 'package:lingua_srs/services/sync/sync_records.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../support/secret_storage_mock.dart';
+import '../../support/library_files.dart';
 import '../../support/sync_state_file.dart';
 
 /// A lesson whose only word links [sentenceIds].
@@ -74,6 +76,7 @@ void main() {
   setUp(() {
     setUpSecretStorage();
     deleteSyncStateFile(storageDirectory);
+    deleteLibraryFiles(storageDirectory);
   });
 
   test('keeps the same copy of a duplicate whatever the order', () async {
@@ -124,8 +127,7 @@ void main() {
       'a-pulled',
     ]);
     // The merge is saved, not only made in memory.
-    final prefs = await SharedPreferences.getInstance();
-    final saved = jsonDecode(prefs.getString('lingua_srs_sentences')!) as List;
+    final saved = await savedLibrary(LibraryStore.sentencesKey) as List;
     expect(saved.map((s) => (s as Map)['id']), ['a-pulled']);
     provider.dispose();
   });

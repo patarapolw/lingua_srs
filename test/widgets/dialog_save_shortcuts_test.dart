@@ -13,6 +13,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../support/library_files.dart';
 import '../support/secret_storage_mock.dart';
 
 /// Touches no audio plugin.
@@ -60,6 +61,7 @@ bool hasFocus(WidgetTester tester, String label) => tester
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   setUp(setUpSecretStorage);
+  keepLibraryInPreferences();
 
   group('DialogSaveShortcuts', () {
     Future<List<String>> pumpShortcuts(
