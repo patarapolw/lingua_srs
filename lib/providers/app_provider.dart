@@ -32,6 +32,7 @@ import '../services/study/imported_review.dart';
 import '../services/study/new_card_quota.dart';
 import '../services/study/review_log.dart';
 import '../services/study/srs_service.dart';
+import '../services/storage/leftover_data.dart';
 import '../services/storage/storage_service.dart';
 import '../services/study/study_queue_order.dart';
 import '../services/sync/sync_account_service.dart';
@@ -64,6 +65,7 @@ part 'app_provider/import_merge.dart';
 part 'app_provider/vocab.dart';
 part 'app_provider/ai.dart';
 part 'app_provider/lessons.dart';
+part 'app_provider/cleanup.dart';
 
 class StudyCardItem {
   final VocabItem vocab;
@@ -142,7 +144,8 @@ class AppProvider extends _AppProviderState
         _ImportMergeArea,
         _VocabArea,
         _AiArea,
-        _LessonsArea {
+        _LessonsArea,
+        _CleanupArea {
   AppProvider() {
     init();
   }

@@ -137,8 +137,36 @@ mixin _VocabArea on _AppProviderState {
     return removed;
   }
 
-  Future<void> deleteSection(String lessonId, List<String> sectionPath) async {
+  /// Deletes the section [sectionPath] of the lesson [lessonId] and its
+  /// words, nested sections included. As with [deleteLesson], the sentences
+  /// and AI chats it leaves behind ([leftoversOfSection]) stay unless
+  /// [removeSentences] or [removeChats] says otherwise.
+  Future<void> deleteSection(
+    String lessonId,
+    List<String> sectionPath, {
+    bool removeSentences = false,
+    bool removeChats = false,
+  }) async {
     final lesson = _lessons.firstWhere((l) => l.id == lessonId);
+    final deleted = HashSet<VocabItem>.identity()
+      ..addAll(_vocabInSection(lesson, sectionPath));
+    final leftovers = removeSentences || removeChats
+        ? _leftoversOf(deletedVocab: deleted)
+        : Leftovers.none;
+
+    // As in [deleteVocab], words that stay keep their progress.
+    lesson.vocabularies.removeWhere(deleted.contains);
+    await _removeLeftovers(
+      leftovers,
+      sentences: removeSentences,
+      chats: removeChats,
+    );
+    await saveState();
+  }
+
+  /// The words of [lesson] in the section [sectionPath] or one nested in it.
+  @override
+  List<VocabItem> _vocabInSection(Lesson lesson, List<String> sectionPath) {
     bool isInSection(VocabItem vocab) {
       final path = vocab.effectiveSectionPath;
       if (path.length < sectionPath.length) return false;
@@ -150,9 +178,7 @@ mixin _VocabArea on _AppProviderState {
       return true;
     }
 
-    // As in [deleteVocab], words that stay keep their progress.
-    lesson.vocabularies.removeWhere(isInSection);
-    await saveState();
+    return lesson.vocabularies.where(isInSection).toList();
   }
 
   void _resetSharedProgress(Iterable<VocabItem> vocabularies) {

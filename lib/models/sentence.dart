@@ -59,8 +59,9 @@ class Sentence {
   String? lessonId;
 
   /// The language the sentence is in, as a code without a region (`zh`),
-  /// for a sentence added to the pool by hand. Null for one that came with
-  /// a lesson, whose language is the lesson's.
+  /// for a sentence added to the pool by hand, or one whose lesson was
+  /// deleted (the lesson's, saved as it was deleted). Null for one that came
+  /// with a lesson still there, whose language is the lesson's.
   String? language;
 
   Sentence({

@@ -1,0 +1,127 @@
+import 'package:material_ui/material_ui.dart';
+
+import '../../services/storage/leftover_data.dart';
+
+/// What [showDeleteWithLeftoversDialog] returns once the person confirms:
+/// whether to remove the sentences and AI chats the deletion leaves behind.
+typedef LeftoverChoice = ({bool removeSentences, bool removeChats});
+
+/// Confirms deleting a lesson, folder or section. When the deletion leaves
+/// sentences or AI chats behind ([leftovers]), each kind gets an unticked
+/// box to remove it too: by default they stay (#353). [owner] names what is
+/// deleted in those boxes ("this lesson"). Returns null if cancelled.
+Future<LeftoverChoice?> showDeleteWithLeftoversDialog(
+  BuildContext context, {
+  required String title,
+  required String message,
+  required String confirmLabel,
+  required String owner,
+  required Leftovers leftovers,
+}) => showDialog<LeftoverChoice>(
+  context: context,
+  builder: (_) => _DeleteWithLeftoversDialog(
+    title: title,
+    message: message,
+    confirmLabel: confirmLabel,
+    owner: owner,
+    leftovers: leftovers,
+  ),
+);
+
+class _DeleteWithLeftoversDialog extends StatefulWidget {
+  const _DeleteWithLeftoversDialog({
+    required this.title,
+    required this.message,
+    required this.confirmLabel,
+    required this.owner,
+    required this.leftovers,
+  });
+
+  final String title;
+  final String message;
+  final String confirmLabel;
+  final String owner;
+  final Leftovers leftovers;
+
+  @override
+  State<_DeleteWithLeftoversDialog> createState() =>
+      _DeleteWithLeftoversDialogState();
+}
+
+class _DeleteWithLeftoversDialogState
+    extends State<_DeleteWithLeftoversDialog> {
+  bool _removeSentences = false;
+  bool _removeChats = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final leftovers = widget.leftovers;
+    final sentenceCount = leftovers.sentenceIds.length;
+    final chatCount = leftovers.discussionIds.length;
+    return AlertDialog(
+      title: Text(widget.title),
+      content: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(widget.message),
+            if (!leftovers.isEmpty) ...[
+              const SizedBox(height: 12),
+              const Text('Also remove:'),
+            ],
+            if (sentenceCount > 0)
+              CheckboxListTile(
+                contentPadding: EdgeInsets.zero,
+                controlAffinity: ListTileControlAffinity.leading,
+                value: _removeSentences,
+                onChanged: (value) =>
+                    setState(() => _removeSentences = value ?? false),
+                title: Text(
+                  '$sentenceCount '
+                  '${sentenceCount == 1 ? 'sentence' : 'sentences'} '
+                  'used only by ${widget.owner}',
+                ),
+                subtitle: Text(
+                  '${formatDataSize(leftovers.sentenceBytes)}. Kept, they '
+                  'stay in the Sentence Pool.',
+                ),
+              ),
+            if (chatCount > 0)
+              CheckboxListTile(
+                contentPadding: EdgeInsets.zero,
+                controlAffinity: ListTileControlAffinity.leading,
+                value: _removeChats,
+                onChanged: (value) =>
+                    setState(() => _removeChats = value ?? false),
+                title: Text(
+                  '$chatCount AI ${chatCount == 1 ? 'chat' : 'chats'} '
+                  'on words in no other lesson',
+                ),
+                subtitle: Text(
+                  '${formatDataSize(leftovers.discussionBytes)}. Kept, they '
+                  'come back with the words if you import them again.',
+                ),
+              ),
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: const Text('Cancel'),
+        ),
+        FilledButton(
+          style: FilledButton.styleFrom(
+            backgroundColor: Theme.of(context).colorScheme.error,
+          ),
+          onPressed: () => Navigator.pop<LeftoverChoice>(context, (
+            removeSentences: _removeSentences,
+            removeChats: _removeChats,
+          )),
+          child: Text(widget.confirmLabel),
+        ),
+      ],
+    );
+  }
+}

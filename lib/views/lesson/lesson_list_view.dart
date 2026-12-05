@@ -10,6 +10,7 @@ import '../../models/lesson.dart';
 import '../../models/vocab_merge_record.dart';
 import '../../providers/app_provider.dart';
 import '../../services/lesson/lesson_export_service.dart';
+import '../../widgets/lesson/delete_with_leftovers_dialog.dart';
 import '../../widgets/lesson/folder_picker_dialog.dart';
 import '../../widgets/lesson/lesson_clash_dialog.dart';
 import '../../widgets/language_selector.dart';
@@ -295,32 +296,47 @@ class LessonListView extends StatelessWidget {
     int lessonCount,
   ) async {
     final label = formatHierarchyPath(folderPath);
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text('Delete "$label" and its lessons?'),
-        content: Text(
+    final choice = await showDeleteWithLeftoversDialog(
+      context,
+      title: 'Delete "$label" and its lessons?',
+      message:
           'This will delete $lessonCount '
           '${lessonCount == 1 ? 'lesson' : 'lessons'} in this section and all '
           'vocabulary inside them. This cannot be undone.',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('Cancel'),
-          ),
-          FilledButton(
-            style: FilledButton.styleFrom(
-              backgroundColor: Theme.of(ctx).colorScheme.error,
-            ),
-            onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('Delete section'),
-          ),
-        ],
-      ),
+      confirmLabel: 'Delete section',
+      owner: lessonCount == 1 ? 'this lesson' : 'these lessons',
+      leftovers: provider.leftoversOfLessonGroup(folderPath),
     );
-    if (confirmed != true || !context.mounted) return;
-    await provider.deleteLessonGroup(folderPath);
+    if (choice == null || !context.mounted) return;
+    await provider.deleteLessonGroup(
+      folderPath,
+      removeSentences: choice.removeSentences,
+      removeChats: choice.removeChats,
+    );
+  }
+
+  Future<void> _confirmDeleteLesson(
+    BuildContext context,
+    AppProvider provider,
+    Lesson lesson,
+  ) async {
+    final count = lesson.vocabularies.length;
+    final choice = await showDeleteWithLeftoversDialog(
+      context,
+      title: 'Delete "${lesson.displayTitle}"?',
+      message:
+          'This will delete the lesson and its $count '
+          '${count == 1 ? 'word' : 'words'}. This cannot be undone.',
+      confirmLabel: 'Delete lesson',
+      owner: 'this lesson',
+      leftovers: provider.leftoversOfLessons({lesson.id}),
+    );
+    if (choice == null || !context.mounted) return;
+    await provider.deleteLesson(
+      lesson.id,
+      removeSentences: choice.removeSentences,
+      removeChats: choice.removeChats,
+    );
   }
 
   List<List<String>> _folderPaths(AppProvider provider) {
@@ -558,7 +574,7 @@ class LessonListView extends StatelessWidget {
                     } else if (value == 'move') {
                       _moveLessonToFolder(context, provider, lesson);
                     } else if (value == 'delete') {
-                      provider.deleteLesson(lesson.id);
+                      _confirmDeleteLesson(context, provider, lesson);
                     }
                   },
                   itemBuilder: (context) => [
