@@ -1,13 +1,16 @@
 import 'dart:io';
 
 import 'package:material_ui/material_ui.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lingua_srs/models/ai_discussion_message.dart';
 import 'package:lingua_srs/models/lesson.dart';
+import 'package:lingua_srs/models/srs_card.dart';
 import 'package:lingua_srs/models/suggested_question_tap.dart';
 import 'package:lingua_srs/models/vocab_item.dart';
 import 'package:lingua_srs/providers/app_provider.dart';
+import 'package:lingua_srs/services/ai/ai_discussion_search.dart';
 import 'package:lingua_srs/services/ai/ai_question_suggestions.dart';
 import 'package:lingua_srs/services/audio/audio_service.dart';
 import 'package:lingua_srs/services/audio/tts_voice.dart';
@@ -271,6 +274,205 @@ void main() {
     expect(added.sentenceEmphasis.values.single.target, '**사과**를 받았어요.');
     expect(apple.sentenceIds, isEmpty);
     expect(find.text('Added "사과" as a new word.'), findsOneWidget);
+  });
+
+  group('a new word from the chat of 行 (#377)', () {
+    const splitSenses = '''
+---
+target: zh-CN
+vocabulary:
+  verbs:
+    - zh: 行
+      pinyin: xing2
+      en: to walk; to go
+      examples:
+        - zh: 我们**行**走了很久。
+          en: We **walked** for a long time.
+        - zh: 我在银**行**工作。
+          en: I work at a bank.
+        - zh: 人**行**道
+          en: sidewalk
+---
+# Split senses
+''';
+
+    /// An answer about 银行 that suggests háng, "row; firm", as a new word,
+    /// with the saved 银行 example (number 2) and one new sentence.
+    const answer =
+        '在“银行”里，行读 háng，意思是“行业、商号”。\n\n'
+        '${NewWordSuggestions.summaryTag}\n\n'
+        '```yaml\n'
+        'new_word:\n'
+        '  zh: "行"\n'
+        '  en: "row; line of business; firm, a sense that has a long gloss"\n'
+        '  reading: "hang2"\n'
+        '  notes: "Read háng in 银行 and 行业."\n'
+        '  examples_of_this_word: [2]\n'
+        '  examples:\n'
+        '    - zh: "这家银**行**很大。"\n'
+        '      en: "This **bank** is big."\n'
+        '```\n\n'
+        '</details>\n';
+
+    Future<(AppProvider, VocabItem)> chatOfXing(WidgetTester tester) async {
+      final provider = await loadedProvider(tester);
+      final lesson = (await tester.runAsync(
+        () => provider.importYaml(splitSenses),
+      ))!;
+      final xing = lesson.vocabularies.single;
+      await tester.runAsync(() async {
+        final id = AiDiscussionIds.forVocab(xing.id);
+        await provider.addAiDiscussionMessage(
+          id,
+          const AiDiscussionMessage(
+            role: 'user',
+            content: 'What does 行 mean in 银行?',
+          ),
+        );
+        await provider.addAiDiscussionMessage(
+          id,
+          const AiDiscussionMessage(role: 'assistant', content: answer),
+        );
+      });
+      return (provider, xing);
+    }
+
+    Future<void> openChat(
+      WidgetTester tester,
+      AppProvider provider,
+      VocabItem xing, {
+      Size size = const Size(1200, 2400),
+    }) async {
+      tester.view.physicalSize = size;
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(
+        MultiProvider(
+          providers: [
+            ChangeNotifierProvider<AppProvider>.value(value: provider),
+            ChangeNotifierProvider<AudioService>(
+              create: (_) => _FakeAudioService(),
+            ),
+          ],
+          child: MaterialApp(
+            home: Scaffold(
+              body: Builder(
+                builder: (context) => TextButton(
+                  onPressed: () => showDialog<void>(
+                    context: context,
+                    builder: (_) => AiDiscussionDialog(
+                      discussionId: AiDiscussionIds.forVocab(xing.id),
+                      targetWord: '行',
+                      translation: 'to walk; to go',
+                      targetLanguage: 'zh-CN',
+                      nativeLanguage: 'en',
+                      vocab: xing,
+                    ),
+                  ),
+                  child: const Text('open'),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.tap(find.text('open'));
+      await tester.pumpAndSettle();
+    }
+
+    const label =
+        'Add "行" (row; line of business; firm, a sense that has a long '
+        'gloss) as a new word';
+
+    testWidgets('the copy has the new sense, and saving keeps 行 as it was', (
+      tester,
+    ) async {
+      final (provider, xing) = await chatOfXing(tester);
+      await openChat(tester, provider, xing);
+
+      await tester.ensureVisible(find.text(label));
+      await tester.tap(find.text(label));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Copy of 行'), findsOneWidget);
+      Finder field(String text) => find.descendant(
+        of: find.byType(VocabEditDialog),
+        matching: find.widgetWithText(TextField, text),
+      );
+      expect(field('hang2'), findsOneWidget);
+      // Notes show as Markdown until they are edited.
+      expect(
+        find.descendant(
+          of: find.byKey(const ValueKey('vocab-notes')),
+          matching: find.textContaining('Read háng', findRichText: true),
+        ),
+        findsWidgets,
+      );
+
+      await tester.tap(
+        find.descendant(
+          of: find.byType(VocabEditDialog),
+          matching: find.widgetWithText(FilledButton, 'Save'),
+        ),
+      );
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 100)),
+      );
+      await tester.pumpAndSettle();
+      expect(find.byType(VocabEditDialog), findsNothing);
+
+      final words = provider.lessons
+          .firstWhere((lesson) => lesson.title == 'Split senses')
+          .vocabularies;
+      expect(words, hasLength(2));
+      final added = words.last;
+      expect(added.targetWord, '行');
+      expect(added.reading, 'hang2');
+      expect(added.notes, contains('Read háng in 银行 and 行业.'));
+      expect(added.cardTargetToNative.status, SrsStatus.isNew);
+      // Only the saved 银行 example, then the AI's new sentence, bolded.
+      expect(
+        [
+          for (final id in added.sentenceIds)
+            provider.getSentenceById(id)!.targetText,
+        ],
+        ['我在银行工作。', '这家银行很大。'],
+      );
+      expect(
+        [
+          for (final id in added.sentenceIds)
+            added.sentenceEmphasis[id]?.target,
+        ],
+        ['我在银**行**工作。', '这家银**行**很大。'],
+      );
+      expect(find.text('Added "行" as a new word.'), findsOneWidget);
+
+      // 行 "to walk" keeps its meaning and its three examples.
+      expect(xing.translation, 'to walk; to go');
+      expect(xing.reading, 'xing2');
+      expect(xing.sentenceIds, hasLength(3));
+    });
+
+    testWidgets('on a narrow phone, the button label wraps, not cut off', (
+      tester,
+    ) async {
+      final (provider, xing) = await chatOfXing(tester);
+      tester.platformDispatcher.textScaleFactorTestValue = 1.3;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      await openChat(tester, provider, xing, size: const Size(360, 640));
+
+      expect(tester.takeException(), isNull);
+      final text = find.text(label);
+      await tester.ensureVisible(text);
+      await tester.pumpAndSettle();
+      final paragraph = tester.renderObject<RenderParagraph>(text);
+      expect(paragraph.didExceedMaxLines, isFalse);
+      final rect = tester.getRect(text);
+      expect(rect.left, greaterThanOrEqualTo(0));
+      expect(rect.right, lessThanOrEqualTo(360));
+      // Wrapped onto more than one line.
+      expect(rect.height, greaterThan(40));
+    });
   });
 
   testWidgets('a chat without its word offers no new word', (tester) async {
