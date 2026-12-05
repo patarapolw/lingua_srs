@@ -226,4 +226,89 @@ void main() {
       expect(drafts.last.targetText, contains('**'));
     });
   });
+
+  group('NewWordSuggestions for Split off another sense', () {
+    test('asks for a JSON list, with the lesson keys and saved examples', () {
+      final messages = NewWordSuggestions.otherSensesMessages(
+        targetLanguage: 'zh-CN',
+        nativeLanguage: 'en',
+        targetWord: '行',
+        translation: 'to walk; to go',
+        reading: 'xing2',
+        savedExamples: ['我们**行**走了很久。', '我在银**行**工作。'],
+      );
+      expect(messages.map((m) => m.role), ['system', 'user']);
+      final system = messages.first.content;
+      expect(system, contains('"new_words"'));
+      expect(system, contains('"zh":'));
+      expect(system, contains('"en":'));
+      expect(system, contains('examples_of_this_word'));
+      expect(system, contains('{"new_words": []}'));
+      final user = messages.last.content;
+      expect(user, contains('"行" (xing2), saved as "to walk; to go"'));
+      expect(user, contains('2. 我在银**行**工作。'));
+    });
+
+    test('reads each sense of the reply, as a new_word block reads', () {
+      final senses = NewWordSuggestions.parseOtherSenses(
+        '{"new_words": [{"zh": "行", "en": "row; firm", "reading": "hang2", '
+        '"notes": "Read háng.", "examples_of_this_word": [2], '
+        '"examples": [{"zh": "这家银**行**很大。", "en": "This **bank** is '
+        'big."}]}, {"zh": "行", "en": ""}, "not a map"]}',
+        translation: 'to walk; to go',
+      );
+      expect(senses, hasLength(1));
+      final sense = senses.single;
+      expect(sense.word, '行');
+      expect(sense.meaning, 'row; firm');
+      expect(sense.reading, 'hang2');
+      expect(sense.notes, 'Read háng.');
+      expect(sense.savedExamples, [1]);
+      expect(sense.newExamples.single.emphasis.target, '这家银**行**很大。');
+    });
+
+    test('leaves out the saved meaning, and takes at most four', () {
+      final senses = NewWordSuggestions.parseOtherSenses(
+        '{"new_words": ['
+        '{"zh": "行", "en": "To walk; to go"}, '
+        '{"zh": "行", "en": "a"}, {"zh": "行", "en": "b"}, '
+        '{"zh": "行", "en": "c"}, {"zh": "行", "en": "d"}]}',
+        translation: 'to walk; to go',
+      );
+      expect(senses.map((s) => s.meaning), ['a', 'b', 'c']);
+    });
+
+    test('no senses is an empty list; another reply is an error', () {
+      expect(
+        NewWordSuggestions.parseOtherSenses(
+          '{"new_words": []}',
+          translation: 'x',
+        ),
+        isEmpty,
+      );
+      expect(
+        () => NewWordSuggestions.parseOtherSenses(
+          '{"words": 1}',
+          translation: 'x',
+        ),
+        throwsFormatException,
+      );
+    });
+
+    test('lists only the saved examples that still exist', () {
+      final word = VocabItem(
+        targetWord: '行',
+        translation: 'to walk',
+        pos: 'verbs',
+        sentenceIds: ['a', 'gone', 'b'],
+      );
+      final ids = NewWordSuggestions.savedExampleIds(
+        word,
+        (id) => id == 'gone'
+            ? null
+            : Sentence(id: id, targetText: id, translationText: id),
+      );
+      expect(ids, ['a', 'b']);
+    });
+  });
 }

@@ -451,13 +451,11 @@ class _AiDiscussionDialogState extends State<AiDiscussionDialog> {
   /// The ids of [vocab]'s saved examples listed to the AI, in their order,
   /// for it to pick those of a new word by number
   /// ([NewWordSuggestions.savedExamplesList]).
-  List<String> _savedExampleIds(VocabItem vocab) {
-    final provider = context.read<AppProvider>();
-    return [
-      for (final id in vocab.sentenceIds)
-        if (provider.getSentenceById(id) != null) id,
-    ].take(NewWordSuggestions.maxSavedExamples).toList();
-  }
+  List<String> _savedExampleIds(VocabItem vocab) =>
+      NewWordSuggestions.savedExampleIds(
+        vocab,
+        context.read<AppProvider>().getSentenceById,
+      );
 
   /// [vocab]'s saved examples as the AI reads them, with the word's marking;
   /// null when a new word could not be added from this chat, so the AI is

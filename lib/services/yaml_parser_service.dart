@@ -70,6 +70,12 @@ class YamlParserService {
   static NewWordSuggestion parseNewWordSuggestion(String yaml) =>
       _parseNewWordSuggestion(yaml);
 
+  /// One new word as [parseNewWordSuggestion] reads the map under
+  /// `new_word:`, given as the map itself, such as an item of a JSON reply.
+  /// Throws a [FormatException] for a word without its word or meaning.
+  static NewWordSuggestion parseNewWordSuggestionMap(Map entry) =>
+      _newWordSuggestionOf(entry);
+
   /// The error for Markdown given to [parseLessonYaml] with `allowMarkdown`
   /// false.
   static const markdownNotAllowed =

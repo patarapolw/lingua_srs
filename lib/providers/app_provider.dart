@@ -26,6 +26,7 @@ import '../services/ai/deepseek_service.dart';
 import '../languages/korean/hangul_text.dart';
 import '../services/study/language_activity.dart';
 import '../services/ai/lesson_ai_prompt.dart';
+import '../services/ai/new_word_suggestions.dart';
 import '../services/lesson/lesson_file_update.dart';
 import '../services/lesson/lesson_word_match.dart';
 import '../services/study/imported_review.dart';

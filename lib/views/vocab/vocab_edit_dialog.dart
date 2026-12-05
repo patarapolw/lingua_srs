@@ -24,6 +24,7 @@ import '../../widgets/markdown/markdown_content.dart';
 import '../../widgets/markdown/markdown_notes_field.dart';
 import 'similar_meanings_dialog.dart';
 import 'similar_search_dialog.dart';
+import 'split_sense_dialog.dart';
 import 'vocab_merge_dialogs.dart';
 import '../../services/search/text_search.dart';
 
@@ -198,11 +199,7 @@ class _VocabEditDialogState extends State<VocabEditDialog>
                     if (_isSaved &&
                         widget.copyOf == null &&
                         widget.lessonId != null)
-                      IconButton(
-                        icon: const Icon(Icons.copy_all_outlined),
-                        tooltip: 'Copy as new word',
-                        onPressed: _copyAsNewWord,
-                      ),
+                      _moreMenu(),
                     IconButton(
                       icon: const Icon(Icons.close),
                       tooltip: 'Close',
@@ -697,6 +694,62 @@ class _VocabEditDialogState extends State<VocabEditDialog>
   /// saved ([VocabItem.copyAsNewWord]), to be saved as a new word in the
   /// same lesson. Edits not yet saved here are not in the copy, and stay
   /// here to be saved or dropped.
+  /// The title bar's ⋮ menu of a saved word: *Copy as new word*, and with
+  /// AI features on, *Split off another sense…* (#377), off without a key.
+  Widget _moreMenu() {
+    final provider = context.watch<AppProvider>();
+    return PopupMenuButton<String>(
+      tooltip: 'More word actions',
+      onSelected: (action) => switch (action) {
+        'copy' => _copyAsNewWord(),
+        'split' => _splitOffSense(),
+        _ => null,
+      },
+      itemBuilder: (_) => [
+        const PopupMenuItem(
+          value: 'copy',
+          child: ListTile(
+            leading: Icon(Icons.copy_all_outlined),
+            title: Text('Copy as new word'),
+            contentPadding: EdgeInsets.zero,
+          ),
+        ),
+        if (provider.showAi)
+          PopupMenuItem(
+            value: 'split',
+            enabled: provider.canUseAi,
+            child: const ListTile(
+              leading: Icon(Icons.call_split),
+              title: Text('Split off another sense…'),
+              contentPadding: EdgeInsets.zero,
+            ),
+          ),
+      ],
+    );
+  }
+
+  /// Asks the AI for other senses of this word and opens those picked as
+  /// new words ([showSplitOffSense]).
+  Future<void> _splitOffSense() async {
+    final lessonId = widget.lessonId!;
+    final provider = context.read<AppProvider>();
+    final lesson = provider.lessons
+        .where((lesson) => lesson.id == lessonId)
+        .firstOrNull;
+    final added = await showSplitOffSense(
+      context,
+      widget.vocab,
+      lessonId: lessonId,
+      targetLanguage: lesson?.targetLanguage ?? '',
+    );
+    if (added.isEmpty || !mounted) return;
+    final message = added.length == 1
+        ? 'Added "${added.single}" as a new word.'
+        : 'Added ${added.length} new words from "${widget.vocab.targetWord}".';
+    ScaffoldMessenger.of(context)
+        .showSnackBar(SnackBar(content: Text(message)));
+  }
+
   Future<void> _copyAsNewWord() async {
     final copy = widget.vocab.copyAsNewWord();
     final saved = await VocabEditDialog.show(
