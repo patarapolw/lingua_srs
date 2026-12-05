@@ -11,6 +11,7 @@ import 'package:lingua_srs/views/vocab/vocab_merge_dialogs.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lingua_srs/models/vocab_merge_record.dart';
+import 'package:lingua_srs/models/vocab_merge_set.dart';
 import 'package:lingua_srs/providers/app_provider.dart';
 
 import '../../support/app_harness.dart';
@@ -24,7 +25,7 @@ void main() {
       Object? result;
       await openDialog(
         tester,
-        () => ConfirmMergeDialog(
+        () => ConfirmMergeDialog.pair(
           a: vg('a', '아름답다', 'beautiful', reviews: 1),
           b: vg('b', '아름답다', 'to be beautiful', reviews: 5),
         ),
@@ -37,7 +38,7 @@ void main() {
       expect(tester.widget<FilledButton>(merge).onPressed, isNotNull);
       await tester.tap(merge);
       await tester.pumpAndSettle();
-      expect(result, 'b');
+      expect(result, ['b']);
     },
   );
 
@@ -47,7 +48,7 @@ void main() {
       Object? result = 'unset';
       await openDialog(
         tester,
-        () => ConfirmMergeDialog(
+        () => ConfirmMergeDialog.pair(
           a: vg('a', '아름답다', 'beautiful', reviews: 1),
           b: vg('b', '아름답다', 'to be beautiful', reviews: 5),
         ),
@@ -58,12 +59,13 @@ void main() {
       await tester.pump();
       await tester.tap(find.widgetWithText(FilledButton, 'Merge'));
       await tester.pumpAndSettle();
-      expect(result, 'a');
+      expect(result, ['a']);
 
       result = 'unset';
       await openDialog(
         tester,
-        () => ConfirmMergeDialog(a: vg('a', '가', 'x'), b: vg('b', '나', 'y')),
+        () =>
+            ConfirmMergeDialog.pair(a: vg('a', '가', 'x'), b: vg('b', '나', 'y')),
         (r) => result = r,
       );
       await tester.tap(find.text('Cancel'));
@@ -90,18 +92,20 @@ void main() {
         ),
         (r) => result = r,
       );
-      final titles = tester
-          .widgetList<ListTile>(find.byType(ListTile))
-          .map((t) => (t.title as Text).data)
-          .toList();
-      expect(titles, ['크다 — to be big', '작다 — small', '큰 — large']);
+      expect(pickerTitles(tester), [
+        '크다 — to be big',
+        '작다 — small',
+        '큰 — large',
+      ]);
 
       await tester.enterText(find.byType(TextField), 'small');
       await tester.pump();
-      expect(find.byType(ListTile), findsOneWidget);
-      await tester.tap(find.byType(ListTile));
+      expect(find.byType(CheckboxListTile), findsOneWidget);
+      await tester.tap(find.byType(CheckboxListTile));
+      await tester.pump();
+      await tester.tap(find.text('Merge selected (1)'));
       await tester.pumpAndSettle();
-      expect((result as VocabGroup).id, 'z');
+      expect([for (final g in result as List<VocabGroup>) g.id], ['z']);
     },
   );
 
@@ -387,6 +391,8 @@ void main() {
         await tester.pumpAndSettle();
 
         await tester.tap(find.text('아름답다 — to be beautiful'));
+        await tester.pump();
+        await tester.tap(find.text('Merge selected (1)'));
         await tester.pumpAndSettle();
         expect(
           find.text('Unsaved changes in this edit form will be discarded.'),
@@ -542,11 +548,13 @@ void main() {
 
     final pairs = find.descendant(
       of: find.byType(DuplicateMergesDialog),
-      matching: find.byType(ListTile),
+      matching: find.byType(CheckboxListTile),
     );
     expect(pairs, findsOneWidget);
     expect(find.textContaining('same word'), findsOneWidget);
     await tester.tap(pairs);
+    await tester.pump();
+    await tester.tap(find.text('Merge selected (1)'));
     await tester.pumpAndSettle();
 
     final confirm = find.byType(ConfirmMergeDialog);
@@ -589,9 +597,11 @@ void main() {
     await tester.tap(
       find.descendant(
         of: find.byType(DuplicateMergesDialog),
-        matching: find.byType(ListTile),
+        matching: find.byType(CheckboxListTile),
       ),
     );
+    await tester.pump();
+    await tester.tap(find.text('Merge selected (1)'));
     await tester.pumpAndSettle();
     final confirm = find.byType(ConfirmMergeDialog);
     await tester.tap(
@@ -729,11 +739,7 @@ void main() {
     expect(find.text('Suggestions'), findsOneWidget);
     expect(find.text('All other words'), findsOneWidget);
     // Rows are built lazily: check the visible suggestions first...
-    final titles = tester
-        .widgetList<ListTile>(find.byType(ListTile))
-        .map((t) => (t.title as Text).data)
-        .toList();
-    expect(titles.take(3), [
+    expect(pickerTitles(tester).take(3), [
       '아름답다 — to be beautiful',
       '아름답고 — pretty',
       '예쁘다 — beautiful',
@@ -772,10 +778,7 @@ void main() {
       ),
       (_) {},
     );
-    List<String?> titles() => tester
-        .widgetList<ListTile>(find.byType(ListTile))
-        .map((t) => (t.title as Text).data)
-        .toList();
+    List<String?> titles() => pickerTitles(tester);
 
     await tester.enterText(find.byType(TextField), '아름답습니다');
     await tester.pump();
@@ -794,4 +797,212 @@ void main() {
     await tester.pump();
     expect(find.text('No matching vocabulary.'), findsOneWidget);
   });
+  group('Batch merge', () {
+    Future<void> tickUnderstood(WidgetTester tester) async {
+      await tester.tap(find.byKey(const ValueKey('merge-understood')));
+      await tester.pump();
+    }
+
+    testWidgets('a pair where one word has no reviews asks nothing', (
+      tester,
+    ) async {
+      Object? result;
+      await openDialog(
+        tester,
+        () => ConfirmMergeDialog.pair(
+          a: vg('a', '아름답다', 'beautiful'),
+          b: vg('b', '아름답다', 'to be beautiful', reviews: 3),
+        ),
+        (r) => result = r,
+      );
+      expect(find.byType(RadioListTile<String>), findsNothing);
+      expect(
+        find.text('Keep progress of 아름답다 — to be beautiful'),
+        findsOneWidget,
+      );
+      expect(find.byKey(const ValueKey('merge-auto-resolve')), findsNothing);
+      await tickUnderstood(tester);
+      await tester.tap(find.widgetWithText(FilledButton, 'Merge'));
+      await tester.pumpAndSettle();
+      expect(result, ['b']);
+    });
+
+    testWidgets('several words: radios only for the ones with reviews', (
+      tester,
+    ) async {
+      Object? result;
+      await openDialog(
+        tester,
+        () => ConfirmMergeDialog(
+          sets: [
+            VocabMergeSet([
+              vg('a', '크다', 'big', reviews: 2),
+              vg('b', '크다', 'large', reviews: 4),
+              vg('c', '크다', 'huge'),
+            ]),
+          ],
+        ),
+        (r) => result = r,
+      );
+      expect(find.byType(RadioListTile<String>), findsNWidgets(2));
+      expect(find.text('Also merged, no reviews: 크다 — huge'), findsOneWidget);
+      await tester.tap(find.text('Keep progress of 크다 — big'));
+      await tickUnderstood(tester);
+      await tester.tap(find.widgetWithText(FilledButton, 'Merge'));
+      await tester.pumpAndSettle();
+      expect(result, ['a']);
+    });
+
+    testWidgets(
+      'resolve the rest keeps touched choices and the most reviewed elsewhere',
+      (tester) async {
+        Object? result;
+        await openDialog(
+          tester,
+          () => ConfirmMergeDialog(
+            sets: [
+              VocabMergeSet([
+                vg('a1', '가', 'x', reviews: 5),
+                vg('a2', '가', 'y', reviews: 1),
+              ]),
+              VocabMergeSet([
+                vg('b1', '나', 'x', reviews: 1),
+                vg('b2', '나', 'y', reviews: 5),
+              ]),
+              VocabMergeSet([vg('c1', '다', 'x'), vg('c2', '다', 'y')]),
+            ],
+          ),
+          (r) => result = r,
+        );
+        expect(find.text('Merge 3 groups?'), findsOneWidget);
+        expect(find.byType(RadioListTile<String>), findsNWidgets(4));
+        expect(find.text('Keep progress of 다 — x'), findsOneWidget);
+
+        await tester.tap(find.text('Keep progress of 가 — y'));
+        await tester.pump();
+        await tester.tap(find.byKey(const ValueKey('merge-auto-resolve')));
+        await tester.pump();
+        // The touched choice stays; the other one is resolved and hidden.
+        expect(find.byType(RadioListTile<String>), findsNWidgets(2));
+        expect(find.text('Keep progress of 나 — y'), findsOneWidget);
+
+        await tickUnderstood(tester);
+        await tester.tap(find.widgetWithText(FilledButton, 'Merge 3'));
+        await tester.pumpAndSettle();
+        expect(result, ['a2', 'b2', 'c1']);
+      },
+    );
+
+    testWidgets('the picker returns every ticked word, in the order ticked', (
+      tester,
+    ) async {
+      Object? result;
+      final current = vg('c', '크다', 'big');
+      await openDialog(
+        tester,
+        () => MergePickerDialog(
+          current: current,
+          groups: [current, vg('s', '크다', 'to be big'), vg('t', '큰', 'large')],
+        ),
+        (r) => result = r,
+      );
+      final merge = find.widgetWithText(FilledButton, 'Merge selected (0)');
+      expect(tester.widget<FilledButton>(merge).onPressed, isNull);
+      await tester.tap(find.text('큰 — large'));
+      await tester.pump();
+      // A search keeps what was ticked.
+      await tester.enterText(find.byType(TextField), 'to be');
+      await tester.pump();
+      await tester.tap(find.text('크다 — to be big'));
+      await tester.pump();
+      await tester.enterText(find.byType(TextField), '');
+      await tester.pump();
+      await tester.tap(find.text('Merge selected (2)'));
+      await tester.pumpAndSettle();
+      expect([for (final g in result as List<VocabGroup>) g.id], ['t', 's']);
+    });
+
+    testWidgets('the edit dialog merges several words into one', (
+      tester,
+    ) async {
+      final provider = await loadedProvider(tester);
+      final a = await seed(tester, provider, 'L1', 'nouns', '배', 'pear');
+      final b = await seed(tester, provider, 'L2', 'nouns', '배', 'a pear');
+      final c = await seed(tester, provider, 'L3', 'nouns', '배', 'the pear');
+      await pumpWith(
+        tester,
+        provider,
+        opener(
+          (context) => VocabEditDialog.show(context, only(a), lessonId: a.id),
+        ),
+      );
+      await tester.tap(find.text('open'));
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.text('Merge with another word…'));
+      await tester.tap(find.text('Merge with another word…'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('배 — a pear'));
+      await tester.tap(find.text('배 — the pear'));
+      await tester.pump();
+      await tester.tap(find.text('Merge selected (2)'));
+      await tester.pumpAndSettle();
+
+      await tickUnderstood(tester);
+      await tester.tap(
+        find.descendant(
+          of: find.byType(ConfirmMergeDialog),
+          matching: find.widgetWithText(FilledButton, 'Merge'),
+        ),
+      );
+      await tester.pump();
+      await waitFor(tester, () => provider.mergeHistory.length == 1);
+      await tester.pumpAndSettle();
+
+      expect(only(b).id, only(a).id);
+      expect(only(c).id, only(a).id);
+      expect(provider.mergeHistory.single.entries, hasLength(2));
+    });
+
+    testWidgets('Find duplicates merges ticked pairs after one confirm', (
+      tester,
+    ) async {
+      final provider = await loadedProvider(tester);
+      final p1 = await seed(tester, provider, 'L1', 'nouns', '배', 'pear');
+      final p2 = await seed(tester, provider, 'L2', 'nouns', '배', 'a pear');
+      final w1 = await seed(tester, provider, 'L3', 'nouns', '물', 'water');
+      final w2 = await seed(tester, provider, 'L4', 'nouns', '물', 'the water');
+      await pumpWith(tester, provider, opener(showSuggestMerges));
+      await tester.tap(find.text('open'));
+      await tester.pump();
+      await waitForDuplicates(tester);
+
+      final pairs = find.descendant(
+        of: find.byType(DuplicateMergesDialog),
+        matching: find.byType(CheckboxListTile),
+      );
+      expect(pairs, findsNWidgets(2));
+      await tester.tap(pairs.first);
+      await tester.tap(pairs.last);
+      await tester.pump();
+      await tester.tap(find.text('Merge selected (2)'));
+      await tester.pumpAndSettle();
+      expect(find.text('Merge 2 groups?'), findsOneWidget);
+      expect(provider.mergeHistory, isEmpty);
+
+      await tickUnderstood(tester);
+      await tester.tap(find.widgetWithText(FilledButton, 'Merge 2'));
+      await tester.pump();
+      await waitFor(tester, () => provider.mergeHistory.length == 2);
+      await tester.pumpAndSettle();
+      expect(only(p2).id, only(p1).id);
+      expect(only(w2).id, only(w1).id);
+      expect(find.text('Merged 2 groups.'), findsOneWidget);
+    });
+  });
 }
+
+/// The words listed in the merge picker, in order.
+List<String?> pickerTitles(WidgetTester tester) => tester
+    .widgetList<CheckboxListTile>(find.byType(CheckboxListTile))
+    .map((t) => (t.title as Text?)?.data)
+    .toList();
