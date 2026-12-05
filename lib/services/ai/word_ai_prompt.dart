@@ -1,6 +1,7 @@
 import '../../models/ai_discussion_message.dart';
 import '../../models/lesson.dart';
 import 'lesson_ai_prompt.dart';
+import 'new_word_suggestions.dart';
 import '../yaml_parser_service.dart';
 
 /// Builds the prompts for AI chats about a vocabulary word.
@@ -11,6 +12,10 @@ import '../yaml_parser_service.dart';
 /// first asked about. The current sentence is therefore also attached to the
 /// newest question.
 class WordAiPrompt {
+  /// The system prompt of a word's chat. With [savedExamples], the word's
+  /// saved example sentences as written, the AI may also suggest another
+  /// sense of the word as a new word ([NewWordSuggestions]); it is left
+  /// null when the chat cannot add one, as when the word is not known.
   static String systemPrompt({
     required String targetLanguage,
     required String nativeLanguage,
@@ -19,6 +24,7 @@ class WordAiPrompt {
     String? sentenceTarget,
     String? sentenceTranslation,
     int? sentenceCount,
+    List<String>? savedExamples,
   }) {
     final sentence = _clean(sentenceTarget);
     final sentenceMeaning = _clean(sentenceTranslation);
@@ -40,6 +46,16 @@ class WordAiPrompt {
         targetWord: targetWord,
         sentenceCount: sentenceCount,
       ),
+      if (savedExamples != null) ...[
+        if (savedExamples.isNotEmpty)
+          NewWordSuggestions.savedExamplesList(targetWord, savedExamples),
+        NewWordSuggestions.instructions(
+          targetLanguage: targetLanguage,
+          nativeLanguage: nativeLanguage,
+          targetWord: targetWord,
+          translation: translation,
+        ),
+      ],
     ].join('\n');
   }
 

@@ -58,6 +58,18 @@ class YamlParserService {
   static List<ExampleSentence> parseExampleSentences(String yaml) =>
       _parseExampleSentences(yaml);
 
+  /// Another sense of a word to learn as a word of its own, as an AI chat
+  /// about the word suggests it: YAML with a `new_word:` map at its root,
+  /// holding the word and its meaning under the keys of a word in a lesson
+  /// (see docs/lesson-format.md), an optional reading under one of
+  /// [readingKeys], optional `notes`, `examples_of_this_word` (the numbers,
+  /// from 1, of the word's saved examples that belong to this sense) and
+  /// `examples` (new ones, read as [parseExampleSentences] reads them).
+  /// Throws a [FormatException] for YAML that is not that, or a word
+  /// without its word or meaning.
+  static NewWordSuggestion parseNewWordSuggestion(String yaml) =>
+      _parseNewWordSuggestion(yaml);
+
   /// The error for Markdown given to [parseLessonYaml] with `allowMarkdown`
   /// false.
   static const markdownNotAllowed =

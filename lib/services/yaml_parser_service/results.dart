@@ -270,3 +270,27 @@ class VocabularySectionReading {
 /// An example sentence for a word: the plain sentence for the Sentence Pool,
 /// and the word's own `**` marking of it.
 typedef ExampleSentence = ({Sentence sentence, SentenceEmphasis emphasis});
+
+/// Another sense of a word that an AI chat about the word suggests learning
+/// as a word of its own ([YamlParserService.parseNewWordSuggestion]).
+typedef NewWordSuggestion = ({
+  /// The new word as written, often the same as the word of the chat.
+  String word,
+
+  /// Its meaning in the learner's language.
+  String meaning,
+
+  /// Its reading (pinyin, say), when the AI gives one: often the sense that
+  /// is read differently is the one to split off.
+  String? reading,
+
+  /// Notes on the new word, or empty.
+  String notes,
+
+  /// Which of the chat word's saved examples belong to the new sense, as
+  /// indexes into the list the AI was given, counted from 0.
+  List<int> savedExamples,
+
+  /// New example sentences for the new word.
+  List<ExampleSentence> newExamples,
+});

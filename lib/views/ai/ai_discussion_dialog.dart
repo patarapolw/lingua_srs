@@ -15,6 +15,7 @@ import '../../services/ai/ai_discussion_search.dart';
 import '../../services/ai/ai_question_suggestions.dart';
 import '../../services/ai/deepseek_service.dart';
 import '../../services/ai/lesson_ai_prompt.dart';
+import '../../services/ai/new_word_suggestions.dart';
 import '../../services/ai/suggested_vocabulary_hints.dart';
 import '../../services/ai/typed_questions.dart';
 import '../../services/ai/word_ai_prompt.dart';
@@ -25,6 +26,7 @@ import '../../widgets/emphasis_text.dart';
 import '../../widgets/markdown/markdown_content.dart';
 import 'ai_settings_dialog.dart';
 import 'related_ai_discussions_sheet.dart';
+import '../vocab/vocab_edit_dialog.dart';
 import '../yaml_import_view.dart';
 
 /// Vocabulary an AI answer offers to add: its YAML without the known words,
@@ -297,7 +299,11 @@ class _AiDiscussionDialogState extends State<AiDiscussionDialog> {
     final markdown = MarkdownContent(content: content, selectable: true);
     if (widget.orphaned) return markdown;
     if (widget.vocab case final vocab?) {
-      return _withExamples(markdown, vocab, content);
+      return _withNewWord(
+        _withExamples(markdown, vocab, content),
+        vocab,
+        content,
+      );
     }
     final lesson = widget.lesson;
     if (lesson == null) return markdown;
@@ -424,6 +430,111 @@ class _AiDiscussionDialogState extends State<AiDiscussionDialog> {
     );
   }
 
+  /// The new word suggested in each answer of a word chat, by the answer's
+  /// text ([NewWordSuggestions.fromAnswer]); null for an answer without one.
+  final Map<String, NewWordSuggestion?> _newWords = {};
+
+  /// The answers whose new word was added, by their text.
+  final Set<String> _addedNewWords = {};
+
+  /// The lesson [vocab] is in, which a new word made from it joins; null if
+  /// it is in none.
+  Lesson? _lessonOf(VocabItem vocab) {
+    for (final lesson in context.read<AppProvider>().lessons) {
+      if (lesson.vocabularies.any((other) => identical(other, vocab))) {
+        return lesson;
+      }
+    }
+    return null;
+  }
+
+  /// The ids of [vocab]'s saved examples listed to the AI, in their order,
+  /// for it to pick those of a new word by number
+  /// ([NewWordSuggestions.savedExamplesList]).
+  List<String> _savedExampleIds(VocabItem vocab) {
+    final provider = context.read<AppProvider>();
+    return [
+      for (final id in vocab.sentenceIds)
+        if (provider.getSentenceById(id) != null) id,
+    ].take(NewWordSuggestions.maxSavedExamples).toList();
+  }
+
+  /// [vocab]'s saved examples as the AI reads them, with the word's marking;
+  /// null when a new word could not be added from this chat, so the AI is
+  /// not asked to suggest one.
+  List<String>? _savedExamplesForPrompt() {
+    final vocab = widget.vocab;
+    if (vocab == null || _lessonOf(vocab) == null) return null;
+    final provider = context.read<AppProvider>();
+    return [
+      for (final id in _savedExampleIds(vocab))
+        vocab.targetTextFor(provider.getSentenceById(id)!),
+    ];
+  }
+
+  /// An answer in a word chat, with [child] showing it. One that suggests
+  /// another sense of [vocab] as a new word gets a button that opens it in
+  /// the word editor, as a copy of [vocab] to edit and save in its lesson.
+  Widget _withNewWord(Widget child, VocabItem vocab, String content) {
+    final suggestion = _newWords.containsKey(content)
+        ? _newWords[content]
+        : _newWords[content] = NewWordSuggestions.fromAnswer(content);
+    if (suggestion == null) return child;
+    final lesson = _lessonOf(vocab);
+    if (lesson == null) return child;
+    final added = _addedNewWords.contains(content);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        child,
+        const SizedBox(height: 6),
+        OutlinedButton.icon(
+          icon: const Icon(Icons.call_split),
+          label: Text(
+            'Add "${suggestion.word}" (${suggestion.meaning}) as a new word',
+          ),
+          onPressed: () => _addNewWord(vocab, lesson, suggestion, content),
+        ),
+        if (added)
+          Padding(
+            padding: const EdgeInsets.only(top: 4),
+            child: Text(
+              'Added "${suggestion.word}" as a new word.',
+              style: Theme.of(context).textTheme.bodySmall,
+            ),
+          ),
+      ],
+    );
+  }
+
+  /// Opens the word editor on the new word [suggestion] makes of [vocab], to
+  /// edit and save in [lesson]. Nothing is added if the learner cancels.
+  Future<void> _addNewWord(
+    VocabItem vocab,
+    Lesson lesson,
+    NewWordSuggestion suggestion,
+    String content,
+  ) async {
+    final word = NewWordSuggestions.newWord(
+      vocab,
+      suggestion,
+      savedExamples: _savedExampleIds(vocab),
+    );
+    final saved = await VocabEditDialog.show(
+      context,
+      word,
+      lessonId: lesson.id,
+      copyOf: vocab,
+      draftExamples: NewWordSuggestions.draftExamples(
+        suggestion,
+        targetLanguage: lesson.targetLanguage,
+        lessonId: lesson.id,
+      ),
+    );
+    if (saved != true || !mounted) return;
+    setState(() => _addedNewWords.add(content));
+  }
+
   /// Asks which of [examples] to add to [vocab], then adds those. Nothing is
   /// added if the learner cancels.
   Future<void> _addExamples(
@@ -507,6 +618,7 @@ class _AiDiscussionDialogState extends State<AiDiscussionDialog> {
       sentenceTarget: widget.sentenceTarget,
       sentenceTranslation: widget.sentenceTranslation,
       sentenceCount: widget.vocab?.sentenceIds.length,
+      savedExamples: _savedExamplesForPrompt(),
     );
   }
 

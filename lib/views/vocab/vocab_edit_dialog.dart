@@ -48,12 +48,19 @@ class VocabEditDialog extends StatefulWidget {
   /// in its word or its meaning, or the two would share their progress.
   final VocabItem? copyOf;
 
+  /// New example sentences to start with, not yet in the Sentence Pool, with
+  /// the word's `**` marking in their text: they join the pool and the word
+  /// on Save, as examples typed while adding a word do. Used for a new word
+  /// an AI chat suggests (`NewWordSuggestions.draftExamples`).
+  final List<Sentence> draftExamples;
+
   const VocabEditDialog({
     super.key,
     required this.vocab,
     this.lessonId,
     this.isNew = false,
     this.copyOf,
+    this.draftExamples = const [],
   });
 
   @override
@@ -66,6 +73,7 @@ class VocabEditDialog extends StatefulWidget {
     String? lessonId,
     bool isNew = false,
     VocabItem? copyOf,
+    List<Sentence> draftExamples = const [],
   }) {
     return showDialog<bool>(
       context: context,
@@ -75,6 +83,7 @@ class VocabEditDialog extends StatefulWidget {
         lessonId: lessonId,
         isNew: isNew,
         copyOf: copyOf,
+        draftExamples: draftExamples,
       ),
     );
   }
@@ -681,6 +690,7 @@ class _VocabEditDialogState extends State<VocabEditDialog>
     _enableTargetToNative = widget.vocab.cardTargetToNative.isEnabled;
     _enableNativeToTarget = widget.vocab.cardNativeToTarget.isEnabled;
     _sentenceIds = List<String>.from(widget.vocab.sentenceIds);
+    _draftSentences.addAll(widget.draftExamples);
   }
 
   /// Opens the editor again over this one, on a copy of the word as it is
@@ -1778,20 +1788,6 @@ class _VocabEditDialogState extends State<VocabEditDialog>
       _enableTargetToNative = !VocabItem.isVerbOrAdjective(pos);
       _enableNativeToTarget = VocabItem.isVerbOrAdjective(pos);
       if (!await _confirmDuplicates() || !mounted) return;
-      final pool = context.read<AppProvider>();
-      for (final draft in _draftSentences) {
-        // The pool strips the marking; the word keeps it.
-        final marked = SentenceEmphasis(
-          target: draft.targetText,
-          translation: draft.translationText,
-        );
-        final canonical = await pool.addSentenceToPool(draft);
-        marks[canonical.id] = marked;
-        if (!_sentenceIds.contains(canonical.id)) {
-          _sentenceIds.add(canonical.id);
-        }
-      }
-      if (!mounted) return;
     }
     final original = widget.copyOf;
     if (original != null) {
@@ -1811,6 +1807,22 @@ class _VocabEditDialogState extends State<VocabEditDialog>
       });
       if (_targetError != null || _translationError != null) return;
     }
+    // Only a word being added has drafts: one being edited links a new
+    // example as it is made.
+    final pool = context.read<AppProvider>();
+    for (final draft in _draftSentences) {
+      // The pool strips the marking; the word keeps it.
+      final marked = SentenceEmphasis(
+        target: draft.targetText,
+        translation: draft.translationText,
+      );
+      final canonical = await pool.addSentenceToPool(draft);
+      marks[canonical.id] = marked;
+      if (!_sentenceIds.contains(canonical.id)) {
+        _sentenceIds.add(canonical.id);
+      }
+    }
+    if (!mounted) return;
     final sentencePool = context.read<AppProvider>();
     // Before the emphasis edits: one of those may merge the sentence into a
     // duplicate, which keeps the choice made here.
