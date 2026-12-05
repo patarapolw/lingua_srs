@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
 import 'package:lingua_srs/models/vocab_item.dart';
+import 'package:lingua_srs/providers/app_provider.dart';
 import 'package:lingua_srs/services/perf_log.dart';
 import 'package:lingua_srs/views/vocab/vocab_edit_dialog.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -51,7 +52,7 @@ void main() {
       final prefs = await tester.runAsync(SharedPreferences.getInstance);
       expect(prefs!.getBool('lingua_srs_show_ai'), isFalse);
 
-      await tester.tap(find.text('Cancel'));
+      await tester.pageBack();
       await tester.pumpAndSettle();
       expect(discussionsTab(), findsNothing);
 
@@ -192,7 +193,7 @@ vocabulary:
       await tester.tap(find.byTooltip('Settings'));
       await tester.pumpAndSettle();
       expect(find.byKey(const ValueKey('limits-language')), findsNothing);
-      await tester.tap(find.text('Cancel'));
+      await tester.pageBack();
       await tester.pumpAndSettle();
       await saveReviewLimit(tester, '70');
       expect(provider.maxReviews24hOf('ko'), 70);
@@ -208,7 +209,7 @@ vocabulary:
         find.widgetWithText(TextField, 'Max reviews per 24 hours'),
         findsOneWidget,
       );
-      await tester.tap(find.text('Cancel'));
+      await tester.pageBack();
       await tester.pumpAndSettle();
 
       await saveReviewLimit(tester, '20');
@@ -285,6 +286,109 @@ vocabulary:
       );
       expect(provider.languageAiInstructions('zh-CN'), 'Explain tones.');
       expect(provider.languageAiInstructions('ko'), 'Give Hanja readings.');
+    });
+  });
+
+  group('full screen (#382)', () {
+    Finder reviewField() =>
+        find.widgetWithText(TextField, 'Max reviews per 24 hours');
+
+    Future<AppProvider> openSettings(WidgetTester tester) async {
+      final provider = await pumpApp(tester);
+      await seed(tester, provider, 'Korean 1', 'nouns', '학생', 'student');
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('Settings'));
+      await tester.pumpAndSettle();
+      return provider;
+    }
+
+    testWidgets('opens as a page with Save in the app bar', (tester) async {
+      await openSettings(tester);
+      expect(find.byType(AlertDialog), findsNothing);
+      expect(
+        find.descendant(
+          of: find.byType(AppBar),
+          matching: find.text('Settings'),
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(of: find.byType(AppBar), matching: find.text('Save')),
+        findsOneWidget,
+      );
+      expect(find.text('Cancel'), findsNothing);
+
+      // Nothing changed: back leaves without asking.
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+      expect(find.text('Discard changes?'), findsNothing);
+      expect(find.byType(BackButton), findsNothing);
+      expect(find.byTooltip('Settings'), findsOneWidget);
+    });
+
+    testWidgets('keeps the fields readable on a wide screen', (tester) async {
+      tester.view.physicalSize = const Size(1600, 1000);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.reset);
+      await openSettings(tester);
+      expect(tester.getSize(reviewField()).width, lessThanOrEqualTo(720));
+    });
+
+    testWidgets('back with unsaved changes asks to discard them', (
+      tester,
+    ) async {
+      final provider = await openSettings(tester);
+      final before = provider.maxReviews24hOf('ko');
+      await tester.ensureVisible(reviewField());
+      await tester.enterText(reviewField(), '7');
+      await tester.pumpAndSettle();
+
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+      expect(find.text('Discard changes?'), findsOneWidget);
+
+      // Keep editing: Settings stays, with the edit.
+      await tester.tap(find.text('Keep editing'));
+      await tester.pumpAndSettle();
+      expect(find.text('Discard changes?'), findsNothing);
+      expect(tester.widget<TextField>(reviewField()).controller!.text, '7');
+
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Discard'));
+      await tester.pumpAndSettle();
+      expect(find.byType(BackButton), findsNothing);
+      expect(provider.maxReviews24hOf('ko'), before);
+    });
+
+    testWidgets('an edit put back as it was is not a change', (tester) async {
+      await openSettings(tester);
+      await tester.ensureVisible(reviewField());
+      final opened = tester.widget<TextField>(reviewField()).controller!.text;
+      await tester.enterText(reviewField(), '7');
+      await tester.enterText(reviewField(), opened);
+      await tester.pumpAndSettle();
+
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+      expect(find.text('Discard changes?'), findsNothing);
+      expect(find.byType(BackButton), findsNothing);
+    });
+
+    testWidgets('Save stores the changes and closes without asking', (
+      tester,
+    ) async {
+      final provider = await openSettings(tester);
+      await tester.ensureVisible(reviewField());
+      await tester.enterText(reviewField(), '7');
+      await tester.tap(find.text('Save'));
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 50)),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Discard changes?'), findsNothing);
+      expect(find.byType(BackButton), findsNothing);
+      expect(provider.maxReviews24hOf('ko'), 7);
     });
   });
 }

@@ -11,7 +11,7 @@ import 'package:lingua_srs/services/audio/tts_voice.dart';
 import 'package:lingua_srs/services/storage/storage_service.dart';
 import 'package:lingua_srs/views/lesson/lesson_detail_view.dart';
 import 'package:lingua_srs/views/lesson/lesson_list_view.dart';
-import 'package:lingua_srs/views/settings_dialog.dart';
+import 'package:lingua_srs/views/settings_view.dart';
 import 'package:lingua_srs/views/study_view.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -273,7 +273,7 @@ void main() {
       await tester.tap(find.text('Open Settings'));
       await tester.pumpAndSettle();
 
-      expect(find.byType(SettingsDialog), findsOneWidget);
+      expect(find.byType(SettingsView), findsOneWidget);
     });
 
     testWidgets('has nothing to study when every card is scheduled later', (
@@ -709,7 +709,7 @@ void main() {
     });
   });
 
-  group('Settings dialog', () {
+  group('Settings limits', () {
     Future<void> openSettings(WidgetTester tester, AppProvider provider) async {
       await pumpWith(
         tester,
@@ -717,10 +717,7 @@ void main() {
         Scaffold(
           body: Builder(
             builder: (context) => TextButton(
-              onPressed: () => showDialog<void>(
-                context: context,
-                builder: (_) => const SettingsDialog(),
-              ),
+              onPressed: () => SettingsView.show(context),
               child: const Text('open'),
             ),
           ),
@@ -767,7 +764,7 @@ void main() {
       await tester.ensureVisible(newCardsField);
       await tester.enterText(reviewsField, '150');
       await tester.enterText(newCardsField, '3');
-      final save = find.widgetWithText(FilledButton, 'Save');
+      final save = find.text('Save');
       await tester.ensureVisible(save);
       await tester.tap(save);
       await tester.pumpAndSettle();
@@ -775,7 +772,7 @@ void main() {
       expect(provider.maxReviews24h, 150);
       expect(provider.maxNewCards24h, 3);
       expect(await tester.runAsync(StorageService.loadMaxNewCards24h), 3);
-      expect(find.byType(SettingsDialog), findsNothing);
+      expect(find.byType(SettingsView), findsNothing);
     });
 
     testWidgets('0 is a limit: no new cards start', (tester) async {
@@ -784,7 +781,7 @@ void main() {
 
       await tester.ensureVisible(newCardsField);
       await tester.enterText(newCardsField, '0');
-      final save = find.widgetWithText(FilledButton, 'Save');
+      final save = find.text('Save');
       await tester.ensureVisible(save);
       await tester.tap(save);
       await tester.pumpAndSettle();
@@ -815,12 +812,12 @@ void main() {
       await tester.ensureVisible(noReviewLimit);
       await tester.tap(noReviewLimit);
       await tester.pump();
-      final save = find.widgetWithText(FilledButton, 'Save');
+      final save = find.text('Save');
       await tester.ensureVisible(save);
       await tester.tap(save);
       await tester.pumpAndSettle();
 
-      expect(find.byType(SettingsDialog), findsNothing);
+      expect(find.byType(SettingsView), findsNothing);
       expect(provider.maxNewCards24h, isNull);
       expect(provider.maxReviews24h, isNull);
       expect(provider.remainingNewCards24h, greaterThan(1000));
@@ -892,13 +889,13 @@ void main() {
       await tester.ensureVisible(newCardsField);
       await tester.enterText(reviewsField, '150');
       await tester.enterText(newCardsField, 'abc');
-      final save = find.widgetWithText(FilledButton, 'Save');
+      final save = find.text('Save');
       await tester.ensureVisible(save);
       await tester.tap(save);
       await tester.pumpAndSettle();
 
       expect(find.text('Enter a whole number: 0 or more.'), findsOneWidget);
-      expect(find.byType(SettingsDialog), findsOneWidget);
+      expect(find.byType(SettingsView), findsOneWidget);
       expect(provider.maxReviews24h, 100);
       expect(provider.maxNewCards24h, 10);
     });
@@ -909,7 +906,7 @@ void main() {
 
       await tester.ensureVisible(reviewsField);
       await tester.enterText(reviewsField, '-5');
-      final save = find.widgetWithText(FilledButton, 'Save');
+      final save = find.text('Save');
       await tester.ensureVisible(save);
       await tester.tap(save);
       await tester.pumpAndSettle();

@@ -20,7 +20,7 @@ import '../activity_heatmap_view.dart';
 import 'lesson_detail_view.dart';
 import 'lesson_reader_view.dart';
 import '../study_view.dart';
-import '../settings_dialog.dart';
+import '../settings_view.dart';
 import '../vocab/vocab_merge_dialogs.dart';
 import '../yaml_import_view.dart';
 
@@ -266,10 +266,7 @@ class LessonListView extends StatelessWidget {
           TextButton(
             onPressed: () {
               Navigator.pop(ctx);
-              showDialog<void>(
-                context: context,
-                builder: (_) => const SettingsDialog(),
-              );
+              SettingsView.show(context);
             },
             child: const Text('Open Settings'),
           ),
@@ -902,12 +899,10 @@ class LessonListView extends StatelessWidget {
             IconButton(
               icon: const Icon(Icons.settings_outlined),
               tooltip: 'Settings',
-              onPressed: () => showDialog<void>(
-                context: context,
-                builder: (_) => SettingsDialog(
-                  isDarkMode: isDarkMode,
-                  onToggleTheme: onToggleTheme,
-                ),
+              onPressed: () => SettingsView.show(
+                context,
+                isDarkMode: isDarkMode,
+                onToggleTheme: onToggleTheme,
               ),
             ),
             const SizedBox(width: 8),
