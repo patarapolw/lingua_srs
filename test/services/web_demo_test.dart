@@ -7,7 +7,7 @@ import 'package:lingua_srs/services/lesson/lesson_markdown_store.dart';
 import 'package:lingua_srs/services/storage/storage_service.dart';
 import 'package:lingua_srs/services/sync/sync_pairing.dart';
 import 'package:lingua_srs/services/web_demo.dart';
-import 'package:lingua_srs/views/settings_dialog.dart';
+import 'package:lingua_srs/views/settings_view.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -168,7 +168,7 @@ void main() {
     await tester.pumpWidget(
       ChangeNotifierProvider<AppProvider>.value(
         value: provider,
-        child: const MaterialApp(home: Scaffold(body: SettingsDialog())),
+        child: const MaterialApp(home: SettingsView()),
       ),
     );
     await tester.pumpAndSettle();

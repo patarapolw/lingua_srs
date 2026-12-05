@@ -110,7 +110,7 @@ class _AiSettingsFieldsState extends State<AiSettingsFields> {
         ],
         const SizedBox(height: 10),
         Text(
-          'The key is stored in this device’s secure storage. DeepSeek receives your questions, and for the merge and hint buttons the Korean and English of your vocabulary (for hints, every word of the same type).',
+          'The key is stored in this device’s secure storage. DeepSeek receives your questions, and for the merge and hint buttons your vocabulary’s words and meanings (for hints, every word of the same type).',
           style: Theme.of(context).textTheme.bodySmall,
         ),
       ],
