@@ -117,19 +117,28 @@ class SyncPart extends SyncPayload {
   final List<int> bytes;
 }
 
-/// One record inside a [SyncPack].
+/// One record inside a [SyncPack], or its deletion.
 class SyncPackEntry {
   const SyncPackEntry(
     this.key, {
     required this.updatedAt,
-    required this.data,
+    required Map<String, dynamic> this.data,
     this.schema = SyncRecordCipher.schema,
   });
+
+  /// A deletion of [key] at [updatedAt]: no contents, like a tombstone.
+  const SyncPackEntry.deleted(this.key, {required this.updatedAt})
+    : data = null,
+      schema = SyncRecordCipher.schema;
 
   final SyncRecordKey key;
   final int updatedAt;
   final int schema;
-  final Map<String, dynamic> data;
+
+  /// Null when [deleted].
+  final Map<String, dynamic>? data;
+
+  bool get deleted => data == null;
 }
 
 /// Many records sent as one server record, for a large push. Each keeps its
@@ -166,7 +175,13 @@ class SyncRecordCipher {
 
   /// Schema written into packs. It is newer than [schema], so an app from
   /// before packs reports that it needs an update instead of misreading one.
-  static const packSchema = 2;
+  /// Packs of schema 3 can hold deletions; an app that reads only schema 2
+  /// reports that it needs an update instead of ignoring them.
+  static const packSchema = 3;
+
+  /// The oldest pack schema still read: packs written before they could
+  /// hold deletions.
+  static const _firstPackSchema = 2;
 
   /// JSON bytes of records first tried in one pack. gzip shrinks a pack of
   /// similar records several times; one that is still too large is halved.
@@ -267,7 +282,8 @@ class SyncRecordCipher {
   /// Packs [entries] into as few server records as fit, named [packId]
   /// followed by a number. Returns them with the entries each holds. An entry
   /// too large for a pack of its own is returned in `tooLarge`, to be sent
-  /// on its own.
+  /// on its own. [schemaVersion] is only changed by tests, to act as another
+  /// app version.
   Future<
     ({
       List<({SyncRecord record, List<SyncPackEntry> entries})> packs,
@@ -278,6 +294,7 @@ class SyncRecordCipher {
     String packId,
     List<SyncPackEntry> entries, {
     required int updatedAt,
+    int schemaVersion = packSchema,
   }) async {
     final packs = <({SyncRecord record, List<SyncPackEntry> entries})>[];
     final tooLarge = <SyncPackEntry>[];
@@ -291,7 +308,7 @@ class SyncRecordCipher {
           utf8.encode(
             jsonEncode({
               'localId': key.localId,
-              'schema': packSchema,
+              'schema': schemaVersion,
               'data': {'records': encoded.sublist(start, end)},
             }),
           ),
@@ -328,8 +345,12 @@ class SyncRecordCipher {
     'kind': entry.key.kind,
     'localId': entry.key.localId,
     'updatedAt': entry.updatedAt,
-    'schema': entry.schema,
-    'data': entry.data,
+    if (entry.deleted)
+      'deleted': true
+    else ...{
+      'schema': entry.schema,
+      'data': entry.data,
+    },
   };
 
   static SyncPack _readPack(SyncRecordKey key, Map data) {
@@ -337,24 +358,36 @@ class SyncRecordCipher {
     if (records is! List) {
       throw const FormatException('Invalid sync pack.');
     }
-    return SyncPack(key, [
-      for (final entry in records)
-        if (entry is Map &&
-            entry['kind'] is String &&
-            entry['kind'] != SyncKinds.pack &&
-            entry['localId'] is String &&
-            entry['updatedAt'] is int &&
-            entry['schema'] is int &&
-            entry['data'] is Map)
-          SyncPackEntry(
-            SyncRecordKey(entry['kind'] as String, entry['localId'] as String),
-            updatedAt: entry['updatedAt'] as int,
-            schema: entry['schema'] as int,
-            data: Map<String, dynamic>.from(entry['data'] as Map),
-          )
-        else
-          throw const FormatException('Invalid sync pack entry.'),
-    ]);
+    return SyncPack(key, [for (final entry in records) _readPackEntry(entry)]);
+  }
+
+  static SyncPackEntry _readPackEntry(Object? entry) {
+    if (entry is! Map ||
+        entry['kind'] is! String ||
+        entry['kind'] == SyncKinds.pack ||
+        entry['localId'] is! String ||
+        entry['updatedAt'] is! int) {
+      throw const FormatException('Invalid sync pack entry.');
+    }
+    final key = SyncRecordKey(
+      entry['kind'] as String,
+      entry['localId'] as String,
+    );
+    final updatedAt = entry['updatedAt'] as int;
+    if (entry['deleted'] == true) {
+      return SyncPackEntry.deleted(key, updatedAt: updatedAt);
+    }
+    final schema = entry['schema'];
+    final data = entry['data'];
+    if (schema is! int || data is! Map) {
+      throw const FormatException('Invalid sync pack entry.');
+    }
+    return SyncPackEntry(
+      key,
+      updatedAt: updatedAt,
+      schema: schema,
+      data: Map<String, dynamic>.from(data),
+    );
   }
 
   /// A deletion of [key], to push.
@@ -438,7 +471,9 @@ class SyncRecordCipher {
     }
     // A pack from a newer app stays contents with its newer schema, which
     // the engine reports as needing an update.
-    if (key.kind == SyncKinds.pack && schema == packSchema) {
+    if (key.kind == SyncKinds.pack &&
+        schema >= _firstPackSchema &&
+        schema <= packSchema) {
       return _readPack(key, data);
     }
     return SyncContents(

@@ -648,6 +648,259 @@ void main() {
     expect(b.store.records.containsKey(_lesson), isFalse);
   });
 
+  group('deletions go in packs too', () {
+    SyncRecordKey lesson(int i) => SyncRecordKey('lesson', 'l$i');
+    SyncRecordKey sentence(int i) => SyncRecordKey('sentence', 's$i');
+    int tombstones() =>
+        worker.rows.values.where((row) => row['deleted'] == true).length;
+    int packRows() =>
+        worker.rows.keys.where((key) => key.startsWith('pack/')).length;
+    Future<void> pushDirect(List<SyncRecord> records) => SyncClient(
+      endpoint: Uri.parse('https://sync.example.com'),
+      email: 'reader@example.com',
+      authKey: 'test-auth-key',
+      client: worker.client(),
+    ).push(records);
+
+    void addLessons(Device device, int count) {
+      for (var i = 0; i < count; i++) {
+        device.store.records[lesson(i)] = {'title': 'Lesson $i'};
+      }
+    }
+
+    test('200 or more deletions cost a few writes, not one each', () async {
+      for (var i = 0; i < 3000; i++) {
+        a.store.records[sentence(i)] = {'text': 'Sentence number $i.'};
+      }
+      await a.sync();
+      await b.sync();
+      expect(b.store.records.length, 3000);
+
+      clock.now += 1000;
+      a.store.records.clear();
+      worker.writesLeft = 10;
+      final result = await a.sync();
+
+      expect(result.pushed, 3000);
+      expect(a.tracker.pending, isEmpty);
+      expect(tombstones(), 0);
+      expect(worker.writesLeft, greaterThan(0));
+
+      clock.now += 1000;
+      await b.sync();
+      expect(b.store.records, isEmpty);
+      expect(b.tracker.pending, isEmpty);
+
+      // A device that joins later doesn't end up with them.
+      final joining = Device(worker, cipher, clock);
+      final joined = await joining.sync();
+      expect(joined.unreadable, 0);
+      expect(joining.store.records, isEmpty);
+      expect(joining.tracker.pending, isEmpty);
+      expect(worker.writesLeft, greaterThan(0));
+    });
+
+    test('fewer than 200 deletions are pushed on their own', () async {
+      addLessons(a, 300);
+      await a.sync();
+      await b.sync();
+      final packs = packRows();
+
+      clock.now += 1000;
+      for (var i = 0; i < 150; i++) {
+        a.store.records.remove(lesson(i));
+      }
+      await a.sync();
+
+      expect(tombstones(), 150);
+      expect(packRows(), packs);
+      await b.sync();
+      expect(b.store.records, a.store.records);
+      expect(b.store.records.length, 150);
+    });
+
+    test('changes and deletions are packed together', () async {
+      addLessons(a, 300);
+      await a.sync();
+      await b.sync();
+      final packs = packRows();
+
+      clock.now += 1000;
+      for (var i = 0; i < 150; i++) {
+        a.store.records.remove(lesson(i));
+      }
+      for (var i = 150; i < 160; i++) {
+        a.store.records[lesson(i)] = {'title': 'Changed $i'};
+      }
+      for (var i = 0; i < 100; i++) {
+        a.store.records[sentence(i)] = {'text': 'New $i'};
+      }
+      worker.writesLeft = 5;
+      final result = await a.sync();
+
+      expect(result.pushed, 260);
+      expect(tombstones(), 0);
+      expect(packRows(), greaterThan(packs));
+      expect(
+        worker.rows.containsKey(
+          'sentence/${await cipher.recordId(sentence(0))}',
+        ),
+        isFalse,
+      );
+
+      clock.now += 1000;
+      await b.sync();
+      expect(b.store.records, a.store.records);
+      expect(b.store.records[lesson(150)], {'title': 'Changed 150'});
+      expect(b.store.records.containsKey(lesson(0)), isFalse);
+      expect(b.tracker.pending, isEmpty);
+    });
+
+    test('a device joining with its own older copy keeps it deleted', () async {
+      addLessons(a, 300);
+      await a.sync();
+      clock.now += 1000;
+      a.store.records.clear();
+      await a.sync();
+
+      // Imported the same lessons before signing in, with no known time.
+      final joining = Device(worker, cipher, clock);
+      addLessons(joining, 300);
+      clock.now += 1000;
+      await joining.sync();
+
+      expect(joining.store.records, isEmpty);
+      expect(joining.tracker.pending, isEmpty);
+    });
+
+    test('a newer copy brings a record back, an older one does not', () async {
+      addLessons(a, 300);
+      await a.sync();
+      await b.sync();
+      clock.now += 1000;
+      a.store.records.clear();
+      await a.sync();
+      final deletedAt = a.tracker.records[lesson(1)]!.updatedAt;
+      await b.sync();
+      expect(b.store.records, isEmpty);
+      expect(tombstones(), 0);
+
+      // Another device recreates lesson 1 after the deletion, and one that
+      // was offline pushes an edit of lesson 2 made before it.
+      await pushDirect([
+        ...await cipher.encode(lesson(1), {
+          'title': 'Back',
+        }, updatedAt: deletedAt + 500),
+        ...await cipher.encode(lesson(2), {
+          'title': 'Old',
+        }, updatedAt: deletedAt - 500),
+      ]);
+
+      clock.now += 1000;
+      final joining = Device(worker, cipher, clock);
+      final devices = {'A': a, 'B': b, 'joining': joining};
+      for (final MapEntry(key: name, value: device) in devices.entries) {
+        await device.sync();
+        expect(device.store.records, {
+          lesson(1): {'title': 'Back'},
+        }, reason: name);
+        expect(device.tracker.pending, isEmpty, reason: name);
+      }
+    });
+
+    test('a pack from an app that knows a newer pack schema is reported, '
+        'not read', () async {
+      a.store.records[lesson(1)] = {'title': 'Food'};
+      await a.sync();
+
+      clock.now += 1000;
+      final newer = await cipher.pack(
+        'newer',
+        [SyncPackEntry.deleted(lesson(1), updatedAt: clock.now)],
+        updatedAt: clock.now,
+        schemaVersion: SyncRecordCipher.packSchema + 1,
+      );
+      await pushDirect([for (final pack in newer.packs) pack.record]);
+
+      clock.now += 1000;
+      final result = await a.sync();
+
+      expect(result.needsAppUpdate, [
+        const SyncRecordKey(SyncKinds.pack, 'newer/0'),
+      ]);
+      expect(a.store.records[lesson(1)], {'title': 'Food'});
+    });
+
+    test('a pack written before packs held deletions is still read', () async {
+      final old = await cipher.pack(
+        'old',
+        [
+          SyncPackEntry(lesson(1), updatedAt: clock.now, data: {'title': 'A'}),
+        ],
+        updatedAt: clock.now,
+        schemaVersion: 2,
+      );
+      await pushDirect([for (final pack in old.packs) pack.record]);
+
+      clock.now += 1000;
+      final result = await a.sync();
+
+      expect(result.needsAppUpdate, isEmpty);
+      expect(result.unreadable, 0);
+      expect(a.store.records[lesson(1)], {'title': 'A'});
+    });
+
+    test('a push the daily limit stops keeps the packs that got through and '
+        'goes on next time', () async {
+      addLessons(a, 300);
+      await a.sync();
+      await b.sync();
+
+      // Delete them all and add lessons gzip can hardly shrink, so the push
+      // takes more than one request.
+      clock.now += 1000;
+      a.store.records.clear();
+      final random = Random(5);
+      for (var i = 0; i < 3000; i++) {
+        a.store.records[SyncRecordKey('lesson', 'n$i')] = {
+          'title': String.fromCharCodes([
+            for (var c = 0; c < 600; c++) 97 + random.nextInt(26),
+          ]),
+        };
+      }
+      final packs = packRows();
+      worker.pushesLeft = 1;
+
+      await expectLater(
+        a.sync(),
+        throwsA(
+          isA<SyncException>().having((e) => e.statusCode, 'statusCode', 429),
+        ),
+      );
+
+      // The batch that got through is kept as pushed.
+      final left = a.tracker.pending.length;
+      expect(left, greaterThan(0));
+      expect(left, lessThan(3300));
+      expect(packRows(), greaterThan(packs));
+      expect(tombstones(), 0);
+
+      // The next day only the rest is sent.
+      worker.pushesLeft = null;
+      clock.now += 1000;
+      final next = await a.sync();
+
+      expect(next.pushed, left);
+      expect(a.tracker.pending, isEmpty);
+      expect(tombstones(), 0);
+
+      clock.now += 1000;
+      await b.sync();
+      expect(b.store.records, a.store.records);
+      expect(b.store.records.length, 3000);
+    });
+  });
+
   group('mergeDiscussions', () {
     test('keeps messages without a time before timed ones', () {
       final merged = SyncEngine.mergeDiscussions(

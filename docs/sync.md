@@ -243,20 +243,22 @@ The Worker refuses `data` over 32 KB, which leaves about 24 KB of compressed con
 
 ### Packs
 
-A first sync uploads the whole library: at least a `vocab` and a `card` record per word, so thousands of records, more than the Worker's daily write limit (see Staying inside the free plans) allows. A push of at least 200 records (`SyncEngine.packThreshold`) therefore goes in packs, on any device and at any time, such as after importing a large lesson:
+A first sync uploads the whole library: at least a `vocab` and a `card` record per word, so thousands of records, more than the Worker's daily write limit (see Staying inside the free plans) allows. Deleting a large lesson can mean thousands of deletions too. A push of at least 200 records (`SyncEngine.packThreshold`), counting deletions, therefore goes in packs, on any device and at any time, such as after importing or deleting a large lesson:
 
-- A pack is a record of kind `pack` whose contents list whole records, each with its kind, local id, `updatedAt`, schema and contents. gzip shrinks a list of similar records several times, so one pack holds a few hundred records, and a library of 10,000 records costs a few dozen writes instead of 10,000.
+- A pack is a record of kind `pack` whose contents list whole records, each with its kind, local id, `updatedAt`, schema and contents, and deletions, each with its kind, local id, `updatedAt` and `deleted: true` but no contents. Changes and deletions share packs. gzip shrinks a list of similar records several times, so one pack holds a few hundred records, and a library of 10,000 records costs a few dozen writes instead of 10,000.
 - Its local id is the device id, the time and a number, so packs never replace each other. A pack is never changed or deleted after it is written; a later change to a record in it is pushed on its own, as usual.
-- A pulled record replaces another copy of it only when its `updatedAt` is newer, whether the copies came in the same pull or not. An old copy in a pack, pulled after a newer one, is ignored.
-- A pulled deletion is matched against the records in packs as well as this device's, so a record deleted after it was packed stays deleted on a device that joins later.
-- Deletions, and records that were split or are too large for a pack, are pushed on their own.
-- A pack has schema 2. An app from before packs reports that it needs an update instead of misreading one.
+- A pulled record replaces another copy of it only when its `updatedAt` is newer, whether the copies came in the same pull or not, and from a pack or on their own. An old copy in a pack, pulled after a newer one, is ignored. A deletion is one more copy: a deletion in a pack wins over older copies and loses to newer ones, so a record recreated later on another device comes back, and an older copy pulled afterwards does not.
+- A deletion pushed on its own carries only the server id, so a pulled one is matched against the records in packs as well as this device's, and a record deleted after it was packed stays deleted on a device that joins later. A deletion in a pack carries its kind and local id, so it needs no matching.
+- Records that were split, whether changed or deleted, and records too large for a pack, are pushed on their own, so their parts are replaced or deleted on the server. Fewer than 200 pending records, deletions included, are all pushed on their own.
+- A pack has schema 3. Schema 2 packs, from before packs held deletions, are still read. An app from before packs, or from before they held deletions, reports that it needs an update instead of misreading one or ignoring its deletions.
 
 A pack's contents stay on the server after its records change, so the server holds up to about twice the library. Reading is not limited, and a device that joins later pulls them all once.
 
+A deletion pushed on its own replaces the record's server row with an empty one. A deletion in a pack doesn't touch that row: the old ciphertext stays on the server next to the pack, and devices ignore it because the deletion is newer. So server storage only grows until compaction (#354) exists. That is acceptable for one account, and well inside D1's free storage; it is the price of pushing thousands of deletions in a few writes instead of over several days.
+
 ### Deleting
 
-Deleting a lesson, sentence, merge record, discussion, typed question or Markdown pushes a tombstone for it, and for its parts. A typed question is deleted when it is removed from the suggestions, or when it is one of the least recently used past the 100 kept.
+Deleting a lesson, sentence, merge record, discussion, typed question or Markdown pushes a tombstone for it, and for its parts. When 200 or more records are pending, as after deleting a large lesson, the deletions go in packs instead, a few writes for thousands of them (see Packs); a record that was split is still deleted on its own, with its parts. A typed question is deleted when it is removed from the suggestions, or when it is one of the least recently used past the 100 kept.
 
 `vocab` and `card` records are never deleted because a lesson was removed. Whether a word is still used depends on every lesson on every device, and one device deleting the last lesson that it knows of while another imports the word again would lose that word's progress. An unused `vocab` or `card` record costs a few hundred bytes, and it brings the progress back if the word is imported again. Pruning them can come later, once every device is known to be in sync.
 
@@ -281,7 +283,7 @@ Changes are checked by `AppProvider.trackSyncChanges`. The sync engine calls it 
    - changed on this device too: the newer `updatedAt` wins, except AI discussions, whose messages are merged and pushed, and a sentence this device edited that another device deleted, whose edit is kept and pushed with a newer `updatedAt` (another device deletes a sentence when it merges duplicates, #90);
    - otherwise applied.
 5. Applies the pulled records through a `SyncRecordStore`, notes what they now hash to so they are not pushed back, and saves the cursor.
-6. Pushes what is still pending: packs when there are many (see Packs), whole records, or parts followed by their head, deletions as tombstones, and tombstones for parts a record no longer needs. A record counts as pushed once the batch holding it, and all its parts, reaches the server, so a push stopped partway goes on from there next time. The app sends at most 100 records and about 900 KB a request, under the Worker's 1 MB body limit; packs are near 32 KB each, so a batch of them holds about 28.
+6. Pushes what is still pending: packs when there are many (see Packs), holding changes and deletions, whole records, or parts followed by their head, deletions as tombstones, and tombstones for parts a record no longer needs. A record counts as pushed once the batch holding it, and all its parts, reaches the server, so a push stopped partway goes on from there next time. The app sends at most 100 records and about 900 KB a request, under the Worker's 1 MB body limit; packs are near 32 KB each, so a batch of them holds about 28.
 
 ### Applying pulled records
 
@@ -318,7 +320,7 @@ The same sentence imported separately on two devices arrives as two records with
 
 ### Write budget
 
-A review writes one `card` record. The engine merges repeated changes to a record into one push, and writes a day's `activity` record once per push rather than once per review. The Worker allows 2,000 record writes per account per day, which covers several hundred reviews a day even when each one is pushed on its own. A first sync, or any push of 200 records or more, goes in packs (see Packs), so a whole library fits in a day's limit. If a push does pass the limit, it stops with `429 quota_exceeded`, the batches that got through stay marked as pushed, and the next sync after midnight UTC sends only the rest.
+A review writes one `card` record. The engine merges repeated changes to a record into one push, and writes a day's `activity` record once per push rather than once per review. The Worker allows 2,000 record writes per account per day, which covers several hundred reviews a day even when each one is pushed on its own. A first sync, or any push of 200 records or more, deletions included, goes in packs (see Packs), so a whole library, or deleting a large lesson, fits in a day's limit. If a push does pass the limit, it stops with `429 quota_exceeded`, the batches that got through stay marked as pushed, and the next sync after midnight UTC sends only the rest.
 
 ## Staying inside the free plans
 
