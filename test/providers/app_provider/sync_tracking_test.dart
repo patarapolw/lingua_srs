@@ -6,14 +6,17 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:lingua_srs/providers/app_provider.dart';
 import 'package:lingua_srs/services/storage/backup_service.dart';
 import 'package:lingua_srs/services/storage/storage_service.dart';
+import 'package:lingua_srs/services/sync/sync_change_tracker.dart';
 import 'package:lingua_srs/services/sync/sync_pairing.dart';
 import 'package:lingua_srs/services/sync/sync_record_cipher.dart';
 import 'package:lingua_srs/services/sync/sync_records.dart';
+import 'package:lingua_srs/services/sync/sync_state_store.dart';
 import 'package:lingua_srs/services/yaml_parser_service.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../support/debug_print_capture.dart';
 import '../../support/secret_storage_mock.dart';
+import '../../support/sync_state_file.dart';
 
 const _stateKey = 'lingua_srs_sync_state';
 const _settings = SyncRecordKey('settings', 'settings');
@@ -24,6 +27,9 @@ final _pairing = SyncPairing(
   email: 'reader@example.com',
   password: 'correct horse battery staple',
 );
+
+File _stateFile(Directory directory) =>
+    File('${directory.path}/${SyncStateStore.fileName}');
 
 Future<AppProvider> _loadedProvider() async {
   final provider = AppProvider();
@@ -54,6 +60,7 @@ void main() {
 
   setUp(() {
     setUpSecretStorage();
+    deleteSyncStateFile(storageDirectory);
     SharedPreferences.setMockInitialValues({
       'lingua_srs_windows_legacy_migration_complete': true,
     });
@@ -65,6 +72,7 @@ void main() {
     expect(await provider.trackSyncChanges(), isEmpty);
     final prefs = await SharedPreferences.getInstance();
     expect(prefs.getString(_stateKey), isNull);
+    expect(_stateFile(storageDirectory).existsSync(), isFalse);
   });
 
   test('notes every record once after signing in, then only changes', () async {
@@ -165,7 +173,7 @@ void main() {
   );
 
   test('an unreadable sync state starts again', () async {
-    SharedPreferences.setMockInitialValues({_stateKey: 'not json'});
+    _stateFile(storageDirectory).writeAsStringSync('not json');
     final printed = captureDebugPrints();
 
     final tracker = await StorageService.loadSyncChangeTracker();
@@ -214,8 +222,8 @@ void main() {
     await provider.setSyncPairing(_pairing);
     await provider.trackSyncChanges();
     final prefs = await SharedPreferences.getInstance();
-    final state = prefs.getString(_stateKey);
-    expect(state, isNotNull);
+    expect(prefs.getString(_stateKey), isNull);
+    final state = _stateFile(storageDirectory).readAsStringSync();
 
     final backup = await BackupService.createBackup();
     expect(
@@ -224,6 +232,26 @@ void main() {
     );
 
     await BackupService.restoreBackup(backup);
-    expect(prefs.getString(_stateKey), state);
+    expect(_stateFile(storageDirectory).readAsStringSync(), state);
+    expect(prefs.getString(_stateKey), isNull);
+  });
+
+  test('a backup holding the sync state is refused', () async {
+    final provider = await _loadedProvider();
+    await provider.setSyncPairing(_pairing);
+    await provider.trackSyncChanges();
+    final backup = jsonDecode(await BackupService.createBackup()) as Map;
+    (backup['preferences'] as Map)[_stateKey] = jsonEncode(
+      SyncChangeTracker(deviceId: 'old-phone').toJson(),
+    );
+
+    await expectLater(
+      BackupService.restoreBackup(jsonEncode(backup)),
+      throwsFormatException,
+    );
+    expect(
+      (await StorageService.loadSyncChangeTracker()).deviceId,
+      isNot('old-phone'),
+    );
   });
 }

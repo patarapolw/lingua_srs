@@ -16,6 +16,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../support/fake_sync_worker.dart';
 import '../../support/secret_storage_mock.dart';
+import '../../support/sync_state_file.dart';
 
 final _endpoint = Uri.parse('https://sync.example.com');
 final _dataKey = List<int>.generate(32, (i) => i);
@@ -67,6 +68,7 @@ void main() {
   late FakeWorker worker;
   setUp(() {
     setUpSecretStorage();
+    deleteSyncStateFile(storageDirectory);
     SharedPreferences.setMockInitialValues({
       'lingua_srs_windows_legacy_migration_complete': true,
     });

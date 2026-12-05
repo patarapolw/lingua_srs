@@ -24,6 +24,7 @@ import 'secret_storage.dart';
 import '../sync/sync_change_tracker.dart';
 import '../sync/sync_pairing.dart';
 import '../sync/sync_record_cipher.dart';
+import '../sync/sync_state_store.dart';
 import '../perf_log.dart';
 import '../web_demo.dart';
 
@@ -36,7 +37,6 @@ class StorageService {
   static const String _keySharedVocab = 'lingua_srs_shared_vocab';
   static const String _keyDeepSeekApiKey = 'lingua_srs_deepseek_api_key';
   static const String _keySyncPairing = 'lingua_srs_sync_pairing';
-  static const String _keySyncState = 'lingua_srs_sync_state';
   static const String _keySyncDeviceMark = 'lingua_srs_sync_device_mark';
   static const String _keySyncDataKey = 'lingua_srs_sync_data_key';
   static const String _keySyncLastSyncedAt = 'lingua_srs_sync_last_synced_at';
@@ -91,12 +91,29 @@ class StorageService {
   /// Whether Android may have restored preferences from its backup without
   /// secure storage (see `_forgetRestoredSyncState`).
   static bool _detectsRestoredSyncState = !kIsWeb && Platform.isAndroid;
-  static Future<void>? _restoredSyncStateCheck;
+  static Future<SyncChangeTracker?>? _restoredSyncStateCheck;
   static String? _markedDeviceId;
 
   @visibleForTesting
   static set secretStorageForTesting(SecretStorage? storage) {
     _secretStorage = storage ?? const PlatformSecretStorage();
+  }
+
+  static bool _syncStateInPreferences = false;
+
+  /// Keeps the sync state in a preference, as on the web, instead of its
+  /// file. For widget tests that sign in or out through the UI: the file is
+  /// written off the UI isolate, which never finishes in their fake-async
+  /// zone. Tests of the file itself are in `sync_state_store_test.dart`.
+  @visibleForTesting
+  static set syncStateInPreferencesForTesting(bool inPreferences) =>
+      _syncStateInPreferences = inPreferences;
+
+  static Future<SyncStateStore> _syncStateStore() async {
+    final prefs = await SharedPreferences.getInstance();
+    return _syncStateInPreferences
+        ? SyncStateStore.inPreferences(prefs)
+        : SyncStateStore.open(prefs);
   }
 
   @visibleForTesting
@@ -244,55 +261,58 @@ class StorageService {
     await prefs.setString(_keySyncRemoteActivity, jsonEncode(activity));
   }
 
-  /// What this device knows about its synced records. A missing or unreadable
-  /// state starts again, which only means every record is pushed once more.
+  /// What this device knows about its synced records, kept in a file of its
+  /// own ([SyncStateStore]). A missing or unreadable state starts again,
+  /// which only means every record is pushed once more.
   static Future<SyncChangeTracker> loadSyncChangeTracker() async {
     if (_detectsRestoredSyncState) {
-      await (_restoredSyncStateCheck ??= _forgetRestoredSyncState());
+      final check = _restoredSyncStateCheck;
+      if (check == null) {
+        // The first load of this start reads the state for the check.
+        final checked = _restoredSyncStateCheck = _forgetRestoredSyncState();
+        return (await checked) ?? SyncChangeTracker();
+      }
+      await check;
     }
-    final prefs = await SharedPreferences.getInstance();
-    final raw = prefs.getString(_keySyncState);
-    if (raw == null || raw.isEmpty) return SyncChangeTracker();
+    return (await _readSyncState()) ?? SyncChangeTracker();
+  }
+
+  static Future<SyncChangeTracker?> _readSyncState() async {
     try {
-      return SyncChangeTracker.fromJson(
-        Map<String, dynamic>.from(jsonDecode(raw) as Map),
-      );
+      return await (await _syncStateStore()).read();
     } catch (error) {
       debugPrint('Could not read the sync state: $error');
-      return SyncChangeTracker();
+      return null;
     }
   }
 
   static Future<void> saveSyncChangeTracker(SyncChangeTracker tracker) async {
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setString(_keySyncState, jsonEncode(tracker.toJson()));
+    await (await _syncStateStore()).write(tracker);
     if (_detectsRestoredSyncState) await _markDevice(tracker.deviceId);
   }
 
   /// Android backs up preferences and lesson Markdown to the Google account
   /// and copies them to a new phone, but never secure storage
-  /// (`android/app/src/main/res/xml/data_extraction_rules.xml`). A restored
-  /// copy brings the old device's sync state: its device id, which names its
-  /// activity records, and what it had pushed and pulled. Secure storage
-  /// keeps a mark of this device's id. Sync state without a matching mark
-  /// was restored, so it starts again with a new device id and no sign-in,
-  /// as on a device a backup file was restored to.
+  /// (`android/app/src/main/res/xml/data_extraction_rules.xml`). The sync
+  /// state's own file is not backed up either, but the app kept it in the
+  /// preferences before, so a phone restored from a backup made then gets
+  /// the old device's sync state, which [SyncStateStore] moves to its file:
+  /// its device id, which names its activity records, and what it had
+  /// pushed and pulled. Secure storage keeps a mark of this device's id.
+  /// Sync state without a matching mark was restored, so it starts again
+  /// with a new device id and no sign-in, as on a device a backup file was
+  /// restored to.
   ///
   /// Devices that synced before marks were kept have none. One still signed
   /// in has its sync state marked as its own; one signed out gets a new
   /// device id once.
-  static Future<void> _forgetRestoredSyncState() async {
-    final prefs = await SharedPreferences.getInstance();
-    final raw = prefs.getString(_keySyncState);
-    if (raw == null || raw.isEmpty) return;
-    final String deviceId;
-    try {
-      deviceId = SyncChangeTracker.fromJson(
-        Map<String, dynamic>.from(jsonDecode(raw) as Map),
-      ).deviceId;
-    } catch (_) {
-      return; // loadSyncChangeTracker starts unreadable state again
-    }
+  ///
+  /// Returns the sync state to use: the one read, a new one, or null when
+  /// there is none or it cannot be read.
+  static Future<SyncChangeTracker?> _forgetRestoredSyncState() async {
+    final tracker = await _readSyncState();
+    if (tracker == null) return null;
+    final deviceId = tracker.deviceId;
 
     final String? mark;
     final String? pairing;
@@ -305,20 +325,23 @@ class StorageService {
       // Without secure storage nothing tells a restored copy apart, and
       // keeping the device id is what this device did before marks.
       debugPrint('Could not read the sync device mark: $error');
-      return;
+      return tracker;
     }
     if (mark == deviceId) {
       _markedDeviceId = mark;
-      return;
+      return tracker;
     }
     if (mark == null && pairing != null) {
       await _markDevice(deviceId);
-      return;
+      return tracker;
     }
 
     debugPrint('Sync state was restored from another device; starting again.');
+    final prefs = await SharedPreferences.getInstance();
     await prefs.remove(_keySyncLastSyncedAt);
-    await saveSyncChangeTracker(SyncChangeTracker());
+    final fresh = SyncChangeTracker();
+    await saveSyncChangeTracker(fresh);
+    return fresh;
   }
 
   static Future<void> _markDevice(String deviceId) async {

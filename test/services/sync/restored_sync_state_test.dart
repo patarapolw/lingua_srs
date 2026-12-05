@@ -1,8 +1,11 @@
 import 'dart:convert';
+import 'dart:io';
 
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lingua_srs/services/storage/storage_service.dart';
 import 'package:lingua_srs/services/sync/sync_change_tracker.dart';
+import 'package:lingua_srs/services/sync/sync_state_store.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../support/debug_print_capture.dart';
@@ -13,15 +16,33 @@ const _lastSyncedKey = 'lingua_srs_sync_last_synced_at';
 const _markKey = 'lingua_srs_sync_device_mark';
 const _pairingKey = 'lingua_srs_sync_pairing';
 
-/// Preferences as Android restores them from its backup on a new phone, or
-/// as they are on the device that synced: the same sync state either way.
+late Directory _supportDirectory;
+
+File get _stateFile => File(
+  '${_supportDirectory.path}${Platform.pathSeparator}${SyncStateStore.fileName}',
+);
+
+String get _oldPhoneState =>
+    jsonEncode(SyncChangeTracker(deviceId: 'old-phone', cursor: 42).toJson());
+
+/// Preferences as Android restores them on a new phone from a backup made by
+/// a version that kept the sync state there, or as they are on the device
+/// that synced with that version: the same sync state either way.
 void _preferencesWithSyncState() {
   SharedPreferences.setMockInitialValues({
-    _stateKey: jsonEncode(
-      SyncChangeTracker(deviceId: 'old-phone', cursor: 42).toJson(),
-    ),
+    _stateKey: _oldPhoneState,
     _lastSyncedKey: '2026-11-01T10:00:00.000Z',
   });
+}
+
+/// The same, with the sync state in its own file. Android does not back the
+/// file up, but a copy of it brought over some other way must not be taken
+/// for this device's own either.
+void _fileWithSyncState() {
+  SharedPreferences.setMockInitialValues({
+    _lastSyncedKey: '2026-11-01T10:00:00.000Z',
+  });
+  _stateFile.writeAsStringSync(_oldPhoneState);
 }
 
 /// A new start of the app: the restore check runs again.
@@ -30,56 +51,90 @@ void _restart() {
 }
 
 /// Android restores preferences from its backup, but never secure storage
-/// (android/app/src/main/res/xml/data_extraction_rules.xml). A restored copy
-/// must not keep the old device's sync state and device id.
+/// (android/app/src/main/res/xml/data_extraction_rules.xml), nor the sync
+/// state's own file. Older versions kept the sync state in the preferences,
+/// so a backup made by one still holds it. A restored copy must not keep the
+/// old device's sync state and device id.
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
   late MemorySecretStorage secrets;
+  const pathProviderChannel = MethodChannel('plugins.flutter.io/path_provider');
 
   setUp(() {
     secrets = MemorySecretStorage();
     StorageService.secretStorageForTesting = secrets;
     _restart();
+    _supportDirectory = Directory.systemTemp.createTempSync(
+      'lingua_srs_restored_sync_state_test_',
+    );
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(pathProviderChannel, (call) async {
+          if (call.method == 'getApplicationSupportDirectory') {
+            return _supportDirectory.path;
+          }
+          throw MissingPluginException('Unexpected method: ${call.method}');
+        });
   });
 
-  tearDown(() {
+  tearDown(() async {
     StorageService.detectsRestoredSyncStateForTesting = null;
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(pathProviderChannel, null);
+    await _supportDirectory.delete(recursive: true);
   });
 
-  test('a restored copy starts sync again with a new device id', () async {
-    _preferencesWithSyncState();
-    final printed = captureDebugPrints();
+  for (final (where, restore) in [
+    ('in the preferences', _preferencesWithSyncState),
+    ('in its file', _fileWithSyncState),
+  ]) {
+    test(
+      'a restored copy $where starts sync again with a new device id',
+      () async {
+        restore();
+        final printed = captureDebugPrints();
 
-    final tracker = await StorageService.loadSyncChangeTracker();
+        final tracker = await StorageService.loadSyncChangeTracker();
 
-    expect(tracker.deviceId, isNot('old-phone'));
-    expect(tracker.cursor, 0);
-    expect(tracker.records, isEmpty);
-    expect(await StorageService.loadLastSyncedAt(), isNull);
-    expect(secrets.values[_markKey], tracker.deviceId);
-    expect(printed, [contains('restored from another device')]);
+        expect(tracker.deviceId, isNot('old-phone'));
+        expect(tracker.cursor, 0);
+        expect(tracker.records, isEmpty);
+        expect(await StorageService.loadLastSyncedAt(), isNull);
+        expect(secrets.values[_markKey], tracker.deviceId);
+        expect(printed, [contains('restored from another device')]);
 
-    // The new id is saved, so it stays the same, also after a restart.
-    expect(
-      (await StorageService.loadSyncChangeTracker()).deviceId,
-      tracker.deviceId,
+        // The new state is in its file, and nothing is left in the
+        // preferences to be taken for it again.
+        final prefs = await SharedPreferences.getInstance();
+        expect(prefs.getString(_stateKey), isNull);
+        expect(_stateFile.readAsStringSync(), contains(tracker.deviceId));
+
+        // The new id is saved, so it stays the same, also after a restart.
+        expect(
+          (await StorageService.loadSyncChangeTracker()).deviceId,
+          tracker.deviceId,
+        );
+        _restart();
+        expect(
+          (await StorageService.loadSyncChangeTracker()).deviceId,
+          tracker.deviceId,
+        );
+      },
     );
-    _restart();
-    expect(
-      (await StorageService.loadSyncChangeTracker()).deviceId,
-      tracker.deviceId,
-    );
-  });
 
-  test('sync state marked with its own device id is kept', () async {
-    _preferencesWithSyncState();
-    secrets.values[_markKey] = 'old-phone';
+    test('sync state $where marked with its own device id is kept', () async {
+      restore();
+      secrets.values[_markKey] = 'old-phone';
 
-    final tracker = await StorageService.loadSyncChangeTracker();
+      final tracker = await StorageService.loadSyncChangeTracker();
 
-    expect(tracker.deviceId, 'old-phone');
-    expect(tracker.cursor, 42);
-    expect(await StorageService.loadLastSyncedAt(), isNotNull);
-  });
+      expect(tracker.deviceId, 'old-phone');
+      expect(tracker.cursor, 42);
+      expect(await StorageService.loadLastSyncedAt(), isNotNull);
+      final prefs = await SharedPreferences.getInstance();
+      expect(prefs.getString(_stateKey), isNull);
+      expect(_stateFile.existsSync(), isTrue);
+    });
+  }
 
   test('sync state marked for another device id starts again', () async {
     _preferencesWithSyncState();
@@ -147,6 +202,7 @@ void main() {
     expect(secrets.values, isEmpty);
     final prefs = await SharedPreferences.getInstance();
     expect(prefs.getString(_stateKey), isNull);
+    expect(_stateFile.existsSync(), isFalse);
   });
 
   test('off Android, the sync state is neither checked nor marked', () async {
