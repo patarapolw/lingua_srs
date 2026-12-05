@@ -84,6 +84,10 @@ NewWordSuggestion _parseNewWordSuggestion(String yaml) {
   if (entry is! Map) {
     throw const FormatException('Expected a "new_word:" map.');
   }
+  return _newWordSuggestionOf(entry);
+}
+
+NewWordSuggestion _newWordSuggestionOf(Map entry) {
   var word = '';
   var meaning = '';
   String? reading;

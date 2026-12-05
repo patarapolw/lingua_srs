@@ -1,3 +1,6 @@
+import 'dart:convert';
+
+import '../../models/ai_discussion_message.dart';
 import '../../models/sentence.dart';
 import '../../models/srs_card.dart';
 import '../../models/vocab_item.dart';
@@ -79,6 +82,121 @@ class NewWordSuggestions {
           '</details>',
       'The learner can then add it as a new word, after editing it.',
     ].join('\n');
+  }
+
+  /// At most this many other senses are asked for by [otherSensesMessages].
+  static const maxOtherSenses = 4;
+
+  /// The ids of [vocab]'s saved examples that are listed to the AI, in their
+  /// order, for it to pick those of a new sense by number
+  /// ([savedExamplesList]): those [sentenceById] still finds.
+  static List<String> savedExampleIds(
+    VocabItem vocab,
+    Sentence? Function(String id) sentenceById,
+  ) => [
+    for (final id in vocab.sentenceIds)
+      if (sentenceById(id) != null) id,
+  ].take(maxSavedExamples).toList();
+
+  /// A request for the senses of [targetWord] that its saved meaning,
+  /// [translation], does not cover and that are different enough to learn
+  /// as words of their own, for *Split off another sense…* in the word
+  /// editor. The reply is a JSON object with a `new_words` list, each item
+  /// with the keys of a `new_word:` block ([instructions]), or an empty
+  /// list. [savedExamples] are the word's saved examples, with its marking
+  /// ([savedExamplesList]).
+  static List<AiDiscussionMessage> otherSensesMessages({
+    required String targetLanguage,
+    required String nativeLanguage,
+    required String targetWord,
+    required String translation,
+    String reading = '',
+    required List<String> savedExamples,
+  }) {
+    final (target, native) = WordAiPrompt.exampleKeys(
+      targetLanguage: targetLanguage,
+      nativeLanguage: nativeLanguage,
+    );
+    final example = jsonEncode({
+      'new_words': [
+        {
+          target: '...',
+          native: '...',
+          'reading': '...',
+          'notes': '...',
+          'examples_of_this_word': [1, 3],
+          'examples': [
+            {target: '... **...** ...', native: '... **...** ...'},
+          ],
+        },
+      ],
+    });
+    final listed = savedExamplesList(targetWord, savedExamples);
+    return [
+      AiDiscussionMessage(
+        role: 'system',
+        content: [
+          'You help a learner of $targetLanguage, whose language is '
+              '$nativeLanguage, split the senses of a word into words of '
+              'their own.',
+          'Reply with only a JSON object, in exactly this format: $example',
+          'List at most $maxOtherSenses senses of the word that its saved '
+              'meaning does not cover and that are different enough to be '
+              'learned as words of their own (another meaning, often with '
+              'another reading or part of speech, not a nuance or an '
+              'extended use of the same meaning), most useful first. When '
+              'there are none, reply {"new_words": []}.',
+          '`$target` is the word as written (often the same word); '
+              '`$native` its meaning in $nativeLanguage, short, like a '
+              'dictionary gloss; `reading` only when its reading differs '
+              'from the saved one (pinyin with tone numbers for Chinese); '
+              '`notes` is optional and short. `examples_of_this_word` lists '
+              'the numbers of the saved example sentences that use that '
+              'sense, or is empty. `examples` holds one or two new sentences '
+              'in $targetLanguage that use that sense, with the word wrapped '
+              'in **bold**.',
+        ].join('\n\n'),
+      ),
+      AiDiscussionMessage(
+        role: 'user',
+        content: [
+          'The word: "$targetWord"'
+              '${reading.trim().isEmpty ? '' : ' ($reading)'}, saved as '
+              '"$translation".',
+          if (listed.isNotEmpty) listed,
+        ].join('\n\n'),
+      ),
+    ];
+  }
+
+  /// The senses in a reply to [otherSensesMessages], in its order. Items
+  /// that cannot be read, or that repeat the saved [translation], are left
+  /// out. Throws a [FormatException] for a reply that is not such an
+  /// object.
+  static List<NewWordSuggestion> parseOtherSenses(
+    String reply, {
+    required String translation,
+  }) {
+    final decoded = jsonDecode(reply);
+    final items = decoded is Map ? decoded['new_words'] : null;
+    if (items is! List) {
+      throw const FormatException('Expected a "new_words" list.');
+    }
+    final saved = translation.trim().toLowerCase();
+    return [
+      for (final item in items.whereType<Map>().take(maxOtherSenses))
+        if (_tryOtherSense(item) case final sense?
+            when sense.meaning.trim().toLowerCase() != saved)
+          sense,
+    ];
+  }
+
+  static NewWordSuggestion? _tryOtherSense(Map item) {
+    try {
+      return YamlParserService.parseNewWordSuggestionMap(item);
+    } on FormatException {
+      return null;
+    }
   }
 
   /// The new word suggested in an AI [answer]: that of the first fenced code
