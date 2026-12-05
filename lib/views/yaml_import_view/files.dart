@@ -291,13 +291,18 @@ Future<MarkdownDirectoryResult> _parsePickedMarkdownSourcesInBackground(
   Map<String, String> importedSources, {
   Set<String> reimport = const {},
   Map<String, String> languages = const {},
-}) => _inBackground(
-  () => parsePickedMarkdownSources(
-    sources,
-    importedSources,
-    reimport: reimport,
-    languages: languages,
+}) => PerfLog.time(
+  'import.read',
+  () => _inBackground(
+    () => parsePickedMarkdownSources(
+      sources,
+      importedSources,
+      reimport: reimport,
+      languages: languages,
+    ),
   ),
+  always: true,
+  detail: (_) => {'files': sources.length},
 );
 
 /// The source keys of the unchanged files of [result] that have no saved

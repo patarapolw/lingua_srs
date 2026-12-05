@@ -11,6 +11,7 @@ import '../../models/sentence.dart';
 import '../../models/shared_vocab.dart';
 import '../../models/vocab_merge_record.dart';
 import '../lesson/lesson_markdown_store.dart';
+import '../perf_log.dart';
 import 'storage_service.dart';
 
 class BackupService {
@@ -50,7 +51,14 @@ class BackupService {
     'lingua_srs_review_timestamps_24h',
   };
 
-  static Future<String> createBackup() async {
+  static Future<String> createBackup() => PerfLog.time(
+    'backup',
+    _createBackup,
+    always: true,
+    detail: (backup) => {'chars': backup.length},
+  );
+
+  static Future<String> _createBackup() async {
     final prefs = await SharedPreferences.getInstance();
     final preferences = <String, Object>{};
     for (final key in prefs.getKeys()) {
@@ -83,7 +91,14 @@ class BackupService {
     });
   }
 
-  static Future<void> restoreBackup(String backup) async {
+  static Future<void> restoreBackup(String backup) => PerfLog.time(
+    'restore',
+    () => _restoreBackup(backup),
+    always: true,
+    detail: (_) => {'chars': backup.length},
+  );
+
+  static Future<void> _restoreBackup(String backup) async {
     final decoded = jsonDecode(backup);
     if (decoded is! Map ||
         decoded['format'] != _format ||

@@ -9,7 +9,9 @@ import 'package:provider/provider.dart';
 
 import 'providers/app_provider.dart';
 import 'services/audio/audio_service.dart';
+import 'services/perf_log.dart';
 import 'services/storage/coalescing_preferences_store.dart';
+import 'services/storage/timed_preferences_store.dart';
 import 'services/sync/sync_account_service.dart';
 import 'services/sync/sync_pairing.dart';
 import 'services/storage/web_preferences_store.dart';
@@ -18,10 +20,14 @@ import 'widgets/adaptive_scaffold.dart';
 import 'widgets/sync_scheduler.dart';
 
 void main() {
+  final started = Stopwatch()..start();
   WidgetsFlutterBinding.ensureInitialized();
+  PerfLog.install(started);
   // Before anything reads preferences.
   CoalescingPreferencesStore.install();
   installWebPreferencesStore();
+  // In front of the others, so it times them.
+  TimedPreferencesStore.install();
   runApp(
     MultiProvider(
       providers: [

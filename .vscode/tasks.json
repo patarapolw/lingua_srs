@@ -34,7 +34,7 @@
         {
             "label": "Flutter: build release apk (sync server, review log)",
             "type": "shell",
-            "command": "flutter build apk --release --dart-define-from-file=env.json --dart-define=REVIEW_LOG=true",
+            "command": "flutter build apk --release --dart-define-from-file=env.json --dart-define=REVIEW_LOG=true --dart-define=PERF_LOG=true",
             "problemMatcher": []
         },
         {

@@ -34,6 +34,28 @@ mixin _ImportArea on _AppProviderState {
     List<YamlParseResult> parsedLessons, {
     void Function(int current, int total)? onProgress,
     Future<LessonClashChoice> Function(LessonNameClash clash)? onClash,
+  }) => PerfLog.time(
+    'import',
+    () => _importParsedLessons(
+      parsedLessons,
+      onProgress: onProgress,
+      onClash: onClash,
+    ),
+    always: true,
+    detail: (imported) => {
+      'lessons': parsedLessons.length,
+      'imported': imported.length,
+      'words': imported.fold<int>(
+        0,
+        (sum, lesson) => sum + lesson.vocabularies.length,
+      ),
+    },
+  );
+
+  Future<List<Lesson>> _importParsedLessons(
+    List<YamlParseResult> parsedLessons, {
+    void Function(int current, int total)? onProgress,
+    Future<LessonClashChoice> Function(LessonNameClash clash)? onClash,
   }) async {
     final importedLessons = <Lesson>[];
     final sentenceIndex = <String, List<Sentence>>{};
@@ -107,7 +129,15 @@ mixin _ImportArea on _AppProviderState {
   /// export), on the target-to-native cards of the words they name, where
   /// it is newer than the card's own ([ImportedReview.applyTo]). Call it
   /// after the words are imported. Returns how many cards changed.
-  Future<int> applyImportedReviews(Iterable<ImportedReview> reviews) async {
+  Future<int> applyImportedReviews(Iterable<ImportedReview> reviews) =>
+      PerfLog.time(
+        'import.reviews',
+        () => _applyImportedReviews(reviews),
+        always: true,
+        detail: (changed) => {'cards': changed},
+      );
+
+  Future<int> _applyImportedReviews(Iterable<ImportedReview> reviews) async {
     if (reviews.isEmpty) return 0;
     final byId = <String, VocabItem>{};
     for (final vocab in _lessons.expand((lesson) => lesson.vocabularies)) {
