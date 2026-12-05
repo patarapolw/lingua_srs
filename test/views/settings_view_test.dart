@@ -346,6 +346,15 @@ vocabulary:
       await tester.pumpAndSettle();
     }
 
+    testWidgets('the AI privacy note names no language', (tester) async {
+      await openSettings(tester);
+      final note = find.textContaining('DeepSeek receives your questions');
+      await tester.ensureVisible(note);
+      final text = tester.widget<Text>(note).data!;
+      expect(text, contains('your vocabulary’s words and meanings'));
+      expect(text, isNot(contains('Korean')));
+    });
+
     testWidgets('the picker is in the app bar, left of Save', (tester) async {
       await openSettings(tester);
       final appBar = find.byType(AppBar);
