@@ -176,7 +176,7 @@ The server cannot read synced data: record ids are keyed hashes and their conten
 | `stale_unconfirmed`: unconfirmed signups older than 7 days. | cleanup | Deletes them, with their codes. The Worker would do this at the next signup. |
 | `expired_email_codes`, `expired_pairing_invites`, `old_usage`: rows that can no longer be used. | cleanup | Deletes them. The Worker drops them lazily too. |
 
-Records of kind `pack` each hold many records: a large push, such as a first sync, sends them so a whole library fits the daily limit (see [sync.md](sync.md#packs)). The app never changes or deletes a pack, so packs stay on the server after their records change. That is expected; `--stats` counts them.
+Records of kind `pack` each hold many records: a large push, such as a first sync, sends them so a whole library fits the daily limit (see [sync.md](sync.md#packs)). The app never changes or deletes a pack, so packs stay on the server after their records change. A pack can also hold deletions; the deleted records' old rows then stay as they were, not emptied, and `--stats` doesn't count them as deleted. That is expected; `--stats` counts the packs.
 
 ### Let an account finish syncing today
 

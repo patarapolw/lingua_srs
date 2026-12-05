@@ -187,6 +187,8 @@ class SyncEngine {
             ),
           );
         case SyncPack():
+          // Entries can be deletions too; those carry their key, so they
+          // need no matching, and the newest copy wins as for any other.
           for (final entry in payload.entries) {
             offer(
               entry.key,
@@ -215,9 +217,9 @@ class SyncEngine {
           );
       }
     }
-    // Deletions carry no contents, only the server id. Records that came in
-    // packs are recognized too, so one deleted after it was packed stays
-    // deleted on a device that joins later.
+    // Deletions pushed on their own carry no contents, only the server id.
+    // Records that came in packs are recognized too, so one deleted after it
+    // was packed stays deleted on a device that joins later.
     if (deletions.isNotEmpty) {
       final ids = await _knownIds({...local.keys, ...incoming.keys});
       for (final record in deletions) {
@@ -358,27 +360,34 @@ class SyncEngine {
         if (!tracker.records[key]!.blocked) key,
     ];
 
-    // A large push, such as a first sync or a big import, goes in packs, so
-    // it costs a few server records instead of one per record and stays
-    // within the daily write limit. A record that was split stays on its
-    // own, so its parts are replaced by its own newer copy.
+    // A large push, such as a first sync, a big import or deleting a large
+    // lesson, goes in packs, so it costs a few server records instead of one
+    // per record and stays within the daily write limit. Deletions go in
+    // packs too. A record that was split stays on its own, whether changed
+    // or deleted, so its parts are replaced by its own newer copy or by
+    // tombstones.
     final packed = <SyncRecordKey>{};
     final packable = [
       for (final key in pending)
-        if (!tracker.records[key]!.deleted &&
-            tracker.records[key]!.parts == 0 &&
-            snapshot[key] != null)
+        if (tracker.records[key]!.parts == 0 &&
+            (tracker.records[key]!.deleted || snapshot[key] != null))
           key,
     ];
     if (packable.length >= packThreshold) {
       final now = _clock();
       final result = await cipher.pack('${tracker.deviceId}/$now', [
         for (final key in packable)
-          SyncPackEntry(
-            key,
-            updatedAt: tracker.records[key]!.updatedAt,
-            data: snapshot[key]!,
-          ),
+          if (tracker.records[key]!.deleted)
+            SyncPackEntry.deleted(
+              key,
+              updatedAt: tracker.records[key]!.updatedAt,
+            )
+          else
+            SyncPackEntry(
+              key,
+              updatedAt: tracker.records[key]!.updatedAt,
+              data: snapshot[key]!,
+            ),
       ], updatedAt: now);
       for (final pack in result.packs) {
         records.add(pack.record);
