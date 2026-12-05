@@ -7,7 +7,7 @@ library;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lingua_srs/providers/app_provider.dart';
 import 'package:lingua_srs/services/web_demo.dart';
-import 'package:lingua_srs/views/settings_dialog.dart';
+import 'package:lingua_srs/views/settings_view.dart';
 import 'package:lingua_srs/views/yaml_import_view.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
@@ -54,7 +54,7 @@ void main() {
 
   testWidgets('Settings opens', (tester) async {
     final provider = await loadedProvider(tester);
-    await show(tester, provider, const Scaffold(body: SettingsDialog()));
+    await show(tester, provider, const SettingsView());
     await tester.pump();
     expect(tester.takeException(), isNull);
     expect(find.text('Web demo'), findsOneWidget);

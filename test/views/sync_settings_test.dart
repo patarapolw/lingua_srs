@@ -9,7 +9,7 @@ import 'package:lingua_srs/services/storage/storage_service.dart';
 import 'package:lingua_srs/services/sync/sync_account_service.dart';
 import 'package:lingua_srs/services/sync/sync_client.dart';
 import 'package:lingua_srs/services/sync/sync_pairing.dart';
-import 'package:lingua_srs/views/settings_dialog.dart';
+import 'package:lingua_srs/views/settings_view.dart';
 import 'package:provider/provider.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -245,7 +245,7 @@ void main() {
     });
   });
 
-  group('Settings dialog sync section', () {
+  group('Settings sync section', () {
     Future<AppProvider> loadedProvider(
       WidgetTester tester, [
       Map<String, Object> prefs = const {},
@@ -283,11 +283,12 @@ void main() {
             home: Scaffold(
               body: Builder(
                 builder: (context) => TextButton(
-                  onPressed: () => showDialog<void>(
-                    context: context,
-                    builder: (_) => SettingsDialog(
-                      syncAccountService:
-                          syncAccountService ?? _FakeSyncAccountService(),
+                  onPressed: () => Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder: (_) => SettingsView(
+                        syncAccountService:
+                            syncAccountService ?? _FakeSyncAccountService(),
+                      ),
                     ),
                   ),
                   child: const Text('open'),
@@ -751,9 +752,7 @@ void main() {
         await tapText(tester, 'Recovery code');
         expect(find.text('Create a new recovery code?'), findsOneWidget);
         expect(find.textContaining('stops working'), findsOneWidget);
-        // Settings has a Cancel button too; the warning's is the last, on
-        // top of it.
-        await tester.tap(find.text('Cancel').last);
+        await tester.tap(find.text('Cancel'));
         await tester.pumpAndSettle();
         expect(find.text('Create a new recovery code?'), findsNothing);
         expect(service.recoveryCodesCreated, 0);
