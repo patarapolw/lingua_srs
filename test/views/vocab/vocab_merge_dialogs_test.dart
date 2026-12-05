@@ -8,6 +8,7 @@ import 'package:lingua_srs/models/vocab_item.dart';
 import 'package:lingua_srs/views/lesson/lesson_list_view.dart';
 import 'package:lingua_srs/views/vocab/vocab_edit_dialog.dart';
 import 'package:lingua_srs/views/vocab/vocab_merge_dialogs.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lingua_srs/models/vocab_merge_record.dart';
@@ -966,6 +967,169 @@ void main() {
       expect(only(b).id, only(a).id);
       expect(only(c).id, only(a).id);
       expect(provider.mergeHistory.single.entries, hasLength(2));
+    });
+
+    /// A 360 by 640 dp phone with the system font at 130%.
+    void narrowPhone(WidgetTester tester) {
+      tester.view.physicalSize = const Size(360, 640);
+      tester.view.devicePixelRatio = 1.0;
+      tester.platformDispatcher.textScaleFactorTestValue = 1.3;
+      addTearDown(tester.view.reset);
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    }
+
+    /// [finder] is on screen across its whole width, and its text, if any,
+    /// isn't cut short.
+    void expectFits(WidgetTester tester, Finder finder) {
+      for (final element in finder.evaluate()) {
+        final rect = tester.getRect(find.byWidget(element.widget));
+        expect(rect.left, greaterThanOrEqualTo(0), reason: '$element');
+        expect(rect.right, lessThanOrEqualTo(360), reason: '$element');
+      }
+      for (final paragraph in tester.renderObjectList<RenderParagraph>(
+        find.descendant(of: finder, matching: find.byType(RichText)),
+      )) {
+        expect(paragraph.didExceedMaxLines, isFalse);
+      }
+    }
+
+    testWidgets('on a narrow phone, the picker rows and button fit', (
+      tester,
+    ) async {
+      narrowPhone(tester);
+      final current = vg('c', '배', 'pear');
+      await openDialog(
+        tester,
+        () => MergePickerDialog(
+          current: current,
+          groups: [current, vg('s', '배', 'a pear'), vg('t', '배', 'the pear')],
+        ),
+        (_) {},
+      );
+      // The picker starts with likely duplicates; a search lists both.
+      await tester.enterText(find.byType(TextField), '배');
+      await tester.pump();
+      for (final word in ['배 — a pear', '배 — the pear']) {
+        await tester.scrollUntilVisible(
+          find.text(word),
+          40,
+          scrollable: find
+              .descendant(
+                of: find.byType(MergePickerDialog),
+                matching: find.byType(Scrollable),
+              )
+              .last,
+        );
+        await tester.pump();
+        await tester.tap(find.text(word));
+        await tester.pump();
+      }
+
+      expect(tester.takeException(), isNull);
+      expectFits(tester, find.byType(CheckboxListTile));
+      expectFits(
+        tester,
+        find.widgetWithText(FilledButton, 'Merge selected (2)'),
+      );
+    });
+
+    testWidgets(
+      'on a narrow phone, Find duplicates and its confirm fit, and scroll',
+      (tester) async {
+        final provider = await loadedProvider(tester);
+        for (final (title, ko, en) in [
+          ('L1', '물', 'water'),
+          ('L2', '물', 'the water'),
+          ('L3', '크다', 'big'),
+          ('L4', '크다', 'to be big'),
+        ]) {
+          await seed(tester, provider, title, 'nouns', ko, en);
+        }
+        await pumpWith(tester, provider, opener(showSuggestMerges));
+        narrowPhone(tester);
+        await tester.pump();
+        await tester.tap(find.text('open'));
+        await tester.pump();
+        await waitForDuplicates(tester);
+
+        final pairs = find.descendant(
+          of: find.byType(DuplicateMergesDialog),
+          matching: find.byType(CheckboxListTile),
+        );
+        expect(pairs, findsNWidgets(2));
+        expectFits(tester, pairs);
+        await tester.tap(pairs.first);
+        await tester.tap(pairs.last);
+        await tester.pump();
+        final merge = find.widgetWithText(FilledButton, 'Merge selected (2)');
+        final cancel = find.descendant(
+          of: find.byType(DuplicateMergesDialog),
+          matching: find.widgetWithText(TextButton, 'Cancel'),
+        );
+        expectFits(tester, merge);
+        expectFits(tester, cancel);
+        // Both buttons fit, beside each other or stacked. Where they sit
+        // can't be checked here: the test font draws every letter as a
+        // square, much wider than a phone's font.
+        expect(tester.takeException(), isNull);
+
+        await tester.tap(merge);
+        await tester.pumpAndSettle();
+        expect(find.text('Merge 2 groups?'), findsOneWidget);
+        // The confirm fits the screen and scrolls to what is below.
+        expect(
+          tester.getSize(find.byType(AlertDialog).last).height,
+          lessThanOrEqualTo(640),
+        );
+        expect(
+          find.descendant(
+            of: find.byType(ConfirmMergeDialog),
+            matching: find.byType(Scrollable),
+          ),
+          findsWidgets,
+        );
+        await tickUnderstood(tester);
+        expectFits(tester, find.byKey(const ValueKey('merge-understood')));
+        expectFits(tester, find.widgetWithText(FilledButton, 'Merge 2'));
+        expect(tester.takeException(), isNull);
+      },
+    );
+
+    testWidgets('Undo on the snack bar takes back every merge of a batch', (
+      tester,
+    ) async {
+      final provider = await loadedProvider(tester);
+      final p1 = await seed(tester, provider, 'L1', 'nouns', '배', 'pear');
+      final p2 = await seed(tester, provider, 'L2', 'nouns', '배', 'a pear');
+      final w1 = await seed(tester, provider, 'L3', 'nouns', '물', 'water');
+      final w2 = await seed(tester, provider, 'L4', 'nouns', '물', 'the water');
+      await pumpWith(tester, provider, opener(showSuggestMerges));
+      await tester.tap(find.text('open'));
+      await tester.pump();
+      await waitForDuplicates(tester);
+      final pairs = find.descendant(
+        of: find.byType(DuplicateMergesDialog),
+        matching: find.byType(CheckboxListTile),
+      );
+      await tester.tap(pairs.first);
+      await tester.tap(pairs.last);
+      await tester.pump();
+      await tester.tap(find.text('Merge selected (2)'));
+      await tester.pumpAndSettle();
+      await tickUnderstood(tester);
+      await tester.tap(find.widgetWithText(FilledButton, 'Merge 2'));
+      await tester.pump();
+      await waitFor(tester, () => provider.mergeHistory.length == 2);
+      await tester.pumpAndSettle();
+      expect(only(p2).id, only(p1).id);
+
+      await tester.tap(find.widgetWithText(SnackBarAction, 'Undo'));
+      await tester.pump();
+      await waitFor(tester, () => provider.mergeHistory.isEmpty);
+      await tester.pumpAndSettle();
+
+      expect(only(p2).id, isNot(only(p1).id));
+      expect(only(w2).id, isNot(only(w1).id));
     });
 
     testWidgets('Find duplicates merges ticked pairs after one confirm', (
