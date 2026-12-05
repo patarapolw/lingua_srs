@@ -1,3 +1,4 @@
+import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lingua_srs/services/storage/leftover_data.dart';
 import 'package:lingua_srs/widgets/lesson/delete_with_leftovers_dialog.dart';
@@ -38,6 +39,48 @@ void main() {
     sentenceBytes: 2400,
     discussionBytes: 300,
   );
+
+  testWidgets('fits a narrow phone, with large text, without cutting text', (
+    tester,
+  ) async {
+    // A 360 dp phone with the system font at 130%.
+    tester.view.physicalSize = const Size(360, 640);
+    tester.view.devicePixelRatio = 1.0;
+    tester.platformDispatcher.textScaleFactorTestValue = 1.3;
+    addTearDown(tester.view.reset);
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+
+    await open(tester, both, (_) {});
+
+    // An overflow would have been reported as an exception.
+    expect(tester.takeException(), isNull);
+    final screen = Offset.zero & const Size(360, 640);
+    for (final label in [
+      '2 sentences used only by this lesson',
+      '1 AI chat on words in no other lesson',
+    ]) {
+      final text = find.text(label);
+      await tester.ensureVisible(text);
+      await tester.pumpAndSettle();
+      final paragraph = tester.renderObject<RenderParagraph>(text);
+      expect(paragraph.didExceedMaxLines, isFalse, reason: label);
+      expect(screen.contains(tester.getTopLeft(text)), isTrue, reason: label);
+      expect(
+        tester.getBottomRight(text).dx,
+        lessThanOrEqualTo(360),
+        reason: label,
+      );
+    }
+    for (final size in ['2 KB.', '300 B.']) {
+      final text = find.textContaining(size);
+      expect(
+        tester.renderObject<RenderParagraph>(text).didExceedMaxLines,
+        isFalse,
+      );
+    }
+    await tester.ensureVisible(find.text('Delete lesson'));
+    expect(tester.getBottomRight(find.text('Delete lesson')).dx, lessThan(360));
+  });
 
   testWidgets('with nothing left behind, it only confirms', (tester) async {
     LeftoverChoice? result;

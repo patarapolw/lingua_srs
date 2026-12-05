@@ -84,6 +84,56 @@ void main() {
     });
   });
 
+  testWidgets('Storage: Clean up removes leftovers and says so', (
+    tester,
+  ) async {
+    final provider = await pumpApp(tester);
+    await tester.runAsync(() async {
+      final lesson = await provider.importYaml('''
+---
+vocabulary:
+  nouns:
+    - ko: 기차
+      en: train
+      examples:
+        - ko: "**기차**를 타요."
+          en: I take the **train**.
+---
+# Leftovers
+''');
+      await provider.deleteLesson(lesson.id);
+    });
+    await tester.pumpAndSettle();
+    expect(provider.sentences, hasLength(1));
+
+    Future<void> openCleanUp() async {
+      await tester.tap(find.byTooltip('Settings'));
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.text('Clean up…'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Clean up…'));
+      await tester.pumpAndSettle();
+    }
+
+    await openCleanUp();
+    expect(find.text('1 sentence of deleted lessons'), findsOneWidget);
+    await tester.runAsync(() async {
+      await tester.tap(find.text('Remove selected'));
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+    });
+    await tester.pumpAndSettle();
+
+    expect(
+      find.widgetWithText(SnackBar, 'Removed 1 sentence.'),
+      findsOneWidget,
+    );
+    expect(provider.sentences, isEmpty);
+
+    await tester.tap(find.text('Clean up…'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Nothing to clean up'), findsOneWidget);
+  });
+
   group('performance log', () {
     tearDown(() => PerfLog.current = null);
 
