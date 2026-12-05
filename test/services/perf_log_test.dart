@@ -95,6 +95,21 @@ void main() {
       expect(DateTime.parse(span['at'] as String).isAfter(now), isFalse);
     });
 
+    test('a failed operation is recorded with its error', () async {
+      PerfLog.current = log;
+      await expectLater(
+        PerfLog.time(
+          'sync',
+          () async => throw const FormatException('bad reply'),
+          always: true,
+        ),
+        throwsFormatException,
+      );
+      final span = ofKind(await lines(), 'span').single;
+      expect(span['name'], 'sync');
+      expect(span['error'], contains('bad reply'));
+    });
+
     test(
       'a fast frequent one is only counted, a slow one has a line',
       () async {

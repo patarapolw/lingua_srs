@@ -235,7 +235,20 @@ class PerfLog {
     final log = current;
     if (log == null) return task();
     final stopwatch = Stopwatch()..start();
-    final result = await task();
+    final T result;
+    try {
+      result = await task();
+    } catch (error) {
+      // A failure is recorded too, or a sync that keeps failing would leave
+      // no line at all.
+      log.recordSpan(
+        name,
+        stopwatch.elapsed,
+        always: always,
+        detail: {'error': errorText(error)},
+      );
+      rethrow;
+    }
     log.recordSpan(
       name,
       stopwatch.elapsed,
@@ -243,6 +256,13 @@ class PerfLog {
       detail: detail?.call(result),
     );
     return result;
+  }
+
+  /// [error] as a line of the log keeps it: its type and the start of its
+  /// message.
+  static String errorText(Object error) {
+    final text = '${error.runtimeType}: $error';
+    return text.length > 200 ? '${text.substring(0, 200)}…' : text;
   }
 
   /// Records an operation that took [duration]; see [time].
