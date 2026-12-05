@@ -244,6 +244,70 @@ void main() {
     expect(find.text('Session Complete!'), findsOneWidget);
   });
 
+  group('with a review note being edited (#280)', () {
+    Future<void> editNote(WidgetTester tester, String text) async {
+      await tester.tap(find.text('Add review note'));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(TextField), text);
+      await tester.pump();
+    }
+
+    testWidgets('back asks about the note first, and Keep editing stays', (
+      tester,
+    ) async {
+      await openStartedReview(tester);
+      await reveal(tester);
+      await editNote(tester, 'my note');
+
+      await pressBack(tester);
+
+      expect(find.text('Discard changes?'), findsOneWidget);
+      expect(find.text('Leave this review?'), findsNothing);
+
+      await tester.tap(find.text('Keep editing'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Leave this review?'), findsNothing);
+      expect(find.byType(StudyView), findsOneWidget);
+      expect(find.widgetWithText(TextField, 'my note'), findsOneWidget);
+    });
+
+    testWidgets('Discard then asks about leaving the review', (tester) async {
+      await openStartedReview(tester);
+      await reveal(tester);
+      await editNote(tester, 'my note');
+
+      await pressBack(tester);
+      await tester.tap(find.text('Discard'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Discard changes?'), findsNothing);
+      expect(find.text('Leave this review?'), findsOneWidget);
+
+      await tester.tap(find.text('Stay'));
+      await tester.pumpAndSettle();
+
+      // The note was discarded: its editor is closed, nothing saved.
+      expect(find.byType(StudyView), findsOneWidget);
+      expect(find.text('Add review note'), findsOneWidget);
+      expect(find.text('my note'), findsNothing);
+    });
+
+    testWidgets('an unchanged note goes straight to the review question', (
+      tester,
+    ) async {
+      await openStartedReview(tester);
+      await reveal(tester);
+      await tester.tap(find.text('Add review note'));
+      await tester.pumpAndSettle();
+
+      await pressBack(tester);
+
+      expect(find.text('Discard changes?'), findsNothing);
+      expect(find.text('Leave this review?'), findsOneWidget);
+    });
+  });
+
   testWidgets('back from a finished review leaves without asking', (
     tester,
   ) async {

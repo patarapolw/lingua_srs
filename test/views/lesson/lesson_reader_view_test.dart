@@ -360,6 +360,90 @@ Preview text.
     });
   });
 
+  group('leaving the Markdown editor (#280)', () {
+    /// Waits out the transitions. Not pumpAndSettle: back in the reader,
+    /// its content view never settles.
+    Future<void> settle(WidgetTester tester) async {
+      for (var i = 0; i < 5; i++) {
+        await tester.pump(const Duration(milliseconds: 400));
+      }
+    }
+
+    /// Presses the system back button.
+    Future<void> pressBack(WidgetTester tester) async {
+      await tester.binding.handlePopRoute();
+      await settle(tester);
+    }
+
+    testWidgets('back with no changes leaves without asking', (tester) async {
+      await openReader(tester, const Size(1200, 800));
+      await openEditor(tester);
+
+      await pressBack(tester);
+
+      expect(find.text('Discard changes?'), findsNothing);
+      expect(find.byType(MarkdownEditor), findsNothing);
+      expect(find.byTooltip('Edit Markdown'), findsOneWidget);
+    });
+
+    testWidgets('back with changes asks, and Keep editing keeps them', (
+      tester,
+    ) async {
+      final lesson = await openReader(tester, const Size(1200, 800));
+      await openEditor(tester);
+      await typeMarkdown(tester, '# Greetings\n\nUnsaved.\n');
+
+      await pressBack(tester);
+      expect(find.text('Discard changes?'), findsOneWidget);
+
+      await tester.tap(find.text('Keep editing'));
+      await settle(tester);
+
+      expect(find.text('Discard changes?'), findsNothing);
+      expect(find.byType(MarkdownEditor), findsOneWidget);
+      final editor = tester.widget<MarkdownEditor>(find.byType(MarkdownEditor));
+      expect(editor.controller.text, '# Greetings\n\nUnsaved.\n');
+      expect(lesson.markdownContent, isNot(contains('Unsaved.')));
+    });
+
+    testWidgets('the back arrow asks too, and Discard leaves unsaved', (
+      tester,
+    ) async {
+      final lesson = await openReader(tester, const Size(1200, 800));
+      await openEditor(tester);
+      await typeMarkdown(tester, '# Greetings\n\nUnsaved.\n');
+
+      await tester.tap(find.byType(BackButton));
+      await settle(tester);
+      expect(find.text('Discard changes?'), findsOneWidget);
+
+      await tester.tap(find.text('Discard'));
+      await settle(tester);
+
+      expect(find.byType(MarkdownEditor), findsNothing);
+      expect(find.byTooltip('Edit Markdown'), findsOneWidget);
+      final provider = Provider.of<AppProvider>(
+        tester.element(find.byType(LessonReaderView)),
+        listen: false,
+      );
+      final saved = provider.lessons.firstWhere((l) => l.id == lesson.id);
+      expect(saved.markdownContent, isNot(contains('Unsaved.')));
+    });
+
+    testWidgets('Save leaves without asking', (tester) async {
+      await openReader(tester, const Size(1200, 800));
+      await openEditor(tester);
+      await typeMarkdown(tester, '# Greetings\n\nSaved.\n');
+
+      await tester.tap(find.text('Save'));
+      await waitForSave(tester);
+      await tester.pump(const Duration(milliseconds: 500));
+
+      expect(find.text('Discard changes?'), findsNothing);
+      expect(find.byTooltip('Edit Markdown'), findsOneWidget);
+    });
+  });
+
   group('## Vocabulary written in the editor', () {
     const warning = "Don't add vocabulary here.";
 

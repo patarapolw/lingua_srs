@@ -4,6 +4,7 @@ import '../models/lesson.dart';
 import '../models/srs_card.dart';
 import 'markdown/markdown_content.dart';
 import 'markdown/markdown_text_field.dart';
+import 'unsaved_changes_scope.dart';
 
 /// True while a text field has focus, so single-key shortcuts (space, R, 1-4,
 /// ...) must not fire.
@@ -133,6 +134,20 @@ class _ReviewNotesEditorState extends State<ReviewNotesEditor> {
       );
     }
 
+    // Leaving Review while the note differs from the saved one asks first;
+    // Discard closes the editor and lets Review decide whether to leave.
+    return ValueListenableBuilder<TextEditingValue>(
+      valueListenable: _controller,
+      builder: (context, value, child) => UnsavedChangesScope(
+        hasChanges: value.text.trim() != widget.card.backNotes.trim(),
+        onDiscard: () => setState(() => _editing = false),
+        child: child!,
+      ),
+      child: _editorPanel(theme, title),
+    );
+  }
+
+  Widget _editorPanel(ThemeData theme, Widget title) {
     return _panel(
       theme,
       header: Row(
