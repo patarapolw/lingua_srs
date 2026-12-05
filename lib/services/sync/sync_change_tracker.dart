@@ -54,9 +54,12 @@ class SyncRecordState {
         localOnly: localOnly ?? this.localOnly,
       );
 
+  /// Saved as `h` and `t`, short names, since the sync state holds a
+  /// record for everything in the library. Version 1 of the sync state
+  /// named them `hash` and `updatedAt` ([SyncChangeTracker.fromJson]).
   Map<String, dynamic> toJson() => {
-    'hash': hash,
-    'updatedAt': updatedAt,
+    'h': hash,
+    't': updatedAt,
     if (deleted) 'deleted': true,
     if (pending) 'pending': true,
     if (parts > 0) 'parts': parts,
@@ -64,14 +67,21 @@ class SyncRecordState {
     if (localOnly) 'localOnly': true,
   };
 
-  factory SyncRecordState.fromJson(Map<String, dynamic> json) {
-    final hash = json['hash'];
-    final updatedAt = json['updatedAt'];
+  /// Reads a record saved by [toJson], or, from a version 1 sync state
+  /// ([version] 1), one with the old names and a full SHA-256 hash, which
+  /// becomes the short hash [SyncSnapshot.hash] now gives for the same data.
+  factory SyncRecordState.fromJson(
+    Map<String, dynamic> json, {
+    int version = SyncChangeTracker._version,
+  }) {
+    final v1 = version == 1;
+    final hash = json[v1 ? 'hash' : 'h'];
+    final updatedAt = json[v1 ? 'updatedAt' : 't'];
     if (hash is! String || updatedAt is! int) {
       throw const FormatException('Invalid sync record state.');
     }
     return SyncRecordState(
-      hash: hash,
+      hash: v1 ? SyncSnapshot.shortenHexHash(hash) : hash,
       updatedAt: updatedAt,
       deleted: json['deleted'] == true,
       pending: json['pending'] == true,
@@ -100,7 +110,10 @@ class SyncChangeTracker {
        _records = records ?? {},
        _heldParts = heldParts ?? {};
 
-  static const _version = 1;
+  /// Version 2 keeps short hashes and short field names
+  /// ([SyncRecordState.toJson]); version 1, with full SHA-256 hashes, is
+  /// still read.
+  static const _version = 2;
 
   /// Random, made once per install. Names this device's activity records.
   final String deviceId;
@@ -314,7 +327,7 @@ class SyncChangeTracker {
     final cursor = json['cursor'];
     final records = json['records'];
     final heldParts = json['heldParts'] ?? const {};
-    if (version != _version ||
+    if ((version != _version && version != 1) ||
         deviceId is! String ||
         deviceId.isEmpty ||
         cursor is! int ||
@@ -331,6 +344,7 @@ class SyncChangeTracker {
         for (final entry in records.entries)
           SyncRecordKey.parse(entry.key as String): SyncRecordState.fromJson(
             Map<String, dynamic>.from(entry.value as Map),
+            version: version as int,
           ),
       },
       heldParts: {

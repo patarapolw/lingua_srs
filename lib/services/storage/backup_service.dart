@@ -12,6 +12,7 @@ import '../../models/shared_vocab.dart';
 import '../../models/vocab_merge_record.dart';
 import '../lesson/lesson_markdown_store.dart';
 import '../perf_log.dart';
+import '../sync/sync_state_store.dart';
 import 'storage_service.dart';
 
 class BackupService {
@@ -20,7 +21,9 @@ class BackupService {
   static const _keyPrefix = 'lingua_srs_';
   static const _keyDeepSeekApiKey = 'lingua_srs_deepseek_api_key';
   static const _keySyncPairing = 'lingua_srs_sync_pairing';
-  static const _keySyncState = 'lingua_srs_sync_state';
+  // The sync state has a file of its own, which backups never read; this is
+  // where it was kept before, and where it is kept on the web.
+  static const _keySyncState = SyncStateStore.prefsKey;
   static const _keySyncLastSyncedAt = 'lingua_srs_sync_last_synced_at';
 
   /// Secrets and sync state that stay on the device: never written to a

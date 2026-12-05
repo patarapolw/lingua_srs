@@ -1,3 +1,6 @@
+import 'dart:convert';
+
+import 'package:crypto/crypto.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lingua_srs/models/ai_discussion_message.dart';
 import 'package:lingua_srs/models/lesson.dart';
@@ -333,6 +336,35 @@ void main() {
 
     test('changes with the contents', () {
       expect(SyncSnapshot.hash({'a': 1}), isNot(SyncSnapshot.hash({'a': 2})));
+    });
+
+    test('is 22 characters of base64url', () {
+      expect(
+        SyncSnapshot.hash({'a': 1}),
+        matches(RegExp(r'^[A-Za-z0-9_-]{22}$')),
+      );
+    });
+
+    test('equals the full SHA-256 hash of the same data, shortened', () {
+      final data = <String, dynamic>{
+        'a': 1,
+        'b': {
+          'x': 'é',
+          'y': [1, 2],
+        },
+      };
+      // Version 1 of the sync state kept the full SHA-256 as hexadecimal.
+      final full = sha256.convert(utf8.encode(jsonEncode(data))).toString();
+      expect(full, hasLength(64));
+
+      expect(SyncSnapshot.shortenHexHash(full), SyncSnapshot.hash(data));
+    });
+
+    test('shortening keeps an empty or unknown hash as it is', () {
+      expect(SyncSnapshot.shortenHexHash(''), '');
+      expect(SyncSnapshot.shortenHexHash('h'), 'h');
+      final short = SyncSnapshot.hash({'a': 1});
+      expect(SyncSnapshot.shortenHexHash(short), short);
     });
   });
 

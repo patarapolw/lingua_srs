@@ -11,6 +11,7 @@ import 'package:lingua_srs/services/sync/sync_records.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../support/secret_storage_mock.dart';
+import '../../support/sync_state_file.dart';
 
 /// A lesson whose only word links [sentenceIds].
 Lesson _lesson(List<String> sentenceIds) => Lesson(
@@ -70,7 +71,10 @@ void main() {
         .setMockMethodCallHandler(pathProviderChannel, null);
     await storageDirectory.delete(recursive: true);
   });
-  setUp(setUpSecretStorage);
+  setUp(() {
+    setUpSecretStorage();
+    deleteSyncStateFile(storageDirectory);
+  });
 
   test('keeps the same copy of a duplicate whatever the order', () async {
     for (final order in [

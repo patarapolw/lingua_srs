@@ -4,16 +4,20 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'secret_storage_mock.dart';
+import 'sync_state_file.dart';
 
 /// The setup tests of app state share: the secret storage mock, and a
-/// temporary directory where lessons' Markdown is saved, removed after the
-/// file's tests.
+/// temporary directory where lessons' Markdown and the sync state are saved,
+/// removed after the file's tests (the sync state before each test).
 void setUpUnitTestStorage() {
   TestWidgetsFlutterBinding.ensureInitialized();
-  setUp(setUpSecretStorage);
   final markdownStorageDirectory = Directory.systemTemp.createTempSync(
     'lingua_srs_markdown_test_',
   );
+  setUp(() {
+    setUpSecretStorage();
+    deleteSyncStateFile(markdownStorageDirectory);
+  });
   const pathProviderChannel = MethodChannel('plugins.flutter.io/path_provider');
   TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
       .setMockMethodCallHandler(pathProviderChannel, (call) async {

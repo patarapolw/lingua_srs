@@ -4,9 +4,14 @@
      says the same for Android 11 and lower; keep the two in step.
 
      Only these are included, so nothing else is:
-     - FlutterSharedPreferences.xml: lessons, progress, settings and the sync
-       state (shared_preferences keeps every key in this one file).
+     - FlutterSharedPreferences.xml: lessons, progress and settings
+       (shared_preferences keeps every key in this one file).
      - files/lesson_markdown/: each lesson's Markdown.
+
+     Left out, as everything not included is:
+     - files/sync_state.json: the sync state (SyncStateStore), this device's
+       own. Older versions kept it in the preferences, so a backup made by
+       one still carries it.
 
      Left out, and never to be included:
      - flutter_secure_storage's files (FlutterSecureStorage*.xml,
@@ -15,9 +20,10 @@
        restored copy could not be decrypted.
      The caches are in the cache folder, which Android never backs up.
 
-     A restored copy carries the old device's sync state; StorageService
-     starts it again with a new device id (_forgetRestoredSyncState).
-     test/android_backup_test.dart checks this file. -->
+     A restored copy of an older version's preferences carries the old
+     device's sync state; StorageService starts it again with a new device
+     id (_forgetRestoredSyncState).
+     test/repo/android_backup_test.dart checks this file. -->
 <data-extraction-rules>
     <cloud-backup>
         <include domain="sharedpref" path="FlutterSharedPreferences.xml"/>

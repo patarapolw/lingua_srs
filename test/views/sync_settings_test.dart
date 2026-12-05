@@ -125,6 +125,10 @@ void main() {
   late SyncPairing pairing;
 
   setUp(() {
+    // These tests sign in and out through the UI, which loads and saves the
+    // sync state; its file is written off the UI isolate, which never
+    // finishes in testWidgets' fake-async zone.
+    StorageService.syncStateInPreferencesForTesting = true;
     SyncPairing.defaultEndpoint = _server;
     pairing = SyncPairing(email: _email, password: _password);
     copied = null;
@@ -151,6 +155,7 @@ void main() {
   });
 
   tearDown(() async {
+    StorageService.syncStateInPreferencesForTesting = false;
     SyncPairing.defaultEndpoint = null;
     final messenger =
         TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
