@@ -33,6 +33,10 @@ import 'sync/recovery_code_dialog.dart';
 /// screens (#382). Theme, autoplay, AI on/off and sync apply at once; the
 /// limits and the AI fields wait for Save in the app bar. Going back with
 /// unsaved changes asks to discard them first.
+///
+/// As on Study activity, the language picker is at the top right. The limits
+/// and the language's AI instructions are those of the language picked; edits
+/// made for another language are kept until Save, which saves them all.
 class SettingsView extends StatefulWidget {
   final bool isDarkMode;
   final VoidCallback? onToggleTheme;
@@ -59,6 +63,35 @@ class SettingsView extends StatefulWidget {
 
   @override
   State<SettingsView> createState() => _SettingsViewState();
+}
+
+/// The limit fields as they stand: the *No limit* boxes and the fields'
+/// text.
+typedef _Limits = ({
+  bool noReviewLimit,
+  String reviews,
+  bool noNewCardLimit,
+  String newCards,
+});
+
+extension on _Limits {
+  static int? _parse(String text) {
+    final value = int.tryParse(text.trim());
+    return value == null || value < 0 ? null : value;
+  }
+
+  /// What Save would store: a field is not read while its box is ticked.
+  _Limits get saved => (
+    noReviewLimit: noReviewLimit,
+    reviews: noReviewLimit ? '' : reviews.trim(),
+    noNewCardLimit: noNewCardLimit,
+    newCards: noNewCardLimit ? '' : newCards.trim(),
+  );
+
+  int? get maxReviews => noReviewLimit ? null : _parse(reviews);
+  int? get maxNewCards => noNewCardLimit ? null : _parse(newCards);
+  bool get reviewsInvalid => !noReviewLimit && maxReviews == null;
+  bool get newCardsInvalid => !noNewCardLimit && maxNewCards == null;
 }
 
 class _SettingsViewState extends State<SettingsView> {
@@ -90,8 +123,29 @@ class _SettingsViewState extends State<SettingsView> {
   String? _maxReviewsError;
 
   /// The language whose limits the two limit fields show and save: the one
-  /// shown when Settings opened.
+  /// picked at the top right ([AppProvider.activeLanguage]). Null while
+  /// there are no lessons, when the fields are the default limits.
   String? _limitsLanguage;
+
+  /// The limits of each language shown since Settings opened, as saved
+  /// then.
+  final _openedLimits = <String?, _Limits>{};
+
+  /// Unsaved limits of languages shown before and no longer shown.
+  final _limitDrafts = <String?, _Limits>{};
+
+  /// The AI instructions of each language shown since Settings opened, as
+  /// saved then, by [AiQuestionSuggestions.learnerKey]: Mandarin's regions
+  /// share theirs.
+  final _openedLanguageAi = <String, String>{};
+
+  /// Unsaved AI instructions of languages no longer shown, by
+  /// [AiQuestionSuggestions.learnerKey], with a language to save them under.
+  final _languageAiDrafts = <String, ({String language, String text})>{};
+
+  late final String _openedApiKey;
+  late final String _openedAiInstructions;
+  late final AppProvider _provider;
 
   /// Whether the *No limit* switches are on. 0 in a field is a limit of 0.
   late bool _noReviewLimit;
@@ -131,50 +185,121 @@ class _SettingsViewState extends State<SettingsView> {
   @override
   void initState() {
     super.initState();
-    final provider = context.read<AppProvider>();
+    final provider = _provider = context.read<AppProvider>();
     _apiKeyController = TextEditingController(text: provider.deepSeekApiKey);
     _aiInstructionsController = TextEditingController(
       text: provider.aiInstructions,
     );
-    // The limits of the language shown: each language has its own. So do
-    // its AI instructions.
-    _limitsLanguage = provider.activeLanguage;
-    if (_limitsLanguage case final language?) {
-      _languageAiInstructionsController = TextEditingController(
-        text: provider.languageAiInstructions(language),
-      );
-    }
-    // With no limit, the field keeps the default size, ready for when the
-    // switch is turned off.
-    final maxReviews = provider.maxReviews24h;
-    final maxNewCards = provider.maxNewCards24h;
-    _noReviewLimit = maxReviews == null;
-    _noNewCardLimit = maxNewCards == null;
-    _maxReviewsController = TextEditingController(
-      text: '${maxReviews ?? StorageService.defaultMaxReviews24h}',
-    );
-    _maxNewCardsController = TextEditingController(
-      text: '${maxNewCards ?? StorageService.defaultMaxNewCards24h}',
-    );
-    _openedFields = _savedFields;
+    _openedApiKey = _apiKeyController.text;
+    _openedAiInstructions = _aiInstructionsController.text;
+    _maxReviewsController = TextEditingController();
+    _maxNewCardsController = TextEditingController();
+    _showLanguage(provider.activeLanguage);
+    provider.addListener(_followLanguage);
   }
 
-  /// What Save would store, as it is now: compared with the values when
-  /// Settings opened to tell whether going back loses changes.
-  Object get _savedFields => (
-    _noReviewLimit,
-    _noReviewLimit ? '' : _maxReviewsController.text.trim(),
-    _noNewCardLimit,
-    _noNewCardLimit ? '' : _maxNewCardsController.text.trim(),
-    _apiKeyController.text,
-    _aiInstructionsController.text,
-    _languageAiInstructionsController?.text,
+  /// Shows the limits and AI instructions of the language picked at the top
+  /// right, when it changes.
+  void _followLanguage() {
+    final language = _provider.activeLanguage;
+    if (language != _limitsLanguage && mounted) {
+      setState(() => _showLanguage(language));
+    }
+  }
+
+  /// The limits of [language] as saved. With no limit, the field keeps the
+  /// default size, ready for when the box is unticked.
+  _Limits _savedLimitsOf(String? language) {
+    final maxReviews = _provider.maxReviews24hOf(language);
+    final maxNewCards = _provider.maxNewCards24hOf(language);
+    return (
+      noReviewLimit: maxReviews == null,
+      reviews: '${maxReviews ?? StorageService.defaultMaxReviews24h}',
+      noNewCardLimit: maxNewCards == null,
+      newCards: '${maxNewCards ?? StorageService.defaultMaxNewCards24h}',
+    );
+  }
+
+  _Limits get _shownLimits => (
+    noReviewLimit: _noReviewLimit,
+    reviews: _maxReviewsController.text,
+    noNewCardLimit: _noNewCardLimit,
+    newCards: _maxNewCardsController.text,
   );
 
-  /// [_savedFields] when Settings opened.
-  late final Object _openedFields;
+  /// Puts the limits and AI instructions of [language] in the fields: its
+  /// unsaved edits, else what is saved. Those of the language shown before
+  /// are kept for Save.
+  void _showLanguage(String? language) {
+    final previous = _limitsLanguage;
+    if (_openedLimits.containsKey(previous)) {
+      _limitDrafts[previous] = _shownLimits;
+    }
+    if ((previous, _languageAiInstructionsController) case (
+      final previous?,
+      final controller?,
+    )) {
+      _languageAiDrafts[AiQuestionSuggestions.learnerKey(previous)] = (
+        language: previous,
+        text: controller.text,
+      );
+    }
 
-  bool get _hasUnsavedChanges => _savedFields != _openedFields;
+    _limitsLanguage = language;
+    _maxReviewsError = null;
+    _maxNewCardsError = null;
+    final opened = _openedLimits.putIfAbsent(
+      language,
+      () => _savedLimitsOf(language),
+    );
+    final limits = _limitDrafts.remove(language) ?? opened;
+    _noReviewLimit = limits.noReviewLimit;
+    _maxReviewsController.text = limits.reviews;
+    _noNewCardLimit = limits.noNewCardLimit;
+    _maxNewCardsController.text = limits.newCards;
+
+    if (language == null) return;
+    final aiKey = AiQuestionSuggestions.learnerKey(language);
+    final openedAi = _openedLanguageAi.putIfAbsent(
+      aiKey,
+      () => _provider.languageAiInstructions(language),
+    );
+    final text = _languageAiDrafts.remove(aiKey)?.text ?? openedAi;
+    (_languageAiInstructionsController ??= TextEditingController()).text = text;
+  }
+
+  /// The limits Save would store, by language: those shown and those kept
+  /// from languages shown before.
+  Map<String?, _Limits> get _allLimits => {
+    ..._limitDrafts,
+    _limitsLanguage: _shownLimits,
+  };
+
+  /// The AI instructions Save would store, by
+  /// [AiQuestionSuggestions.learnerKey].
+  Map<String, ({String language, String text})> get _allLanguageAi => {
+    ..._languageAiDrafts,
+    if ((_limitsLanguage, _languageAiInstructionsController) case (
+      final language?,
+      final controller?,
+    ))
+      AiQuestionSuggestions.learnerKey(language): (
+        language: language,
+        text: controller.text,
+      ),
+  };
+
+  /// Whether going back would lose edits to the limits or AI fields, of any
+  /// language. A field changed and put back as it was is not an edit.
+  bool get _hasUnsavedChanges =>
+      _apiKeyController.text != _openedApiKey ||
+      _aiInstructionsController.text != _openedAiInstructions ||
+      _allLimits.entries.any(
+        (entry) => entry.value.saved != _openedLimits[entry.key]!.saved,
+      ) ||
+      _allLanguageAi.entries.any(
+        (entry) => entry.value.text != _openedLanguageAi[entry.key],
+      );
 
   /// Leaves Settings, after asking to discard unsaved limits or AI fields.
   Future<void> _leave() async {
@@ -206,6 +331,7 @@ class _SettingsViewState extends State<SettingsView> {
 
   @override
   void dispose() {
+    _provider.removeListener(_followLanguage);
     _apiKeyController.dispose();
     _aiInstructionsController.dispose();
     _languageAiInstructionsController?.dispose();
@@ -223,21 +349,26 @@ class _SettingsViewState extends State<SettingsView> {
 
   Future<void> _save() async {
     const limitError = 'Enter a whole number: 0 or more.';
-    // A field is not read while its No limit switch is on.
-    int? parsed(TextEditingController controller) {
-      final value = int.tryParse(controller.text.trim());
-      return value == null || value < 0 ? null : value;
-    }
-
-    final maxReviews = _noReviewLimit ? null : parsed(_maxReviewsController);
-    final maxNewCards = _noNewCardLimit ? null : parsed(_maxNewCardsController);
-    final reviewsInvalid = !_noReviewLimit && maxReviews == null;
-    final newCardsInvalid = !_noNewCardLimit && maxNewCards == null;
-    if (reviewsInvalid || newCardsInvalid) {
+    final shown = _shownLimits;
+    if (shown.reviewsInvalid || shown.newCardsInvalid) {
       setState(() {
-        _maxReviewsError = reviewsInvalid ? limitError : null;
-        _maxNewCardsError = newCardsInvalid ? limitError : null;
+        _maxReviewsError = shown.reviewsInvalid ? limitError : null;
+        _maxNewCardsError = shown.newCardsInvalid ? limitError : null;
       });
+      return;
+    }
+    // Limits left wrong in a language no longer shown.
+    final invalid = [
+      for (final MapEntry(key: language, value: limits) in _limitDrafts.entries)
+        if (limits.reviewsInvalid || limits.newCardsInvalid)
+          language == null ? 'the default' : LanguageSelector.nameOf(language),
+    ];
+    if (invalid.isNotEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Limits for ${invalid.join(', ')}: $limitError'),
+        ),
+      );
       return;
     }
     setState(() {
@@ -247,17 +378,27 @@ class _SettingsViewState extends State<SettingsView> {
     });
     try {
       final provider = context.read<AppProvider>();
-      await provider.setMaxReviews24h(maxReviews, language: _limitsLanguage);
-      await provider.setMaxNewCards24h(maxNewCards, language: _limitsLanguage);
+      // The limits shown, as before, and those edited in other languages.
+      for (final MapEntry(key: language, value: limits) in _allLimits.entries) {
+        if (language != _limitsLanguage &&
+            limits.saved == _openedLimits[language]!.saved) {
+          continue;
+        }
+        await provider.setMaxReviews24h(limits.maxReviews, language: language);
+        await provider.setMaxNewCards24h(
+          limits.maxNewCards,
+          language: language,
+        );
+      }
       // The web demo has no AI settings to save ([WebDemo]).
       if (!WebDemo.enabled) {
         await provider.setDeepSeekApiKey(_apiKeyController.text);
         await provider.setAiInstructions(_aiInstructionsController.text);
-        if ((_limitsLanguage, _languageAiInstructionsController) case (
-          final language?,
-          final controller?,
-        )) {
-          await provider.setLanguageAiInstructions(language, controller.text);
+        for (final instructions in _allLanguageAi.values) {
+          await provider.setLanguageAiInstructions(
+            instructions.language,
+            instructions.text,
+          );
         }
       }
       if (mounted) Navigator.of(context).pop();
@@ -1111,7 +1252,9 @@ class _SettingsViewState extends State<SettingsView> {
                   : const Icon(Icons.save_outlined),
               label: const Text('Save'),
             ),
-            const SizedBox(width: 12),
+            // At the top right, as on Study activity.
+            const LanguageSelector(),
+            const SizedBox(width: 8),
           ],
         ),
         body: SingleChildScrollView(
@@ -1160,8 +1303,8 @@ class _SettingsViewState extends State<SettingsView> {
                     ),
                     const SizedBox(height: 4),
                     const Text(
-                      'Each language has its own limits. Pick another language '
-                      'in the app bar to set its limits.',
+                      'Each language has its own limits and AI instructions. '
+                      'Pick another language at the top right to set its own.',
                     ),
                     const SizedBox(height: 16),
                   ],

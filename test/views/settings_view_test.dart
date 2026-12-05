@@ -289,6 +289,164 @@ vocabulary:
     });
   });
 
+  group('language at the top right (#382)', () {
+    const taiwan = '''
+---
+target: zh-TW
+vocabulary:
+  nouns:
+    - zh: 學生
+      en: student
+---
+# Taiwan 1
+''';
+
+    Finder reviewField() =>
+        find.widgetWithText(TextField, 'Max reviews per 24 hours');
+    Finder languageField() =>
+        find.byKey(const ValueKey('language-ai-instructions'));
+
+    /// Korean and Taiwanese Mandarin, with Settings open on Mandarin.
+    Future<AppProvider> openSettings(WidgetTester tester) async {
+      final provider = await pumpApp(tester);
+      await seed(tester, provider, 'Korean 1', 'nouns', '학생', 'student');
+      await tester.runAsync(() => provider.importYaml(taiwan));
+      await tester.pumpAndSettle();
+      expect(provider.activeLanguage, 'zh-tw');
+      await tester.tap(find.byTooltip('Settings'));
+      await tester.pumpAndSettle();
+      return provider;
+    }
+
+    Future<void> pick(WidgetTester tester, String language) async {
+      await tester.tap(find.byKey(const ValueKey('language-selector')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(language).last);
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 50)),
+      );
+      await tester.pumpAndSettle();
+    }
+
+    Future<void> enter(WidgetTester tester, Finder field, String text) async {
+      await tester.ensureVisible(field);
+      await tester.enterText(field, text);
+      await tester.pump();
+    }
+
+    String text(WidgetTester tester, Finder field) =>
+        tester.widget<TextField>(field).controller!.text;
+
+    Future<void> save(WidgetTester tester) async {
+      await tester.tap(find.text('Save'));
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 50)),
+      );
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('the picker is in the app bar, last, as on Study activity', (
+      tester,
+    ) async {
+      await openSettings(tester);
+      final appBar = find.byType(AppBar);
+      final picker = find.descendant(
+        of: appBar,
+        matching: find.byKey(const ValueKey('language-selector')),
+      );
+      expect(picker, findsOneWidget);
+      expect(
+        tester.getRect(picker).left,
+        greaterThan(tester.getRect(find.text('Save')).right),
+      );
+    });
+
+    testWidgets('the fields follow the language picked', (tester) async {
+      final provider = await openSettings(tester);
+      await tester.runAsync(
+        () => provider.setMaxReviews24h(40, language: 'ko'),
+      );
+      await enter(tester, languageField(), 'Explain tones.');
+
+      await pick(tester, 'Korean');
+      expect(provider.activeLanguage, 'ko');
+      expect(find.text('Limits for Korean'), findsOneWidget);
+      expect(text(tester, reviewField()), '40');
+      expect(text(tester, languageField()), '');
+      expect(
+        find.widgetWithText(TextField, 'Korean AI instructions'),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('edits of each language are kept, and Save saves them all', (
+      tester,
+    ) async {
+      final provider = await openSettings(tester);
+      await enter(tester, reviewField(), '20');
+      await enter(tester, languageField(), 'Explain tones.');
+      await pick(tester, 'Korean');
+      await enter(tester, reviewField(), '70');
+
+      await pick(tester, 'Mandarin Chinese (Taiwan)');
+      expect(text(tester, reviewField()), '20');
+      expect(text(tester, languageField()), 'Explain tones.');
+
+      await save(tester);
+      expect(find.byType(BackButton), findsNothing);
+      expect(provider.maxReviews24hOf('zh-tw'), 20);
+      expect(provider.maxReviews24hOf('ko'), 70);
+      expect(provider.languageAiInstructions('zh-TW'), 'Explain tones.');
+      expect(provider.languageAiInstructions('ko'), '');
+    });
+
+    testWidgets('an edit in a language no longer shown still asks on back', (
+      tester,
+    ) async {
+      final provider = await openSettings(tester);
+      final before = provider.maxReviews24hOf('zh-tw');
+      await enter(tester, reviewField(), '20');
+      await pick(tester, 'Korean');
+
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+      expect(find.text('Discard changes?'), findsOneWidget);
+      await tester.tap(find.text('Discard'));
+      await tester.pumpAndSettle();
+      expect(provider.maxReviews24hOf('zh-tw'), before);
+    });
+
+    testWidgets('switching languages alone is not a change', (tester) async {
+      await openSettings(tester);
+      await pick(tester, 'Korean');
+      await pick(tester, 'Mandarin Chinese (Taiwan)');
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+      expect(find.text('Discard changes?'), findsNothing);
+      expect(find.byTooltip('Settings'), findsOneWidget);
+    });
+
+    testWidgets('a wrong limit in a language not shown stops Save', (
+      tester,
+    ) async {
+      final provider = await openSettings(tester);
+      await enter(tester, reviewField(), 'many');
+      await pick(tester, 'Korean');
+      await enter(tester, reviewField(), '70');
+
+      await save(tester);
+      expect(
+        find.text(
+          'Limits for Mandarin Chinese (Taiwan): '
+          'Enter a whole number: 0 or more.',
+        ),
+        findsOneWidget,
+      );
+      expect(find.text('Settings'), findsOneWidget);
+      expect(provider.maxReviews24hOf('ko'), isNot(70));
+    });
+  });
+
   group('full screen (#382)', () {
     Finder reviewField() =>
         find.widgetWithText(TextField, 'Max reviews per 24 hours');
