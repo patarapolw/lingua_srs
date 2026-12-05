@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:crypto/crypto.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lingua_srs/services/sync/sync_change_tracker.dart';
 import 'package:lingua_srs/services/sync/sync_records.dart';
@@ -8,6 +9,33 @@ const _lesson = SyncRecordKey('lesson', 'l1');
 const _sentence = SyncRecordKey('sentence', 's1');
 const _vocab = SyncRecordKey('vocab', 'v1');
 const _card = SyncRecordKey('card', 'c1');
+
+/// The hash version 1 of the sync state kept: the full SHA-256 of the data,
+/// as hexadecimal. The data in these tests has its keys in order already, as
+/// SyncSnapshot.hash puts them.
+String _fullHash(Map<String, dynamic> data) =>
+    sha256.convert(utf8.encode(jsonEncode(data))).toString();
+
+/// [tracker] as version 1 saved it: full hashes of [snapshot], and the long
+/// field names.
+Map<String, dynamic> _asVersion1(
+  SyncChangeTracker tracker,
+  Map<SyncRecordKey, Map<String, dynamic>> snapshot,
+) {
+  final json = jsonDecode(jsonEncode(tracker.toJson())) as Map<String, dynamic>;
+  final records = json['records'] as Map<String, dynamic>;
+  for (final entry in records.entries.toList()) {
+    final state = Map<String, dynamic>.from(entry.value as Map);
+    final data = snapshot[SyncRecordKey.parse(entry.key)];
+    final hash = state.remove('h') as String;
+    records[entry.key] = {
+      'hash': hash.isEmpty || data == null ? hash : _fullHash(data),
+      'updatedAt': state.remove('t'),
+      ...state,
+    };
+  }
+  return {...json, 'version': 1};
+}
 
 void main() {
   group('SyncChangeTracker.track', () {
@@ -239,7 +267,7 @@ void main() {
       final json = SyncChangeTracker(deviceId: 'device').toJson();
 
       for (final bad in [
-        {...json, 'version': 2},
+        {...json, 'version': 3},
         {...json, 'deviceId': ''},
         {...json, 'cursor': '0'},
         {...json, 'records': []},
@@ -404,6 +432,102 @@ void main() {
         ..['cursor'] = 5;
 
       expect(SyncChangeTracker.fromJson(json).hasPulled, isTrue);
+    });
+  });
+
+  group('SyncChangeTracker version 1, with full hashes', () {
+    test('loads with short hashes, and nothing looks changed', () {
+      final snapshot = {
+        _lesson: <String, dynamic>{'title': 'A'},
+        _card: <String, dynamic>{'due': '2026-12-01', 'reps': 3},
+      };
+      final tracker = SyncChangeTracker(deviceId: 'device')..cursor = 9;
+      tracker.track({
+        ...snapshot,
+        _sentence: {'text': 'gone'},
+      }, now: 1000);
+      tracker.markPushed(_lesson, 1000, parts: 2);
+      tracker.markPushed(_sentence, 1000);
+      tracker.track(snapshot, now: 2000);
+      tracker.holdPart(_vocab, 1, [1, 2, 3]);
+      final v1 = _asVersion1(tracker, snapshot);
+      final v1Records = v1['records'] as Map<String, dynamic>;
+      expect((v1Records['lesson/l1'] as Map)['hash'], hasLength(64));
+
+      final loaded = SyncChangeTracker.fromJson(
+        jsonDecode(jsonEncode(v1)) as Map<String, dynamic>,
+      );
+
+      expect(loaded.deviceId, 'device');
+      expect(loaded.cursor, 9);
+      expect(loaded.records[_lesson]!.hash, hasLength(22));
+      expect(
+        loaded.records[_lesson]!.hash,
+        SyncSnapshot.hash(snapshot[_lesson]!),
+      );
+      expect(loaded.records[_lesson]!.parts, 2);
+      expect(loaded.records[_lesson]!.pending, isFalse);
+      // A deletion keeps its empty hash.
+      expect(loaded.records[_sentence]!.deleted, isTrue);
+      expect(loaded.records[_sentence]!.hash, isEmpty);
+      expect(loaded.pending, tracker.pending);
+      expect(loaded.heldParts(_vocab), {
+        1: [1, 2, 3],
+      });
+
+      expect(loaded.track(snapshot, now: 3000), isEmpty);
+      expect(loaded.pending, unorderedEquals([_card, _sentence]));
+
+      // Saved again, it is version 2 and reads back the same.
+      final saved = loaded.toJson();
+      expect(saved['version'], 2);
+      final again = SyncChangeTracker.fromJson(
+        jsonDecode(jsonEncode(saved)) as Map<String, dynamic>,
+      );
+      expect(again.records[_lesson]!.hash, loaded.records[_lesson]!.hash);
+      expect(again.track(snapshot, now: 4000), isEmpty);
+    });
+
+    test('a hash that is not a full SHA-256 is kept as it is', () {
+      final v1 = {
+        'version': 1,
+        'deviceId': 'device',
+        'cursor': 0,
+        'records': {
+          'lesson/l1': {'hash': 'h', 'updatedAt': 5},
+        },
+      };
+
+      final loaded = SyncChangeTracker.fromJson(v1);
+
+      expect(loaded.records[_lesson]!.hash, 'h');
+      expect(loaded.records[_lesson]!.updatedAt, 5);
+    });
+
+    test('version 2 is at least 30% smaller with a few thousand records', () {
+      final snapshot = <SyncRecordKey, Map<String, dynamic>>{
+        for (var i = 0; i < 3000; i++)
+          // About 44 characters of key, as on a real device.
+          SyncRecordKey(
+            'card',
+            'v${i.toString().padLeft(6, '0')}-1764900000000-0123456789abcdef',
+          ): {
+            'due': '2026-12-${(i % 28 + 1).toString().padLeft(2, '0')}',
+            'reps': i % 7,
+          },
+      };
+      final tracker = SyncChangeTracker(deviceId: 'device');
+      tracker.track(snapshot, now: 1764900000000);
+      final keys = snapshot.keys.toList();
+      // Most records have been pushed.
+      for (var i = 0; i < keys.length; i++) {
+        if (i % 10 != 0) tracker.markPushed(keys[i], 1764900000000);
+      }
+
+      final before = jsonEncode(_asVersion1(tracker, snapshot)).length;
+      final after = jsonEncode(tracker.toJson()).length;
+
+      expect(after, lessThanOrEqualTo(before * 0.7), reason: '$after/$before');
     });
   });
 }

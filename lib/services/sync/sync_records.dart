@@ -286,9 +286,31 @@ abstract final class SyncSnapshot {
     }
   }
 
-  /// A hash of [data] that does not depend on the order of map keys.
-  static String hash(Map<String, dynamic> data) =>
-      sha256.convert(utf8.encode(jsonEncode(_canonical(data)))).toString();
+  /// A hash of [data] that does not depend on the order of map keys: the
+  /// first 16 bytes (128 bits) of its SHA-256, as base64url without padding,
+  /// 22 characters. It is only compared for equality on this device, in the
+  /// sync state, and never sent, so 128 bits is plenty and keeps the sync
+  /// state small.
+  static String hash(Map<String, dynamic> data) => _shortHash(
+    sha256.convert(utf8.encode(jsonEncode(_canonical(data)))).bytes,
+  );
+
+  /// The [hash] of the data whose full SHA-256 is [hex], 64 hexadecimal
+  /// digits, as sync states saved before hashes were shortened hold. Anything
+  /// else, such as the empty hash of a deletion, is returned as it is.
+  static String shortenHexHash(String hex) {
+    if (!_fullHexHash.hasMatch(hex)) return hex;
+    return _shortHash([
+      for (var i = 0; i < _shortHashBytes * 2; i += 2)
+        int.parse(hex.substring(i, i + 2), radix: 16),
+    ]);
+  }
+
+  static const _shortHashBytes = 16;
+  static final _fullHexHash = RegExp(r'^[0-9a-f]{64}$');
+
+  static String _shortHash(List<int> digest) =>
+      base64Url.encode(digest.sublist(0, _shortHashBytes)).replaceAll('=', '');
 
   static Map<String, dynamic> _cardSettings(SrsCard card) => {
     'id': card.id,
