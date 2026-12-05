@@ -152,4 +152,108 @@ void main() {
       expect(isEditingText(), isFalse);
     });
   });
+
+  group('leaving with an unsaved note (#280)', () {
+    /// The editor on a page of its own, above a home page.
+    Future<void> openOnPage(WidgetTester tester, SrsCard card) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Builder(
+            builder: (context) => Scaffold(
+              body: ElevatedButton(
+                onPressed: () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => Scaffold(
+                      appBar: AppBar(),
+                      body: StatefulBuilder(
+                        builder: (context, setState) => ReviewNotesEditor(
+                          card: card,
+                          onSave: (text) =>
+                              setState(() => card.backNotes = text),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+                child: const Text('Open'),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.tap(find.text('Open'));
+      await tester.pumpAndSettle();
+    }
+
+    Future<void> pressBack(WidgetTester tester) async {
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('back while editing an unchanged note leaves', (tester) async {
+      final card = SrsCard(direction: CardDirection.targetToNative)
+        ..backNotes = 'saved';
+      await openOnPage(tester, card);
+      await tester.tap(find.byTooltip('Edit review note'));
+      await tester.pumpAndSettle();
+
+      await pressBack(tester);
+
+      expect(find.text('Discard changes?'), findsNothing);
+      expect(find.byType(ReviewNotesEditor), findsNothing);
+    });
+
+    testWidgets('back with a changed note asks; Keep editing keeps it', (
+      tester,
+    ) async {
+      final card = SrsCard(direction: CardDirection.targetToNative);
+      await openOnPage(tester, card);
+      await tester.tap(find.text('Add review note'));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(TextField), 'typed');
+      await tester.pump();
+
+      await pressBack(tester);
+      expect(find.text('Discard changes?'), findsOneWidget);
+
+      await tester.tap(find.text('Keep editing'));
+      await tester.pumpAndSettle();
+      expect(find.widgetWithText(TextField, 'typed'), findsOneWidget);
+    });
+
+    testWidgets('Discard closes the editor without saving and leaves', (
+      tester,
+    ) async {
+      final card = SrsCard(direction: CardDirection.targetToNative);
+      await openOnPage(tester, card);
+      await tester.tap(find.text('Add review note'));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(TextField), 'typed');
+      await tester.pump();
+
+      await pressBack(tester);
+      await tester.tap(find.text('Discard'));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(ReviewNotesEditor), findsNothing);
+      expect(find.text('Open'), findsOneWidget);
+      expect(card.backNotes, isEmpty);
+    });
+
+    testWidgets('a saved note leaves without asking', (tester) async {
+      final card = SrsCard(direction: CardDirection.targetToNative);
+      await openOnPage(tester, card);
+      await tester.tap(find.text('Add review note'));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(TextField), 'typed');
+      await tester.tap(find.widgetWithText(FilledButton, 'Save'));
+      await tester.pumpAndSettle();
+
+      await pressBack(tester);
+
+      expect(find.text('Discard changes?'), findsNothing);
+      expect(find.byType(ReviewNotesEditor), findsNothing);
+      expect(card.backNotes, 'typed');
+    });
+  });
 }

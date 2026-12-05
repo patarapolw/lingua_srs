@@ -25,6 +25,7 @@ import '../widgets/markdown/markdown_content.dart';
 import '../languages/korean/pronunciation_line.dart';
 import '../widgets/pronunciation_toggle.dart';
 import '../widgets/review_notes_editor.dart';
+import '../widgets/unsaved_changes_scope.dart';
 import '../widgets/vocab_forms.dart';
 import 'ai/ai_discussion_dialog.dart';
 import 'vocab/vocab_edit_dialog.dart';
@@ -155,7 +156,10 @@ class _StudyViewState extends _StudyViewStateBase
       onPopInvokedWithResult: (didPop, _) {
         if (didPop) {
           unawaited(_audio.stop());
-        } else {
+        } else if (UnsavedChangesScope.hasChangesIn(context)) {
+          // The review note being edited asks first, and on Discard goes
+          // back again, which comes here.
+        } else if (_leavingDropsCards) {
           unawaited(_confirmLeave());
         }
       },

@@ -490,4 +490,88 @@ vocabulary:
 
     expect(find.textContaining('as a new word'), findsNothing);
   });
+
+  group('closing with a typed question (#280)', () {
+    testWidgets('Close with an empty field closes without asking', (
+      tester,
+    ) async {
+      final provider = await loadedProvider(tester);
+      await openDialog(tester, provider);
+
+      await tester.tap(find.byTooltip('Close'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Discard your question?'), findsNothing);
+      expect(find.byType(AiDiscussionDialog), findsNothing);
+    });
+
+    testWidgets('a suggestion tapped and not changed is not a draft', (
+      tester,
+    ) async {
+      final provider = await loadedProvider(tester);
+      await openDialog(tester, provider);
+      await tester.tap(find.text(mnemonic));
+      await tester.pump();
+
+      await tester.tap(find.byTooltip('Close'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Discard your question?'), findsNothing);
+      expect(find.byType(AiDiscussionDialog), findsNothing);
+    });
+
+    testWidgets('Close with a typed question asks; Keep editing keeps it', (
+      tester,
+    ) async {
+      final provider = await loadedProvider(tester);
+      await openDialog(tester, provider);
+      await tester.enterText(find.byType(TextField), 'Is it formal?');
+      await tester.pump();
+
+      await tester.tap(find.byTooltip('Close'));
+      await tester.pumpAndSettle();
+      expect(find.text('Discard your question?'), findsOneWidget);
+      expect(
+        find.text('The question you typed hasn\'t been sent.'),
+        findsOneWidget,
+      );
+
+      await tester.tap(find.text('Keep editing'));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(AiDiscussionDialog), findsOneWidget);
+      expect(find.widgetWithText(TextField, 'Is it formal?'), findsOneWidget);
+    });
+
+    testWidgets('a tap outside with a typed question asks, not closes', (
+      tester,
+    ) async {
+      final provider = await loadedProvider(tester);
+      await openDialog(tester, provider);
+      await tester.enterText(find.byType(TextField), 'Is it formal?');
+      await tester.pump();
+
+      // Above the chat, which sits at the bottom of the screen.
+      await tester.tapAt(const Offset(5, 5));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(AiDiscussionDialog), findsOneWidget);
+      expect(find.text('Discard your question?'), findsOneWidget);
+    });
+
+    testWidgets('Discard closes the chat', (tester) async {
+      final provider = await loadedProvider(tester);
+      await openDialog(tester, provider);
+      await tester.enterText(find.byType(TextField), 'Is it formal?');
+      await tester.pump();
+
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Discard'));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(AiDiscussionDialog), findsNothing);
+      expect(find.text('open'), findsOneWidget);
+    });
+  });
 }

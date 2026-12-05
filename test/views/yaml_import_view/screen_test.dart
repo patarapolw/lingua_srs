@@ -636,6 +636,110 @@ vocabulary:
         .dy;
     expect(caretTop, greaterThanOrEqualTo(fieldTop));
   });
+
+  group('leaving with text not imported (#280)', () {
+    Future<void> openPushed(WidgetTester tester, YamlImportView view) async {
+      await tester.binding.setSurfaceSize(const Size(1200, 800));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Builder(
+            builder: (context) => Scaffold(
+              body: ElevatedButton(
+                onPressed: () =>
+                    Navigator.of(context)
+                        .push(MaterialPageRoute<void>(builder: (_) => view)),
+                child: const Text('Open import'),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.tap(find.text('Open import'));
+      await tester.pumpAndSettle();
+    }
+
+    /// Waits out transitions with the clock, not pumpAndSettle: a parse of
+    /// typed text may be showing its progress.
+    Future<void> settle(WidgetTester tester) async {
+      for (var i = 0; i < 5; i++) {
+        await tester.pump(const Duration(milliseconds: 400));
+      }
+    }
+
+    Future<void> pressBack(WidgetTester tester) async {
+      await tester.binding.handlePopRoute();
+      await settle(tester);
+    }
+
+    testWidgets('back with nothing typed leaves without asking', (
+      tester,
+    ) async {
+      await openPushed(tester, const YamlImportView());
+
+      await pressBack(tester);
+
+      expect(find.text('Discard changes?'), findsNothing);
+      expect(find.byType(YamlImportView), findsNothing);
+    });
+
+    testWidgets('back with typed text asks; Keep editing keeps it', (
+      tester,
+    ) async {
+      await openPushed(tester, const YamlImportView());
+      await tester.enterText(find.byType(TextField).last, '# Typed lesson');
+      await tester.pump();
+
+      await pressBack(tester);
+      expect(find.text('Discard changes?'), findsOneWidget);
+      expect(
+        find.text('The text you typed or pasted hasn\'t been imported.'),
+        findsOneWidget,
+      );
+
+      await tester.tap(find.text('Keep editing'));
+      await settle(tester);
+
+      expect(find.byType(YamlImportView), findsOneWidget);
+      expect(
+        tester.widget<TextField>(find.byType(TextField).last).controller?.text,
+        '# Typed lesson',
+      );
+    });
+
+    testWidgets('Discard leaves', (tester) async {
+      await openPushed(tester, const YamlImportView());
+      await tester.enterText(find.byType(TextField).last, '# Typed lesson');
+      await tester.pump();
+
+      await tester.tap(find.byType(BackButton));
+      await settle(tester);
+      await tester.tap(find.text('Discard'));
+      await settle(tester);
+
+      expect(find.byType(YamlImportView), findsNothing);
+      expect(find.text('Open import'), findsOneWidget);
+    });
+
+    testWidgets('prefilled text left as it was leaves without asking', (
+      tester,
+    ) async {
+      await openPushed(
+        tester,
+        const YamlImportView(
+          initialLessonName: 'Lesson 1',
+          initialYaml:
+              'vocabulary:\n  nouns:\n    - ko: "새"\n      en: "new"\n',
+          vocabularyOnly: true,
+        ),
+      );
+
+      await pressBack(tester);
+
+      expect(find.text('Discard changes?'), findsNothing);
+      expect(find.byType(YamlImportView), findsNothing);
+    });
+  });
 }
 
 /// The app showing the lessons of [shown], a language key.

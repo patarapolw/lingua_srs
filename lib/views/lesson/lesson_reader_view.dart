@@ -13,6 +13,7 @@ import '../../services/yaml_parser_service.dart';
 import '../../widgets/lesson/lesson_content_view.dart';
 import '../../widgets/markdown/markdown_editor.dart';
 import '../../widgets/markdown/markdown_text_field.dart';
+import '../../widgets/unsaved_changes_scope.dart';
 import '../ai/ai_discussion_dialog.dart';
 import 'lesson_detail_view.dart';
 
@@ -386,6 +387,17 @@ class _LessonMarkdownEditorState extends State<_LessonMarkdownEditor> {
 
   @override
   Widget build(BuildContext context) {
+    return ValueListenableBuilder<TextEditingValue>(
+      valueListenable: _controller,
+      builder: (context, value, child) => UnsavedChangesScope(
+        hasChanges: value.text != widget.lesson.markdownContent,
+        child: child!,
+      ),
+      child: _editor(context),
+    );
+  }
+
+  Widget _editor(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
         title: Text('Edit ${widget.lesson.displayTitle}'),

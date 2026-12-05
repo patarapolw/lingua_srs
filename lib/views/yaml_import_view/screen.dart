@@ -4,6 +4,20 @@ part of '../yaml_import_view.dart';
 mixin _ScreenArea on _YamlImportViewStateBase {
   @override
   Widget build(BuildContext context) {
+    // Typed or pasted text is lost on leaving: ask first, unless it is still
+    // the text the screen opened with (#280).
+    return ValueListenableBuilder<TextEditingValue>(
+      valueListenable: _yamlController,
+      builder: (context, value, child) => UnsavedChangesScope(
+        hasChanges: value.text.trim() != (widget.initialYaml ?? '').trim(),
+        message: 'The text you typed or pasted hasn\'t been imported.',
+        child: child!,
+      ),
+      child: _screen(context),
+    );
+  }
+
+  Widget _screen(BuildContext context) {
     final theme = Theme.of(context);
     final compactBar = MediaQuery.sizeOf(context).width < 700;
     // Another app's export the language shown can be imported from (a

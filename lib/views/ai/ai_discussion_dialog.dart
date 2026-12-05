@@ -24,6 +24,7 @@ import '../../widgets/ai/ai_discussion_suggestion_tile.dart';
 import '../../widgets/ai/ai_question_chip.dart';
 import '../../widgets/emphasis_text.dart';
 import '../../widgets/markdown/markdown_content.dart';
+import '../../widgets/unsaved_changes_scope.dart';
 import 'ai_settings_dialog.dart';
 import 'related_ai_discussions_sheet.dart';
 import '../vocab/vocab_edit_dialog.dart';
@@ -808,6 +809,17 @@ class _AiDiscussionDialogState extends State<AiDiscussionDialog> {
         : SuggestedQuestionSource.ai;
   }
 
+  /// Whether [text] in the question field is a question the learner typed
+  /// and has not sent: not empty, and not an offered question left as it
+  /// was tapped.
+  bool _hasDraft(String text) {
+    if (text.trim().isEmpty) return false;
+    final picked = _pickedQuestion;
+    return picked == null ||
+        AiQuestionSuggestions.questionKey(picked) !=
+            AiQuestionSuggestions.questionKey(text);
+  }
+
   void _selectSuggestedQuestion(String question, {bool typed = false}) {
     _pickedQuestion = question;
     _pickedSource = typed ? null : _sourceOf(question);
@@ -986,7 +998,7 @@ class _AiDiscussionDialogState extends State<AiDiscussionDialog> {
         !(lastSaved?.role == 'assistant' &&
             lastSaved?.content == _streamingAnswer);
 
-    return Dialog(
+    final dialog = Dialog(
       insetPadding: EdgeInsets.zero,
       alignment: Alignment.bottomCenter,
       shape: const RoundedRectangleBorder(
@@ -1067,7 +1079,8 @@ class _AiDiscussionDialogState extends State<AiDiscussionDialog> {
                     ),
                     IconButton(
                       tooltip: 'Close',
-                      onPressed: () => Navigator.of(context).pop(),
+                      // maybePop, so a typed question is asked about.
+                      onPressed: () => Navigator.of(context).maybePop(),
                       icon: const Icon(Icons.close),
                     ),
                   ],
@@ -1319,6 +1332,18 @@ class _AiDiscussionDialogState extends State<AiDiscussionDialog> {
           ),
         ),
       ),
+    );
+    // A question typed and not sent is lost on closing: ask first (#280).
+    // A suggestion tapped and sent as it was is not a draft.
+    return ValueListenableBuilder<TextEditingValue>(
+      valueListenable: _questionController,
+      builder: (context, value, child) => UnsavedChangesScope(
+        hasChanges: _hasDraft(value.text),
+        title: 'Discard your question?',
+        message: 'The question you typed hasn\'t been sent.',
+        child: child!,
+      ),
+      child: dialog,
     );
   }
 }
