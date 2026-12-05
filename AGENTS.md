@@ -60,7 +60,7 @@ Flutter app (Dart, `provider` state management). See [README.md](README.md) for 
 
 - Before making a code change that changes the UI in a way someone has to decide (which controls appear and where, their size and order, on-screen wording, what fits on a narrow phone), warn the person first, before writing the code. Name the UI choices, give your recommendation, and let them choose: decide now, or move that part to a local session, where the change can be seen on a device. A cloud session can't show the running app, so a layout it picks alone is often redone locally, as the No limit switch and limit chips of #331 were.
 - No warning is needed when there is no UI choice to make: logic, tests, docs, or a UI change whose look the issue or the person already settled.
-- The person's main phone is a foldable, a Galaxy Z Fold7. Folded it's a phone, about 411 dp wide. Unfolded it's 750 × 832 dp. That's under the rail's 800 dp, so upright it has the bottom bar, on a screen almost as wide as the 720 dp column some pages keep to. Turned on its side (832 × 750), it has the rail. When a UI choice depends on width, name how it looks in each of these, not only on a narrow phone.
+- The person's main phone is a foldable. Folded it's a phone, about 411 dp wide. Unfolded it's 750 × 832 dp. That's under the rail's 800 dp, so upright it has the bottom bar, on a screen almost as wide as the 720 dp column some pages keep to. Turned on its side (832 × 750), it has the rail. When a UI choice depends on width, name how it looks in each of these, not only on a narrow phone.
 
 ## Flutter in a cloud session (optional)
 
