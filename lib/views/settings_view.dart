@@ -34,7 +34,7 @@ import 'sync/recovery_code_dialog.dart';
 /// limits and the AI fields wait for Save in the app bar. Going back with
 /// unsaved changes asks to discard them first.
 ///
-/// As on Study activity, the language picker is at the top right. The limits
+/// As on Study activity, the language picker is in the app bar, beside Save. The limits
 /// and the language's AI instructions are those of the language picked; edits
 /// made for another language are kept until Save, which saves them all.
 class SettingsView extends StatefulWidget {
@@ -1241,6 +1241,9 @@ class _SettingsViewState extends State<SettingsView> {
         appBar: AppBar(
           title: const Text('Settings'),
           actions: [
+            // The switch, then Save at the far right, as the lessons
+            // screen has the switch, then its ⋮ and ⚙ buttons.
+            const LanguageSelector(),
             TextButton.icon(
               onPressed: _saving ? null : _save,
               icon: _saving
@@ -1252,8 +1255,6 @@ class _SettingsViewState extends State<SettingsView> {
                   : const Icon(Icons.save_outlined),
               label: const Text('Save'),
             ),
-            // At the top right, as on Study activity.
-            const LanguageSelector(),
             const SizedBox(width: 8),
           ],
         ),

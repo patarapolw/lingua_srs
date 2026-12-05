@@ -345,9 +345,7 @@ vocabulary:
       await tester.pumpAndSettle();
     }
 
-    testWidgets('the picker is in the app bar, last, as on Study activity', (
-      tester,
-    ) async {
+    testWidgets('the picker is in the app bar, left of Save', (tester) async {
       await openSettings(tester);
       final appBar = find.byType(AppBar);
       final picker = find.descendant(
@@ -356,8 +354,8 @@ vocabulary:
       );
       expect(picker, findsOneWidget);
       expect(
-        tester.getRect(picker).left,
-        greaterThan(tester.getRect(find.text('Save')).right),
+        tester.getRect(picker).right,
+        lessThanOrEqualTo(tester.getRect(find.text('Save')).left),
       );
     });
 
