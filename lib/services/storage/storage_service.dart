@@ -24,6 +24,7 @@ import 'secret_storage.dart';
 import '../sync/sync_change_tracker.dart';
 import '../sync/sync_pairing.dart';
 import '../sync/sync_record_cipher.dart';
+import '../perf_log.dart';
 import '../web_demo.dart';
 
 class StorageService {
@@ -953,7 +954,10 @@ class StorageService {
     );
   }
 
-  static Future<List<Sentence>> loadSentences() async {
+  static Future<List<Sentence>> loadSentences() =>
+      PerfLog.time('load.sentences', _loadSentences);
+
+  static Future<List<Sentence>> _loadSentences() async {
     final prefs = await SharedPreferences.getInstance();
     final jsonStr = prefs.getString(_keySentences);
     if (jsonStr == null || jsonStr.isEmpty) return [];
@@ -968,13 +972,17 @@ class StorageService {
     }
   }
 
-  static Future<void> saveSentences(List<Sentence> sentences) async {
-    final prefs = await SharedPreferences.getInstance();
-    final jsonStr = jsonEncode(sentences.map((s) => s.toJson()).toList());
-    await prefs.setString(_keySentences, jsonStr);
-  }
+  static Future<void> saveSentences(List<Sentence> sentences) =>
+      PerfLog.time('save.sentences', () async {
+        final prefs = await SharedPreferences.getInstance();
+        final jsonStr = jsonEncode(sentences.map((s) => s.toJson()).toList());
+        await prefs.setString(_keySentences, jsonStr);
+      });
 
-  static Future<List<Lesson>> loadLessons() async {
+  static Future<List<Lesson>> loadLessons() =>
+      PerfLog.time('load.lessons', _loadLessons);
+
+  static Future<List<Lesson>> _loadLessons() async {
     final prefs = await SharedPreferences.getInstance();
     final jsonStr = prefs.getString(_keyLessons);
 
@@ -998,7 +1006,10 @@ class StorageService {
     return [];
   }
 
-  static Future<void> saveLessons(List<Lesson> lessons) async {
+  static Future<void> saveLessons(List<Lesson> lessons) =>
+      PerfLog.time('save.lessons', () => _saveLessons(lessons));
+
+  static Future<void> _saveLessons(List<Lesson> lessons) async {
     final prefs = await SharedPreferences.getInstance();
     final markdownIds = <String>[];
     if (lessons.any((lesson) => lesson.markdownContent.isNotEmpty) ||

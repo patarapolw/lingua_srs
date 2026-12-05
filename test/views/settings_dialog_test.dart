@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
 import 'package:lingua_srs/models/vocab_item.dart';
+import 'package:lingua_srs/services/perf_log.dart';
 import 'package:lingua_srs/views/vocab/vocab_edit_dialog.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -80,6 +81,30 @@ void main() {
         find.byIcon(Icons.auto_awesome, skipOffstage: false),
         findsNothing,
       );
+    });
+  });
+
+  group('performance log', () {
+    tearDown(() => PerfLog.current = null);
+
+    Future<void> openBackup(WidgetTester tester) async {
+      await tester.tap(find.byTooltip('Settings'));
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.text('Backup and restore'));
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('no export in a build that records none', (tester) async {
+      await pumpApp(tester);
+      await openBackup(tester);
+      expect(find.text('Export performance log'), findsNothing);
+    });
+
+    testWidgets('an export while it records', (tester) async {
+      PerfLog.current = PerfLog(_NoSink());
+      await pumpApp(tester);
+      await openBackup(tester);
+      expect(find.text('Export performance log'), findsOneWidget);
     });
   });
 
@@ -212,4 +237,12 @@ vocabulary:
       expect(provider.languageAiInstructions('ko'), 'Give Hanja readings.');
     });
   });
+}
+
+class _NoSink implements PerfLogSink {
+  @override
+  Future<void> append(String lines) async {}
+
+  @override
+  Future<String> read() async => '';
 }

@@ -10,6 +10,7 @@ import 'package:qr_flutter/qr_flutter.dart';
 import 'package:provider/provider.dart';
 
 import '../providers/app_provider.dart';
+import '../services/perf_log.dart';
 import '../services/storage/backup_service.dart';
 import '../services/storage/storage_service.dart';
 import '../services/study/review_log.dart';
@@ -956,6 +957,33 @@ class _SettingsDialogState extends State<_SettingsDialogBody> {
     }
   }
 
+  /// Saves the performance log as JSON Lines (#367).
+  Future<void> _exportPerfLog() async {
+    final log = PerfLog.current;
+    if (log == null) return;
+    final messenger = ScaffoldMessenger.of(context);
+    setState(() => _saving = true);
+    try {
+      final lines = await log.read();
+      final saved = await FilePicker.saveFile(
+        dialogTitle: 'Save performance log',
+        fileName: PerfLog.exportFileName,
+        bytes: Uint8List.fromList(utf8.encode(lines)),
+      );
+      if (saved != null) {
+        messenger.showSnackBar(
+          const SnackBar(content: Text('Saved the performance log.')),
+        );
+      }
+    } catch (error) {
+      messenger.showSnackBar(
+        SnackBar(content: Text('Could not export the performance log: $error')),
+      );
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+  }
+
   Future<void> _restoreData() async {
     final provider = context.read<AppProvider>();
     setState(() => _saving = true);
@@ -1158,6 +1186,14 @@ class _SettingsDialogState extends State<_SettingsDialogBody> {
                       onPressed: _saving ? null : _exportReviewLog,
                       icon: const Icon(Icons.query_stats),
                       label: const Text('Export review log'),
+                    ),
+                  // PERF_LOG profile and release builds (#367); kept on the
+                  // device only, not in backups.
+                  if (PerfLog.enabled)
+                    OutlinedButton.icon(
+                      onPressed: _saving ? null : _exportPerfLog,
+                      icon: const Icon(Icons.speed),
+                      label: const Text('Export performance log'),
                     ),
                 ],
               ),

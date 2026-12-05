@@ -57,7 +57,16 @@ mixin _SyncArea on _AppProviderState {
     SyncResult? result;
     _syncShouldRetry = false;
     try {
-      final synced = await _queueSyncTracking(() => _runSync(pairing));
+      final synced = await PerfLog.time(
+        'sync',
+        () => _queueSyncTracking(() => _runSync(pairing)),
+        always: true,
+        detail: (synced) => {
+          'outcome': synced.outcome.name,
+          'pulled': synced.pulled,
+          'pushed': synced.pushed,
+        },
+      );
       result = synced;
       _syncProblem = switch (synced.outcome) {
         SyncOutcome.signInRejected => describeSyncError(
@@ -129,16 +138,20 @@ mixin _SyncArea on _AppProviderState {
   /// them. Does nothing while signed out. See "Records" in `docs/sync.md`.
   Future<List<SyncRecordKey>> trackSyncChanges({DateTime? now}) {
     if (_syncPairing == null) return Future.value(const []);
-    return _queueSyncTracking(() async {
-      final tracker = await StorageService.loadSyncChangeTracker();
-      final changed = tracker.track(
-        syncSnapshot(tracker.deviceId),
-        now: (now ?? DateTime.now()).millisecondsSinceEpoch,
-        stampNew: SyncSnapshot.knownChangeTime,
-      );
-      await StorageService.saveSyncChangeTracker(tracker);
-      return changed;
-    });
+    return _queueSyncTracking(
+      () => PerfLog.time('sync.track', () => _trackSyncChanges(now)),
+    );
+  }
+
+  Future<List<SyncRecordKey>> _trackSyncChanges(DateTime? now) async {
+    final tracker = await StorageService.loadSyncChangeTracker();
+    final changed = tracker.track(
+      syncSnapshot(tracker.deviceId),
+      now: (now ?? DateTime.now()).millisecondsSinceEpoch,
+      stampNew: SyncSnapshot.knownChangeTime,
+    );
+    await StorageService.saveSyncChangeTracker(tracker);
+    return changed;
   }
 
   @override

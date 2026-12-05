@@ -46,6 +46,7 @@ import '../services/ai/suggested_question_taps.dart';
 import '../services/ai/typed_questions.dart';
 import '../services/ai/vocab_ai_service.dart';
 import '../services/lesson/vocabulary_section_move.dart';
+import '../services/perf_log.dart';
 import '../services/web_demo.dart';
 import '../services/yaml_parser_service.dart';
 
@@ -146,7 +147,18 @@ class AppProvider extends _AppProviderState
     init();
   }
 
-  Future<void> init() async {
+  Future<void> init() => PerfLog.time(
+    'load',
+    _init,
+    always: true,
+    detail: (_) => {
+      'lessons': _lessons.length,
+      'words': _lessons.fold<int>(0, (sum, l) => sum + l.vocabularies.length),
+      'sentences': _sentences.length,
+    },
+  );
+
+  Future<void> _init() async {
     _isLoading = true;
     notifyListeners();
 
@@ -262,8 +274,10 @@ class AppProvider extends _AppProviderState
 
   @override
   Future<void> saveState() async {
-    await StorageService.saveLessons(_lessons);
-    await StorageService.saveSentences(_sentences);
+    await PerfLog.time('saveState', () async {
+      await StorageService.saveLessons(_lessons);
+      await StorageService.saveSentences(_sentences);
+    });
     notifyListeners();
   }
 }

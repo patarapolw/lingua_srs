@@ -1,7 +1,0 @@
-<component name="ProjectRunConfigurationManager">
-  <configuration default="false" name="lingua_srs (review log, profile)" type="FlutterRunConfigurationType" factoryName="Flutter">
-    <option name="additionalArgs" value="--profile --dart-define=REVIEW_LOG=true" />
-    <option name="filePath" value="$PROJECT_DIR$/lib/main.dart" />
-    <method v="2" />
-  </configuration>
-</component>
