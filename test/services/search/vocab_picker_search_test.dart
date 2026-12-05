@@ -3,12 +3,17 @@ import 'package:lingua_srs/models/vocab_item.dart';
 import 'package:lingua_srs/models/vocab_merge_record.dart';
 import 'package:lingua_srs/services/search/vocab_picker_search.dart';
 
-VocabGroup vg(String id, String ko, String en, {String pos = 'adjectives'}) =>
-    VocabGroup(
-      id: id,
-      entry: VocabItem(id: id, targetWord: ko, translation: en, pos: pos),
-      reviews: 0,
-    )..lessonTitles.add('L');
+VocabGroup vg(
+  String id,
+  String ko,
+  String en, {
+  String pos = 'adjectives',
+  int reviews = 0,
+}) => VocabGroup(
+  id: id,
+  entry: VocabItem(id: id, targetWord: ko, translation: en, pos: pos),
+  reviews: reviews,
+)..lessonTitles.add('L');
 
 void main() {
   final current = vg('cur', '아름답다', 'beautiful');
@@ -139,6 +144,42 @@ void main() {
       expect({pairs.first.a.id, pairs.first.b.id}, {'cur', 'same'});
       expect(pairs.first.matches, contains(PickerMatch.sameKorean));
       expect(pairIds(pairs), hasLength(pairs.length));
+    });
+
+    group('pairs whose merge needs a choice come first', () {
+      // Three pairs alike enough to be found, each of one Korean word.
+      final words = [
+        vg('pear-a', '배', 'pear', pos: 'nouns'),
+        vg('pear-b', '배', 'pear', pos: 'nouns'),
+        vg('water-a', '물', 'water', pos: 'nouns', reviews: 3),
+        vg('water-b', '물', 'the water', pos: 'nouns'),
+        vg('big-a', '크다', 'big', reviews: 2),
+        vg('big-b', '크다', 'to be big', reviews: 5),
+      ];
+      List<Set<String>> order(List<DuplicatePair> pairs) => [
+        for (final pair in pairs) {pair.a.id, pair.b.id},
+      ];
+      final expected = [
+        {'big-a', 'big-b'}, // both reviewed: which progress to keep?
+        {'water-a', 'water-b'}, // one reviewed
+        {'pear-a', 'pear-b'}, // neither, though the best match
+      ];
+
+      test('in likelyDuplicates', () {
+        expect(order(VocabPickerSearch.likelyDuplicates(words)), expected);
+      });
+
+      test('off the UI thread too', () async {
+        expect(
+          order(await VocabPickerSearch.likelyDuplicatesInBackground(words)),
+          expected,
+        );
+      });
+
+      test('before the limit, so none is cut off', () {
+        final pairs = VocabPickerSearch.likelyDuplicates(words, limit: 1);
+        expect(order(pairs), [expected.first]);
+      });
     });
 
     test('keeps an irregular stem with its other form', () {
