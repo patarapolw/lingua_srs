@@ -6,6 +6,7 @@ import 'package:provider/provider.dart';
 
 import '../../models/vocab_item.dart';
 import '../../models/vocab_merge_record.dart';
+import '../../models/vocab_merge_set.dart';
 import '../../providers/app_provider.dart';
 import '../../services/ai/vocab_ai_service.dart';
 import '../../services/search/vocab_picker_search.dart';
@@ -35,7 +36,7 @@ void showMergeUndoSnackBar(
   );
 }
 
-/// Manual flow: pick the other vocabulary, read the warning, confirm.
+/// Manual flow: tick the other vocabularies, read the warning, confirm.
 /// Returns true if a merge happened.
 Future<bool> startManualMerge(
   BuildContext context,
@@ -43,32 +44,56 @@ Future<bool> startManualMerge(
   String? note,
 }) async {
   final provider = context.read<AppProvider>();
-  final messenger = ScaffoldMessenger.of(context);
   final groups = provider.vocabGroups;
   final current = groups.firstWhere((g) => g.id == vocab.id);
 
-  final other = await showDialog<VocabGroup>(
+  final others = await showDialog<List<VocabGroup>>(
     context: context,
     builder: (_) => MergePickerDialog(current: current, groups: groups),
   );
-  if (other == null || !context.mounted) return false;
+  if (others == null || others.isEmpty || !context.mounted) return false;
+  return confirmAndMerge(context, [
+    VocabMergeSet([current, ...others]),
+  ], note: note);
+}
 
-  final survivorId = await showDialog<String>(
+/// Asks [ConfirmMergeDialog] which word of each set survives, merges every
+/// set, and offers one Undo for them all. Returns true if anything merged.
+@visibleForTesting
+Future<bool> confirmAndMerge(
+  BuildContext context,
+  List<VocabMergeSet> sets, {
+  String? note,
+}) async {
+  if (sets.isEmpty) return false;
+  final provider = context.read<AppProvider>();
+  final messenger = ScaffoldMessenger.of(context);
+  final survivors = await showDialog<List<String>>(
     context: context,
-    builder: (_) => ConfirmMergeDialog(a: current, b: other, note: note),
+    builder: (_) => ConfirmMergeDialog(sets: sets, note: note),
   );
-  if (survivorId == null) return false;
+  if (survivors == null) return false;
 
-  final absorbedId = survivorId == current.id ? other.id : current.id;
-  final record = await provider.mergeVocab(
-    survivorId: survivorId,
-    absorbedIds: [absorbedId],
+  final records = <VocabMergeRecord>[];
+  for (var i = 0; i < sets.length; i++) {
+    final record = await provider.mergeVocab(
+      survivorId: survivors[i],
+      absorbedIds: sets[i].absorbedIds(survivors[i]),
+    );
+    if (record != null) records.add(record);
+  }
+  if (records.isEmpty) return false;
+  showMergeUndoSnackBar(
+    messenger,
+    provider,
+    records,
+    text: records.length == 1 ? null : 'Merged ${records.length} groups.',
   );
-  if (record == null) return false;
-  showMergeUndoSnackBar(messenger, provider, [record]);
   return true;
 }
 
+/// Picks the words to merge into [current]: tick any number, then
+/// Merge selected. Pops with the ticked [VocabGroup]s, in the order ticked.
 @visibleForTesting
 class MergePickerDialog extends StatefulWidget {
   const MergePickerDialog({required this.current, required this.groups});
@@ -112,6 +137,9 @@ class _MergePickerDialogState extends State<MergePickerDialog> {
     widget.groups,
   );
 
+  /// Ticked words by id, in the order ticked. Kept while the search changes.
+  final _picked = <String, VocabGroup>{};
+
   List<_PickerRow> _rows() {
     if (_query.isNotEmpty) {
       return [
@@ -139,6 +167,14 @@ class _MergePickerDialogState extends State<MergePickerDialog> {
       for (final g in rest) _PickerRow.item(g),
     ];
   }
+
+  void _toggle(VocabGroup g, bool? on) => setState(() {
+    if (on ?? false) {
+      _picked[g.id] = g;
+    } else {
+      _picked.remove(g.id);
+    }
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -177,14 +213,16 @@ class _MergePickerDialogState extends State<MergePickerDialog> {
                         }
                         final g = row.group!;
                         final badge = _matchBadge(row.matches);
-                        return ListTile(
+                        return CheckboxListTile(
+                          controlAffinity: ListTileControlAffinity.leading,
+                          value: _picked.containsKey(g.id),
+                          onChanged: (on) => _toggle(g, on),
                           title: Text(g.label),
                           subtitle: Text(
                             '${g.entry.pos} • ${g.lessonTitles.join(', ')} • '
                             '${g.reviews} reviews'
                             '${badge.isEmpty ? '' : ' • $badge'}',
                           ),
-                          onTap: () => Navigator.pop(context, g),
                         );
                       },
                     ),
@@ -197,16 +235,38 @@ class _MergePickerDialogState extends State<MergePickerDialog> {
           onPressed: () => Navigator.pop(context),
           child: const Text('Cancel'),
         ),
+        FilledButton(
+          onPressed: _picked.isEmpty
+              ? null
+              : () => Navigator.pop(context, _picked.values.toList()),
+          child: Text('Merge selected (${_picked.length})'),
+        ),
       ],
     );
   }
 }
 
+/// The warning before a merge, for one set of words or a batch of them.
+/// Pops with the id of the survivor of each set, in order.
+///
+/// A set only asks whose progress to keep when two or more of its words
+/// have reviews; otherwise it says which one is kept. With two or more such
+/// choices, "Resolve the rest automatically" keeps the most reviewed word
+/// in every set whose choice wasn't touched, and hides those choices.
 @visibleForTesting
 class ConfirmMergeDialog extends StatefulWidget {
-  const ConfirmMergeDialog({required this.a, required this.b, this.note});
-  final VocabGroup a;
-  final VocabGroup b;
+  const ConfirmMergeDialog({super.key, required this.sets, this.note});
+
+  ConfirmMergeDialog.pair({
+    super.key,
+    required VocabGroup a,
+    required VocabGroup b,
+    this.note,
+  }) : sets = [
+         VocabMergeSet([a, b]),
+       ];
+
+  final List<VocabMergeSet> sets;
   final String? note;
 
   @override
@@ -214,30 +274,102 @@ class ConfirmMergeDialog extends StatefulWidget {
 }
 
 class _ConfirmMergeDialogState extends State<ConfirmMergeDialog> {
-  late String _survivorId = widget.b.reviews > widget.a.reviews
-      ? widget.b.id
-      : widget.a.id;
+  late final List<String> _survivors = [
+    for (final set in widget.sets) set.defaultSurvivor.id,
+  ];
+
+  /// Sets whose survivor was picked by hand.
+  final _touched = <int>{};
+  bool _autoResolve = false;
   bool _understood = false;
+
+  int get _choices => widget.sets.where((s) => s.needsChoice).length;
+
+  /// Whether set [i] shows its radio list.
+  bool _asks(int i) =>
+      widget.sets[i].needsChoice && (!_autoResolve || _touched.contains(i));
+
+  String _survivorOf(int i) => _asks(i) || !widget.sets[i].needsChoice
+      ? _survivors[i]
+      : widget.sets[i].defaultSurvivor.id;
+
+  Widget _choice(int i) {
+    final set = widget.sets[i];
+    final unreviewed = [
+      for (final word in set.words)
+        if (word.reviews == 0) word.label,
+    ];
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        RadioGroup<String>(
+          groupValue: _survivors[i],
+          onChanged: (v) => setState(() {
+            _survivors[i] = v ?? _survivors[i];
+            _touched.add(i);
+          }),
+          child: Column(
+            children: [
+              for (final g in set.reviewed)
+                RadioListTile<String>(
+                  value: g.id,
+                  title: Text('Keep progress of ${g.label}'),
+                  subtitle: Text(
+                    '${g.reviews} reviews • ${g.lessonTitles.join(', ')}',
+                  ),
+                ),
+            ],
+          ),
+        ),
+        if (unreviewed.isNotEmpty)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+            child: Text(
+              'Also merged, no reviews: ${unreviewed.join('; ')}',
+              style: Theme.of(context).textTheme.bodySmall,
+            ),
+          ),
+      ],
+    );
+  }
+
+  /// What happens to set [i] when nobody has to choose.
+  Widget _summary(int i) {
+    final set = widget.sets[i];
+    final survivorId = _survivorOf(i);
+    final survivor = set.words.firstWhere((w) => w.id == survivorId);
+    return ListTile(
+      leading: const Icon(Icons.merge_type),
+      title: Text('Keep progress of ${survivor.label}'),
+      subtitle: Text(
+        '${survivor.reviews} reviews • '
+        'merges ${set.words.where((w) => w.id != survivorId).map((w) => w.label).join('; ')}',
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    Widget option(VocabGroup g) => RadioListTile<String>(
-      value: g.id,
-      title: Text('Keep progress of ${g.label}'),
-      subtitle: Text('${g.reviews} reviews • ${g.lessonTitles.join(', ')}'),
-    );
+    final sets = widget.sets;
+    final single = sets.length == 1;
+    final others = single && sets.single.words.length == 2
+        ? 'the other one’s'
+        : 'the others’';
     return AlertDialog(
       icon: Icon(Icons.warning_amber_rounded, color: theme.colorScheme.error),
-      title: const Text('Merge these vocabularies?'),
+      title: Text(
+        single ? 'Merge these vocabularies?' : 'Merge ${sets.length} groups?',
+      ),
       content: SingleChildScrollView(
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text(
-              'They become one vocabulary in every lesson: shared SRS progress, '
-              'audio, notes and front hint. Each lesson keeps its own wording.',
+            Text(
+              '${single ? 'They become' : 'Each group becomes'} one '
+              'vocabulary in every lesson: shared SRS progress, audio, notes '
+              'and front hint. Each lesson keeps its own wording.',
             ),
             if (widget.note != null)
               Padding(
@@ -251,19 +383,31 @@ class _ConfirmMergeDialogState extends State<ConfirmMergeDialog> {
                 ),
               ),
             const SizedBox(height: 8),
-            RadioGroup<String>(
-              groupValue: _survivorId,
-              onChanged: (v) => setState(() => _survivorId = v ?? _survivorId),
-              child: Column(children: [option(widget.a), option(widget.b)]),
-            ),
+            if (_choices >= 2)
+              CheckboxListTile(
+                key: const ValueKey('merge-auto-resolve'),
+                contentPadding: EdgeInsets.zero,
+                controlAffinity: ListTileControlAffinity.leading,
+                value: _autoResolve,
+                onChanged: (v) => setState(() => _autoResolve = v ?? false),
+                title: const Text(
+                  'Resolve the rest automatically (keep the one with most '
+                  'reviews)',
+                ),
+              ),
+            for (var i = 0; i < sets.length; i++) ...[
+              if (i > 0) const Divider(),
+              _asks(i) ? _choice(i) : _summary(i),
+            ],
             CheckboxListTile(
+              key: const ValueKey('merge-understood'),
               contentPadding: EdgeInsets.zero,
               controlAffinity: ListTileControlAffinity.leading,
               value: _understood,
               onChanged: (v) => setState(() => _understood = v ?? false),
-              title: const Text(
-                'I understand the other one’s SRS progress and card hints will be discarded '
-                '(Undo brings them back).',
+              title: Text(
+                'I understand $others SRS progress and card hints will be '
+                'discarded (Undo brings them back).',
               ),
             ),
           ],
@@ -279,9 +423,11 @@ class _ConfirmMergeDialogState extends State<ConfirmMergeDialog> {
             backgroundColor: theme.colorScheme.error,
           ),
           onPressed: _understood
-              ? () => Navigator.pop(context, _survivorId)
+              ? () => Navigator.pop(context, [
+                  for (var i = 0; i < sets.length; i++) _survivorOf(i),
+                ])
               : null,
-          child: const Text('Merge'),
+          child: Text(single ? 'Merge' : 'Merge ${sets.length}'),
         ),
       ],
     );
@@ -461,7 +607,7 @@ class _AiMergeDialogState extends State<_AiMergeDialog> {
 enum _MoreMergeChoice { undo, ai }
 
 /// Find duplicates, from the lessons screen's ⋮ menu (named like the
-/// dialog it opens): pick a likely pair, or search for a word and pick what to
+/// dialog it opens): tick likely pairs, or search for a word and pick what to
 /// merge it with; then confirm, as when merging from a word's editor. Its
 /// own ⋮ menu offers Undo last merge and Suggest merges with AI.
 /// Returns true if something was merged.
@@ -493,26 +639,16 @@ Future<bool> showSuggestMerges(BuildContext context) async {
     return await showAiMergeSuggestions(context) ?? false;
   }
   if (picked is VocabGroup) return startManualMerge(context, picked.entry);
-  if (picked is! DuplicatePair) return false;
-
-  final survivorId = await showDialog<String>(
-    context: context,
-    builder: (_) => ConfirmMergeDialog(a: picked.a, b: picked.b),
+  if (picked is! List<DuplicatePair>) return false;
+  return confirmAndMerge(
+    context,
+    VocabMergeSet.fromPairs([for (final pair in picked) (pair.a, pair.b)]),
   );
-  if (survivorId == null) return false;
-  final absorbedId = survivorId == picked.a.id ? picked.b.id : picked.a.id;
-  final record = await provider.mergeVocab(
-    survivorId: survivorId,
-    absorbedIds: [absorbedId],
-  );
-  if (record == null) return false;
-  showMergeUndoSnackBar(messenger, provider, [record]);
-  return true;
 }
 
 /// Likely duplicate pairs across the collection; typing searches every word
-/// instead. Pops with the [DuplicatePair] or the [VocabGroup] picked, or
-/// with what was picked from its ⋮ menu.
+/// instead. Pops with the ticked [DuplicatePair]s, the [VocabGroup]
+/// searched and tapped, or what was picked from its ⋮ menu.
 @visibleForTesting
 class DuplicateMergesDialog extends StatefulWidget {
   const DuplicateMergesDialog({super.key, required this.groups});
@@ -527,6 +663,9 @@ class _DuplicateMergesDialogState extends State<DuplicateMergesDialog> {
   List<DuplicatePair>? _pairs;
   Object? _error;
 
+  /// Ticked pairs, by index in [_pairs]. Kept while searching.
+  final _selected = <int>{};
+
   @override
   void initState() {
     super.initState();
@@ -534,7 +673,10 @@ class _DuplicateMergesDialogState extends State<DuplicateMergesDialog> {
   }
 
   Future<void> _findPairs() async {
-    setState(() => _error = null);
+    setState(() {
+      _error = null;
+      _selected.clear();
+    });
     try {
       final pairs = await VocabPickerSearch.likelyDuplicatesInBackground(
         widget.groups,
@@ -575,12 +717,15 @@ class _DuplicateMergesDialogState extends State<DuplicateMergesDialog> {
       itemCount: pairs.length,
       itemBuilder: (_, i) {
         final pair = pairs[i];
-        return ListTile(
+        return CheckboxListTile(
+          controlAffinity: ListTileControlAffinity.leading,
+          value: _selected.contains(i),
+          onChanged: (on) => setState(
+            () => on ?? false ? _selected.add(i) : _selected.remove(i),
+          ),
           title: Text(pair.a.label),
           subtitle: Text('${pair.b.label}\n${_matchBadge(pair.matches)}'),
           isThreeLine: true,
-          trailing: const Icon(Icons.merge_type),
-          onTap: () => Navigator.pop(context, pair),
         );
       },
     );
@@ -685,6 +830,14 @@ class _DuplicateMergesDialogState extends State<DuplicateMergesDialog> {
         TextButton(
           onPressed: () => Navigator.pop(context),
           child: const Text('Cancel'),
+        ),
+        FilledButton(
+          onPressed: _selected.isEmpty
+              ? null
+              : () => Navigator.pop(context, <DuplicatePair>[
+                  for (final i in _selected.toList()..sort()) _pairs![i],
+                ]),
+          child: Text('Merge selected (${_selected.length})'),
         ),
       ],
     );
