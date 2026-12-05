@@ -150,7 +150,10 @@ mixin _SyncArea on _AppProviderState {
       now: (now ?? DateTime.now()).millisecondsSinceEpoch,
       stampNew: SyncSnapshot.knownChangeTime,
     );
-    await StorageService.saveSyncChangeTracker(tracker);
+    // Most calls find nothing new; then the state is as saved (#371).
+    if (tracker.revision > 0) {
+      await StorageService.saveSyncChangeTracker(tracker);
+    }
     return changed;
   }
 

@@ -199,6 +199,66 @@ void main() {
     });
   });
 
+  group('SyncChangeTracker.revision (#371)', () {
+    test('starts at 0, made or read', () {
+      final tracker = SyncChangeTracker()
+        ..track({
+          _lesson: {'title': 'A'},
+        }, now: 1);
+      expect(SyncChangeTracker().revision, 0);
+      expect(SyncChangeTracker.fromJson(tracker.toJson()).revision, 0);
+    });
+
+    test('goes up with a change, not with the same snapshot again', () {
+      final tracker = SyncChangeTracker();
+      tracker.track({
+        _lesson: {'title': 'A'},
+      }, now: 1);
+      final afterTrack = tracker.revision;
+      expect(afterTrack, greaterThan(0));
+
+      tracker.track({
+        _lesson: {'title': 'A'},
+      }, now: 2);
+      expect(tracker.revision, afterTrack);
+
+      tracker.track({
+        _lesson: {'title': 'B'},
+      }, now: 3);
+      expect(tracker.revision, greaterThan(afterTrack));
+    });
+
+    test('goes up with pushes, pulls and the cursor, not with no-ops', () {
+      final tracker = SyncChangeTracker()
+        ..track({
+          _lesson: {'title': 'A'},
+        }, now: 1);
+      var revision = tracker.revision;
+      void expectChange(void Function() change, {required bool changes}) {
+        change();
+        expect(tracker.revision, changes ? greaterThan(revision) : revision);
+        revision = tracker.revision;
+      }
+
+      // Pushed at another time: not this version, so nothing changes.
+      expectChange(() => tracker.markPushed(_lesson, 99), changes: false);
+      expectChange(() => tracker.markPushed(_lesson, 1), changes: true);
+      expectChange(() => tracker.markOnServer(_lesson), changes: false);
+      expectChange(() => tracker.cursor = 5, changes: true);
+      expectChange(() => tracker.cursor = 5, changes: false);
+      expectChange(() => tracker.hasPulled = true, changes: true);
+      expectChange(() => tracker.hasPulled = true, changes: false);
+      expectChange(
+        () => tracker.acceptRemote(_vocab, hash: 'h', updatedAt: 2),
+        changes: true,
+      );
+      expectChange(() => tracker.releaseParts(_card), changes: false);
+      expectChange(() => tracker.holdPart(_card, 1, [1]), changes: true);
+      expectChange(() => tracker.releaseParts(_card), changes: true);
+      expectChange(tracker.reset, changes: true);
+    });
+  });
+
   group('SyncChangeTracker pushing', () {
     test('lists pending records oldest change first', () {
       final tracker = SyncChangeTracker(deviceId: 'device');

@@ -104,8 +104,8 @@ class SyncChangeTracker {
     String? deviceId,
     Map<SyncRecordKey, SyncRecordState>? records,
     Map<SyncRecordKey, Map<int, String>>? heldParts,
-    this.cursor = 0,
-    this.hasPulled = false,
+    this._cursor = 0,
+    this._hasPulled = false,
   }) : deviceId = deviceId ?? const Uuid().v4(),
        _records = records ?? {},
        _heldParts = heldParts ?? {};
@@ -119,12 +119,32 @@ class SyncChangeTracker {
   final String deviceId;
 
   /// The `cursor` of the last pull: the next pull asks for changes after it.
-  int cursor;
+  int get cursor => _cursor;
+  set cursor(int value) {
+    if (value == _cursor) return;
+    _cursor = value;
+    _revision++;
+  }
+
+  int _cursor;
 
   /// This device has pulled from the account at least once since signing
   /// in. Until then its records are stamped with when they last really
   /// changed, so joining an account does not make them all the newest.
-  bool hasPulled;
+  bool get hasPulled => _hasPulled;
+  set hasPulled(bool value) {
+    if (value == _hasPulled) return;
+    _hasPulled = value;
+    _revision++;
+  }
+
+  bool _hasPulled;
+
+  /// Goes up with every change, so a save can be skipped when nothing
+  /// changed since the last one (#371). A tracker just made or read starts
+  /// at 0.
+  int get revision => _revision;
+  int _revision = 0;
 
   final Map<SyncRecordKey, SyncRecordState> _records;
 
@@ -187,6 +207,7 @@ class SyncChangeTracker {
         blocked: previous?.blocked ?? false,
         localOnly: previous == null || previous.localOnly,
       );
+      _revision++;
       changed.add(entry.key);
     }
 
@@ -197,6 +218,7 @@ class SyncChangeTracker {
       if (previous.localOnly) {
         // Such as a card or lesson merged into a pulled one on a first sync.
         _records.remove(key);
+        _revision++;
         continue;
       }
       _records[key] = SyncRecordState(
@@ -206,6 +228,7 @@ class SyncChangeTracker {
         parts: previous.parts,
         blocked: previous.blocked,
       );
+      _revision++;
       changed.add(key);
     }
     return changed;
@@ -222,6 +245,7 @@ class SyncChangeTracker {
       parts: parts,
       localOnly: false,
     );
+    _revision++;
   }
 
   /// The server has, or may have, a version of [key]: it was pulled, or a
@@ -230,6 +254,7 @@ class SyncChangeTracker {
     final state = _records[key];
     if (state == null || !state.localOnly) return;
     _records[key] = state.copyWith(localOnly: false);
+    _revision++;
   }
 
   /// Records a version pulled from the server, and now applied on this
@@ -249,6 +274,7 @@ class SyncChangeTracker {
       pending: false,
       parts: parts,
     );
+    _revision++;
   }
 
   /// Records a local version made at [updatedAt] that has to be pushed, such
@@ -264,6 +290,7 @@ class SyncChangeTracker {
       updatedAt: updatedAt,
       parts: previous?.parts ?? 0,
     );
+    _revision++;
   }
 
   /// The server has [key] from a newer app, at [updatedAt]. It is not pushed
@@ -278,11 +305,14 @@ class SyncChangeTracker {
       parts: previous?.parts ?? 0,
       blocked: true,
     );
+    _revision++;
   }
 
   /// Keeps a pulled part until its head can be joined.
-  void holdPart(SyncRecordKey head, int index, List<int> bytes) =>
-      _heldParts.putIfAbsent(head, () => {})[index] = base64.encode(bytes);
+  void holdPart(SyncRecordKey head, int index, List<int> bytes) {
+    _heldParts.putIfAbsent(head, () => {})[index] = base64.encode(bytes);
+    _revision++;
+  }
 
   /// The held parts of [head], by part number.
   Map<int, List<int>> heldParts(SyncRecordKey head) => {
@@ -291,7 +321,9 @@ class SyncChangeTracker {
   };
 
   /// Forgets the held parts of [head], once joined.
-  void releaseParts(SyncRecordKey head) => _heldParts.remove(head);
+  void releaseParts(SyncRecordKey head) {
+    if (_heldParts.remove(head) != null) _revision++;
+  }
 
   /// Forgets every record and the pull cursor, after signing out. The device
   /// id stays, so signing in again does not count this device's activity
@@ -301,6 +333,7 @@ class SyncChangeTracker {
     _heldParts.clear();
     cursor = 0;
     hasPulled = false;
+    _revision++;
   }
 
   Map<String, dynamic> toJson() => {

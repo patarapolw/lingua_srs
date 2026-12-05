@@ -287,7 +287,10 @@ class StorageService {
   }
 
   static Future<void> saveSyncChangeTracker(SyncChangeTracker tracker) async {
-    await (await _syncStateStore()).write(tracker);
+    await PerfLog.time(
+      'save.sync_state',
+      () async => (await _syncStateStore()).write(tracker),
+    );
     if (_detectsRestoredSyncState) await _markDevice(tracker.deviceId);
   }
 

@@ -89,7 +89,8 @@ class SyncEngine {
     required this.accountCreatedAt,
     required this.save,
     int Function()? clock,
-  }) : _clock = clock ?? (() => DateTime.now().millisecondsSinceEpoch);
+  }) : _clock = clock ?? (() => DateTime.now().millisecondsSinceEpoch),
+       _savedRevision = tracker.revision;
 
   /// A push of at least this many records goes in packs.
   static const packThreshold = 200;
@@ -102,10 +103,22 @@ class SyncEngine {
   /// The `createdAt` of the account the data key was unlocked for.
   final int? accountCreatedAt;
 
-  /// Saves [tracker]; called after the pull and after the push, so a failed
-  /// push does not repeat the pull.
+  /// Saves [tracker]. Called through [_save]: once before the push starts
+  /// (keeping what the pull brought, and which records the server may now
+  /// have) and once after it, and skipped when nothing changed (#371).
   final Future<void> Function() save;
   final int Function() _clock;
+
+  /// [SyncChangeTracker.revision] when [tracker] was last saved, or when
+  /// this engine was made from a tracker as saved.
+  int _savedRevision;
+
+  Future<void> _save() async {
+    final revision = tracker.revision;
+    if (revision == _savedRevision) return;
+    await save();
+    _savedRevision = revision;
+  }
 
   Future<SyncResult> sync() async {
     try {
@@ -337,7 +350,8 @@ class SyncEngine {
     }
     tracker.cursor = page.cursor;
     tracker.hasPulled = true;
-    await save();
+    // Saved with the push's first save, which comes next: a push that fails
+    // before it only means the same changes are pulled again.
     return (
       changed: changes.length,
       needsAppUpdate: needsAppUpdate,
@@ -451,18 +465,17 @@ class SyncEngine {
     // A batch can reach the server without its reply reaching this device,
     // so a record counts as on the server, and its later deletion is sent,
     // from the moment its push starts.
-    if (records.isNotEmpty) {
-      for (final record in sent) {
-        tracker.markOnServer(record.key);
-      }
-      await save();
+    for (final record in sent) {
+      tracker.markOnServer(record.key);
     }
+    // Also keeps what the pull brought.
+    await _save();
 
     try {
       if (records.isNotEmpty) await client.push(records, onBatch: markUpTo);
       markUpTo(records.length);
     } finally {
-      await save();
+      await _save();
     }
     return sent.length;
   }
