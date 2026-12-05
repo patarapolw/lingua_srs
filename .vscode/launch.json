@@ -25,7 +25,7 @@
         },
         // The sync server configurations pass the sync server address from
         // env.json (copy env.example.json). Without it the app has no Sync
-        // section. The review log configurations record the review log and
+        // section. The logging configurations record the review log and
         // show Export review log in Backup and restore in a fast build
         // (REVIEW_LOG, #361); they record the performance log too, with
         // Export performance log (PERF_LOG, #367).
@@ -36,21 +36,21 @@
             "toolArgs": ["--dart-define-from-file=env.json"]
         },
         {
-            "name": "lingua_srs (review log, profile mode)",
+            "name": "lingua_srs (logging, profile mode)",
             "request": "launch",
             "type": "dart",
             "flutterMode": "profile",
             "toolArgs": ["--dart-define=REVIEW_LOG=true", "--dart-define=PERF_LOG=true"]
         },
         {
-            "name": "lingua_srs (sync server, review log, profile mode)",
+            "name": "lingua_srs (sync server, logging, profile mode)",
             "request": "launch",
             "type": "dart",
             "flutterMode": "profile",
             "toolArgs": ["--dart-define-from-file=env.json", "--dart-define=REVIEW_LOG=true", "--dart-define=PERF_LOG=true"]
         },
         {
-            "name": "lingua_srs (sync server, review log, release mode)",
+            "name": "lingua_srs (sync server, logging, release mode)",
             "request": "launch",
             "type": "dart",
             "flutterMode": "release",
