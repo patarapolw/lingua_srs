@@ -204,7 +204,8 @@ vocabulary:
 
       await tester.tap(find.byTooltip('Settings'));
       await tester.pumpAndSettle();
-      expect(find.text('Limits for Mandarin Chinese (Taiwan)'), findsOneWidget);
+      expect(find.text('Mandarin Chinese (Taiwan)'), findsWidgets);
+      expect(find.byKey(const ValueKey('limits-language')), findsOneWidget);
       expect(
         find.widgetWithText(TextField, 'Max reviews per 24 hours'),
         findsOneWidget,
@@ -368,7 +369,10 @@ vocabulary:
 
       await pick(tester, 'Korean');
       expect(provider.activeLanguage, 'ko');
-      expect(find.text('Limits for Korean'), findsOneWidget);
+      expect(
+        tester.widget<Text>(find.byKey(const ValueKey('limits-language'))).data,
+        'Korean',
+      );
       expect(text(tester, reviewField()), '40');
       expect(text(tester, languageField()), '');
       expect(
@@ -376,6 +380,36 @@ vocabulary:
         findsOneWidget,
       );
     });
+
+    testWidgets(
+      'the limits of the language come first, with a note on its AI instructions',
+      (tester) async {
+        await openSettings(tester);
+        double top(Finder finder) => tester.getRect(finder).top;
+        final heading = find.byKey(const ValueKey('limits-language'));
+        final newCards = find.widgetWithText(
+          TextField,
+          'Max new cards per 24 hours',
+        );
+        expect(top(heading), lessThan(top(reviewField())));
+        expect(top(reviewField()), lessThan(top(newCards)));
+        // Its AI instructions are with the general ones, where AI features
+        // are turned off; the group says so.
+        final note = find.byKey(const ValueKey('language-ai-note'));
+        expect(
+          find.text(
+            'Mandarin Chinese AI instructions are below, under AI features.',
+          ),
+          findsOneWidget,
+        );
+        expect(top(newCards), lessThan(top(note)));
+        expect(top(note), lessThan(top(find.text('Backup and restore'))));
+        expect(
+          top(find.widgetWithText(TextField, 'Custom AI instructions')),
+          lessThan(top(languageField())),
+        );
+      },
+    );
 
     testWidgets('edits of each language are kept, and Save saves them all', (
       tester,

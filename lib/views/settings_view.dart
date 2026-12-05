@@ -1295,17 +1295,20 @@ class _SettingsViewState extends State<SettingsView> {
                   ),
                   const Divider(),
                   const SizedBox(height: 8),
+                  // The language's own settings: its limits, and a note on
+                  // where its AI instructions are. Named when there is a
+                  // choice.
                   if (provider.languages.length > 1 &&
                       _limitsLanguage != null) ...[
                     Text(
-                      'Limits for ${LanguageSelector.nameOf(_limitsLanguage!)}',
+                      LanguageSelector.nameOf(_limitsLanguage!),
                       key: const ValueKey('limits-language'),
                       style: theme.textTheme.titleMedium,
                     ),
                     const SizedBox(height: 4),
                     const Text(
                       'Each language has its own limits and AI instructions. '
-                      'Pick another language at the top right to set its own.',
+                      'Pick another language in the app bar to set its own.',
                     ),
                     const SizedBox(height: 16),
                   ],
@@ -1372,7 +1375,22 @@ class _SettingsViewState extends State<SettingsView> {
                       _maxNewCardsError = null;
                     }),
                   ),
-                  const SizedBox(height: 16),
+                  // Its AI instructions stay with the other AI settings,
+                  // where AI features are turned on and off.
+                  if (!WebDemo.enabled &&
+                      provider.showAi &&
+                      _languageAiInstructionsController != null) ...[
+                    const SizedBox(height: 16),
+                    Text(
+                      '$_languageAiName AI instructions are below, under AI '
+                      'features.',
+                      key: const ValueKey('language-ai-note'),
+                      style: theme.textTheme.bodySmall,
+                    ),
+                  ],
+                  const SizedBox(height: 8),
+                  const Divider(),
+                  const SizedBox(height: 8),
                   Text('Backup and restore', style: theme.textTheme.titleSmall),
                   const SizedBox(height: 8),
                   Text(
@@ -1919,6 +1937,12 @@ class _SettingsViewState extends State<SettingsView> {
     );
   }
 
+  /// The name the language's AI instructions go by: Mandarin's regions share
+  /// theirs, so it is *Mandarin Chinese* for each.
+  String get _languageAiName => LanguageSelector.nameOf(
+    AiQuestionSuggestions.learnerKey(_limitsLanguage!),
+  );
+
   List<Widget> _aiSection(ThemeData theme, AppProvider provider) => [
     Row(
       children: [
@@ -1941,11 +1965,7 @@ class _SettingsViewState extends State<SettingsView> {
         apiKeyController: _apiKeyController,
         instructionsController: _aiInstructionsController,
         languageInstructionsController: _languageAiInstructionsController,
-        languageName: _limitsLanguage == null
-            ? ''
-            : LanguageSelector.nameOf(
-                AiQuestionSuggestions.learnerKey(_limitsLanguage!),
-              ),
+        languageName: _limitsLanguage == null ? '' : _languageAiName,
         onRemoveApiKey: provider.deepSeekApiKey.isNotEmpty
             ? _removeApiKey
             : null,
