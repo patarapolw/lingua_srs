@@ -2,28 +2,64 @@ part of '../app_provider.dart';
 
 /// Deleting, moving and renaming lessons and folders; saving the hierarchy.
 mixin _LessonsArea on _AppProviderState {
-  // Delete lesson
-  Future<void> deleteLesson(String lessonId) async {
-    _lessons.removeWhere((l) => l.id == lessonId);
-    if (_selectedLessonId == lessonId) {
-      _selectedLessonId = _lessons.isNotEmpty ? _lessons.first.id : null;
-    }
-    await saveState();
+  /// Deletes the lesson [lessonId]. Its sentences and AI chats stay unless
+  /// [removeSentences] or [removeChats] says to remove those it leaves
+  /// behind ([leftoversOfLessons]).
+  Future<void> deleteLesson(
+    String lessonId, {
+    bool removeSentences = false,
+    bool removeChats = false,
+  }) => _deleteLessons(
+    {lessonId},
+    removeSentences: removeSentences,
+    removeChats: removeChats,
+  );
+
+  /// Deletes the lessons the list shows in [folderPath], as [deleteLesson].
+  Future<void> deleteLessonGroup(
+    List<String> folderPath, {
+    bool removeSentences = false,
+    bool removeChats = false,
+  }) async {
+    final deletedIds = _lessonIdsInGroup(folderPath);
+    if (deletedIds.isEmpty) return;
+    await _deleteLessons(
+      deletedIds,
+      removeSentences: removeSentences,
+      removeChats: removeChats,
+    );
   }
 
-  Future<void> deleteLessonGroup(List<String> folderPath) async {
-    // Only what the list shows: a folder can also hold lessons of another
-    // language, which stay.
-    final deletedIds = activeLessons
-        .where((lesson) => isHierarchyPathWithin(lesson.folderPath, folderPath))
-        .map((lesson) => lesson.id)
-        .toSet();
-    if (deletedIds.isEmpty) return;
+  /// The lessons [deleteLessonGroup] deletes.
+  @override
+  Set<String> _lessonIdsInGroup(List<String> folderPath) =>
+      // Only what the list shows: a folder can also hold lessons of another
+      // language, which stay.
+      activeLessons
+          .where(
+            (lesson) => isHierarchyPathWithin(lesson.folderPath, folderPath),
+          )
+          .map((lesson) => lesson.id)
+          .toSet();
 
+  Future<void> _deleteLessons(
+    Set<String> deletedIds, {
+    required bool removeSentences,
+    required bool removeChats,
+  }) async {
+    final leftovers = removeSentences || removeChats
+        ? _leftoversOf(deletedLessonIds: deletedIds)
+        : Leftovers.none;
+    _keepLanguageOfSentences(deletedIds);
     _lessons.removeWhere((lesson) => deletedIds.contains(lesson.id));
     if (_selectedLessonId != null && deletedIds.contains(_selectedLessonId)) {
       _selectedLessonId = _lessons.isNotEmpty ? _lessons.first.id : null;
     }
+    await _removeLeftovers(
+      leftovers,
+      sentences: removeSentences,
+      chats: removeChats,
+    );
     await saveState();
   }
 

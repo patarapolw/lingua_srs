@@ -10,6 +10,7 @@ import '../../services/study/card_preview.dart';
 import '../../widgets/audio/audio_button.dart';
 import '../../widgets/card_direction_chip.dart';
 import '../../widgets/emphasis_text.dart';
+import '../../widgets/lesson/delete_with_leftovers_dialog.dart';
 import '../../widgets/markdown/markdown_content.dart';
 import '../../widgets/vocab_forms.dart';
 import '../vocab/vocab_edit_dialog.dart';
@@ -194,31 +195,25 @@ class _LessonDetailViewState extends State<LessonDetailView> {
 
   Future<void> _confirmDeleteSection(Lesson lesson, _SectionRow section) async {
     final sectionName = section.path.last;
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text('Delete section "$sectionName"?'),
-        content: Text(
-          'This will delete the section and all ${section.vocabularyCount} vocabulary '
-          'entries inside it, including nested sections.',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('Cancel'),
-          ),
-          FilledButton(
-            style: FilledButton.styleFrom(
-              backgroundColor: Theme.of(ctx).colorScheme.error,
-            ),
-            onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('Delete section'),
-          ),
-        ],
-      ),
+    final provider = context.read<AppProvider>();
+    final choice = await showDeleteWithLeftoversDialog(
+      context,
+      title: 'Delete section "$sectionName"?',
+      message:
+          'This will delete the section and all ${section.vocabularyCount} '
+          'vocabulary entries inside it, including nested sections.',
+      confirmLabel: 'Delete section',
+      owner: 'this section',
+      leftovers: provider.leftoversOfSection(lesson.id, section.path),
     );
-    if (confirmed != true || !mounted) return;
-    await context.read<AppProvider>().deleteSection(lesson.id, section.path);
+    if (choice == null || !mounted) return;
+    await provider.deleteSection(
+      lesson.id,
+      section.path,
+      removeSentences: choice.removeSentences,
+      removeChats: choice.removeChats,
+    );
+    if (!mounted) return;
     setState(() {
       _collapsedSections.removeWhere(
         (key) => key == section.key || key.startsWith('${section.key}\u0000'),

@@ -25,6 +25,7 @@ import '../widgets/dialog_messenger.dart';
 import '../widgets/icon_switch.dart';
 import '../services/ai/ai_question_suggestions.dart';
 import '../widgets/language_selector.dart';
+import 'storage_cleanup_dialog.dart';
 import 'sync/pairing_confirmation.dart';
 import 'sync/recovery_code_dialog.dart';
 
@@ -902,6 +903,14 @@ class _SettingsDialogState extends State<_SettingsDialogBody> {
     }
   }
 
+  Future<void> _cleanUpStorage() async {
+    final removed = await showStorageCleanupDialog(context);
+    if (removed != null && mounted) {
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(removed)));
+    }
+  }
+
   Future<void> _backupData() async {
     setState(() => _saving = true);
     try {
@@ -1196,6 +1205,19 @@ class _SettingsDialogState extends State<_SettingsDialogBody> {
                       label: const Text('Export performance log'),
                     ),
                 ],
+              ),
+              const SizedBox(height: 16),
+              Text('Storage', style: theme.textTheme.titleSmall),
+              const SizedBox(height: 8),
+              const Text(
+                'Deleting a lesson keeps its sentences and AI chats unless '
+                'you choose otherwise. Remove the ones left behind here.',
+              ),
+              const SizedBox(height: 12),
+              OutlinedButton.icon(
+                onPressed: _saving ? null : _cleanUpStorage,
+                icon: const Icon(Icons.cleaning_services_outlined),
+                label: const Text('Clean up…'),
               ),
               const SizedBox(height: 24),
               if (WebDemo.enabled) ...[

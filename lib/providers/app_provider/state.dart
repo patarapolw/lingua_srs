@@ -188,6 +188,18 @@ abstract class _AppProviderState extends ChangeNotifier
   bool _canonicalizeSentencePool();
   Map<DateTime, ActivityShare> _activityDays(String? language);
   ({bool lessons, bool chats}) _mergeSameVirtualPathLessons();
+  Set<String> _lessonIdsInGroup(List<String> folderPath);
+  List<VocabItem> _vocabInSection(Lesson lesson, List<String> sectionPath);
+  Leftovers _leftoversOf({
+    Set<String> deletedLessonIds,
+    Iterable<VocabItem> deletedVocab,
+  });
+  Future<bool> _removeLeftovers(
+    Leftovers leftovers, {
+    required bool sentences,
+    required bool chats,
+  });
+  void _keepLanguageOfSentences(Set<String> deletedLessonIds);
 }
 
 const int _maxMergeHistory = 20;

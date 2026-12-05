@@ -1,0 +1,224 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:lingua_srs/models/ai_discussion_message.dart';
+import 'package:lingua_srs/models/lesson.dart';
+import 'package:lingua_srs/providers/app_provider.dart';
+import 'package:lingua_srs/services/ai/ai_discussion_search.dart';
+import 'package:lingua_srs/services/ai/lesson_ai_prompt.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+import '../../support/unit_test_storage.dart';
+
+const _korean = '''
+---
+vocabulary:
+  nouns:
+    - ko: 학생
+      en: student
+      examples:
+        - ko: 저는 **학생**이에요.
+          en: I am a **student**.
+---
+# Korean 1
+''';
+
+const _taiwan = '''
+---
+target: zh-TW
+vocabulary:
+  nouns:
+    - zh: 老師
+      en: teacher
+      examples:
+        - zh: 他是**老師**。
+          en: He is a **teacher**.
+  verbs:
+    - zh: 學
+      en: to study
+      section: Verbs
+      examples:
+        - zh: 我**學**中文。
+          en: I **study** Chinese.
+---
+# Taiwan 1
+''';
+
+// Shares 老師 with Taiwan 1.
+const _taiwanTwo = '''
+---
+target: zh-TW
+vocabulary:
+  nouns:
+    - zh: 老師
+      en: teacher
+---
+# Taiwan 2
+''';
+
+void main() {
+  setUpUnitTestStorage();
+
+  late AppProvider provider;
+
+  setUp(() async {
+    SharedPreferences.setMockInitialValues({
+      'lingua_srs_windows_legacy_migration_complete': true,
+      'lingua_srs_lessons': '[]',
+      'lingua_srs_sentences': '[]',
+    });
+    provider = AppProvider();
+    for (var i = 0; i < 100 && provider.isLoading; i++) {
+      await Future<void>.delayed(const Duration(milliseconds: 10));
+    }
+    expect(provider.isLoading, isFalse);
+  });
+
+  tearDown(() => provider.dispose());
+
+  String wordId(Lesson lesson, String word) =>
+      lesson.vocabularies.firstWhere((v) => v.targetWord == word).id;
+
+  Future<void> chat(String discussionId) => provider.addAiDiscussionMessage(
+    discussionId,
+    const AiDiscussionMessage(role: 'user', content: 'Why?'),
+  );
+
+  Set<String> sentenceTexts() => {
+    for (final sentence in provider.sentences) sentence.targetText,
+  };
+
+  test('deleting a lesson keeps its sentences and chats by default, and '
+      'saves the language of the sentences', () async {
+    await provider.importYaml(_korean);
+    final taiwan = await provider.importYaml(_taiwan);
+    final study = wordId(taiwan, '學');
+    await chat(AiDiscussionIds.forVocab(study));
+    await chat(LessonAiPrompt.discussionId(taiwan.id));
+    final before = provider.sentences.length;
+
+    await provider.deleteLesson(taiwan.id);
+
+    expect(provider.sentences, hasLength(before));
+    final kept = provider.sentences.firstWhere(
+      (sentence) => sentence.targetText == '我學中文。',
+    );
+    expect(kept.lessonId, taiwan.id);
+    expect(kept.language, 'zh');
+    // A sentence of a lesson that stays keeps no language of its own.
+    expect(
+      provider.sentences
+          .firstWhere((sentence) => sentence.targetText == '저는 학생이에요.')
+          .language,
+      isNull,
+    );
+    expect(provider.aiDiscussions.keys, {
+      AiDiscussionIds.forVocab(study),
+      LessonAiPrompt.discussionId(taiwan.id),
+    });
+    expect(provider.orphanedData.sentenceIds, hasLength(2));
+    expect(provider.orphanedData.discussionIds, hasLength(2));
+  });
+
+  test('re-importing a deleted lesson takes its kept sentences back', () async {
+    await provider.importYaml(_korean);
+    final taiwan = await provider.importYaml(_taiwan);
+    final before = sentenceTexts();
+    final count = provider.sentences.length;
+
+    await provider.deleteLesson(taiwan.id);
+    await provider.importYaml(_taiwan);
+
+    // Matched by their text, so there are no copies and nothing is left over.
+    expect(provider.sentences, hasLength(count));
+    expect(sentenceTexts(), before);
+    expect(provider.orphanedData.isEmpty, isTrue);
+  });
+
+  test('deleting a lesson can remove what only it used', () async {
+    await provider.importYaml(_korean);
+    final taiwan = await provider.importYaml(_taiwan);
+    final taiwanTwo = await provider.importYaml(_taiwanTwo);
+    final teacher = wordId(taiwan, '老師');
+    final study = wordId(taiwan, '學');
+    expect(wordId(taiwanTwo, '老師'), teacher);
+    await chat(AiDiscussionIds.forVocab(teacher));
+    await chat(AiDiscussionIds.forVocab(study));
+
+    final offered = provider.leftoversOfLessons({taiwan.id});
+    expect(offered.discussionIds, {AiDiscussionIds.forVocab(study)});
+
+    await provider.deleteLesson(
+      taiwan.id,
+      removeSentences: true,
+      removeChats: true,
+    );
+
+    expect(sentenceTexts(), {'저는 학생이에요.'});
+    // 老師 is still in Taiwan 2, so its chat stays.
+    expect(provider.aiDiscussions.keys, {AiDiscussionIds.forVocab(teacher)});
+    expect(provider.orphanedData.isEmpty, isTrue);
+  });
+
+  test('deleting a folder can remove only the sentences', () async {
+    await provider.importYaml(_korean);
+    final taiwan = await provider.importYaml(_taiwan);
+    await provider.moveLessonToFolder(taiwan.id, ['Unit']);
+    await provider.setActiveLanguage(taiwan.languageKey);
+    final study = wordId(taiwan, '學');
+    await chat(AiDiscussionIds.forVocab(study));
+
+    expect(provider.leftoversOfLessonGroup(['Unit']).sentenceIds, hasLength(2));
+    await provider.deleteLessonGroup(['Unit'], removeSentences: true);
+
+    expect(sentenceTexts(), {'저는 학생이에요.'});
+    expect(provider.aiDiscussions.keys, {AiDiscussionIds.forVocab(study)});
+  });
+
+  test('deleting a section can remove what only its words used', () async {
+    final taiwan = await provider.importYaml(_taiwan);
+    final study = wordId(taiwan, '學');
+    final teacher = wordId(taiwan, '老師');
+    await chat(AiDiscussionIds.forVocab(study));
+    await chat(AiDiscussionIds.forVocab(teacher));
+
+    final offered = provider.leftoversOfSection(taiwan.id, ['Verbs']);
+    expect(offered.sentenceIds, hasLength(1));
+    expect(offered.discussionIds, {AiDiscussionIds.forVocab(study)});
+
+    await provider.deleteSection(
+      taiwan.id,
+      ['Verbs'],
+      removeSentences: true,
+      removeChats: true,
+    );
+
+    expect(taiwan.vocabularies.map((v) => v.targetWord), ['老師']);
+    expect(sentenceTexts(), {'他是老師。'});
+    expect(provider.aiDiscussions.keys, {AiDiscussionIds.forVocab(teacher)});
+  });
+
+  test('a section deleted without removal keeps its sentences', () async {
+    final taiwan = await provider.importYaml(_taiwan);
+
+    await provider.deleteSection(taiwan.id, ['Verbs']);
+
+    expect(sentenceTexts(), {'他是老師。', '我學中文。'});
+  });
+
+  test('removeOrphanedData removes sentences and chats separately', () async {
+    await provider.importYaml(_korean);
+    final taiwan = await provider.importYaml(_taiwan);
+    final study = wordId(taiwan, '學');
+    await chat(AiDiscussionIds.forVocab(study));
+    await provider.deleteLesson(taiwan.id);
+
+    await provider.removeOrphanedData(chats: false);
+
+    expect(sentenceTexts(), {'저는 학생이에요.'});
+    expect(provider.aiDiscussions.keys, {AiDiscussionIds.forVocab(study)});
+
+    await provider.removeOrphanedData(sentences: false);
+
+    expect(provider.aiDiscussions, isEmpty);
+    expect(provider.orphanedData.isEmpty, isTrue);
+  });
+}
