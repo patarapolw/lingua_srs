@@ -29,46 +29,39 @@ import 'storage_cleanup_dialog.dart';
 import 'sync/pairing_confirmation.dart';
 import 'sync/recovery_code_dialog.dart';
 
-class SettingsDialog extends StatelessWidget {
+/// The Settings screen, a full page like the lesson, vocabulary and study
+/// screens (#382). Theme, autoplay, AI on/off and sync apply at once; the
+/// limits and the AI fields wait for Save in the app bar. Going back with
+/// unsaved changes asks to discard them first.
+class SettingsView extends StatefulWidget {
   final bool isDarkMode;
   final VoidCallback? onToggleTheme;
   final SyncAccountService? syncAccountService;
 
-  const SettingsDialog({
+  const SettingsView({
     super.key,
     this.isDarkMode = false,
     this.onToggleTheme,
     this.syncAccountService,
   });
 
-  /// The settings live below their own messenger, so that their snackbars
-  /// show on top of the dialog (#246).
-  @override
-  Widget build(BuildContext context) => DialogMessenger(
-    child: _SettingsDialogBody(
-      isDarkMode: isDarkMode,
-      onToggleTheme: onToggleTheme,
-      syncAccountService: syncAccountService,
+  /// Opens Settings as a page over [context].
+  static Future<void> show(
+    BuildContext context, {
+    bool isDarkMode = false,
+    VoidCallback? onToggleTheme,
+  }) => Navigator.of(context).push(
+    MaterialPageRoute<void>(
+      builder: (_) =>
+          SettingsView(isDarkMode: isDarkMode, onToggleTheme: onToggleTheme),
     ),
   );
-}
-
-class _SettingsDialogBody extends StatefulWidget {
-  final bool isDarkMode;
-  final VoidCallback? onToggleTheme;
-  final SyncAccountService? syncAccountService;
-
-  const _SettingsDialogBody({
-    required this.isDarkMode,
-    required this.onToggleTheme,
-    required this.syncAccountService,
-  });
 
   @override
-  State<_SettingsDialogBody> createState() => _SettingsDialogState();
+  State<SettingsView> createState() => _SettingsViewState();
 }
 
-class _SettingsDialogState extends State<_SettingsDialogBody> {
+class _SettingsViewState extends State<SettingsView> {
   late final TextEditingController _apiKeyController;
   late final TextEditingController _aiInstructionsController;
 
@@ -97,7 +90,7 @@ class _SettingsDialogState extends State<_SettingsDialogBody> {
   String? _maxReviewsError;
 
   /// The language whose limits the two limit fields show and save: the one
-  /// shown when the dialog opened.
+  /// shown when Settings opened.
   String? _limitsLanguage;
 
   /// Whether the *No limit* switches are on. 0 in a field is a limit of 0.
@@ -163,6 +156,52 @@ class _SettingsDialogState extends State<_SettingsDialogBody> {
     _maxNewCardsController = TextEditingController(
       text: '${maxNewCards ?? StorageService.defaultMaxNewCards24h}',
     );
+    _openedFields = _savedFields;
+  }
+
+  /// What Save would store, as it is now: compared with the values when
+  /// Settings opened to tell whether going back loses changes.
+  Object get _savedFields => (
+    _noReviewLimit,
+    _noReviewLimit ? '' : _maxReviewsController.text.trim(),
+    _noNewCardLimit,
+    _noNewCardLimit ? '' : _maxNewCardsController.text.trim(),
+    _apiKeyController.text,
+    _aiInstructionsController.text,
+    _languageAiInstructionsController?.text,
+  );
+
+  /// [_savedFields] when Settings opened.
+  late final Object _openedFields;
+
+  bool get _hasUnsavedChanges => _savedFields != _openedFields;
+
+  /// Leaves Settings, after asking to discard unsaved limits or AI fields.
+  Future<void> _leave() async {
+    if (_saving) return;
+    if (_hasUnsavedChanges) {
+      final discard = await showDialog<bool>(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: const Text('Discard changes?'),
+          content: const Text(
+            'Your changes to the limits and AI settings have not been saved.',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context, false),
+              child: const Text('Keep editing'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(context, true),
+              child: const Text('Discard'),
+            ),
+          ],
+        ),
+      );
+      if (discard != true || !mounted) return;
+    }
+    Navigator.of(context).pop();
   }
 
   @override
@@ -389,7 +428,7 @@ class _SettingsDialogState extends State<_SettingsDialogBody> {
       return;
     }
     // Taken before the awaits: checking the code takes a while, and the
-    // account is confirmed on the server even if this dialog is closed in the
+    // account is confirmed on the server even if Settings is closed in the
     // meantime (for example while reading the email in another app). The
     // sign-in has to be saved either way, or the code is used up and this
     // device is left signed out.
@@ -416,7 +455,7 @@ class _SettingsDialogState extends State<_SettingsDialogBody> {
       }
       // A new account gets a recovery code. It is made before the sign-in is
       // saved, while the keys derived for the signup are still at hand, and
-      // only while this dialog is open to show it. Not getting one does not
+      // only while Settings is open to show it. Not getting one does not
       // stop the sign-in: Settings can make one later.
       String? recoveryCode;
       var recoveryFailed = false;
@@ -473,7 +512,7 @@ class _SettingsDialogState extends State<_SettingsDialogBody> {
       return;
     }
     // Taken before the awaits: once the server has taken the new password,
-    // the sign-in has to be saved even if this dialog was closed meanwhile.
+    // the sign-in has to be saved even if Settings was closed meanwhile.
     final provider = context.read<AppProvider>();
     setState(() {
       _syncError = null;
@@ -1031,8 +1070,7 @@ class _SettingsDialogState extends State<_SettingsDialogBody> {
       await BackupService.restoreBackup(utf8.decode(bytes));
       await provider.init();
       if (mounted) {
-        // Settings closes, so the message goes to the page it was opened on.
-        DialogMessenger.parentOf(context)
+        ScaffoldMessenger.of(context)
             .showSnackBar(const SnackBar(content: Text('Backup restored.')));
         Navigator.of(context).pop();
       }
@@ -1052,358 +1090,585 @@ class _SettingsDialogState extends State<_SettingsDialogBody> {
     final theme = Theme.of(context);
     final provider = context.watch<AppProvider>();
     final syncPairing = provider.syncPairing;
-    return AlertDialog(
-      title: const Text('Settings'),
-      content: SizedBox(
-        width: 440,
-        child: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              if (widget.onToggleTheme != null)
-                Row(
-                  children: [
-                    const Expanded(child: Text('Theme')),
-                    IconSwitch(
-                      leading: Icons.light_mode,
-                      trailing: Icons.dark_mode,
-                      value: _darkMode,
-                      onChanged: (_) {
-                        widget.onToggleTheme!();
-                        setState(() => _darkMode = !_darkMode);
-                      },
-                    ),
-                  ],
-                ),
-              Row(
+    // Back goes through [_leave], which asks before discarding changes.
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) _leave();
+      },
+      child: Scaffold(
+        appBar: AppBar(
+          title: const Text('Settings'),
+          actions: [
+            TextButton.icon(
+              onPressed: _saving ? null : _save,
+              icon: _saving
+                  ? const SizedBox(
+                      width: 16,
+                      height: 16,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
+                  : const Icon(Icons.save_outlined),
+              label: const Text('Save'),
+            ),
+            const SizedBox(width: 12),
+          ],
+        ),
+        body: SingleChildScrollView(
+          padding: const EdgeInsets.all(16),
+          child: Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 720),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Expanded(child: Text('Autoplay audio')),
-                  IconSwitch(
-                    leading: Icons.volume_off,
-                    trailing: Icons.volume_up,
-                    value: provider.autoplayAudio,
-                    onChanged: (_) => provider.toggleAutoplay(),
-                  ),
-                ],
-              ),
-              const Divider(),
-              const SizedBox(height: 8),
-              if (provider.languages.length > 1 && _limitsLanguage != null) ...[
-                Text(
-                  'Limits for ${LanguageSelector.nameOf(_limitsLanguage!)}',
-                  key: const ValueKey('limits-language'),
-                  style: theme.textTheme.titleMedium,
-                ),
-                const SizedBox(height: 4),
-                const Text(
-                  'Each language has its own limits. Pick another language '
-                  'in the app bar to set its limits.',
-                ),
-                const SizedBox(height: 16),
-              ],
-              Text('Reviews', style: theme.textTheme.titleSmall),
-              const SizedBox(height: 8),
-              const Text(
-                'Maximum number of due cards you can review in any rolling 24-hour window. At 0, only the short repeats of cards you got wrong come up.',
-              ),
-              const SizedBox(height: 12),
-              TextField(
-                controller: _maxReviewsController,
-                enabled: !_noReviewLimit,
-                keyboardType: TextInputType.number,
-                decoration: InputDecoration(
-                  labelText: 'Max reviews per 24 hours',
-                  border: const OutlineInputBorder(),
-                  suffixText: 'cards',
-                  errorText: _maxReviewsError,
-                ),
-              ),
-              _limitRow(
-                noLimitKey: const ValueKey('no-review-limit'),
-                presets: const [50, 100, 200],
-                noLimit: _noReviewLimit,
-                onNoLimit: (value) => setState(() {
-                  _noReviewLimit = value;
-                  _maxReviewsError = null;
-                }),
-                onPreset: (value) => setState(() {
-                  _noReviewLimit = false;
-                  _maxReviewsController.text = '$value';
-                  _maxReviewsError = null;
-                }),
-              ),
-              const SizedBox(height: 16),
-              Text('New cards', style: theme.textTheme.titleSmall),
-              const SizedBox(height: 8),
-              const Text(
-                'Maximum number of never-seen cards you can start in any rolling 24-hour window. They are studied after your due reviews and do not use up the review limit. At 0, no new cards start, and Learn New Words is not offered.',
-              ),
-              const SizedBox(height: 12),
-              TextField(
-                controller: _maxNewCardsController,
-                enabled: !_noNewCardLimit,
-                keyboardType: TextInputType.number,
-                decoration: InputDecoration(
-                  labelText: 'Max new cards per 24 hours',
-                  border: const OutlineInputBorder(),
-                  suffixText: 'cards',
-                  errorText: _maxNewCardsError,
-                ),
-              ),
-              _limitRow(
-                noLimitKey: const ValueKey('no-new-card-limit'),
-                presets: const [0, 5, 10],
-                noLimit: _noNewCardLimit,
-                onNoLimit: (value) => setState(() {
-                  _noNewCardLimit = value;
-                  _maxNewCardsError = null;
-                }),
-                onPreset: (value) => setState(() {
-                  _noNewCardLimit = false;
-                  _maxNewCardsController.text = '$value';
-                  _maxNewCardsError = null;
-                }),
-              ),
-              const SizedBox(height: 16),
-              Text('Backup and restore', style: theme.textTheme.titleSmall),
-              const SizedBox(height: 8),
-              Text(
-                WebDemo.enabled
-                    ? 'Save your lessons and study progress to a file, or '
-                          'restore them in this browser.'
-                    : 'Save your lessons and study progress to a file, or restore them on this device. The DeepSeek API key and sync password are not included.',
-              ),
-              const SizedBox(height: 12),
-              Wrap(
-                spacing: 8,
-                children: [
-                  OutlinedButton.icon(
-                    onPressed: _saving ? null : _backupData,
-                    icon: const Icon(Icons.download),
-                    label: const Text('Back up'),
-                  ),
-                  OutlinedButton.icon(
-                    onPressed: _saving ? null : _restoreData,
-                    icon: const Icon(Icons.upload),
-                    label: const Text('Restore'),
-                  ),
-                  // Debug builds and REVIEW_LOG builds (#339, #361); the log is
-                  // in backups too.
-                  if (ReviewLog.enabled)
-                    OutlinedButton.icon(
-                      onPressed: _saving ? null : _exportReviewLog,
-                      icon: const Icon(Icons.query_stats),
-                      label: const Text('Export review log'),
-                    ),
-                  // PERF_LOG profile and release builds (#367); kept on the
-                  // device only, not in backups.
-                  if (PerfLog.enabled)
-                    OutlinedButton.icon(
-                      onPressed: _saving ? null : _exportPerfLog,
-                      icon: const Icon(Icons.speed),
-                      label: const Text('Export performance log'),
-                    ),
-                ],
-              ),
-              const SizedBox(height: 16),
-              Text('Storage', style: theme.textTheme.titleSmall),
-              const SizedBox(height: 8),
-              const Text(
-                'Deleting a lesson keeps its sentences and AI chats unless '
-                'you choose otherwise. Remove the ones left behind here.',
-              ),
-              const SizedBox(height: 12),
-              OutlinedButton.icon(
-                onPressed: _saving ? null : _cleanUpStorage,
-                icon: const Icon(Icons.cleaning_services_outlined),
-                label: const Text('Clean up…'),
-              ),
-              const SizedBox(height: 24),
-              if (WebDemo.enabled) ...[
-                Text('Web demo', style: theme.textTheme.titleSmall),
-                const SizedBox(height: 8),
-                const Text(WebDemo.settingsNote),
-              ],
-              if (!WebDemo.enabled &&
-                  (SyncPairing.defaultEndpoint != null ||
-                      syncPairing != null)) ...[
-                Text('Sync', style: theme.textTheme.titleSmall),
-                const SizedBox(height: 8),
-                if (syncPairing == null)
-                  AutofillGroup(
-                    onDisposeAction: AutofillContextAction.cancel,
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
+                  if (widget.onToggleTheme != null)
+                    Row(
                       children: [
-                        Text(
-                          _recoveringSyncAccount
-                              ? 'Forgot your password? Enter your email, the '
-                                    'recovery code you saved, and a new '
-                                    'password. Your other devices will need '
-                                    'the new password to sign in again.'
-                              : _creatingSyncAccount
-                              ? _awaitingSyncConfirmation
-                                    ? 'Enter the confirmation code sent by '
-                                          'email. If the address can be '
-                                          'registered, the code will arrive '
-                                          'shortly.'
-                                    : 'Create an account with a strong '
-                                          'passphrase. You must enter the '
-                                          'emailed code and tap Confirm email '
-                                          'before you can use it.'
-                              : 'Sign in with your email and password, or use '
-                                    'a one-time pairing link from another '
-                                    'device.',
+                        const Expanded(child: Text('Theme')),
+                        IconSwitch(
+                          leading: Icons.light_mode,
+                          trailing: Icons.dark_mode,
+                          value: _darkMode,
+                          onChanged: (_) {
+                            widget.onToggleTheme!();
+                            setState(() => _darkMode = !_darkMode);
+                          },
                         ),
-                        const SizedBox(height: 12),
-                        TextField(
-                          controller: _syncEmailController,
-                          enabled: !_awaitingSyncConfirmation,
-                          keyboardType: TextInputType.emailAddress,
-                          autocorrect: false,
-                          enableSuggestions: false,
-                          autofillHints: const [AutofillHints.email],
-                          decoration: const InputDecoration(
-                            labelText: 'Sync email',
-                            border: OutlineInputBorder(),
-                          ),
+                      ],
+                    ),
+                  Row(
+                    children: [
+                      const Expanded(child: Text('Autoplay audio')),
+                      IconSwitch(
+                        leading: Icons.volume_off,
+                        trailing: Icons.volume_up,
+                        value: provider.autoplayAudio,
+                        onChanged: (_) => provider.toggleAutoplay(),
+                      ),
+                    ],
+                  ),
+                  const Divider(),
+                  const SizedBox(height: 8),
+                  if (provider.languages.length > 1 &&
+                      _limitsLanguage != null) ...[
+                    Text(
+                      'Limits for ${LanguageSelector.nameOf(_limitsLanguage!)}',
+                      key: const ValueKey('limits-language'),
+                      style: theme.textTheme.titleMedium,
+                    ),
+                    const SizedBox(height: 4),
+                    const Text(
+                      'Each language has its own limits. Pick another language '
+                      'in the app bar to set its limits.',
+                    ),
+                    const SizedBox(height: 16),
+                  ],
+                  Text('Reviews', style: theme.textTheme.titleSmall),
+                  const SizedBox(height: 8),
+                  const Text(
+                    'Maximum number of due cards you can review in any rolling 24-hour window. At 0, only the short repeats of cards you got wrong come up.',
+                  ),
+                  const SizedBox(height: 12),
+                  TextField(
+                    controller: _maxReviewsController,
+                    enabled: !_noReviewLimit,
+                    keyboardType: TextInputType.number,
+                    decoration: InputDecoration(
+                      labelText: 'Max reviews per 24 hours',
+                      border: const OutlineInputBorder(),
+                      suffixText: 'cards',
+                      errorText: _maxReviewsError,
+                    ),
+                  ),
+                  _limitRow(
+                    noLimitKey: const ValueKey('no-review-limit'),
+                    presets: const [50, 100, 200],
+                    noLimit: _noReviewLimit,
+                    onNoLimit: (value) => setState(() {
+                      _noReviewLimit = value;
+                      _maxReviewsError = null;
+                    }),
+                    onPreset: (value) => setState(() {
+                      _noReviewLimit = false;
+                      _maxReviewsController.text = '$value';
+                      _maxReviewsError = null;
+                    }),
+                  ),
+                  const SizedBox(height: 16),
+                  Text('New cards', style: theme.textTheme.titleSmall),
+                  const SizedBox(height: 8),
+                  const Text(
+                    'Maximum number of never-seen cards you can start in any rolling 24-hour window. They are studied after your due reviews and do not use up the review limit. At 0, no new cards start, and Learn New Words is not offered.',
+                  ),
+                  const SizedBox(height: 12),
+                  TextField(
+                    controller: _maxNewCardsController,
+                    enabled: !_noNewCardLimit,
+                    keyboardType: TextInputType.number,
+                    decoration: InputDecoration(
+                      labelText: 'Max new cards per 24 hours',
+                      border: const OutlineInputBorder(),
+                      suffixText: 'cards',
+                      errorText: _maxNewCardsError,
+                    ),
+                  ),
+                  _limitRow(
+                    noLimitKey: const ValueKey('no-new-card-limit'),
+                    presets: const [0, 5, 10],
+                    noLimit: _noNewCardLimit,
+                    onNoLimit: (value) => setState(() {
+                      _noNewCardLimit = value;
+                      _maxNewCardsError = null;
+                    }),
+                    onPreset: (value) => setState(() {
+                      _noNewCardLimit = false;
+                      _maxNewCardsController.text = '$value';
+                      _maxNewCardsError = null;
+                    }),
+                  ),
+                  const SizedBox(height: 16),
+                  Text('Backup and restore', style: theme.textTheme.titleSmall),
+                  const SizedBox(height: 8),
+                  Text(
+                    WebDemo.enabled
+                        ? 'Save your lessons and study progress to a file, or '
+                              'restore them in this browser.'
+                        : 'Save your lessons and study progress to a file, or restore them on this device. The DeepSeek API key and sync password are not included.',
+                  ),
+                  const SizedBox(height: 12),
+                  Wrap(
+                    spacing: 8,
+                    children: [
+                      OutlinedButton.icon(
+                        onPressed: _saving ? null : _backupData,
+                        icon: const Icon(Icons.download),
+                        label: const Text('Back up'),
+                      ),
+                      OutlinedButton.icon(
+                        onPressed: _saving ? null : _restoreData,
+                        icon: const Icon(Icons.upload),
+                        label: const Text('Restore'),
+                      ),
+                      // Debug builds and REVIEW_LOG builds (#339, #361); the log is
+                      // in backups too.
+                      if (ReviewLog.enabled)
+                        OutlinedButton.icon(
+                          onPressed: _saving ? null : _exportReviewLog,
+                          icon: const Icon(Icons.query_stats),
+                          label: const Text('Export review log'),
                         ),
-                        if (_recoveringSyncAccount) ...[
-                          const SizedBox(height: 12),
-                          TextField(
-                            controller: _syncRecoveryCodeController,
-                            autocorrect: false,
-                            enableSuggestions: false,
-                            enableIMEPersonalizedLearning: false,
-                            textCapitalization: TextCapitalization.characters,
-                            onChanged: (_) => setState(() => _syncError = null),
-                            decoration: const InputDecoration(
-                              labelText: 'Recovery code',
-                              helperText:
-                                  '32 letters and digits, such as '
-                                  'XXXX-XXXX-…',
-                              border: OutlineInputBorder(),
+                      // PERF_LOG profile and release builds (#367); kept on the
+                      // device only, not in backups.
+                      if (PerfLog.enabled)
+                        OutlinedButton.icon(
+                          onPressed: _saving ? null : _exportPerfLog,
+                          icon: const Icon(Icons.speed),
+                          label: const Text('Export performance log'),
+                        ),
+                    ],
+                  ),
+                  const SizedBox(height: 16),
+                  Text('Storage', style: theme.textTheme.titleSmall),
+                  const SizedBox(height: 8),
+                  const Text(
+                    'Deleting a lesson keeps its sentences and AI chats unless '
+                    'you choose otherwise. Remove the ones left behind here.',
+                  ),
+                  const SizedBox(height: 12),
+                  OutlinedButton.icon(
+                    onPressed: _saving ? null : _cleanUpStorage,
+                    icon: const Icon(Icons.cleaning_services_outlined),
+                    label: const Text('Clean up…'),
+                  ),
+                  const SizedBox(height: 24),
+                  if (WebDemo.enabled) ...[
+                    Text('Web demo', style: theme.textTheme.titleSmall),
+                    const SizedBox(height: 8),
+                    const Text(WebDemo.settingsNote),
+                  ],
+                  if (!WebDemo.enabled &&
+                      (SyncPairing.defaultEndpoint != null ||
+                          syncPairing != null)) ...[
+                    Text('Sync', style: theme.textTheme.titleSmall),
+                    const SizedBox(height: 8),
+                    if (syncPairing == null)
+                      AutofillGroup(
+                        onDisposeAction: AutofillContextAction.cancel,
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              _recoveringSyncAccount
+                                  ? 'Forgot your password? Enter your email, the '
+                                        'recovery code you saved, and a new '
+                                        'password. Your other devices will need '
+                                        'the new password to sign in again.'
+                                  : _creatingSyncAccount
+                                  ? _awaitingSyncConfirmation
+                                        ? 'Enter the confirmation code sent by '
+                                              'email. If the address can be '
+                                              'registered, the code will arrive '
+                                              'shortly.'
+                                        : 'Create an account with a strong '
+                                              'passphrase. You must enter the '
+                                              'emailed code and tap Confirm email '
+                                              'before you can use it.'
+                                  : 'Sign in with your email and password, or use '
+                                        'a one-time pairing link from another '
+                                        'device.',
                             ),
-                          ),
-                        ],
-                        const SizedBox(height: 12),
-                        TextField(
-                          controller: _syncPasswordController,
-                          enabled: !_awaitingSyncConfirmation,
-                          obscureText: _obscureSyncPassword,
-                          autocorrect: false,
-                          enableSuggestions: false,
-                          autofillHints: [
-                            _creatingSyncAccount || _recoveringSyncAccount
-                                ? AutofillHints.newPassword
-                                : AutofillHints.password,
-                          ],
-                          onChanged: (_) => setState(() => _syncError = null),
-                          decoration: InputDecoration(
-                            labelText:
-                                _creatingSyncAccount || _recoveringSyncAccount
-                                ? 'New sync password'
-                                : 'Sync password',
-                            border: const OutlineInputBorder(),
-                            suffixIcon: _passwordVisibilityButton(
-                              _obscureSyncPassword,
-                              () => setState(
-                                () => _obscureSyncPassword =
-                                    !_obscureSyncPassword,
+                            const SizedBox(height: 12),
+                            TextField(
+                              controller: _syncEmailController,
+                              enabled: !_awaitingSyncConfirmation,
+                              keyboardType: TextInputType.emailAddress,
+                              autocorrect: false,
+                              enableSuggestions: false,
+                              autofillHints: const [AutofillHints.email],
+                              decoration: const InputDecoration(
+                                labelText: 'Sync email',
+                                border: OutlineInputBorder(),
                               ),
                             ),
-                          ),
-                        ),
-                        if (_choosingNewPassword) ...[
-                          const SizedBox(height: 12),
-                          TextField(
-                            controller: _syncConfirmPasswordController,
-                            obscureText: _obscureSyncConfirmPassword,
-                            autocorrect: false,
-                            enableSuggestions: false,
-                            autofillHints: const [AutofillHints.newPassword],
-                            onChanged: (_) => setState(() => _syncError = null),
-                            decoration: InputDecoration(
-                              labelText: 'Confirm sync password',
-                              border: OutlineInputBorder(),
-                              suffixIcon: _passwordVisibilityButton(
-                                _obscureSyncConfirmPassword,
-                                () => setState(
-                                  () => _obscureSyncConfirmPassword =
-                                      !_obscureSyncConfirmPassword,
+                            if (_recoveringSyncAccount) ...[
+                              const SizedBox(height: 12),
+                              TextField(
+                                controller: _syncRecoveryCodeController,
+                                autocorrect: false,
+                                enableSuggestions: false,
+                                enableIMEPersonalizedLearning: false,
+                                textCapitalization:
+                                    TextCapitalization.characters,
+                                onChanged: (_) =>
+                                    setState(() => _syncError = null),
+                                decoration: const InputDecoration(
+                                  labelText: 'Recovery code',
+                                  helperText:
+                                      '32 letters and digits, such as '
+                                      'XXXX-XXXX-…',
+                                  border: OutlineInputBorder(),
+                                ),
+                              ),
+                            ],
+                            const SizedBox(height: 12),
+                            TextField(
+                              controller: _syncPasswordController,
+                              enabled: !_awaitingSyncConfirmation,
+                              obscureText: _obscureSyncPassword,
+                              autocorrect: false,
+                              enableSuggestions: false,
+                              autofillHints: [
+                                _creatingSyncAccount || _recoveringSyncAccount
+                                    ? AutofillHints.newPassword
+                                    : AutofillHints.password,
+                              ],
+                              onChanged: (_) =>
+                                  setState(() => _syncError = null),
+                              decoration: InputDecoration(
+                                labelText:
+                                    _creatingSyncAccount ||
+                                        _recoveringSyncAccount
+                                    ? 'New sync password'
+                                    : 'Sync password',
+                                border: const OutlineInputBorder(),
+                                suffixIcon: _passwordVisibilityButton(
+                                  _obscureSyncPassword,
+                                  () => setState(
+                                    () => _obscureSyncPassword =
+                                        !_obscureSyncPassword,
+                                  ),
                                 ),
                               ),
                             ),
-                          ),
-                          const SizedBox(height: 8),
-                          const Text(
-                            'Use 15–64 characters. Avoid common or breached '
-                            'passwords.',
-                          ),
-                          if (_syncPasswordController.text.isNotEmpty &&
-                              _newAccountPasswordError != null) ...[
-                            const SizedBox(height: 6),
-                            Text(
-                              _newAccountPasswordError!,
-                              style: TextStyle(color: theme.colorScheme.error),
-                            ),
-                          ],
-                          if (_syncPasswordController.text.isNotEmpty &&
-                              _syncPasswordController.text !=
-                                  _syncConfirmPasswordController.text) ...[
-                            const SizedBox(height: 6),
-                            Text(
-                              'Passwords do not match.',
-                              style: TextStyle(color: theme.colorScheme.error),
-                            ),
-                          ],
-                          TextButton.icon(
-                            onPressed: _saving
-                                ? null
-                                : _generateAccountPassphrase,
-                            icon: const Icon(Icons.auto_awesome),
-                            label: const Text('Generate passphrase'),
-                          ),
-                        ],
-                        if (_creatingSyncAccount &&
-                            _awaitingSyncConfirmation) ...[
-                          const SizedBox(height: 12),
-                          TextField(
-                            controller: _syncConfirmationCodeController,
-                            keyboardType: TextInputType.number,
-                            textInputAction: TextInputAction.done,
-                            autocorrect: false,
-                            enableSuggestions: false,
-                            autofillHints: const [AutofillHints.oneTimeCode],
-                            inputFormatters: [
-                              FilteringTextInputFormatter.digitsOnly,
-                              LengthLimitingTextInputFormatter(8),
+                            if (_choosingNewPassword) ...[
+                              const SizedBox(height: 12),
+                              TextField(
+                                controller: _syncConfirmPasswordController,
+                                obscureText: _obscureSyncConfirmPassword,
+                                autocorrect: false,
+                                enableSuggestions: false,
+                                autofillHints: const [
+                                  AutofillHints.newPassword,
+                                ],
+                                onChanged: (_) =>
+                                    setState(() => _syncError = null),
+                                decoration: InputDecoration(
+                                  labelText: 'Confirm sync password',
+                                  border: OutlineInputBorder(),
+                                  suffixIcon: _passwordVisibilityButton(
+                                    _obscureSyncConfirmPassword,
+                                    () => setState(
+                                      () => _obscureSyncConfirmPassword =
+                                          !_obscureSyncConfirmPassword,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(height: 8),
+                              const Text(
+                                'Use 15–64 characters. Avoid common or breached '
+                                'passwords.',
+                              ),
+                              if (_syncPasswordController.text.isNotEmpty &&
+                                  _newAccountPasswordError != null) ...[
+                                const SizedBox(height: 6),
+                                Text(
+                                  _newAccountPasswordError!,
+                                  style: TextStyle(
+                                    color: theme.colorScheme.error,
+                                  ),
+                                ),
+                              ],
+                              if (_syncPasswordController.text.isNotEmpty &&
+                                  _syncPasswordController.text !=
+                                      _syncConfirmPasswordController.text) ...[
+                                const SizedBox(height: 6),
+                                Text(
+                                  'Passwords do not match.',
+                                  style: TextStyle(
+                                    color: theme.colorScheme.error,
+                                  ),
+                                ),
+                              ],
+                              TextButton.icon(
+                                onPressed: _saving
+                                    ? null
+                                    : _generateAccountPassphrase,
+                                icon: const Icon(Icons.auto_awesome),
+                                label: const Text('Generate passphrase'),
+                              ),
                             ],
-                            onChanged: (_) {
-                              setState(() {});
-                              if (_hasConfirmationCode && !_saving) {
-                                _confirmSyncAccount();
-                              }
-                            },
-                            onSubmitted: (_) {
-                              if (_hasConfirmationCode && !_saving) {
-                                _confirmSyncAccount();
-                              }
-                            },
-                            decoration: const InputDecoration(
-                              labelText: 'Email confirmation code',
-                              helperText: 'The 8-digit code from the email',
-                              border: OutlineInputBorder(),
+                            if (_creatingSyncAccount &&
+                                _awaitingSyncConfirmation) ...[
+                              const SizedBox(height: 12),
+                              TextField(
+                                controller: _syncConfirmationCodeController,
+                                keyboardType: TextInputType.number,
+                                textInputAction: TextInputAction.done,
+                                autocorrect: false,
+                                enableSuggestions: false,
+                                autofillHints: const [
+                                  AutofillHints.oneTimeCode,
+                                ],
+                                inputFormatters: [
+                                  FilteringTextInputFormatter.digitsOnly,
+                                  LengthLimitingTextInputFormatter(8),
+                                ],
+                                onChanged: (_) {
+                                  setState(() {});
+                                  if (_hasConfirmationCode && !_saving) {
+                                    _confirmSyncAccount();
+                                  }
+                                },
+                                onSubmitted: (_) {
+                                  if (_hasConfirmationCode && !_saving) {
+                                    _confirmSyncAccount();
+                                  }
+                                },
+                                decoration: const InputDecoration(
+                                  labelText: 'Email confirmation code',
+                                  helperText: 'The 8-digit code from the email',
+                                  border: OutlineInputBorder(),
+                                ),
+                              ),
+                              const SizedBox(height: 8),
+                              const Text(
+                                'You are signed in as soon as the 8-digit code is '
+                                'entered. Saving the password in your password '
+                                'manager does not confirm the account.',
+                              ),
+                            ],
+                            if (_syncError != null) ...[
+                              const SizedBox(height: 8),
+                              Text(
+                                _syncError!,
+                                style: TextStyle(
+                                  color: theme.colorScheme.error,
+                                ),
+                              ),
+                            ],
+                            if (_creatingSyncAccount &&
+                                _awaitingSyncConfirmation)
+                              TextButton(
+                                onPressed: _saving
+                                    ? null
+                                    : _deleteUnconfirmedAccount,
+                                child: const Text('Delete unconfirmed account'),
+                              ),
+                            const SizedBox(height: 12),
+                            Wrap(
+                              spacing: 8,
+                              children: [
+                                if (_recoveringSyncAccount)
+                                  FilledButton(
+                                    onPressed: _saving || !_canRecoverAccount
+                                        ? null
+                                        : _recoverSyncAccount,
+                                    child: const Text('Recover account'),
+                                  )
+                                else if (_creatingSyncAccount)
+                                  FilledButton(
+                                    onPressed: _saving
+                                        ? null
+                                        : _awaitingSyncConfirmation
+                                        ? (_hasConfirmationCode
+                                              ? _confirmSyncAccount
+                                              : null)
+                                        : _canCreateAccount
+                                        ? _createSyncAccount
+                                        : null,
+                                    child: Text(
+                                      _awaitingSyncConfirmation
+                                          ? 'Confirm email'
+                                          : 'Create account',
+                                    ),
+                                  )
+                                else ...[
+                                  FilledButton(
+                                    onPressed: _saving ? null : _signIn,
+                                    child: const Text('Sign in'),
+                                  ),
+                                  OutlinedButton.icon(
+                                    onPressed: _saving
+                                        ? null
+                                        : _signInWithCopiedLink,
+                                    icon: const Icon(Icons.content_paste),
+                                    label: const Text('Use copied link'),
+                                  ),
+                                ],
+                              ],
+                            ),
+                            if (!_awaitingSyncConfirmation &&
+                                !_recoveringSyncAccount)
+                              TextButton(
+                                onPressed: _saving
+                                    ? null
+                                    : () => setState(() {
+                                        _creatingSyncAccount =
+                                            !_creatingSyncAccount;
+                                        _syncError = null;
+                                        _syncPasswordController.clear();
+                                        _syncConfirmPasswordController.clear();
+                                      }),
+                                child: Text(
+                                  _creatingSyncAccount
+                                      ? 'Already have an account? Sign in'
+                                      : 'Create a sync account',
+                                ),
+                              ),
+                            if (!_creatingSyncAccount)
+                              TextButton(
+                                onPressed: _saving
+                                    ? null
+                                    : () => setState(() {
+                                        _recoveringSyncAccount =
+                                            !_recoveringSyncAccount;
+                                        _syncError = null;
+                                        _syncPasswordController.clear();
+                                        _syncConfirmPasswordController.clear();
+                                        _syncRecoveryCodeController.clear();
+                                      }),
+                                child: Text(
+                                  _recoveringSyncAccount
+                                      ? 'Back to sign in'
+                                      : 'Forgot password? Use recovery code',
+                                ),
+                              ),
+                          ],
+                        ),
+                      )
+                    else ...[
+                      Text('Signed in as ${syncPairing.email}'),
+                      if (syncPairing.endpoint != SyncPairing.defaultEndpoint)
+                        Text(
+                          'Server ${syncPairing.endpoint}',
+                          style: theme.textTheme.bodySmall,
+                        ),
+                      const SizedBox(height: 4),
+                      Text(
+                        provider.isSyncing
+                            ? 'Syncing…'
+                            : provider.lastSyncedAt == null
+                            ? 'Not synced yet on this device.'
+                            : 'Last synced ${_syncTime(provider.lastSyncedAt!)}.',
+                        style: theme.textTheme.bodySmall,
+                      ),
+                      if (provider.syncProblem != null)
+                        Text(
+                          provider.syncProblem!,
+                          style: TextStyle(color: theme.colorScheme.error),
+                        ),
+                      if (_changingSyncPassword) ...[
+                        const SizedBox(height: 12),
+                        TextField(
+                          controller: _newSyncPasswordController,
+                          obscureText: _obscureNewSyncPassword,
+                          autocorrect: false,
+                          enableSuggestions: false,
+                          autofillHints: const [AutofillHints.newPassword],
+                          onChanged: (_) => setState(() => _syncError = null),
+                          decoration: InputDecoration(
+                            labelText: 'New sync password',
+                            border: OutlineInputBorder(),
+                            suffixIcon: _passwordVisibilityButton(
+                              _obscureNewSyncPassword,
+                              () => setState(
+                                () => _obscureNewSyncPassword =
+                                    !_obscureNewSyncPassword,
+                              ),
                             ),
                           ),
-                          const SizedBox(height: 8),
-                          const Text(
-                            'You are signed in as soon as the 8-digit code is '
-                            'entered. Saving the password in your password '
-                            'manager does not confirm the account.',
+                        ),
+                        const SizedBox(height: 12),
+                        TextField(
+                          controller: _newSyncConfirmPasswordController,
+                          obscureText: _obscureNewSyncConfirmPassword,
+                          autocorrect: false,
+                          enableSuggestions: false,
+                          autofillHints: const [AutofillHints.newPassword],
+                          onChanged: (_) => setState(() => _syncError = null),
+                          decoration: InputDecoration(
+                            labelText: 'Confirm new sync password',
+                            border: OutlineInputBorder(),
+                            suffixIcon: _passwordVisibilityButton(
+                              _obscureNewSyncConfirmPassword,
+                              () => setState(
+                                () => _obscureNewSyncConfirmPassword =
+                                    !_obscureNewSyncConfirmPassword,
+                              ),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(height: 8),
+                        const Text(
+                          'Use 15–64 characters and avoid common or breached '
+                          'passwords. Your data is re-wrapped with the new '
+                          'password; synced data is not re-encrypted.',
+                        ),
+                        if (_newSyncPasswordController.text.isNotEmpty &&
+                            _changedPasswordError != null) ...[
+                          const SizedBox(height: 6),
+                          Text(
+                            _changedPasswordError!,
+                            style: TextStyle(color: theme.colorScheme.error),
                           ),
                         ],
+                        if (_newSyncPasswordController.text.isNotEmpty &&
+                            _newSyncPasswordController.text !=
+                                _newSyncConfirmPasswordController.text) ...[
+                          const SizedBox(height: 6),
+                          Text(
+                            'Passwords do not match.',
+                            style: TextStyle(color: theme.colorScheme.error),
+                          ),
+                        ],
+                        TextButton.icon(
+                          onPressed: _saving ? null : _generateNewPassphrase,
+                          icon: const Icon(Icons.auto_awesome),
+                          label: const Text('Generate passphrase'),
+                        ),
                         if (_syncError != null) ...[
                           const SizedBox(height: 8),
                           Text(
@@ -1411,287 +1676,102 @@ class _SettingsDialogState extends State<_SettingsDialogBody> {
                             style: TextStyle(color: theme.colorScheme.error),
                           ),
                         ],
-                        if (_creatingSyncAccount && _awaitingSyncConfirmation)
-                          TextButton(
-                            onPressed: _saving
-                                ? null
-                                : _deleteUnconfirmedAccount,
-                            child: const Text('Delete unconfirmed account'),
-                          ),
-                        const SizedBox(height: 12),
                         Wrap(
                           spacing: 8,
                           children: [
-                            if (_recoveringSyncAccount)
-                              FilledButton(
-                                onPressed: _saving || !_canRecoverAccount
-                                    ? null
-                                    : _recoverSyncAccount,
-                                child: const Text('Recover account'),
-                              )
-                            else if (_creatingSyncAccount)
-                              FilledButton(
-                                onPressed: _saving
-                                    ? null
-                                    : _awaitingSyncConfirmation
-                                    ? (_hasConfirmationCode
-                                          ? _confirmSyncAccount
-                                          : null)
-                                    : _canCreateAccount
-                                    ? _createSyncAccount
-                                    : null,
-                                child: Text(
-                                  _awaitingSyncConfirmation
-                                      ? 'Confirm email'
-                                      : 'Create account',
-                                ),
-                              )
-                            else ...[
-                              FilledButton(
-                                onPressed: _saving ? null : _signIn,
-                                child: const Text('Sign in'),
-                              ),
-                              OutlinedButton.icon(
-                                onPressed: _saving
-                                    ? null
-                                    : _signInWithCopiedLink,
-                                icon: const Icon(Icons.content_paste),
-                                label: const Text('Use copied link'),
-                              ),
-                            ],
+                            FilledButton(
+                              onPressed: _saving || !_canChangePassword
+                                  ? null
+                                  : () => _changeSyncPassword(syncPairing),
+                              child: const Text('Save new password'),
+                            ),
+                            TextButton(
+                              onPressed: _saving
+                                  ? null
+                                  : () => setState(() {
+                                      _changingSyncPassword = false;
+                                      _syncError = null;
+                                      _newSyncPasswordController.clear();
+                                      _newSyncConfirmPasswordController.clear();
+                                    }),
+                              child: const Text('Cancel'),
+                            ),
                           ],
                         ),
-                        if (!_awaitingSyncConfirmation &&
-                            !_recoveringSyncAccount)
-                          TextButton(
+                      ],
+                      const SizedBox(height: 12),
+                      if (_syncError != null && !_changingSyncPassword) ...[
+                        Text(
+                          _syncError!,
+                          style: TextStyle(color: theme.colorScheme.error),
+                        ),
+                        const SizedBox(height: 8),
+                      ],
+                      Wrap(
+                        spacing: 8,
+                        children: [
+                          FilledButton.icon(
+                            onPressed: _saving || provider.isSyncing
+                                ? null
+                                : provider.syncNow,
+                            icon: const Icon(Icons.sync),
+                            label: const Text('Sync now'),
+                          ),
+                          OutlinedButton.icon(
+                            onPressed: _saving
+                                ? null
+                                : () => _checkSignIn(syncPairing),
+                            icon: const Icon(Icons.verified_user_outlined),
+                            label: const Text('Check sign-in'),
+                          ),
+                          OutlinedButton.icon(
+                            onPressed: _saving
+                                ? null
+                                : () => _showPairingInvite(syncPairing),
+                            icon: const Icon(Icons.qr_code_2),
+                            label: const Text('Pair another device'),
+                          ),
+                          OutlinedButton.icon(
                             onPressed: _saving
                                 ? null
                                 : () => setState(() {
-                                    _creatingSyncAccount =
-                                        !_creatingSyncAccount;
+                                    _changingSyncPassword = true;
                                     _syncError = null;
-                                    _syncPasswordController.clear();
-                                    _syncConfirmPasswordController.clear();
                                   }),
-                            child: Text(
-                              _creatingSyncAccount
-                                  ? 'Already have an account? Sign in'
-                                  : 'Create a sync account',
-                            ),
+                            icon: const Icon(Icons.password),
+                            label: const Text('Change password'),
                           ),
-                        if (!_creatingSyncAccount)
-                          TextButton(
+                          OutlinedButton.icon(
                             onPressed: _saving
                                 ? null
-                                : () => setState(() {
-                                    _recoveringSyncAccount =
-                                        !_recoveringSyncAccount;
-                                    _syncError = null;
-                                    _syncPasswordController.clear();
-                                    _syncConfirmPasswordController.clear();
-                                    _syncRecoveryCodeController.clear();
-                                  }),
-                            child: Text(
-                              _recoveringSyncAccount
-                                  ? 'Back to sign in'
-                                  : 'Forgot password? Use recovery code',
-                            ),
+                                : () => _createRecoveryCode(syncPairing),
+                            icon: const Icon(Icons.key_outlined),
+                            label: const Text('Recovery code'),
                           ),
-                      ],
-                    ),
-                  )
-                else ...[
-                  Text('Signed in as ${syncPairing.email}'),
-                  if (syncPairing.endpoint != SyncPairing.defaultEndpoint)
-                    Text(
-                      'Server ${syncPairing.endpoint}',
-                      style: theme.textTheme.bodySmall,
-                    ),
-                  const SizedBox(height: 4),
-                  Text(
-                    provider.isSyncing
-                        ? 'Syncing…'
-                        : provider.lastSyncedAt == null
-                        ? 'Not synced yet on this device.'
-                        : 'Last synced ${_syncTime(provider.lastSyncedAt!)}.',
-                    style: theme.textTheme.bodySmall,
-                  ),
-                  if (provider.syncProblem != null)
-                    Text(
-                      provider.syncProblem!,
-                      style: TextStyle(color: theme.colorScheme.error),
-                    ),
-                  if (_changingSyncPassword) ...[
-                    const SizedBox(height: 12),
-                    TextField(
-                      controller: _newSyncPasswordController,
-                      obscureText: _obscureNewSyncPassword,
-                      autocorrect: false,
-                      enableSuggestions: false,
-                      autofillHints: const [AutofillHints.newPassword],
-                      onChanged: (_) => setState(() => _syncError = null),
-                      decoration: InputDecoration(
-                        labelText: 'New sync password',
-                        border: OutlineInputBorder(),
-                        suffixIcon: _passwordVisibilityButton(
-                          _obscureNewSyncPassword,
-                          () => setState(
-                            () => _obscureNewSyncPassword =
-                                !_obscureNewSyncPassword,
+                          OutlinedButton.icon(
+                            onPressed: _saving ? null : _signOut,
+                            icon: const Icon(Icons.logout),
+                            label: const Text('Sign out'),
                           ),
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: 12),
-                    TextField(
-                      controller: _newSyncConfirmPasswordController,
-                      obscureText: _obscureNewSyncConfirmPassword,
-                      autocorrect: false,
-                      enableSuggestions: false,
-                      autofillHints: const [AutofillHints.newPassword],
-                      onChanged: (_) => setState(() => _syncError = null),
-                      decoration: InputDecoration(
-                        labelText: 'Confirm new sync password',
-                        border: OutlineInputBorder(),
-                        suffixIcon: _passwordVisibilityButton(
-                          _obscureNewSyncConfirmPassword,
-                          () => setState(
-                            () => _obscureNewSyncConfirmPassword =
-                                !_obscureNewSyncConfirmPassword,
+                          OutlinedButton.icon(
+                            onPressed: _saving
+                                ? null
+                                : () => _deleteSyncAccount(syncPairing),
+                            icon: const Icon(Icons.delete_forever_outlined),
+                            label: const Text('Delete account'),
                           ),
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-                    const Text(
-                      'Use 15–64 characters and avoid common or breached '
-                      'passwords. Your data is re-wrapped with the new '
-                      'password; synced data is not re-encrypted.',
-                    ),
-                    if (_newSyncPasswordController.text.isNotEmpty &&
-                        _changedPasswordError != null) ...[
-                      const SizedBox(height: 6),
-                      Text(
-                        _changedPasswordError!,
-                        style: TextStyle(color: theme.colorScheme.error),
+                        ],
                       ),
                     ],
-                    if (_newSyncPasswordController.text.isNotEmpty &&
-                        _newSyncPasswordController.text !=
-                            _newSyncConfirmPasswordController.text) ...[
-                      const SizedBox(height: 6),
-                      Text(
-                        'Passwords do not match.',
-                        style: TextStyle(color: theme.colorScheme.error),
-                      ),
-                    ],
-                    TextButton.icon(
-                      onPressed: _saving ? null : _generateNewPassphrase,
-                      icon: const Icon(Icons.auto_awesome),
-                      label: const Text('Generate passphrase'),
-                    ),
-                    if (_syncError != null) ...[
-                      const SizedBox(height: 8),
-                      Text(
-                        _syncError!,
-                        style: TextStyle(color: theme.colorScheme.error),
-                      ),
-                    ],
-                    Wrap(
-                      spacing: 8,
-                      children: [
-                        FilledButton(
-                          onPressed: _saving || !_canChangePassword
-                              ? null
-                              : () => _changeSyncPassword(syncPairing),
-                          child: const Text('Save new password'),
-                        ),
-                        TextButton(
-                          onPressed: _saving
-                              ? null
-                              : () => setState(() {
-                                  _changingSyncPassword = false;
-                                  _syncError = null;
-                                  _newSyncPasswordController.clear();
-                                  _newSyncConfirmPasswordController.clear();
-                                }),
-                          child: const Text('Cancel'),
-                        ),
-                      ],
-                    ),
+                    const SizedBox(height: 24),
                   ],
-                  const SizedBox(height: 12),
-                  if (_syncError != null && !_changingSyncPassword) ...[
-                    Text(
-                      _syncError!,
-                      style: TextStyle(color: theme.colorScheme.error),
-                    ),
-                    const SizedBox(height: 8),
-                  ],
-                  Wrap(
-                    spacing: 8,
-                    children: [
-                      FilledButton.icon(
-                        onPressed: _saving || provider.isSyncing
-                            ? null
-                            : provider.syncNow,
-                        icon: const Icon(Icons.sync),
-                        label: const Text('Sync now'),
-                      ),
-                      OutlinedButton.icon(
-                        onPressed: _saving
-                            ? null
-                            : () => _checkSignIn(syncPairing),
-                        icon: const Icon(Icons.verified_user_outlined),
-                        label: const Text('Check sign-in'),
-                      ),
-                      OutlinedButton.icon(
-                        onPressed: _saving
-                            ? null
-                            : () => _showPairingInvite(syncPairing),
-                        icon: const Icon(Icons.qr_code_2),
-                        label: const Text('Pair another device'),
-                      ),
-                      OutlinedButton.icon(
-                        onPressed: _saving
-                            ? null
-                            : () => setState(() {
-                                _changingSyncPassword = true;
-                                _syncError = null;
-                              }),
-                        icon: const Icon(Icons.password),
-                        label: const Text('Change password'),
-                      ),
-                      OutlinedButton.icon(
-                        onPressed: _saving
-                            ? null
-                            : () => _createRecoveryCode(syncPairing),
-                        icon: const Icon(Icons.key_outlined),
-                        label: const Text('Recovery code'),
-                      ),
-                      OutlinedButton.icon(
-                        onPressed: _saving ? null : _signOut,
-                        icon: const Icon(Icons.logout),
-                        label: const Text('Sign out'),
-                      ),
-                      OutlinedButton.icon(
-                        onPressed: _saving
-                            ? null
-                            : () => _deleteSyncAccount(syncPairing),
-                        icon: const Icon(Icons.delete_forever_outlined),
-                        label: const Text('Delete account'),
-                      ),
-                    ],
-                  ),
+                  if (!WebDemo.enabled) ..._aiSection(theme, provider),
                 ],
-                const SizedBox(height: 24),
-              ],
-              if (!WebDemo.enabled) ..._aiSection(theme, provider),
-            ],
+              ),
+            ),
           ),
         ),
       ),
-      actions: _actions,
     );
   }
 
@@ -1728,22 +1808,5 @@ class _SettingsDialogState extends State<_SettingsDialogBody> {
         enabled: !_saving,
       ),
     ],
-  ];
-
-  List<Widget> get _actions => [
-    TextButton(
-      onPressed: _saving ? null : () => Navigator.of(context).pop(),
-      child: const Text('Cancel'),
-    ),
-    FilledButton(
-      onPressed: _saving ? null : _save,
-      child: _saving
-          ? const SizedBox(
-              width: 18,
-              height: 18,
-              child: CircularProgressIndicator(strokeWidth: 2),
-            )
-          : const Text('Save'),
-    ),
   ];
 }
