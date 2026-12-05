@@ -208,7 +208,10 @@ class VocabPickerSearch {
   }
 
   /// Pairs of words across the whole collection that look like duplicates,
-  /// as [suggest] would offer one for the other, best first.
+  /// as [suggest] would offer one for the other. Pairs where both words have
+  /// reviews come first, since merging them needs a choice of whose progress
+  /// to keep, then pairs where one word has reviews, then the rest; best
+  /// first within each ([reviewRank]).
   ///
   /// Comparing every pair is too slow for a large collection, so only words
   /// that share a key are compared: the same word, the same meaning, or the
@@ -257,6 +260,8 @@ class VocabPickerSearch {
       }
     }
     pairs.sort((a, b) {
+      final byReviews = reviewRank(a).compareTo(reviewRank(b));
+      if (byReviews != 0) return byReviews;
       final byScore = b.score.compareTo(a.score);
       return byScore != 0 ? byScore : a.a.label.compareTo(b.a.label);
     });
@@ -266,6 +271,11 @@ class VocabPickerSearch {
   /// See [likelyDuplicates].
   static const maxStartGroup = 300;
 
+  /// Where [pair] goes in [likelyDuplicates]: 0 when both words have
+  /// reviews, 1 when one has, 2 when neither has.
+  static int reviewRank(DuplicatePair pair) =>
+      (pair.a.reviews > 0 ? 0 : 1) + (pair.b.reviews > 0 ? 0 : 1);
+
   /// [likelyDuplicates] off the UI thread (inline on the web, which has no
   /// isolates): it can take a second for a large collection.
   static Future<List<DuplicatePair>> likelyDuplicatesInBackground(
@@ -273,7 +283,13 @@ class VocabPickerSearch {
   ) async {
     final words = [
       for (final g in groups)
-        (g.entry.targetWord, g.entry.translation, g.entry.notes, g.entry.pos),
+        (
+          g.entry.targetWord,
+          g.entry.translation,
+          g.entry.notes,
+          g.entry.pos,
+          g.reviews,
+        ),
     ];
     final found = await compute(_duplicatesOfWords, words);
     return [
@@ -287,7 +303,7 @@ class VocabPickerSearch {
   /// The isolate side of [likelyDuplicatesInBackground]: plain words in,
   /// indexes and match kinds out.
   static List<(int, int, int, List<int>)> _duplicatesOfWords(
-    List<(String, String, String, String)> words,
+    List<(String, String, String, String, int)> words,
   ) {
     final groups = [
       for (var i = 0; i < words.length; i++)
@@ -300,7 +316,8 @@ class VocabPickerSearch {
             notes: words[i].$3,
             pos: words[i].$4,
           ),
-          reviews: 0,
+          // Orders the pairs ([reviewRank]).
+          reviews: words[i].$5,
         ),
     ];
     return [
