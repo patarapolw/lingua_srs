@@ -213,6 +213,117 @@ void main() {
     expect(tester.widget<FilledButton>(copy).onPressed, isNotNull);
   });
 
+  group('after the editor closes, the senses are listed again', () {
+    const capable = {'zh': '行', 'en': 'capable; OK', 'reading': 'xing2'};
+
+    Future<(AppProvider, int Function())> openTwoSenses(
+      WidgetTester tester,
+    ) async {
+      var calls = 0;
+      final (provider, _) = await openEditor(
+        tester,
+        ai: MockClient((_) async {
+          calls++;
+          return _aiOk({
+            'new_words': [_hang, capable],
+          });
+        }),
+      );
+      await splitAndWait(tester);
+      return (provider, () => calls);
+    }
+
+    Finder copyButton() =>
+        find.widgetWithText(FilledButton, 'Copy as new word');
+
+    Future<void> pickAndCopy(WidgetTester tester, String label) async {
+      await tester.tap(find.text(label));
+      await tester.pump();
+      await tester.tap(copyButton());
+      await tester.pumpAndSettle();
+      expect(find.text('Copy of 行'), findsOneWidget);
+    }
+
+    Future<void> saveCopy(WidgetTester tester) async {
+      await tester.tap(
+        find.descendant(
+          of: find.byType(VocabEditDialog).last,
+          matching: find.widgetWithText(FilledButton, 'Save'),
+        ),
+      );
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 100)),
+      );
+      await tester.pumpAndSettle();
+    }
+
+    RadioListTile<int> tile(WidgetTester tester, String label) =>
+        tester.widget<RadioListTile<int>>(
+          find.widgetWithText(RadioListTile<int>, label),
+        );
+
+    testWidgets('a second sense is picked without asking the AI again', (
+      tester,
+    ) async {
+      final (provider, calls) = await openTwoSenses(tester);
+      await pickAndCopy(tester, '行 (hang2) — row; firm');
+      await saveCopy(tester);
+
+      // The list again, from the first answer.
+      expect(calls(), 1);
+      expect(find.text('Other senses of 行'), findsOneWidget);
+      expect(find.text('Added as a new word'), findsOneWidget);
+      expect(tile(tester, '行 (hang2) — row; firm').enabled, isFalse);
+      // The one left is already picked.
+      expect(tester.widget<FilledButton>(copyButton()).onPressed, isNotNull);
+      expect(find.widgetWithText(TextButton, 'Close'), findsOneWidget);
+
+      await tester.tap(copyButton());
+      await tester.pumpAndSettle();
+      await saveCopy(tester);
+
+      // Every sense added: the list doesn't open again.
+      expect(calls(), 1);
+      expect(find.byType(SplitSenseDialog), findsNothing);
+      expect(
+        [
+          for (final word in provider.lessons.single.vocabularies)
+            word.translation,
+        ],
+        ['to walk; to go', 'row; firm', 'capable; OK'],
+      );
+      expect(find.text('Added 2 new words from "行".'), findsOneWidget);
+    });
+
+    testWidgets('a copy cancelled lists the senses again, and Close ends', (
+      tester,
+    ) async {
+      final (provider, calls) = await openTwoSenses(tester);
+      await pickAndCopy(tester, '行 (xing2) — capable; OK');
+      await tester.tap(
+        find.descendant(
+          of: find.byType(VocabEditDialog).last,
+          matching: find.widgetWithText(OutlinedButton, 'Cancel'),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(calls(), 1);
+      expect(find.text('Other senses of 行'), findsOneWidget);
+      expect(find.text('Added as a new word'), findsNothing);
+      expect(tile(tester, '行 (xing2) — capable; OK').enabled, isTrue);
+
+      await pickAndCopy(tester, '行 (hang2) — row; firm');
+      await saveCopy(tester);
+      await tester.tap(find.widgetWithText(TextButton, 'Close'));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(SplitSenseDialog), findsNothing);
+      expect(provider.lessons.single.vocabularies, hasLength(2));
+      expect(find.text('Added "行" as a new word.'), findsOneWidget);
+    });
+  });
+
   testWidgets('fits a narrow phone with large text', (tester) async {
     tester.platformDispatcher.textScaleFactorTestValue = 1.3;
     addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);

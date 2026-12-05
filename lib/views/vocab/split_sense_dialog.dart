@@ -1,7 +1,8 @@
 /// *Split off another sense…* in the word editor (#377): asks the AI which
 /// senses of a saved word its meaning doesn't cover, lets the learner pick
 /// one, and opens it in the word editor as a copy of the word, to edit and
-/// save in its lesson.
+/// save in its lesson. The list then opens again, so another sense can be
+/// picked without asking the AI again.
 library;
 
 import 'package:material_ui/material_ui.dart';
@@ -14,9 +15,12 @@ import '../../services/yaml_parser_service.dart';
 import 'vocab_edit_dialog.dart';
 
 /// Asks for the other senses of [vocab], saved in the lesson [lessonId] of
-/// [targetLanguage], and opens the one picked in the word editor. The word
-/// of the new word if it was saved, else null.
-Future<String?> showSplitOffSense(
+/// [targetLanguage], and opens the one picked in the word editor.
+///
+/// When the editor closes, saved or not, the same senses are listed again,
+/// with those saved marked as added, until the learner closes the list or
+/// every sense is added. Returns the words of the new words saved, in order.
+Future<List<String>> showSplitOffSense(
   BuildContext context,
   VocabItem vocab, {
   required String lessonId,
@@ -27,30 +31,51 @@ Future<String?> showSplitOffSense(
     vocab,
     provider.getSentenceById,
   );
-  final picked = await showDialog<NewWordSuggestion>(
-    context: context,
-    builder: (_) =>
-        SplitSenseDialog(vocab: vocab, savedExamples: savedExamples),
-  );
-  if (picked == null || !context.mounted) return null;
-  final word = NewWordSuggestions.newWord(
-    vocab,
-    picked,
-    savedExamples: savedExamples,
-  );
-  final saved = await VocabEditDialog.show(
-    context,
-    word,
-    lessonId: lessonId,
-    copyOf: vocab,
-    draftExamples: NewWordSuggestions.draftExamples(
-      picked,
-      targetLanguage: targetLanguage,
+  List<NewWordSuggestion>? senses;
+  final added = <int>{};
+  final addedWords = <String>[];
+  while (true) {
+    if (!context.mounted) break;
+    final pick = await showDialog<SplitSensePick>(
+      context: context,
+      builder: (_) => SplitSenseDialog(
+        vocab: vocab,
+        savedExamples: savedExamples,
+        senses: senses,
+        added: added,
+      ),
+    );
+    if (pick == null || !context.mounted) break;
+    senses = pick.senses;
+    final sense = senses[pick.index];
+    final word = NewWordSuggestions.newWord(
+      vocab,
+      sense,
+      savedExamples: savedExamples,
+    );
+    final saved = await VocabEditDialog.show(
+      context,
+      word,
       lessonId: lessonId,
-    ),
-  );
-  return saved == true ? word.targetWord : null;
+      copyOf: vocab,
+      draftExamples: NewWordSuggestions.draftExamples(
+        sense,
+        targetLanguage: targetLanguage,
+        lessonId: lessonId,
+      ),
+    );
+    if (saved == true) {
+      added.add(pick.index);
+      addedWords.add(word.targetWord);
+    }
+    if (added.length == senses.length) break;
+  }
+  return addedWords;
 }
+
+/// The sense picked in [SplitSenseDialog]: [index] in [senses], the senses
+/// the AI suggested, kept to list them again.
+typedef SplitSensePick = ({List<NewWordSuggestion> senses, int index});
 
 /// Lists the other senses of [vocab] the AI suggests, to pick one. Pops
 /// with the sense picked, or null.
@@ -59,6 +84,8 @@ class SplitSenseDialog extends StatefulWidget {
     super.key,
     required this.vocab,
     required this.savedExamples,
+    this.senses,
+    this.added = const {},
   });
 
   final VocabItem vocab;
@@ -66,6 +93,14 @@ class SplitSenseDialog extends StatefulWidget {
   /// The ids of [vocab]'s examples listed to the AI
   /// ([NewWordSuggestions.savedExampleIds]).
   final List<String> savedExamples;
+
+  /// The senses already suggested, listed without asking the AI again; null
+  /// to ask.
+  final List<NewWordSuggestion>? senses;
+
+  /// The indexes in [senses] already saved as new words: marked, and not
+  /// picked again.
+  final Set<int> added;
 
   @override
   State<SplitSenseDialog> createState() => _SplitSenseDialogState();
@@ -79,7 +114,22 @@ class _SplitSenseDialogState extends State<SplitSenseDialog> {
   @override
   void initState() {
     super.initState();
-    _ask();
+    final senses = widget.senses;
+    if (senses == null) {
+      _ask();
+    } else {
+      _show(senses);
+    }
+  }
+
+  /// Lists [senses], with the only one not yet added already picked.
+  void _show(List<NewWordSuggestion> senses) {
+    _senses = senses;
+    final left = [
+      for (var i = 0; i < senses.length; i++)
+        if (!widget.added.contains(i)) i,
+    ];
+    _picked = left.length == 1 ? left.single : null;
   }
 
   Future<void> _ask() async {
@@ -94,10 +144,7 @@ class _SplitSenseDialogState extends State<SplitSenseDialog> {
         savedExamples: widget.savedExamples,
       );
       if (!mounted) return;
-      setState(() {
-        _senses = senses;
-        if (senses.length == 1) _picked = 0;
-      });
+      setState(() => _show(senses));
     } catch (error) {
       // Never leave the spinner turning: say so, and offer to try again.
       if (mounted) setState(() => _error = error);
@@ -155,15 +202,30 @@ class _SplitSenseDialogState extends State<SplitSenseDialog> {
             for (final (index, sense) in senses.indexed)
               RadioListTile<int>(
                 value: index,
+                enabled: !widget.added.contains(index),
                 contentPadding: EdgeInsets.zero,
                 title: Text('${_label(sense)} — ${sense.meaning}'),
-                subtitle: sense.notes.trim().isEmpty
-                    ? null
-                    : Text(sense.notes.trim()),
+                subtitle: _subtitle(theme, sense, index),
               ),
           ],
         ),
       ),
+    );
+  }
+
+  Widget? _subtitle(ThemeData theme, NewWordSuggestion sense, int index) {
+    final notes = sense.notes.trim();
+    if (!widget.added.contains(index)) {
+      return notes.isEmpty ? null : Text(notes);
+    }
+    final added = Text(
+      'Added as a new word',
+      style: TextStyle(color: theme.colorScheme.primary),
+    );
+    if (notes.isEmpty) return added;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [Text(notes), added],
     );
   }
 
@@ -177,12 +239,15 @@ class _SplitSenseDialogState extends State<SplitSenseDialog> {
       actions: [
         TextButton(
           onPressed: () => Navigator.pop(context),
-          child: const Text('Cancel'),
+          child: Text(widget.added.isEmpty ? 'Cancel' : 'Close'),
         ),
         FilledButton(
           onPressed: senses == null || picked == null
               ? null
-              : () => Navigator.pop(context, senses[picked]),
+              : () => Navigator.pop<SplitSensePick>(context, (
+                  senses: senses,
+                  index: picked,
+                )),
           child: const Text('Copy as new word'),
         ),
       ],

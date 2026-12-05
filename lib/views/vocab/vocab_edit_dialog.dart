@@ -728,8 +728,8 @@ class _VocabEditDialogState extends State<VocabEditDialog>
     );
   }
 
-  /// Asks the AI for another sense of this word and opens the one picked as
-  /// a new word ([showSplitOffSense]).
+  /// Asks the AI for other senses of this word and opens those picked as
+  /// new words ([showSplitOffSense]).
   Future<void> _splitOffSense() async {
     final lessonId = widget.lessonId!;
     final provider = context.read<AppProvider>();
@@ -742,9 +742,12 @@ class _VocabEditDialogState extends State<VocabEditDialog>
       lessonId: lessonId,
       targetLanguage: lesson?.targetLanguage ?? '',
     );
-    if (added == null || !mounted) return;
+    if (added.isEmpty || !mounted) return;
+    final message = added.length == 1
+        ? 'Added "${added.single}" as a new word.'
+        : 'Added ${added.length} new words from "${widget.vocab.targetWord}".';
     ScaffoldMessenger.of(context)
-        .showSnackBar(SnackBar(content: Text('Added "$added" as a new word.')));
+        .showSnackBar(SnackBar(content: Text(message)));
   }
 
   Future<void> _copyAsNewWord() async {
