@@ -24,6 +24,9 @@ ReviewHistoryRecord record(
   wasFirstSessionRating: firstSession,
 );
 
+StudyCardItem dupOf(StudyCardItem s) =>
+    StudyCardItem(vocab: s.vocab, card: s.card, lesson: s.lesson);
+
 void main() {
   group('first-pass counters', () {
     test('empty history is 0 / 0', () {
@@ -180,9 +183,6 @@ void main() {
   });
 
   group('distinctProgress', () {
-    StudyCardItem dupOf(StudyCardItem s) =>
-        StudyCardItem(vocab: s.vocab, card: s.card, lesson: s.lesson);
-
     test('advances once per card, not per queue position', () {
       final a = itemFor('a');
       final b = itemFor('b');
@@ -294,13 +294,33 @@ void main() {
   });
 
   group('sessionBarCounts', () {
-    StudyCardItem dupOf(StudyCardItem s) =>
-        StudyCardItem(vocab: s.vocab, card: s.card, lesson: s.lesson);
+    test(
+      'in a review, Again is red at once and its repeat changes nothing',
+      () {
+        final a = itemFor('a');
+        final b = itemFor('b');
+        final queue = [a, b, dupOf(a)];
+        final history = [record(a, SrsRating.again, index: 0)];
 
-    bool isFull(({int right, int wrong, int total}) c) =>
-        c.right + c.wrong == c.total;
+        var counts = sessionBarCounts(
+          queue: queue,
+          history: history,
+          undoStack: history,
+        );
+        expect(counts, (right: 0, wrong: 1, total: 2));
 
-    test('a card answered Again fills only when its repeat is answered', () {
+        history.add(record(b, SrsRating.good, index: 1));
+        history.add(record(a, SrsRating.good, index: 2, firstSession: false));
+        counts = sessionBarCounts(
+          queue: queue,
+          history: history,
+          undoStack: history,
+        );
+        expect(counts, (right: 1, wrong: 1, total: 2));
+      },
+    );
+
+    test('in mistakes practice, red turns green once answered right', () {
       final a = itemFor('a');
       final b = itemFor('b');
       final queue = [a, b, dupOf(a)];
@@ -309,81 +329,22 @@ void main() {
         record(b, SrsRating.good, index: 1),
       ];
 
-      // a's repeat is still to come: only b is filled.
       var counts = sessionBarCounts(
         queue: queue,
-        answeredCount: 2,
-        history: history,
-        undoStack: history,
-      );
-      expect(counts, (right: 1, wrong: 0, total: 2));
-      expect(isFull(counts), isFalse);
-
-      history.add(record(a, SrsRating.good, index: 2, firstSession: false));
-      counts = sessionBarCounts(
-        queue: queue,
-        answeredCount: 3,
-        history: history,
-        undoStack: history,
-      );
-      // Full at the end, a still wrong by its first pass.
-      expect(counts, (right: 1, wrong: 1, total: 2));
-      expect(isFull(counts), isTrue);
-    });
-
-    test('mistakes practice judges by the latest answer', () {
-      final a = itemFor('a');
-      final queue = [a, dupOf(a)];
-      final history = [
-        record(a, SrsRating.again, index: 0),
-        record(a, SrsRating.good, index: 1, firstSession: false),
-      ];
-      final counts = sessionBarCounts(
-        queue: queue,
-        answeredCount: 2,
         history: history,
         undoStack: history,
         judgeByLatest: true,
       );
-      expect(counts, (right: 1, wrong: 0, total: 1));
-    });
-
-    test('a wrapped-up session is full once its kept cards are answered', () {
-      final a = itemFor('a');
-      final b = itemFor('b');
-      final c = itemFor('c');
-      b.card.status = SrsStatus.review;
-      final queue = [a, b, dupOf(a), c];
-      final history = [record(a, SrsRating.again, index: 0)];
-      // Wrap up on b: b is a review kept, the new c dropped.
-      wrapUpQueue(queue: queue, fromIndex: 1, againCardIds: {a.card.id});
-      expect(queue.map((i) => i.vocab.targetWord), ['a', 'b', 'a']);
-
-      var counts = sessionBarCounts(
-        queue: queue,
-        answeredCount: 1,
-        history: history,
-        undoStack: history,
-      );
-      expect(counts, (right: 0, wrong: 0, total: 2));
-
-      history.add(record(b, SrsRating.good, index: 1));
-      counts = sessionBarCounts(
-        queue: queue,
-        answeredCount: 2,
-        history: history,
-        undoStack: history,
-      );
-      expect(isFull(counts), isFalse);
+      expect(counts, (right: 1, wrong: 1, total: 2));
 
       history.add(record(a, SrsRating.good, index: 2, firstSession: false));
       counts = sessionBarCounts(
         queue: queue,
-        answeredCount: 3,
         history: history,
         undoStack: history,
+        judgeByLatest: true,
       );
-      expect(isFull(counts), isTrue);
+      expect(counts, (right: 2, wrong: 0, total: 2));
     });
 
     test('a card skipped unrated leaves the total, so the bar fills', () {
@@ -402,7 +363,6 @@ void main() {
       ];
       final counts = sessionBarCounts(
         queue: queue,
-        answeredCount: 2,
         history: [rating],
         undoStack: stack,
       );

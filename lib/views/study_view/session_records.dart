@@ -211,37 +211,30 @@ Set<String> leftOutCardIds(
 }
 
 /// What the progress bar under the study screen's app bar shows: the cards
-/// answered [right] and [wrong] out of [total]. A card fills its part only
-/// once no copy of it is left to answer (from [answeredCount] on), so the
-/// bar is full exactly when the session ends: a card answered Again stays
-/// unfilled until its repeat is answered. Cards are judged by their first
-/// pass, or by their latest answer when [judgeByLatest] (mistakes practice),
-/// as the ✓ and ✗ counts are. Cards in [leftOutCardIds] are not counted.
+/// answered [right] and [wrong] out of [total]. A card fills its part at its
+/// first answer. In a review it is judged by that first pass, so a card
+/// answered Again is red at once and its repeats change nothing. In mistakes
+/// practice ([judgeByLatest]) it is judged by its latest answer, so a red
+/// card turns green once answered right. These are the ✓ and ✗ counts.
+/// Cards in [leftOutCardIds] are not in [total], so the bar is still full
+/// when the session ends after some were suspended, turned off or reset.
 ({int right, int wrong, int total}) sessionBarCounts({
   required List<StudyCardItem> queue,
-  required int answeredCount,
   required List<ReviewHistoryRecord> history,
   required Iterable<SessionUndoEntry> undoStack,
   bool judgeByLatest = false,
-}) {
-  final pending = {for (final i in queue.skip(answeredCount)) i.card.id};
-  final done = [
-    for (final r in history)
-      if (!pending.contains(r.card.id)) r,
-  ];
-  return (
-    right: judgeByLatest
-        ? lastAnswerRightCount(done)
-        : firstPassRightCount(done),
-    wrong: judgeByLatest
-        ? lastAnswerWrongCount(done)
-        : firstPassWrongCount(done),
-    total: distinctCardCount(
-      queue,
-      leftOut: leftOutCardIds(undoStack, history, queue),
-    ),
-  );
-}
+}) => (
+  right: judgeByLatest
+      ? lastAnswerRightCount(history)
+      : firstPassRightCount(history),
+  wrong: judgeByLatest
+      ? lastAnswerWrongCount(history)
+      : firstPassWrongCount(history),
+  total: distinctCardCount(
+    queue,
+    leftOut: leftOutCardIds(undoStack, history, queue),
+  ),
+);
 
 /// Marks a practised card answered Again as a recent mistake, so it shows
 /// in Recent Mistakes (for 48 hours, as after a review's Again), without
