@@ -90,6 +90,11 @@ class LibraryStore {
   @visibleForTesting
   static Future<void> closeForTesting() => _LibraryWorker.close();
 
+  /// Whether this store keeps the library in its database, written in a
+  /// background isolate, rather than in preferences (the web, and widget
+  /// tests).
+  bool get inDatabase => _directory != null;
+
   Future<_LibraryWorker>? _worker() {
     final directory = _directory;
     if (directory == null) return null;

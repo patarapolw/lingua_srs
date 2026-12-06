@@ -77,7 +77,9 @@ class BackupService {
     }
 
     // Lessons, shared vocab and sentences have a database of their own; a
-    // backup carries them under the names of the preferences that held them.
+    // backup carries them under the names of the preferences that held them,
+    // as the saves started so far left them.
+    await StorageService.librarySaved();
     final library = await StorageService.openLibraryStore(prefs);
     for (final key in LibraryStore.keys) {
       final raw = await library.readRaw(key);
@@ -177,6 +179,8 @@ class BackupService {
         await prefs.remove(key);
       }
     }
+    // A save still encoding would land over the restored library.
+    await StorageService.librarySaved();
     final library = await StorageService.openLibraryStore(prefs);
     for (final key in LibraryStore.keys) {
       final value = preferences.remove(key);

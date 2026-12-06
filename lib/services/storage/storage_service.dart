@@ -20,6 +20,7 @@ import '../../models/suggested_question_tap.dart';
 import '../../models/typed_question.dart';
 import '../../models/vocab_item.dart';
 import '../../models/vocab_merge_record.dart';
+import 'json_slices.dart';
 import 'library_store.dart';
 import 'secret_storage.dart';
 import '../sync/sync_change_tracker.dart';
@@ -1029,11 +1030,54 @@ class StorageService {
     }
   }
 
-  static Future<void> saveSentences(List<Sentence> sentences) =>
-      PerfLog.time('save.sentences', () async {
-        final json = sentences.map((s) => s.toJson()).toList();
-        await (await openLibraryStore()).write(_keySentences, json);
-      });
+  static Future<void> saveSentences(List<Sentence> sentences) {
+    // Which sentences are saved is taken now; each one's contents when its
+    // slice is encoded. The save takes its turn now too (#393).
+    final saved = List.of(sentences);
+    return _inOrder(
+      _keySentences,
+      () => PerfLog.time('save.sentences', () async {
+        final library = await openLibraryStore();
+        final text = await _jsonSlices(library)
+            .list(saved, (sentence) => sentence.toJson());
+        await library.writeRaw(_keySentences, text);
+      }),
+    );
+  }
+
+  /// How long a save encodes the library before letting frames be drawn
+  /// (#393).
+  static const _saveSlice = Duration(milliseconds: 8);
+
+  /// Encodes in slices when [library] is the database; in one go when it
+  /// is preferences, as on the web and in widget tests.
+  static JsonSlices _jsonSlices(LibraryStore library) =>
+      JsonSlices(slice: library.inDatabase ? _saveSlice : null);
+
+  /// The save of each library key under way, so that saves of one key,
+  /// which take turns with frames, still land in the order they were made.
+  static final _libraryWrites = <String, Future<void>>{};
+
+  /// Completes once every save of lessons, shared vocab and sentences
+  /// started so far has reached the [LibraryStore], so a backup reads what
+  /// they saved and a restore is not overwritten by one still encoding.
+  static Future<void> librarySaved() =>
+      Future.wait(_libraryWrites.values.toList());
+
+  /// Runs [write] after the saves of [key] made before it, when the library
+  /// is in its database: those are encoded in slices, so a later save could
+  /// otherwise land first. Saves to preferences (the web, widget tests) are
+  /// encoded in one go, in the order they are made, and are not queued; a
+  /// widget test's save that never finishes would otherwise hold back every
+  /// save after it.
+  static Future<void> _inOrder(String key, Future<void> Function() write) {
+    if (_libraryInPreferences || kIsWeb) return write();
+    final result = (_libraryWrites[key] ?? Future<void>.value()).then(
+      (_) => write(),
+    );
+    _libraryWrites[key] = result.then<void>((_) {}, onError: (_) {});
+    return result;
+  }
 
   static Future<List<Lesson>> loadLessons() =>
       PerfLog.time('load.lessons', _loadLessons);
@@ -1055,10 +1099,26 @@ class StorageService {
     return lessons;
   }
 
-  static Future<void> saveLessons(List<Lesson> lessons) =>
-      PerfLog.time('save.lessons', () => _saveLessons(lessons));
+  static Future<void> saveLessons(List<Lesson> lessons) {
+    // Which lessons are saved, and which words each holds, are taken now,
+    // so a word moved while the save is encoded in slices is neither saved
+    // twice nor lost. Their contents are read when their slice is encoded; a
+    // change made meanwhile is saved by the save it brings. The save takes
+    // its turn now too, so saves land in the order they were made (#393).
+    final saved = [
+      for (final lesson in lessons)
+        (lesson: lesson, words: List.of(lesson.vocabularies)),
+    ];
+    return _inOrder(
+      _keyLessons,
+      () => PerfLog.time('save.lessons', () => _saveLessons(saved)),
+    );
+  }
 
-  static Future<void> _saveLessons(List<Lesson> lessons) async {
+  static Future<void> _saveLessons(
+    List<({Lesson lesson, List<VocabItem> words})> saved,
+  ) async {
+    final lessons = [for (final entry in saved) entry.lesson];
     final prefs = await SharedPreferences.getInstance();
     final markdownIds = <String>[];
     if (lessons.any((lesson) => lesson.markdownContent.isNotEmpty) ||
@@ -1086,15 +1146,25 @@ class StorageService {
       await prefs.setStringList(_keyLessonMarkdownIds, markdownIds);
     }
 
-    final sharedJson = <String, dynamic>{};
-    for (final vocab in lessons.expand((l) => l.vocabularies)) {
-      sharedJson.putIfAbsent(vocab.id, () => vocab.shared.toJson());
+    final sharedVocab = <String, VocabItem>{};
+    for (final entry in saved) {
+      for (final vocab in entry.words) {
+        sharedVocab.putIfAbsent(vocab.id, () => vocab);
+      }
     }
     final library = await openLibraryStore(prefs);
-    final lessonsJson = lessons.map((l) => l.toJson()).toList();
+    final slices = _jsonSlices(library);
+    final sharedText = await slices.map(
+      sharedVocab.entries.toList(),
+      (vocab) => vocab.shared.toJson(),
+    );
+    final lessonsText = await slices.list(
+      saved,
+      (entry) => entry.lesson.toJsonWithWords(entry.words),
+    );
     await Future.wait([
-      library.write(_keySharedVocab, sharedJson),
-      library.write(_keyLessons, lessonsJson),
+      library.writeRaw(_keySharedVocab, sharedText),
+      library.writeRaw(_keyLessons, lessonsText),
     ]);
   }
 

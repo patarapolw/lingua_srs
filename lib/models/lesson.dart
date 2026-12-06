@@ -256,7 +256,11 @@ class Lesson {
     return count;
   }
 
-  Map<String, dynamic> toJson() => {
+  Map<String, dynamic> toJson() => toJsonWithWords(vocabularies);
+
+  /// [toJson], with [words] as the lesson's words: the ones it held when a
+  /// save began, which a save encoding the library in slices keeps to (#393).
+  Map<String, dynamic> toJsonWithWords(List<VocabItem> words) => {
     'id': id,
     'title': title,
     'unitTitle': unitTitle,
@@ -264,7 +268,7 @@ class Lesson {
     'nativeLanguage': nativeLanguage,
     'fileName': ?fileName,
     'fileFolder': ?fileFolder,
-    'vocabularies': vocabularies.map((v) => v.toJson()).toList(),
+    'vocabularies': words.map((v) => v.toJson()).toList(),
   };
 
   factory Lesson.fromJson(Map<String, dynamic> json) => Lesson(
