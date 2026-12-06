@@ -545,6 +545,19 @@ void main() {
       expect(result.map((s) => s.discussion.id), ['v1:s2', 'v1:s1']);
     });
 
+    test('lists related words with chats however many others relate', () {
+      // More words without chats that relate better than the 30 a search
+      // keeps: only words with chats are scored, so these do not crowd out
+      // the related ones that have chats (#416).
+      final duplicates = [
+        for (var i = 0; i < 35; i++) _group(_word('d$i', '사과', 'apple')),
+      ];
+
+      final result = suggest('v1:s3', groupList: [...groups, ...duplicates]);
+
+      expect(result.skip(2).map((s) => s.discussion.id), ['v5:s1', 'v2:s1']);
+    });
+
     test('an unrelated word gets only its own discussions', () {
       final result = suggest('v3:s2');
 
@@ -1296,6 +1309,50 @@ void main() {
         'b:no-sentence',
       ]);
       expect(result.map((s) => s.label), ['Same word', 'Same meaning']);
+    });
+
+    test('finds a related word in a later lesson, skipping lesson and empty '
+        'chats', () async {
+      SharedPreferences.setMockInitialValues({
+        'lingua_srs_windows_legacy_migration_complete': true,
+        'lingua_srs_lessons': '[]',
+        'lingua_srs_sentences': '[]',
+      });
+      await StorageService.saveAiDiscussions({
+        'b:no-sentence': [_msg('user', 'Earlier about b', minutes: 2)],
+        'a:no-sentence': const [],
+        LessonAiPrompt.discussionId('L2'): [
+          _msg('user', 'Summarise', minutes: 3),
+        ],
+      });
+      final provider = AppProvider();
+      while (provider.isLoading) {
+        await Future<void>.delayed(const Duration(milliseconds: 10));
+      }
+      final twin = _word('b', '애플', 'apple');
+      final second = Lesson(
+        id: 'L2',
+        targetLanguage: 'ko',
+        title: 'More fruit',
+        vocabularies: [twin],
+      );
+      provider.lessons
+        ..clear()
+        ..addAll([
+          Lesson(
+            targetLanguage: 'ko',
+            title: 'Fruit',
+            vocabularies: [_word('a', '사과', 'apple')],
+          ),
+          second,
+        ]);
+
+      final result = provider.relatedAiDiscussions('a:new');
+
+      expect(result.map((s) => s.discussion.id), ['b:no-sentence']);
+      expect(result.single.label, 'Same meaning');
+      expect(result.single.discussion.vocab, same(twin));
+      expect(result.single.discussion.lesson, same(second));
     });
   });
 }

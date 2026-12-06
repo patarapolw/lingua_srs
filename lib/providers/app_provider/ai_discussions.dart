@@ -132,15 +132,54 @@ mixin _AiDiscussionsArea on _AppProviderState {
 
   /// Earlier discussions worth showing when [discussionId] is opened: other
   /// discussions of the same word first, then related words.
+  ///
+  /// Opening a chat with no messages runs this before the chat shows, so it
+  /// looks only at the words that have a saved chat and the one opened, not
+  /// every word: on a library of 11,000 words it held that frame for about
+  /// 300 ms (#416).
   List<AiDiscussionSuggestion> relatedAiDiscussions(
     String discussionId, {
     int limit = 6,
-  }) => AiDiscussionSuggestions.forDiscussion(
-    discussionId: discussionId,
-    groups: vocabGroups,
-    discussions: aiDiscussionSummaries,
-    limit: limit,
-  );
+  }) {
+    final vocabId = AiDiscussionIds.vocabIdFrom(discussionId);
+    if (vocabId == null) return const [];
+    // Lesson chats and empty ones are never listed.
+    final chats = [
+      for (final entry in _aiDiscussions.entries)
+        if (entry.value.isNotEmpty &&
+            !LessonAiPrompt.isLessonDiscussion(entry.key))
+          entry,
+    ];
+    final wanted = {
+      vocabId,
+      for (final entry in chats) ?AiDiscussionIds.vocabIdFrom(entry.key),
+    };
+    // Where each wanted word is, as AiDiscussionSummary.resolve would find
+    // it: the first lesson that has it.
+    final found = <String, ({Lesson lesson, VocabItem vocab})>{};
+    for (final lesson in _lessons) {
+      for (final vocab in lesson.vocabularies) {
+        if (wanted.contains(vocab.id)) {
+          found.putIfAbsent(vocab.id, () => (lesson: lesson, vocab: vocab));
+        }
+      }
+    }
+    return AiDiscussionSuggestions.forDiscussion(
+      discussionId: discussionId,
+      groups: vocabGroupsOf(wanted),
+      discussions: [
+        for (final entry in chats)
+          AiDiscussionSummary.resolve(
+            id: entry.key,
+            messages: entry.value,
+            lessons: _lessons,
+            sentenceById: getSentenceById,
+            findVocab: (id) => found[id],
+          ),
+      ],
+      limit: limit,
+    );
+  }
 
   /// The id of every vocabulary right now, to tell afterwards which words got
   /// a new one.

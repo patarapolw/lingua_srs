@@ -34,6 +34,7 @@ import 'package:http/testing.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:lingua_srs/main.dart';
 import 'package:lingua_srs/providers/app_provider.dart';
+import 'package:lingua_srs/services/ai/ai_discussion_search.dart';
 import 'package:lingua_srs/services/ai/deepseek_service.dart';
 import 'package:lingua_srs/services/audio/audio_service.dart';
 import 'package:lingua_srs/services/storage/coalescing_preferences_store.dart';
@@ -155,10 +156,15 @@ void main() {
     if (provider.autoplayAudio) provider.toggleAutoplay();
     await tester.pumpAndSettle();
 
+    // What opening a chat with no messages costs (#416): the "Earlier
+    // discussions" lookup for words with no chat, averaged.
+    final related = _relatedLookupMs(provider);
+
     final client = _fakeDeepSeek(const Duration(milliseconds: 30));
     // Every DeepSeek call the app makes goes to the fake one.
     DeepSeekService.newClient = () => client;
     var saved = false;
+    var openedChatMessages = -1;
 
     Future<void> ask() async {
       final navigator = Navigator.of(
@@ -179,6 +185,15 @@ void main() {
       await tester.tap(find.text('Ask AI').last);
       await tester.pumpAndSettle();
       expect(find.byType(AiDiscussionDialog), findsOneWidget);
+      // Whether the chat opened had messages: one without runs the
+      // "Earlier discussions" lookup as it opens.
+      openedChatMessages = provider
+          .getAiDiscussion(
+            tester
+                .widget<AiDiscussionDialog>(find.byType(AiDiscussionDialog))
+                .discussionId,
+          )
+          .length;
       final before = provider.aiDiscussions.values.fold<int>(
         0,
         (sum, messages) => sum + messages.length,
@@ -260,6 +275,8 @@ void main() {
     ];
     final report = {
       if (_trace) 'timeline': timeline.toJson(),
+      'relatedLookupMs': related,
+      'openedChatMessages': openedChatMessages,
       'replySaved': saved,
       'fakeDeepSeekCalls': _fakeCalls,
       'answerChars': _answer.length,
@@ -311,4 +328,27 @@ Map<String, List<double>> _uiFramesBySteps(List<Map<String, dynamic>> events) {
     }
   }
   return frames;
+}
+
+/// Milliseconds the "Earlier discussions" lookup of a chat with no messages
+/// takes (`AppProvider.relatedAiDiscussions`, #416), on average over up to
+/// 20 words that have no chat.
+Map<String, String> _relatedLookupMs(AppProvider provider) {
+  final chats = provider.aiDiscussions;
+  final ids = [
+    for (final lesson in provider.activeLessons)
+      for (final vocab in lesson.vocabularies)
+        if (!chats.containsKey(AiDiscussionIds.forVocab(vocab.id))) vocab.id,
+  ].take(20).toList();
+  if (ids.isEmpty) return const {};
+  final stopwatch = Stopwatch()..start();
+  for (final id in ids) {
+    provider.relatedAiDiscussions(AiDiscussionIds.forVocab(id));
+  }
+  final ms = stopwatch.elapsedMicroseconds / 1000 / ids.length;
+  return {
+    'average': ms.toStringAsFixed(1),
+    'words': '${ids.length}',
+    'chats': '${chats.length}',
+  };
 }

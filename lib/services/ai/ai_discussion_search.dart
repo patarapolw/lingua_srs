@@ -89,11 +89,15 @@ class AiDiscussionSummary {
 
   /// Looks up the lesson, vocabulary and sentence a discussion id points at.
   /// Any of them may be gone, for example after a lesson was deleted.
+  ///
+  /// A word is looked for in [lessons] in order, unless [findVocab] finds
+  /// it: give that, from an index built once, when resolving many.
   factory AiDiscussionSummary.resolve({
     required String id,
     required List<AiDiscussionMessage> messages,
     required Iterable<Lesson> lessons,
     required Sentence? Function(String sentenceId) sentenceById,
+    ({Lesson lesson, VocabItem vocab})? Function(String vocabId)? findVocab,
   }) {
     if (LessonAiPrompt.isLessonDiscussion(id)) {
       final lessonId = LessonAiPrompt.lessonIdFrom(id);
@@ -106,14 +110,20 @@ class AiDiscussionSummary {
     final vocabId = AiDiscussionIds.vocabIdFrom(id);
     Lesson? lesson;
     VocabItem? vocab;
-    for (final candidate in lessons) {
-      final found = candidate.vocabularies
-          .where((v) => v.id == vocabId)
-          .firstOrNull;
-      if (found != null) {
-        lesson = candidate;
-        vocab = found;
-        break;
+    if (findVocab != null) {
+      final found = vocabId == null ? null : findVocab(vocabId);
+      lesson = found?.lesson;
+      vocab = found?.vocab;
+    } else {
+      for (final candidate in lessons) {
+        final found = candidate.vocabularies
+            .where((v) => v.id == vocabId)
+            .firstOrNull;
+        if (found != null) {
+          lesson = candidate;
+          vocab = found;
+          break;
+        }
       }
     }
     final sentenceId = AiDiscussionIds.sentenceIdFrom(id);
@@ -343,8 +353,21 @@ class AiDiscussionSuggestions {
 
     final current = groups.where((group) => group.id == vocabId).firstOrNull;
     if (current != null) {
+      // Only words with a saved discussion can be listed, so only they are
+      // scored: scoring every word took about 300 ms on a library of 11,000
+      // (#416). Every one that relates counts, not only those among the 30
+      // words that relate best.
+      final withChats = {for (final discussion in saved) ?discussion.vocabId};
+      final candidates = [
+        for (final group in groups)
+          if (withChats.contains(group.id)) group,
+      ];
       final hits = {
-        for (final hit in VocabPickerSearch.suggest(current, groups))
+        for (final hit in VocabPickerSearch.suggest(
+          current,
+          candidates,
+          limit: candidates.length,
+        ))
           hit.group.id: hit,
       };
       final seen = <String>{};
