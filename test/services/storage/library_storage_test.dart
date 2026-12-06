@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -196,6 +197,107 @@ void main() {
       await StorageService.migrateLegacyWindowsStoreForTesting(legacyStore);
 
       expect((await StorageService.loadLessons()).single.title, 'Current');
+    });
+  });
+
+  group('saves encoded in slices (#393)', () {
+    Lesson withWords(String id, List<String> words) => Lesson(
+      id: id,
+      title: id,
+      targetLanguage: 'ko',
+      vocabularies: [
+        for (final word in words)
+          VocabItem(id: word, targetWord: word, translation: word, pos: 'noun'),
+      ],
+    );
+
+    List<String> savedWords(Object? lessons, String id) => [
+      for (final word
+          in ((lessons as List).firstWhere(
+                (lesson) => (lesson as Map)['id'] == id,
+              ) as Map)['vocabularies']
+              as List)
+        (word as Map)['id'] as String,
+    ];
+
+    test('saves made one after another land in that order', () async {
+      SharedPreferences.setMockInitialValues({});
+
+      final first = StorageService.saveLessons([
+        withWords('l1', ['a', 'b']),
+      ]);
+      final second = StorageService.saveLessons([
+        withWords('l1', ['a']),
+      ]);
+      final third = StorageService.saveSentences([
+        Sentence(id: 's1', targetText: '1', translationText: '1'),
+      ]);
+      final fourth = StorageService.saveSentences([]);
+      await Future.wait([first, second, third, fourth]);
+
+      expect(savedWords(await saved(LibraryStore.lessonsKey), 'l1'), ['a']);
+      expect(await saved(LibraryStore.sentencesKey), isEmpty);
+      expect((await saved(LibraryStore.sharedVocabKey) as Map).keys, ['a']);
+    });
+
+    test(
+      'which words each lesson holds is taken when the save starts',
+      () async {
+        SharedPreferences.setMockInitialValues({});
+        final from = withWords('from', ['moved', 'stays']);
+        final to = withWords('to', ['other']);
+
+        final saving = StorageService.saveLessons([from, to]);
+        // Moved before the save has encoded anything.
+        final moved = from.vocabularies.removeAt(0);
+        to.vocabularies.add(moved);
+        await saving;
+
+        final lessons = await saved(LibraryStore.lessonsKey);
+        expect(savedWords(lessons, 'from'), ['moved', 'stays']);
+        expect(savedWords(lessons, 'to'), ['other']);
+
+        await StorageService.saveLessons([from, to]);
+        final after = await saved(LibraryStore.lessonsKey);
+        expect(savedWords(after, 'from'), ['stays']);
+        expect(savedWords(after, 'to'), ['other', 'moved']);
+      },
+    );
+
+    test('librarySaved waits for the saves started so far', () async {
+      SharedPreferences.setMockInitialValues({});
+
+      unawaited(
+        StorageService.saveLessons([
+          withWords('l1', ['a']),
+        ]),
+      );
+      unawaited(
+        StorageService.saveSentences([
+          Sentence(id: 's1', targetText: '1', translationText: '1'),
+        ]),
+      );
+      await StorageService.librarySaved();
+
+      expect(savedWords(await saved(LibraryStore.lessonsKey), 'l1'), ['a']);
+      expect(await saved(LibraryStore.sentencesKey), hasLength(1));
+    });
+
+    test('the text saved is what jsonEncode gives', () async {
+      SharedPreferences.setMockInitialValues({});
+      StorageService.libraryInPreferencesForTesting = true;
+      final lessons = [
+        withWords('l1', ['a', 'b']),
+        withWords('l2', []),
+      ];
+
+      await StorageService.saveLessons(lessons);
+
+      final prefs = await SharedPreferences.getInstance();
+      expect(
+        prefs.getString(LibraryStore.lessonsKey),
+        jsonEncode(lessons.map((lesson) => lesson.toJson()).toList()),
+      );
     });
   });
 }
