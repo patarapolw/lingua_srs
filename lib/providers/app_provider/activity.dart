@@ -28,8 +28,13 @@ mixin _ActivityArea on _AppProviderState {
 
   /// Reviews per day of [language] on every device: this one's and those
   /// pulled by sync. Each day's reviews, ratings and new cards started.
+  /// Only [only] when given, a day at midnight, for a caller that needs one
+  /// day: starting a review needs today's, and every day takes longer (#403).
   @override
-  Map<DateTime, ActivityShare> _activityDays(String? language) {
+  Map<DateTime, ActivityShare> _activityDays(
+    String? language, {
+    DateTime? only,
+  }) {
     final every = _isEveryLanguage(language);
     final takesRest = language == _restLanguage;
     final days = <DateTime, ActivityShare>{};
@@ -50,11 +55,14 @@ mixin _ActivityArea on _AppProviderState {
       days.putIfAbsent(day, ActivityShare.new).add(share);
     }
 
-    for (final day in {
-      ..._dailyReviewCounts.keys,
-      ..._dailyRatingCounts.keys,
-      ..._dailyNewCardCounts.keys,
-    }) {
+    for (final day
+        in only != null
+            ? {only}
+            : {
+                ..._dailyReviewCounts.keys,
+                ..._dailyRatingCounts.keys,
+                ..._dailyNewCardCounts.keys,
+              }) {
       add(
         day,
         ActivityShare(
@@ -68,6 +76,12 @@ mixin _ActivityArea on _AppProviderState {
     for (final activity in _remoteActivity.values) {
       final day = DateTime.tryParse('${activity['day']}');
       if (day == null) continue;
+      if (only != null &&
+          (day.year != only.year ||
+              day.month != only.month ||
+              day.day != only.day)) {
+        continue;
+      }
       add(
         DateTime(day.year, day.month, day.day),
         ActivityShare.fromJson(activity),

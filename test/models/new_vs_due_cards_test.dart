@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/services.dart';
@@ -184,13 +185,18 @@ void main() {
   });
 
   group('Study queue and daily limits', () {
-    Future<AppProvider> newProvider({int? maxReviews, int? maxNewCards}) async {
+    Future<AppProvider> newProvider({
+      int? maxReviews,
+      int? maxNewCards,
+      String? remoteActivity,
+    }) async {
       SharedPreferences.setMockInitialValues({
         'lingua_srs_windows_legacy_migration_complete': true,
         'lingua_srs_lessons': '[]',
         'lingua_srs_sentences': '[]',
         'lingua_srs_max_reviews_24h': ?maxReviews,
         'lingua_srs_max_new_cards_24h': ?maxNewCards,
+        'lingua_srs_sync_remote_activity': ?remoteActivity,
       });
       final provider = AppProvider();
       while (provider.isLoading) {
@@ -303,6 +309,33 @@ void main() {
       final queue = provider.getStudyQueue(dueOnly: true);
       expect(queue, hasLength(13));
       expect(queue.indexWhere((item) => item.card.isNewCard), 7);
+    });
+
+    test("another device's reviews count toward today's lead-in on their "
+        'day only', () async {
+      String dayOf(DateTime time) =>
+          time.toIso8601String().substring(0, 'yyyy-mm-dd'.length);
+      final now = DateTime.now();
+      final yesterday = DateTime(now.year, now.month, now.day - 1);
+      final provider = await newProvider(
+        remoteActivity: jsonEncode({
+          'phone:${dayOf(now)}': {
+            'day': dayOf(now),
+            'count': 5,
+            'newCards': 1,
+            'reviews': <String>[],
+          },
+          'phone:${dayOf(yesterday)}': {
+            'day': dayOf(yesterday),
+            'count': 9,
+            'reviews': <String>[],
+          },
+        }),
+      );
+      provider.lessons.add(lessonWith('Synced', [dueVocab('복습')]));
+
+      expect(provider.seenCardReviewsToday, 4);
+      expect(provider.dailyReviewCounts[yesterday], 9);
     });
 
     test('new cards started today do not count toward the lead-in', () async {
@@ -419,6 +452,59 @@ void main() {
         provider.getStudyQueue(dueOnly: true).single.lesson.id,
         started.id,
       );
+    });
+
+    test('new cards go on into the next lesson when the started one runs '
+        'out', () async {
+      final provider = await newProvider(maxNewCards: 3);
+      final notStarted = lessonWith('Not started', [newVocab('앞')]);
+      final started = lessonWith('Started', [
+        VocabItem(
+          targetWord: '진행',
+          translation: 'in progress',
+          pos: 'nouns',
+          cardTargetToNative: SrsCard(
+            direction: CardDirection.targetToNative,
+            status: SrsStatus.review,
+            dueDate: DateTime.now().add(const Duration(days: 1)),
+            introducedAt: DateTime.now().subtract(const Duration(days: 2)),
+          ),
+          cardNativeToTarget: SrsCard(
+            direction: CardDirection.nativeToTarget,
+            status: SrsStatus.review,
+            dueDate: DateTime.now().add(const Duration(days: 1)),
+          ),
+        ),
+        newVocab('계속'),
+      ]);
+      final next = lessonWith('Next', [
+        for (var i = 0; i < 5; i++) newVocab('다음$i'),
+      ]);
+      provider.lessons.addAll([notStarted, started, next]);
+
+      final queue = provider.getStudyQueue(dueOnly: true);
+
+      // The started lesson's last new card, then two of the next lesson's;
+      // the lesson before them waits for its turn.
+      expect(
+        [for (final item in queue) item.lesson.id],
+        [started.id, next.id, next.id],
+      );
+    });
+
+    test('a word in two lessons is queued once, under the first', () async {
+      final provider = await newProvider();
+      final sharedDue = dueVocab('공유');
+      final sharedNew = newVocab('함께');
+      final first = lessonWith('First', [sharedDue, sharedNew]);
+      final second = lessonWith('Second', [sharedNew, sharedDue]);
+      provider.lessons.addAll([first, second]);
+
+      final queue = provider.getStudyQueue(dueOnly: true);
+
+      expect(queue, hasLength(2));
+      expect(queue.map((item) => item.card).toSet(), hasLength(2));
+      expect(queue.every((item) => item.lesson.id == first.id), isTrue);
     });
 
     test('the review limit caps due cards without touching new ones', () async {

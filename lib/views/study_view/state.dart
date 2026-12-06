@@ -49,6 +49,10 @@ abstract class _StudyViewStateBase extends State<StudyView> {
 
   final _sentenceBoxLink = LayerLink();
 
+  // The word [_canChangeSentence] last answered for, and its answer.
+  VocabItem? _sentenceChoicesOf;
+  bool _hasSentenceChoices = false;
+
   bool _confirmingLeave = false;
 
   // Members one part calls on another, implemented in their parts.

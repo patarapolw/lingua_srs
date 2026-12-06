@@ -703,5 +703,58 @@ void main() {
       expect(find.byType(AiDiscussionDialog), findsNothing);
       expect(showing(), findsWidgets);
     });
+
+    testWidgets('a second sentence added to the word on screen can be '
+        'changed to', (tester) async {
+      final provider = await loadedProvider(tester);
+      const yaml =
+          '---\nvocabulary:\n  nouns:\n    - ko: 레드향\n      en: red hyang\n'
+          '      examples:\n'
+          '        - ko: "**레드향** 하나"\n          en: "One red hyang"\n'
+          '---\n# Lesson\n';
+      final lesson = (await tester.runAsync(() => provider.importYaml(yaml)))!;
+      final vocab = lesson.vocabularies.single;
+
+      tester.view.physicalSize = const Size(1200, 2400);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      await tester.pumpWidget(
+        MultiProvider(
+          providers: [
+            ChangeNotifierProvider<AppProvider>.value(value: provider),
+            ChangeNotifierProvider<AudioService>(
+              create: (_) => _FakeAudioService(),
+            ),
+          ],
+          child: MaterialApp(home: StudyView(lessonId: lesson.id)),
+        ),
+      );
+      await tester.pump();
+      await tester.pump();
+      Finder changeButton() => find.byWidgetPredicate(
+        (w) =>
+            w is IconButton &&
+            (w.tooltip?.startsWith('Change sentence') ?? false),
+      );
+      expect(changeButton(), findsNothing);
+
+      // The screen keeps whether the word has another sentence between
+      // builds (#403); a change to the app's data must still show here.
+      final ExampleSentence example = (
+        sentence: Sentence(
+          targetText: '레드향 둘',
+          translationText: 'Two red hyangs',
+        ),
+        emphasis: const SentenceEmphasis(target: '', translation: ''),
+      );
+      await tester.runAsync(
+        () => provider.addSuggestedExamples(vocab, [example]),
+      );
+      await tester.pump();
+
+      expect(vocab.sentenceIds, hasLength(2));
+      expect(changeButton(), findsOneWidget);
+    });
   });
 }

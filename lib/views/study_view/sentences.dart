@@ -36,14 +36,23 @@ mixin _SentencesArea on _StudyViewStateBase {
     }
   }
 
-  /// Whether the card on screen has another sentence to change to.
+  /// Whether the card on screen has another sentence to change to. Asked on
+  /// every build, so the answer is kept for the word until the app's data
+  /// changes: a word with no sentences of its own looks through the whole
+  /// Sentence Pool (#403).
   @override
-  bool get _canChangeSentence =>
-      _currentIndex < _queue.length &&
-      context.read<AppProvider>().sentenceChoiceCountForVocab(
-            _queue[_currentIndex].vocab,
-          ) >
-          1;
+  bool get _canChangeSentence {
+    if (_currentIndex >= _queue.length) return false;
+    final vocab = _queue[_currentIndex].vocab;
+    if (!identical(vocab, _sentenceChoicesOf)) {
+      _sentenceChoicesOf = vocab;
+      _hasSentenceChoices = _provider.sentenceChoiceCountForVocab(vocab) > 1;
+    }
+    return _hasSentenceChoices;
+  }
+
+  /// Forgets [_canChangeSentence]'s answer: the app's data changed.
+  void _forgetSentenceChoices() => _sentenceChoicesOf = null;
 
   /// Shows the next of the word's sentences on the card on screen, for a
   /// context that suits better than the one picked at random.

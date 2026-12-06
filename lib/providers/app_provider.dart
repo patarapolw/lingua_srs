@@ -250,6 +250,9 @@ class AppProvider extends _AppProviderState
     if (_lessons.isNotEmpty) {
       _selectedLessonId = _lessons.first.id;
     }
+    // Here rather than at the first lookup, which a review makes as it
+    // opens, in the frame that shows it (#403).
+    _indexSentences();
 
     _isLoading = false;
     notifyListeners();
