@@ -1129,15 +1129,23 @@ class StorageService {
         ..._storedLessonMarkdownIds,
         ...?prefs.getStringList(_keyLessonMarkdownIds),
       };
+      // Each file is written and flushed on its own, so they are written
+      // side by side: one after another, the 65 lessons of a Pleco export
+      // took seconds to save on Android (#345).
+      final writes = <Future<void>>[];
       for (final lesson in lessons) {
         final markdown = lesson.markdownContent;
         if (markdown.isEmpty) continue;
         markdownIds.add(lesson.id);
         if (_lessonMarkdownCache[lesson.id] == markdown) continue;
 
-        await store.write(lesson.id, markdown);
-        _lessonMarkdownCache[lesson.id] = markdown;
+        writes.add(
+          store.write(lesson.id, markdown).then((_) {
+            _lessonMarkdownCache[lesson.id] = markdown;
+          }),
+        );
       }
+      await Future.wait(writes);
       for (final removedId in previousIds.difference(markdownIds.toSet())) {
         await store.delete(removedId);
         _lessonMarkdownCache.remove(removedId);

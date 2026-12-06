@@ -220,6 +220,36 @@ void main() {
         (word as Map)['id'] as String,
     ];
 
+    test(
+      'each lesson\'s text is saved, and saved again when it changes',
+      () async {
+        // The files are written side by side (#345).
+        SharedPreferences.setMockInitialValues({});
+        Lesson withText(String id, String text) =>
+            lesson(id, id)..markdownContent = text;
+        Future<Map<String, String>> loadedTexts() async => {
+          for (final lesson in await StorageService.loadLessons())
+            lesson.id: lesson.markdownContent,
+        };
+
+        await StorageService.saveLessons([
+          for (var i = 0; i < 5; i++) withText('l$i', '# Lesson $i'),
+        ]);
+        expect(await loadedTexts(), {
+          for (var i = 0; i < 5; i++) 'l$i': '# Lesson $i',
+        });
+
+        await StorageService.saveLessons([
+          for (var i = 0; i < 5; i++)
+            withText('l$i', i.isEven ? '# Lesson $i, again' : '# Lesson $i'),
+        ]);
+        expect(await loadedTexts(), {
+          for (var i = 0; i < 5; i++)
+            'l$i': i.isEven ? '# Lesson $i, again' : '# Lesson $i',
+        });
+      },
+    );
+
     test('saves made one after another land in that order', () async {
       SharedPreferences.setMockInitialValues({});
 

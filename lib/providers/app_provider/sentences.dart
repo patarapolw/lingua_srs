@@ -305,16 +305,28 @@ mixin _SentencesArea on _AppProviderState {
           merges[id] = canonical.id;
         }
       }
-      final redirect = {for (final id in removedIds) id: canonical.id};
-      for (final vocab in _lessons.expand((lesson) => lesson.vocabularies)) {
-        _redirectSentences(vocab, redirect);
+      // A sentence a file brings that the pool already has is not in the
+      // pool during an import: only the words being imported list its id,
+      // and the import points them at the pool's copy ([_mergedInto]).
+      // Going over every saved word and sentence for it made each such
+      // sentence cost a pass over the whole library (#345).
+      final pooledIds = known == null || known.contains(incoming)
+          ? removedIds
+          : ({...duplicates.map((sentence) => sentence.id)}
+              ..remove(canonical.id));
+      if (pooledIds.isNotEmpty) {
+        final redirect = {for (final id in pooledIds) id: canonical.id};
+        for (final vocab in _lessons.expand((lesson) => lesson.vocabularies)) {
+          _redirectSentences(vocab, redirect);
+        }
+        _sentences.removeWhere((sentence) {
+          final remove =
+              !identical(sentence, canonical) &&
+              pooledIds.contains(sentence.id);
+          if (remove) known?.remove(sentence);
+          return remove;
+        });
       }
-      _sentences.removeWhere((sentence) {
-        final remove =
-            !identical(sentence, canonical) && removedIds.contains(sentence.id);
-        if (remove) known?.remove(sentence);
-        return remove;
-      });
     }
     bySignature?[signature] = [canonical];
     return canonical;
@@ -461,6 +473,12 @@ mixin _SentencesArea on _AppProviderState {
 /// for the surviving id wins.
 void _redirectSentences(VocabItem vocab, Map<String, String> redirect) {
   if (redirect.isEmpty) return;
+  // Most words list none of the ids: leave them as they are, without
+  // copying, since a merge in the pool goes over every saved word (#345).
+  if (!vocab.sentenceIds.any(redirect.containsKey) &&
+      !vocab.sentenceEmphasis.keys.any(redirect.containsKey)) {
+    return;
+  }
   final emphasis = <String, SentenceEmphasis>{};
   for (final entry in vocab.sentenceEmphasis.entries) {
     if (!redirect.containsKey(entry.key)) emphasis[entry.key] = entry.value;

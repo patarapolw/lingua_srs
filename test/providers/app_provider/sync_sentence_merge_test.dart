@@ -8,6 +8,7 @@ import 'package:lingua_srs/models/sentence.dart';
 import 'package:lingua_srs/models/vocab_item.dart';
 import 'package:lingua_srs/providers/app_provider.dart';
 import 'package:lingua_srs/services/storage/library_store.dart';
+import 'package:lingua_srs/services/yaml_parser_service.dart';
 import 'package:lingua_srs/services/sync/sync_records.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -158,6 +159,62 @@ vocabulary:
       ], reason: lesson.title);
     }
     provider.dispose();
+  });
+
+  group('a batch import of a sentence already in the pool', () {
+    // Several files at once, as a folder or a Pleco export is imported: the
+    // file's copy of a sentence is not in the pool, and only the words being
+    // imported list it (#345).
+    YamlParseResult file(String title) => YamlParserService.parseLessonYaml('''
+vocabulary:
+  nouns:
+    - ko: "배"
+      en: "boat"
+      examples:
+        - ko: "저는 **배**를 탔어요"
+          en: "I took the boat."
+''', defaultTitle: title);
+
+    test('links it to the pooled copy every device keeps', () async {
+      final provider = await _load(_lesson(['0-pulled']), [
+        _sentence('0-pulled'),
+      ]);
+
+      await provider.importParsedLessons([
+        file('Boats again'),
+        file('Boats once more'),
+      ]);
+
+      expect(provider.sentences.map((s) => s.id), ['0-pulled']);
+      for (final lesson in provider.lessons) {
+        expect(lesson.vocabularies.single.sentenceIds, [
+          '0-pulled',
+        ], reason: lesson.title);
+      }
+      provider.dispose();
+    });
+
+    test(
+      'moves saved words to the file\'s copy when that one is kept',
+      () async {
+        // The pooled copy's id sorts after the file's, so the file's copy is
+        // the one every device keeps, and the saved word must follow it.
+        final provider = await _load(_lesson(['z-local']), [
+          _sentence('z-local'),
+        ]);
+
+        await provider.importParsedLessons([file('Boats again')]);
+
+        final kept = provider.sentences.single;
+        expect(kept.id, isNot('z-local'));
+        for (final lesson in provider.lessons) {
+          expect(lesson.vocabularies.single.sentenceIds, [
+            kept.id,
+          ], reason: lesson.title);
+        }
+        provider.dispose();
+      },
+    );
   });
 
   test('fits the emphasis to a sentence edited on another device', () async {

@@ -3,6 +3,7 @@ import 'package:lingua_srs/models/srs_card.dart';
 import 'package:lingua_srs/providers/app_provider.dart';
 import 'package:lingua_srs/services/storage/storage_service.dart';
 import 'package:lingua_srs/services/study/imported_review.dart';
+import 'package:lingua_srs/services/yaml_parser_service.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../support/unit_test_storage.dart';
@@ -83,5 +84,50 @@ vocabulary:
         );
       },
     );
+  });
+
+  group('importParsedLessons', () {
+    Future<AppProvider> loaded() async {
+      SharedPreferences.setMockInitialValues({
+        'lingua_srs_windows_legacy_migration_complete': true,
+        'lingua_srs_lessons': '[]',
+        'lingua_srs_sentences': '[]',
+      });
+      final provider = AppProvider();
+      while (provider.isLoading) {
+        await Future<void>.delayed(Duration.zero);
+      }
+      return provider;
+    }
+
+    YamlParseResult lesson(String title, String translation) =>
+        YamlParserService.parseLessonYaml('''
+---
+target: ko
+vocabulary:
+  adjectives:
+    - ko: 크다
+      en: $translation
+---
+# $title
+''');
+
+    test('a word edited in the app is found by its new meaning', () async {
+      // An import finds a saved word by its word and translation, which it
+      // works out once per word and keeps until either changes (#345).
+      final provider = await loaded();
+      final big = (await provider.importParsedLessons([lesson('Sizes', 'big')]))
+          .single
+          .vocabularies
+          .single;
+      big.translation = 'large';
+
+      final newMeaning = (await provider.importParsedLessons([
+        lesson('New meaning', 'large'),
+      ])).single;
+
+      expect(newMeaning.vocabularies.single.shared, same(big.shared));
+      provider.dispose();
+    });
   });
 }
