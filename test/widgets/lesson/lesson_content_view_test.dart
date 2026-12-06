@@ -156,6 +156,19 @@ void main() {
       expect(text, contains('![spoiler]'));
     });
 
+    test('turns a Spoiler tag into a spoiler (#346)', () {
+      final text = LessonContent.preprocess('Say <Spoiler>hidden</Spoiler>.');
+
+      expect(text, contains('![spoiler](<lingua-spoiler:?text=hidden>)'));
+      expect(text, isNot(contains('Spoiler>')));
+    });
+
+    test('leaves out an empty self-closing Spoiler tag', () {
+      final text = LessonContent.preprocess('Say <Spoiler /> this.');
+
+      expect(text, isNot(contains('Spoiler')));
+    });
+
     test('keeps the lang of a TTS tag for its button (#295)', () {
       final text = LessonContent.preprocess(
         '<TTS lang="ja">こんにちは</TTS> and <TTS>你好</TTS>',

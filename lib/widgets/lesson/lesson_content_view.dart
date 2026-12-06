@@ -242,9 +242,9 @@ class LessonContent {
       .trim();
 
   /// Turns the lesson components (`<YouTube>`, `<AudioButton>`, `<TTS>`,
-  /// spoiler spans) and `[[lesson links]]` into what [MarkdownContent]
-  /// renders, and drops scripts, quizzes, unknown components and HTML
-  /// comments. Chunk markers and `<details>` blocks are
+  /// `<Spoiler>`, spoiler spans) and `[[lesson links]]` into what
+  /// [MarkdownContent] renders, and drops scripts, quizzes, unknown
+  /// components and HTML comments. Chunk markers and `<details>` blocks are
   /// kept: the first for [parse], the second for [MarkdownContent].
   static String preprocess(String markdown) {
     final fencedCodeBlocks = <String>[];
@@ -307,7 +307,7 @@ class LessonContent {
         return '$spoken ![tts](<$uri>)';
       },
     );
-    text = MarkdownContent.prepareSpoilerSpans(text);
+    text = MarkdownContent.prepareSpoilers(text);
     // Remaining capitalised tags are lesson components with no meaning here.
     text = text.replaceAll(
       RegExp(r'</?[A-Z][A-Za-z0-9:-]*(?:\s[^<>]*)?/?>'),

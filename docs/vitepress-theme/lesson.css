@@ -38,13 +38,16 @@
   border-radius: 8px;
 }
 
-/* <span class="spoiler">: blurred until hovered or tapped. */
+/* <Spoiler> (and the older <span class="spoiler">): blurred until hovered
+   or tapped. */
 .spoiler {
   filter: blur(0.3em);
+  cursor: pointer;
   transition: filter 0.2s;
 }
 
 .spoiler:hover,
-.spoiler:active {
+.spoiler:active,
+.spoiler.show {
   filter: none;
 }

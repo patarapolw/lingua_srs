@@ -38,20 +38,32 @@ class MarkdownContent extends StatelessWidget {
     this.language,
   });
 
-  static String prepareSpoilerSpans(String input) => input.replaceAllMapped(
-    RegExp(
-      r'''<span\b(?=[^>]*\bclass\s*=\s*["'][^"']*\bspoiler\b[^"']*["'])[^>]*>([\s\S]*?)</span\s*>''',
-      caseSensitive: false,
-    ),
-    (match) {
+  /// Turns spoilers into `lingua-spoiler:` images that [SpoilerText] shows:
+  /// the `<Spoiler>...</Spoiler>` component, and the older
+  /// `<span class="spoiler">...</span>` form, which still works (#346).
+  static String prepareSpoilers(String input) {
+    String marker(Match match) {
       final text = (match[1] ?? '').replaceAll(RegExp(r'<[^>]*>'), '').trim();
       final spoilerUri = Uri(
         scheme: 'lingua-spoiler',
         queryParameters: {'text': text},
       );
       return '![spoiler](<$spoilerUri>)';
-    },
-  );
+    }
+
+    return input
+        .replaceAllMapped(
+          RegExp(r'<Spoiler\b[^>]*(?<!/)>([\s\S]*?)</Spoiler\s*>'),
+          marker,
+        )
+        .replaceAllMapped(
+          RegExp(
+            r'''<span\b(?=[^>]*\bclass\s*=\s*["'][^"']*\bspoiler\b[^"']*["'])[^>]*>([\s\S]*?)</span\s*>''',
+            caseSensitive: false,
+          ),
+          marker,
+        );
+  }
 
   static String prepareYouTube(String input) => input.replaceAllMapped(
     RegExp(
@@ -107,6 +119,8 @@ class MarkdownContent extends StatelessWidget {
       protectCode,
     );
     text = text.replaceAllMapped(RegExp(r'(`+)[^\n]*?\1'), protectCode);
+    // Spoilers in notes and chat as in lessons (#346), but not in code.
+    text = prepareSpoilers(text);
     text = text.replaceAllMapped(
       RegExp(r'<del\b[^>]*>([\s\S]*?)</del\s*>', caseSensitive: false),
       (match) => '~~${match[1]}~~',

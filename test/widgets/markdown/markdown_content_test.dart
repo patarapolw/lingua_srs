@@ -10,7 +10,7 @@ import 'package:lingua_srs/widgets/markdown/markdown_content.dart';
 
 void main() {
   test('converts spoiler spans into interactive Markdown markers', () {
-    final prepared = MarkdownContent.prepareSpoilerSpans(
+    final prepared = MarkdownContent.prepareSpoilers(
       '<span class="spoiler">hidden words</span>',
     );
 
@@ -20,6 +20,27 @@ void main() {
           .queryParameters['text'],
       'hidden words',
     );
+  });
+
+  test('converts Spoiler tags into interactive Markdown markers (#346)', () {
+    final prepared = MarkdownContent.prepareSpoilers(
+      'Say <Spoiler>my **brother**</Spoiler>, then <Spoiler>hi</Spoiler>.',
+    );
+
+    final texts = RegExp(r'<(lingua-spoiler:[^>]+)>')
+        .allMatches(prepared)
+        .map((m) => Uri.parse(m[1]!).queryParameters['text'])
+        .toList();
+    expect(texts, ['my **brother**', 'hi']);
+    expect(prepared, isNot(contains('Spoiler>')));
+  });
+
+  test('a self-closing Spoiler tag does not swallow the text after it', () {
+    final prepared = MarkdownContent.prepareSpoilers(
+      '<Spoiler /> shown <Spoiler>hidden</Spoiler>',
+    );
+
+    expect(prepared, startsWith('<Spoiler /> shown ![spoiler]'));
   });
 
   testWidgets('shows a Pleco definition kept in notes formatted', (
@@ -545,6 +566,27 @@ void main() {
       expect(shown(tester), contains('<ins>new</ins>'));
     });
 
+    testWidgets('a Spoiler in notes is hidden until tapped (#346)', (
+      tester,
+    ) async {
+      await pump(tester, 'The answer: <Spoiler>my **brother**</Spoiler>');
+
+      expect(find.byType(SpoilerText), findsOneWidget);
+      expect(shown(tester), isNot(contains('Spoiler')));
+
+      await tester.tap(find.byType(SpoilerText));
+      await tester.pumpAndSettle();
+
+      expect(find.text('my brother'), findsOneWidget);
+    });
+
+    testWidgets('a Spoiler in code is left as typed', (tester) async {
+      await pump(tester, 'Write `<Spoiler>x</Spoiler>` to hide x.');
+
+      expect(find.byType(SpoilerText), findsNothing);
+      expect(shown(tester), contains('<Spoiler>x</Spoiler>'));
+    });
+
     testWidgets('ins in a heading is underlined', (tester) async {
       await pump(tester, '## The <ins>verb</ins>');
 
@@ -597,7 +639,7 @@ void main() {
     testWidgets('Markdown inside a spoiler is rendered', (tester) async {
       await pump(
         tester,
-        MarkdownContent.prepareSpoilerSpans(
+        MarkdownContent.prepareSpoilers(
           '<span class="md spoiler">my **brother** is _tall_</span>',
         ),
       );

@@ -127,6 +127,14 @@ void main() {
       expect(html, contains('my <strong>brother</strong>'));
     });
 
+    test('a Spoiler tag becomes a spoiler with its Markdown (#346)', () {
+      final html = body('Say <Spoiler>my **brother**</Spoiler>.');
+
+      expect(html, contains('class="spoiler"'));
+      expect(html, contains('my <strong>brother</strong>'));
+      expect(html, isNot(contains('<Spoiler')));
+    });
+
     test('lesson links are links the app handles', () {
       final html = body('[[Unit 2::Lesson 1#Past tense]]');
 
