@@ -1,7 +1,9 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:lingua_srs/services/audio/audio_service.dart';
 import 'package:lingua_srs/widgets/markdown/markdown_content.dart';
 import 'package:lingua_srs/widgets/markdown/markdown_details.dart';
+import 'package:provider/provider.dart';
 
 void main() {
   group('MarkdownDetailsPart.split', () {
@@ -109,6 +111,34 @@ void main() {
       await tester.tap(find.text('Examples'));
       await tester.pump();
       expect(find.text('one'), findsNothing);
+    });
+
+    testWidgets('audio buttons inside a block show once it opens (#180)', (
+      tester,
+    ) async {
+      final audioService = AudioService();
+      addTearDown(audioService.dispose);
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: ChangeNotifierProvider<AudioService>.value(
+              value: audioService,
+              child: const SingleChildScrollView(
+                child: MarkdownContent(
+                  content:
+                      '<details>\n<summary>Listen</summary>\n\n'
+                      'Say ![tts](<lingua-audio:?text=안녕>)\n\n</details>',
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+
+      expect(find.byTooltip('Play Text-to-Speech'), findsNothing);
+      await tester.tap(find.text('Listen'));
+      await tester.pump();
+      expect(find.byTooltip('Play Text-to-Speech'), findsOneWidget);
     });
 
     testWidgets('in selectable text, tapping the summary text opens it', (
