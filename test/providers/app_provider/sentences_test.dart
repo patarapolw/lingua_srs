@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lingua_srs/models/sentence.dart';
+import 'package:lingua_srs/models/vocab_item.dart';
 import 'package:lingua_srs/providers/app_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -69,6 +70,55 @@ void main() {
       expect(provider.getSentenceById(apple.id), same(apple));
       provider.sentences.remove(apple);
       expect(provider.getSentenceById(apple.id), same(copy));
+    });
+    test('hasSameExample looks only at the word\'s own sentences', () async {
+      final apple = await add('사과를 먹어요');
+      final pear = await add('배를 먹어요');
+      final vocab = VocabItem(
+        targetWord: '먹다',
+        translation: 'to eat',
+        pos: 'verb',
+        sentenceIds: [apple.id],
+      );
+
+      // The same sentence, whatever its marking, case and spacing.
+      expect(
+        provider.hasSameExample(
+          vocab,
+          Sentence(targetText: '사과를  **먹어요**', translationText: '사과를 먹어요'),
+        ),
+        isTrue,
+      );
+      // In the pool, but not one of the word's.
+      expect(
+        provider.hasSameExample(
+          vocab,
+          Sentence(
+            targetText: pear.targetText,
+            translationText: pear.translationText,
+          ),
+        ),
+        isFalse,
+      );
+      expect(
+        provider.hasSameExample(
+          vocab,
+          Sentence(targetText: '물을 마셔요', translationText: 'I drink water'),
+        ),
+        isFalse,
+      );
+      // A missing sentence id is skipped.
+      vocab.sentenceIds.insert(0, 'missing');
+      expect(
+        provider.hasSameExample(
+          vocab,
+          Sentence(
+            targetText: apple.targetText,
+            translationText: apple.translationText,
+          ),
+        ),
+        isTrue,
+      );
     });
   });
 }

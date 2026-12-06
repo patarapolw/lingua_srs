@@ -514,17 +514,47 @@ class StorageService {
     Map<String, List<AiDiscussionMessage>> discussions,
   ) async {
     final prefs = await SharedPreferences.getInstance();
-    await prefs.setString(
-      _keyAiDiscussions,
-      jsonEncode(
-        discussions.map(
-          (key, messages) => MapEntry(
-            key,
-            messages.map((message) => message.toJson()).toList(),
-          ),
-        ),
-      ),
-    );
+    await prefs.setString(_keyAiDiscussions, encodeAiDiscussions(discussions));
+  }
+
+  /// The JSON of each chat's message list, kept on the list itself. Every
+  /// change to a chat makes a new list, so a save encodes only the chats
+  /// that changed, not all of them: a reply added to one chat used to
+  /// encode every chat kept, over a million characters, while the screen
+  /// waited (#411). The length guards against a list changed in place.
+  static final Expando<(int, String)> _encodedChats = Expando(
+    'encoded AI chat',
+  );
+
+  /// [discussions] as the JSON [saveAiDiscussions] stores, the same as
+  /// `jsonEncode` gives, with each chat's part reused from its last save
+  /// when its list is the same.
+  @visibleForTesting
+  static String encodeAiDiscussions(
+    Map<String, List<AiDiscussionMessage>> discussions,
+  ) {
+    final out = StringBuffer('{');
+    var first = true;
+    for (final MapEntry(:key, value: messages) in discussions.entries) {
+      if (!first) out.write(',');
+      first = false;
+      final cached = _encodedChats[messages];
+      final String encoded;
+      if (cached != null && cached.$1 == messages.length) {
+        encoded = cached.$2;
+      } else {
+        encoded = jsonEncode([
+          for (final message in messages) message.toJson(),
+        ]);
+        _encodedChats[messages] = (messages.length, encoded);
+      }
+      out
+        ..write(jsonEncode(key))
+        ..write(':')
+        ..write(encoded);
+    }
+    out.write('}');
+    return out.toString();
   }
 
   /// Questions typed in AI chats, by id. See `TypedQuestions`.

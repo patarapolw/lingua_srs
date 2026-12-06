@@ -381,14 +381,9 @@ class _AiDiscussionDialogState extends State<AiDiscussionDialog> {
     );
     if (examples.isEmpty) return markdown;
     final provider = context.read<AppProvider>();
-    bool known(ExampleSentence example) {
-      final existing = provider.findDuplicateSentence(example.sentence);
-      return existing != null && vocab.sentenceIds.contains(existing.id);
-    }
-
     final fresh = [
       for (final example in examples)
-        if (!known(example)) example,
+        if (!provider.hasSameExample(vocab, example.sentence)) example,
     ];
     final added = _addedExamples[content];
     final theme = Theme.of(context);
