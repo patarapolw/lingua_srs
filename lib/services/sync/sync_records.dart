@@ -1,3 +1,4 @@
+import 'dart:collection';
 import 'dart:convert';
 
 import 'package:crypto/crypto.dart';
@@ -158,6 +159,12 @@ abstract final class SyncSnapshot {
     'backNotes',
   };
 
+  /// The contents of every record, as a read-only map whose keys are the
+  /// records that exist now. Each record's contents are built the first time
+  /// they are read, from the app's objects as they are then, and kept, so
+  /// that a sync that reads a few records, or reads them in slices
+  /// ([SyncChangeTracker.trackInSlices]), does not build the whole library at
+  /// once on the UI isolate (#371).
   static Map<SyncRecordKey, Map<String, dynamic>> build({
     required List<Lesson> lessons,
     required List<Sentence> sentences,
@@ -173,93 +180,113 @@ abstract final class SyncSnapshot {
     LanguageActivity? languageActivity,
     required String deviceId,
   }) {
-    final records = <SyncRecordKey, Map<String, dynamic>>{};
-    void add(String kind, String id, Map<String, dynamic> data) =>
+    final records = <SyncRecordKey, Map<String, dynamic> Function()>{};
+    void add(String kind, String id, Map<String, dynamic> Function() data) =>
         records[SyncRecordKey(kind, id)] = data;
 
     for (final lesson in lessons) {
-      final json = lesson.toJson();
-      json['vocabularies'] = [
-        for (final vocab in lesson.vocabularies)
-          Map<String, dynamic>.from(vocab.toJson())
-            ..removeWhere((key, _) => _sharedEntryFields.contains(key)),
-      ];
-      add(SyncKinds.lesson, lesson.id, json);
+      // Which words the lesson holds is taken now, with the keys; their
+      // contents when read.
+      final vocabularies = List.of(lesson.vocabularies);
+      add(SyncKinds.lesson, lesson.id, () {
+        final json = lesson.toJson();
+        json['vocabularies'] = [
+          for (final vocab in lesson.vocabularies)
+            Map<String, dynamic>.from(vocab.toJson())
+              ..removeWhere((key, _) => _sharedEntryFields.contains(key)),
+        ];
+        return json;
+      });
       if (lesson.markdownContent.isNotEmpty) {
-        add(SyncKinds.lessonMarkdown, lesson.id, {
-          'markdown': lesson.markdownContent,
+        add(SyncKinds.lessonMarkdown, lesson.id, () {
+          return {'markdown': lesson.markdownContent};
         });
       }
 
-      for (final vocab in lesson.vocabularies) {
+      for (final vocab in vocabularies) {
         final key = SyncRecordKey(SyncKinds.vocab, vocab.id);
         if (records.containsKey(key)) continue;
-        final shared = Map<String, dynamic>.from(vocab.shared.toJson())
-          ..remove('cardTargetToNative')
-          ..remove('cardNativeToTarget');
         final cards = [vocab.cardTargetToNative, vocab.cardNativeToTarget];
-        shared['cards'] = {
-          for (final card in cards) card.direction.name: _cardSettings(card),
+        records[key] = () {
+          final shared = Map<String, dynamic>.from(vocab.shared.toJson())
+            ..remove('cardTargetToNative')
+            ..remove('cardNativeToTarget');
+          shared['cards'] = {
+            for (final card in [
+              vocab.cardTargetToNative,
+              vocab.cardNativeToTarget,
+            ])
+              card.direction.name: _cardSettings(card),
+          };
+          return shared;
         };
-        records[key] = shared;
         for (final card in cards) {
-          add(SyncKinds.card, card.id, {
-            ...Map<String, dynamic>.from(card.toJson())
-              ..removeWhere((key, _) => _cardSettingFields.contains(key)),
-            'vocabId': vocab.id,
-          });
+          add(
+            SyncKinds.card,
+            card.id,
+            () => {
+              ...Map<String, dynamic>.from(card.toJson())
+                ..removeWhere((key, _) => _cardSettingFields.contains(key)),
+              'vocabId': vocab.id,
+            },
+          );
         }
       }
     }
 
     for (final sentence in sentences) {
-      add(SyncKinds.sentence, sentence.id, sentence.toJson());
+      add(SyncKinds.sentence, sentence.id, sentence.toJson);
     }
     for (final record in mergeHistory) {
-      add(SyncKinds.merge, record.id, record.toJson());
+      add(SyncKinds.merge, record.id, record.toJson);
     }
     for (final entry in aiDiscussions.entries) {
-      add(SyncKinds.discussion, entry.key, {
-        'messages': [for (final message in entry.value) message.toJson()],
+      final messages = entry.value;
+      add(SyncKinds.discussion, entry.key, () {
+        return {
+          'messages': [for (final message in messages) message.toJson()],
+        };
       });
     }
 
     for (final entry in typedQuestions.entries) {
-      add(SyncKinds.question, entry.key, entry.value.toJson());
+      add(SyncKinds.question, entry.key, entry.value.toJson);
     }
 
     for (final entry in dailyReviewCounts.entries) {
       final day = _dayKey(entry.key);
-      final ratings = ratingCountsToJson(
-        dailyRatingCounts[entry.key] ?? const {},
-      );
-      final languages =
-          languageActivity?.recordJson(
-            DateTime(entry.key.year, entry.key.month, entry.key.day),
-          ) ??
-          const <String, dynamic>{};
-      add(SyncKinds.activity, '$deviceId:$day', {
-        'day': day,
-        'count': entry.value,
-        // Left out when there are none, as on days counted before these
-        // were, so those records do not change.
-        if (ratings.isNotEmpty) 'ratings': ratings,
-        if ((dailyNewCardCounts[entry.key] ?? 0) > 0)
-          'newCards': dailyNewCardCounts[entry.key],
-        'reviews': [
-          for (final time in reviewTimestamps)
-            if (_dayKey(time) == day) time.toUtc().toIso8601String(),
-        ]..sort(),
-        // Each language's share of the above, for reviews made since
-        // languages were recorded. Left out when there is none, so older
-        // records do not change.
-        if (languages.isNotEmpty) 'languages': languages,
+      final count = entry.value;
+      final ratingCounts = dailyRatingCounts[entry.key] ?? const {};
+      final newCards = dailyNewCardCounts[entry.key] ?? 0;
+      final date = DateTime(entry.key.year, entry.key.month, entry.key.day);
+      add(SyncKinds.activity, '$deviceId:$day', () {
+        final ratings = ratingCountsToJson(ratingCounts);
+        final languages =
+            languageActivity?.recordJson(date) ?? const <String, dynamic>{};
+        return {
+          'day': day,
+          'count': count,
+          // Left out when there are none, as on days counted before these
+          // were, so those records do not change.
+          if (ratings.isNotEmpty) 'ratings': ratings,
+          if (newCards > 0) 'newCards': newCards,
+          'reviews': [
+            for (final time in reviewTimestamps)
+              if (_dayKey(time) == day) time.toUtc().toIso8601String(),
+          ]..sort(),
+          // Each language's share of the above, for reviews made since
+          // languages were recorded. Left out when there is none, so older
+          // records do not change.
+          if (languages.isNotEmpty) 'languages': languages,
+        };
       });
     }
 
-    add(SyncKinds.lessonOrder, SyncKinds.lessonOrder, {'order': lessonOrder});
-    add(SyncKinds.settings, SyncKinds.settings, settings.toJson());
-    return records;
+    add(SyncKinds.lessonOrder, SyncKinds.lessonOrder, () {
+      return {'order': lessonOrder};
+    });
+    add(SyncKinds.settings, SyncKinds.settings, settings.toJson);
+    return _LazySnapshot(records);
   }
 
   /// When the record [key] with [data] last really changed, in milliseconds,
@@ -337,5 +364,32 @@ abstract final class SyncSnapshot {
     }
     if (value is List) return [for (final item in value) _canonical(item)];
     return value;
+  }
+}
+
+/// The map [SyncSnapshot.build] returns: its keys are fixed when it is made,
+/// and each record's contents are built when first read, then kept.
+class _LazySnapshot
+    extends UnmodifiableMapBase<SyncRecordKey, Map<String, dynamic>> {
+  _LazySnapshot(this._builders);
+
+  final Map<SyncRecordKey, Map<String, dynamic> Function()> _builders;
+  final _built = <SyncRecordKey, Map<String, dynamic>>{};
+
+  @override
+  Iterable<SyncRecordKey> get keys => _builders.keys;
+
+  @override
+  int get length => _builders.length;
+
+  @override
+  bool containsKey(Object? key) => _builders.containsKey(key);
+
+  @override
+  Map<String, dynamic>? operator [](Object? key) {
+    if (key is! SyncRecordKey) return null;
+    final build = _builders[key];
+    if (build == null) return null;
+    return _built[key] ??= build();
   }
 }

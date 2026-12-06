@@ -186,34 +186,75 @@ class SyncChangeTracker {
     int Function(SyncRecordKey key, Map<String, dynamic> data)? stampNew,
   }) {
     final changed = <SyncRecordKey>[];
+    for (final _ in _tracking(snapshot, now, stampNew, changed)) {}
+    return changed;
+  }
+
+  /// [track], in slices of about [slice] each, with the event loop let run
+  /// between them, so frames are drawn while it reads and hashes every
+  /// record of a large library (#371). Only one track or sync may use this
+  /// tracker meanwhile; `AppProvider` queues them.
+  ///
+  /// [snapshot]'s keys must not change meanwhile, as
+  /// [SyncSnapshot.build]'s don't. A record that changes meanwhile is
+  /// hashed as it is when read, and one changed after it was read is
+  /// noticed by the next track.
+  Future<List<SyncRecordKey>> trackInSlices(
+    Map<SyncRecordKey, Map<String, dynamic>> snapshot, {
+    required int now,
+    int Function(SyncRecordKey key, Map<String, dynamic> data)? stampNew,
+    Duration slice = const Duration(milliseconds: 8),
+  }) async {
+    final changed = <SyncRecordKey>[];
+    final watch = Stopwatch()..start();
+    for (final _ in _tracking(snapshot, now, stampNew, changed)) {
+      if (watch.elapsed < slice) continue;
+      await Future<void>.delayed(Duration.zero);
+      watch.reset();
+    }
+    return changed;
+  }
+
+  /// The work of [track], one step per record, adding to [changed].
+  Iterable<void> _tracking(
+    Map<SyncRecordKey, Map<String, dynamic>> snapshot,
+    int now,
+    int Function(SyncRecordKey key, Map<String, dynamic> data)? stampNew,
+    List<SyncRecordKey> changed,
+  ) sync* {
     int stamp(SyncRecordState? previous) =>
         // A clock set back must not make a change older than the last one.
         previous != null && previous.updatedAt >= now
         ? previous.updatedAt + 1
         : now;
 
-    for (final entry in snapshot.entries) {
-      final hash = SyncSnapshot.hash(entry.value);
-      final previous = _records[entry.key];
+    for (final key in snapshot.keys) {
+      yield null;
+      final data = snapshot[key]!;
+      final hash = SyncSnapshot.hash(data);
+      final previous = _records[key];
       if (previous != null && !previous.deleted && previous.hash == hash) {
         continue;
       }
-      _records[entry.key] = SyncRecordState(
+      _records[key] = SyncRecordState(
         hash: hash,
         updatedAt: previous == null && !hasPulled && stampNew != null
-            ? stampNew(entry.key, entry.value)
+            ? stampNew(key, data)
             : stamp(previous),
         parts: previous?.parts ?? 0,
         blocked: previous?.blocked ?? false,
         localOnly: previous == null || previous.localOnly,
       );
       _revision++;
-      changed.add(entry.key);
+      changed.add(key);
     }
 
     for (final key in _records.keys.toList()) {
-      final previous = _records[key]!;
-      if (previous.deleted || snapshot.containsKey(key)) continue;
+      yield null;
+      final previous = _records[key];
+      if (previous == null || previous.deleted || snapshot.containsKey(key)) {
+        continue;
+      }
       if (SyncKinds.keptWhenUnused.contains(key.kind)) continue;
       if (previous.localOnly) {
         // Such as a card or lesson merged into a pulled one on a first sync.
@@ -231,7 +272,6 @@ class SyncChangeTracker {
       _revision++;
       changed.add(key);
     }
-    return changed;
   }
 
   /// Records that the server accepted [key] as it was at [updatedAt], split
