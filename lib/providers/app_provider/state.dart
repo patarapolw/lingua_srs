@@ -186,7 +186,10 @@ abstract class _AppProviderState extends ChangeNotifier
   bool _dedupeSentenceLinks();
   bool _carryEmphasisTo(Sentence sentence);
   bool _canonicalizeSentencePool();
-  Map<DateTime, ActivityShare> _activityDays(String? language);
+  Map<DateTime, ActivityShare> _activityDays(
+    String? language, {
+    DateTime? only,
+  });
   ({bool lessons, bool chats}) _mergeSameVirtualPathLessons();
   Set<String> _lessonIdsInGroup(List<String> folderPath);
   List<VocabItem> _vocabInSection(Lesson lesson, List<String> sectionPath);

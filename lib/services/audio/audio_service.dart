@@ -257,12 +257,22 @@ class AudioService extends ChangeNotifier {
         continue;
       }
 
-      final cachePath = _getCacheFilePath(trimmed);
-      final file = File(cachePath);
-      if (!file.existsSync() || file.lengthSync() < 200) {
-        unawaited(_downloadAndCache(trimmed, cachePath));
-      }
+      unawaited(_prefetchAudio(trimmed));
     }
+  }
+
+  /// Downloads [url] into the cache unless it is there already. The file is
+  /// checked without blocking: a review starts by prefetching, in the frame
+  /// that shows it (#403).
+  Future<void> _prefetchAudio(String url) async {
+    final cachePath = _getCacheFilePath(url);
+    final file = File(cachePath);
+    try {
+      if (await file.exists() && await file.length() >= 200) return;
+    } on FileSystemException {
+      // Downloaded again, as for a missing file.
+    }
+    await _downloadAndCache(url, cachePath);
   }
 
   /// The language code for the online TTS service. Chinese keeps its region

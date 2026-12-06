@@ -62,10 +62,22 @@ mixin _StudyArea on _AppProviderState {
 
   int _seenCardReviewsTodayOf(String? language) {
     final now = DateTime.now();
-    final today = _activityDays(
-      language,
-    )[DateTime(now.year, now.month, now.day)];
+    final day = DateTime(now.year, now.month, now.day);
+    final today = _activityDays(language, only: day)[day];
     return today == null ? 0 : max(0, today.count - today.newCards);
+  }
+
+  /// The lessons a queue for [lessonId] is made from, and the language
+  /// whose limits it keeps: every lesson of the language shown without one.
+  (List<Lesson>, String?) _queueScope(String? lessonId) {
+    final lessons = lessonId == null
+        ? activeLessons
+        : _lessons.where((l) => l.id == lessonId).toList();
+    // The limits are the language's own: the one shown, or the lesson's.
+    final language = lessonId == null
+        ? activeLanguage
+        : lessons.firstOrNull?.languageKey;
+    return (lessons, language);
   }
 
   // Generate study queue for a lesson (or all)
@@ -74,19 +86,21 @@ mixin _StudyArea on _AppProviderState {
     bool dueOnly = true,
     bool mistakesOnly = false,
   }) {
-    // Without a lesson: every lesson of the language shown.
-    final List<Lesson> targetLessons = lessonId == null
-        ? activeLessons
-        : _lessons.where((l) => l.id == lessonId).toList();
-    // The limits are the language's own: the one shown, or the lesson's.
-    final language = lessonId == null
-        ? activeLanguage
-        : targetLessons.firstOrNull?.languageKey;
+    final (targetLessons, language) = _queueScope(lessonId);
+    final rand = Random();
+    if (dueOnly && !mistakesOnly) {
+      late List<StudyCardItem> queue;
+      for (final _ in _dueStudyQueueSteps(
+        targetLessons,
+        language,
+        rand,
+        (done) => queue = done,
+      )) {}
+      return queue;
+    }
 
     final List<StudyCardItem> queue = [];
     final seenCardIds = <String>{};
-    final rand = Random();
-
     for (final lesson in targetLessons) {
       final lessonItems = <StudyCardItem>[];
       for (final vocab in lesson.vocabularies) {
@@ -95,86 +109,183 @@ mixin _StudyArea on _AppProviderState {
           vocab.cardNativeToTarget,
         ]) {
           if (!card.isActive) continue;
-          final isEligible = mistakesOnly
-              ? card.hasRecentMistake
-              : (!dueOnly || card.isAvailable);
+          final isEligible = !mistakesOnly || card.hasRecentMistake;
           if (isEligible && seenCardIds.add(card.id)) {
-            lessonItems.add(
-              StudyCardItem(
-                vocab: vocab,
-                card: card,
-                lesson: lesson,
-                sentenceResolver: () => getRandomSentenceForVocab(vocab),
-              ),
-            );
+            lessonItems.add(_studyCardItem(vocab, card, lesson));
           }
         }
       }
       // Shuffle within each lesson, interleaved across parts of speech.
       queue.addAll(interleaveByGroup(lessonItems, AppProvider.posKeyOf, rand));
     }
+    return queue;
+  }
 
-    if (dueOnly && !mistakesOnly) {
-      // Each kind has its own limit (new cards: see NewCardQuota). Reviews
-      // are shuffled across lessons; new cards follow hierarchy order and
-      // favor lessons already in progress, and are mixed in after the day's
-      // first few reviews.
-      final due = <StudyCardItem>[];
-      final newCards = <StudyCardItem>[];
-      for (final item in queue) {
-        (item.card.isNewCard ? newCards : due).add(item);
-      }
-      final newCardsByLesson = <String, List<StudyCardItem>>{};
-      for (final item in newCards) {
-        newCardsByLesson.putIfAbsent(item.lesson.id, () => []).add(item);
-      }
-      // Continue from the lesson whose new cards were started most recently,
-      // not necessarily the topmost one.
-      final prioritizedLessons = lessonsFromMostRecentlyStarted(
-        _orderedLessons(),
-        (lesson) {
-          DateTime? latest;
-          for (final vocab in lesson.vocabularies) {
-            for (final card in [
-              vocab.cardTargetToNative,
-              vocab.cardNativeToTarget,
-            ]) {
-              final at = card.introducedAt;
-              if (at != null && (latest == null || at.isAfter(latest))) {
-                latest = at;
-              }
-            }
-          }
-          return latest;
-        },
+  /// [getStudyQueue] of due and new cards, made [stepTime] at a time, with
+  /// frames drawn in between. A review opens with it: on a library of tens
+  /// of thousands of cards, making the queue at once held the frame that
+  /// shows the review for 250–390 ms on a phone (#403).
+  ///
+  /// Debug builds make it at once, as [getStudyQueue] does: widget tests
+  /// run in one, and when a test's frames come would otherwise depend on
+  /// how fast the machine is.
+  Future<List<StudyCardItem>> getStudyQueueInSteps({
+    String? lessonId,
+    @visibleForTesting Duration? stepTime,
+  }) async {
+    final step = stepTime ?? (kDebugMode ? null : _queueStepTime);
+    final (lessons, language) = _queueScope(lessonId);
+    late List<StudyCardItem> queue;
+    final steps = _dueStudyQueueSteps(
+      lessons,
+      language,
+      Random(),
+      (done) => queue = done,
+    ).iterator;
+    final stopwatch = Stopwatch()..start();
+    while (steps.moveNext()) {
+      if (step == null || stopwatch.elapsed < step) continue;
+      // Lets the next frame in.
+      await Future<void>.delayed(Duration.zero);
+      stopwatch.reset();
+    }
+    return queue;
+  }
+
+  /// How long [getStudyQueueInSteps] works before letting a frame in: half
+  /// a frame at 120 Hz.
+  static const _queueStepTime = Duration(milliseconds: 4);
+
+  StudyCardItem _studyCardItem(VocabItem vocab, SrsCard card, Lesson lesson) =>
+      StudyCardItem(
+        vocab: vocab,
+        card: card,
+        lesson: lesson,
+        sentenceResolver: () => getRandomSentenceForVocab(vocab),
       );
-      final newCardsInPriorityOrder = <StudyCardItem>[
-        for (final lesson in prioritizedLessons)
-          ...?newCardsByLesson.remove(lesson.id),
-      ];
-      // Sub-24h intervals (1 h / 12 h) ignore the review limit and do not use
-      // up any of its quota.
-      var reviewBudget = remainingReviews24hOf(language);
-      final reviews = <StudyCardItem>[];
-      for (final item in interleaveByGroup(due, AppProvider.posKeyOf, rand)) {
-        if (item.card.isShortInterval) {
-          reviews.add(item);
-        } else if (reviewBudget > 0) {
-          reviews.add(item);
-          reviewBudget--;
+
+  /// Makes the review of due and new cards of [lessons] and passes it to
+  /// [done], yielding between steps so that [getStudyQueueInSteps] can let
+  /// frames in; [getStudyQueue] runs it to the end at once. Each kind has its
+  /// own limit (new cards: see NewCardQuota). Reviews are shuffled across
+  /// lessons; new cards follow hierarchy order and favor lessons already in
+  /// progress, and are mixed in after the day's first few reviews.
+  ///
+  /// It goes over every card of a library that can hold tens of thousands
+  /// (#403), so it goes over them once, and makes queue items of new cards
+  /// only for the lessons the new-card limit reaches.
+  Iterable<void> _dueStudyQueueSteps(
+    List<Lesson> lessons,
+    String? language,
+    Random rand,
+    void Function(List<StudyCardItem> queue) done,
+  ) sync* {
+    final now = DateTime.now();
+    final seenCardIds = <String>{};
+    final due = <StudyCardItem>[];
+    // Each lesson's new cards, in its own order, made into queue items only
+    // when the limit reaches the lesson.
+    final newCardsByLesson = <String, List<(VocabItem, SrsCard)>>{};
+    // When each lesson's newest card was started, for the lesson order below.
+    final lastStartedAt = Map<Lesson, DateTime?>.identity();
+    for (final lesson in lessons) {
+      DateTime? latest;
+      void visit(VocabItem vocab, SrsCard card) {
+        final at = card.introducedAt;
+        if (at != null && (latest == null || at.isAfter(latest!))) {
+          latest = at;
+        }
+        if (!card.isActive) return;
+        final isNew = card.status == SrsStatus.isNew;
+        if (!isNew && card.dueDate.isAfter(now)) return;
+        if (!seenCardIds.add(card.id)) return;
+        if (isNew) {
+          newCardsByLesson.putIfAbsent(lesson.id, () => []).add((vocab, card));
+        } else {
+          due.add(_studyCardItem(vocab, card, lesson));
         }
       }
-      final prioritizedNewCards = newCardsInPriorityOrder
-          .take(remainingNewCards24hOf(language))
-          .toList();
-      return mixNewCardsIntoReviews(
-        reviews: reviews,
-        newCards: prioritizedNewCards,
-        leadIn: newCardLeadIn(_seenCardReviewsTodayOf(language)),
-      );
+
+      final vocabularies = lesson.vocabularies;
+      for (var i = 0; i < vocabularies.length; i++) {
+        final vocab = vocabularies[i];
+        visit(vocab, vocab.cardTargetToNative);
+        visit(vocab, vocab.cardNativeToTarget);
+        if (i % 256 == 255) yield null;
+      }
+      lastStartedAt[lesson] = latest;
+      yield null;
     }
 
-    return queue;
+    // Sub-24h intervals (1 h / 12 h) ignore the review limit and do not use
+    // up any of its quota.
+    var reviewBudget = remainingReviews24hOf(language);
+    yield null;
+    final reviews = <StudyCardItem>[];
+    for (final item in interleaveByGroup(due, AppProvider.posKeyOf, rand)) {
+      if (item.card.isShortInterval) {
+        reviews.add(item);
+      } else if (reviewBudget > 0) {
+        reviews.add(item);
+        reviewBudget--;
+      }
+    }
+    yield null;
+
+    // Continue from the lesson whose new cards were started most recently,
+    // not necessarily the topmost one. Each lesson's new cards are shuffled,
+    // interleaved across parts of speech.
+    final newCardLimit = remainingNewCards24hOf(language);
+    yield null;
+    final orderedLessons = _orderedLessons();
+    yield null;
+    final prioritizedLessons = lessonsFromMostRecentlyStarted(
+      orderedLessons,
+      (lesson) => lastStartedAt.containsKey(lesson)
+          ? lastStartedAt[lesson]
+          : _lastStartedAt(lesson),
+    );
+    yield null;
+    final newCards = <StudyCardItem>[];
+    for (final lesson in prioritizedLessons) {
+      if (newCards.length >= newCardLimit) break;
+      final cards = newCardsByLesson.remove(lesson.id);
+      if (cards == null) continue;
+      newCards.addAll(
+        interleaveByGroup(
+          [
+            for (final (vocab, card) in cards)
+              _studyCardItem(vocab, card, lesson),
+          ],
+          AppProvider.posKeyOf,
+          rand,
+        ).take(newCardLimit - newCards.length),
+      );
+      yield null;
+    }
+    final leadIn = newCardLeadIn(_seenCardReviewsTodayOf(language));
+    yield null;
+    done(
+      mixNewCardsIntoReviews(
+        reviews: reviews,
+        newCards: newCards,
+        leadIn: leadIn,
+      ),
+    );
+  }
+
+  /// When the newest card of [lesson] was started, if any was.
+  DateTime? _lastStartedAt(Lesson lesson) {
+    DateTime? latest;
+    for (final vocab in lesson.vocabularies) {
+      for (final card in [vocab.cardTargetToNative, vocab.cardNativeToTarget]) {
+        final at = card.introducedAt;
+        if (at != null && (latest == null || at.isAfter(latest))) {
+          latest = at;
+        }
+      }
+    }
+    return latest;
   }
 
   /// Cram queue: every enabled card that is not new, due or not, lesson by
