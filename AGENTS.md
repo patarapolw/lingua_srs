@@ -48,6 +48,16 @@ Flutter app (Dart, `provider` state management). See [README.md](README.md) for 
 - If the person has a Flutter debug session running and the Dart MCP server is connected to it, hot reload after your change passes `flutter analyze` (hot restart after changing state or `main`). Don't start a second session for an app that is already running; if you start one, end it before you finish.
 - A Dart MCP server that is missing or fails to start is expected, not a failure to report. Don't write it into commit messages or PR descriptions (for example "The Dart MCP server failed to start, so hot restart was never done"), and don't list hot restart as unverified. Verify with `flutter analyze` and `flutter test`; checking the running app is left to the person.
 
+## Automated device checks
+
+A person can't time a frame by eye, but the performance log can (`PERF_LOG`, docs/features.md). A check read from it is a manual check with a checkbox. The box says what to do on the phone and what the log should show, such as "let a sync end with the lesson list shown, then export the performance log: frames after it build in under about 50 ms". The person does the steps and exports the log, and the agent reads the numbers. When the check can also run automatically, on the person's real data in a local session as below, run that too and put its numbers in the PR.
+
+- Ask before each run, naming the steps: it reads and writes the person's data. Windows first; the phone only when the person says so.
+- Back up, run, restore: `tool/device_checks/windows_data.sh backup` (the app closed), then `flutter drive --profile -d windows --driver=tool/device_checks/driver.dart --target=tool/device_checks/<check>.dart`, then `tool/device_checks/windows_data.sh restore`, which compares every file with the backup. Restore between runs too, and `discard` the backup once the person is done with it.
+- A check in `tool/device_checks/` runs the real app with an `AppProvider` whose `syncNow` does nothing, so nothing reaches the server and restoring undoes the run. It reports with `binding.reportData`, which `flutter drive` saves to `build/integration_response_data.json`.
+- To compare, run it on `main` and on the branch on the same data: check out `main`'s version of the changed files (`git checkout origin/main -- <files>`), run, restore, then `git checkout HEAD -- <files>` and run again. In the PR, compare the two runs with each other; a `flutter drive` window and a profile build don't match a release build in daily use.
+- These aren't in `integration_test/`: CI runs that folder, and the checks need a real library.
+
 ## Local sessions
 
 - Before starting work on an issue or PR, say in a line or two whether it can or should be done in a cloud session instead, and let the person choose.
