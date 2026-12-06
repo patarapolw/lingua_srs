@@ -24,6 +24,7 @@ import '../../widgets/ai/ai_discussion_suggestion_tile.dart';
 import '../../widgets/ai/ai_question_chip.dart';
 import '../../widgets/emphasis_text.dart';
 import '../../widgets/markdown/markdown_content.dart';
+import '../../widgets/markdown/streaming_markdown.dart';
 import '../../widgets/unsaved_changes_scope.dart';
 import 'ai_settings_dialog.dart';
 import 'related_ai_discussions_sheet.dart';
@@ -1182,7 +1183,7 @@ class _AiDiscussionDialogState extends State<AiDiscussionDialog> {
                                         .surfaceContainerHighest,
                                     borderRadius: BorderRadius.circular(14),
                                   ),
-                                  child: MarkdownContent(
+                                  child: StreamingMarkdown(
                                     content: _streamingAnswer,
                                     selectable: true,
                                   ),
