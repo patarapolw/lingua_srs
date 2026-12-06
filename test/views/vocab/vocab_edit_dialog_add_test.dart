@@ -147,7 +147,10 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Select examples from the pool'), findsNothing);
 
+      // The word typed is asked about before it is dropped (#280).
       await tester.tap(find.byTooltip('Close'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(FilledButton, 'Discard'));
       await tester.pumpAndSettle();
       expect(find.byType(VocabEditDialog), findsNothing);
       // The controllers are disposed a second after their routes close.
@@ -355,6 +358,8 @@ void main() {
       await tester.tap(find.widgetWithText(FilterChip, 'Use recording'));
       await tester.pump();
       await tester.tap(find.widgetWithText(OutlinedButton, 'Cancel'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(FilledButton, 'Discard'));
       await tester.pumpAndSettle();
 
       expect(pooled.useAudio, isTrue);
