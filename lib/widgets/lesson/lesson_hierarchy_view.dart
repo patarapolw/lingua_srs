@@ -289,22 +289,25 @@ class LessonHierarchyView extends StatelessWidget {
     );
   }
 
-  /// Lifts the dragged row, as [ReorderableListView] does by default.
+  /// Lifts the dragged row's card (#404).
+  ///
+  /// [ReorderableListView]'s default puts the row on a raised [Material] of
+  /// the canvas type: an opaque square over the whole row, the card's
+  /// margins and the row's padding included. Its edges showed past the
+  /// card's rounded corners and covered the card next to it. Here the
+  /// [Material] is transparent, and the card itself rises: it reads
+  /// [LessonDragLift.elevationOf], so its shadow keeps its rounded shape.
   static Widget _proxyDecorator(
     Widget child,
     int index,
     Animation<double> animation,
   ) => AnimatedBuilder(
     animation: animation,
-    builder: (context, child) {
-      final elevation = lerpDouble(
-        0,
-        6,
-        Curves.easeInOut.transform(animation.value),
-      )!;
-      return Material(elevation: elevation, child: child);
-    },
-    child: child,
+    builder: (context, child) => LessonDragLift(
+      elevation: lerpDouble(1, 6, Curves.easeInOut.transform(animation.value))!,
+      child: child!,
+    ),
+    child: Material(type: MaterialType.transparency, child: child),
   );
 
   LessonOrderActions _orderActions(LessonHierarchyRow row) {
@@ -331,150 +334,179 @@ class LessonHierarchyView extends StatelessWidget {
     final theme = Theme.of(context);
     final expanded = folderExpansion[row.key] ?? true;
     final orderActions = _orderActions(row);
-    return Card(
-      margin: EdgeInsets.fromLTRB(4 + _indentPerLevel * row.depth, 12, 4, 2),
-      child: ReorderableDelayedDragStartListener(
-        index: index,
-        child: ListTile(
-          dense: true,
-          leading: Icon(Icons.drag_handle, color: theme.colorScheme.outline),
-          title: Text(
-            row.folderPath!.last,
-            style: theme.textTheme.titleMedium?.copyWith(
-              color: theme.colorScheme.primary,
-              fontWeight: FontWeight.bold,
-            ),
-          ),
-          subtitle: Text(
-            '${row.lessonCount} ${row.lessonCount == 1 ? 'lesson' : 'lessons'}',
-          ),
-          trailing: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              PopupMenuButton<String>(
-                tooltip: 'Manage ${formatHierarchyPath(row.folderPath!)}',
-                onSelected: (action) {
-                  if (action == 'rename') {
-                    onRenameFolder?.call(row.folderPath!);
-                  } else if (action == 'move') {
-                    onMoveFolder(row.folderPath!);
-                  } else if (action == 'move_up') {
-                    orderActions.moveUp();
-                  } else if (action == 'move_down') {
-                    orderActions.moveDown();
-                  } else if (action == 'reset_srs') {
-                    onResetFolder(row.folderPath!, row.lessonCount);
-                  } else if (action == 'export') {
-                    onExportFolder?.call(row.folderPath!);
-                  } else if (action == 'delete') {
-                    onDeleteFolder(row.folderPath!, row.lessonCount);
-                  }
-                },
-                itemBuilder: (context) => [
-                  PopupMenuItem(
-                    value: 'move_up',
-                    enabled: orderActions.canMoveUp,
-                    child: const Row(
-                      children: [
-                        Icon(Icons.arrow_upward, size: 18),
-                        SizedBox(width: 8),
-                        Text('Move up'),
-                      ],
-                    ),
-                  ),
-                  PopupMenuItem(
-                    value: 'move_down',
-                    enabled: orderActions.canMoveDown,
-                    child: const Row(
-                      children: [
-                        Icon(Icons.arrow_downward, size: 18),
-                        SizedBox(width: 8),
-                        Text('Move down'),
-                      ],
-                    ),
-                  ),
-                  const PopupMenuDivider(),
-                  if (onExportFolder != null)
-                    const PopupMenuItem(
-                      value: 'export',
-                      child: Row(
-                        children: [
-                          Icon(Icons.archive_outlined, size: 18),
-                          SizedBox(width: 8),
-                          Text('Export as ZIP'),
-                        ],
-                      ),
-                    ),
-                  if (onExportFolder != null) const PopupMenuDivider(),
-                  if (onRenameFolder != null)
-                    const PopupMenuItem(
-                      value: 'rename',
-                      child: Row(
-                        children: [
-                          Icon(Icons.drive_file_rename_outline, size: 18),
-                          SizedBox(width: 8),
-                          Text('Rename folder'),
-                        ],
-                      ),
-                    ),
-                  PopupMenuItem(
-                    value: 'reset_srs',
-                    child: Row(
-                      children: [
-                        const Icon(
-                          Icons.restart_alt,
-                          color: Colors.orange,
-                          size: 18,
-                        ),
-                        const SizedBox(width: 8),
-                        const Expanded(
-                          child: Text(
-                            'Reset SRS Progress',
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  const PopupMenuItem(
-                    value: 'move',
-                    child: Row(
-                      children: [
-                        Icon(Icons.drive_file_move_outline, size: 18),
-                        SizedBox(width: 8),
-                        Text('Move folder...'),
-                      ],
-                    ),
-                  ),
-                  const PopupMenuDivider(),
-                  PopupMenuItem(
-                    value: 'delete',
-                    child: Row(
-                      children: [
-                        Icon(
-                          Icons.delete_outline,
-                          color: theme.colorScheme.error,
-                          size: 18,
-                        ),
-                        const SizedBox(width: 8),
-                        Text(
-                          'Delete folder',
-                          style: TextStyle(color: theme.colorScheme.error),
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
+    // A Builder, so the card reads the lift where it is: in the dragged
+    // copy, under _proxyDecorator.
+    return Builder(
+      builder: (context) => Card(
+        elevation: LessonDragLift.elevationOf(context),
+        margin: EdgeInsets.fromLTRB(4 + _indentPerLevel * row.depth, 12, 4, 2),
+        child: ReorderableDelayedDragStartListener(
+          index: index,
+          child: ListTile(
+            dense: true,
+            leading: Icon(Icons.drag_handle, color: theme.colorScheme.outline),
+            title: Text(
+              row.folderPath!.last,
+              style: theme.textTheme.titleMedium?.copyWith(
+                color: theme.colorScheme.primary,
+                fontWeight: FontWeight.bold,
               ),
-              Icon(expanded ? Icons.expand_less : Icons.expand_more),
-            ],
+            ),
+            subtitle: Text(
+              '${row.lessonCount} ${row.lessonCount == 1 ? 'lesson' : 'lessons'}',
+            ),
+            trailing: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                PopupMenuButton<String>(
+                  tooltip: 'Manage ${formatHierarchyPath(row.folderPath!)}',
+                  onSelected: (action) {
+                    if (action == 'rename') {
+                      onRenameFolder?.call(row.folderPath!);
+                    } else if (action == 'move') {
+                      onMoveFolder(row.folderPath!);
+                    } else if (action == 'move_up') {
+                      orderActions.moveUp();
+                    } else if (action == 'move_down') {
+                      orderActions.moveDown();
+                    } else if (action == 'reset_srs') {
+                      onResetFolder(row.folderPath!, row.lessonCount);
+                    } else if (action == 'export') {
+                      onExportFolder?.call(row.folderPath!);
+                    } else if (action == 'delete') {
+                      onDeleteFolder(row.folderPath!, row.lessonCount);
+                    }
+                  },
+                  itemBuilder: (context) => [
+                    PopupMenuItem(
+                      value: 'move_up',
+                      enabled: orderActions.canMoveUp,
+                      child: const Row(
+                        children: [
+                          Icon(Icons.arrow_upward, size: 18),
+                          SizedBox(width: 8),
+                          Text('Move up'),
+                        ],
+                      ),
+                    ),
+                    PopupMenuItem(
+                      value: 'move_down',
+                      enabled: orderActions.canMoveDown,
+                      child: const Row(
+                        children: [
+                          Icon(Icons.arrow_downward, size: 18),
+                          SizedBox(width: 8),
+                          Text('Move down'),
+                        ],
+                      ),
+                    ),
+                    const PopupMenuDivider(),
+                    if (onExportFolder != null)
+                      const PopupMenuItem(
+                        value: 'export',
+                        child: Row(
+                          children: [
+                            Icon(Icons.archive_outlined, size: 18),
+                            SizedBox(width: 8),
+                            Text('Export as ZIP'),
+                          ],
+                        ),
+                      ),
+                    if (onExportFolder != null) const PopupMenuDivider(),
+                    if (onRenameFolder != null)
+                      const PopupMenuItem(
+                        value: 'rename',
+                        child: Row(
+                          children: [
+                            Icon(Icons.drive_file_rename_outline, size: 18),
+                            SizedBox(width: 8),
+                            Text('Rename folder'),
+                          ],
+                        ),
+                      ),
+                    PopupMenuItem(
+                      value: 'reset_srs',
+                      child: Row(
+                        children: [
+                          const Icon(
+                            Icons.restart_alt,
+                            color: Colors.orange,
+                            size: 18,
+                          ),
+                          const SizedBox(width: 8),
+                          const Expanded(
+                            child: Text(
+                              'Reset SRS Progress',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const PopupMenuItem(
+                      value: 'move',
+                      child: Row(
+                        children: [
+                          Icon(Icons.drive_file_move_outline, size: 18),
+                          SizedBox(width: 8),
+                          Text('Move folder...'),
+                        ],
+                      ),
+                    ),
+                    const PopupMenuDivider(),
+                    PopupMenuItem(
+                      value: 'delete',
+                      child: Row(
+                        children: [
+                          Icon(
+                            Icons.delete_outline,
+                            color: theme.colorScheme.error,
+                            size: 18,
+                          ),
+                          const SizedBox(width: 8),
+                          Text(
+                            'Delete folder',
+                            style: TextStyle(color: theme.colorScheme.error),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+                Icon(expanded ? Icons.expand_less : Icons.expand_more),
+              ],
+            ),
+            onTap: () => onFolderExpansionChanged(row.key, !expanded),
           ),
-          onTap: () => onFolderExpansionChanged(row.key, !expanded),
         ),
       ),
     );
   }
+}
+
+/// How far a lesson row's card is raised while it is dragged.
+///
+/// [LessonHierarchyView] puts it above the dragged copy of a row. A card in
+/// a row gives [elevationOf] as its elevation, so the dragged card itself
+/// rises, with a shadow of its own shape.
+class LessonDragLift extends InheritedWidget {
+  const LessonDragLift({
+    super.key,
+    required this.elevation,
+    required super.child,
+  });
+
+  final double elevation;
+
+  /// The elevation for a row's card: raised in the dragged copy, otherwise
+  /// null, for the card's usual elevation.
+  static double? elevationOf(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<LessonDragLift>()?.elevation;
+
+  @override
+  bool updateShouldNotify(LessonDragLift oldWidget) =>
+      elevation != oldWidget.elevation;
 }
 
 class _HierarchyNode {

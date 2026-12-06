@@ -638,4 +638,138 @@ void main() {
       await tester.pumpAndSettle();
     });
   });
+
+  testWidgets('a dragged lesson is lifted without a square backing (#404)', (
+    tester,
+  ) async {
+    final lessons = [
+      for (var index = 0; index < 3; index++)
+        Lesson(
+          targetLanguage: 'ko',
+          id: 'lesson-$index',
+          title: 'Lesson $index',
+        ),
+    ];
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: CustomScrollView(
+            slivers: [
+              LessonHierarchyView(
+                lessons: lessons,
+                order: const {},
+                folderExpansion: const {},
+                // A card in a LayoutBuilder, as the lesson list's is, so it
+                // reads the lift where the dragged copy is built.
+                lessonBuilder: (context, lesson, _) => LayoutBuilder(
+                  builder: (context, _) => Card(
+                    elevation: LessonDragLift.elevationOf(context) ?? 1,
+                    margin: const EdgeInsets.symmetric(vertical: 6),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(14),
+                    ),
+                    child: ListTile(title: Text(lesson.displayTitle)),
+                  ),
+                ),
+                onOrderChanged: (_) async {},
+                onFolderExpansionChanged: (_, _) async {},
+                onMoveFolder: (_) {},
+                onResetFolder: (_, _) {},
+                onDeleteFolder: (_, _) {},
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+
+    final gesture = await tester.startGesture(
+      tester.getCenter(find.text('Lesson 0')),
+    );
+    await tester.pump(const Duration(milliseconds: 600));
+    await gesture.moveBy(const Offset(0, 40));
+    await tester.pump(const Duration(milliseconds: 500));
+
+    // The dragged copy is in the overlay, above the Scaffold, so the only
+    // Materials around it are the decorator's, which paints nothing, and the
+    // card's, which rises.
+    final materials = tester
+        .widgetList<Material>(
+          find.ancestor(
+            of: find.text('Lesson 0'),
+            matching: find.byType(Material),
+          ),
+        )
+        .toList();
+    expect(materials.map((material) => material.type), [
+      MaterialType.card,
+      MaterialType.transparency,
+    ]);
+    expect(materials.first.elevation, 6);
+
+    await gesture.moveBy(const Offset(0, -40));
+    await gesture.up();
+    await tester.pumpAndSettle();
+  });
+
+  testWidgets('a dragged folder lifts its own card (#404)', (tester) async {
+    final lessons = [
+      for (final unit in ['Unit 1', 'Unit 2'])
+        Lesson(
+          targetLanguage: 'ko',
+          id: 'lesson-$unit',
+          title: 'Lesson of $unit',
+          unitTitle: unit,
+        ),
+    ];
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: CustomScrollView(
+            slivers: [
+              LessonHierarchyView(
+                lessons: lessons,
+                order: const {},
+                folderExpansion: const {},
+                lessonBuilder: (context, lesson, _) =>
+                    ListTile(title: Text(lesson.displayTitle)),
+                onOrderChanged: (_) async {},
+                onFolderExpansionChanged: (_, _) async {},
+                onMoveFolder: (_) {},
+                onResetFolder: (_, _) {},
+                onDeleteFolder: (_, _) {},
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+
+    List<Material> materialsAround(String text) => tester
+        .widgetList<Material>(
+          find.ancestor(of: find.text(text), matching: find.byType(Material)),
+        )
+        .toList();
+    final restingElevation = materialsAround('Unit 1').first.elevation;
+
+    final gesture = await tester.startGesture(
+      tester.getCenter(find.text('Unit 1')),
+    );
+    await tester.pump(const Duration(milliseconds: 600));
+    await gesture.moveBy(const Offset(0, 20));
+    await tester.pump(const Duration(milliseconds: 500));
+
+    final materials = materialsAround('Unit 1');
+    expect(materials.map((material) => material.type), [
+      MaterialType.card,
+      MaterialType.transparency,
+    ]);
+    expect(materials.first.elevation, 6);
+    expect(restingElevation, lessThan(6));
+
+    await gesture.moveBy(const Offset(0, -20));
+    await gesture.up();
+    await tester.pumpAndSettle();
+    expect(materialsAround('Unit 1').first.elevation, restingElevation);
+  });
 }

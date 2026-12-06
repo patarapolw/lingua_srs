@@ -53,4 +53,51 @@ void main() {
     );
     expect(find.text('Lesson 119'), findsOneWidget);
   });
+
+  testWidgets('a dragged lesson card lifts without a square backing (#404)', (
+    tester,
+  ) async {
+    final provider = await loadedProvider(tester);
+    await tester.runAsync(
+      () => provider.importParsedLessons([
+        for (var index = 0; index < 3; index++)
+          YamlParserService.parseLessonYaml(
+            vocabYaml('Lesson $index', 'nouns', '단어$index', 'word $index'),
+          ),
+      ]),
+    );
+    await pumpWith(tester, provider, const LessonListView());
+    await tester.pumpAndSettle();
+
+    List<Material> materialsAround() => tester
+        .widgetList<Material>(
+          find.ancestor(
+            of: find.text('Lesson 1'),
+            matching: find.byType(Material),
+          ),
+        )
+        .toList();
+    expect(materialsAround().first.elevation, 1);
+
+    final gesture = await tester.startGesture(
+      tester.getCenter(find.text('Lesson 1')),
+    );
+    await tester.pump(const Duration(milliseconds: 600));
+    await gesture.moveBy(const Offset(0, 20));
+    await tester.pump(const Duration(milliseconds: 500));
+
+    // In the overlay: the card's Material, raised, then the decorator's,
+    // which paints nothing.
+    final materials = materialsAround();
+    expect(materials.map((material) => material.type), [
+      MaterialType.card,
+      MaterialType.transparency,
+    ]);
+    expect(materials.first.elevation, 6);
+
+    await gesture.moveBy(const Offset(0, -20));
+    await gesture.up();
+    await tester.pumpAndSettle();
+    expect(materialsAround().first.elevation, 1);
+  });
 }

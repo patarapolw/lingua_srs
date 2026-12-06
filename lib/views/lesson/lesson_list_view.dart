@@ -488,7 +488,8 @@ class LessonListView extends StatelessWidget {
         final compact = constraints.maxWidth < 560;
         return Card(
           margin: const EdgeInsets.symmetric(vertical: 6),
-          elevation: 1,
+          // Raised while dragged (#404); the LayoutBuilder reads it there.
+          elevation: LessonDragLift.elevationOf(context) ?? 1,
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(14),
           ),
