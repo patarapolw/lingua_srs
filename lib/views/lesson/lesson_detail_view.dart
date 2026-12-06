@@ -13,6 +13,7 @@ import '../../widgets/emphasis_text.dart';
 import '../../widgets/lesson/delete_with_leftovers_dialog.dart';
 import '../../widgets/markdown/markdown_content.dart';
 import '../../widgets/vocab_forms.dart';
+import '../../widgets/watch_while_shown.dart';
 import '../vocab/vocab_edit_dialog.dart';
 import '../study_view.dart';
 import '../yaml_import_view.dart';
@@ -312,9 +313,13 @@ class _LessonDetailViewState extends State<LessonDetailView> {
     );
   }
 
+  // Kept as it is while a study session or another screen covers it (#392).
   @override
-  Widget build(BuildContext context) {
-    final provider = context.watch<AppProvider>();
+  Widget build(BuildContext context) =>
+      WatchWhileShown<AppProvider>(builder: _buildShown);
+
+  Widget _buildShown(BuildContext context) {
+    final provider = context.read<AppProvider>();
     final theme = Theme.of(context);
 
     final Lesson lesson;

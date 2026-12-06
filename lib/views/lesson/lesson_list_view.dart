@@ -16,6 +16,7 @@ import '../../widgets/lesson/lesson_clash_dialog.dart';
 import '../../widgets/language_selector.dart';
 import '../../widgets/lesson/lesson_hierarchy_view.dart';
 import '../../widgets/review_notes_editor.dart' show isEditingText;
+import '../../widgets/watch_while_shown.dart';
 import '../activity_heatmap_view.dart';
 import 'lesson_detail_view.dart';
 import 'lesson_reader_view.dart';
@@ -758,9 +759,13 @@ class LessonListView extends StatelessWidget {
     return KeyEventResult.handled;
   }
 
+  // Kept as it is while a study session or another screen covers it (#392).
   @override
-  Widget build(BuildContext context) {
-    final provider = context.watch<AppProvider>();
+  Widget build(BuildContext context) =>
+      WatchWhileShown<AppProvider>(builder: _buildShown);
+
+  Widget _buildShown(BuildContext context) {
+    final provider = context.read<AppProvider>();
     final theme = Theme.of(context);
 
     int totalDue = 0;
