@@ -171,7 +171,10 @@ void main() {
 
     final changed = await timed(
       'reviews',
-      () => provider.applyImportedReviews(reviews),
+      () => provider.applyImportedReviews(
+        reviews,
+        exported: exportedWordIds(read.imports),
+      ),
     );
 
     // The same file again: it was imported, so its lessons are unchanged.

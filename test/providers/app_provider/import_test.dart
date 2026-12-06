@@ -84,6 +84,136 @@ vocabulary:
         );
       },
     );
+
+    test('turns on the target-to-native card of a word the export '
+        'reviewed, whatever its part of speech (#412)', () async {
+      final provider = await loaded();
+      final lesson = await provider.importYaml('''
+---
+target: zh-CN
+vocabulary:
+  adjectives:
+    - id: pleco-PACE-1
+      zh: 冷静
+      en: calm
+    - id: pleco-PACE-2
+      zh: 认真
+      en: conscientious
+---
+# Level 1
+''');
+      final calm = lesson.vocabularies.first;
+      expect(calm.cardTargetToNative.isEnabled, isFalse);
+
+      expect(await provider.applyImportedReviews([review('pleco-PACE-1')]), 1);
+
+      expect(calm.cardTargetToNative.isEnabled, isTrue);
+      expect(calm.cardTargetToNative.lastReviewed, last);
+      // A verb's or adjective's cloze card stays as its part of speech
+      // gives it, and so does an unreviewed word's.
+      expect(calm.cardNativeToTarget.isEnabled, isTrue);
+      expect(lesson.vocabularies.last.cardTargetToNative.isEnabled, isFalse);
+      final saved = await StorageService.loadLessons();
+      expect(
+        saved.single.vocabularies.first.cardTargetToNative.isEnabled,
+        isTrue,
+      );
+
+      // Imported before #412, with the progress on a card that was off.
+      calm.cardTargetToNative.isEnabled = false;
+      expect(await provider.applyImportedReviews([review('pleco-PACE-1')]), 1);
+      expect(calm.cardTargetToNative.isEnabled, isTrue);
+      expect(await provider.applyImportedReviews([review('pleco-PACE-1')]), 0);
+    });
+
+    test('turns off the new cloze card of an exported word without a '
+        'meaning or a sentence to show (#412)', () async {
+      final provider = await loaded();
+      final pleco = await provider.importYaml('''
+---
+target: zh-CN
+vocabulary:
+  adjectives:
+    - id: pleco-PACE-1
+      zh: 冷静
+      en: calm
+      examples:
+        - zh: 你要**冷静**。
+          en: You must stay calm.
+    - id: pleco-PACE-2
+      zh: 认真
+      en: conscientious
+    - id: pleco-PACE-3
+      zh: 畅快
+      en: carefree
+    - id: pleco-PACE-4
+      zh: 孕育
+      en: ""
+      examples:
+        - zh: 春天**孕育**着希望。
+          en: Spring holds hope.
+    - id: pleco-PACE-5
+      zh: 灵活
+      en: flexible
+---
+# Level 1
+''');
+      final own = await provider.importYaml('''
+---
+target: zh-CN
+vocabulary:
+  nouns:
+    - id: own-1
+      zh: 态度
+      en: attitude
+      examples:
+        - zh: 他的**态度**很认真。
+          en: He is serious about it.
+  adjectives:
+    - id: own-2
+      zh: 安静
+      en: quiet
+---
+# Mine
+''');
+      Map<String, bool> clozeOn() => {
+        for (final word in [...pleco.vocabularies, ...own.vocabularies])
+          word.targetWord: word.cardNativeToTarget.isEnabled,
+      };
+      expect(
+        pleco.vocabularies.map((word) => word.cardNativeToTarget.isEnabled),
+        everyElement(isTrue),
+      );
+      // Reviewed in the app: its cloze card is the person's.
+      pleco.vocabularies.last.cardNativeToTarget
+        ..status = SrsStatus.review
+        ..lastReviewed = last;
+
+      final changed = await provider.applyImportedReviews(
+        const [],
+        exported: [for (final word in pleco.vocabularies) word.id],
+      );
+
+      expect(changed, 2);
+      expect(clozeOn(), {
+        '冷静': true, // its own example
+        '认真': true, // a pool sentence has it, which a review shows
+        '畅快': false,
+        '孕育': false, // no meaning: the card's front would be blank
+        '灵活': true,
+        '态度': false, // a noun's is off
+        '安静': true, // not from the export
+      });
+      final saved = await StorageService.loadLessons();
+      expect(
+        saved
+            .firstWhere((lesson) => lesson.id == pleco.id)
+            .vocabularies[2]
+            .cardNativeToTarget
+            .isEnabled,
+        isFalse,
+      );
+    });
   });
 
   group('importParsedLessons', () {

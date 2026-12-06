@@ -424,6 +424,21 @@ mixin _ScreenArea on _YamlImportViewStateBase {
                               ),
                             ),
                           ],
+                          if (wordsWithoutMeaningNote(_directoryFiles)
+                              case final note?) ...[
+                            const SizedBox(height: 4),
+                            ConstrainedBox(
+                              constraints: const BoxConstraints(maxHeight: 120),
+                              child: SingleChildScrollView(
+                                child: SelectableText(
+                                  note,
+                                  style: TextStyle(
+                                    color: theme.colorScheme.tertiary,
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ],
                           const SizedBox(height: 4),
                           const Text(
                             'Matching lessons and vocabulary will be updated '
@@ -493,6 +508,10 @@ mixin _ScreenArea on _YamlImportViewStateBase {
                             subtitle: Text(
                               '${lesson.effectiveUnitTitle ?? file.path} · '
                               '${lesson.vocabularies.length} vocabulary items'
+                              '${switch (file.wordsWithoutMeaning.length) {
+                                0 => '',
+                                final count => ' · $count without a meaning',
+                              }}'
                               '${file.preview.wordsFromSection
                                   ? ' · no frontmatter: words read from ## Vocabulary'
                                   : file.preview.vocabularySection == null

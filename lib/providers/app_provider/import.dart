@@ -129,16 +129,34 @@ mixin _ImportArea on _AppProviderState {
   /// export), on the target-to-native cards of the words they name, where
   /// it is newer than the card's own ([ImportedReview.applyTo]). Call it
   /// after the words are imported. Returns how many cards changed.
-  Future<int> applyImportedReviews(Iterable<ImportedReview> reviews) =>
-      PerfLog.time(
-        'import.reviews',
-        () => _applyImportedReviews(reviews),
-        always: true,
-        detail: (changed) => {'cards': changed},
-      );
+  /// Sets up the cards of words imported from another app's export, such as
+  /// Pleco's (#412), and returns how many cards changed:
+  ///
+  /// - [reviews], the progress the export brings, goes on its words'
+  ///   target-to-native cards ([ImportedReview.applyTo]), and those cards
+  ///   are turned on: a word reviewed there is reviewed here the same way,
+  ///   whatever its part of speech gives it.
+  /// - Of the words [exported], those whose native-to-target card was never
+  ///   reviewed have it turned off when the word has no meaning or no
+  ///   sentence a review could show ([hasSentenceForVocab]): the card's
+  ///   front would be the meaning alone, which for an export is often a
+  ///   dictionary's list of senses. Words imported before have their cards
+  ///   set this way too when the export is imported again.
+  Future<int> applyImportedReviews(
+    Iterable<ImportedReview> reviews, {
+    Iterable<String> exported = const [],
+  }) => PerfLog.time(
+    'import.reviews',
+    () => _applyImportedReviews(reviews, exported),
+    always: true,
+    detail: (changed) => {'cards': changed},
+  );
 
-  Future<int> _applyImportedReviews(Iterable<ImportedReview> reviews) async {
-    if (reviews.isEmpty) return 0;
+  Future<int> _applyImportedReviews(
+    Iterable<ImportedReview> reviews,
+    Iterable<String> exported,
+  ) async {
+    if (reviews.isEmpty && exported.isEmpty) return 0;
     final byId = <String, VocabItem>{};
     for (final vocab in _lessons.expand((lesson) => lesson.vocabularies)) {
       byId.putIfAbsent(vocab.id, () => vocab);
@@ -146,9 +164,29 @@ mixin _ImportArea on _AppProviderState {
     var changed = 0;
     for (final review in reviews) {
       final vocab = byId[review.vocabId];
-      if (vocab != null && review.applyTo(vocab.cardTargetToNative)) {
-        changed++;
+      if (vocab == null) continue;
+      final card = vocab.cardTargetToNative;
+      final wasOff = !card.isEnabled;
+      card.isEnabled = true;
+      if (review.applyTo(card) || wasOff) changed++;
+    }
+    // Looking for a sentence can go over the whole pool for each word: let
+    // a frame be drawn now and then.
+    final watch = Stopwatch()..start();
+    for (final id in {...exported}) {
+      if (watch.elapsedMilliseconds > 8) {
+        await Future<void>.delayed(Duration.zero);
+        watch.reset();
       }
+      final vocab = byId[id];
+      if (vocab == null) continue;
+      final card = vocab.cardNativeToTarget;
+      if (!card.isEnabled || card.status != SrsStatus.isNew) continue;
+      if (vocab.translation.trim().isNotEmpty && hasSentenceForVocab(vocab)) {
+        continue;
+      }
+      card.isEnabled = false;
+      changed++;
     }
     if (changed > 0) await saveState();
     return changed;

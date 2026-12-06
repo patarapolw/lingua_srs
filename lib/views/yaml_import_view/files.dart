@@ -15,6 +15,11 @@ class MarkdownImportFile {
   /// put on their cards once the file is imported.
   final List<ImportedReview> reviews;
 
+  /// Whether the file was made from another app's export (Pleco's), whose
+  /// words have their cards set up for what the export gives them
+  /// ([AppProvider.applyImportedReviews]).
+  final bool fromExport;
+
   const MarkdownImportFile({
     required this.path,
     required this.sourceKey,
@@ -22,7 +27,17 @@ class MarkdownImportFile {
     required this.preview,
     this.filePath,
     this.reviews = const [],
+    this.fromExport = false,
   });
+
+  /// The words of an export that came without a meaning: the export had no
+  /// definition for them (#412).
+  List<VocabItem> get wordsWithoutMeaning => fromExport
+      ? [
+          for (final vocab in preview.lesson.vocabularies)
+            if (vocab.translation.trim().isEmpty) vocab,
+        ]
+      : const [];
 
   LessonFileRef? get fileRef => filePath == null
       ? null
@@ -349,6 +364,7 @@ MarkdownDirectoryResult parsePickedMarkdownSources(
     String? unitTitle,
     String hashed = '',
     List<ImportedReview> reviews = const [],
+    bool fromExport = false,
   }) {
     final unit = unitTitle ?? _unitTitleForPath(hierarchyPath ?? path);
     try {
@@ -393,6 +409,7 @@ MarkdownDirectoryResult parsePickedMarkdownSources(
           sourceHash: sourceHash,
           preview: preview,
           reviews: reviews,
+          fromExport: fromExport,
         ),
       );
     } on LessonLanguageUnknownException {
@@ -449,8 +466,9 @@ MarkdownDirectoryResult parsePickedMarkdownSources(
             requireLessonMarkdown: true,
             hierarchyPath: file.path,
             unitTitle: joinHierarchyPath(file.folders),
-            hashed: file.reviewsDigest,
+            hashed: '${PlecoFlashcards.importVersion}${file.reviewsDigest}',
             reviews: file.reviews,
+            fromExport: true,
           );
         }
       } else {
@@ -688,3 +706,34 @@ String describeImportErrors(String headline, List<String> errors) {
       : '';
   return '$headline\n${errors.join('\n')}$hint';
 }
+
+/// What the import screen says about the words of [files] that came from an
+/// export without a meaning ([MarkdownImportFile.wordsWithoutMeaning]),
+/// each named once, with its reading: they are imported for the meaning to
+/// be filled in later (#412). Null when there are none.
+String? wordsWithoutMeaningNote(Iterable<MarkdownImportFile> files) {
+  final words = <String, VocabItem>{};
+  for (final file in files) {
+    for (final vocab in file.wordsWithoutMeaning) {
+      words.putIfAbsent(vocab.id, () => vocab);
+    }
+  }
+  if (words.isEmpty) return null;
+  final names = [
+    for (final vocab in words.values)
+      [vocab.targetWord, if (vocab.reading.isNotEmpty) vocab.reading].join(' '),
+  ].join(', ');
+  final count = words.length == 1 ? '1 word has' : '${words.length} words have';
+  return '$count no meaning in the export: $names. They are imported with '
+      'their reading, for the meaning to be filled in later, with their '
+      'cloze card off.';
+}
+
+/// The ids of the words of [files] made from another app's export
+/// ([MarkdownImportFile.fromExport]), whose cards the import sets up for
+/// what the export gives them ([AppProvider.applyImportedReviews]).
+List<String> exportedWordIds(Iterable<MarkdownImportFile> files) => [
+  for (final file in files)
+    if (file.fromExport)
+      for (final vocab in file.preview.lesson.vocabularies) vocab.id,
+];
