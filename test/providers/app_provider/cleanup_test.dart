@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lingua_srs/models/ai_discussion_message.dart';
 import 'package:lingua_srs/models/lesson.dart';
+import 'package:lingua_srs/models/sentence.dart';
 import 'package:lingua_srs/providers/app_provider.dart';
 import 'package:lingua_srs/services/ai/ai_discussion_search.dart';
 import 'package:lingua_srs/services/ai/lesson_ai_prompt.dart';
@@ -220,5 +221,30 @@ void main() {
 
     expect(provider.aiDiscussions, isEmpty);
     expect(provider.orphanedData.isEmpty, isTrue);
+  });
+
+  test('removeOrphanedData removes unlinked sentences only when asked, '
+      'of lessons and by hand separately', () async {
+    final korean = await provider.importYaml(_korean);
+    final student = korean.vocabularies.single;
+    final ofLesson = student.sentenceIds.single;
+    await provider.unlinkSentenceFromVocab(student, ofLesson);
+    await provider.addSentenceToPool(
+      Sentence(targetText: '안녕하세요.', translationText: 'Hello.'),
+    );
+
+    expect(provider.orphanedData.isEmpty, isTrue);
+    expect(provider.unlinkedSentences.ofLessons.sentenceIds, {ofLesson});
+    expect(provider.unlinkedSentences.byHand.sentenceIds, hasLength(1));
+
+    await provider.removeOrphanedData();
+    expect(sentenceTexts(), {'저는 학생이에요.', '안녕하세요.'});
+
+    await provider.removeOrphanedData(unlinkedOfLessons: true);
+    expect(sentenceTexts(), {'안녕하세요.'});
+
+    await provider.removeOrphanedData(unlinkedByHand: true);
+    expect(provider.sentences, isEmpty);
+    expect(provider.unlinkedSentences.isEmpty, isTrue);
   });
 }
