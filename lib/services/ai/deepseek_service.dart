@@ -6,12 +6,13 @@ import 'dart:convert';
 import 'package:http/http.dart' as http;
 
 import '../../models/ai_discussion_message.dart';
+import 'ai_replay_client.dart' show AiReplayClient;
 
 class DeepSeekService {
-  /// Makes the client a call uses when it is given none. A device check
-  /// (`tool/device_checks/ai_reply_frames.dart`) puts a fake DeepSeek here,
-  /// so the app's own chat calls it without going online. Nothing else
-  /// sets it.
+  /// Makes the client a call uses when it is given none. Only
+  /// [AiReplayClient.install] changes it, in an `AI_REPLAY` check build or
+  /// a device check, so the app's own calls get a saved answer without
+  /// going online.
   static http.Client Function() newClient = http.Client.new;
 
   static final Uri _chatCompletionsUri = Uri.https(

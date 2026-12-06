@@ -1,10 +1,11 @@
 // Times frames of asking AI about a card in review, on the real library,
 // with sync off (#411): opening a review, opening Ask AI on the first card,
-// sending a question, and a reply streamed in and saved. DeepSeek is faked:
-// the reply is a fixed answer of about 4,000 characters with example
-// sentences, sent in small pieces through DeepSeekService.newClient, so no
-// request leaves the machine and no API key is needed. The check fails if
-// the reply was not saved, and reports how many requests the fake answered.
+// sending a question, and a reply streamed in and saved. DeepSeek is
+// replaced by AiReplayClient: the reply is the library's own longest saved
+// answer with example sentences, streamed a few characters at a time as
+// DeepSeek streams, so no request leaves the machine and no API key is
+// needed. The check fails if the reply was not saved, and reports how
+// many calls the replay answered.
 //
 // It reads and writes the app's real data (the chat is saved), so back it
 // up first and restore it after, with windows_data.sh (AGENTS.md,
@@ -21,19 +22,16 @@
 // drops the early steps. With --dart-define=TRACE=true it also saves the
 // timeline, with every widget's build, layout and paint, for finding what
 // the time goes on.
-import 'dart:async';
-import 'dart:convert';
 import 'dart:developer' show Timeline;
 
 import 'package:flutter/rendering.dart'
     show debugProfileLayoutsEnabled, debugProfilePaintsEnabled;
 import 'package:flutter/scheduler.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:http/http.dart' as http;
-import 'package:http/testing.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:lingua_srs/main.dart';
 import 'package:lingua_srs/providers/app_provider.dart';
+import 'package:lingua_srs/services/ai/ai_replay_client.dart';
 import 'package:lingua_srs/services/ai/deepseek_service.dart';
 import 'package:lingua_srs/services/audio/audio_service.dart';
 import 'package:lingua_srs/services/storage/coalescing_preferences_store.dart';
@@ -57,78 +55,6 @@ class _NoSyncProvider extends AppProvider {
 /// Whether to record a timeline, with every widget's build:
 /// `--dart-define=TRACE=true`.
 const _trace = bool.fromEnvironment('TRACE');
-
-/// The fake answer: Markdown like a real one, with an `examples:` block.
-final _answer = [
-  for (var i = 1; i <= 12; i++) ...[
-    '### Point $i\n',
-    'This word is used in **everyday speech**, and here is a longer '
-        'explanation of how it differs from similar words, with *emphasis* '
-        'and a list:\n',
-    '- first use, in a sentence about daily life;\n',
-    '- second use, more formal, found in writing;\n',
-    '- third use, in set phrases.\n\n',
-  ],
-  'Example sentences:\n\n',
-  '```yaml\nexamples:\n',
-  for (var i = 1; i <= 5; i++)
-    '  - target: "Example sentence number $i for the check."\n'
-        '    translation: "Translation of example $i."\n',
-  '```\n',
-].join();
-
-/// How many requests reached the fake DeepSeek.
-var _fakeCalls = 0;
-
-/// A fake DeepSeek: the answer streamed in pieces of about 60 characters,
-/// [pieceDelay] apart, and three suggested questions.
-http.Client _fakeDeepSeek(Duration pieceDelay) => MockClient.streaming((
-  request,
-  body,
-) async {
-  _fakeCalls++;
-  final json = jsonDecode(await body.bytesToString()) as Map<String, dynamic>;
-  if (json['stream'] != true) {
-    await Future<void>.delayed(const Duration(milliseconds: 500));
-    final content = jsonEncode({
-      'questions': ['How formal is it?', 'Is it used in writing?', 'Why?'],
-    });
-    return http.StreamedResponse(
-      Stream.value(
-        utf8.encode(
-          jsonEncode({
-            'choices': [
-              {
-                'message': {'content': content},
-              },
-            ],
-          }),
-        ),
-      ),
-      200,
-    );
-  }
-  Stream<List<int>> events() async* {
-    for (var start = 0; start < _answer.length; start += 60) {
-      await Future<void>.delayed(pieceDelay);
-      final piece = _answer.substring(
-        start,
-        (start + 60).clamp(0, _answer.length),
-      );
-      final event = {
-        'choices': [
-          {
-            'delta': {'content': piece},
-          },
-        ],
-      };
-      yield utf8.encode('data: ${jsonEncode(event)}\n\n');
-    }
-    yield utf8.encode('data: [DONE]\n\n');
-  }
-
-  return http.StreamedResponse(events(), 200);
-});
 
 void main() {
   final binding = IntegrationTestWidgetsFlutterBinding.ensureInitialized();
@@ -155,8 +81,12 @@ void main() {
     if (provider.autoplayAudio) provider.toggleAutoplay();
     await tester.pumpAndSettle();
 
-    final client = _fakeDeepSeek(const Duration(milliseconds: 30));
-    // Every DeepSeek call the app makes goes to the fake one.
+    // Every DeepSeek call the app makes is answered by a replay of the
+    // library's own longest answer with example sentences.
+    final answer =
+        AiReplayClient.pickAnswer(provider.aiDiscussions) ??
+        AiReplayClient.sampleAnswer;
+    final client = AiReplayClient(() => answer);
     DeepSeekService.newClient = () => client;
     var saved = false;
 
@@ -203,7 +133,9 @@ void main() {
       // Frames on the real clock until the reply is saved, then the
       // suggestions after it.
       var streaming = false;
-      for (var i = 0; i < 2000; i++) {
+      // A long answer streams for a minute or so, as from DeepSeek.
+      final giveUp = DateTime.now().add(const Duration(minutes: 3));
+      while (DateTime.now().isBefore(giveUp)) {
         await tester.pump(const Duration(milliseconds: 16));
         final count = provider.aiDiscussions.values.fold<int>(
           0,
@@ -261,8 +193,8 @@ void main() {
     final report = {
       if (_trace) 'timeline': timeline.toJson(),
       'replySaved': saved,
-      'fakeDeepSeekCalls': _fakeCalls,
-      'answerChars': _answer.length,
+      'replayedCalls': client.requests,
+      'answerChars': answer.length,
       'worstUiFrameMs': {
         for (final MapEntry(:key, :value) in uiFrames.entries)
           key: ms(worst(value)),
@@ -280,7 +212,7 @@ void main() {
       'worstEngineBuildMs': ms(worst(buildMs)),
     };
     binding.reportData = report;
-    expect(saved, isTrue, reason: 'the fake reply was never saved');
+    expect(saved, isTrue, reason: 'the replayed reply was never saved');
     debugPrint('AI_REPLY_FRAMES ${{...report}..remove('timeline')}');
   });
 }

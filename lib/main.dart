@@ -8,6 +8,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 import 'providers/app_provider.dart';
+import 'services/ai/ai_replay_client.dart';
 import 'services/audio/audio_service.dart';
 import 'services/perf_log.dart';
 import 'services/storage/coalescing_preferences_store.dart';
@@ -31,7 +32,16 @@ void main() {
   runApp(
     MultiProvider(
       providers: [
-        ChangeNotifierProvider(create: (_) => AppProvider()),
+        ChangeNotifierProvider(
+          create: (_) {
+            final provider = AppProvider();
+            // A check build replays saved answers instead of asking AI.
+            if (AiReplayClient.enabled) {
+              AiReplayClient.install(() => provider.aiDiscussions);
+            }
+            return provider;
+          },
+        ),
         ChangeNotifierProvider(create: (_) => AudioService()),
       ],
       child: const LinguaSrsApp(),
