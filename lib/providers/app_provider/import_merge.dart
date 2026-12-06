@@ -456,17 +456,40 @@ bool _sameSectionPath(VocabItem first, VocabItem second) {
 bool _sameVocabMeaning(VocabItem first, VocabItem second) =>
     _vocabMeaningIdentity(first) == _vocabMeaningIdentity(second);
 
-String _vocabMeaningIdentity(VocabItem vocab) =>
-    '${_normalizeVocabWord(vocab.targetWord)}\u0000'
-    '${_normalizeVocabWord(vocab.translation)}';
+String _vocabMeaningIdentity(VocabItem vocab) {
+  // Each lesson an import merges indexes every saved word by this, so it is
+  // kept per word until its word or translation changes (#345).
+  final targetWord = vocab.targetWord;
+  final translation = vocab.translation;
+  final kept = _meaningIdentities[vocab];
+  if (kept != null &&
+      identical(kept.targetWord, targetWord) &&
+      identical(kept.translation, translation)) {
+    return kept.identity;
+  }
+  final identity =
+      '${_normalizeVocabWord(targetWord)}\u0000'
+      '${_normalizeVocabWord(translation)}';
+  _meaningIdentities[vocab] = (
+    targetWord: targetWord,
+    translation: translation,
+    identity: identity,
+  );
+  return identity;
+}
+
+/// [_vocabMeaningIdentity] of each word, with the word and translation it
+/// was made from.
+final _meaningIdentities =
+    Expando<({String targetWord, String translation, String identity})>();
 
 String _normalizeVocabWord(String word) =>
-    word.trim().toLowerCase().replaceAll(RegExp(r'\s+'), ' ');
+    word.trim().toLowerCase().replaceAll(_whitespace, ' ');
 
-String _progressIdentity(VocabItem vocab) => vocab.idIsExplicit
-    ? 'id:${vocab.id}'
-    : '${_normalizeVocabWord(vocab.targetWord)}\u0000'
-          '${_normalizeVocabWord(vocab.translation)}';
+final _whitespace = RegExp(r'\s+');
+
+String _progressIdentity(VocabItem vocab) =>
+    vocab.idIsExplicit ? 'id:${vocab.id}' : _vocabMeaningIdentity(vocab);
 
 void _reuseProgress(VocabItem target, VocabItem source, {String? lessonId}) {
   if (!identical(target.shared, source.shared)) {
