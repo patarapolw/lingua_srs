@@ -427,8 +427,9 @@ void main() {
     Future<void> openStudy(
       WidgetTester tester,
       AppProvider provider,
-      Lesson lesson,
-    ) async {
+      Lesson lesson, {
+      bool mistakes = false,
+    }) async {
       tester.view.physicalSize = const Size(1200, 2400);
       tester.view.devicePixelRatio = 1.0;
       addTearDown(tester.view.resetPhysicalSize);
@@ -441,7 +442,9 @@ void main() {
               create: (_) => _FakeAudioService(),
             ),
           ],
-          child: MaterialApp(home: StudyView(lessonId: lesson.id)),
+          child: MaterialApp(
+            home: StudyView(lessonId: lesson.id, recentMistakesOnly: mistakes),
+          ),
         ),
       );
       await tester.pump();
@@ -469,6 +472,163 @@ void main() {
       await tester.tap(find.byTooltip('Undo'));
       await tester.pumpAndSettle();
     }
+
+    /// The progress bar's green, red and unfilled parts, each a fraction
+    /// of the bar.
+    ({double right, double wrong, double remaining}) bar(WidgetTester tester) {
+      final width = tester
+          .getSize(find.byKey(const ValueKey('session-progress-bar')))
+          .width;
+      double part(String key) {
+        final f = find.byKey(ValueKey(key));
+        if (f.evaluate().isEmpty) return 0;
+        final size = tester.getSize(f);
+        // A part with any width shows as the bar's full height.
+        if (size.width > 0) expect(size.height, 6, reason: '$key height');
+        return size.width / width;
+      }
+
+      return (
+        right: part('session-progress-right'),
+        wrong: part('session-progress-wrong'),
+        remaining: part('session-progress-remaining'),
+      );
+    }
+
+    void expectBar(
+      WidgetTester tester, {
+      required double right,
+      required double wrong,
+    }) {
+      final parts = bar(tester);
+      expect(parts.right, closeTo(right, 1e-9), reason: 'green part');
+      expect(parts.wrong, closeTo(wrong, 1e-9), reason: 'red part');
+      expect(
+        parts.remaining,
+        closeTo(1 - right - wrong, 1e-9),
+        reason: 'unfilled part',
+      );
+    }
+
+    group('the progress bar', () {
+      testWidgets('in a review, Again is red at once and its repeat changes '
+          'nothing', (tester) async {
+        final provider = await loadedProvider(tester);
+        final seeded = await seed(tester, provider);
+        await openStudy(tester, provider, seeded.lesson);
+        expectBar(tester, right: 0, wrong: 0);
+
+        // 사과 Again: red at once, though it comes back after 바나나.
+        await reveal(tester);
+        await rate(tester, 'Again');
+        expect(find.text('NEW'), findsOneWidget);
+        expectBar(tester, right: 0, wrong: 0.5);
+
+        await reveal(tester);
+        await rate(tester, 'Good');
+        // The repeat of 사과 is on screen; every card has had its answer.
+        expect(find.text('NEW'), findsNothing);
+        expect(find.text('Session Complete!'), findsNothing);
+        expectBar(tester, right: 0.5, wrong: 0.5);
+
+        await reveal(tester);
+        await rate(tester, 'Good');
+        expect(find.text('Session Complete!'), findsOneWidget);
+      });
+
+      testWidgets('in Recent Mistakes, red turns green once answered right', (
+        tester,
+      ) async {
+        final provider = await loadedProvider(tester);
+        final seeded = await seed(tester, provider);
+        for (final card in [seeded.due, seeded.fresh]) {
+          card.status = SrsStatus.learning;
+          card.lastRating = SrsRating.again;
+          card.lastMistakeDate = DateTime.now();
+          card.lastReviewed = DateTime.now();
+        }
+        await openStudy(tester, provider, seeded.lesson, mistakes: true);
+        expect(find.textContaining('(1/2)'), findsOneWidget);
+        expectBar(tester, right: 0, wrong: 0);
+
+        // Both answered Again: both red, both coming back.
+        await reveal(tester);
+        await rate(tester, 'Again');
+        expectBar(tester, right: 0, wrong: 0.5);
+        await reveal(tester);
+        await rate(tester, 'Again');
+        expectBar(tester, right: 0, wrong: 1);
+
+        // The first repeat answered right turns green.
+        await reveal(tester);
+        await rate(tester, 'Good');
+        expectBar(tester, right: 0.5, wrong: 0.5);
+
+        await reveal(tester);
+        await rate(tester, 'Good');
+        expect(find.text('Recent Mistakes Complete'), findsOneWidget);
+      });
+
+      testWidgets('wrapped up after an Again, the repeat is all that is left', (
+        tester,
+      ) async {
+        final provider = await loadedProvider(tester);
+        final seeded = await seed(tester, provider);
+        await openStudy(tester, provider, seeded.lesson);
+
+        await reveal(tester);
+        await rate(tester, 'Again');
+        await chooseFromMenu(tester, 'Wrap up session');
+        await tester.pump(const Duration(seconds: 2));
+        await tester.pumpAndSettle();
+
+        // 바나나 dropped: 사과 is the whole session, and red.
+        expect(find.textContaining('(1/1)'), findsOneWidget);
+        expectBar(tester, right: 0, wrong: 1);
+
+        await reveal(tester);
+        await rate(tester, 'Good');
+        expect(find.text('Session Complete!'), findsOneWidget);
+      });
+
+      testWidgets('wrapped up with no Again', (tester) async {
+        final provider = await loadedProvider(tester);
+        final seeded = await seed(tester, provider);
+        await openStudy(tester, provider, seeded.lesson);
+
+        await chooseFromMenu(tester, 'Wrap up session');
+        await tester.pump(const Duration(seconds: 2));
+        await tester.pumpAndSettle();
+        expectBar(tester, right: 0, wrong: 0);
+
+        await reveal(tester);
+        await rate(tester, 'Good');
+        expect(find.text('Session Complete!'), findsOneWidget);
+      });
+
+      testWidgets('a suspended card leaves it, and Undo gives it back', (
+        tester,
+      ) async {
+        final provider = await loadedProvider(tester);
+        final seeded = await seed(tester, provider);
+        await openStudy(tester, provider, seeded.lesson);
+
+        await reveal(tester);
+        await rate(tester, 'Good');
+        expectBar(tester, right: 0.5, wrong: 0);
+
+        await chooseFromMenu(tester, 'Suspend');
+        await tester.tap(find.widgetWithText(FilledButton, 'Suspend'));
+        await tester.pumpAndSettle();
+        // 바나나 left the session, which is done.
+        expect(find.text('Session Complete!'), findsOneWidget);
+
+        await tester.tap(find.text('Undo Last Card'));
+        await tester.pumpAndSettle();
+        expect(find.textContaining('(2/2)'), findsOneWidget);
+        expectBar(tester, right: 0.5, wrong: 0);
+      });
+    });
 
     testWidgets('send to back shows the next card without rating', (
       tester,
@@ -526,8 +686,9 @@ void main() {
       expect(seeded.due.isSuspended, isTrue);
       expect(seeded.fresh.isSuspended, isFalse);
       expect(find.text('NEW'), findsOneWidget);
-      // Like a rated card, the suspended one keeps its place in the session.
-      expect(find.textContaining('(2/2)'), findsOneWidget);
+      // The suspended card keeps its place in the queue, like a rated card,
+      // but leaves the count.
+      expect(find.textContaining('(1/1)'), findsOneWidget);
       expect(find.text('✓ 0'), findsOneWidget);
       expect(find.text('✗ 0'), findsOneWidget);
     });
@@ -547,7 +708,7 @@ void main() {
       await tester.tap(find.byIcon(Icons.chevron_left));
       await tester.pumpAndSettle();
       expect(find.text('NEW'), findsNothing);
-      expect(find.textContaining('(1/2)'), findsOneWidget);
+      expect(find.textContaining('(1/1)'), findsOneWidget);
       expect(find.text('Suspended'), findsOneWidget);
       expect(find.text('Undo'), findsOneWidget);
       expect(find.textContaining('Good'), findsNothing);
@@ -556,7 +717,7 @@ void main() {
       await tester.tap(find.byIcon(Icons.chevron_right));
       await tester.pumpAndSettle();
       expect(find.text('NEW'), findsOneWidget);
-      expect(find.textContaining('(2/2)'), findsOneWidget);
+      expect(find.textContaining('(1/1)'), findsOneWidget);
       expect(seeded.due.isSuspended, isTrue);
       expect(seeded.due.repetitions, repetitions);
     });

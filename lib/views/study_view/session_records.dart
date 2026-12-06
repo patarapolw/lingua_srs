@@ -153,19 +153,88 @@ int lastAnswerWrongCount(Iterable<ReviewHistoryRecord> history) =>
     latestRatings(history).values.where((r) => r == SrsRating.again).length;
 
 /// Number of different cards in the queue. A card that was re-queued after
-/// Again appears twice in the queue but is still one card.
-int distinctCardCount(List<StudyCardItem> queue) =>
-    queue.map((i) => i.card.id).toSet().length;
+/// Again appears twice in the queue but is still one card. Cards in
+/// [leftOut] (see [leftOutCardIds]) are not counted.
+int distinctCardCount(
+  List<StudyCardItem> queue, {
+  Set<String> leftOut = const {},
+}) => queue
+    .map((i) => i.card.id)
+    .where((id) => !leftOut.contains(id))
+    .toSet()
+    .length;
 
 /// 1-based progress through the DISTINCT cards in [queue], up to and
-/// including [index]. A re-queued repeat doesn't advance it.
-int distinctProgress(List<StudyCardItem> queue, int index) {
+/// including [index]. A re-queued repeat doesn't advance it, and nor do the
+/// cards in [leftOut] before [index]; the card at [index] always counts.
+int distinctProgress(
+  List<StudyCardItem> queue,
+  int index, {
+  Set<String> leftOut = const {},
+}) {
   final seen = <String>{};
   for (var i = 0; i <= index && i < queue.length; i++) {
-    seen.add(queue[i].card.id);
+    final id = queue[i].card.id;
+    if (i == index || !leftOut.contains(id)) seen.add(id);
   }
   return seen.length;
 }
+
+/// The cards left out of the session's count: those reset to New
+/// ([ResetRecord]), and those suspended or turned off ([OutOfReviewsRecord])
+/// that were not brought back to the end of [queue] by being turned back on.
+/// A card already rated in [history] still counts: its answer fills its
+/// part of the progress bar. Undo counts the card again.
+Set<String> leftOutCardIds(
+  Iterable<SessionUndoEntry> undoStack,
+  Iterable<ReviewHistoryRecord> history,
+  List<StudyCardItem> queue,
+) {
+  final rated = {for (final r in history) r.card.id};
+  final leftOut = <String>{};
+  for (final entry in undoStack) {
+    final StudyCardItem item;
+    switch (entry) {
+      case ResetRecord():
+        item = entry.item;
+      case OutOfReviewsRecord(:final requeued):
+        if (requeued != null && queue.any((i) => identical(i, requeued))) {
+          continue;
+        }
+        item = entry.item;
+      default:
+        continue;
+    }
+    if (!rated.contains(item.card.id)) leftOut.add(item.card.id);
+  }
+  return leftOut;
+}
+
+/// What the progress bar under the study screen's app bar shows: the cards
+/// answered [right] and [wrong] out of [total]. A card fills its part at its
+/// first answer. In a review it is judged by that first pass, so a card
+/// answered Again is red at once and its repeats change nothing. In mistakes
+/// practice ([judgeByLatest]) it is judged by its latest answer, so a red
+/// card turns green once answered right. These are the ✓ and ✗ counts.
+/// Cards in [leftOutCardIds] are not in [total], so the bar is still full
+/// when the session ends after some were suspended, turned off or reset.
+({int right, int wrong, int total}) sessionBarCounts({
+  required List<StudyCardItem> queue,
+  required List<ReviewHistoryRecord> history,
+  required Iterable<SessionUndoEntry> undoStack,
+  bool judgeByLatest = false,
+}) => (
+  right: judgeByLatest
+      ? lastAnswerRightCount(history)
+      : firstPassRightCount(history),
+  wrong: judgeByLatest
+      ? lastAnswerWrongCount(history)
+      : firstPassWrongCount(history),
+  total: distinctCardCount(
+    queue,
+    leftOut: leftOutCardIds(undoStack, history, queue),
+  ),
+);
 
 /// Marks a practised card answered Again as a recent mistake, so it shows
 /// in Recent Mistakes (for 48 hours, as after a review's Again), without
@@ -268,8 +337,16 @@ sealed class SkipRecord implements SessionUndoEntry {
   bool get wasInAgainSet;
 }
 
+/// A card skipped because it left reviews: [SuspendRecord] or
+/// [TurnOffRecord]. Turned back on in Edit card, it comes back at the end of
+/// the session as [requeued], to be answered; Undo takes that copy out.
+sealed class OutOfReviewsRecord implements SkipRecord {
+  StudyCardItem? get requeued;
+  set requeued(StudyCardItem? item);
+}
+
 /// A card suspended during the session, and the later copies it lost.
-class SuspendRecord implements SkipRecord {
+class SuspendRecord implements OutOfReviewsRecord {
   @override
   final StudyCardItem item;
   @override
@@ -278,6 +355,8 @@ class SuspendRecord implements SkipRecord {
   final List<RemovedQueueItem> removed;
   @override
   final bool wasInAgainSet;
+  @override
+  StudyCardItem? requeued;
   SuspendRecord({
     required this.item,
     required this.index,
@@ -289,7 +368,7 @@ class SuspendRecord implements SkipRecord {
 /// A card whose direction was turned off in Edit card while it was being
 /// answered, which leaves it out of the rest of the session, like a
 /// suspend, and the later copies it lost. Undo turns it back on.
-class TurnOffRecord implements SkipRecord {
+class TurnOffRecord implements OutOfReviewsRecord {
   @override
   final StudyCardItem item;
   @override
@@ -298,6 +377,8 @@ class TurnOffRecord implements SkipRecord {
   final List<RemovedQueueItem> removed;
   @override
   final bool wasInAgainSet;
+  @override
+  StudyCardItem? requeued;
   TurnOffRecord({
     required this.item,
     required this.index,

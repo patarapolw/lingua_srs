@@ -250,45 +250,62 @@ mixin _AppBarArea on _StudyViewStateBase {
   }
 
   /// The right, wrong and remaining parts of the session, under the app bar.
+  /// See [sessionBarCounts].
   PreferredSizeWidget _progressBar(ThemeData theme) {
+    final counts = sessionBarCounts(
+      queue: _queue,
+      history: _history,
+      undoStack: _undoStack,
+      judgeByLatest: _isMistakesMode,
+    );
+    final totalCards = max(1, counts.total);
+    const duration = Duration(milliseconds: 200);
+    // The parts' shares of the bar are animated, not their widths, and the
+    // red part never takes more than the green leaves: a red card turning
+    // green, or the total changing, never overflows the bar.
     return PreferredSize(
       preferredSize: const Size.fromHeight(6),
-      child: LayoutBuilder(
-        builder: (context, constraints) {
-          final totalWidth = constraints.maxWidth;
-          final totalCards = _queue.isEmpty ? 1 : distinctCardCount(_queue);
-          final rightWidth =
-              (rightCount / totalCards).clamp(0.0, 1.0) * totalWidth;
-          final wrongWidth =
-              (wrongCount / totalCards).clamp(0.0, 1.0) * totalWidth;
-          final remainingWidth = max(0.0, totalWidth - rightWidth - wrongWidth);
-
-          return SizedBox(
-            height: 6,
-            child: Row(
-              children: [
-                if (rightWidth > 0)
-                  AnimatedContainer(
-                    duration: const Duration(milliseconds: 200),
-                    width: rightWidth,
-                    color: Colors.green.shade600,
-                  ),
-                if (wrongWidth > 0)
-                  AnimatedContainer(
-                    duration: const Duration(milliseconds: 200),
-                    width: wrongWidth,
-                    color: Colors.red.shade600,
-                  ),
-                if (remainingWidth > 0)
-                  Expanded(
-                    child: Container(
-                      color: theme.colorScheme.surfaceContainerHighest,
+      child: TweenAnimationBuilder<double>(
+        tween: Tween(end: (counts.right / totalCards).clamp(0.0, 1.0)),
+        duration: duration,
+        builder: (context, right, _) => TweenAnimationBuilder<double>(
+          tween: Tween(end: (counts.wrong / totalCards).clamp(0.0, 1.0)),
+          duration: duration,
+          builder: (context, wrong, _) => LayoutBuilder(
+            builder: (context, constraints) {
+              final totalWidth = constraints.maxWidth;
+              final rightWidth = right * totalWidth;
+              final wrongWidth = min(wrong, 1 - right) * totalWidth;
+              return SizedBox(
+                key: const ValueKey('session-progress-bar'),
+                height: 6,
+                child: Row(
+                  // A ColoredBox without a child takes the least height it
+                  // may: stretch the parts to the bar's.
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    SizedBox(
+                      key: const ValueKey('session-progress-right'),
+                      width: rightWidth,
+                      child: ColoredBox(color: Colors.green.shade600),
                     ),
-                  ),
-              ],
-            ),
-          );
-        },
+                    SizedBox(
+                      key: const ValueKey('session-progress-wrong'),
+                      width: wrongWidth,
+                      child: ColoredBox(color: Colors.red.shade600),
+                    ),
+                    Expanded(
+                      child: ColoredBox(
+                        key: const ValueKey('session-progress-remaining'),
+                        color: theme.colorScheme.surfaceContainerHighest,
+                      ),
+                    ),
+                  ],
+                ),
+              );
+            },
+          ),
+        ),
       ),
     );
   }
