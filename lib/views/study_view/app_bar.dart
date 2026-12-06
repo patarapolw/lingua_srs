@@ -280,6 +280,9 @@ mixin _AppBarArea on _StudyViewStateBase {
                 key: const ValueKey('session-progress-bar'),
                 height: 6,
                 child: Row(
+                  // A ColoredBox without a child takes the least height it
+                  // may: stretch the parts to the bar's.
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     SizedBox(
                       key: const ValueKey('session-progress-right'),

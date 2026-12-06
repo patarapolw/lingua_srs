@@ -481,7 +481,11 @@ void main() {
           .width;
       double part(String key) {
         final f = find.byKey(ValueKey(key));
-        return f.evaluate().isEmpty ? 0 : tester.getSize(f).width / width;
+        if (f.evaluate().isEmpty) return 0;
+        final size = tester.getSize(f);
+        // A part with any width shows as the bar's full height.
+        if (size.width > 0) expect(size.height, 6, reason: '$key height');
+        return size.width / width;
       }
 
       return (
