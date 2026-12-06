@@ -11,6 +11,7 @@ import 'package:lingua_srs/views/study_view.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../../support/library_files.dart';
 import '../../support/secret_storage_mock.dart';
 
 /// Touches no plugin.
@@ -45,6 +46,7 @@ class _RecordingAudioService extends ChangeNotifier implements AudioService {
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   setUp(setUpSecretStorage);
+  keepLibraryInPreferences();
 
   const pathProviderChannel = MethodChannel('plugins.flutter.io/path_provider');
   late Directory storageDirectory;

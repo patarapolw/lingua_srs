@@ -20,6 +20,7 @@ import '../../models/suggested_question_tap.dart';
 import '../../models/typed_question.dart';
 import '../../models/vocab_item.dart';
 import '../../models/vocab_merge_record.dart';
+import 'library_store.dart';
 import 'secret_storage.dart';
 import '../sync/sync_change_tracker.dart';
 import '../sync/sync_pairing.dart';
@@ -29,12 +30,12 @@ import '../perf_log.dart';
 import '../web_demo.dart';
 
 class StorageService {
-  static const String _keyLessons = 'lingua_srs_lessons';
+  static const String _keyLessons = LibraryStore.lessonsKey;
   static const String _keyLessonMarkdownIds = 'lingua_srs_lesson_markdown_ids';
   static const String _keyImportedMarkdownSources =
       'lingua_srs_imported_markdown_sources';
-  static const String _keySentences = 'lingua_srs_sentences';
-  static const String _keySharedVocab = 'lingua_srs_shared_vocab';
+  static const String _keySentences = LibraryStore.sentencesKey;
+  static const String _keySharedVocab = LibraryStore.sharedVocabKey;
   static const String _keyDeepSeekApiKey = 'lingua_srs_deepseek_api_key';
   static const String _keySyncPairing = 'lingua_srs_sync_pairing';
   static const String _keySyncDeviceMark = 'lingua_srs_sync_device_mark';
@@ -108,6 +109,39 @@ class StorageService {
   @visibleForTesting
   static set syncStateInPreferencesForTesting(bool inPreferences) =>
       _syncStateInPreferences = inPreferences;
+
+  static bool _libraryInPreferences = false;
+
+  /// Keeps lessons, shared vocab and sentences in preferences, as on the
+  /// web, instead of their database ([LibraryStore]). For widget tests that
+  /// wait for a save in their fake-async zone, where the database, written
+  /// in a background isolate, is never done. Tests of the database are in
+  /// `library_store_test.dart`.
+  @visibleForTesting
+  static set libraryInPreferencesForTesting(bool inPreferences) =>
+      _libraryInPreferences = inPreferences;
+
+  /// Where lessons, shared vocab and sentences are kept: a database, or
+  /// preferences on the web and in tests that ask for them.
+  static Future<LibraryStore> openLibraryStore([
+    SharedPreferences? prefs,
+  ]) async {
+    prefs ??= await SharedPreferences.getInstance();
+    return _libraryInPreferences
+        ? LibraryStore.inPreferences(prefs)
+        : LibraryStore.open(prefs);
+  }
+
+  /// Reads [key] from the [LibraryStore]; null when there is nothing, or it
+  /// cannot be read, which loads as an empty library, as before.
+  static Future<Object?> _readLibrary(String key) async {
+    try {
+      return await (await openLibraryStore()).read(key);
+    } catch (error) {
+      debugPrint('Could not read $key: $error');
+      return null;
+    }
+  }
 
   static Future<SyncStateStore> _syncStateStore() async {
     final prefs = await SharedPreferences.getInstance();
@@ -984,12 +1018,9 @@ class StorageService {
       PerfLog.time('load.sentences', _loadSentences);
 
   static Future<List<Sentence>> _loadSentences() async {
-    final prefs = await SharedPreferences.getInstance();
-    final jsonStr = prefs.getString(_keySentences);
-    if (jsonStr == null || jsonStr.isEmpty) return [];
-
+    final list = await _readLibrary(_keySentences);
+    if (list is! List) return [];
     try {
-      final List<dynamic> list = jsonDecode(jsonStr);
       return list
           .map((e) => Sentence.fromJson(Map<String, dynamic>.from(e)))
           .toList();
@@ -1000,36 +1031,28 @@ class StorageService {
 
   static Future<void> saveSentences(List<Sentence> sentences) =>
       PerfLog.time('save.sentences', () async {
-        final prefs = await SharedPreferences.getInstance();
-        final jsonStr = jsonEncode(sentences.map((s) => s.toJson()).toList());
-        await prefs.setString(_keySentences, jsonStr);
+        final json = sentences.map((s) => s.toJson()).toList();
+        await (await openLibraryStore()).write(_keySentences, json);
       });
 
   static Future<List<Lesson>> loadLessons() =>
       PerfLog.time('load.lessons', _loadLessons);
 
   static Future<List<Lesson>> _loadLessons() async {
-    final prefs = await SharedPreferences.getInstance();
-    final jsonStr = prefs.getString(_keyLessons);
-
-    if (jsonStr != null && jsonStr.isNotEmpty) {
-      List<Lesson>? lessons;
-      try {
-        final List<dynamic> list = jsonDecode(jsonStr);
-        lessons = list
-            .map((e) => Lesson.fromJson(Map<String, dynamic>.from(e)))
-            .toList();
-      } catch (e) {
-        // Fallback to sample
-      }
-      if (lessons != null) {
-        await _loadLessonMarkdown(prefs, lessons);
-        _bindSharedVocab(prefs, lessons);
-        return lessons;
-      }
+    final list = await _readLibrary(_keyLessons);
+    if (list is! List) return [];
+    final List<Lesson> lessons;
+    try {
+      lessons = list
+          .map((e) => Lesson.fromJson(Map<String, dynamic>.from(e)))
+          .toList();
+    } catch (e) {
+      return [];
     }
-
-    return [];
+    final prefs = await SharedPreferences.getInstance();
+    await _loadLessonMarkdown(prefs, lessons);
+    _bindSharedVocab(await _readLibrary(_keySharedVocab), lessons);
+    return lessons;
   }
 
   static Future<void> saveLessons(List<Lesson> lessons) =>
@@ -1067,20 +1090,17 @@ class StorageService {
     for (final vocab in lessons.expand((l) => l.vocabularies)) {
       sharedJson.putIfAbsent(vocab.id, () => vocab.shared.toJson());
     }
-    await prefs.setString(_keySharedVocab, jsonEncode(sharedJson));
-
-    final jsonStr = jsonEncode(lessons.map((l) => l.toJson()).toList());
-    await prefs.setString(_keyLessons, jsonStr);
+    final library = await openLibraryStore(prefs);
+    final lessonsJson = lessons.map((l) => l.toJson()).toList();
+    await Future.wait([
+      library.write(_keySharedVocab, sharedJson),
+      library.write(_keyLessons, lessonsJson),
+    ]);
   }
 
-  static void _bindSharedVocab(SharedPreferences prefs, List<Lesson> lessons) {
+  static void _bindSharedVocab(Object? storedJson, List<Lesson> lessons) {
     var stored = <String, dynamic>{};
-    try {
-      final raw = prefs.getString(_keySharedVocab);
-      if (raw != null && raw.isNotEmpty) {
-        stored = Map<String, dynamic>.from(jsonDecode(raw) as Map);
-      }
-    } catch (_) {}
+    if (storedJson is Map) stored = Map<String, dynamic>.from(storedJson);
 
     final bound = <String, SharedVocab>{};
     final legacy = <String, List<MapEntry<Lesson, VocabItem>>>{};
@@ -1209,7 +1229,29 @@ class StorageService {
       );
       return;
     }
-    final legacyStore = Map<String, dynamic>.from(decodedLegacyStore);
+    await _migrateLegacyWindowsStore(
+      prefs,
+      Map<String, dynamic>.from(decodedLegacyStore),
+    );
+  }
+
+  /// The part of the Windows migration after the old preferences file was
+  /// read, which tests can run on any platform.
+  @visibleForTesting
+  static Future<void> migrateLegacyWindowsStoreForTesting(
+    Map<String, dynamic> legacyStore,
+  ) async => _migrateLegacyWindowsStore(
+    await SharedPreferences.getInstance(),
+    legacyStore,
+  );
+
+  /// Copies the lessons, sentences and autoplay setting from [legacyStore],
+  /// the previous Windows app's preferences, unless this one already has a
+  /// library.
+  static Future<void> _migrateLegacyWindowsStore(
+    SharedPreferences prefs,
+    Map<String, dynamic> legacyStore,
+  ) async {
     final legacyLessons = legacyStore['flutter.$_keyLessons'];
     final legacySentences = legacyStore['flutter.$_keySentences'];
     if (legacyLessons is! String ||
@@ -1221,8 +1263,9 @@ class StorageService {
       return;
     }
 
-    final currentLessons = prefs.getString(_keyLessons);
-    final currentSentences = prefs.getString(_keySentences);
+    final library = await openLibraryStore(prefs);
+    final currentLessons = await library.readRaw(_keyLessons);
+    final currentSentences = await library.readRaw(_keySentences);
     final currentStoreIsEmpty =
         currentLessons == null && currentSentences == null;
 
@@ -1234,8 +1277,8 @@ class StorageService {
       return;
     }
 
-    await prefs.setString(_keyLessons, legacyLessons);
-    await prefs.setString(_keySentences, legacySentences);
+    await library.writeRaw(_keyLessons, legacyLessons);
+    await library.writeRaw(_keySentences, legacySentences);
     final legacyAutoplay = legacyStore['flutter.$_keyAutoplay'];
     if (legacyAutoplay is bool) {
       await prefs.setBool(_keyAutoplay, legacyAutoplay);

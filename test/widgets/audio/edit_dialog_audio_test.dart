@@ -14,6 +14,7 @@ import 'package:lingua_srs/widgets/markdown/markdown_content.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../../support/library_files.dart';
 import '../../support/secret_storage_mock.dart';
 
 /// Records what the buttons ask to play, without touching audio plugins.
@@ -47,6 +48,7 @@ const _ttsLabel = 'Korean TTS text (optional)';
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   setUp(setUpSecretStorage);
+  keepLibraryInPreferences();
 
   Widget harness(_RecordingAudio audio, Widget child) =>
       ChangeNotifierProvider<AudioService>.value(

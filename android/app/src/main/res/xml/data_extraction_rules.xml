@@ -4,9 +4,14 @@
      says the same for Android 11 and lower; keep the two in step.
 
      Only these are included, so nothing else is:
-     - FlutterSharedPreferences.xml: lessons, progress and settings
-       (shared_preferences keeps every key in this one file).
+     - FlutterSharedPreferences.xml: settings, counters and the smaller
+       lists (shared_preferences keeps every key in this one file).
      - files/lesson_markdown/: each lesson's Markdown.
+     - files/library/: the library database (library.db, LibraryStore):
+       lessons with their words and progress, the shared part of each word
+       and the sentence library. Older versions kept them in the
+       preferences, so a backup made by one carries them there, and the app
+       moves them to the database.
 
      Left out, as everything not included is:
      - files/sync_state.json: the sync state (SyncStateStore), this device's
@@ -28,9 +33,11 @@
     <cloud-backup>
         <include domain="sharedpref" path="FlutterSharedPreferences.xml"/>
         <include domain="file" path="lesson_markdown"/>
+        <include domain="file" path="library"/>
     </cloud-backup>
     <device-transfer>
         <include domain="sharedpref" path="FlutterSharedPreferences.xml"/>
         <include domain="file" path="lesson_markdown"/>
+        <include domain="file" path="library"/>
     </device-transfer>
 </data-extraction-rules>

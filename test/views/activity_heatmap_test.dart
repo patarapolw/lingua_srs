@@ -11,11 +11,13 @@ import 'package:lingua_srs/widgets/adaptive_scaffold.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../support/library_files.dart';
 import '../support/secret_storage_mock.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   setUp(setUpSecretStorage);
+  keepLibraryInPreferences();
 
   late AppProvider provider;
 

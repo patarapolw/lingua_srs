@@ -21,6 +21,7 @@ import 'package:lingua_srs/widgets/ai/ai_question_chip.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../../support/library_files.dart';
 import '../../support/secret_storage_mock.dart';
 
 /// Neither screen under test may touch real audio plugins.
@@ -58,6 +59,7 @@ VocabItem _word(String id, String ko, String en) =>
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   setUp(setUpSecretStorage);
+  keepLibraryInPreferences();
   const pathProviderChannel = MethodChannel('plugins.flutter.io/path_provider');
   late Directory storageDirectory;
 

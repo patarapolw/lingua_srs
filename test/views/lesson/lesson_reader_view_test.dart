@@ -17,6 +17,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:webview_platform_interface/webview_platform_interface.dart';
 
 import '../../support/fake_webview_platform.dart';
+import '../../support/library_files.dart';
 import '../../support/secret_storage_mock.dart';
 
 /// Touches no audio plugin.
@@ -43,6 +44,7 @@ class _SilentAudioService extends ChangeNotifier implements AudioService {
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   setUp(setUpSecretStorage);
+  keepLibraryInPreferences();
 
   late FakeWebViewPlatform webview;
   setUp(() {

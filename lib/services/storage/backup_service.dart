@@ -13,6 +13,7 @@ import '../../models/vocab_merge_record.dart';
 import '../lesson/lesson_markdown_store.dart';
 import '../perf_log.dart';
 import '../sync/sync_state_store.dart';
+import 'library_store.dart';
 import 'storage_service.dart';
 
 class BackupService {
@@ -73,6 +74,18 @@ class BackupService {
         throw StateError('Unsupported preference value for "$key".');
       }
       preferences[key] = value is List ? List<String>.from(value) : value!;
+    }
+
+    // Lessons, shared vocab and sentences have a database of their own; a
+    // backup carries them under the names of the preferences that held them.
+    final library = await StorageService.openLibraryStore(prefs);
+    for (final key in LibraryStore.keys) {
+      final raw = await library.readRaw(key);
+      if (raw == null) {
+        preferences.remove(key);
+      } else {
+        preferences[key] = raw;
+      }
     }
 
     final store = await LessonMarkdownStore.open(prefs);
@@ -162,6 +175,15 @@ class BackupService {
     for (final key in prefs.getKeys()) {
       if (key.startsWith(_keyPrefix) && !_deviceOnlyKeys.contains(key)) {
         await prefs.remove(key);
+      }
+    }
+    final library = await StorageService.openLibraryStore(prefs);
+    for (final key in LibraryStore.keys) {
+      final value = preferences.remove(key);
+      if (value is String) {
+        await library.writeRaw(key, value);
+      } else {
+        await library.remove(key);
       }
     }
     for (final entry in preferences.entries) {

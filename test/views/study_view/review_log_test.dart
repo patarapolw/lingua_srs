@@ -13,6 +13,7 @@ import 'package:lingua_srs/views/study_view.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../../support/library_files.dart';
 import '../../support/secret_storage_mock.dart';
 
 /// Touches no audio plugin.
@@ -39,6 +40,7 @@ class _SilentAudioService extends ChangeNotifier implements AudioService {
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   setUp(setUpSecretStorage);
+  keepLibraryInPreferences();
   setUp(() => ReviewLog.enabled = true);
 
   const pathProviderChannel = MethodChannel('plugins.flutter.io/path_provider');

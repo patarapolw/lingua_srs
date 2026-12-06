@@ -1,9 +1,9 @@
-import 'dart:convert';
-
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lingua_srs/providers/app_provider.dart';
+import 'package:lingua_srs/services/storage/library_store.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../support/library_files.dart';
 import '../support/unit_test_storage.dart';
 
 void main() {
@@ -93,11 +93,8 @@ vocabulary:
 
 The complete lesson body.
 ''');
-      final storedJson = jsonDecode(
-        (await SharedPreferences.getInstance()).getString(
-          'lingua_srs_lessons',
-        )!,
-      ) as List<dynamic>;
+      final storedJson =
+          await savedLibrary(LibraryStore.lessonsKey) as List<dynamic>;
       expect(storedJson.single, isNot(contains('markdownContent')));
 
       final reloadedProvider = AppProvider();

@@ -1,10 +1,13 @@
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:lingua_srs/services/storage/library_store.dart';
 
 /// Android's own backup copies lessons and progress to the Google account
 /// and to a new phone, but never secure storage: the secrets stay on the
 /// device, and restored secure storage cannot be decrypted on another device.
+/// The lessons and sentences are in files of their own (LibraryStore), which
+/// must be backed up as the preferences are.
 /// These tests read the manifest and the backup rules, which they cannot run.
 void main() {
   final manifest = File('android/app/src/main/AndroidManifest.xml')
@@ -16,9 +19,11 @@ void main() {
       .readAsStringSync();
 
   // Everything that is backed up, and nothing else.
-  const includes = [
+  final includes = [
     '<include domain="sharedpref" path="FlutterSharedPreferences.xml"/>',
     '<include domain="file" path="lesson_markdown"/>',
+    // Lessons, shared vocab and sentences.
+    '<include domain="file" path="${LibraryStore.folderName}"/>',
   ];
 
   String application() {
@@ -62,12 +67,15 @@ void main() {
   });
 
   for (final name in ['cloud-backup', 'device-transfer']) {
-    test('$name includes only preferences and lesson Markdown', () {
-      expectOnlyIncludes(extractionRules, name);
-    });
+    test(
+      '$name includes only preferences, lesson Markdown and the library',
+      () {
+        expectOnlyIncludes(extractionRules, name);
+      },
+    );
   }
 
-  test('full backup content includes only preferences and lesson Markdown', () {
+  test('full backup content includes only preferences, lesson Markdown and the library', () {
     expectOnlyIncludes(backupRules, 'full-backup-content');
   });
 

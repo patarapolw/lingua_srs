@@ -3,11 +3,10 @@ import 'package:lingua_srs/models/sentence.dart';
 import 'package:lingua_srs/providers/app_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-import '../../support/secret_storage_mock.dart';
+import '../../support/unit_test_storage.dart';
 
 void main() {
-  TestWidgetsFlutterBinding.ensureInitialized();
-  setUp(setUpSecretStorage);
+  setUpUnitTestStorage();
 
   group('AppProvider.getSentenceById', () {
     late AppProvider provider;

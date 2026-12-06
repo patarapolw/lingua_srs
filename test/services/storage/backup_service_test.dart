@@ -5,10 +5,12 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lingua_srs/models/lesson.dart';
 import 'package:lingua_srs/models/review_log_entry.dart';
+import 'package:lingua_srs/models/sentence.dart';
 import 'package:lingua_srs/models/srs_card.dart';
 import 'package:lingua_srs/models/suggested_question_tap.dart';
 import 'package:lingua_srs/models/typed_question.dart';
 import 'package:lingua_srs/services/storage/backup_service.dart';
+import 'package:lingua_srs/services/storage/library_store.dart';
 import 'package:lingua_srs/services/storage/storage_service.dart';
 import 'package:lingua_srs/services/sync/sync_pairing.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -56,6 +58,7 @@ void main() {
   tearDown(() async {
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(pathProviderChannel, null);
+    await LibraryStore.closeForTesting();
     await storageDirectory.delete(recursive: true);
   });
 
@@ -269,4 +272,94 @@ void main() {
       expect(prefs.getString('lingua_srs_deepseek_api_key'), 'device-only-key');
     },
   );
+
+  group('lessons, shared vocab and sentences in their database', () {
+    /// What the library store holds for [key], as JSON, or null.
+    Future<Object?> saved(String key) async {
+      final raw = await (await StorageService.openLibraryStore()).readRaw(key);
+      return raw == null ? null : jsonDecode(raw);
+    }
+
+    test('a backup made after the move holds what one made before '
+        'did', () async {
+      final before = jsonDecode(await BackupService.createBackup()) as Map;
+
+      // Loading moves lessons and sentences to the database, and saving
+      // writes shared vocab there too.
+      await StorageService.saveLessons(await StorageService.loadLessons());
+      await StorageService.loadSentences();
+      final prefs = await SharedPreferences.getInstance();
+      for (final key in LibraryStore.keys) {
+        expect(prefs.containsKey(key), isFalse, reason: key);
+        expect(await saved(key), isNotNull, reason: key);
+      }
+
+      final after = jsonDecode(await BackupService.createBackup()) as Map;
+      final beforePreferences = before['preferences'] as Map;
+      final afterPreferences = after['preferences'] as Map;
+      expect(afterPreferences.keys.toSet(), {
+        ...beforePreferences.keys,
+        LibraryStore.sharedVocabKey,
+      });
+      expect(after['version'], before['version']);
+      expect(
+        jsonDecode(afterPreferences[LibraryStore.lessonsKey] as String),
+        jsonDecode(beforePreferences[LibraryStore.lessonsKey] as String),
+      );
+      expect(afterPreferences[LibraryStore.sentencesKey], '[]');
+      expect(after['lessonMarkdown'], before['lessonMarkdown']);
+    });
+
+    test(
+      'restoring a backup made before the move writes the database',
+      () async {
+        final sentences = jsonEncode([
+          Sentence(id: 's1', targetText: '안녕', translationText: 'hi').toJson(),
+        ]);
+        final backup = jsonEncode({
+          'format': 'lingua_srs_backup',
+          'version': 1,
+          'preferences': {
+            'lingua_srs_lessons': jsonEncode([
+              Lesson(targetLanguage: 'ko', id: 'old', title: 'Old').toJson(),
+            ]),
+            'lingua_srs_sentences': sentences,
+            'lingua_srs_max_reviews_24h': 20,
+          },
+          'lessonMarkdown': {},
+        });
+
+        await BackupService.restoreBackup(backup);
+
+        final prefs = await SharedPreferences.getInstance();
+        for (final key in LibraryStore.keys) {
+          expect(prefs.containsKey(key), isFalse, reason: key);
+        }
+        expect(prefs.getInt('lingua_srs_max_reviews_24h'), 20);
+        expect(await saved(LibraryStore.sentencesKey), jsonDecode(sentences));
+        expect(await saved(LibraryStore.sharedVocabKey), isNull);
+        expect((await StorageService.loadLessons()).single.title, 'Old');
+        expect((await StorageService.loadSentences()).single.targetText, '안녕');
+      },
+    );
+
+    test('restoring a backup without sentences removes them', () async {
+      await StorageService.saveSentences([
+        Sentence(id: 's1', targetText: '안녕', translationText: 'hi'),
+      ]);
+      expect(await saved(LibraryStore.sentencesKey), hasLength(1));
+      final backup = jsonEncode({
+        'format': 'lingua_srs_backup',
+        'version': 1,
+        'preferences': {'lingua_srs_lessons': '[]'},
+        'lessonMarkdown': {},
+      });
+
+      await BackupService.restoreBackup(backup);
+
+      expect(await saved(LibraryStore.sentencesKey), isNull);
+      expect(await StorageService.loadSentences(), isEmpty);
+      expect(await StorageService.loadLessons(), isEmpty);
+    });
+  });
 }

@@ -20,6 +20,7 @@ import 'package:lingua_srs/widgets/vocab_forms.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../../support/library_files.dart';
 import '../../support/secret_storage_mock.dart';
 
 /// A study screen must not touch real audio plugins.
@@ -99,6 +100,7 @@ List<String> _otherForms(VocabItem vocab) => [
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   setUp(setUpSecretStorage);
+  keepLibraryInPreferences();
 
   const pathProviderChannel = MethodChannel('plugins.flutter.io/path_provider');
   late Directory storageDirectory;
