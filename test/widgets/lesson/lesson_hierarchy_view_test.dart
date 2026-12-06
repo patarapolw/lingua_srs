@@ -147,20 +147,24 @@ void main() {
           builder: (context, setState) => Scaffold(
             body: SizedBox(
               height: 700,
-              child: LessonHierarchyView(
-                lessons: lessons,
-                order: const {},
-                folderExpansion: expansion,
-                lessonBuilder: (context, lesson, _) =>
-                    ListTile(title: Text(lesson.displayTitle)),
-                onOrderChanged: (_) async {},
-                onFolderExpansionChanged: (key, expanded) async {
-                  expansionChanges.add((key, expanded));
-                  setState(() => expansion[key] = expanded);
-                },
-                onMoveFolder: (_) {},
-                onResetFolder: (_, _) {},
-                onDeleteFolder: (_, _) {},
+              child: CustomScrollView(
+                slivers: [
+                  LessonHierarchyView(
+                    lessons: lessons,
+                    order: const {},
+                    folderExpansion: expansion,
+                    lessonBuilder: (context, lesson, _) =>
+                        ListTile(title: Text(lesson.displayTitle)),
+                    onOrderChanged: (_) async {},
+                    onFolderExpansionChanged: (key, expanded) async {
+                      expansionChanges.add((key, expanded));
+                      setState(() => expansion[key] = expanded);
+                    },
+                    onMoveFolder: (_) {},
+                    onResetFolder: (_, _) {},
+                    onDeleteFolder: (_, _) {},
+                  ),
+                ],
               ),
             ),
           ),
@@ -219,19 +223,23 @@ void main() {
         home: Scaffold(
           body: SizedBox(
             height: 700,
-            child: LessonHierarchyView(
-              lessons: lessons,
-              order: const {},
-              folderExpansion: const {},
-              lessonBuilder: (context, lesson, _) =>
-                  ListTile(title: Text(lesson.displayTitle)),
-              onOrderChanged: (keys) async {
-                reorderedKeys = keys;
-              },
-              onFolderExpansionChanged: (_, _) async {},
-              onMoveFolder: (_) {},
-              onResetFolder: (_, _) {},
-              onDeleteFolder: (_, _) {},
+            child: CustomScrollView(
+              slivers: [
+                LessonHierarchyView(
+                  lessons: lessons,
+                  order: const {},
+                  folderExpansion: const {},
+                  lessonBuilder: (context, lesson, _) =>
+                      ListTile(title: Text(lesson.displayTitle)),
+                  onOrderChanged: (keys) async {
+                    reorderedKeys = keys;
+                  },
+                  onFolderExpansionChanged: (_, _) async {},
+                  onMoveFolder: (_) {},
+                  onResetFolder: (_, _) {},
+                  onDeleteFolder: (_, _) {},
+                ),
+              ],
             ),
           ),
         ),
@@ -285,19 +293,23 @@ void main() {
         home: Scaffold(
           body: SizedBox(
             height: 700,
-            child: LessonHierarchyView(
-              lessons: lessons,
-              order: const {},
-              folderExpansion: const {},
-              lessonBuilder: (context, lesson, _) =>
-                  ListTile(title: Text(lesson.displayTitle)),
-              onOrderChanged: (keys) async {
-                reorderedKeys = keys;
-              },
-              onFolderExpansionChanged: (_, _) async {},
-              onMoveFolder: (_) {},
-              onResetFolder: (_, _) {},
-              onDeleteFolder: (_, _) {},
+            child: CustomScrollView(
+              slivers: [
+                LessonHierarchyView(
+                  lessons: lessons,
+                  order: const {},
+                  folderExpansion: const {},
+                  lessonBuilder: (context, lesson, _) =>
+                      ListTile(title: Text(lesson.displayTitle)),
+                  onOrderChanged: (keys) async {
+                    reorderedKeys = keys;
+                  },
+                  onFolderExpansionChanged: (_, _) async {},
+                  onMoveFolder: (_) {},
+                  onResetFolder: (_, _) {},
+                  onDeleteFolder: (_, _) {},
+                ),
+              ],
             ),
           ),
         ),
@@ -336,19 +348,23 @@ void main() {
         home: Scaffold(
           body: SizedBox(
             height: 700,
-            child: LessonHierarchyView(
-              lessons: lessons,
-              order: const {},
-              folderExpansion: const {},
-              lessonBuilder: (context, lesson, _) =>
-                  ListTile(title: Text(lesson.displayTitle)),
-              onOrderChanged: (keys) async {
-                reorderedKeys = keys;
-              },
-              onFolderExpansionChanged: (_, _) async {},
-              onMoveFolder: (_) {},
-              onResetFolder: (_, _) {},
-              onDeleteFolder: (_, _) {},
+            child: CustomScrollView(
+              slivers: [
+                LessonHierarchyView(
+                  lessons: lessons,
+                  order: const {},
+                  folderExpansion: const {},
+                  lessonBuilder: (context, lesson, _) =>
+                      ListTile(title: Text(lesson.displayTitle)),
+                  onOrderChanged: (keys) async {
+                    reorderedKeys = keys;
+                  },
+                  onFolderExpansionChanged: (_, _) async {},
+                  onMoveFolder: (_) {},
+                  onResetFolder: (_, _) {},
+                  onDeleteFolder: (_, _) {},
+                ),
+              ],
             ),
           ),
         ),
@@ -403,47 +419,51 @@ void main() {
         home: Scaffold(
           body: SizedBox(
             height: 700,
-            child: LessonHierarchyView(
-              lessons: lessons,
-              order: const {},
-              folderExpansion: const {},
-              lessonBuilder: (context, lesson, orderActions) =>
-                  PopupMenuButton<String>(
-                    key: ValueKey('lesson-menu-${lesson.id}'),
-                    onSelected: (action) {
-                      if (action == 'up') orderActions.moveUp();
-                      if (action == 'down') orderActions.moveDown();
-                    },
-                    itemBuilder: (context) => [
-                      PopupMenuItem(
-                        value: 'up',
-                        enabled: orderActions.canMoveUp,
-                        child: const Text('Move up'),
+            child: CustomScrollView(
+              slivers: [
+                LessonHierarchyView(
+                  lessons: lessons,
+                  order: const {},
+                  folderExpansion: const {},
+                  lessonBuilder: (context, lesson, orderActions) =>
+                      PopupMenuButton<String>(
+                        key: ValueKey('lesson-menu-${lesson.id}'),
+                        onSelected: (action) {
+                          if (action == 'up') orderActions.moveUp();
+                          if (action == 'down') orderActions.moveDown();
+                        },
+                        itemBuilder: (context) => [
+                          PopupMenuItem(
+                            value: 'up',
+                            enabled: orderActions.canMoveUp,
+                            child: const Text('Move up'),
+                          ),
+                          PopupMenuItem(
+                            value: 'down',
+                            enabled: orderActions.canMoveDown,
+                            child: const Text('Move down'),
+                          ),
+                        ],
                       ),
-                      PopupMenuItem(
-                        value: 'down',
-                        enabled: orderActions.canMoveDown,
-                        child: const Text('Move down'),
-                      ),
-                    ],
-                  ),
-              onOrderChanged: (keys) async {
-                reorderedKeys = keys;
-              },
-              onFolderExpansionChanged: (_, _) async {},
-              onMoveFolder: (_) {},
-              onRenameFolder: (path) {
-                renamedFolder = path;
-              },
-              onResetFolder: (path, count) {
-                resetFolder = (path, count);
-              },
-              onDeleteFolder: (path, count) {
-                deletedFolder = (path, count);
-              },
-              onExportFolder: (path) {
-                exportedFolder = path;
-              },
+                  onOrderChanged: (keys) async {
+                    reorderedKeys = keys;
+                  },
+                  onFolderExpansionChanged: (_, _) async {},
+                  onMoveFolder: (_) {},
+                  onRenameFolder: (path) {
+                    renamedFolder = path;
+                  },
+                  onResetFolder: (path, count) {
+                    resetFolder = (path, count);
+                  },
+                  onDeleteFolder: (path, count) {
+                    deletedFolder = (path, count);
+                  },
+                  onExportFolder: (path) {
+                    exportedFolder = path;
+                  },
+                ),
+              ],
             ),
           ),
         ),
@@ -497,23 +517,27 @@ void main() {
         home: Scaffold(
           body: SizedBox(
             height: 700,
-            child: LessonHierarchyView(
-              lessons: [
-                Lesson(
-                  targetLanguage: 'ko',
-                  id: 'nested-lesson',
-                  title: 'Topic::Subtopic::Lesson A',
+            child: CustomScrollView(
+              slivers: [
+                LessonHierarchyView(
+                  lessons: [
+                    Lesson(
+                      targetLanguage: 'ko',
+                      id: 'nested-lesson',
+                      title: 'Topic::Subtopic::Lesson A',
+                    ),
+                  ],
+                  order: const {},
+                  folderExpansion: const {},
+                  lessonBuilder: (context, lesson, _) =>
+                      ListTile(title: Text(lesson.displayTitle)),
+                  onOrderChanged: (_) async {},
+                  onFolderExpansionChanged: (_, _) async {},
+                  onMoveFolder: (_) {},
+                  onResetFolder: (_, _) {},
+                  onDeleteFolder: (_, _) {},
                 ),
               ],
-              order: const {},
-              folderExpansion: const {},
-              lessonBuilder: (context, lesson, _) =>
-                  ListTile(title: Text(lesson.displayTitle)),
-              onOrderChanged: (_) async {},
-              onFolderExpansionChanged: (_, _) async {},
-              onMoveFolder: (_) {},
-              onResetFolder: (_, _) {},
-              onDeleteFolder: (_, _) {},
             ),
           ),
         ),
@@ -523,5 +547,95 @@ void main() {
     expect(find.text('Topic'), findsOneWidget);
     expect(find.text('Subtopic'), findsOneWidget);
     expect(find.text('Lesson A'), findsOneWidget);
+  });
+
+  group('on a large library (#396)', () {
+    final lessons = [
+      for (var index = 0; index < 300; index++)
+        Lesson(
+          targetLanguage: 'ko',
+          id: 'lesson-$index',
+          title: 'Lesson $index',
+          unitTitle: 'Unit ${index ~/ 30}',
+        ),
+    ];
+
+    Future<void> pumpLargeLibrary(
+      WidgetTester tester, {
+      required ScrollController controller,
+      void Function(Lesson lesson)? onBuildLesson,
+      Future<void> Function(List<String> keys)? onOrderChanged,
+    }) => tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: SizedBox(
+            height: 600,
+            child: CustomScrollView(
+              controller: controller,
+              slivers: [
+                LessonHierarchyView(
+                  lessons: lessons,
+                  order: const {},
+                  folderExpansion: const {},
+                  lessonBuilder: (context, lesson, _) {
+                    onBuildLesson?.call(lesson);
+                    return SizedBox(
+                      height: 56,
+                      child: Text(lesson.displayTitle),
+                    );
+                  },
+                  onOrderChanged: onOrderChanged ?? (_) async {},
+                  onFolderExpansionChanged: (_, _) async {},
+                  onMoveFolder: (_) {},
+                  onResetFolder: (_, _) {},
+                  onDeleteFolder: (_, _) {},
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+
+    testWidgets('builds only the lessons near the screen', (tester) async {
+      final controller = ScrollController();
+      addTearDown(controller.dispose);
+      final built = <String>{};
+      await pumpLargeLibrary(
+        tester,
+        controller: controller,
+        onBuildLesson: (lesson) => built.add(lesson.id),
+      );
+
+      // 600 px of 56 px rows, plus the cache extent: far fewer than 300.
+      expect(built, isNotEmpty);
+      expect(built.length, lessThan(40));
+      expect(built, isNot(contains('lesson-299')));
+
+      controller.jumpTo(controller.position.maxScrollExtent);
+      await tester.pump();
+      expect(find.text('Lesson 299'), findsOneWidget);
+      expect(find.text('Lesson 0'), findsNothing);
+    });
+
+    testWidgets('dragging a lesson to the bottom edge scrolls the page', (
+      tester,
+    ) async {
+      final controller = ScrollController();
+      addTearDown(controller.dispose);
+      await pumpLargeLibrary(tester, controller: controller);
+
+      final gesture = await tester.startGesture(
+        tester.getCenter(find.text('Lesson 1')),
+      );
+      await tester.pump(const Duration(milliseconds: 600));
+      await gesture.moveTo(const Offset(400, 595));
+      for (var frame = 0; frame < 20; frame++) {
+        await tester.pump(const Duration(milliseconds: 50));
+      }
+      expect(controller.offset, greaterThan(0));
+      await gesture.up();
+      await tester.pumpAndSettle();
+    });
   });
 }

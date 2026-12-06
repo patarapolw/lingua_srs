@@ -1143,51 +1143,49 @@ class LessonListView extends StatelessWidget {
                       ),
                     )
                   else ...[
-                    SliverToBoxAdapter(
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 16),
-                        child: LessonHierarchyView(
-                          lessons: provider.activeLessons,
-                          order: provider.lessonHierarchyOrder,
-                          folderExpansion: provider.lessonFolderExpansion,
-                          lessonBuilder: (context, lesson, orderActions) =>
-                              _buildLessonCard(
-                                context,
-                                provider,
-                                theme,
-                                lesson,
-                                orderActions,
-                              ),
-                          onOrderChanged: (keys) =>
-                              _saveHierarchyOrder(context, provider, keys),
-                          onFolderExpansionChanged: (key, expanded) =>
-                              _saveFolderExpansion(
-                                context,
-                                provider,
-                                key,
-                                expanded,
-                              ),
-                          onRenameFolder: (path) =>
-                              _renameLessonGroup(context, provider, path),
-                          onMoveFolder: (path) =>
-                              _moveLessonGroup(context, provider, path),
-                          onResetFolder: (path, count) =>
-                              _confirmResetLessonGroup(
-                                context,
-                                provider,
-                                path,
-                                count,
-                              ),
-                          onDeleteFolder: (path, count) =>
-                              _confirmDeleteLessonGroup(
-                                context,
-                                provider,
-                                path,
-                                count,
-                              ),
-                          onExportFolder: (path) =>
-                              _exportLessonGroup(context, provider, path),
-                        ),
+                    SliverPadding(
+                      padding: const EdgeInsets.symmetric(horizontal: 16),
+                      sliver: LessonHierarchyView(
+                        lessons: provider.activeLessons,
+                        order: provider.lessonHierarchyOrder,
+                        folderExpansion: provider.lessonFolderExpansion,
+                        lessonBuilder: (context, lesson, orderActions) =>
+                            _buildLessonCard(
+                              context,
+                              provider,
+                              theme,
+                              lesson,
+                              orderActions,
+                            ),
+                        onOrderChanged: (keys) =>
+                            _saveHierarchyOrder(context, provider, keys),
+                        onFolderExpansionChanged: (key, expanded) =>
+                            _saveFolderExpansion(
+                              context,
+                              provider,
+                              key,
+                              expanded,
+                            ),
+                        onRenameFolder: (path) =>
+                            _renameLessonGroup(context, provider, path),
+                        onMoveFolder: (path) =>
+                            _moveLessonGroup(context, provider, path),
+                        onResetFolder: (path, count) =>
+                            _confirmResetLessonGroup(
+                              context,
+                              provider,
+                              path,
+                              count,
+                            ),
+                        onDeleteFolder: (path, count) =>
+                            _confirmDeleteLessonGroup(
+                              context,
+                              provider,
+                              path,
+                              count,
+                            ),
+                        onExportFolder: (path) =>
+                            _exportLessonGroup(context, provider, path),
                       ),
                     ),
                   ],
