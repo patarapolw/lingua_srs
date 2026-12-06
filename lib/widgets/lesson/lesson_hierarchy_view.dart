@@ -1,6 +1,8 @@
 /// Lesson folder tree with reordering.
 library;
 
+import 'dart:ui' show lerpDouble;
+
 import 'package:material_ui/material_ui.dart';
 
 import '../../models/lesson.dart';
@@ -171,6 +173,11 @@ class LessonOrderActions {
   });
 }
 
+/// The lesson tree as a sliver, for a [CustomScrollView].
+///
+/// Rows are built lazily, so only the folders and lessons on screen are built
+/// on each rebuild, however large the library (#396). Rows are dragged with a
+/// delayed press, and the list scrolls when a drag reaches its edge.
 class LessonHierarchyView extends StatelessWidget {
   final List<Lesson> lessons;
   final Map<String, int> order;
@@ -215,10 +222,8 @@ class LessonHierarchyView extends StatelessWidget {
       folderExpansion: folderExpansion,
     );
 
-    return ReorderableListView.builder(
-      shrinkWrap: true,
-      physics: const NeverScrollableScrollPhysics(),
-      buildDefaultDragHandles: false,
+    return SliverReorderableList(
+      proxyDecorator: _proxyDecorator,
       itemCount: rows.length,
       onReorderItem: (oldIndex, newIndex) {
         if (oldIndex == newIndex || oldIndex < 0 || oldIndex >= rows.length) {
@@ -283,6 +288,24 @@ class LessonHierarchyView extends StatelessWidget {
       },
     );
   }
+
+  /// Lifts the dragged row, as [ReorderableListView] does by default.
+  static Widget _proxyDecorator(
+    Widget child,
+    int index,
+    Animation<double> animation,
+  ) => AnimatedBuilder(
+    animation: animation,
+    builder: (context, child) {
+      final elevation = lerpDouble(
+        0,
+        6,
+        Curves.easeInOut.transform(animation.value),
+      )!;
+      return Material(elevation: elevation, child: child);
+    },
+    child: child,
+  );
 
   LessonOrderActions _orderActions(LessonHierarchyRow row) {
     final siblingKeys = row.siblingKeys;
