@@ -281,7 +281,7 @@ class AiQuestionSuggestions {
   static List<AiDiscussionMessage> aiRequest({
     required String language,
     required String subject,
-    required String nativeLanguage,
+    required String meaningLanguage,
     required String question,
     required String answer,
     required Iterable<String> asked,
@@ -315,8 +315,8 @@ class AiQuestionSuggestions {
                 'from the example sentence, not just the target word or the '
                 'whole sentence. Quote that phrase and ask what it means '
                 'here or how else to say it. Do not invent a phrase.',
-          'Write them in the learner\'s native language ($nativeLanguage), '
-              'as the learner would type them.',
+          'Write them in the language the learner\'s meanings are in '
+              '($meaningLanguage), as the learner would type them.',
           'Each question must make sense on its own. '
               'Say "this sentence" only if an example sentence is given.',
           'Never repeat or reword a question that was already asked '

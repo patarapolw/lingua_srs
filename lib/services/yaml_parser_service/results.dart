@@ -40,7 +40,48 @@ class YamlParseResult {
 
   static String sectionKey(Iterable<String> names) =>
       names.map((name) => name.trim()).join(sectionSeparator);
+
+  /// The keys new words and examples are written with in this file, so they
+  /// match its others: the ones its words, and its examples, use most, else
+  /// `target` and `meaning` (#352).
+  WritingKeys get writingKeys {
+    String? mostUsed(Iterable<Object?> keys) {
+      final counts = <String, int>{};
+      for (final key in keys) {
+        if (key is String) counts[key] = (counts[key] ?? 0) + 1;
+      }
+      String? best;
+      for (final entry in counts.entries) {
+        if (best == null || entry.value > counts[best]!) best = entry.key;
+      }
+      return best;
+    }
+
+    final examples = locations.expand((location) => location.examples);
+    final word =
+        mostUsed(locations.map((location) => location.targetKey)) ?? 'target';
+    final meaning =
+        mostUsed(locations.map((location) => location.translationKey)) ??
+        'meaning';
+    return (
+      word: word,
+      meaning: meaning,
+      exampleWord: mostUsed(examples.map((e) => e.targetKey)) ?? word,
+      exampleMeaning:
+          mostUsed(examples.map((e) => e.translationKey)) ?? meaning,
+    );
+  }
 }
+
+/// The keys words and examples are written with: the word and its meaning,
+/// and an example's sentence and its translation
+/// ([YamlParseResult.writingKeys]).
+typedef WritingKeys = ({
+  String word,
+  String meaning,
+  String exampleWord,
+  String exampleMeaning,
+});
 
 /// Where a vocabulary section is in a lesson's YAML: the keys from the root
 /// of the document as they are written, and whether it holds entries (a

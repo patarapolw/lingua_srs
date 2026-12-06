@@ -20,8 +20,20 @@ part 'yaml_parser_service/section_table.dart';
 part 'yaml_parser_service/duplicates.dart';
 
 class YamlParserService {
-  /// Known language keys for auto-detection
-  static const List<String> knownLangKeys = [
+  /// Keys that hold a word, or an example's sentence, in any lesson
+  /// (docs/lesson-format.md). `target` is what export, the app and AI
+  /// prompts write.
+  static const wordKeys = ['target', 'term', 'word'];
+
+  /// Keys that hold a word's meaning, or an example's translation, in any
+  /// lesson. `meaning` is what export, the app and AI prompts write.
+  static const meaningKeys = ['meaning', 'native', 'translation', 'trans'];
+
+  /// Language codes read as a key without the lesson naming them: as its
+  /// language when it has no `target:` (all but `en`), and as the language
+  /// of its meanings when it has no `meaning:`. A code the lesson names on
+  /// `target:` or `meaning:` is read as a key whether it is here or not.
+  static const languageKeys = [
     'ko',
     'ja',
     'zh',
@@ -35,18 +47,7 @@ class YamlParserService {
     'it',
     'pt',
     'ar',
-    'target',
-    'term',
-    'word',
-  ];
-
-  static const List<String> knownNativeKeys = [
     'en',
-    'eng',
-    'native',
-    'translation',
-    'meaning',
-    'trans',
   ];
 
   /// Example sentences for one word, as an AI chat about the word gives them:
@@ -176,23 +177,14 @@ class YamlParserService {
     'variants',
   ];
 
-  /// The key entries are written under for [language]: the language alone,
-  /// `zh` for `zh-TW` (docs/lesson-format.md).
-  static String languageKey(String language) => _languageKey(language);
-
-  /// The frontmatter entry for [word]: the word and its meaning under the
-  /// lesson's language keys, then its reading (`pinyin` in a Chinese
+  /// The frontmatter entry for [word]: the word and its meaning under
+  /// `target` and `meaning`, then its reading (`pinyin` in a Chinese
   /// lesson), other forms, notes and examples. An example in which the word
   /// is not marked in `**` and cannot be found to mark becomes a note.
   static Map<String, Object> sectionWordYaml(
     SectionWord word, {
     required String targetLanguage,
-    String nativeLanguage = 'en',
-  }) => _sectionWordYaml(
-    word,
-    targetLanguage: targetLanguage,
-    nativeLanguage: nativeLanguage,
-  );
+  }) => _sectionWordYaml(word, targetLanguage: targetLanguage);
 
   /// A `## Vocabulary` section of a lesson's Markdown body: from that heading
   /// to a `<!-- /Vocabulary -->` line, the next `## ` heading or the end.
@@ -279,7 +271,7 @@ class YamlParserService {
 
   static const traditionalKeys = ['traditional'];
 
-  /// Whether translations [a] and [b], written in [nativeLanguage], have a
+  /// Whether translations [a] and [b], written in [meaningLanguage], have a
   /// meaning in common: a sense, split at commas, semicolons and slashes,
   /// that is the same once notes in parentheses, punctuation and case are set
   /// aside, and what that language sets aside ([LanguageSupport.senseCore]):
@@ -289,8 +281,8 @@ class YamlParserService {
   static bool meaningsOverlap(
     String a,
     String b, {
-    required String nativeLanguage,
-  }) => _meaningsOverlap(a, b, nativeLanguage: nativeLanguage);
+    required String meaningLanguage,
+  }) => _meaningsOverlap(a, b, meaningLanguage: meaningLanguage);
 
   /// [yaml], plain vocabulary YAML, without the entries that duplicate a word
   /// in [known] or an earlier entry in [yaml]. The rest of the text is kept
@@ -304,7 +296,7 @@ class YamlParserService {
   /// different words, such as 사기 詐欺 (fraud) and 사기 士氣 (morale), or
   /// 行 xíng and 行 háng. [LanguageSupport.wordIdentity] says what a word's
   /// form and reading are in [language]. If their translations, written in
-  /// [nativeLanguage], have no meaning in common ([meaningsOverlap]), the
+  /// [meaningLanguage], have no meaning in common ([meaningsOverlap]), the
   /// entry is kept but listed in [VocabularyYamlFilter.possibleDuplicates].
   ///
   /// [known] should only have words of [language], the language of the
@@ -314,12 +306,12 @@ class YamlParserService {
     String yaml,
     Iterable<KnownVocabulary> known, {
     required String language,
-    required String nativeLanguage,
+    required String meaningLanguage,
   }) => _withoutKnownVocabulary(
     yaml,
     known,
     language: language,
-    nativeLanguage: nativeLanguage,
+    meaningLanguage: meaningLanguage,
   );
 
   /// The language of a lesson from [lessonFileInfo] whose language was not

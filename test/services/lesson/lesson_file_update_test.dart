@@ -394,14 +394,15 @@ vocabulary:
 
       expect(
         update.text,
-        '---\ntarget: ko\nvocabulary:\n  nouns:\n    - ko: 물\n      en: water\n'
+        '---\ntarget: ko\nvocabulary:\n  nouns:\n'
+        '    - target: 물\n      meaning: water\n'
         '---\n# Lesson 2\n\nText.\n',
       );
     });
 
     test('updates the frontmatter an export writes', () {
       const exported =
-          '---\n{"title":"Lesson 3","target":"ko","native":"en",'
+          '---\n{"title":"Lesson 3","target":"ko","meaning":"en",'
           '"vocabulary":{"nouns":[{"id":"w1","target":"물","meaning":"water"}]}}'
           '\n---\n# Lesson 3\n';
       final (lesson, sentences) = imported(exported);

@@ -2,16 +2,10 @@ part of '../yaml_parser_service.dart';
 
 // Reading a `## Vocabulary` section: entries, their forms, notes and examples.
 
-String _languageKey(String language) =>
-    language.split(RegExp('[-_]')).first.trim().toLowerCase();
-
 Map<String, Object> _sectionWordYaml(
   SectionWord word, {
   required String targetLanguage,
-  String nativeLanguage = 'en',
 }) {
-  final targetKey = _languageKey(targetLanguage);
-  final nativeKey = _languageKey(nativeLanguage);
   final language = targetLanguage.toLowerCase();
   final notes = [...word.notes];
   final examples = <Map<String, Object>>[];
@@ -30,18 +24,18 @@ Map<String, Object> _sectionWordYaml(
       continue;
     }
     examples.add({
-      targetKey: sentence,
-      if (example.translation.isNotEmpty) nativeKey: example.translation,
+      'target': sentence,
+      if (example.translation.isNotEmpty) 'meaning': example.translation,
       'notes': ?_sectionNotesValue(example.notes),
     });
   }
   return {
-    targetKey: word.word,
+    'target': word.word,
     if (word.reading.isNotEmpty)
       LanguageSupport.of(targetLanguage).readingKey: _formYaml(word.reading),
     for (final MapEntry(:key, :value) in word.forms.entries)
       if (value.isNotEmpty && value != word.word) key: _formYaml(value),
-    nativeKey: word.meaning,
+    'meaning': word.meaning,
     'notes': ?_sectionNotesValue(notes),
     if (examples.isNotEmpty) 'examples': examples,
   };

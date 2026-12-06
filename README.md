@@ -28,15 +28,15 @@ SRS that puts language learning first: custom lessons, lesson-by-lesson vocabula
 
 ## Highlights
 
-- **Lessons as Markdown + YAML** (see [lesson format](docs/lesson-format.md)):
+- **Lessons as Markdown + YAML** in any pair of languages: `target: nl` and `meaning: fr`, then `target:` and `meaning:` on each word (see [lesson format](docs/lesson-format.md)):
   - Write lessons in-app, or import files, folders, ZIPs and Chinese flashcards from [Pleco](docs/lesson-format.md#importing-pleco-flashcards).
   - Group lessons into units and nested folders with `::`.
   - Read the full Markdown lesson in-app.
   - Re-importing updates in place and keeps your progress.
 - **Smart cards**:
-  - Verbs and adjectives are studied EN ➔ KO by default, other words KO ➔ EN; switch either direction (or both) on or off per word.
+  - Verbs and adjectives are studied from their meaning by default, other words from the word; switch either direction (or both) on or off per word.
   - The front shows a random example sentence.
-  - EN ➔ KO cards hide the word in that sentence (cloze deletion).
+  - Cards from the meaning hide the word in that sentence (cloze deletion).
 - **Shared pools**: browse, edit and link sentences across lessons; search every word or meaning.
 - **Merge duplicates**: combine duplicate words into one shared card, by hand or with AI suggestions, with undo.
 - **Audio**: stream-on-first-play with offline caching; system TTS on Android and in the web demo, cached online TTS elsewhere.
@@ -57,7 +57,7 @@ SRS that puts language learning first: custom lessons, lesson-by-lesson vocabula
   - Export lessons or whole units as ZIP.
 - **Keyboard-enabled**: Anki-style [hotkeys](docs/hotkeys.md), with undo.
 
-Korean ➔ English is the best supported; Mandarin Chinese has pinyin, simplified and traditional forms, and Korean words can carry their Hanja. Full details in [docs/features.md](docs/features.md).
+Korean is the best supported; Mandarin Chinese has pinyin, simplified and traditional forms, and Korean words can carry their Hanja. Full details in [docs/features.md](docs/features.md).
 
 ## Running
 

@@ -21,8 +21,8 @@ _WordIdentity _identity(KnownVocabulary word, LanguageSupport support) {
   );
 }
 
-bool _meaningsOverlap(String a, String b, {required String nativeLanguage}) {
-  final native = LanguageSupport.of(nativeLanguage);
+bool _meaningsOverlap(String a, String b, {required String meaningLanguage}) {
+  final native = LanguageSupport.of(meaningLanguage);
   final senses = _senses(a, native);
   final others = _senses(b, native);
   if (senses.isEmpty || others.isEmpty) return true;
@@ -53,7 +53,7 @@ VocabularyYamlFilter _withoutKnownVocabulary(
   String yaml,
   Iterable<KnownVocabulary> known, {
   required String language,
-  required String nativeLanguage,
+  required String meaningLanguage,
 }) {
   final support = LanguageSupport.of(language);
   final YamlNode root;
@@ -111,12 +111,18 @@ VocabularyYamlFilter _withoutKnownVocabulary(
     return newline == -1 ? yaml.length : newline + 1;
   }
 
-  String? targetWord(YamlMap item) {
+  // Keys read as the lesson reads them, with its languages.
+  final keys = _LessonKeys(
+    targetLanguage: language,
+    meaningLanguage: meaningLanguage,
+  );
+
+  // The entry of [item] under its first key that holds [role]; null when
+  // it has none.
+  MapEntry<dynamic, dynamic>? keyed(YamlMap item, _KeyRole role) {
     for (final entry in item.entries) {
       final key = entry.key.toString().trim().toLowerCase();
-      if (YamlParserService.knownLangKeys.contains(key)) {
-        return entry.value?.toString() ?? '';
-      }
+      if (keys.roleOf(key) == role) return entry;
     }
     return null;
   }
@@ -155,11 +161,11 @@ VocabularyYamlFilter _withoutKnownVocabulary(
     for (var i = 0; i < items.length; i++) {
       final item = items[i];
       if (item is! YamlMap) continue;
-      final word = targetWord(item)?.trim();
-      if (word == null || word.isEmpty) continue;
+      final word = keyed(item, _KeyRole.word)?.value?.toString().trim() ?? '';
+      if (word.isEmpty) continue;
       final entry = (
         word: word,
-        meaning: field(item, YamlParserService.knownNativeKeys),
+        meaning: _formText(keyed(item, _KeyRole.meaning)?.value),
         hanja: field(item, YamlParserService.hanjaKeys),
         reading: field(item, YamlParserService.readingKeys),
       );
@@ -176,7 +182,7 @@ VocabularyYamlFilter _withoutKnownVocabulary(
         (other) => _meaningsOverlap(
           entry.meaning,
           other.word.meaning,
-          nativeLanguage: nativeLanguage,
+          meaningLanguage: keys.meaningLanguage ?? meaningLanguage,
         ),
       );
       if (block && duplicate) {

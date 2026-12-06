@@ -211,7 +211,7 @@ void main() {
       const SyncRecordKey('lesson', 'pulled'): {
         'title': 'Pulled lesson',
         'targetLanguage': 'ko',
-        'nativeLanguage': 'en',
+        'meaningLanguage': 'en',
         'vocabularies': [],
       },
       SyncRecordKey('activity', 'other-device:${day(today)}'): {

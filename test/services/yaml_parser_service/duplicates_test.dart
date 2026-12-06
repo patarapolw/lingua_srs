@@ -28,11 +28,11 @@ VocabularyYamlFilter _filter(
   String hanja = '',
   String reading = '',
   String language = 'ko',
-  String nativeLanguage = 'en',
+  String meaningLanguage = 'en',
 }) => YamlParserService.withoutKnownVocabulary(
   yaml,
   language: language,
-  nativeLanguage: nativeLanguage,
+  meaningLanguage: meaningLanguage,
   [
     for (final word in known)
       (
@@ -184,7 +184,7 @@ void main() {
           'vocabulary:\n  adjectives:\n    - ko: 예쁘다\n      translation: Pretty!\n';
       final result = _filter(pretty, [
         '예쁘다 = to be pretty',
-      ], nativeLanguage: 'fr');
+      ], meaningLanguage: 'fr');
       expect(result.removed, isEmpty);
       expect(result.possibleDuplicates.single.word, '예쁘다');
     });

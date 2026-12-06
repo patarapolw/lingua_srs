@@ -12,7 +12,10 @@ String describeLesson(YamlParseResult result) {
   final out = StringBuffer()
     ..writeln('title: ${lesson.title}')
     ..write(lesson.unitTitle == null ? '' : 'unit: ${lesson.unitTitle}\n')
-    ..writeln('language: ${lesson.targetLanguage} → ${lesson.nativeLanguage}');
+    ..writeln(
+      'language: ${lesson.targetLanguage}'
+      '${lesson.hasMeaningLanguage ? ' → ${lesson.meaningLanguage}' : ''}',
+    );
   if (result.wordsFromSection) out.writeln('words read from: ## Vocabulary');
   void block(String indent, String label, String value) {
     if (value.trim().isEmpty) return;

@@ -66,7 +66,7 @@ class LessonExportService {
     final frontMatter = jsonEncode({
       'title': lesson.displayTitle,
       'target': lesson.targetLanguage,
-      'native': lesson.nativeLanguage,
+      if (lesson.hasMeaningLanguage) 'meaning': lesson.meaningLanguage,
       'vocabulary': sections,
     });
     final body = lesson.markdownContent.trim();
@@ -175,7 +175,7 @@ class LessonExportService {
 
       final example = <String, String>{'target': target};
       final translation = vocab.translationTextFor(sentence);
-      if (translation.isNotEmpty) example['translation'] = translation;
+      if (translation.isNotEmpty) example['meaning'] = translation;
       if (sentence.audioUrl != null) example['audio'] = sentence.audioUrl!;
       if (sentence.ttsText != null) example['tts'] = sentence.ttsText!;
       if (sentence.notes.isNotEmpty) example['notes'] = sentence.notes;

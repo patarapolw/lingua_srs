@@ -28,26 +28,28 @@ void main() {
       );
 
       expect(parsed.lesson.title, 'Docs example');
+      expect(parsed.lesson.targetLanguage, 'nl');
+      expect(parsed.lesson.meaningLanguage, 'fr');
       expect(parsed.lesson.vocabularies.length, 3);
 
       final noun = parsed.lesson.vocabularies[0];
       expect(noun.pos, 'nouns');
-      expect(noun.targetWord, '예시 단어');
-      expect(noun.translation, 'example word');
+      expect(noun.targetWord, 'brood');
+      expect(noun.translation, 'pain');
       expect(noun.sentenceIds.length, 2);
 
       final verb = parsed.lesson.vocabularies[1];
       expect(verb.pos, 'verbs');
-      expect(verb.targetWord, '만들다');
+      expect(verb.targetWord, 'maken');
       expect(
         verb.notes,
         'First paragraph of **Markdown** notes.\n\nSecond paragraph.',
       );
 
       final number = parsed.lesson.vocabularies[2];
-      expect(number.targetWord, '3개');
-      expect(number.ttsText, '세 개');
-      expect(number.speechText, '세 개');
+      expect(number.targetWord, '3 broden');
+      expect(number.ttsText, 'drie broden');
+      expect(number.speechText, 'drie broden');
 
       expect(parsed.sentences.length, 2);
     });

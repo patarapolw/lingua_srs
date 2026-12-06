@@ -295,8 +295,8 @@ The full lesson body.
         .last
         .controller!
         .text;
-    expect(text, contains('ko: 학교'));
-    expect(text, contains('ko: 책'));
+    expect(text, contains('target: 학교'));
+    expect(text, contains('target: 책'));
   });
 
   testWidgets('offers to add a vocabulary to Markdown with no words', (
@@ -378,7 +378,14 @@ The full lesson body.
 
     expect(find.byKey(const ValueKey('unknown-language-banner')), findsNothing);
     expect(find.text('Saludos'), findsWidgets);
-    expect(find.textContaining('ES ➔ EN'), findsOneWidget);
+    // The lesson doesn't say what its meanings are in: no EN is assumed.
+    expect(
+      find.descendant(
+        of: find.byKey(const ValueKey('preview-languages')),
+        matching: find.text('ES'),
+      ),
+      findsOneWidget,
+    );
   });
 
   testWidgets('warns that ## Vocabularies is not a Vocabulary section', (
@@ -453,7 +460,7 @@ vocabulary:
         .last
         .controller!
         .text;
-    expect(text, contains('- ko: 학교'));
+    expect(text, contains('- target: 학교'));
     expect(text, isNot(contains('## Vocabulary')));
     expect(
       find.textContaining('## Vocabulary section will be removed'),

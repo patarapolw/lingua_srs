@@ -151,7 +151,7 @@ mixin _AiArea on _AppProviderState {
       final messages = NewWordSuggestions.otherSensesMessages(
         // A saved word is in a lesson; a neutral language otherwise.
         targetLanguage: lesson?.targetLanguage ?? '',
-        nativeLanguage: lesson?.nativeLanguage ?? 'en',
+        meaningLanguage: lesson?.aiMeaningLanguage ?? 'en',
         targetWord: vocab.targetWord,
         translation: vocab.translation,
         reading: vocab.reading,

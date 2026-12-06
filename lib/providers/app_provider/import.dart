@@ -266,7 +266,10 @@ mixin _ImportArea on _AppProviderState {
             parsed.lesson.unitTitle ?? existingLesson.unitTitle;
       }
       existingLesson.targetLanguage = parsed.lesson.targetLanguage;
-      existingLesson.nativeLanguage = parsed.lesson.nativeLanguage;
+      // Vocabulary added without `meaning:` keeps the lesson's (#352).
+      if (parsed.lesson.hasMeaningLanguage) {
+        existingLesson.meaningLanguage = parsed.lesson.meaningLanguage;
+      }
       if (parsed.lesson.markdownContent.isNotEmpty) {
         existingLesson.markdownContent = parsed.lesson.markdownContent;
       }

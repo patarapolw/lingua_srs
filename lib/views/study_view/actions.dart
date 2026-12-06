@@ -2,11 +2,8 @@ part of '../study_view.dart';
 
 /// Card actions: suspend, reset, edit, AI chat; wrapping up, moving between cards, leaving.
 mixin _ActionsArea on _StudyViewStateBase {
-  String _directionLabel(StudyCardItem item) {
-    final target = item.lesson.targetLanguage.toUpperCase();
-    final native = item.lesson.nativeLanguage.toUpperCase();
-    return item.isTargetToNative ? '$target ➔ $native' : '$native ➔ $target';
-  }
+  String _directionLabel(StudyCardItem item) =>
+      item.lesson.directionLabel(toNative: item.isTargetToNative);
 
   @override
   Future<void> _confirmSuspendCurrentCard() async {
@@ -377,7 +374,7 @@ mixin _ActionsArea on _StudyViewStateBase {
         targetWord: item.vocab.targetWord,
         translation: item.vocab.translation,
         targetLanguage: item.lesson.targetLanguage,
-        nativeLanguage: item.lesson.nativeLanguage,
+        meaningLanguage: item.lesson.aiMeaningLanguage,
         categories: item.vocab.categoryLabels,
         vocab: item.vocab,
         sentenceTarget: sentence == null

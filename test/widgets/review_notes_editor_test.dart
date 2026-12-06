@@ -48,7 +48,11 @@ void main() {
           home: Scaffold(
             body: ReviewNotesEditor(
               card: SrsCard(direction: CardDirection.nativeToTarget),
-              lesson: Lesson(title: 'L', targetLanguage: 'zh-TW'),
+              lesson: Lesson(
+                title: 'L',
+                targetLanguage: 'zh-TW',
+                meaningLanguage: 'en',
+              ),
               onSave: (_) {},
             ),
           ),
@@ -70,7 +74,7 @@ void main() {
 
       await tester.tap(find.text('Add review note'));
       await tester.pumpAndSettle();
-      expect(find.text('Review notes · Meaning ➔ word'), findsOneWidget);
+      expect(find.text('Review notes · Meaning'), findsOneWidget);
       await tester.enterText(find.byType(TextField), '  Use **polite** form  ');
       await tester.tap(find.widgetWithText(FilledButton, 'Save'));
       await tester.pumpAndSettle();
@@ -79,7 +83,7 @@ void main() {
       expect(card.backNotes, 'Use **polite** form');
       expect(other.backNotes, isEmpty);
       expect(find.byTooltip('Edit review note'), findsOneWidget);
-      expect(find.text('Review notes · Meaning ➔ word'), findsOneWidget);
+      expect(find.text('Review notes · Meaning'), findsOneWidget);
     });
 
     testWidgets('preview toggle renders without changing the note', (

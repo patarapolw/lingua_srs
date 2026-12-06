@@ -27,12 +27,9 @@ void main() {
       }
 
       await open({});
+      expect(find.text('Word front hint', skipOffstage: false), findsOneWidget);
       expect(
-        find.text('Word ➔ meaning front hint', skipOffstage: false),
-        findsOneWidget,
-      );
-      expect(
-        find.text('Meaning ➔ word front hint', skipOffstage: false),
+        find.text('Meaning front hint', skipOffstage: false),
         findsOneWidget,
       );
       expect(
@@ -189,6 +186,7 @@ void main() {
     final lesson = Lesson(
       title: 'Chinese',
       targetLanguage: 'zh-CN',
+      meaningLanguage: 'en',
       vocabularies: [vocab],
     );
     provider.lessons.add(lesson);
@@ -279,12 +277,9 @@ void main() {
       );
       await tester.tap(find.text('open'));
       await tester.pumpAndSettle();
+      expect(find.text('Word front hint', skipOffstage: false), findsOneWidget);
       expect(
-        find.text('Word ➔ meaning front hint', skipOffstage: false),
-        findsOneWidget,
-      );
-      expect(
-        find.text('Meaning ➔ word front hint', skipOffstage: false),
+        find.text('Meaning front hint', skipOffstage: false),
         findsOneWidget,
       );
       expect(

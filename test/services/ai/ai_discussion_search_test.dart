@@ -569,7 +569,7 @@ void main() {
     test('tells the AI the lesson is gone and not to guess at it', () {
       final prompt = OrphanedAiPrompt.forLesson(
         targetLanguage: 'ko',
-        nativeLanguage: 'en',
+        meaningLanguage: 'en',
       );
 
       expect(prompt, contains('studying ko with en support'));
@@ -581,7 +581,7 @@ void main() {
     test('tells the AI the word is gone', () {
       final prompt = OrphanedAiPrompt.forWord(
         targetLanguage: 'ko',
-        nativeLanguage: 'en',
+        meaningLanguage: 'en',
       );
 
       expect(prompt, contains('vocabulary word that is no longer available'));

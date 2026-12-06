@@ -62,7 +62,7 @@ void main() {
       await tester.tap(find.byType(CheckboxListTile));
       await tester.pump();
       await tester.enterText(
-        find.widgetWithText(TextField, 'Meaning ➔ word hint for 거대하다'),
+        find.widgetWithText(TextField, 'Meaning hint for 거대하다'),
         'enormous',
       );
       await tester.tap(find.text('Use selected'));

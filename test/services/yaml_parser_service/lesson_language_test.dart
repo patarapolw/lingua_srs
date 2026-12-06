@@ -231,11 +231,23 @@ void main() {
   });
 
   test('card directions are named in the lesson languages (#309)', () {
-    final lesson = Lesson(title: 'L', targetLanguage: 'zh-CN');
+    final lesson = Lesson(
+      title: 'L',
+      targetLanguage: 'zh-CN',
+      meaningLanguage: 'en',
+    );
     expect(lesson.directionLabel(toNative: true), 'ZH-CN ➔ EN');
     expect(lesson.directionLabel(toNative: false), 'EN ➔ ZH-CN');
-    expect(Lesson.directionLabelOf(null, toNative: true), 'Word ➔ meaning');
-    expect(Lesson.directionLabelOf(null, toNative: false), 'Meaning ➔ word');
+    expect(Lesson.directionLabelOf(null, toNative: true), 'Word');
+    expect(Lesson.directionLabelOf(null, toNative: false), 'Meaning');
+  });
+
+  test('without a meaning language, directions are the code and Meaning '
+      '(#352)', () {
+    final lesson = Lesson(title: 'L', targetLanguage: 'ko');
+    expect(lesson.directionLabel(toNative: true), 'KO');
+    expect(lesson.directionLabel(toNative: false), 'Meaning');
+    expect(Lesson.directionLabelOf(lesson, toNative: false), 'Meaning');
   });
 
   test('the language dialog accepts language codes it knows', () {

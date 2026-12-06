@@ -88,6 +88,7 @@ class VocabularySectionMove {
     );
     final lesson = before.lesson;
     final toAdd = newWords(before, reading.words);
+    final keys = before.writingKeys;
 
     final editor = YamlEditor(markdown.substring(span.$1, span.$2));
     if (toAdd.isNotEmpty) {
@@ -95,7 +96,7 @@ class VocabularySectionMove {
       for (final word in toAdd) {
         bySection
             .putIfAbsent(word.section, () => [])
-            .add(entryYaml(word, lesson));
+            .add(entryYaml(word, lesson, keys: keys));
       }
       final vocabulary = (loadYaml(editor.toString()) as Map)['vocabulary'];
       if (vocabulary is! Map || vocabulary.isEmpty) {
@@ -149,18 +150,48 @@ class VocabularySectionMove {
   static const notesHeading = YamlParserService.vocabularyNotesHeading;
 
   /// The frontmatter entry for [word] in [lesson]
-  /// ([YamlParserService.sectionWordYaml]).
-  static Map<String, Object> entryYaml(SectionWord word, Lesson lesson) =>
-      YamlParserService.sectionWordYaml(
-        word,
-        targetLanguage: lesson.targetLanguage,
-        nativeLanguage: lesson.nativeLanguage,
-      );
-
-  /// The key entries are written under for [language]
-  /// ([YamlParserService.languageKey]).
-  static String languageKey(String language) =>
-      YamlParserService.languageKey(language);
+  /// ([YamlParserService.sectionWordYaml]), with the word, the meaning and
+  /// the examples' keys renamed to [keys], those of the file's other words.
+  static Map<String, Object> entryYaml(
+    SectionWord word,
+    Lesson lesson, {
+    WritingKeys? keys,
+  }) {
+    final entry = YamlParserService.sectionWordYaml(
+      word,
+      targetLanguage: lesson.targetLanguage,
+    );
+    if (keys == null) return entry;
+    Map<String, Object> renamed(
+      Map<String, Object> map,
+      String word,
+      String meaning,
+    ) => {
+      for (final MapEntry(:key, :value) in map.entries)
+        switch (key) {
+          'target' => word,
+          'meaning' => meaning,
+          _ => key,
+        }: value,
+    };
+    return {
+      for (final MapEntry(:key, :value) in renamed(
+        entry,
+        keys.word,
+        keys.meaning,
+      ).entries)
+        key: key == 'examples' && value is List
+            ? [
+                for (final example in value)
+                  renamed(
+                    example as Map<String, Object>,
+                    keys.exampleWord,
+                    keys.exampleMeaning,
+                  ),
+              ]
+            : value,
+    };
+  }
 
   /// [markdown], Markdown with no source of words
   /// ([YamlParserService.needsVocabulary]), with an empty `vocabulary:` so it
@@ -223,7 +254,7 @@ class VocabularySectionMove {
     Lesson lesson,
   ) {
     final target = lesson.targetLanguage;
-    final native = lesson.nativeLanguage;
+    final native = lesson.aiMeaningLanguage;
     final forms = LanguageSupport.of(target).aiLessonWordFields;
     return [
       AiDiscussionMessage(
@@ -265,7 +296,7 @@ class VocabularySectionMove {
   /// section; [parseReply] reads its answer.
   static List<AiDiscussionMessage> prompt(String section, Lesson lesson) {
     final target = lesson.targetLanguage;
-    final native = lesson.nativeLanguage;
+    final native = lesson.aiMeaningLanguage;
     final forms = LanguageSupport.of(target).aiSectionWordFields;
     return [
       AiDiscussionMessage(

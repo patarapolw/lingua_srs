@@ -1770,7 +1770,7 @@ class _VocabEditDialogState extends State<VocabEditDialog>
       .firstOrNull;
 
   /// A card direction named in the lesson's languages (`ZH-CN ➔ EN`), or
-  /// `Word ➔ meaning` without a lesson (#309).
+  /// `Word` and `Meaning` without a lesson (#309).
   String _direction(BuildContext context, {required bool toNative}) =>
       Lesson.directionLabelOf(_lesson(context), toNative: toNative);
 

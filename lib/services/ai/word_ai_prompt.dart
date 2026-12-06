@@ -1,5 +1,4 @@
 import '../../models/ai_discussion_message.dart';
-import '../../models/lesson.dart';
 import 'lesson_ai_prompt.dart';
 import 'new_word_suggestions.dart';
 import '../yaml_parser_service.dart';
@@ -18,7 +17,7 @@ class WordAiPrompt {
   /// null when the chat cannot add one, as when the word is not known.
   static String systemPrompt({
     required String targetLanguage,
-    required String nativeLanguage,
+    required String meaningLanguage,
     required String targetWord,
     required String translation,
     String? sentenceTarget,
@@ -30,7 +29,7 @@ class WordAiPrompt {
     final sentenceMeaning = _clean(sentenceTranslation);
     return [
       'You are a helpful language-learning tutor.',
-      'The learner is studying $targetLanguage with $nativeLanguage support.',
+      'The learner is studying $targetLanguage with $meaningLanguage support.',
       'Vocabulary: "$targetWord" means "$translation".',
       if (sentence != null)
         'Example sentence: "$sentence"${_translation(sentenceMeaning)}.',
@@ -42,7 +41,7 @@ class WordAiPrompt {
       'Format your answer using Markdown.',
       examplesYamlInstructions(
         targetLanguage: targetLanguage,
-        nativeLanguage: nativeLanguage,
+        meaningLanguage: meaningLanguage,
         targetWord: targetWord,
         sentenceCount: sentenceCount,
       ),
@@ -51,7 +50,7 @@ class WordAiPrompt {
           NewWordSuggestions.savedExamplesList(targetWord, savedExamples),
         NewWordSuggestions.instructions(
           targetLanguage: targetLanguage,
-          nativeLanguage: nativeLanguage,
+          meaningLanguage: meaningLanguage,
           targetWord: targetWord,
           translation: translation,
         ),
@@ -64,18 +63,14 @@ class WordAiPrompt {
   static const fewSentences = 2;
 
   /// How the AI writes example sentences for the word, so that an answer can
-  /// add them to the word ([examplesYaml]). The keys are ones the lesson
-  /// format reads as a sentence and its translation.
+  /// add them to the word ([examplesYaml]), under `target` and `meaning` as
+  /// in a lesson (#352).
   static String examplesYamlInstructions({
     required String targetLanguage,
-    required String nativeLanguage,
+    required String meaningLanguage,
     required String targetWord,
     int? sentenceCount,
   }) {
-    final (target, native) = exampleKeys(
-      targetLanguage: targetLanguage,
-      nativeLanguage: nativeLanguage,
-    );
     final few = sentenceCount != null && sentenceCount <= fewSentences;
     return [
       if (few)
@@ -108,8 +103,8 @@ class WordAiPrompt {
           '\n'
           '```yaml\n'
           'examples:\n'
-          '  - $target: "... **...** ..."\n'
-          '    $native: "... **...** ..."\n'
+          '  - target: "... **...** ..."\n'
+          '    meaning: "... **...** ..."\n'
           '    notes: "..."\n'
           '```\n'
           '\n'
@@ -121,27 +116,6 @@ class WordAiPrompt {
   /// How the collapsed block of example sentences in YAML opens.
   static const examplesSummaryTag =
       '<details>\n<summary>New sentences</summary>';
-
-  /// The YAML keys of a sentence and its translation for these languages:
-  /// their codes when the lesson format knows them, else `target` and
-  /// `translation`.
-  static (String, String) exampleKeys({
-    required String targetLanguage,
-    required String nativeLanguage,
-  }) {
-    const generic = {'target', 'term', 'word'};
-    final target = Lesson.languageCodeOf(targetLanguage);
-    final native = Lesson.languageCodeOf(nativeLanguage);
-    return (
-      YamlParserService.knownLangKeys.contains(target) &&
-              !generic.contains(target)
-          ? target
-          : 'target',
-      YamlParserService.knownNativeKeys.contains(native)
-          ? native
-          : 'translation',
-    );
-  }
 
   /// The example sentences in an AI [answer]: those of the first fenced code
   /// block whose root is `examples:`. Empty if there is none, or if it cannot

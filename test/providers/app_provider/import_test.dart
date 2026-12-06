@@ -260,4 +260,46 @@ vocabulary:
       provider.dispose();
     });
   });
+
+  group('meaning language (#352)', () {
+    Future<AppProvider> loaded() async {
+      SharedPreferences.setMockInitialValues({
+        'lingua_srs_windows_legacy_migration_complete': true,
+        'lingua_srs_lessons': '[]',
+        'lingua_srs_sentences': '[]',
+      });
+      final provider = AppProvider();
+      while (provider.isLoading) {
+        await Future<void>.delayed(Duration.zero);
+      }
+      return provider;
+    }
+
+    test('words added without meaning: keep the lesson\'s', () async {
+      final provider = await loaded();
+      await provider.importYaml('''
+---
+target: nl
+meaning: fr
+vocabulary:
+  nouns:
+    - target: brood
+      meaning: pain
+---
+# Woorden
+''');
+
+      final lesson = await provider.importYaml('''
+target: nl
+vocabulary:
+  nouns:
+    - target: kaas
+      meaning: fromage
+''', defaultTitle: 'Woorden');
+
+      expect(provider.lessons, hasLength(1));
+      expect(lesson.vocabularies, hasLength(2));
+      expect(lesson.meaningLanguage, 'fr');
+    });
+  });
 }

@@ -38,7 +38,7 @@ void main() {
         title: 'Lesson / 1',
         unitTitle: 'Unit 2::Grammar',
         targetLanguage: 'en',
-        nativeLanguage: 'fr',
+        meaningLanguage: 'fr',
         vocabularies: [vocab],
         markdownContent: '# Old title\n\nLesson notes.',
       );
@@ -52,7 +52,7 @@ void main() {
       final parsed = YamlParserService.parseLessonYaml(files.single.contents);
       expect(parsed.lesson.displayTitle, 'Lesson / 1');
       expect(parsed.lesson.targetLanguage, 'en');
-      expect(parsed.lesson.nativeLanguage, 'fr');
+      expect(parsed.lesson.meaningLanguage, 'fr');
       expect(parsed.lesson.markdownContent, '# Lesson / 1\n\nLesson notes.');
       expect(parsed.lesson.vocabularies.single.id, 'vocab-id');
       expect(parsed.lesson.vocabularies.single.effectiveSectionPath, [
@@ -68,6 +68,11 @@ void main() {
       expect(parsed.sentences.single.translationText, 'I eat fruit.');
       expect(files.single.contents, contains('"tts":"an apple"'));
       expect(files.single.contents, isNot(contains('target_text')));
+      // `meaning:` names the language and holds the translations (#352).
+      expect(files.single.contents, contains('"meaning":"fr"'));
+      expect(files.single.contents, contains('"meaning":"I eat **fruit**."'));
+      expect(files.single.contents, isNot(contains('"native"')));
+      expect(files.single.contents, isNot(contains('"translation"')));
       expect(parsed.lesson.vocabularies.single.ttsText, 'an apple');
       expect(parsed.sentences.single.ttsText, 'I eat an apple, slowly.');
     },
@@ -88,5 +93,19 @@ void main() {
       '.._Same (second).md',
     });
     expect(LessonExportService.fileName('../Unit'), '.._Unit.zip');
+  });
+
+  test('leaves out meaning: for a lesson that does not name it (#352)', () {
+    final lesson = Lesson(id: 'l', title: 'L', targetLanguage: 'ko');
+    final files = MarkdownArchiveService.readMarkdownFiles(
+      LessonExportService.createZip([lesson], const []),
+    );
+    expect(files.single.contents, isNot(contains('"meaning"')));
+    expect(
+      YamlParserService.parseLessonYaml(files.single.contents)
+          .lesson
+          .meaningLanguage,
+      '',
+    );
   });
 }

@@ -129,8 +129,10 @@ void main() {
         sourcePath: files.last.path,
       );
       expect(parsed.lesson.markdownContent, contains('| 205 | 字204<br>zì |'));
+      // Pleco's definitions are in English (#352).
+      expect(parsed.lesson.meaningLanguage, 'en');
       final last = _vocabulary(files.last)['nouns'] as List;
-      expect(last.map((entry) => entry['zh']), [
+      expect(last.map((entry) => entry['target']), [
         for (var i = 200; i < count; i++) '字$i',
       ]);
     });
@@ -183,7 +185,7 @@ void main() {
       final entry = _only(file);
 
       expect(_vocabulary(file).keys, ['adjectives']);
-      expect(entry['en'], 'gentle; mild; harmonious');
+      expect(entry['meaning'], 'gentle; mild; harmonious');
     });
 
     test('the notes keep the definition in a block, laid out to read', () {
@@ -298,7 +300,7 @@ void main() {
 
     test('a label before the senses is put in brackets', () {
       expect(
-        _only(one('诞辰', 'dan4chen2', 'noun literary birthday'))['en'],
+        _only(one('诞辰', 'dan4chen2', 'noun literary birthday'))['meaning'],
         '(literary) birthday',
       );
     });
@@ -313,7 +315,7 @@ void main() {
               '8 buy; purchase',
         ),
       );
-      final meaning = entry['en'] as String;
+      final meaning = entry['meaning'] as String;
 
       expect(meaning, startsWith('strike; hit; break; smash'));
       expect(meaning.length, lessThanOrEqualTo(PlecoDefinition.meaningLength));
@@ -329,10 +331,10 @@ void main() {
         ),
       );
 
-      expect(entry['en'], 'and');
+      expect(entry['meaning'], 'and');
       expect(entry['examples'], [
-        {'zh': '我**和**你', 'en': 'you and me'},
-        {'zh': '老师**和**学生', 'en': 'teachers and students'},
+        {'target': '我**和**你', 'meaning': 'you and me'},
+        {'target': '老师**和**学生', 'meaning': 'teachers and students'},
       ]);
     });
 
@@ -348,8 +350,8 @@ void main() {
 
       expect(entry['examples'], [
         {
-          'zh': '我正要找你, **恰好**你来了。',
-          'en': 'I was looking for you, and here you are.',
+          'target': '我正要找你, **恰好**你来了。',
+          'meaning': 'I was looking for you, and here you are.',
         },
       ]);
     });
@@ -368,7 +370,7 @@ void main() {
         ),
       );
       expect(other.containsKey('examples'), isFalse);
-      expect(other['en'], 'grand');
+      expect(other['meaning'], 'grand');
     });
 
     test('a link to another entry is its headword, and not in the meaning', () {
@@ -381,7 +383,7 @@ void main() {
         ),
       );
 
-      expect(entry['en'], 'life');
+      expect(entry['meaning'], 'life');
       expect(
         NoteFormats.expand(entry['notes'] as String),
         '**noun**\n\nlife See 命名',
@@ -392,13 +394,13 @@ void main() {
       expect(
         _only(
           one('斑点', 'ban1dian3', 'noun spot; stain 斑斑点点 full of spots'),
-        )['en'],
+        )['meaning'],
         'spot; stain',
       );
       expect(
         _only(
           one('背面', 'bei4mian4', 'noun back; reverse side (opp. 正面)'),
-        )['en'],
+        )['meaning'],
         'back; reverse side (opp. 正面)',
       );
     });
@@ -417,7 +419,7 @@ void main() {
       final entry = _only(file);
 
       expect(_vocabulary(file).keys, ['words']);
-      expect(entry['en'], 'a monument; a stone tablet');
+      expect(entry['meaning'], 'a monument; a stone tablet');
       expect(entry.containsKey('examples'), isFalse);
     });
 
@@ -427,7 +429,7 @@ void main() {
       ).single;
 
       expect(_only(file)['id'], 'pleco-畅谈-chang4tan2');
-      expect(_only(file)['en'], '');
+      expect(_only(file)['meaning'], '');
     });
   });
 

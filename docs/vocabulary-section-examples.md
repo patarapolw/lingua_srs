@@ -27,25 +27,25 @@ Moved, the frontmatter is:
 target: ko
 vocabulary:
   words:
-    - ko: 학교
-      en: school
-    - ko: 선생님
-      en: teacher
-    - ko: 가다
-      en: to go
-    - ko: 책
-      en: book
-    - ko: 친구
-      en: friend
-    - ko: 물
-      en: water
+    - target: 학교
+      meaning: school
+    - target: 선생님
+      meaning: teacher
+    - target: 가다
+      meaning: to go
+    - target: 책
+      meaning: book
+    - target: 친구
+      meaning: friend
+    - target: 물
+      meaning: water
 ```
 
 The app reads:
 
 ```text
 title: Separators
-language: ko → en
+language: ko
 - [words] 학교 = school
 - [words] 선생님 = teacher
 - [words] 가다 = to go
@@ -82,21 +82,21 @@ Moved, the frontmatter is:
 ```yaml
 vocabulary:
   words:
-    - ko: 네
-      en: yes
+    - target: 네
+      meaning: yes
   nouns:
-    - ko: 물
-      en: water
+    - target: 물
+      meaning: water
   set_phrases:
-    - ko: 잘 먹겠습니다
-      en: thanks for the meal
+    - target: 잘 먹겠습니다
+      meaning: thanks for the meal
 ```
 
 The app reads:
 
 ```text
 title: Parts of speech
-language: ko → en
+language: ko
 - [words] 네 = yes
 - [nouns] 물 = water
 - [set_phrases] 잘 먹겠습니다 = thanks for the meal
@@ -128,25 +128,25 @@ Moved, the frontmatter is:
 target: zh-CN
 vocabulary:
   words:
-    - zh: 学生
+    - target: 学生
       pinyin: xuésheng
       traditional: 學生
-      en: student
-    - zh: 老师
+      meaning: student
+    - target: 老师
       pinyin: lǎoshī
       traditional: 老師
-      en: teacher
+      meaning: teacher
       notes: formal
-    - zh: 学习
+    - target: 学习
       pinyin: xue2xi2
-      en: to study
+      meaning: to study
 ```
 
 The app reads:
 
 ```text
 title: 第二课
-language: zh-CN → en
+language: zh-CN
 - [words] 学生 = student
     reading: xuésheng
     traditional: 學生
@@ -182,17 +182,17 @@ Moved, the frontmatter is:
 target: zh-TW
 vocabulary:
   words:
-    - zh: 學生
+    - target: 學生
       pinyin: xuéshēng
       simplified: 学生
-      en: student
+      meaning: student
 ```
 
 The app reads:
 
 ```text
 title: 第二課
-language: zh-TW → en
+language: zh-TW
 - [words] 學生 = student
     reading: xuéshēng
     simplified: 学生
@@ -221,19 +221,19 @@ Moved, the frontmatter is:
 ```yaml
 vocabulary:
   words:
-    - ko: 학생
+    - target: 학생
       hanja: 學生
-      en: student
-    - ko: 선생님
+      meaning: student
+    - target: 선생님
       hanja: 先生님
-      en: teacher
+      meaning: teacher
 ```
 
 The app reads:
 
 ```text
 title: Hanja
-language: ko → en
+language: ko
 - [words] 학생 = student
     hanja: 學生
 - [words] 선생님 = teacher
@@ -261,19 +261,19 @@ Moved, the frontmatter is:
 target: ja
 vocabulary:
   words:
-    - ja: 学生
+    - target: 学生
       reading: がくせい
-      en: student
-    - ja: 先生
+      meaning: student
+    - target: 先生
       reading: せんせい
-      en: teacher
+      meaning: teacher
 ```
 
 The app reads:
 
 ```text
 title: 読み
-language: ja → en
+language: ja
 - [words] 学生 = student
     reading: がくせい
 - [words] 先生 = teacher
@@ -318,20 +318,20 @@ Moved, the frontmatter is:
 target: zh-CN
 vocabulary:
   words:
-    - zh: 学生
+    - target: 学生
       pinyin: xuésheng
-      en: student
+      meaning: student
       notes:
         - Also used for pupils.
         - Often seen on signs.
       examples:
-        - zh: 我是**学生**。
-          en: I am a student.
+        - target: 我是**学生**。
+          meaning: I am a student.
           notes: 是 links two nouns.
-        - zh: 他是**学生**吗？
-          en: Is he a student?
-        - zh: 我们都是**学生**。
-          en: We are all students.
+        - target: 他是**学生**吗？
+          meaning: Is he a student?
+        - target: 我们都是**学生**。
+          meaning: We are all students.
           notes: 都 comes before the verb.
 ```
 
@@ -339,7 +339,7 @@ The app reads:
 
 ```text
 title: 第三课
-language: zh-CN → en
+language: zh-CN
 - [words] 学生 = student
     reading: xuésheng
     notes: Also used for pupils.
@@ -379,24 +379,24 @@ Moved, the frontmatter is:
 ```yaml
 vocabulary:
   verbs:
-    - ko: 먹다
-      en: to eat
+    - target: 먹다
+      meaning: to eat
       examples:
-        - ko: 밥을 **먹**어요.
-          en: I eat rice.
-    - ko: 공부하다
-      en: to study
+        - target: 밥을 **먹**어요.
+          meaning: I eat rice.
+    - target: 공부하다
+      meaning: to study
       notes: "Example: 도서관에 가요. — I go to the library."
       examples:
-        - ko: 매일 **공부**해요.
-          en: I study every day.
+        - target: 매일 **공부**해요.
+          meaning: I study every day.
 ```
 
 The app reads:
 
 ```text
 title: Verbs
-language: ko → en
+language: ko
 - [verbs] 먹다 = to eat
     example: 밥을 **먹**어요. = I eat rice.
 - [verbs] 공부하다 = to study
@@ -431,19 +431,19 @@ Moved, the frontmatter is:
 target: zh-CN
 vocabulary:
   nouns:
-    - zh: 学生
+    - target: 学生
       pinyin: xuésheng
       traditional: 學生
-      en: student
+      meaning: student
       notes: "Level: HSK 1"
       examples:
-        - zh: 我是**学生**。
-          en: I am a student.
+        - target: 我是**学生**。
+          meaning: I am a student.
   verbs:
-    - zh: 学习
+    - target: 学习
       pinyin: xuéxí
       traditional: 學習
-      en: to study
+      meaning: to study
       notes: "Level: HSK 1"
 ```
 
@@ -451,7 +451,7 @@ The app reads:
 
 ```text
 title: 表格
-language: zh-CN → en
+language: zh-CN
 - [nouns] 学生 = student
     reading: xuésheng
     traditional: 學生
@@ -486,17 +486,17 @@ Moved, the frontmatter is:
 ```yaml
 vocabulary:
   words:
-    - ko: 학교
-      en: school
-    - ko: 가다
-      en: to go
+    - target: 학교
+      meaning: school
+    - target: 가다
+      meaning: to go
 ```
 
 The app reads:
 
 ```text
 title: Table
-language: ko → en
+language: ko
 - [words] 학교 = school
 - [words] 가다 = to go
 lesson text: # Table
@@ -534,15 +534,15 @@ Moved, the frontmatter is:
 ```yaml
 vocabulary:
   verbs:
-    - ko: 가다
-      en: to go
+    - target: 가다
+      meaning: to go
 ```
 
 The app reads:
 
 ```text
 title: Lesson 6
-language: ko → en
+language: ko
 - [verbs] 가다 = to go
 lesson text: # Lesson 6 · ## Vocabulary notes · ### Verbs · ## Practice
 ```
@@ -556,8 +556,8 @@ Words the frontmatter has (the same word, ignoring case and spacing) are skipped
 title: Lesson 7   # comments are kept
 vocabulary:
   nouns:
-    - ko: 학교
-      en: school
+    - target: 학교
+      meaning: school
 ---
 
 # Lesson 7
@@ -578,20 +578,20 @@ Moved, the frontmatter is:
 title: Lesson 7   # comments are kept
 vocabulary:
   nouns:
-    - ko: 학교
-      en: school
-    - ko: 교실
-      en: classroom
+    - target: 학교
+      meaning: school
+    - target: 교실
+      meaning: classroom
   verbs:
-    - ko: 배우다
-      en: to learn
+    - target: 배우다
+      meaning: to learn
 ```
 
 The app reads:
 
 ```text
 title: Lesson 7
-language: ko → en
+language: ko
 - [nouns] 학교 = school
 - [nouns] 교실 = classroom
 - [verbs] 배우다 = to learn
@@ -618,22 +618,22 @@ Moved, the frontmatter is:
 target: zh
 vocabulary:
   words:
-    - zh: 妈妈
+    - target: 妈妈
       pinyin: māma
-      en: mom
+      meaning: mom
       examples:
-        - zh: 我**妈妈**是医生。
-          en: My mom is a doctor.
-    - zh: 爸爸
+        - target: 我**妈妈**是医生。
+          meaning: My mom is a doctor.
+    - target: 爸爸
       pinyin: bàba
-      en: dad
+      meaning: dad
 ```
 
 The app reads:
 
 ```text
 title: 第四课：家
-language: zh → en
+language: zh
 - [words] 妈妈 = mom
     reading: māma
     example: 我**妈妈**是医生。 = My mom is a doctor.
