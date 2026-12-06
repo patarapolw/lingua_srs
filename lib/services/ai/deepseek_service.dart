@@ -8,6 +8,12 @@ import 'package:http/http.dart' as http;
 import '../../models/ai_discussion_message.dart';
 
 class DeepSeekService {
+  /// Makes the client a call uses when it is given none. A device check
+  /// (`tool/device_checks/ai_reply_frames.dart`) puts a fake DeepSeek here,
+  /// so the app's own chat calls it without going online. Nothing else
+  /// sets it.
+  static http.Client Function() newClient = http.Client.new;
+
   static final Uri _chatCompletionsUri = Uri.https(
     'api.deepseek.com',
     '/chat/completions',
@@ -23,7 +29,7 @@ class DeepSeekService {
       throw ArgumentError.value(apiKey, 'apiKey', 'API key cannot be empty.');
     }
 
-    final requestClient = client ?? http.Client();
+    final requestClient = client ?? newClient();
     try {
       final request = http.Request('POST', _chatCompletionsUri)
         ..headers.addAll({
@@ -104,7 +110,7 @@ class DeepSeekService {
     if (trimmedApiKey.isEmpty) {
       throw ArgumentError.value(apiKey, 'apiKey', 'API key cannot be empty.');
     }
-    final requestClient = client ?? http.Client();
+    final requestClient = client ?? newClient();
     try {
       final response = await requestClient
           .post(
