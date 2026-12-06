@@ -50,7 +50,7 @@ Flutter app (Dart, `provider` state management). See [README.md](README.md) for 
 
 ## Automated device checks
 
-A check that needs numbers, such as how long a frame takes, can't be a manual check: a person can't time it. Run it as an automated check on the person's real data, in a local session, and put the results in the PR instead of a checkbox.
+A person can't time a frame by eye, but the performance log can (`PERF_LOG`, docs/features.md). A check read from it is a manual check with a checkbox. The box says what to do on the phone and what the log should show, such as "let a sync end with the lesson list shown, then export the performance log: frames after it build in under about 50 ms". The person does the steps and exports the log, and the agent reads the numbers. When the check can also run automatically, on the person's real data in a local session as below, run that too and put its numbers in the PR.
 
 - Ask before each run, naming the steps: it reads and writes the person's data. Windows first; the phone only when the person says so.
 - Back up, run, restore: `tool/device_checks/windows_data.sh backup` (the app closed), then `flutter drive --profile -d windows --driver=tool/device_checks/driver.dart --target=tool/device_checks/<check>.dart`, then `tool/device_checks/windows_data.sh restore`, which compares every file with the backup. Restore between runs too, and `discard` the backup once the person is done with it.
