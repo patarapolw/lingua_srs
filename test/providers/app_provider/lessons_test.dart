@@ -16,6 +16,36 @@ void main() {
   setUpUnitTestStorage();
 
   group('Lessons: import, edits and hierarchy', () {
+    test('a saved lesson order reaches the screens before it is written '
+        '(#406)', () async {
+      SharedPreferences.setMockInitialValues({
+        'lingua_srs_windows_legacy_migration_complete': true,
+      });
+      final provider = AppProvider();
+      while (provider.isLoading) {
+        await Future<void>.delayed(Duration.zero);
+      }
+      var notifications = 0;
+      provider.addListener(() => notifications++);
+
+      final saved = provider.saveLessonHierarchyOrder(['lesson:b', 'lesson:a']);
+      // Still inside the call: the write hasn't finished.
+      expect(notifications, 1);
+      expect(provider.lessonHierarchyOrder, {'lesson:b': 0, 'lesson:a': 1});
+
+      await saved;
+      final reloadedProvider = AppProvider();
+      while (reloadedProvider.isLoading) {
+        await Future<void>.delayed(Duration.zero);
+      }
+      expect(reloadedProvider.lessonHierarchyOrder, {
+        'lesson:b': 0,
+        'lesson:a': 1,
+      });
+      provider.dispose();
+      reloadedProvider.dispose();
+    });
+
     test(
       'Detects duplicate card prompts independently of context sentences',
       () async {
