@@ -145,7 +145,7 @@ mixin _SyncArea on _AppProviderState {
 
   Future<List<SyncRecordKey>> _trackSyncChanges(DateTime? now) async {
     final tracker = await StorageService.loadSyncChangeTracker();
-    final changed = tracker.track(
+    final changed = await tracker.trackInSlices(
       syncSnapshot(tracker.deviceId),
       now: (now ?? DateTime.now()).millisecondsSinceEpoch,
       stampNew: SyncSnapshot.knownChangeTime,

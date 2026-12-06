@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:crypto/crypto.dart';
@@ -38,6 +39,75 @@ Map<String, dynamic> _asVersion1(
 }
 
 void main() {
+  group('SyncChangeTracker.trackInSlices (#371)', () {
+    Map<SyncRecordKey, Map<String, dynamic>> snapshot(int count) => {
+      for (var i = 0; i < count; i++)
+        SyncRecordKey('sentence', 's$i'): {'text': 'S$i'},
+    };
+
+    test('notes the same changes as track', () async {
+      final before = snapshot(50);
+      final after = {
+        ...snapshot(40),
+        const SyncRecordKey('sentence', 's0'): {'text': 'edited'},
+        _lesson: {'title': 'A'},
+      };
+      final sync = SyncChangeTracker(deviceId: 'device')
+        ..track(before, now: 1000);
+      final sliced = SyncChangeTracker.fromJson(
+        jsonDecode(jsonEncode(sync.toJson())) as Map<String, dynamic>,
+      );
+      for (final tracker in [sync, sliced]) {
+        for (final key in tracker.pending) {
+          tracker.markPushed(key, tracker.records[key]!.updatedAt);
+        }
+      }
+
+      final expected = sync.track(after, now: 2000);
+      final changed = await sliced.trackInSlices(
+        after,
+        now: 2000,
+        slice: Duration.zero,
+      );
+
+      expect(changed, expected);
+      expect(changed, hasLength(12));
+      expect(jsonEncode(sliced.toJson()), jsonEncode(sync.toJson()));
+    });
+
+    test('lets the event loop run between slices', () async {
+      final tracker = SyncChangeTracker(deviceId: 'device');
+      var ran = false;
+      Timer.run(() => ran = true);
+
+      await tracker.trackInSlices(
+        snapshot(20),
+        now: 1000,
+        slice: Duration.zero,
+      );
+
+      expect(ran, true);
+    });
+
+    test('does not wait while within one slice', () async {
+      final tracker = SyncChangeTracker(deviceId: 'device');
+      var ran = false;
+      Timer.run(() => ran = true);
+
+      final changed = tracker.trackInSlices(
+        snapshot(20),
+        now: 1000,
+        slice: const Duration(hours: 1),
+      );
+      // Only microtasks have run: the whole track was one slice.
+      await Future<void>.microtask(() {});
+      await changed;
+
+      expect(ran, false);
+      expect(await changed, hasLength(20));
+    });
+  });
+
   group('SyncChangeTracker.track', () {
     test('sees every record as new the first time', () {
       final tracker = SyncChangeTracker(deviceId: 'device');

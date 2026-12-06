@@ -320,6 +320,69 @@ void main() {
     });
   });
 
+  group('SyncSnapshot.build, built when read (#371)', () {
+    test('its keys are the records that existed when it was built', () {
+      final lesson = Lesson(
+        targetLanguage: 'ko',
+        id: 'lesson-1',
+        title: 'L1',
+        vocabularies: [_vocab()],
+      );
+      final records = _build(lessons: [lesson]);
+
+      lesson.vocabularies.add(_vocab(id: 'later'));
+
+      expect(records.containsKey(const SyncRecordKey('vocab', 'word')), true);
+      expect(records.containsKey(const SyncRecordKey('vocab', 'later')), false);
+      expect(records[const SyncRecordKey('vocab', 'later')], isNull);
+      expect(records[const SyncRecordKey('nothing', 'x')], isNull);
+    });
+
+    test(
+      'a record is built from the app as it is when first read, then kept',
+      () {
+        final vocab = _vocab();
+        final lesson = Lesson(
+          targetLanguage: 'ko',
+          id: 'lesson-1',
+          title: 'L1',
+          vocabularies: [vocab],
+        );
+        const card = SyncRecordKey('card', 'card-tn');
+        final records = _build(lessons: [lesson]);
+
+        vocab.cardTargetToNative.repetitions = 4;
+        final first = records[card]!;
+        vocab.cardTargetToNative.repetitions = 5;
+
+        expect(first['repetitions'], 4);
+        expect(identical(records[card], first), true);
+      },
+    );
+
+    test('reads the same as a map built at once', () {
+      final lesson = Lesson(
+        targetLanguage: 'ko',
+        id: 'lesson-1',
+        title: 'L1',
+        vocabularies: [_vocab()],
+      );
+      final records = _build(
+        lessons: [lesson],
+        sentences: [Sentence(id: 's1', targetText: 'S', translationText: 'T')],
+      );
+
+      final copy = Map.of(records);
+
+      expect(copy.keys, records.keys);
+      for (final key in records.keys) {
+        expect(SyncSnapshot.hash(copy[key]!), SyncSnapshot.hash(records[key]!));
+      }
+      expect(records.length, copy.length);
+      expect(() => records.remove(records.keys.first), throwsUnsupportedError);
+    });
+  });
+
   group('SyncSnapshot.hash', () {
     test('does not depend on the order of keys', () {
       expect(

@@ -129,7 +129,7 @@ class SyncEngine {
         return const SyncResult(SyncOutcome.accountChanged);
       }
 
-      _track(store.snapshot(tracker.deviceId));
+      await _track(store.snapshot(tracker.deviceId));
       final pulled = await _pull();
       final pushed = await _push();
       return SyncResult(
@@ -363,7 +363,7 @@ class SyncEngine {
     final snapshot = store.snapshot(tracker.deviceId);
     // Applying pulled records can change others, such as vocab added with a
     // lesson; those are pushed too.
-    _track(snapshot);
+    await _track(snapshot);
 
     final records = <SyncRecord>[];
     // Each record's entries end at [end] in [records]: parts, then the head,
@@ -484,8 +484,15 @@ class SyncEngine {
   /// stamped with when they last really changed (see
   /// [SyncSnapshot.knownChangeTime]), so what the account already has wins
   /// unless this device's copy is known to be newer.
-  void _track(Map<SyncRecordKey, Map<String, dynamic>> snapshot) => tracker
-      .track(snapshot, now: _clock(), stampNew: SyncSnapshot.knownChangeTime);
+  ///
+  /// Read in slices ([SyncChangeTracker.trackInSlices]), so a large library
+  /// does not hold back frames (#371).
+  Future<void> _track(Map<SyncRecordKey, Map<String, dynamic>> snapshot) =>
+      tracker.trackInSlices(
+        snapshot,
+        now: _clock(),
+        stampNew: SyncSnapshot.knownChangeTime,
+      );
 
   /// Server ids of every record this device knows, to recognize pulled
   /// deletions, which carry no contents.
