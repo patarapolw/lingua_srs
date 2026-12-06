@@ -184,6 +184,22 @@ mixin _SentencesArea on _AppProviderState {
         .toList();
   }
 
+  /// Whether [vocab] already has [sentence] as an example: one of its own
+  /// sentences is the same ([Sentence.signature]). Looks only at [vocab]'s
+  /// sentences, not the whole pool as [findDuplicateSentence] does, so it is
+  /// cheap enough to call while building, as the AI chat does for each
+  /// example an answer suggests (#411).
+  bool hasSameExample(VocabItem vocab, Sentence sentence) {
+    final signature = _sentenceSignature(sentence);
+    for (final id in vocab.sentenceIds) {
+      final existing = getSentenceById(id);
+      if (existing != null && _sentenceSignature(existing) == signature) {
+        return true;
+      }
+    }
+    return false;
+  }
+
   /// The pool sentence [sentence] would merge into when added, if any.
   Sentence? findDuplicateSentence(Sentence sentence) {
     final signature = _sentenceSignature(sentence);
