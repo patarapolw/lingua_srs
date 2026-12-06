@@ -249,8 +249,10 @@ mixin _LessonsArea on _AppProviderState {
       updatedOrder[siblingKeys[index]] = index;
     }
     _lessonHierarchyOrder = updatedOrder;
-    await StorageService.saveLessonHierarchyOrder(updatedOrder);
+    // Before the write: a dropped row's list rebuilds at once, and would show
+    // the old order until the write finished (#406).
     notifyListeners();
+    await StorageService.saveLessonHierarchyOrder(updatedOrder);
   }
 
   Future<void> setLessonFolderExpanded(String folderKey, bool expanded) async {
