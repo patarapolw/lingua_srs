@@ -20,6 +20,13 @@ abstract final class PlecoFlashcards {
   /// The folder all the lessons go in.
   static const folder = 'Pleco';
 
+  /// Hashed with each lesson made from an export, and changed when importing
+  /// one does more than before, so the lessons of an export imported before
+  /// are offered again: picking the same export once more brings the
+  /// change to them. `cards-412` sets up their words' cards from the export
+  /// (#412).
+  static const importVersion = 'cards-412;';
+
   /// Whether [text] is a Pleco flashcard export.
   static bool isExport(String text) =>
       text.contains('<plecoflash') && text.contains('</plecoflash>');

@@ -94,7 +94,7 @@ mixin _ImportArea on _YamlImportViewStateBase {
       );
       await provider.applyImportedReviews([
         for (final file in selectedFiles) ...file.reviews,
-      ]);
+      ], exported: exportedWordIds(selectedFiles));
       final importedCount = importedLessons.length;
       final importedSources =
           await StorageService.loadImportedMarkdownSources();

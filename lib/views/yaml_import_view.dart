@@ -15,6 +15,7 @@ import 'package:provider/provider.dart';
 import '../languages/chinese/pleco_flashcards.dart';
 import '../languages/language_support.dart';
 import '../models/lesson.dart';
+import '../models/vocab_item.dart';
 import '../providers/app_provider.dart';
 import '../services/ai/lesson_ai_prompt.dart';
 import '../services/lesson/lesson_file_update.dart';

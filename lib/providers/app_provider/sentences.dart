@@ -459,6 +459,16 @@ mixin _SentencesArea on _AppProviderState {
   int sentenceChoiceCountForVocab(VocabItem vocab) =>
       _sentenceCandidatesForVocab(vocab).length;
 
+  /// Whether a review of [vocab] has a sentence to show: one linked to it,
+  /// or a pool sentence containing the word. Stops at the first.
+  @override
+  bool hasSentenceForVocab(VocabItem vocab) {
+    if (getSentencesForVocab(vocab).isNotEmpty) return true;
+    final word = vocab.targetWord;
+    return word.isNotEmpty &&
+        _sentences.any((s) => s.targetText.contains(word));
+  }
+
   /// The sentence after [current] among those a review of [vocab] may show,
   /// wrapping around, so changing the sentence in review steps through them
   /// all. The first one when [current] is null or no longer among them; null
