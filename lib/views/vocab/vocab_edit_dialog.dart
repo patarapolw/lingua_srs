@@ -3,6 +3,7 @@ library;
 
 import 'dart:async';
 
+import 'package:flutter/foundation.dart' show listEquals;
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 import 'package:uuid/uuid.dart';
@@ -22,6 +23,7 @@ import '../../widgets/emphasis_field.dart';
 import '../../widgets/emphasis_text.dart';
 import '../../widgets/markdown/markdown_content.dart';
 import '../../widgets/markdown/markdown_notes_field.dart';
+import '../../widgets/unsaved_changes_scope.dart';
 import 'similar_meanings_dialog.dart';
 import 'similar_search_dialog.dart';
 import 'split_sense_dialog.dart';
@@ -145,6 +147,12 @@ class _VocabEditDialogState extends State<VocabEditDialog>
   String? _translationError;
   String? _posError;
 
+  /// [_formState] as the dialog opened, to tell whether anything was edited.
+  late final List<Object?> _openedState;
+
+  /// The form's text fields, so the leave question follows typing.
+  late final Listenable _fields;
+
   /// Only a vocab that is already saved can be merged.
   late final bool _isSaved = context.read<AppProvider>().lessons.any(
     (lesson) => lesson.vocabularies.any((v) => identical(v, widget.vocab)),
@@ -155,7 +163,9 @@ class _VocabEditDialogState extends State<VocabEditDialog>
     final theme = Theme.of(context);
     final provider = context.watch<AppProvider>();
 
-    return DialogSaveShortcuts(
+    // Edits are lost on leaving without Save: ask first (#280). Cancel and
+    // Close go through maybePop so they ask too.
+    final dialog = DialogSaveShortcuts(
       onSave: _save,
       // Adding a word starts in its first field instead.
       autofocus: !widget.isNew,
@@ -203,7 +213,7 @@ class _VocabEditDialogState extends State<VocabEditDialog>
                     IconButton(
                       icon: const Icon(Icons.close),
                       tooltip: 'Close',
-                      onPressed: () => Navigator.of(context).pop(),
+                      onPressed: () => Navigator.of(context).maybePop(),
                     ),
                   ],
                 ),
@@ -611,7 +621,7 @@ class _VocabEditDialogState extends State<VocabEditDialog>
                   mainAxisAlignment: MainAxisAlignment.end,
                   children: [
                     OutlinedButton(
-                      onPressed: () => Navigator.of(context).pop(),
+                      onPressed: () => Navigator.of(context).maybePop(),
                       child: const Text('Cancel'),
                     ),
                     const SizedBox(width: 12),
@@ -624,7 +634,82 @@ class _VocabEditDialogState extends State<VocabEditDialog>
         ),
       ),
     );
+    return ListenableBuilder(
+      listenable: _fields,
+      builder: (context, child) =>
+          UnsavedChangesScope(hasChanges: _hasChanges, child: child!),
+      child: dialog,
+    );
   }
+
+  /// Whether the form differs from what it opened with. An edit undone by
+  /// hand counts as no change.
+  bool get _hasChanges => !listEquals(_formState(), _openedState);
+
+  /// Everything Save would write, flattened to compare with [_openedState]:
+  /// the fields, the card switches, the examples and the edits waiting for
+  /// Save. Draft examples are edited in place, so their fields are copied.
+  List<Object?> _formState() => [
+    for (final controller in _controllers) controller.text,
+    _useAudio,
+    _enableTargetToNative,
+    _enableNativeToTarget,
+    ..._sentenceIds,
+    '|',
+    for (final draft in _draftSentences) ...[
+      draft.id,
+      draft.targetText,
+      draft.translationText,
+      draft.audioUrl,
+      draft.ttsText,
+      draft.notes,
+      draft.useAudio,
+    ],
+    '|',
+    for (final MapEntry(:key, :value) in _pendingEmphasis.entries) ...[
+      key,
+      value.target,
+      value.translation,
+    ],
+    '|',
+    for (final MapEntry(:key, :value) in _pendingUseAudio.entries) ...[
+      key,
+      value,
+    ],
+    '|',
+    for (final MapEntry(:key, :value) in _pendingSentenceFields.entries) ...[
+      key,
+      value.audioUrl,
+      value.ttsText,
+      value.notes,
+    ],
+    '|',
+    for (final hints in _pendingHints.values) ...[
+      for (final MapEntry(:key, :value) in hints.entries) ...[key, value],
+      '|',
+    ],
+  ];
+
+  List<TextEditingController> get _controllers => [
+    _targetWordCtrl,
+    _translationCtrl,
+    _readingCtrl,
+    _simplifiedCtrl,
+    _traditionalCtrl,
+    _hanjaCtrl,
+    _kanjiCtrl,
+    _variantsCtrl,
+    _posCtrl,
+    _audioCtrl,
+    _ttsCtrl,
+    _notesCtrl,
+    _disambiguationCtrl,
+    _targetToNativeHintCtrl,
+    _nativeToTargetHintCtrl,
+    _targetToNativeBackNotesCtrl,
+    _nativeToTargetBackNotesCtrl,
+    _idCtrl,
+  ];
 
   @override
   void dispose() {
@@ -688,6 +773,8 @@ class _VocabEditDialogState extends State<VocabEditDialog>
     _enableNativeToTarget = widget.vocab.cardNativeToTarget.isEnabled;
     _sentenceIds = List<String>.from(widget.vocab.sentenceIds);
     _draftSentences.addAll(widget.draftExamples);
+    _openedState = _formState();
+    _fields = Listenable.merge(_controllers);
   }
 
   /// Opens the editor again over this one, on a copy of the word as it is

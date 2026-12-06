@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
 import 'package:lingua_srs/models/lesson.dart';
+import 'package:lingua_srs/models/sentence.dart';
 import 'package:lingua_srs/models/vocab_item.dart';
 import 'package:lingua_srs/views/vocab/vocab_edit_dialog.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -440,6 +441,191 @@ void main() {
       final traditional = field('Traditional');
       expect(tester.widget<TextField>(traditional).controller!.text, '學生');
       expect(find.text('Simplified, Also written'), findsOneWidget);
+    });
+  });
+
+  group('Leaving with unsaved changes (#280)', () {
+    Finder field(String label) => find.widgetWithText(TextField, label);
+    final question = find.text('Discard changes?');
+    Finder button(String label) => find.widgetWithText(OutlinedButton, label);
+
+    /// Opens the editor on a saved word; completes with what it returned.
+    Future<(VocabItem, Future<bool?>)> open(
+      WidgetTester tester, {
+      List<Sentence> draftExamples = const [],
+    }) async {
+      final provider = await pumpApp(tester);
+      final vocab = VocabItem(
+        targetWord: '배',
+        translation: 'pear',
+        pos: 'nouns',
+      );
+      final lesson = Lesson(
+        title: 'Korean',
+        targetLanguage: 'ko',
+        vocabularies: [vocab],
+      );
+      provider.lessons.add(lesson);
+      final result = VocabEditDialog.show(
+        tester.element(find.byType(Scaffold).first),
+        vocab,
+        lessonId: lesson.id,
+        draftExamples: draftExamples,
+      );
+      await tester.pumpAndSettle();
+      return (vocab, result);
+    }
+
+    testWidgets('Cancel, Close and back with no changes leave', (tester) async {
+      await open(tester);
+      await tester.tap(button('Cancel'));
+      await tester.pumpAndSettle();
+      expect(question, findsNothing);
+      expect(find.byType(VocabEditDialog), findsNothing);
+
+      unawaited(
+        VocabEditDialog.show(
+          tester.element(find.byType(Scaffold).first),
+          VocabItem(targetWord: '배', translation: 'pear', pos: 'nouns'),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('Close'));
+      await tester.pumpAndSettle();
+      expect(question, findsNothing);
+      expect(find.byType(VocabEditDialog), findsNothing);
+
+      unawaited(
+        VocabEditDialog.show(
+          tester.element(find.byType(Scaffold).first),
+          VocabItem(targetWord: '배', translation: 'pear', pos: 'nouns'),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(question, findsNothing);
+      expect(find.byType(VocabEditDialog), findsNothing);
+    });
+
+    testWidgets('an edit undone by hand leaves without asking', (tester) async {
+      await open(tester);
+      await tester.enterText(field('English *'), 'a pear');
+      await tester.pump();
+      await tester.enterText(field('English *'), 'pear');
+      await tester.pump();
+
+      await tester.tap(button('Cancel'));
+      await tester.pumpAndSettle();
+      expect(question, findsNothing);
+      expect(find.byType(VocabEditDialog), findsNothing);
+    });
+
+    testWidgets('Cancel with an edit asks; Keep editing keeps it', (
+      tester,
+    ) async {
+      final (vocab, _) = await open(tester);
+      await tester.enterText(field('English *'), 'a pear');
+      await tester.pump();
+
+      await tester.tap(button('Cancel'));
+      await tester.pumpAndSettle();
+      expect(question, findsOneWidget);
+      expect(find.text('Keep editing'), findsOneWidget);
+
+      await tester.tap(find.text('Keep editing'));
+      await tester.pumpAndSettle();
+      expect(question, findsNothing);
+      expect(find.byType(VocabEditDialog), findsOneWidget);
+      expect(
+        tester.widget<TextField>(field('English *')).controller!.text,
+        'a pear',
+      );
+      expect(vocab.translation, 'pear');
+    });
+
+    testWidgets('Close with an edit asks, and Discard leaves it unsaved', (
+      tester,
+    ) async {
+      final (vocab, result) = await open(tester);
+      await tester.enterText(field('English *'), 'a pear');
+      await tester.pump();
+
+      await tester.tap(find.byTooltip('Close'));
+      await tester.pumpAndSettle();
+      expect(question, findsOneWidget);
+
+      await tester.tap(find.widgetWithText(FilledButton, 'Discard'));
+      await tester.pumpAndSettle();
+      expect(question, findsNothing);
+      expect(find.byType(VocabEditDialog), findsNothing);
+      expect(vocab.translation, 'pear');
+      expect(await result, isNull);
+    });
+
+    testWidgets('back with an edit asks, and Discard leaves', (tester) async {
+      await open(tester);
+      await tester.enterText(field('English *'), 'a pear');
+      await tester.pump();
+
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(question, findsOneWidget);
+      expect(find.byType(VocabEditDialog), findsOneWidget);
+
+      await tester.tap(find.widgetWithText(FilledButton, 'Discard'));
+      await tester.pumpAndSettle();
+      expect(find.byType(VocabEditDialog), findsNothing);
+    });
+
+    testWidgets('a tap outside with an edit does not close it', (tester) async {
+      await open(tester);
+      await tester.enterText(field('English *'), 'a pear');
+      await tester.pump();
+
+      await tester.tapAt(const Offset(2, 2));
+      await tester.pumpAndSettle();
+      expect(find.byType(VocabEditDialog), findsOneWidget);
+    });
+
+    testWidgets('Save with an edit leaves without asking', (tester) async {
+      final (vocab, result) = await open(tester);
+      await tester.enterText(field('English *'), 'a pear');
+      await tester.pump();
+
+      await tester.tap(find.widgetWithText(FilledButton, 'Save'));
+      await tester.pumpAndSettle();
+      expect(question, findsNothing);
+      expect(find.byType(VocabEditDialog), findsNothing);
+      expect(vocab.translation, 'a pear');
+      expect(await result, isTrue);
+    });
+
+    testWidgets('given examples count only once changed', (tester) async {
+      await open(
+        tester,
+        draftExamples: [
+          Sentence(targetText: '**배**가 좋아요', translationText: 'I like pears'),
+        ],
+      );
+      // Left as they came, as an AI chat suggested them: no question.
+      await tester.tap(button('Cancel'));
+      await tester.pumpAndSettle();
+      expect(question, findsNothing);
+      expect(find.byType(VocabEditDialog), findsNothing);
+
+      await open(
+        tester,
+        draftExamples: [
+          Sentence(targetText: '**배**가 좋아요', translationText: 'I like pears'),
+        ],
+      );
+      await tester.ensureVisible(find.byTooltip('Remove example'));
+      await tester.tap(find.byTooltip('Remove example'));
+      await tester.pump();
+      await tester.tap(button('Cancel'));
+      await tester.pumpAndSettle();
+      expect(question, findsOneWidget);
     });
   });
 }
