@@ -209,6 +209,205 @@ void main() {
       final queue = [itemFor('a'), itemFor('b')];
       expect(distinctProgress(queue, 99), 2);
     });
+
+    test('cards left out before the index do not advance it', () {
+      final a = itemFor('a');
+      final b = itemFor('b');
+      final c = itemFor('c');
+      final queue = [a, b, c];
+      final leftOut = {a.card.id};
+
+      expect(distinctProgress(queue, 1, leftOut: leftOut), 1);
+      expect(distinctProgress(queue, 2, leftOut: leftOut), 2);
+      // The card on screen counts, even when it is the one left out.
+      expect(distinctProgress(queue, 0, leftOut: leftOut), 1);
+      expect(distinctCardCount(queue, leftOut: leftOut), 2);
+    });
+  });
+
+  group('leftOutCardIds', () {
+    SuspendRecord suspended(StudyCardItem item, {int index = 0}) =>
+        SuspendRecord(
+          item: item,
+          index: index,
+          removed: const [],
+          wasInAgainSet: false,
+        );
+
+    test('a suspended, turned-off or reset card is left out', () {
+      final a = itemFor('a');
+      final b = itemFor('b');
+      final c = itemFor('c');
+      final stack = <SessionUndoEntry>[
+        suspended(a),
+        TurnOffRecord(
+          item: b,
+          index: 1,
+          removed: const [],
+          wasInAgainSet: false,
+        ),
+        ResetRecord(
+          item: c,
+          index: 2,
+          removed: const [],
+          wasInAgainSet: false,
+          before: record(c, SrsRating.good, index: 2),
+        ),
+      ];
+
+      expect(leftOutCardIds(stack, [], [a, b, c]), {
+        a.card.id,
+        b.card.id,
+        c.card.id,
+      });
+      // Undo takes the record off the stack: counted again.
+      expect(leftOutCardIds(stack.sublist(1), [], [a, b, c]), {
+        b.card.id,
+        c.card.id,
+      });
+    });
+
+    test('turned back on and re-queued, it counts again', () {
+      final a = itemFor('a');
+      final b = itemFor('b');
+      final record = suspended(a);
+      final copy = StudyCardItem(
+        vocab: a.vocab,
+        card: a.card,
+        lesson: a.lesson,
+      );
+      record.requeued = copy;
+      final queue = [a, b, copy];
+
+      expect(leftOutCardIds([record], [], queue), isEmpty);
+      // Its copy taken out of the session again: left out again.
+      queue.remove(copy);
+      expect(leftOutCardIds([record], [], queue), {a.card.id});
+    });
+
+    test('a card already rated this session is still counted', () {
+      final a = itemFor('a');
+      final rating = record(a, SrsRating.again, index: 0);
+      final stack = <SessionUndoEntry>[rating, suspended(a, index: 2)];
+      expect(leftOutCardIds(stack, [rating], [a, itemFor('b'), a]), isEmpty);
+    });
+  });
+
+  group('sessionBarCounts', () {
+    StudyCardItem dupOf(StudyCardItem s) =>
+        StudyCardItem(vocab: s.vocab, card: s.card, lesson: s.lesson);
+
+    bool isFull(({int right, int wrong, int total}) c) =>
+        c.right + c.wrong == c.total;
+
+    test('a card answered Again fills only when its repeat is answered', () {
+      final a = itemFor('a');
+      final b = itemFor('b');
+      final queue = [a, b, dupOf(a)];
+      final history = [
+        record(a, SrsRating.again, index: 0),
+        record(b, SrsRating.good, index: 1),
+      ];
+
+      // a's repeat is still to come: only b is filled.
+      var counts = sessionBarCounts(
+        queue: queue,
+        answeredCount: 2,
+        history: history,
+        undoStack: history,
+      );
+      expect(counts, (right: 1, wrong: 0, total: 2));
+      expect(isFull(counts), isFalse);
+
+      history.add(record(a, SrsRating.good, index: 2, firstSession: false));
+      counts = sessionBarCounts(
+        queue: queue,
+        answeredCount: 3,
+        history: history,
+        undoStack: history,
+      );
+      // Full at the end, a still wrong by its first pass.
+      expect(counts, (right: 1, wrong: 1, total: 2));
+      expect(isFull(counts), isTrue);
+    });
+
+    test('mistakes practice judges by the latest answer', () {
+      final a = itemFor('a');
+      final queue = [a, dupOf(a)];
+      final history = [
+        record(a, SrsRating.again, index: 0),
+        record(a, SrsRating.good, index: 1, firstSession: false),
+      ];
+      final counts = sessionBarCounts(
+        queue: queue,
+        answeredCount: 2,
+        history: history,
+        undoStack: history,
+        judgeByLatest: true,
+      );
+      expect(counts, (right: 1, wrong: 0, total: 1));
+    });
+
+    test('a wrapped-up session is full once its kept cards are answered', () {
+      final a = itemFor('a');
+      final b = itemFor('b');
+      final c = itemFor('c');
+      b.card.status = SrsStatus.review;
+      final queue = [a, b, dupOf(a), c];
+      final history = [record(a, SrsRating.again, index: 0)];
+      // Wrap up on b: b is a review kept, the new c dropped.
+      wrapUpQueue(queue: queue, fromIndex: 1, againCardIds: {a.card.id});
+      expect(queue.map((i) => i.vocab.targetWord), ['a', 'b', 'a']);
+
+      var counts = sessionBarCounts(
+        queue: queue,
+        answeredCount: 1,
+        history: history,
+        undoStack: history,
+      );
+      expect(counts, (right: 0, wrong: 0, total: 2));
+
+      history.add(record(b, SrsRating.good, index: 1));
+      counts = sessionBarCounts(
+        queue: queue,
+        answeredCount: 2,
+        history: history,
+        undoStack: history,
+      );
+      expect(isFull(counts), isFalse);
+
+      history.add(record(a, SrsRating.good, index: 2, firstSession: false));
+      counts = sessionBarCounts(
+        queue: queue,
+        answeredCount: 3,
+        history: history,
+        undoStack: history,
+      );
+      expect(isFull(counts), isTrue);
+    });
+
+    test('a card skipped unrated leaves the total, so the bar fills', () {
+      final a = itemFor('a');
+      final b = itemFor('b');
+      final queue = [a, b];
+      final rating = record(b, SrsRating.good, index: 1);
+      final stack = <SessionUndoEntry>[
+        TurnOffRecord(
+          item: a,
+          index: 0,
+          removed: const [],
+          wasInAgainSet: false,
+        ),
+        rating,
+      ];
+      final counts = sessionBarCounts(
+        queue: queue,
+        answeredCount: 2,
+        history: [rating],
+        undoStack: stack,
+      );
+      expect(counts, (right: 1, wrong: 0, total: 1));
+    });
   });
 
   group('last-answer counters (mistakes practice)', () {

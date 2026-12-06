@@ -178,6 +178,7 @@ mixin _ActionsArea on _StudyViewStateBase {
       if (!mounted) return;
       _skipIfTurnedOff(item);
       _leaveOutInactiveCards(item.vocab);
+      _requeueActiveAgain(item.vocab);
       // The edit may have deselected the sentence on screen, or linked the
       // first one to a word that had none.
       _refreshSentencesOf(item.vocab);
@@ -237,6 +238,37 @@ mixin _ActionsArea on _StudyViewStateBase {
       ).isNotEmpty;
     }
     if (removed) setState(() {});
+  }
+
+  /// Brings back, at the end of the session, the cards of [vocab] suspended
+  /// or turned off this session that an edit made active again, so they are
+  /// answered and count in the session again (#390). Undo of the suspend or
+  /// turn-off takes the copy back out.
+  void _requeueActiveAgain(VocabItem vocab) {
+    final provider = context.read<AppProvider>();
+    var added = false;
+    for (final entry in _undoStack) {
+      if (entry is! OutOfReviewsRecord) continue;
+      final item = entry.item;
+      if (item.vocab.id != vocab.id || !item.card.isActive) continue;
+      final requeued = entry.requeued;
+      if (requeued != null && _queue.any((i) => identical(i, requeued))) {
+        continue;
+      }
+      final ahead = _queue.skip(_answeredCount);
+      if (ahead.any((i) => i.card.id == item.card.id)) continue;
+      final copy = StudyCardItem(
+        vocab: item.vocab,
+        card: item.card,
+        lesson: item.lesson,
+        sentence: provider.getRandomSentenceForVocab(item.vocab),
+      );
+      _queue.add(copy);
+      entry.requeued = copy;
+      if (entry.wasInAgainSet) _againCardIds.add(item.card.id);
+      added = true;
+    }
+    if (added) setState(() {});
   }
 
   /// Re-picks the sentences of the cards still to come that show [vocab],

@@ -27,10 +27,17 @@ mixin _ScreenArea on _StudyViewStateBase {
       return _doneScreen(context, provider);
     }
 
+    final leftOut = _leftOutCardIds;
+    final currentNumber = distinctProgress(
+      _queue,
+      _currentIndex,
+      leftOut: leftOut,
+    );
     final _CardOnScreen card = (
       item: _queue[_currentIndex],
-      currentNumber: distinctProgress(_queue, _currentIndex),
-      total: distinctCardCount(_queue),
+      currentNumber: currentNumber,
+      // At least the card on screen, when it is one left out.
+      total: max(currentNumber, distinctCardCount(_queue, leftOut: leftOut)),
       canGoBack: _currentIndex > 0,
       canGoForward: _currentIndex < _answeredCount,
       canUndo: _undoStack.isNotEmpty,

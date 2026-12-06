@@ -250,20 +250,29 @@ mixin _AppBarArea on _StudyViewStateBase {
   }
 
   /// The right, wrong and remaining parts of the session, under the app bar.
+  /// It fills just as the session ends: see [sessionBarCounts].
   PreferredSizeWidget _progressBar(ThemeData theme) {
+    final counts = sessionBarCounts(
+      queue: _queue,
+      answeredCount: _answeredCount,
+      history: _history,
+      undoStack: _undoStack,
+      judgeByLatest: _isMistakesMode,
+    );
     return PreferredSize(
       preferredSize: const Size.fromHeight(6),
       child: LayoutBuilder(
         builder: (context, constraints) {
           final totalWidth = constraints.maxWidth;
-          final totalCards = _queue.isEmpty ? 1 : distinctCardCount(_queue);
+          final totalCards = max(1, counts.total);
           final rightWidth =
-              (rightCount / totalCards).clamp(0.0, 1.0) * totalWidth;
+              (counts.right / totalCards).clamp(0.0, 1.0) * totalWidth;
           final wrongWidth =
-              (wrongCount / totalCards).clamp(0.0, 1.0) * totalWidth;
+              (counts.wrong / totalCards).clamp(0.0, 1.0) * totalWidth;
           final remainingWidth = max(0.0, totalWidth - rightWidth - wrongWidth);
 
           return SizedBox(
+            key: const ValueKey('session-progress-bar'),
             height: 6,
             child: Row(
               children: [
@@ -282,6 +291,7 @@ mixin _AppBarArea on _StudyViewStateBase {
                 if (remainingWidth > 0)
                   Expanded(
                     child: Container(
+                      key: const ValueKey('session-progress-remaining'),
                       color: theme.colorScheme.surfaceContainerHighest,
                     ),
                   ),

@@ -283,6 +283,12 @@ mixin _RatingArea on _StudyViewStateBase {
   /// is on screen again, unanswered. Call inside setState.
   @override
   void _unskip(SkipRecord record) {
+    // The copy brought back by turning the card back on goes first, so the
+    // removed copies go back where they were.
+    if (record case OutOfReviewsRecord(:final requeued?)) {
+      _queue.remove(requeued); // StudyCardItem has no ==, so identity
+      record.requeued = null;
+    }
     restoreRemovedItems(_queue, record.removed);
     if (record.wasInAgainSet) _againCardIds.add(record.item.card.id);
     _currentIndex = min(record.index, _queue.length);

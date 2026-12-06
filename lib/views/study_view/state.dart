@@ -71,6 +71,7 @@ abstract class _StudyViewStateBase extends State<StudyView> {
   bool get _isRepeatCard;
   bool get _isReviewingPast;
   String? _languageOf(SrsCard card);
+  Set<String> get _leftOutCardIds;
   void _navigateBack();
   void _navigateForward();
   String _nextIn(SrsRating rating);

@@ -260,9 +260,9 @@ void main() {
       expect(find.text(shown.targetWord), findsNothing);
       expect(find.textContaining('Show Answer'), findsOneWidget);
       expect(find.text('NEW'), findsNothing);
-      // Like a suspend: the card is left behind in place, unrated, and does
-      // not come back as a new card this session.
-      expect(find.textContaining('(2/2)'), findsOneWidget);
+      // Like a suspend: the card is left behind in place, unrated, out of
+      // the count, and does not come back as a new card this session.
+      expect(find.textContaining('(1/1)'), findsOneWidget);
       expect(find.text('✓ 0'), findsOneWidget);
       expect(find.text('✗ 0'), findsOneWidget);
 

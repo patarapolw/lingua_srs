@@ -26,6 +26,10 @@ mixin _SessionArea on _StudyViewStateBase {
       : firstPassWrongCount(_history);
 
   @override
+  Set<String> get _leftOutCardIds =>
+      leftOutCardIds(_undoStack, _history, _queue);
+
+  @override
   bool get _isReviewingPast => _currentIndex < _answeredCount;
 
   @override
