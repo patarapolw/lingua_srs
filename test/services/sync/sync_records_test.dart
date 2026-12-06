@@ -381,6 +381,71 @@ void main() {
       expect(records.length, copy.length);
       expect(() => records.remove(records.keys.first), throwsUnsupportedError);
     });
+    for (final bFirst in [false, true]) {
+      test('a word moved after it was built stays in its first lesson\'s '
+          'record (${bFirst ? 'second' : 'first'} lesson read first, '
+          '#397)', () {
+        final vocab = _vocab();
+        final a = Lesson(
+          targetLanguage: 'ko',
+          id: 'a',
+          title: 'A',
+          vocabularies: [vocab],
+        );
+        final b = Lesson(targetLanguage: 'ko', id: 'b', title: 'B');
+        final records = _build(lessons: [a, b]);
+        const keyA = SyncRecordKey('lesson', 'a');
+        const keyB = SyncRecordKey('lesson', 'b');
+        List<Object?> ids(Map<String, dynamic> record) => [
+          for (final word in record['vocabularies'] as List)
+            (word as Map)['id'],
+        ];
+
+        if (bFirst) records[keyB];
+        a.vocabularies.remove(vocab);
+        b.vocabularies.add(vocab);
+
+        expect(ids(records[keyA]!), ['word']);
+        expect(ids(records[keyB]!), isEmpty);
+      });
+    }
+
+    test('a lesson\'s record is its fields, with each word without its '
+        'shared fields', () {
+      final vocab = _vocab();
+      final lesson = Lesson(
+        targetLanguage: 'ko',
+        id: 'lesson-1',
+        title: 'L1',
+        unitTitle: 'Unit',
+        vocabularies: [vocab],
+      );
+
+      final record = _build(
+        lessons: [lesson],
+      )[const SyncRecordKey('lesson', 'lesson-1')]!;
+
+      const shared = {
+        'audioUrl',
+        'useAudio',
+        'tts',
+        'notes',
+        'disambiguation',
+        'cardTargetToNative',
+        'cardNativeToTarget',
+      };
+      expect(record, {
+        ...lesson.toJson(),
+        'vocabularies': [
+          Map<String, dynamic>.from(vocab.toJson())
+            ..removeWhere((key, _) => shared.contains(key)),
+        ],
+      });
+      final word = (record['vocabularies'] as List).single as Map;
+      expect(word['targetWord'], '목적지');
+      expect(word.containsKey('notes'), isFalse);
+      expect(word.containsKey('cardTargetToNative'), isFalse);
+    });
   });
 
   group('SyncSnapshot.hash', () {

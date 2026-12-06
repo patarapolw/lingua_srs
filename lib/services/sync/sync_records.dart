@@ -189,9 +189,11 @@ abstract final class SyncSnapshot {
       // contents when read.
       final vocabularies = List.of(lesson.vocabularies);
       add(SyncKinds.lesson, lesson.id, () {
-        final json = lesson.toJson();
+        // The lesson's fields, and its words as taken above, each encoded
+        // once (#397).
+        final json = lesson.toJsonWithWords(const []);
         json['vocabularies'] = [
-          for (final vocab in lesson.vocabularies)
+          for (final vocab in vocabularies)
             Map<String, dynamic>.from(vocab.toJson())
               ..removeWhere((key, _) => _sharedEntryFields.contains(key)),
         ];
