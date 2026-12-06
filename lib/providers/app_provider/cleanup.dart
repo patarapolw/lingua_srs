@@ -1,8 +1,9 @@
 part of '../app_provider.dart';
 
 /// What deleting lessons and words leaves behind: offering it for removal
-/// when deleting, finding it later (Settings → Storage), and keeping the
-/// language of the sentences that stay.
+/// when deleting, finding it later (Settings → Storage) with the other
+/// sentences no word uses, and keeping the language of the sentences that
+/// stay.
 mixin _CleanupArea on _AppProviderState {
   /// The sentences and AI chats that deleting the lessons [lessonIds] would
   /// leave behind. See [LeftoverData.ofDeletion].
@@ -29,15 +30,35 @@ mixin _CleanupArea on _AppProviderState {
     aiDiscussions: _aiDiscussions,
   );
 
+  /// The sentences no word uses that [orphanedData] leaves out: of lessons
+  /// that are still there, and added by hand. See [LeftoverData.unlinked].
+  UnlinkedSentences get unlinkedSentences =>
+      LeftoverData.unlinked(lessons: _lessons, sentences: _sentences);
+
   /// Removes what [orphanedData] finds now: its sentences when [sentences],
-  /// its chats when [chats].
+  /// its chats when [chats]. Also removes what [unlinkedSentences] finds now:
+  /// its sentences of lessons when [unlinkedOfLessons], and those added by
+  /// hand when [unlinkedByHand]; both are kept by default.
   Future<void> removeOrphanedData({
     bool sentences = true,
     bool chats = true,
+    bool unlinkedOfLessons = false,
+    bool unlinkedByHand = false,
   }) async {
+    final orphaned = orphanedData;
+    final unlinked = unlinkedOfLessons || unlinkedByHand
+        ? unlinkedSentences
+        : UnlinkedSentences.none;
     final removed = await _removeLeftovers(
-      orphanedData,
-      sentences: sentences,
+      Leftovers(
+        sentenceIds: {
+          if (sentences) ...orphaned.sentenceIds,
+          if (unlinkedOfLessons) ...unlinked.ofLessons.sentenceIds,
+          if (unlinkedByHand) ...unlinked.byHand.sentenceIds,
+        },
+        discussionIds: orphaned.discussionIds,
+      ),
+      sentences: true,
       chats: chats,
     );
     if (removed) await saveState();

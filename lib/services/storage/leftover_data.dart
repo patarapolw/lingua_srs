@@ -1,7 +1,8 @@
 /// Saved data that deleting lessons or words leaves behind: sentences no
 /// word uses any more, and AI chats about words or lessons that are gone.
 /// Deleting keeps them; this finds them so the person can remove them, when
-/// deleting (#353) or later from Settings → Storage.
+/// deleting (#353) or later from Settings → Storage, which also offers the
+/// other sentences no word uses (#418).
 library;
 
 import 'dart:collection';
@@ -38,6 +39,27 @@ class Leftovers {
   final int discussionBytes;
 
   bool get isEmpty => sentenceIds.isEmpty && discussionIds.isEmpty;
+}
+
+/// Pool sentences no word uses that [LeftoverData.orphaned] does not offer:
+/// those of lessons that are still there, and those added by hand (#418).
+/// Unlike leftovers they can still show: a review of a word with no sentence
+/// of its own picks any pool sentence that contains the word.
+class UnlinkedSentences {
+  const UnlinkedSentences({
+    this.ofLessons = Leftovers.none,
+    this.byHand = Leftovers.none,
+  });
+
+  static const none = UnlinkedSentences();
+
+  /// Sentences that came with a lesson that is still there.
+  final Leftovers ofLessons;
+
+  /// Sentences added to the pool by hand ([Sentence.lessonId] null).
+  final Leftovers byHand;
+
+  bool get isEmpty => ofLessons.isEmpty && byHand.isEmpty;
 }
 
 /// Finds [Leftovers]. Only sentences that came with a lesson count: one
@@ -154,6 +176,44 @@ class LeftoverData {
       },
     );
   }
+
+  /// The sentences no word in [lessons] uses, apart from those
+  /// [orphaned] finds: of a lesson in [lessons], or added by hand.
+  static UnlinkedSentences unlinked({
+    required List<Lesson> lessons,
+    required List<Sentence> sentences,
+  }) {
+    final lessonIds = <String>{};
+    final linked = <String>{};
+    for (final lesson in lessons) {
+      lessonIds.add(lesson.id);
+      for (final vocab in lesson.vocabularies) {
+        linked.addAll(vocab.sentenceIds);
+      }
+    }
+    final ofLessons = <Sentence>[];
+    final byHand = <Sentence>[];
+    for (final sentence in sentences) {
+      if (linked.contains(sentence.id)) continue;
+      final lessonId = sentence.lessonId;
+      if (lessonId == null) {
+        byHand.add(sentence);
+      } else if (lessonIds.contains(lessonId)) {
+        ofLessons.add(sentence);
+      }
+    }
+    if (ofLessons.isEmpty && byHand.isEmpty) return UnlinkedSentences.none;
+    return UnlinkedSentences(
+      ofLessons: _measureSentences(ofLessons),
+      byHand: _measureSentences(byHand),
+    );
+  }
+
+  static Leftovers _measureSentences(List<Sentence> sentences) => _measure(
+    sentences: sentences,
+    aiDiscussions: const {},
+    discussionIds: const {},
+  );
 
   static bool _discussionGone(
     String id, {

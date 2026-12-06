@@ -178,6 +178,54 @@ void main() {
     });
   });
 
+  group('LeftoverData.unlinked', () {
+    test('finds unused sentences of current lessons and added by hand', () {
+      final lesson = Lesson(
+        id: 'L1',
+        title: 'First',
+        targetLanguage: 'ko',
+        vocabularies: [
+          _word('kept', ['s-kept', 's-hand-used']),
+        ],
+      );
+      final unlinked = LeftoverData.unlinked(
+        lessons: [lesson],
+        sentences: [
+          _sentence('s-kept', 'L1'),
+          _sentence('s-pool', 'L1'),
+          _sentence('s-hand', null),
+          _sentence('s-hand-used', null),
+          // Of a deleted lesson: LeftoverData.orphaned offers it.
+          _sentence('s-gone', 'L-gone'),
+        ],
+      );
+      expect(unlinked.ofLessons.sentenceIds, {'s-pool'});
+      expect(unlinked.byHand.sentenceIds, {'s-hand'});
+      expect(unlinked.ofLessons.discussionIds, isEmpty);
+      expect(unlinked.ofLessons.sentenceBytes, greaterThan(0));
+      expect(unlinked.byHand.sentenceBytes, greaterThan(0));
+      expect(unlinked.isEmpty, isFalse);
+    });
+
+    test('every sentence used is none', () {
+      final lesson = Lesson(
+        id: 'L1',
+        title: 'First',
+        targetLanguage: 'ko',
+        vocabularies: [
+          _word('kept', ['s-kept']),
+        ],
+      );
+      expect(
+        LeftoverData.unlinked(
+          lessons: [lesson],
+          sentences: [_sentence('s-kept', 'L1')],
+        ),
+        same(UnlinkedSentences.none),
+      );
+    });
+  });
+
   test('formatDataSize', () {
     expect(formatDataSize(820), '820 B');
     expect(formatDataSize(12345), '12 KB');

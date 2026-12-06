@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lingua_srs/models/ai_discussion_message.dart';
+import 'package:lingua_srs/models/sentence.dart';
 import 'package:lingua_srs/providers/app_provider.dart';
 import 'package:lingua_srs/services/ai/ai_discussion_search.dart';
 import 'package:lingua_srs/views/storage_cleanup_dialog.dart';
@@ -98,5 +99,47 @@ void main() {
       find.widgetWithText(FilledButton, 'Remove selected'),
     );
     expect(remove.onPressed, isNull);
+  });
+
+  testWidgets('offers unlinked sentences unticked, and removes them when '
+      'ticked', (tester) async {
+    final provider = await loadedProvider(tester);
+    await tester.runAsync(() async {
+      final lesson = await provider.importYaml(_lesson);
+      final word = lesson.vocabularies.single;
+      await provider.unlinkSentenceFromVocab(word, word.sentenceIds.single);
+      await provider.addSentenceToPool(
+        Sentence(targetText: '안녕하세요.', translationText: 'Hello.'),
+      );
+    });
+    String? result;
+    await open(tester, provider, (text) => result = text);
+
+    const ofLessons = '1 unlinked sentence of current lessons';
+    const byHand = '1 unlinked sentence added by hand';
+    expect(find.text(ofLessons), findsOneWidget);
+    expect(find.text(byHand), findsOneWidget);
+    expect(find.textContaining('of deleted lessons'), findsNothing);
+    for (final title in [ofLessons, byHand]) {
+      final row = tester.widget<CheckboxListTile>(
+        find.widgetWithText(CheckboxListTile, title),
+      );
+      expect(row.value, isFalse);
+    }
+    final remove = tester.widget<FilledButton>(
+      find.widgetWithText(FilledButton, 'Remove selected'),
+    );
+    expect(remove.onPressed, isNull);
+
+    await tester.tap(find.text(byHand));
+    await tester.pump();
+    await tester.runAsync(() async {
+      await tester.tap(find.text('Remove selected'));
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+    });
+    await tester.pumpAndSettle();
+
+    expect(result, 'Removed 1 sentence.');
+    expect(provider.sentences.map((s) => s.targetText), ['저는 학생이에요.']);
   });
 }
