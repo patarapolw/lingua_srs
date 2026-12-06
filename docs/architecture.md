@@ -44,6 +44,7 @@ lingua_srs/
 │   ├── scripts/                       # Repair scripts for the database; see admin.md
 │   └── test/                          # Vitest tests of the Worker
 ├── tool/                              # Scripts that install the Dart or Flutter SDK, for sessions without one (AGENTS.md)
+│   └── device_checks/                 # Automated checks on the real app and data, with backup and restore (AGENTS.md)
 ├── assets/demo/                       # Sample lessons the web demo starts with; see web-demo.md
 ├── docs/                              # These documents; vitepress-theme/ previews lessons (vitepress.md)
 ├── web/                               # Web build (the demo): index.html, manifest and icons

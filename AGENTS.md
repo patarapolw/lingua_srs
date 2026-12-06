@@ -48,6 +48,16 @@ Flutter app (Dart, `provider` state management). See [README.md](README.md) for 
 - If the person has a Flutter debug session running and the Dart MCP server is connected to it, hot reload after your change passes `flutter analyze` (hot restart after changing state or `main`). Don't start a second session for an app that is already running; if you start one, end it before you finish.
 - A Dart MCP server that is missing or fails to start is expected, not a failure to report. Don't write it into commit messages or PR descriptions (for example "The Dart MCP server failed to start, so hot restart was never done"), and don't list hot restart as unverified. Verify with `flutter analyze` and `flutter test`; checking the running app is left to the person.
 
+## Automated device checks
+
+A check that needs numbers, such as how long a frame takes, can't be a manual check: a person can't time it. Run it as an automated check on the person's real data, in a local session, and put the results in the PR instead of a checkbox.
+
+- Ask before each run, naming the steps: it reads and writes the person's data. Windows first; the phone only when the person says so.
+- Back up, run, restore: `tool/device_checks/windows_data.sh backup` (the app closed), then `flutter drive --profile -d windows --driver=tool/device_checks/driver.dart --target=tool/device_checks/<check>.dart`, then `tool/device_checks/windows_data.sh restore`, which compares every file with the backup. Restore between runs too, and `discard` the backup once the person is done with it.
+- A check in `tool/device_checks/` runs the real app with an `AppProvider` whose `syncNow` does nothing, so nothing reaches the server and restoring undoes the run. It reports with `binding.reportData`, which `flutter drive` saves to `build/integration_response_data.json`.
+- To compare, run it on `main` and on the branch on the same data: check out `main`'s version of the changed files (`git checkout origin/main -- <files>`), run, restore, then `git checkout HEAD -- <files>` and run again. In the PR, compare the two runs with each other; a `flutter drive` window and a profile build don't match a release build in daily use.
+- These aren't in `integration_test/`: CI runs that folder, and the checks need a real library.
+
 ## Local sessions
 
 - Before starting work on an issue or PR, say in a line or two whether it can or should be done in a cloud session instead, and let the person choose.
