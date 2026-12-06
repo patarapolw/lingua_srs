@@ -58,6 +58,7 @@ A person can't time a frame by eye, but the performance log can (`PERF_LOG`, doc
 - A check in `tool/device_checks/` runs the real app with an `AppProvider` whose `syncNow` does nothing, so nothing reaches the server and restoring undoes the run. It reports with `binding.reportData`, which `flutter drive` saves to `build/integration_response_data.json`.
 - To compare, run it on `main` and on the branch on the same data: check out `main`'s version of the changed files (`git checkout origin/main -- <files>`), run, restore, then `git checkout HEAD -- <files>` and run again. In the PR, compare the two runs with each other; a `flutter drive` window and a profile build don't match a release build in daily use.
 - These aren't in `integration_test/`: CI runs that folder, and the checks need a real library.
+- A check that asks AI never calls DeepSeek: it puts a fake in `DeepSeekService.newClient` (as `ai_reply_frames.dart` does), and fails if the fake's reply wasn't saved, so a call can't reach the real API unnoticed. A local agent may have the fake replay answers saved in the person's own chats, read from the library at run time, when the person allows it for that run. The replayed text stays out of the repo, the PR and the report. Never build an app that fakes DeepSeek for a device in real use.
 
 ## Local sessions
 
