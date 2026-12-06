@@ -566,6 +566,27 @@ void main() {
       expect(shown(tester), contains('<ins>new</ins>'));
     });
 
+    testWidgets('a Spoiler in notes is hidden until tapped (#346)', (
+      tester,
+    ) async {
+      await pump(tester, 'The answer: <Spoiler>my **brother**</Spoiler>');
+
+      expect(find.byType(SpoilerText), findsOneWidget);
+      expect(shown(tester), isNot(contains('Spoiler')));
+
+      await tester.tap(find.byType(SpoilerText));
+      await tester.pumpAndSettle();
+
+      expect(find.text('my brother'), findsOneWidget);
+    });
+
+    testWidgets('a Spoiler in code is left as typed', (tester) async {
+      await pump(tester, 'Write `<Spoiler>x</Spoiler>` to hide x.');
+
+      expect(find.byType(SpoilerText), findsNothing);
+      expect(shown(tester), contains('<Spoiler>x</Spoiler>'));
+    });
+
     testWidgets('ins in a heading is underlined', (tester) async {
       await pump(tester, '## The <ins>verb</ins>');
 

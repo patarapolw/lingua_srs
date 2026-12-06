@@ -119,6 +119,8 @@ class MarkdownContent extends StatelessWidget {
       protectCode,
     );
     text = text.replaceAllMapped(RegExp(r'(`+)[^\n]*?\1'), protectCode);
+    // Spoilers in notes and chat as in lessons (#346), but not in code.
+    text = prepareSpoilers(text);
     text = text.replaceAllMapped(
       RegExp(r'<del\b[^>]*>([\s\S]*?)</del\s*>', caseSensitive: false),
       (match) => '~~${match[1]}~~',
