@@ -37,10 +37,15 @@ mixin _MergeArea on _AppProviderState {
   /// language, so words are never listed, compared or merged across
   /// languages.
   @override
-  List<VocabGroup> get vocabGroups {
+  List<VocabGroup> get vocabGroups => vocabGroupsOf();
+
+  /// [vocabGroups], only of the words whose id is in [ids] when given.
+  @override
+  List<VocabGroup> vocabGroupsOf([Set<String>? ids]) {
     final byId = <String, VocabGroup>{};
     for (final lesson in activeLessons) {
       for (final vocab in lesson.vocabularies) {
+        if (ids != null && !ids.contains(vocab.id)) continue;
         final group = byId.putIfAbsent(
           vocab.id,
           () => VocabGroup(
