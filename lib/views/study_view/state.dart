@@ -6,6 +6,10 @@ part of '../study_view.dart';
 abstract class _StudyViewStateBase extends State<StudyView> {
   List<StudyCardItem> _queue = [];
 
+  // False until the session's queue is made: till then the screen shows its
+  // app bar alone, not the done screen of an empty queue.
+  bool _queueReady = false;
+
   int _currentIndex = 0;
 
   int _answeredCount = 0; // Highest index of card answered so far

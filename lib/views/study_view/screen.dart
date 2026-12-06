@@ -23,6 +23,7 @@ mixin _ScreenArea on _StudyViewStateBase {
   Widget _buildScreen(BuildContext context) {
     final provider = context.watch<AppProvider>();
 
+    if (!_queueReady) return Scaffold(appBar: AppBar());
     if (_queue.isEmpty || _currentIndex >= _queue.length) {
       return _doneScreen(context, provider);
     }

@@ -143,6 +143,7 @@ mixin _SessionArea on _StudyViewStateBase {
 
   /// Picks up [session] where its review was left.
   void _reopen(LeftStudySession session) {
+    _queueReady = true;
     _cramMode = session.cramMode;
     _queue = session.queue;
     _currentIndex = session.currentIndex;
@@ -197,6 +198,10 @@ mixin _SessionArea on _StudyViewStateBase {
     final provider = context.read<AppProvider>();
     final cramMode = _cramMode;
     final preview = widget.previewCards;
+    if (preview == null && cramMode == null && !widget.recentMistakesOnly) {
+      unawaited(_loadQueueInSteps(provider));
+      return;
+    }
     final queue = preview != null
         ? previewQueue(preview, Random())
         : cramMode != null
@@ -208,6 +213,17 @@ mixin _SessionArea on _StudyViewStateBase {
           );
     setState(() => _startSession(queue));
 
+    _triggerPreload(0);
+  }
+
+  /// Loads a review of due and new cards, made a few milliseconds at a time
+  /// so that the screen opens without holding a frame (#403).
+  Future<void> _loadQueueInSteps(AppProvider provider) async {
+    final queue = await provider.getStudyQueueInSteps(
+      lessonId: widget.lessonId,
+    );
+    if (!mounted) return;
+    setState(() => _startSession(queue));
     _triggerPreload(0);
   }
 
@@ -233,6 +249,7 @@ mixin _SessionArea on _StudyViewStateBase {
   /// Starts a fresh session over [queue]. Call inside setState.
   @override
   void _startSession(List<StudyCardItem> queue) {
+    _queueReady = true;
     _queue = queue;
     _currentIndex = 0;
     _answeredCount = 0;

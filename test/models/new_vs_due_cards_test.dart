@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -489,6 +490,37 @@ void main() {
       expect(
         [for (final item in queue) item.lesson.id],
         [started.id, next.id, next.id],
+      );
+    });
+
+    test('made in steps, the queue has the same cards', () async {
+      final provider = await newProvider();
+      provider.lessons.addAll([
+        lessonWith('One', [
+          for (var i = 0; i < 300; i++) dueVocab('복습$i'),
+          newVocab('새'),
+        ]),
+        lessonWith('Two', [dueVocab('둘'), newVocab('넷')]),
+      ]);
+      Set<String> idsOf(List<StudyCardItem> queue) => {
+        for (final item in queue) item.card.id,
+      };
+
+      // A step time of zero lets the event loop in at every step.
+      var otherWorkRan = false;
+      Timer.run(() => otherWorkRan = true);
+      final inSteps = await provider.getStudyQueueInSteps(
+        stepTime: Duration.zero,
+      );
+
+      expect(otherWorkRan, isTrue);
+      final atOnce = provider.getStudyQueue(dueOnly: true);
+      expect(inSteps, hasLength(atOnce.length));
+      // 100 of the 301 reviews, picked at random, and both new cards.
+      expect(inSteps.where((item) => item.card.isNewCard), hasLength(2));
+      expect(
+        idsOf(inSteps.where((item) => item.card.isNewCard).toList()),
+        idsOf(atOnce.where((item) => item.card.isNewCard).toList()),
       );
     });
 

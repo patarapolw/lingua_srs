@@ -67,24 +67,36 @@ mixin _StudyArea on _AppProviderState {
     return today == null ? 0 : max(0, today.count - today.newCards);
   }
 
+  /// The lessons a queue for [lessonId] is made from, and the language
+  /// whose limits it keeps: every lesson of the language shown without one.
+  (List<Lesson>, String?) _queueScope(String? lessonId) {
+    final lessons = lessonId == null
+        ? activeLessons
+        : _lessons.where((l) => l.id == lessonId).toList();
+    // The limits are the language's own: the one shown, or the lesson's.
+    final language = lessonId == null
+        ? activeLanguage
+        : lessons.firstOrNull?.languageKey;
+    return (lessons, language);
+  }
+
   // Generate study queue for a lesson (or all)
   List<StudyCardItem> getStudyQueue({
     String? lessonId,
     bool dueOnly = true,
     bool mistakesOnly = false,
   }) {
-    // Without a lesson: every lesson of the language shown.
-    final List<Lesson> targetLessons = lessonId == null
-        ? activeLessons
-        : _lessons.where((l) => l.id == lessonId).toList();
-    // The limits are the language's own: the one shown, or the lesson's.
-    final language = lessonId == null
-        ? activeLanguage
-        : targetLessons.firstOrNull?.languageKey;
-
+    final (targetLessons, language) = _queueScope(lessonId);
     final rand = Random();
     if (dueOnly && !mistakesOnly) {
-      return _dueStudyQueue(targetLessons, language, rand);
+      late List<StudyCardItem> queue;
+      for (final _ in _dueStudyQueueSteps(
+        targetLessons,
+        language,
+        rand,
+        (done) => queue = done,
+      )) {}
+      return queue;
     }
 
     final List<StudyCardItem> queue = [];
@@ -109,6 +121,41 @@ mixin _StudyArea on _AppProviderState {
     return queue;
   }
 
+  /// [getStudyQueue] of due and new cards, made [stepTime] at a time, with
+  /// frames drawn in between. A review opens with it: on a library of tens
+  /// of thousands of cards, making the queue at once held the frame that
+  /// shows the review for 250–390 ms on a phone (#403).
+  ///
+  /// Debug builds make it at once, as [getStudyQueue] does: widget tests
+  /// run in one, and when a test's frames come would otherwise depend on
+  /// how fast the machine is.
+  Future<List<StudyCardItem>> getStudyQueueInSteps({
+    String? lessonId,
+    @visibleForTesting Duration? stepTime,
+  }) async {
+    final step = stepTime ?? (kDebugMode ? null : _queueStepTime);
+    final (lessons, language) = _queueScope(lessonId);
+    late List<StudyCardItem> queue;
+    final steps = _dueStudyQueueSteps(
+      lessons,
+      language,
+      Random(),
+      (done) => queue = done,
+    ).iterator;
+    final stopwatch = Stopwatch()..start();
+    while (steps.moveNext()) {
+      if (step == null || stopwatch.elapsed < step) continue;
+      // Lets the next frame in.
+      await Future<void>.delayed(Duration.zero);
+      stopwatch.reset();
+    }
+    return queue;
+  }
+
+  /// How long [getStudyQueueInSteps] works before letting a frame in: half
+  /// a frame at 120 Hz.
+  static const _queueStepTime = Duration(milliseconds: 4);
+
   StudyCardItem _studyCardItem(VocabItem vocab, SrsCard card, Lesson lesson) =>
       StudyCardItem(
         vocab: vocab,
@@ -117,21 +164,22 @@ mixin _StudyArea on _AppProviderState {
         sentenceResolver: () => getRandomSentenceForVocab(vocab),
       );
 
-  /// The review of due and new cards of [lessons], for [getStudyQueue]. Each
-  /// kind has its own limit (new cards: see NewCardQuota). Reviews are
-  /// shuffled across lessons; new cards follow hierarchy order and favor
-  /// lessons already in progress, and are mixed in after the day's first few
-  /// reviews.
+  /// Makes the review of due and new cards of [lessons] and passes it to
+  /// [done], yielding between steps so that [getStudyQueueInSteps] can let
+  /// frames in; [getStudyQueue] runs it to the end at once. Each kind has its
+  /// own limit (new cards: see NewCardQuota). Reviews are shuffled across
+  /// lessons; new cards follow hierarchy order and favor lessons already in
+  /// progress, and are mixed in after the day's first few reviews.
   ///
-  /// It runs as a review opens, in the frame that shows it, over every card
-  /// of a library that can hold tens of thousands (#403). So it goes over
-  /// the cards once, and makes queue items of new cards only for the lessons
-  /// the new-card limit reaches.
-  List<StudyCardItem> _dueStudyQueue(
+  /// It goes over every card of a library that can hold tens of thousands
+  /// (#403), so it goes over them once, and makes queue items of new cards
+  /// only for the lessons the new-card limit reaches.
+  Iterable<void> _dueStudyQueueSteps(
     List<Lesson> lessons,
     String? language,
     Random rand,
-  ) {
+    void Function(List<StudyCardItem> queue) done,
+  ) sync* {
     final now = DateTime.now();
     final seenCardIds = <String>{};
     final due = <StudyCardItem>[];
@@ -158,16 +206,21 @@ mixin _StudyArea on _AppProviderState {
         }
       }
 
-      for (final vocab in lesson.vocabularies) {
+      final vocabularies = lesson.vocabularies;
+      for (var i = 0; i < vocabularies.length; i++) {
+        final vocab = vocabularies[i];
         visit(vocab, vocab.cardTargetToNative);
         visit(vocab, vocab.cardNativeToTarget);
+        if (i % 256 == 255) yield null;
       }
       lastStartedAt[lesson] = latest;
+      yield null;
     }
 
     // Sub-24h intervals (1 h / 12 h) ignore the review limit and do not use
     // up any of its quota.
     var reviewBudget = remainingReviews24hOf(language);
+    yield null;
     final reviews = <StudyCardItem>[];
     for (final item in interleaveByGroup(due, AppProvider.posKeyOf, rand)) {
       if (item.card.isShortInterval) {
@@ -177,18 +230,24 @@ mixin _StudyArea on _AppProviderState {
         reviewBudget--;
       }
     }
+    yield null;
 
     // Continue from the lesson whose new cards were started most recently,
     // not necessarily the topmost one. Each lesson's new cards are shuffled,
     // interleaved across parts of speech.
     final newCardLimit = remainingNewCards24hOf(language);
-    final newCards = <StudyCardItem>[];
-    for (final lesson in lessonsFromMostRecentlyStarted(
-      _orderedLessons(),
+    yield null;
+    final orderedLessons = _orderedLessons();
+    yield null;
+    final prioritizedLessons = lessonsFromMostRecentlyStarted(
+      orderedLessons,
       (lesson) => lastStartedAt.containsKey(lesson)
           ? lastStartedAt[lesson]
           : _lastStartedAt(lesson),
-    )) {
+    );
+    yield null;
+    final newCards = <StudyCardItem>[];
+    for (final lesson in prioritizedLessons) {
       if (newCards.length >= newCardLimit) break;
       final cards = newCardsByLesson.remove(lesson.id);
       if (cards == null) continue;
@@ -202,11 +261,16 @@ mixin _StudyArea on _AppProviderState {
           rand,
         ).take(newCardLimit - newCards.length),
       );
+      yield null;
     }
-    return mixNewCardsIntoReviews(
-      reviews: reviews,
-      newCards: newCards,
-      leadIn: newCardLeadIn(_seenCardReviewsTodayOf(language)),
+    final leadIn = newCardLeadIn(_seenCardReviewsTodayOf(language));
+    yield null;
+    done(
+      mixNewCardsIntoReviews(
+        reviews: reviews,
+        newCards: newCards,
+        leadIn: leadIn,
+      ),
     );
   }
 
