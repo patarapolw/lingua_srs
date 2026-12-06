@@ -10,7 +10,7 @@ Out of the box, VitePress does not know the tags the app's reader renders. The t
 | `<TTS>안녕하세요</TTS>` | The text, then a button that speaks it. Markdown inside is rendered (`<TTS>**안녕**하세요</TTS>`) and left out of what is spoken. `lang="ja"` speaks it in that language, in the app too. |
 | `<YouTube id="..." />` | A player. Also takes `list` for a playlist, and `src` with a video id or any YouTube link. Quotes can be left out: `<YouTube id=wMRfpE9JdUo />`. |
 | `<details>` with a `<summary>` | A block that is closed until its summary is tapped, or open from the start with `<details open>`. Plain HTML, so VitePress shows it without the theme. |
-| `<span class="spoiler">...</span>` | Blurred until hovered or tapped. Other classes can be there too (`class="md spoiler"`). |
+| `<Spoiler>...</Spoiler>` | Blurred until hovered or tapped. Markdown inside is rendered (`<Spoiler>my **brother**</Spoiler>`). The older `<span class="spoiler">...</span>` still works, in both. |
 | `<VocabQuiz />`, `<Nothing />` | Nothing. The app leaves out every other capitalised tag as well. |
 
 ## Setting up

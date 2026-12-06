@@ -61,6 +61,6 @@ Say your name with **저는 … 이에요/예요**: 이에요 after a consonant,
 
 </details>
 
-Quiz yourself: how do you say *thank you*? <span class="spoiler">감사합니다</span>
+Quiz yourself: how do you say *thank you*? <Spoiler>감사합니다</Spoiler>
 
 Next: [[At the café]].

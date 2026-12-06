@@ -17,7 +17,7 @@ abstract final class LessonHtml {
   /// Headings get the `id` of the matching [LessonContent.headings] entry,
   /// so `#anchor` links and the table of contents can find them. Lesson
   /// components become elements the page script brings to life: `.yt`
-  /// (YouTube), `button.audio`, `button.tts` and `.spoiler`.
+  /// (YouTube), `button.audio`, `button.tts` and `.spoiler` (from `<Spoiler>`).
   static String body(LessonContent content) {
     final document = md.Document(extensionSet: md.ExtensionSet.gitHubFlavored);
     final nodes = document.parseLines(content.chunks.join('\n\n').split('\n'));
