@@ -203,7 +203,12 @@ void main() {
     expect(find.text(WebDemo.appLinkLabel), findsOneWidget);
     expect(find.text('Sync'), findsNothing);
     expect(find.text('AI features'), findsNothing);
-    expect(find.textContaining('DeepSeek'), findsNothing);
+    // Only the note names DeepSeek, to say the app needs a key of your own.
+    expect(find.textContaining('DeepSeek'), findsOneWidget);
+    expect(
+      find.textContaining('DeepSeek').evaluate().single.widget,
+      isA<Text>().having((t) => t.data, 'data', WebDemo.settingsNote),
+    );
     expect(find.text('Back up'), findsOneWidget);
   });
 

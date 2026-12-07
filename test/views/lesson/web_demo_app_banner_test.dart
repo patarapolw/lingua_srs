@@ -60,7 +60,9 @@ void main() {
     final launches = recordLaunches();
     await pumpApp(tester, {'web_demo_seeded': true});
 
-    await tester.tap(find.descendant(of: card, matching: find.byTooltip('Close')));
+    await tester.tap(
+      find.descendant(of: card, matching: find.byTooltip('Close')),
+    );
     await tester.pumpAndSettle();
     expect(card, findsNothing);
     expect(launches, isEmpty);
@@ -94,8 +96,9 @@ void main() {
       );
       expect(paragraph.didExceedMaxLines, isFalse, reason: text);
     }
+    // The IconButton's own box: its tap target, padded to 48 on a phone.
     final close = tester.getRect(
-      find.descendant(of: card, matching: find.byTooltip('Close')),
+      find.descendant(of: card, matching: find.byType(IconButton)),
     );
     expect(close.right, lessThanOrEqualTo(360));
     expect(close.width, greaterThanOrEqualTo(48));
