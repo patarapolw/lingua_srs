@@ -48,3 +48,27 @@ apksigner verify --print-certs build/app/outputs/flutter-apk/app-release.apk
 Its SHA-256 digest must match the fingerprint recorded with the key backup.
 
 Each release raises the version in `pubspec.yaml` (`1.0.1+2`: the number after `+` is the Android `versionCode`). Android won't install a lower `versionCode` over a higher one.
+
+## Installing from GitHub Releases
+
+What someone installing the app goes through, for the release notes to say.
+
+### On the phone
+
+1. Download the APK from the release's page.
+2. Open it, from the browser's download notice or the file manager. The first time, Android asks to allow that app to install unknown apps: allow it.
+3. Google Play Protect warns that it doesn't know the app, and may warn twice: tap *More details*, then *Install anyway*.
+
+On a Samsung phone with Auto Blocker on (Settings, Security and privacy), the install is blocked until Auto Blocker is turned off.
+
+### With adb, from a computer
+
+```sh
+adb install -r LinguaSRS-1.0.0.apk
+```
+
+Some devices, Samsung's among them, refuse an APK sent over adb (`INSTALL_FAILED_VERIFICATION_FAILURE: Install not allowed`). Copy it to the device and open it there instead.
+
+### Updating
+
+Download the new APK and open it: Android offers *Update*, without the Play Protect warning, and lessons and progress are kept. Don't uninstall first; that deletes them. An APK that isn't signed with the release key (any build made without `key.properties`) can't update a released app.
