@@ -124,11 +124,13 @@ class _SettingsViewState extends State<SettingsView> {
   final _syncConfirmPasswordController = TextEditingController();
   final _syncConfirmationCodeController = TextEditingController();
   final _syncRecoveryCodeController = TextEditingController();
+  final _currentSyncPasswordController = TextEditingController();
   final _newSyncPasswordController = TextEditingController();
   final _newSyncConfirmPasswordController = TextEditingController();
   late bool _darkMode = widget.isDarkMode;
   bool _obscureSyncPassword = true;
   bool _obscureSyncConfirmPassword = true;
+  bool _obscureCurrentSyncPassword = true;
   bool _obscureNewSyncPassword = true;
   bool _obscureNewSyncConfirmPassword = true;
   bool _creatingSyncAccount = false;
@@ -172,6 +174,9 @@ class _SettingsViewState extends State<SettingsView> {
   late bool _noNewCardLimit;
   String? _maxNewCardsError;
   String? _syncError;
+
+  /// Set when the password typed as the current one is wrong (#437).
+  String? _currentPasswordError;
   SyncAccountService get _syncAccounts =>
       widget.syncAccountService ?? SyncAccountService();
   String? get _newAccountPasswordError =>
@@ -192,6 +197,7 @@ class _SettingsViewState extends State<SettingsView> {
   bool get _hasConfirmationCode =>
       _syncConfirmationCodeController.text.length == 8;
   bool get _canChangePassword =>
+      _currentSyncPasswordController.text.isNotEmpty &&
       _changedPasswordError == null &&
       _newSyncPasswordController.text == _newSyncConfirmPasswordController.text;
 
@@ -378,6 +384,7 @@ class _SettingsViewState extends State<SettingsView> {
     _syncConfirmPasswordController.dispose();
     _syncConfirmationCodeController.dispose();
     _syncRecoveryCodeController.dispose();
+    _currentSyncPasswordController.dispose();
     _newSyncPasswordController.dispose();
     _newSyncConfirmPasswordController.dispose();
     super.dispose();
@@ -805,17 +812,33 @@ class _SettingsViewState extends State<SettingsView> {
     }
     setState(() {
       _syncError = null;
+      _currentPasswordError = null;
       _saving = true;
     });
     try {
-      final updated = await _syncAccounts.changePassword(current, newPassword);
+      final updated = await _syncAccounts.changePassword(
+        current,
+        newPassword,
+        currentPassword: _currentSyncPasswordController.text,
+      );
       if (!mounted) return;
       await context.read<AppProvider>().setSyncPairing(updated);
       if (mounted) {
+        _currentSyncPasswordController.clear();
         _newSyncPasswordController.clear();
         _newSyncConfirmPasswordController.clear();
         setState(() => _changingSyncPassword = false);
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text(
+              'Sync password changed. Other devices signed in to this '
+              'account need to sign in again with the new password.',
+            ),
+          ),
+        );
       }
+    } on WrongCurrentPasswordException catch (error) {
+      if (mounted) setState(() => _currentPasswordError = '$error');
     } catch (error) {
       if (mounted) {
         setState(() => _syncError = describeSyncError(error, signedIn: true));
@@ -900,6 +923,7 @@ class _SettingsViewState extends State<SettingsView> {
         _syncConfirmPasswordController.clear();
         _syncConfirmationCodeController.clear();
         _syncRecoveryCodeController.clear();
+        _currentSyncPasswordController.clear();
         _newSyncPasswordController.clear();
         _newSyncConfirmPasswordController.clear();
         _creatingSyncAccount = false;
@@ -1920,6 +1944,30 @@ class _SettingsViewState extends State<SettingsView> {
                       if (_changingSyncPassword) ...[
                         const SizedBox(height: 12),
                         TextField(
+                          controller: _currentSyncPasswordController,
+                          obscureText: _obscureCurrentSyncPassword,
+                          autocorrect: false,
+                          enableSuggestions: false,
+                          autofillHints: const [AutofillHints.password],
+                          onChanged: (_) => setState(() {
+                            _syncError = null;
+                            _currentPasswordError = null;
+                          }),
+                          decoration: InputDecoration(
+                            labelText: 'Current sync password',
+                            border: const OutlineInputBorder(),
+                            errorText: _currentPasswordError,
+                            suffixIcon: _passwordVisibilityButton(
+                              _obscureCurrentSyncPassword,
+                              () => setState(
+                                () => _obscureCurrentSyncPassword =
+                                    !_obscureCurrentSyncPassword,
+                              ),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(height: 12),
+                        TextField(
                           controller: _newSyncPasswordController,
                           obscureText: _obscureNewSyncPassword,
                           autocorrect: false,
@@ -2008,6 +2056,8 @@ class _SettingsViewState extends State<SettingsView> {
                                   : () => setState(() {
                                       _changingSyncPassword = false;
                                       _syncError = null;
+                                      _currentPasswordError = null;
+                                      _currentSyncPasswordController.clear();
                                       _newSyncPasswordController.clear();
                                       _newSyncConfirmPasswordController.clear();
                                     }),

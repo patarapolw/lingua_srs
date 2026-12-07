@@ -94,7 +94,7 @@ A problem never changes the lessons on the device.
 
 ## Change the password
 
-On a signed-in device, open **Settings → Sync → Change password**, then **Save new password**. Nothing is encrypted again, so it is quick. Your other devices report that the server no longer accepts their sign-in until you sign them in again with the new password.
+On a signed-in device, open **Settings → Sync → Change password**, enter your current password and the new one, then **Save new password**. A wrong current password is refused before anything is sent, and the app says when the password has changed. Nothing is encrypted again, so it is quick. Your other devices report that the server no longer accepts their sign-in until you sign them in again with the new password.
 
 ## Sign out or delete the account
 
