@@ -20,6 +20,15 @@ typedef SyncKeyDeriver = Future<SyncAccountKeys> Function({
   required String password,
 });
 
+/// The password typed as the current one is not the one this device signed
+/// in with (#437).
+class WrongCurrentPasswordException implements Exception {
+  const WrongCurrentPasswordException();
+
+  @override
+  String toString() => 'That is not the current sync password.';
+}
+
 class SyncAccountService {
   final http.Client Function() _clientFactory;
   final bool _allowCustomServer;
@@ -173,10 +182,20 @@ class SyncAccountService {
     }
   }
 
+  /// Changes the account's password to [newPassword]. [currentPassword] is
+  /// what the learner typed as the current one: it must match the password
+  /// this device signed in with, or [WrongCurrentPasswordException] is
+  /// thrown before anything reaches the server, so whoever holds an
+  /// unlocked device can't lock the account's other devices out (#437).
   Future<SyncPairing> changePassword(
     SyncPairing current,
-    String newPassword,
-  ) async {
+    String newPassword, {
+    required String currentPassword,
+  }) async {
+    if (SyncAccountCrypto.normalizePassword(currentPassword) !=
+        SyncAccountCrypto.normalizePassword(current.password)) {
+      throw const WrongCurrentPasswordException();
+    }
     await _checkPassword(newPassword);
     final currentKeys = await _keys(current.email, current.password);
     final client = _client(current, currentKeys.authKey);

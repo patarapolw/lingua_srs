@@ -155,7 +155,11 @@ void main() {
       }),
     );
 
-    final updated = await service.changePassword(current, newPassword);
+    final updated = await service.changePassword(
+      current,
+      newPassword,
+      currentPassword: current.password,
+    );
 
     expect(updated.password, newPassword);
     expect(updateRequest?.method, 'PUT');
@@ -543,16 +547,44 @@ void main() {
       const newPassword = 'test-only-new-password-for-account';
       final service = serviceFor();
 
-      final updated = await service.changePassword(pairing, newPassword);
+      final updated = await service.changePassword(
+        pairing,
+        newPassword,
+        currentPassword: _password,
+      );
       await serviceFor().unlockDataKey(updated);
 
       expect(derived, ['$_email|$_password', '$_email|$newPassword']);
     });
 
+    test('a wrong current password changes nothing and reaches no server '
+        '(#437)', () async {
+      final requests = <http.Request>[];
+      final service = SyncAccountService(
+        clientFactory: () => MockClient((request) async {
+          requests.add(request);
+          return _json({'status': 'ok'});
+        }),
+      );
+
+      await expectLater(
+        service.changePassword(
+          pairing,
+          'test-only-new-password-for-account',
+          currentPassword: 'not-the-current-password',
+        ),
+        throwsA(isA<WrongCurrentPasswordException>()),
+      );
+      expect(requests, isEmpty);
+    });
+
     test('a refused password change clears the keys', () async {
       await expectLater(
-        serviceFor(failAccount: true)
-            .changePassword(pairing, 'test-only-new-password-for-account'),
+        serviceFor(failAccount: true).changePassword(
+          pairing,
+          'test-only-new-password-for-account',
+          currentPassword: _password,
+        ),
         throwsA(anything),
       );
       await serviceFor().validateCredentials(pairing);

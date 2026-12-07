@@ -48,6 +48,26 @@ class _FakeSyncAccountService extends SyncAccountService {
   bool credentialsValidated = false;
   String? confirmedCode;
   String? redeemedLink;
+  String? changedTo;
+
+  /// Checks the current password as the real service does, without the
+  /// server.
+  @override
+  Future<SyncPairing> changePassword(
+    SyncPairing current,
+    String newPassword, {
+    required String currentPassword,
+  }) async {
+    if (currentPassword != current.password) {
+      throw const WrongCurrentPasswordException();
+    }
+    changedTo = newPassword;
+    return SyncPairing(
+      endpoint: current.endpoint,
+      email: current.email,
+      password: newPassword,
+    );
+  }
 
   @override
   Future<void> validateCredentials(SyncPairing pairing) async {
@@ -586,6 +606,86 @@ void main() {
           .text;
       expect(password, isNotEmpty);
       expect(confirmation, password);
+    });
+
+    group('changing the password (#437)', () {
+      const newPassword = 'test-only-new-password-for-sync';
+      final currentField = find.widgetWithText(
+        TextField,
+        'Current sync password',
+      );
+      Finder saveButton() =>
+          find.widgetWithText(FilledButton, 'Save new password');
+
+      Future<_FakeSyncAccountService> openForm(WidgetTester tester) async {
+        final provider = await loadedProvider(tester, {
+          'lingua_srs_sync_pairing': pairing.link,
+        });
+        final service = _FakeSyncAccountService();
+        await openSettings(tester, provider, syncAccountService: service);
+        await tapText(tester, 'Change password');
+        await tester.enterText(
+          find.widgetWithText(TextField, 'New sync password'),
+          newPassword,
+        );
+        await tester.enterText(
+          find.widgetWithText(TextField, 'Confirm new sync password'),
+          newPassword,
+        );
+        await tester.pumpAndSettle();
+        return service;
+      }
+
+      testWidgets('asks for the current password first', (tester) async {
+        await openForm(tester);
+        expect(currentField, findsOneWidget);
+        expect(tester.widget<TextField>(currentField).obscureText, isTrue);
+        // The new password alone is not enough.
+        expect(tester.widget<FilledButton>(saveButton()).onPressed, isNull);
+
+        await tester.enterText(currentField, _password);
+        await tester.pumpAndSettle();
+        expect(tester.widget<FilledButton>(saveButton()).onPressed, isNotNull);
+      });
+
+      testWidgets('a wrong current password is refused under its field', (
+        tester,
+      ) async {
+        final service = await openForm(tester);
+        await tester.enterText(currentField, 'not-the-current-password');
+        await tester.pumpAndSettle();
+        await tester.ensureVisible(saveButton());
+        await tester.tap(saveButton());
+        await tester.pumpAndSettle();
+
+        expect(service.changedTo, isNull);
+        expect(
+          tester.widget<TextField>(currentField).decoration!.errorText,
+          'That is not the current sync password.',
+        );
+        // Still open, to try again.
+        expect(find.text('Save new password'), findsOneWidget);
+
+        await tester.enterText(currentField, _password);
+        await tester.pumpAndSettle();
+        expect(
+          tester.widget<TextField>(currentField).decoration!.errorText,
+          isNull,
+        );
+      });
+
+      testWidgets('says when the password changed', (tester) async {
+        final service = await openForm(tester);
+        await tester.enterText(currentField, _password);
+        await tester.pumpAndSettle();
+        await tester.ensureVisible(saveButton());
+        await tester.tap(saveButton());
+        await tester.pumpAndSettle();
+
+        expect(service.changedTo, newPassword);
+        expect(find.textContaining('Sync password changed.'), findsOneWidget);
+        expect(find.text('Save new password'), findsNothing);
+      });
     });
 
     testWidgets('pair another device displays and copies a QR invite', (
