@@ -12,6 +12,7 @@ import 'package:lingua_srs/models/typed_question.dart';
 import 'package:lingua_srs/services/storage/backup_service.dart';
 import 'package:lingua_srs/services/storage/library_store.dart';
 import 'package:lingua_srs/services/storage/storage_service.dart';
+import 'package:lingua_srs/services/study/review_log_store.dart';
 import 'package:lingua_srs/services/sync/sync_pairing.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -160,7 +161,7 @@ void main() {
     expect(restored.values.single.toJson(), question.toJson());
   });
 
-  test('backup keeps the review log and restore returns it', () async {
+  ReviewLogEntry reviewLogEntry(int hour) {
     final state = ReviewCardState(
       status: SrsStatus.review,
       interval: 6,
@@ -169,8 +170,8 @@ void main() {
       lapses: 0,
       due: DateTime.utc(2026, 12, 1),
     );
-    final entry = ReviewLogEntry(
-      at: DateTime.utc(2026, 12, 2, 9),
+    return ReviewLogEntry(
+      at: DateTime.utc(2026, 12, 2, hour),
       cardId: 'v-apple_targetToNative',
       wordId: 'v-apple',
       direction: CardDirection.targetToNative,
@@ -181,6 +182,15 @@ void main() {
       before: state,
       after: state,
     );
+  }
+
+  File reviewLogFile() => File(
+    '${storageDirectory.path}${Platform.pathSeparator}'
+    '${ReviewLogStore.fileName}',
+  );
+
+  test('backup keeps the review log and restore returns it', () async {
+    final entry = reviewLogEntry(9);
     await StorageService.saveReviewLog([entry]);
     final backup = await BackupService.createBackup();
     await StorageService.saveReviewLog([]);
@@ -190,6 +200,54 @@ void main() {
     final restored = await StorageService.loadReviewLog();
     expect(restored.single.toJson(), entry.toJson());
   });
+
+  test('a backup carries the review log from its file, as older backups '
+      'did from the preference', () async {
+    final log = [reviewLogEntry(9), reviewLogEntry(10)];
+    await StorageService.saveReviewLog(log);
+    expect(reviewLogFile().existsSync(), isTrue);
+
+    final backup = jsonDecode(await BackupService.createBackup()) as Map;
+
+    final preferences = backup['preferences'] as Map;
+    expect(jsonDecode(preferences[ReviewLogStore.prefsKey] as String), [
+      for (final entry in log) entry.toJson(),
+    ]);
+  });
+
+  test('a restore writes the review log to its file, from an older backup '
+      'with the log in the preference too', () async {
+    final log = [reviewLogEntry(9), reviewLogEntry(10)];
+    final backup = jsonDecode(await BackupService.createBackup()) as Map;
+    // As an older version wrote it: the log in the preference.
+    (backup['preferences'] as Map)[ReviewLogStore.prefsKey] = jsonEncode([
+      for (final entry in log) entry.toJson(),
+    ]);
+    await StorageService.saveReviewLog([reviewLogEntry(8)]);
+
+    await BackupService.restoreBackup(jsonEncode(backup));
+
+    final prefs = await SharedPreferences.getInstance();
+    expect(prefs.containsKey(ReviewLogStore.prefsKey), isFalse);
+    expect(const LineSplitter().convert(reviewLogFile().readAsStringSync()), [
+      for (final entry in log) jsonEncode(entry.toJson()),
+    ]);
+    expect(
+      (await StorageService.loadReviewLog()).map((entry) => entry.toJson()),
+      [for (final entry in log) entry.toJson()],
+    );
+  });
+
+  test('restoring a backup without a review log removes the log', () async {
+    final backup = await BackupService.createBackup();
+    await StorageService.saveReviewLog([reviewLogEntry(9)]);
+
+    await BackupService.restoreBackup(backup);
+
+    expect(reviewLogFile().existsSync(), isFalse);
+    expect(await StorageService.loadReviewLog(), isEmpty);
+  });
+
   test(
     'backup keeps suggested question taps and restore returns them',
     () async {

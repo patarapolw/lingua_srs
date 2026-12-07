@@ -1127,10 +1127,12 @@ class _SettingsViewState extends State<SettingsView> {
     }
     setState(() => _saving = true);
     try {
+      // The file as it is: one review per line, in the order recorded.
+      final jsonl = await StorageService.reviewLogJsonl();
       final saved = await FilePicker.saveFile(
         dialogTitle: 'Save review log',
         fileName: ReviewLog.exportFileName,
-        bytes: Uint8List.fromList(utf8.encode(ReviewLog.toJsonl(entries))),
+        bytes: Uint8List.fromList(utf8.encode(jsonl)),
       );
       if (saved != null) {
         messenger.showSnackBar(

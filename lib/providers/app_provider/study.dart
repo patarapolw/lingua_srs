@@ -467,7 +467,7 @@ mixin _StudyArea on _AppProviderState {
           answerMs: log.answerMs,
         ),
       );
-      await StorageService.saveReviewLog(_reviewLog);
+      await StorageService.appendReviewLog(_reviewLog);
     }
     final date = DateTime(now.year, now.month, now.day);
     _dailyReviewCounts[date] = (_dailyReviewCounts[date] ?? 0) + 1;

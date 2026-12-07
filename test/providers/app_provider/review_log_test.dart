@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lingua_srs/models/lesson.dart';
 import 'package:lingua_srs/models/review_log_entry.dart';
@@ -110,6 +112,38 @@ void main() {
 
     expect(provider.reviewLog, isEmpty);
     expect(await StorageService.loadReviewLog(), isEmpty);
+  });
+
+  test('each rating adds a line to the saved log; undo takes back only its '
+      'own', () async {
+    final first = DateTime.now();
+    final second = first.add(const Duration(seconds: 5));
+    await provider.recordCardReview(
+      word.cardTargetToNative,
+      SrsRating.good,
+      at: first,
+      log: context,
+    );
+    final one = await StorageService.reviewLogJsonl();
+    expect(const LineSplitter().convert(one), hasLength(1));
+
+    await provider.recordCardReview(
+      word.cardNativeToTarget,
+      SrsRating.again,
+      at: second,
+      log: context,
+    );
+    final two = await StorageService.reviewLogJsonl();
+    expect(two, startsWith(one));
+    expect(const LineSplitter().convert(two), hasLength(2));
+
+    await provider.undoCardReview(second, SrsRating.again, language: 'ko');
+
+    expect(await StorageService.reviewLogJsonl(), one);
+    expect(
+      (await StorageService.loadReviewLog()).single.toJson(),
+      provider.reviewLog.single.toJson(),
+    );
   });
 
   test('re-rating updates the entry to the new rating and schedule', () async {

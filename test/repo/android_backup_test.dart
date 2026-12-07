@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lingua_srs/services/storage/library_store.dart';
+import 'package:lingua_srs/services/study/review_log_store.dart';
 
 /// Android's own backup copies lessons and progress to the Google account
 /// and to a new phone, but never secure storage: the secrets stay on the
@@ -24,6 +25,8 @@ void main() {
     '<include domain="file" path="lesson_markdown"/>',
     // Lessons, shared vocab and sentences.
     '<include domain="file" path="${LibraryStore.folderName}"/>',
+    // The review log, which older versions kept in the preferences.
+    '<include domain="file" path="${ReviewLogStore.fileName}"/>',
   ];
 
   String application() {
@@ -68,14 +71,14 @@ void main() {
 
   for (final name in ['cloud-backup', 'device-transfer']) {
     test(
-      '$name includes only preferences, lesson Markdown and the library',
+      '$name includes only preferences, lesson Markdown, the library and the review log',
       () {
         expectOnlyIncludes(extractionRules, name);
       },
     );
   }
 
-  test('full backup content includes only preferences, lesson Markdown and the library', () {
+  test('full backup content includes only preferences, lesson Markdown, the library and the review log', () {
     expectOnlyIncludes(backupRules, 'full-backup-content');
   });
 
