@@ -26,6 +26,14 @@ const _largeScreens = <Size>[
 /// stay short enough to read on a wide window.
 const _columnWidth = 720.0;
 
+/// A phone or tablet, and a desktop, where the study screen adds keyboard
+/// shortcuts to its buttons and a line of them under the buttons. The web
+/// demo in a desktop browser has them too.
+final _platforms = TargetPlatformVariant({
+  TargetPlatform.android,
+  TargetPlatform.windows,
+});
+
 void main() {
   setUpAppHarness();
 
@@ -68,7 +76,7 @@ void main() {
         expect(find.byType(view), findsOneWidget, reason: 'at $size');
       }
     }
-  });
+  }, variant: _platforms);
 
   testWidgets('a review keeps to a readable column on large screens', (
     tester,
@@ -95,8 +103,8 @@ void main() {
     await tester.pumpAndSettle();
     for (final size in _largeScreens) {
       await resize(tester, size);
-      final good = tester.getCenter(find.text('Good'));
-      final again = tester.getCenter(find.text('Again'));
+      final good = tester.getCenter(find.textContaining(RegExp('^Good')));
+      final again = tester.getCenter(find.textContaining(RegExp('^Again')));
       // The rating buttons stay within the column, centred in the window.
       expect(
         (good.dx - again.dx).abs(),
@@ -104,7 +112,7 @@ void main() {
         reason: 'at $size',
       );
     }
-  });
+  }, variant: _platforms);
 
   testWidgets('Settings keeps to a readable column on large screens', (
     tester,
@@ -125,7 +133,7 @@ void main() {
       );
       expect(column.width, lessThanOrEqualTo(_columnWidth), reason: 'at $size');
     }
-  });
+  }, variant: _platforms);
 
   testWidgets('Add Lessons fits large screens', (tester) async {
     final provider = await loadedProvider(tester);
@@ -144,5 +152,5 @@ void main() {
       await resize(tester, size);
       expect(find.byType(YamlImportView), findsOneWidget);
     }
-  });
+  }, variant: _platforms);
 }
