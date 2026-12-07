@@ -1,6 +1,7 @@
-/// Theme, autoplay, review limits, backup, AI key and sync.
+/// Theme, autoplay, review limits, backup, AI key, sync and About.
 library;
 
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/foundation.dart' show kIsWeb;
@@ -10,6 +11,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 import 'package:provider/provider.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../providers/app_provider.dart';
 import '../services/perf_log.dart';
@@ -22,6 +24,7 @@ import '../services/sync/sync_client.dart';
 import '../services/sync/sync_error_text.dart';
 import '../services/sync/sync_pairing.dart';
 import '../services/sync/sync_password_policy.dart';
+import '../services/update/update_check.dart';
 import '../services/web_demo.dart';
 import '../widgets/ai/ai_settings_fields.dart';
 import '../widgets/dialog_messenger.dart';
@@ -213,6 +216,14 @@ class _SettingsViewState extends State<SettingsView> {
     _maxNewCardsController = TextEditingController();
     _showLanguage(provider.activeLanguage);
     provider.addListener(_followLanguage);
+    // For About; null where it can't be read.
+    unawaited(
+      UpdateCheck.currentVersion().then((_) {
+        if (mounted) setState(() {});
+      }),
+    );
+    // Settings shows the update at the top, so the gear loses its dot.
+    unawaited(provider.markUpdateSeen());
     if (widget.showBackup) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         final backup = _backupKey.currentContext;
@@ -1399,6 +1410,10 @@ class _SettingsViewState extends State<SettingsView> {
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
+                  if (provider.availableUpdate case final update?) ...[
+                    _UpdateAvailableCard(update: update),
+                    const SizedBox(height: 16),
+                  ],
                   if (widget.onToggleTheme != null)
                     Row(
                       children: [
@@ -2068,6 +2083,8 @@ class _SettingsViewState extends State<SettingsView> {
                     const SizedBox(height: 24),
                   ],
                   if (!WebDemo.enabled) ..._aiSection(theme, provider),
+                  const SizedBox(height: 24),
+                  ..._aboutSection(theme, provider),
                 ],
               ),
             ),
@@ -2082,6 +2099,26 @@ class _SettingsViewState extends State<SettingsView> {
   String get _languageAiName => LanguageSelector.nameOf(
     AiQuestionSuggestions.learnerKey(_limitsLanguage!),
   );
+
+  /// The installed version, and the switch for the update check (#355).
+  List<Widget> _aboutSection(ThemeData theme, AppProvider provider) => [
+    Text('About', style: theme.textTheme.titleSmall),
+    const SizedBox(height: 8),
+    Text(
+      UpdateCheck.current == null
+          ? 'LinguaSRS'
+          : 'LinguaSRS ${UpdateCheck.current}',
+    ),
+    if (provider.updateCheckSupported)
+      SwitchListTile(
+        key: const ValueKey('update-check-switch'),
+        contentPadding: EdgeInsets.zero,
+        title: const Text('Check for new versions'),
+        subtitle: const Text('Once a day, asks GitHub for the latest release.'),
+        value: provider.updateCheckOn,
+        onChanged: provider.setUpdateCheckOn,
+      ),
+  ];
 
   List<Widget> _aiSection(ThemeData theme, AppProvider provider) => [
     Row(
@@ -2113,4 +2150,35 @@ class _SettingsViewState extends State<SettingsView> {
       ),
     ],
   ];
+}
+
+/// A newer version on GitHub (#355), at the top of Settings until it is
+/// installed. Tapping it opens the release's page, where the APK is.
+class _UpdateAvailableCard extends StatelessWidget {
+  const _UpdateAvailableCard({required this.update});
+
+  final AvailableUpdate update;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    return Card(
+      key: const ValueKey('update-available'),
+      margin: EdgeInsets.zero,
+      color: colors.primaryContainer,
+      child: ListTile(
+        leading: Icon(Icons.system_update_outlined, color: colors.primary),
+        title: Text('Version ${update.version} is available'),
+        subtitle: Text(
+          'You have ${UpdateCheck.current}. Opens the download page on '
+          'GitHub.',
+        ),
+        trailing: const Icon(Icons.open_in_new),
+        onTap: () => launchUrl(
+          Uri.parse(update.url),
+          mode: LaunchMode.externalApplication,
+        ),
+      ),
+    );
+  }
 }

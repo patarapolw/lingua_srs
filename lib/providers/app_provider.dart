@@ -42,6 +42,7 @@ import '../services/storage/leftover_data.dart';
 import '../services/storage/storage_service.dart';
 import '../services/study/study_queue_order.dart';
 import '../services/sync/sync_account_service.dart';
+import '../services/update/update_check.dart';
 import '../services/sync/sync_apply.dart';
 import '../services/sync/sync_client.dart';
 import '../services/sync/sync_engine.dart';
@@ -73,6 +74,7 @@ part 'app_provider/ai.dart';
 part 'app_provider/lessons.dart';
 part 'app_provider/cleanup.dart';
 part 'app_provider/backup.dart';
+part 'app_provider/update.dart';
 
 class StudyCardItem {
   final VocabItem vocab;
@@ -153,7 +155,8 @@ class AppProvider extends _AppProviderState
         _AiArea,
         _LessonsArea,
         _CleanupArea,
-        _BackupArea {
+        _BackupArea,
+        _UpdateArea {
   AppProvider() {
     init();
   }
@@ -217,6 +220,7 @@ class AppProvider extends _AppProviderState
     );
     _typedQuestions = await StorageService.loadTypedQuestions();
     await BackupSchedule.load();
+    await UpdateCheck.load();
     _reviewLog = await StorageService.loadReviewLog();
     _suggestedQuestionTaps = await StorageService.loadSuggestedQuestionTaps();
     _dailyReviewCounts = await StorageService.loadDailyReviewCounts();
@@ -266,6 +270,8 @@ class AppProvider extends _AppProviderState
 
     _isLoading = false;
     notifyListeners();
+    // At most once a day, on Android only; a failure is silent.
+    unawaited(checkForUpdate());
   }
 
   /// Adds the web demo's sample lessons on a first visit ([WebDemo]). If

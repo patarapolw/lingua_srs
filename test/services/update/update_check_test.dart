@@ -1,0 +1,179 @@
+import 'dart:convert';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+import 'package:lingua_srs/services/update/update_check.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+/// The update check (#355): which versions count as newer, and when GitHub
+/// is asked.
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+
+  group('AppVersion', () {
+    test('reads release tags and pubspec versions', () {
+      expect(AppVersion.tryParse('1.2.3'), const AppVersion(1, 2, 3));
+      expect(AppVersion.tryParse('v1.2.3'), const AppVersion(1, 2, 3));
+      expect(AppVersion.tryParse('1.2.3+4'), const AppVersion(1, 2, 3));
+      expect(AppVersion.tryParse('1.2'), const AppVersion(1, 2, 0));
+    });
+
+    test('leaves out pre-releases and anything else', () {
+      expect(AppVersion.tryParse('1.2.3-beta.1'), isNull);
+      expect(AppVersion.tryParse('latest'), isNull);
+      expect(AppVersion.tryParse(''), isNull);
+    });
+
+    test('compares by number, not as text', () {
+      expect(const AppVersion(1, 10, 0) > const AppVersion(1, 9, 9), isTrue);
+      expect(const AppVersion(2, 0, 0) > const AppVersion(1, 99, 99), isTrue);
+      expect(const AppVersion(1, 0, 0) > const AppVersion(1, 0, 0), isFalse);
+    });
+  });
+
+  group('UpdateCheckState.newerThan', () {
+    const latest = UpdateCheckState(
+      latestVersion: '1.0.1',
+      latestUrl: 'https://github.com/patarapolw/lingua_srs/releases/tag/v1.0.1',
+    );
+
+    test('offers a newer release', () {
+      final update = latest.newerThan(const AppVersion(1, 0, 0));
+      expect(update?.version, const AppVersion(1, 0, 1));
+      expect(update?.url, latest.latestUrl);
+    });
+
+    test('offers nothing once it is installed, or with the check off', () {
+      expect(latest.newerThan(const AppVersion(1, 0, 1)), isNull);
+      expect(latest.newerThan(const AppVersion(1, 1, 0)), isNull);
+      expect(latest.newerThan(null), isNull);
+      expect(
+        latest.copyWith(checkOn: false).newerThan(const AppVersion(1, 0, 0)),
+        isNull,
+      );
+    });
+  });
+
+  group('UpdateCheck.check', () {
+    var now = DateTime.utc(2026, 12, 7, 10);
+    late List<http.Request> requests;
+    late http.Response Function() reply;
+
+    String release({
+      String tag = 'v1.0.1',
+      bool prerelease = false,
+      bool draft = false,
+    }) => jsonEncode({
+      'tag_name': tag,
+      'html_url': 'https://github.com/patarapolw/lingua_srs/releases/tag/$tag',
+      'prerelease': prerelease,
+      'draft': draft,
+    });
+
+    setUp(() {
+      SharedPreferences.setMockInitialValues({});
+      UpdateCheck.resetForTesting();
+      UpdateCheck.debugSupported = true;
+      now = DateTime.utc(2026, 12, 7, 10);
+      UpdateCheck.clockForTesting = () => now;
+      requests = [];
+      reply = () => http.Response(release(), 200);
+      UpdateCheck.clientFactoryForTesting = () => MockClient((request) async {
+        requests.add(request);
+        return reply();
+      });
+    });
+    tearDown(UpdateCheck.resetForTesting);
+
+    test(
+      'asks for the latest release and keeps its version and page',
+      () async {
+        final state = await UpdateCheck.check();
+        expect(requests.single.url, UpdateCheck.latestReleaseUri);
+        expect(state.latestVersion, '1.0.1');
+        expect(
+          state.latestUrl,
+          'https://github.com/patarapolw/lingua_srs/releases/tag/v1.0.1',
+        );
+        expect(state.lastCheckedAt, now);
+
+        // Saved, for the next start.
+        final prefs = await SharedPreferences.getInstance();
+        final saved = UpdateCheckState.fromJson(
+          jsonDecode(prefs.getString(UpdateCheck.prefsKey)!)
+              as Map<String, dynamic>,
+        );
+        expect(saved.latestVersion, '1.0.1');
+      },
+    );
+
+    test('asks at most once a day', () async {
+      await UpdateCheck.check();
+      now = now.add(const Duration(hours: 23));
+      await UpdateCheck.check();
+      expect(requests, hasLength(1));
+
+      now = now.add(const Duration(hours: 1));
+      await UpdateCheck.check();
+      expect(requests, hasLength(2));
+    });
+
+    test('asks again when the last check is in the future', () async {
+      await UpdateCheck.check();
+      // The clock was set back.
+      now = now.subtract(const Duration(days: 3));
+      await UpdateCheck.check();
+      expect(requests, hasLength(2));
+    });
+
+    test('keeps no pre-release or draft', () async {
+      reply = () => http.Response(release(prerelease: true), 200);
+      expect((await UpdateCheck.check()).latestVersion, isNull);
+
+      now = now.add(UpdateCheck.interval);
+      reply = () => http.Response(release(draft: true), 200);
+      expect((await UpdateCheck.check()).latestVersion, isNull);
+    });
+
+    test('with no release yet, forgets the last one and waits a day', () async {
+      await UpdateCheck.check();
+      now = now.add(UpdateCheck.interval);
+      reply = () => http.Response('{"message":"Not Found"}', 404);
+      final state = await UpdateCheck.check();
+      expect(state.latestVersion, isNull);
+      expect(state.lastCheckedAt, now);
+    });
+
+    test('a failed request is silent and tried at the next start', () async {
+      UpdateCheck.clientFactoryForTesting = () => MockClient((request) async {
+        requests.add(request);
+        throw http.ClientException('offline');
+      });
+      final state = await UpdateCheck.check();
+      expect(state.lastCheckedAt, isNull);
+
+      await UpdateCheck.check();
+      expect(requests, hasLength(2));
+    });
+
+    test('never asks with the check off or in a build without it', () async {
+      await UpdateCheck.setCheckOn(false);
+      await UpdateCheck.check();
+      expect(requests, isEmpty);
+
+      await UpdateCheck.setCheckOn(true);
+      UpdateCheck.debugSupported = false;
+      await UpdateCheck.check();
+      expect(requests, isEmpty);
+    });
+
+    test('turned back on, asks at once', () async {
+      await UpdateCheck.check();
+      await UpdateCheck.setCheckOn(false);
+      await UpdateCheck.setCheckOn(true);
+      await UpdateCheck.check();
+      expect(requests, hasLength(2));
+    });
+  });
+}

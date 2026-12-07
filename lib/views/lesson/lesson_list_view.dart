@@ -903,8 +903,15 @@ class LessonListView extends StatelessWidget {
               },
             ),
             IconButton(
-              icon: const Icon(Icons.settings_outlined),
-              tooltip: 'Settings',
+              // A dot while a newer version, not yet shown in Settings, is
+              // on GitHub (#355).
+              icon: Badge(
+                isLabelVisible: provider.updateBadgeShown,
+                child: const Icon(Icons.settings_outlined),
+              ),
+              tooltip: provider.updateBadgeShown
+                  ? 'Settings: a new version is available'
+                  : 'Settings',
               onPressed: () => SettingsView.show(
                 context,
                 isDarkMode: isDarkMode,

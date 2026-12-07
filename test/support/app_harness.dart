@@ -10,6 +10,7 @@ import 'package:lingua_srs/services/audio/tts_voice.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lingua_srs/services/storage/backup_schedule.dart';
+import 'package:lingua_srs/services/update/update_check.dart';
 import 'package:lingua_srs/main.dart';
 import 'package:lingua_srs/models/vocab_merge_record.dart';
 import 'package:lingua_srs/providers/app_provider.dart';
@@ -72,6 +73,7 @@ void setUpAppHarness() {
   setUp(setUpSecretStorage);
   // The backup state is read once and kept; each test starts without it.
   setUp(BackupSchedule.resetForTesting);
+  setUp(UpdateCheck.resetForTesting);
   keepLibraryInPreferences();
   const pathProviderChannel = MethodChannel('plugins.flutter.io/path_provider');
   const appLinksChannel = MethodChannel('com.llfbandit.app_links/events');

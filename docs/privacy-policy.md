@@ -4,7 +4,7 @@ Effective date: 18 November 2026
 
 This policy explains what the LinguaSRS app and its optional sync server do with your data. It covers the app on every platform it is released for (Android through Google Play, and the Windows and Linux builds on GitHub Releases), the [web demo](#web-demo) and the hosted sync server.
 
-In short: your lessons and progress stay on your device. Nothing leaves it unless you use a feature that needs the internet, such as sync, AI chats, online voices or lessons that load media from the web. The app has no ads, no analytics and no crash reporting. If you use sync, the server stores your email address and your data in a form only your devices can decrypt.
+In short: your lessons and progress stay on your device. Nothing leaves it unless you use a feature that needs the internet, such as sync, AI chats, online voices or lessons that load media from the web. On Android, the app also asks GitHub once a day whether a new version is out, which you can turn off. The app has no ads, no analytics and no crash reporting. If you use sync, the server stores your email address and your data in a form only your devices can decrypt.
 
 ## Who is responsible
 
@@ -98,6 +98,10 @@ The AI features only work after you enter your own DeepSeek API key, and they ca
 - **Suggested questions, hints and duplicate suggestions**: the words and meanings involved (for duplicates across your whole collection, a list of your words with their meanings and parts of speech).
 
 DeepSeek's use of this data is governed by its own terms and your agreement with it. [DeepSeek privacy policy](https://cdn.deepseek.com/policies/en-US/deepseek-privacy-policy.html)
+
+### GitHub (update check, Android)
+
+Once a day, the Android app asks GitHub for the latest release of LinguaSRS, to tell you in Settings when a newer version is available. The request carries nothing about you or your lessons: GitHub receives only your IP address and the usual request details, such as the app's user agent. Turn it off with *Check for new versions* under *About* in Settings. [GitHub privacy statement](https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement)
 
 ### Text-to-speech
 
