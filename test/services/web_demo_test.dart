@@ -200,10 +200,69 @@ void main() {
 
     expect(find.text('Web demo'), findsOneWidget);
     expect(find.text(WebDemo.settingsNote), findsOneWidget);
+    expect(find.text(WebDemo.appLinkLabel), findsOneWidget);
     expect(find.text('Sync'), findsNothing);
     expect(find.text('AI features'), findsNothing);
     expect(find.textContaining('DeepSeek'), findsNothing);
     expect(find.text('Back up'), findsOneWidget);
+  });
+
+  testWidgets('Settings in the demo links to the Android app in a new tab', (
+    tester,
+  ) async {
+    WebDemo.debugEnabled = true;
+    const channel = MethodChannel('plugins.flutter.io/url_launcher');
+    final calls = <MethodCall>[];
+    final messenger =
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    messenger.setMockMethodCallHandler(channel, (call) async {
+      calls.add(call);
+      return true;
+    });
+    addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+    final provider = await loadedProvider(tester, {'web_demo_seeded': true});
+    tester.view.physicalSize = const Size(1200, 2400);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    await tester.pumpWidget(
+      ChangeNotifierProvider<AppProvider>.value(
+        value: provider,
+        child: const MaterialApp(home: SettingsView()),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    // The note names only what is released: the Android app, without sync.
+    expect(WebDemo.settingsNote, contains('Android app'));
+    expect(WebDemo.settingsNote, isNot(contains('sync')));
+    expect(WebDemo.settingsNote, isNot(contains('desktop')));
+
+    await tester.tap(find.text(WebDemo.appLinkLabel));
+    await tester.pumpAndSettle();
+    expect(calls, hasLength(1));
+    expect(
+      (calls.single.arguments as Map<Object?, Object?>)['url'],
+      WebDemo.androidAppUrl.toString(),
+    );
+  });
+
+  testWidgets('the apps have no link to the Android app in Settings', (
+    tester,
+  ) async {
+    final provider = await loadedProvider(tester);
+    tester.view.physicalSize = const Size(1200, 2400);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    await tester.pumpWidget(
+      ChangeNotifierProvider<AppProvider>.value(
+        value: provider,
+        child: const MaterialApp(home: SettingsView()),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text(WebDemo.appLinkLabel), findsNothing);
   });
 
   test('on the web, lessons\' Markdown is kept in preferences', () async {

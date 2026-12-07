@@ -1628,6 +1628,13 @@ class _SettingsViewState extends State<SettingsView> {
                     Text('Web demo', style: theme.textTheme.titleSmall),
                     const SizedBox(height: 8),
                     const Text(WebDemo.settingsNote),
+                    const SizedBox(height: 12),
+                    OutlinedButton.icon(
+                      onPressed: WebDemo.openAndroidApp,
+                      icon: const Icon(Icons.open_in_new),
+                      label: const Text(WebDemo.appLinkLabel),
+                    ),
+                    const SizedBox(height: 24),
                   ],
                   if (!WebDemo.enabled &&
                       (SyncPairing.defaultEndpoint != null ||
