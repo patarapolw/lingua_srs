@@ -23,8 +23,8 @@ abstract final class WebDemo {
       'This is the web demo. It has no account and no server: lessons and '
       'study progress are kept in this browser only. Back up keeps a copy, '
       'which Restore can open in the Android app. The app adds AI chats and '
-      'suggestions, with your own DeepSeek API key. It is an APK from '
-      'GitHub, installed by hand.';
+      'suggestions, with your own DeepSeek API key. Install it via APK '
+      'from GitHub.';
 
   /// Where to get the app (#447): the latest release's APKs on GitHub, the
   /// only place it is published so far. Add the Play Store here once it is
@@ -44,7 +44,7 @@ abstract final class WebDemo {
 
   /// What the lesson list's card says under [appLinkLabel].
   static const appLinkDetail =
-      'AI chats with your own DeepSeek key. An APK from GitHub.';
+      'AI chats with your own DeepSeek key. Install via APK from GitHub.';
 
   /// Set once the lesson list's card was closed, so it stays closed. Like
   /// [_seededKey], a backup leaves it out.
