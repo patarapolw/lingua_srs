@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import 'yaml_parser_service.dart';
 
@@ -20,9 +21,60 @@ abstract final class WebDemo {
   /// What Settings says about the demo in place of the sync and AI sections.
   static const settingsNote =
       'This is the web demo. It has no account and no server: lessons and '
-      'study progress are kept in this browser only. AI features and sync '
-      'are in the desktop and mobile apps. Back up keeps a copy, which '
-      'Restore can open in the app.';
+      'study progress are kept in this browser only. Back up keeps a copy, '
+      'which Restore can open in the Android app. The app adds AI chats and '
+      'suggestions, with your own DeepSeek API key. Install it via APK '
+      'from GitHub.';
+
+  /// Where to get the app (#447): the latest release's APKs on GitHub, the
+  /// only place it is published so far. Add the Play Store here once it is
+  /// there (#269).
+  static final androidAppUrl = Uri.parse(
+    'https://github.com/patarapolw/lingua_srs/releases/latest',
+  );
+
+  /// The project's page on GitHub: its README, source and issues.
+  static final repoUrl = Uri.parse('https://github.com/patarapolw/lingua_srs');
+
+  /// The label of Settings' button that opens [repoUrl].
+  static const repoLinkLabel = 'View on GitHub';
+
+  /// The label of the buttons that open [androidAppUrl].
+  static const appLinkLabel = 'Get the Android app';
+
+  /// What the lesson list's card says under [appLinkLabel].
+  static const appLinkDetail =
+      'AI chats with your own DeepSeek key. Install via APK from GitHub.';
+
+  /// Set once the lesson list's card was closed, so it stays closed. Like
+  /// [_seededKey], a backup leaves it out.
+  static const _appLinkClosedKey = 'web_demo_app_link_closed';
+
+  /// Whether the lesson list shows its card about the app: in the demo,
+  /// until it is closed.
+  static Future<bool> showAppLink() async {
+    if (!enabled) return false;
+    final prefs = await SharedPreferences.getInstance();
+    return prefs.getBool(_appLinkClosedKey) != true;
+  }
+
+  /// Hides the lesson list's card about the app for good.
+  static Future<void> closeAppLink() async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool(_appLinkClosedKey, true);
+  }
+
+  /// Opens [androidAppUrl] in a new tab, so the demo stays open.
+  static Future<bool> openAndroidApp() => _openInNewTab(androidAppUrl);
+
+  /// Opens [repoUrl] in a new tab, so the demo stays open.
+  static Future<bool> openRepo() => _openInNewTab(repoUrl);
+
+  static Future<bool> _openInNewTab(Uri url) => launchUrl(
+    url,
+    mode: LaunchMode.externalApplication,
+    webOnlyWindowName: '_blank',
+  );
 
   /// The lessons a first visit starts with, and the folder each goes in.
   static const sampleLessons = [

@@ -418,6 +418,61 @@ const checks = {
     await app.shot('revealed');
   },
 
+  /// #447: on a phone, the lesson list and Settings link to the Android app
+  /// on GitHub Releases, and Settings to the repo, each in a new tab, and the lesson list's card stays
+  /// closed once closed.
+  async 'phone-android-app-link'(app) {
+    const releases = 'https://github.com/patarapolw/lingua_srs/releases/latest';
+    const context = app.page.context();
+    // Answers for GitHub, so the check needs no network.
+    await context.route('https://github.com/**', (route) =>
+      route.fulfill({ contentType: 'text/html', body: 'Releases' }),
+    );
+    const opens = async (name, target = releases) => {
+      const [tab] = await Promise.all([
+        context.waitForEvent('page'),
+        app.tap(name),
+      ]);
+      await tab.waitForURL(target);
+      await tab.close();
+      // The demo stays open in its own tab.
+      expect(!app.page.isClosed(), `${name} replaced the demo`);
+    };
+
+    await app.shot('lessons');
+    await opens('Get the Android app');
+    await app.button('Study (').waitFor();
+    const cut = await app.overflowing();
+
+    await app.tap('Settings');
+    // Scrolls until the buttons are in the window: Flutter keeps semantics
+    // nodes a little past the screen's edge, which count as visible.
+    const inWindow = async () => {
+      const box = await app.button('View on GitHub').boundingBox();
+      return box && box.y >= 0 && box.y + box.height <= app.page.viewportSize().height;
+    };
+    for (let i = 0; i < 60 && !(await inWindow()); i++) await app.scroll(400);
+    expect(await inWindow(), 'Settings never scrolled to its links');
+    await app.shot('settings');
+    cut.push(...(await app.overflowing()));
+    await opens('Get the Android app');
+    await opens('View on GitHub', 'https://github.com/patarapolw/lingua_srs');
+    await app.tap('Back');
+
+    await app.tap('Close');
+    expect(
+      (await app.button('Get the Android app').count()) === 0,
+      'the card is still there after Close',
+    );
+    await app.open(app.page.url());
+    expect(
+      (await app.button('Get the Android app').count()) === 0,
+      'the card came back after a reload',
+    );
+    await app.shot('closed');
+    expect(cut.length === 0, `past the screen's edge:\n  ${cut.join('\n  ')}`);
+  },
+
   /// #432: the tab's favicon and the installed app's icons are the app's,
   /// and a maskable icon keeps its design inside the circle Android crops
   /// home-screen icons to.
