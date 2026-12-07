@@ -446,7 +446,7 @@ void main() {
     test('score is the interval in hundredths of a day', () {
       final file = reviewed(
         '<scoreinfo scorefile="Default" score="1650" difficulty="120" '
-        'history="45556" correct="5" incorrect="0" reviewed="5" '
+        'history="65554" correct="5" incorrect="0" reviewed="5" '
         'sincelast="0" firstreviewedtime="${lastSeconds - 86400 * 30}" '
         'lastreviewedtime="$lastSeconds"/>',
       );
@@ -467,11 +467,14 @@ void main() {
       expect(review.repetitions, 5);
       expect(review.lastRating, SrsRating.easy);
       expect(review.lastMistake, isNull);
+      // The grades, for the review log (#426).
+      expect(review.source, 'pleco');
+      expect(review.grades, [4, 5, 5, 5, 6]);
     });
 
     test('a wrong last answer is Again, with no correct answers in a row', () {
       final review = reviewed(
-        '<scoreinfo score="100" difficulty="40" history="5552" '
+        '<scoreinfo score="100" difficulty="40" history="2555" '
         'correct="3" incorrect="1" reviewed="4" '
         'firstreviewedtime="$lastSeconds" lastreviewedtime="$lastSeconds"/>',
       ).reviews.single;
@@ -481,6 +484,23 @@ void main() {
       expect(review.lapses, 1);
       expect(review.easeFactor, 1.3);
       expect(review.lastMistake, review.lastReviewed);
+    });
+
+    test('the history is newest first, and the grades are kept oldest '
+        'first (#426)', () {
+      // Wrong once, long ago, then right three times: as Pleco writes it,
+      // with the newest grade first.
+      final review = reviewed(
+        '<scoreinfo score="1200" difficulty="100" history="5552" '
+        'correct="3" incorrect="1" reviewed="4" '
+        'firstreviewedtime="${lastSeconds - 86400 * 40}" '
+        'lastreviewedtime="$lastSeconds"/>',
+      ).reviews.single;
+
+      expect(review.grades, [2, 5, 5, 5]);
+      expect(review.lastRating, SrsRating.good);
+      expect(review.repetitions, 3);
+      expect(review.lastMistake, isNull);
     });
 
     test('a card never reviewed has none', () {

@@ -1,8 +1,10 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:lingua_srs/models/review_log_entry.dart';
 import 'package:lingua_srs/models/srs_card.dart';
 import 'package:lingua_srs/providers/app_provider.dart';
 import 'package:lingua_srs/services/storage/storage_service.dart';
 import 'package:lingua_srs/services/study/imported_review.dart';
+import 'package:lingua_srs/services/study/review_log.dart';
 import 'package:lingua_srs/services/yaml_parser_service.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -36,6 +38,8 @@ void main() {
       repetitions: 3,
       lapses: 0,
       lastRating: SrsRating.good,
+      source: 'pleco',
+      grades: const [5, 3, 5, 5],
     );
 
     test(
@@ -213,6 +217,161 @@ vocabulary:
             .isEnabled,
         isFalse,
       );
+    });
+    group('review log (#426)', () {
+      tearDown(() => ReviewLog.enabled = true);
+
+      const yaml = '''
+---
+target: zh-CN
+vocabulary:
+  nouns:
+    - id: pleco-PACE-1
+      zh: 学生
+      en: student
+    - id: pleco-PACE-2
+      zh: 老师
+      en: teacher
+---
+# Level 1
+''';
+
+      test('adds one marked entry for a card reviewed in Pleco, with its '
+          'grades and times, and none for a card never reviewed', () async {
+        final provider = await loaded();
+        final lesson = await provider.importYaml(yaml);
+
+        await provider.applyImportedReviews(
+          [review('pleco-PACE-1')],
+          exported: ['pleco-PACE-1', 'pleco-PACE-2'],
+        );
+
+        final card = lesson.vocabularies.first.cardTargetToNative;
+        final entry = provider.reviewLog.single;
+        expect(entry.session, ReviewSessionKind.imported);
+        expect(entry.cardId, card.id);
+        expect(entry.wordId, 'pleco-PACE-1');
+        expect(entry.language, 'zh-cn');
+        expect(entry.at, last);
+        expect(entry.rating, SrsRating.good);
+        expect(entry.lastReviewed, isNull);
+        expect(entry.before, isNull);
+        expect(entry.after.interval, 9);
+        expect(entry.after.repetitions, 3);
+        expect(entry.after.due, last.add(const Duration(days: 9)));
+        final history = entry.imported!;
+        expect(history.source, 'pleco');
+        expect(history.grades, [5, 3, 5, 5]);
+        expect(history.firstReviewed, DateTime(2026, 10, 1));
+        expect(history.interval, 9);
+        expect(history.ease, 2.5);
+
+        final saved = await StorageService.loadReviewLog();
+        expect(saved.single.toJson(), entry.toJson());
+      });
+
+      test('importing again adds no second entry, and fills in a card '
+          'imported before the log with the state Pleco gave it', () async {
+        final provider = await loaded();
+        final lesson = await provider.importYaml(yaml);
+        final card = lesson.vocabularies.first.cardTargetToNative;
+        // Imported before the log, and studied in the app since.
+        ReviewLog.enabled = false;
+        await provider.applyImportedReviews([review('pleco-PACE-1')]);
+        ReviewLog.enabled = true;
+        await provider.recordCardReview(card, SrsRating.good);
+        expect(provider.reviewLog, isEmpty);
+
+        expect(
+          await provider.applyImportedReviews([review('pleco-PACE-1')]),
+          0,
+        );
+        expect(
+          await provider.applyImportedReviews([review('pleco-PACE-1')]),
+          0,
+        );
+
+        final entry = provider.reviewLog.single;
+        expect(entry.isImported, isTrue);
+        expect(card.interval, isNot(9));
+        expect(entry.after.interval, 9);
+        expect(entry.after.due, last.add(const Duration(days: 9)));
+        expect(await StorageService.loadReviewLog(), hasLength(1));
+      });
+
+      test('an import that read the grades the wrong way round is '
+          'corrected, card and entry, and a card studied since keeps its '
+          'progress', () async {
+        final provider = await loaded();
+        final lesson = await provider.importYaml(yaml);
+        ImportedReview misread(String id) => ImportedReview(
+          vocabId: id,
+          firstReviewed: DateTime(2026, 10, 1),
+          lastReviewed: last,
+          dueDate: last.add(const Duration(days: 9)),
+          interval: 9,
+          easeFactor: 2.5,
+          repetitions: 0,
+          lapses: 1,
+          lastRating: SrsRating.again,
+          lastMistake: last,
+          source: 'pleco',
+          grades: const [5, 5, 5, 3],
+        );
+        await provider.applyImportedReviews([
+          misread('pleco-PACE-1'),
+          misread('pleco-PACE-2'),
+        ]);
+        final student = lesson.vocabularies.first.cardTargetToNative;
+        final teacher = lesson.vocabularies.last.cardTargetToNative;
+        expect(student.status, SrsStatus.learning);
+        // Studied in the app since.
+        await provider.recordCardReview(teacher, SrsRating.good);
+        final teacherInterval = teacher.interval;
+
+        expect(
+          await provider.applyImportedReviews([
+            review('pleco-PACE-1'),
+            review('pleco-PACE-2'),
+          ]),
+          1,
+        );
+
+        expect(student.status, SrsStatus.review);
+        expect(student.interval, 9);
+        expect(student.lastMistakeDate, isNull);
+        expect(teacher.interval, teacherInterval);
+        final entries = provider.reviewLog.where((e) => e.isImported);
+        expect(entries, hasLength(2));
+        for (final entry in entries) {
+          expect(entry.rating, SrsRating.good);
+          expect(entry.imported!.grades, [5, 3, 5, 5]);
+        }
+        final saved = await StorageService.loadReviewLog();
+        expect(saved.where((e) => e.isImported), hasLength(2));
+        expect(saved.first.imported!.grades, [5, 3, 5, 5]);
+      });
+
+      test('undoing a review made at the same time leaves it', () async {
+        final provider = await loaded();
+        await provider.importYaml(yaml);
+        await provider.applyImportedReviews([review('pleco-PACE-1')]);
+
+        await provider.undoCardReview(last, SrsRating.good);
+
+        expect(provider.reviewLog, hasLength(1));
+      });
+
+      test('adds nothing when the log is off, as in release builds', () async {
+        ReviewLog.enabled = false;
+        final provider = await loaded();
+        await provider.importYaml(yaml);
+
+        await provider.applyImportedReviews([review('pleco-PACE-1')]);
+
+        expect(provider.reviewLog, isEmpty);
+        expect(await StorageService.loadReviewLog(), isEmpty);
+      });
     });
   });
 

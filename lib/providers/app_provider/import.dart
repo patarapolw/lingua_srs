@@ -125,10 +125,6 @@ mixin _ImportArea on _AppProviderState {
     return importedLessons;
   }
 
-  /// Puts [reviews], study progress words bring from another app (a Pleco
-  /// export), on the target-to-native cards of the words they name, where
-  /// it is newer than the card's own ([ImportedReview.applyTo]). Call it
-  /// after the words are imported. Returns how many cards changed.
   /// Sets up the cards of words imported from another app's export, such as
   /// Pleco's (#412), and returns how many cards changed:
   ///
@@ -142,6 +138,14 @@ mixin _ImportArea on _AppProviderState {
   ///   front would be the meaning alone, which for an export is often a
   ///   dictionary's list of senses. Words imported before have their cards
   ///   set this way too when the export is imported again.
+  ///
+  /// While [ReviewLog.enabled], each card of [reviews] gets one entry for
+  /// them in the review log ([ReviewLogEntry.fromImport], #426), whether or
+  /// not the import changed the card, so importing an export again fills in
+  /// cards imported before the log. A card never gets a second one: an
+  /// entry that differs, as when a later version reads the export better or
+  /// the other app has reviewed the card since, is replaced. Not counted in
+  /// the returned number.
   Future<int> applyImportedReviews(
     Iterable<ImportedReview> reviews, {
     Iterable<String> exported = const [],
@@ -158,10 +162,19 @@ mixin _ImportArea on _AppProviderState {
   ) async {
     if (reviews.isEmpty && exported.isEmpty) return 0;
     final byId = <String, VocabItem>{};
-    for (final vocab in _lessons.expand((lesson) => lesson.vocabularies)) {
-      byId.putIfAbsent(vocab.id, () => vocab);
+    final languageOf = <String, String>{};
+    for (final lesson in _lessons) {
+      for (final vocab in lesson.vocabularies) {
+        byId.putIfAbsent(vocab.id, () => vocab);
+        languageOf.putIfAbsent(vocab.id, () => lesson.languageKey);
+      }
     }
+    final logged = {
+      for (final (index, entry) in _reviewLog.indexed)
+        if (entry.isImported) entry.cardId: index,
+    };
     var changed = 0;
+    var logChanged = false;
     for (final review in reviews) {
       final vocab = byId[review.vocabId];
       if (vocab == null) continue;
@@ -169,7 +182,26 @@ mixin _ImportArea on _AppProviderState {
       final wasOff = !card.isEnabled;
       card.isEnabled = true;
       if (review.applyTo(card) || wasOff) changed++;
+      if (ReviewLog.enabled) {
+        final entry = _importedLogEntry(
+          review,
+          card,
+          vocab,
+          languageOf[vocab.id],
+        );
+        final index = logged[card.id];
+        if (index == null) {
+          logged[card.id] = _reviewLog.length;
+          _reviewLog.add(entry);
+          logChanged = true;
+        } else if (jsonEncode(_reviewLog[index].toJson()) !=
+            jsonEncode(entry.toJson())) {
+          _reviewLog[index] = entry;
+          logChanged = true;
+        }
+      }
     }
+    if (logChanged) await StorageService.saveReviewLog(_reviewLog);
     // Looking for a sentence can go over the whole pool for each word: let
     // a frame be drawn now and then.
     final watch = Stopwatch()..start();
@@ -190,6 +222,37 @@ mixin _ImportArea on _AppProviderState {
     }
     if (changed > 0) await saveState();
     return changed;
+  }
+
+  /// The review log's entry for [review], the reviews another app made of
+  /// [card], [vocab]'s target-to-native card, in a lesson of [language].
+  ReviewLogEntry _importedLogEntry(
+    ImportedReview review,
+    SrsCard card,
+    VocabItem vocab,
+    String? language,
+  ) {
+    // The state the import gives a new card, whatever this card has had
+    // since: a replay starts from there.
+    final imported = SrsCard(id: card.id, direction: card.direction);
+    review.applyTo(imported);
+    return ReviewLogEntry.fromImport(
+      at: review.lastReviewed,
+      cardId: card.id,
+      wordId: vocab.id,
+      direction: card.direction,
+      language: language,
+      rating: review.lastRating,
+      after: ReviewCardState.of(imported),
+      imported: ImportedHistory(
+        source: review.source,
+        firstReviewed: review.firstReviewed,
+        grades: review.grades,
+        interval: review.interval,
+        ease: review.easeFactor,
+        lapses: review.lapses,
+      ),
+    );
   }
 
   @override

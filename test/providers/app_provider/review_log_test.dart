@@ -75,9 +75,9 @@ void main() {
     expect(entry.language, 'ko');
     expect(entry.rating, SrsRating.good);
     expect(entry.session, ReviewSessionKind.review);
-    expect(entry.before.interval, 6);
+    expect(entry.before!.interval, 6);
     expect(entry.elapsedDays, closeTo(8, 0.01));
-    expect(entry.before.ease, 2.5);
+    expect(entry.before!.ease, 2.5);
     expect(entry.after.interval, 15);
     expect(entry.after.repetitions, 3);
     expect((entry.thinkMs, entry.answerMs), (2400, 900));
@@ -93,7 +93,7 @@ void main() {
     final entry = provider.reviewLog.single;
     expect(entry.lastReviewed, isNull);
     expect(entry.elapsedDays, isNull);
-    expect(entry.before.status, SrsStatus.isNew);
+    expect(entry.before!.status, SrsStatus.isNew);
     expect(entry.after.status, SrsStatus.learning);
     expect(entry.after.lapses, 0); // a new card's Again is no lapse (#424)
     expect(entry.toJson().containsKey('elapsedDays'), isFalse);
@@ -174,7 +174,7 @@ void main() {
     expect(entry.rating, SrsRating.good);
     expect(entry.after.interval, 15);
     expect(entry.after.lapses, 0);
-    expect(entry.before.interval, 6);
+    expect(entry.before!.interval, 6);
   });
 
   test('a review without a log context, as in tests and practice, adds '

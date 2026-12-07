@@ -24,8 +24,10 @@ abstract final class PlecoFlashcards {
   /// one does more than before, so the lessons of an export imported before
   /// are offered again: picking the same export once more brings the
   /// change to them. `cards-412` sets up their words' cards from the export
-  /// (#412).
-  static const importVersion = 'cards-412;';
+  /// (#412); `log-426` adds Pleco's reviews to the review log, and
+  /// `order-426` reads their grades newest first (#426), so cards set up
+  /// from the grades the wrong way round are set up again.
+  static const importVersion = 'cards-412;log-426;order-426;';
 
   /// Whether [text] is a Pleco flashcard export.
   static bool isExport(String text) =>
@@ -312,8 +314,13 @@ class PlecoCard {
   /// Pleco keeps the interval as its `score`, in hundredths of a day (400 is
   /// 4 days, 100 the least), and the card's ease as its `difficulty`, a
   /// percentage of the usual growth (100; 50 to 200). Its `history` is the
-  /// grades given, oldest first, 1 to 6: 6 easy, 5 right, 4 right but hard,
-  /// and 1 to 3 wrong.
+  /// grades given, **newest first**, 1 to 6: 6 easy, 5 right, 4 right but
+  /// hard, and 1 to 3 wrong. They are kept oldest first
+  /// ([ImportedReview.grades]). Until #426 they were read the other way
+  /// round, which made many cards look failed. A real export shows the
+  /// order: every card whose first grade is wrong has the 1-day interval
+  /// Pleco gives a failed card, while those whose last grade is wrong had
+  /// long intervals.
   static ImportedReview? _review(String id, XmlElement? info) {
     if (info == null) return null;
     int number(String name) =>
@@ -326,7 +333,7 @@ class PlecoCard {
     final grades = [
       for (final char in (info.getAttribute('history') ?? '').split(''))
         ?int.tryParse(char),
-    ];
+    ].reversed.toList();
     final lastGrade = grades.isEmpty ? 5 : grades.last;
     final rating = switch (lastGrade) {
       >= 6 => SrsRating.easy,
@@ -355,6 +362,8 @@ class PlecoCard {
       lapses: number('incorrect'),
       lastRating: rating,
       lastMistake: rating == SrsRating.again ? lastReviewed : null,
+      source: 'pleco',
+      grades: grades,
     );
   }
 }

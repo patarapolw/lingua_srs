@@ -134,6 +134,28 @@ void main() {
     expect(result.imports.every((file) => file.fromExport), isTrue);
   });
 
+  test('an export imported before its reviews went into the review log is '
+      'offered again (#426)', () {
+    final source = _export([
+      ('学生', 'xue2sheng5', 'noun student', 'A', null),
+      ('冷静', 'leng3jing4', 'adjective calm', 'B', 1790000000),
+    ]);
+    // What an import between #412 and #426 saved.
+    final saved = {
+      for (final file in PlecoFlashcards.read(utf8.decode(source.bytes)))
+        plecoSourceKey(file.path): sha256
+            .convert(
+              utf8.encode('${file.contents}cards-412;${file.reviewsDigest}'),
+            )
+            .toString(),
+    };
+
+    final result = parsePickedMarkdownSources([source], saved);
+
+    expect(result.unchanged, 0);
+    expect(result.imports, hasLength(2));
+  });
+
   test('words the export has no meaning for are kept, and named once', () {
     final result = parsePickedMarkdownSources([
       _export([
