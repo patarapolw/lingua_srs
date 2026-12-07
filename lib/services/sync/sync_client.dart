@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:http/http.dart' as http;
 
 /// One synced row. [data] is opaque to the server. A delete is kept as a
@@ -129,17 +130,32 @@ class SyncClient {
   static const maxPushBytes = 900 * 1024;
   static const _timeout = Duration(seconds: 30);
 
+  /// How many times a request blocked by the server's rate limiting rule is
+  /// sent again (#438). Each request has its own tries, so a long pull waits
+  /// out one block after another and still gets through.
+  static const maxRateLimitRetries = 3;
+
+  /// The wait after a block that doesn't say how long it lasts: the hosted
+  /// server's rule blocks for 10 seconds (docs/admin.md).
+  static const defaultRateLimitWait = Duration(seconds: 11);
+
+  /// The longest wait taken; a longer Retry-After is cut to it.
+  static const maxRateLimitWait = Duration(seconds: 60);
+
   final Uri endpoint;
   final String email;
   final String _authKey;
   final http.Client _client;
+  final Future<void> Function(Duration) _wait;
 
   SyncClient({
     required this.endpoint,
     required this.email,
     required this._authKey,
     http.Client? client,
-  }) : _client = client ?? http.Client();
+    @visibleForTesting Future<void> Function(Duration)? wait,
+  }) : _client = client ?? http.Client(),
+       _wait = wait ?? Future<void>.delayed;
 
   void close() => _client.close();
 
@@ -402,18 +418,27 @@ class SyncClient {
       queryParameters: query,
     );
     final credentials = base64.encode(utf8.encode('$email:$_authKey'));
-    final request = http.Request(method, uri)
-      ..headers['Accept'] = 'application/json';
-    if (authenticated) {
-      request.headers['Authorization'] = 'Basic $credentials';
-    }
-    if (body != null) {
-      request.headers['Content-Type'] = 'application/json';
-      request.body = jsonEncode(body);
-    }
+    final encodedBody = body == null ? null : jsonEncode(body);
 
-    final streamed = await _client.send(request).timeout(_timeout);
-    final response = await http.Response.fromStream(streamed).timeout(_timeout);
+    http.Response response;
+    for (var retries = 0; ; retries++) {
+      // A request can be sent only once, so each try builds its own.
+      final request = http.Request(method, uri)
+        ..headers['Accept'] = 'application/json';
+      if (authenticated) {
+        request.headers['Authorization'] = 'Basic $credentials';
+      }
+      if (encodedBody != null) {
+        request.headers['Content-Type'] = 'application/json';
+        request.body = encodedBody;
+      }
+      final streamed = await _client.send(request).timeout(_timeout);
+      response = await http.Response.fromStream(streamed).timeout(_timeout);
+      if (!_isRateLimitBlock(response) || retries >= maxRateLimitRetries) {
+        break;
+      }
+      await _wait(_rateLimitWait(response));
+    }
     if (response.statusCode < 200 || response.statusCode >= 300) {
       throw SyncException(
         'Sync request failed (${response.statusCode}): ${response.body}',
@@ -426,6 +451,31 @@ class SyncClient {
     } on FormatException {
       throw _invalid();
     }
+  }
+
+  /// Whether [response] is a block by the server's rate limiting rule
+  /// (#130), which Cloudflare answers before the Worker sees the request:
+  /// a 429 without the Worker's JSON `error` code. The Worker's own 429s
+  /// (`quota_exceeded`, `signups_paused`, `inbox_full`) last until the next
+  /// day or an action, so they are not waited out.
+  static bool _isRateLimitBlock(http.Response response) {
+    if (response.statusCode != 429) return false;
+    try {
+      final json = jsonDecode(response.body);
+      return !(json is Map && json['error'] is String);
+    } on FormatException {
+      return true;
+    }
+  }
+
+  /// How long to wait before asking again: the response's Retry-After in
+  /// seconds, else [defaultRateLimitWait], at most [maxRateLimitWait].
+  static Duration _rateLimitWait(http.Response response) {
+    final seconds = int.tryParse(response.headers['retry-after']?.trim() ?? '');
+    final wait = seconds == null || seconds < 0
+        ? defaultRateLimitWait
+        : Duration(seconds: seconds + 1);
+    return wait > maxRateLimitWait ? maxRateLimitWait : wait;
   }
 
   static Map<String, dynamic> _object(Object? json) {

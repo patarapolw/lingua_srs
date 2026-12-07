@@ -446,4 +446,157 @@ void main() {
       expect(seen.url.path, '/v1/inbox/i1');
     });
   });
+
+  group('SyncClient behind the rate limiting rule (#438)', () {
+    // What Cloudflare answers for a blocked IP: a 429 page, not the Worker's
+    // JSON.
+    http.Response blocked([Map<String, String> headers = const {}]) =>
+        http.Response('error code: 1015', 429, headers: headers);
+
+    SyncClient waitingClient(
+      Future<http.Response> Function(http.Request) handler,
+      List<Duration> waits,
+    ) => SyncClient(
+      endpoint: Uri.parse('https://sync.example.com'),
+      email: _email,
+      authKey: _authKey,
+      client: MockClient(handler),
+      wait: (duration) async => waits.add(duration),
+    );
+
+    test('a pull waits out a block and keeps the pages it has', () async {
+      final waits = <Duration>[];
+      final sinceValues = <String?>[];
+      var blocks = 2;
+      final client = waitingClient((request) async {
+        final since = request.url.queryParameters['since'];
+        sinceValues.add(since);
+        if (since == '5' && blocks > 0) {
+          blocks--;
+          return blocked();
+        }
+        return since == '0'
+            ? _json({
+                'records': [_record('a')],
+                'cursor': 5,
+                'hasMore': true,
+              })
+            : _json({
+                'records': [_record('b')],
+                'cursor': 9,
+                'hasMore': false,
+              });
+      }, waits);
+
+      final result = await client.pullAll();
+
+      expect(sinceValues, ['0', '5', '5', '5']);
+      expect(result.records.map((r) => r.id), ['a', 'b']);
+      expect(result.cursor, 9);
+      expect(waits, [
+        SyncClient.defaultRateLimitWait,
+        SyncClient.defaultRateLimitWait,
+      ]);
+    });
+
+    test('each request has its own tries, so a long pull gets through', () {
+      final waits = <Duration>[];
+      var request = 0;
+      final client = waitingClient((r) async {
+        request++;
+        // Every page is blocked once before it is answered.
+        if (request.isOdd) return blocked();
+        final since = int.parse(r.url.queryParameters['since']!);
+        return _json({
+          'records': [_record('r$since')],
+          'cursor': since + 1,
+          'hasMore': since + 1 < 10,
+        });
+      }, waits);
+
+      expect(
+        client.pullAll().then((result) => result.records.length),
+        completion(10),
+      );
+    });
+
+    test(
+      'waits for Retry-After, a second more, and at most a minute',
+      () async {
+        final waits = <Duration>[];
+        final answers = [
+          blocked({'retry-after': '4'}),
+          blocked({'retry-after': '3600'}),
+          _json({'records': [], 'cursor': 0, 'hasMore': false}),
+        ];
+        final client = waitingClient((_) async => answers.removeAt(0), waits);
+
+        await client.pull();
+
+        expect(waits, [
+          const Duration(seconds: 5),
+          SyncClient.maxRateLimitWait,
+        ]);
+      },
+    );
+
+    test('gives up after a few tries', () async {
+      final waits = <Duration>[];
+      var requests = 0;
+      final client = waitingClient((_) async {
+        requests++;
+        return blocked();
+      }, waits);
+
+      await expectLater(
+        client.pull(),
+        throwsA(
+          isA<SyncException>().having((e) => e.statusCode, 'status', 429),
+        ),
+      );
+      expect(requests, SyncClient.maxRateLimitRetries + 1);
+      expect(waits, hasLength(SyncClient.maxRateLimitRetries));
+    });
+
+    test("the Worker's own 429 is not waited out", () async {
+      final waits = <Duration>[];
+      var requests = 0;
+      final client = waitingClient((_) async {
+        requests++;
+        return http.Response(
+          jsonEncode({'error': 'quota_exceeded'}),
+          429,
+          headers: {'retry-after': '40000'},
+        );
+      }, waits);
+
+      await expectLater(
+        client.push([SyncRecord.fromJson(_record('a'))]),
+        throwsA(
+          isA<SyncException>().having(
+            (e) => e.message,
+            'message',
+            contains('quota_exceeded'),
+          ),
+        ),
+      );
+      expect(requests, 1);
+      expect(waits, isEmpty);
+    });
+
+    test('a blocked push batch is sent again whole', () async {
+      final waits = <Duration>[];
+      final bodies = <String>[];
+      var blocks = 1;
+      final client = waitingClient((request) async {
+        bodies.add(request.body);
+        if (blocks-- > 0) return blocked();
+        return _json({'accepted': 1});
+      }, waits);
+
+      expect(await client.push([SyncRecord.fromJson(_record('a'))]), 1);
+      expect(bodies, hasLength(2));
+      expect(bodies[1], bodies[0]);
+    });
+  });
 }
