@@ -1,6 +1,6 @@
 # Web demo
 
-The web demo is LinguaSRS in a browser, to try the flashcards and lesson management without installing anything. It is served at <https://patarapolw.github.io/lingua_srs/demo/>.
+The web demo is LinguaSRS in a browser, to try the flashcards and lesson management without installing anything. It is served at <https://lingua-srs.polv.cc/>.
 
 ## What it has
 
@@ -21,13 +21,13 @@ The [privacy policy](privacy-policy.md#web-demo) says what the demo sends where.
 
 ## Where its data lives
 
-The browser keeps the demo's data per *origin*, the scheme and host of its address, not per path. Every project site on `https://patarapolw.github.io/` shares that origin, so their pages can read and clear the demo's storage, and another app there that opened an IndexedDB database named `lingua_srs` would share the demo's. An address of its own (a custom domain for this repository's Pages site, or another host) keeps it apart.
+The browser keeps the demo's data per *origin*, the scheme and host of its address, not per path. That is why the demo has a subdomain of its own rather than a path on a shared site such as `https://patarapolw.github.io/`, where every project site's pages could read and clear its storage. Nothing else is to be served from `lingua-srs.polv.cc`: the docs site (#273) needs an address of its own.
 
 ## Building and running it
 
 ```bash
 flutter run -d chrome
-flutter build web --release --no-web-resources-cdn --base-href /lingua_srs/demo/
+flutter build web --release --no-web-resources-cdn --base-href /
 ```
 
 `--no-web-resources-cdn` bundles CanvasKit instead of loading it from Google's CDN. A first visit downloads about 11 MB, 3.7 MB compressed: mostly CanvasKit and the compiled app. `lib/services/web_demo.dart` decides what is left out, from `kIsWeb`; tests turn it on with `WebDemo.debugEnabled`.
@@ -41,6 +41,13 @@ flutter build web --release --no-web-resources-cdn --base-href /lingua_srs/demo/
 
 ## Deploying it
 
-The demo is not published yet (#277). `.github/workflows/pages.yml` builds it and publishes it to GitHub Pages under `demo/`, but only when run by hand (*Actions → Pages → Run workflow*). To publish on every push to `main` that changes the app, add a `push` trigger back. The docs site (#273) is meant to share the Pages site: build it in the same workflow into the root of `_site/`, next to `demo/`. Until then the root page only links to the demo. A repository's Pages site has one source, so the docs cannot use *Deploy from a branch* next to this workflow: VitePress builds here as it is, and Jekyll would be built here with `actions/jekyll-build-pages`.
+The demo is a Cloudflare Worker with static assets only, configured in `tool/web_demo/wrangler.jsonc`: Cloudflare serves the files of `build/web` and runs no code. `.github/workflows/web-demo.yml` builds the demo and deploys it with Wrangler on every push to `main` that changes `lib/`, `assets/`, `web/`, the pubspec or that config, and when run by hand (*Actions → Web demo → Run workflow*). Cloudflare's own build, which has no Flutter, is not used.
 
-Pages must be turned on once, in the repository's *Settings → Pages*, with *GitHub Actions* as the source.
+The config turns off the `workers.dev` and preview addresses, which would be other origins with storage apart from the demo's, and request logs: the [privacy policy](privacy-policy.md#web-demo) says the demo has no analytics.
+
+Set up once, in Cloudflare and GitHub. Nothing needs creating in the dashboard: the first deploy creates the Worker, and the DNS record and certificate of its custom domain.
+
+1. Create an API token from the *Edit Cloudflare Workers* template, scoped to the account and the `polv.cc` zone.
+2. Add it to the repository's *Settings → Secrets and variables → Actions* as `CLOUDFLARE_API_TOKEN`, with the account ID as `CLOUDFLARE_ACCOUNT_ID`. Never commit either.
+3. Make sure `polv.cc` has no DNS record for `lingua-srs` yet: a custom domain can't be added over an existing CNAME.
+4. Run the workflow (*Actions → Web demo → Run workflow*).

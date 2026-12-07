@@ -1,0 +1,21 @@
+// The web demo (#277) as a Worker with static assets only: no script, so
+// Cloudflare serves the files of `flutter build web` and runs no code.
+// .github/workflows/web-demo.yml deploys it; see docs/web-demo.md. Nothing
+// here is secret: the API token and account ID are repository secrets.
+{
+	"name": "lingua-srs-demo",
+	"compatibility_date": "2026-12-07",
+	// Relative to this file: the build at the repository root.
+	"assets": {
+		"directory": "../../build/web"
+	},
+	// Its own origin, so no other site can read or clear the demo's data.
+	// The first deploy creates the DNS record and certificate.
+	"routes": [{ "pattern": "lingua-srs.polv.cc", "custom_domain": true }],
+	// No other addresses: a workers.dev or preview address would be another
+	// origin, with storage apart from the demo's.
+	"workers_dev": false,
+	"preview_urls": false,
+	// No request logs: the privacy policy says the demo has no analytics.
+	"observability": { "enabled": false }
+}

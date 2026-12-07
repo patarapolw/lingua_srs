@@ -1,0 +1,53 @@
+# Builds the web demo (#277) and deploys it to Cloudflare as a Worker with
+# static assets (tool/web_demo/wrangler.jsonc), served at
+# https://lingua-srs.polv.cc/: an origin of its own, so no other site can read
+# or clear the demo's data in the browser. See docs/web-demo.md.
+name: Web demo
+
+on:
+  push:
+    branches: [main]
+    # Only changes that can change the built demo.
+    paths:
+      - lib/**
+      - assets/**
+      - web/**
+      - pubspec.yaml
+      - pubspec.lock
+      - tool/web_demo/**
+      - .github/workflows/web-demo.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# One deploy at a time; a newer push waits rather than racing an older one.
+concurrency:
+  group: web-demo
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment:
+      name: web-demo
+      url: https://lingua-srs.polv.cc/
+    steps:
+      - uses: actions/checkout@v7
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+      - run: flutter pub get
+      # CanvasKit is bundled rather than loaded from Google's CDN, so the
+      # demo's own files all come from its own address, at its root.
+      - run: flutter build web --release --no-web-resources-cdn --base-href /
+      # The token is made from the "Edit Cloudflare Workers" template. It and
+      # the account ID are repository secrets; neither is committed. The first
+      # deploy creates the Worker and its custom domain.
+      - uses: cloudflare/wrangler-action@v4
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          command: deploy --config tool/web_demo/wrangler.jsonc
