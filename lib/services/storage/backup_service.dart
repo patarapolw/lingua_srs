@@ -12,6 +12,7 @@ import '../../models/shared_vocab.dart';
 import '../../models/vocab_merge_record.dart';
 import '../lesson/lesson_markdown_store.dart';
 import '../perf_log.dart';
+import '../study/review_log_store.dart';
 import '../sync/sync_state_store.dart';
 import 'library_store.dart';
 import 'storage_service.dart';
@@ -36,6 +37,10 @@ class BackupService {
     _keySyncLastSyncedAt,
   };
   static const _keyLessonMarkdownIds = 'lingua_srs_lesson_markdown_ids';
+  // The review log has a file of its own; a backup carries it under the name
+  // of the preference that held it, as a JSON list, so older backups restore
+  // as they are.
+  static const _keyReviewLog = ReviewLogStore.prefsKey;
   static const _stringPreferenceKeys = {
     'lingua_srs_lessons',
     'lingua_srs_imported_markdown_sources',
@@ -44,7 +49,7 @@ class BackupService {
     'lingua_srs_vocab_merge_history',
     'lingua_srs_ai_discussions',
     'lingua_srs_typed_questions',
-    'lingua_srs_review_log',
+    _keyReviewLog,
     'lingua_srs_suggested_question_taps',
     'lingua_srs_lesson_hierarchy_order',
     'lingua_srs_lesson_folder_expansion',
@@ -88,6 +93,16 @@ class BackupService {
       } else {
         preferences[key] = raw;
       }
+    }
+
+    final reviewLog = await (await StorageService.openReviewLogStore(prefs))
+        .read();
+    if (reviewLog.isEmpty) {
+      preferences.remove(_keyReviewLog);
+    } else {
+      preferences[_keyReviewLog] = jsonEncode([
+        for (final entry in reviewLog) entry.toJson(),
+      ]);
     }
 
     final store = await LessonMarkdownStore.open(prefs);
@@ -190,6 +205,15 @@ class BackupService {
         await library.remove(key);
       }
     }
+    final reviewLog = preferences.remove(_keyReviewLog);
+    final reviewLogStore = await StorageService.openReviewLogStore(prefs);
+    if (reviewLog is String) {
+      await reviewLogStore.write(
+        StorageService.parseReviewLog(jsonDecode(reviewLog)),
+      );
+    } else {
+      await reviewLogStore.clear();
+    }
     for (final entry in preferences.entries) {
       final value = entry.value;
       if (value is String) {
@@ -280,7 +304,7 @@ class BackupService {
         StorageService.parseTypedQuestions(typedQuestions);
       }
 
-      final reviewLog = _decodePreference(preferences, 'lingua_srs_review_log');
+      final reviewLog = _decodePreference(preferences, _keyReviewLog);
       if (reviewLog != null) StorageService.parseReviewLog(reviewLog);
       final suggestedQuestionTaps = _decodePreference(
         preferences,

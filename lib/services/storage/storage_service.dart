@@ -8,6 +8,7 @@ import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../study/language_activity.dart';
+import '../study/review_log_store.dart';
 import '../lesson/lesson_markdown_store.dart';
 import '../../models/ai_discussion_message.dart';
 import '../../models/lesson.dart';
@@ -48,7 +49,6 @@ class StorageService {
   static const String _keyLastReviewLeftAt = 'lingua_srs_last_review_left_at';
   static const String _keyAiDiscussions = 'lingua_srs_ai_discussions';
   static const String _keyTypedQuestions = 'lingua_srs_typed_questions';
-  static const String _keyReviewLog = 'lingua_srs_review_log';
   static const String _keySuggestedQuestionTaps =
       'lingua_srs_suggested_question_taps';
   static const String _keyAutoplay = 'lingua_srs_autoplay';
@@ -591,35 +591,20 @@ class StorageService {
     );
   }
 
-  /// The review log, oldest first. See `ReviewLog`. An entry that can't be
-  /// read is left out rather than losing the rest.
+  /// The review log, in the order it was recorded. See `ReviewLog`. An
+  /// entry that can't be read is left out rather than losing the rest; a log
+  /// that can't be read at all loads empty.
   static Future<List<ReviewLogEntry>> loadReviewLog() async {
-    final prefs = await SharedPreferences.getInstance();
-    final json = prefs.getString(_keyReviewLog);
-    if (json == null || json.isEmpty) return [];
-    final Object? decoded;
     try {
-      decoded = jsonDecode(json);
-    } on FormatException {
+      return await (await openReviewLogStore()).read();
+    } catch (error) {
+      debugPrint('Could not read the review log: $error');
       return [];
     }
-    if (decoded is! List) return [];
-    return [
-      for (final item in decoded)
-        if (item is Map) ?_tryReviewLogEntry(item),
-    ];
   }
 
-  static ReviewLogEntry? _tryReviewLogEntry(Map item) {
-    try {
-      return ReviewLogEntry.fromJson(Map<String, dynamic>.from(item));
-    } on FormatException {
-      return null;
-    }
-  }
-
-  /// [decoded] as stored by [saveReviewLog]. Throws a [FormatException] when
-  /// it is not.
+  /// [decoded] as a backup carries the log: a JSON list of entries. Throws a
+  /// [FormatException] when it is not.
   static List<ReviewLogEntry> parseReviewLog(Object? decoded) {
     if (decoded is! List) {
       throw const FormatException('The review log must be a list.');
@@ -632,12 +617,38 @@ class StorageService {
     ];
   }
 
-  static Future<void> saveReviewLog(List<ReviewLogEntry> entries) async {
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setString(
-      _keyReviewLog,
-      jsonEncode([for (final entry in entries) entry.toJson()]),
-    );
+  /// Adds the last of [entries], the whole review log, to the saved log: one
+  /// line in its file.
+  static Future<void> appendReviewLog(List<ReviewLogEntry> entries) async =>
+      (await openReviewLogStore()).append(entries.last, entries);
+
+  /// Saves the whole review log again, as undo and re-rating do.
+  static Future<void> saveReviewLog(List<ReviewLogEntry> entries) async =>
+      (await openReviewLogStore()).write(entries);
+
+  /// The review log as JSON Lines, as its file keeps it, for the export.
+  static Future<String> reviewLogJsonl() async =>
+      (await openReviewLogStore()).readJsonl();
+
+  static bool _reviewLogInPreferences = false;
+
+  /// Keeps the review log in a preference, as on the web, instead of its
+  /// file. For widget tests that rate cards: the file is written off the UI
+  /// isolate, which never finishes in their fake-async zone. Tests of the file
+  /// itself are in `review_log_store_test.dart`.
+  @visibleForTesting
+  static set reviewLogInPreferencesForTesting(bool inPreferences) =>
+      _reviewLogInPreferences = inPreferences;
+
+  /// Where the review log is kept: its file, or a preference on the web and
+  /// in tests that ask for one.
+  static Future<ReviewLogStore> openReviewLogStore([
+    SharedPreferences? prefs,
+  ]) async {
+    prefs ??= await SharedPreferences.getInstance();
+    return _reviewLogInPreferences
+        ? ReviewLogStore.inPreferences(prefs)
+        : ReviewLogStore.open(prefs);
   }
 
   /// How often each offered AI question was tapped and sent, by id. See

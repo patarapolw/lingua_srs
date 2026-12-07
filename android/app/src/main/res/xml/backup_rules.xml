@@ -7,4 +7,5 @@
     <include domain="sharedpref" path="FlutterSharedPreferences.xml"/>
     <include domain="file" path="lesson_markdown"/>
     <include domain="file" path="library"/>
+    <include domain="file" path="review_log.jsonl"/>
 </full-backup-content>

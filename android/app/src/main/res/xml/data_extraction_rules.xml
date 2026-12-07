@@ -12,6 +12,9 @@
        and the sentence library. Older versions kept them in the
        preferences, so a backup made by one carries them there, and the app
        moves them to the database.
+     - files/review_log.jsonl: the review log (ReviewLogStore), recorded in
+       debug builds and builds with REVIEW_LOG. Older versions kept it in
+       the preferences, and the app moves it to the file.
 
      Left out, as everything not included is:
      - files/sync_state.json: the sync state (SyncStateStore), this device's
@@ -34,10 +37,12 @@
         <include domain="sharedpref" path="FlutterSharedPreferences.xml"/>
         <include domain="file" path="lesson_markdown"/>
         <include domain="file" path="library"/>
+        <include domain="file" path="review_log.jsonl"/>
     </cloud-backup>
     <device-transfer>
         <include domain="sharedpref" path="FlutterSharedPreferences.xml"/>
         <include domain="file" path="lesson_markdown"/>
         <include domain="file" path="library"/>
+        <include domain="file" path="review_log.jsonl"/>
     </device-transfer>
 </data-extraction-rules>
