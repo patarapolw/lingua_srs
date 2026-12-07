@@ -13,7 +13,7 @@ import 'package:material_ui/material_ui.dart';
 import '../support/app_harness.dart';
 
 /// Screens bigger than the foldable: tablets, which the Play Store listing
-/// brings, and the Windows app or the web demo (#277) in a desktop browser.
+/// brings, and the web demo (#277) in a desktop browser.
 const _largeScreens = <Size>[
   Size(800, 1280), // tablet upright
   Size(1280, 800), // tablet on its side, small laptop
@@ -26,9 +26,10 @@ const _largeScreens = <Size>[
 /// stay short enough to read on a wide window.
 const _columnWidth = 720.0;
 
-/// A phone or tablet, and a desktop, where the study screen adds keyboard
-/// shortcuts to its buttons and a line of them under the buttons. The web
-/// demo in a desktop browser has them too.
+/// A phone or tablet, and a desktop platform, where the study screen adds
+/// keyboard shortcuts to its buttons and a line of them under the buttons,
+/// as the web demo does in a desktop browser. Windows stands for any
+/// desktop platform here; it isn't a target of its own.
 final _platforms = TargetPlatformVariant({
   TargetPlatform.android,
   TargetPlatform.windows,
