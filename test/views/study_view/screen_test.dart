@@ -109,8 +109,12 @@ void main() {
   });
 
   // #448: on a 360 dp phone the ✓/✗ chips left the counter too little room,
-  // and "1 / 10" faded to "1 / 1". Below 400 dp the chips go; above, the
-  // counter shrinks when it must.
+  // and "1 / 10" faded to "1 / 1". Below 400 dp the previous and next
+  // buttons take less room; the counter shrinks rather than being cut, and
+  // where it would shrink below 80% the chips move to the ⋮ menu.
+  //
+  // Test fonts draw every glyph one em wide, about twice a real font: half
+  // the text scale gives a phone's widths at normal text.
   group('Narrow review counter', () {
     // One lesson of [count] words, practised one way: [count] cards.
     Future<void> openStudy(WidgetTester tester, int count) async {
@@ -145,8 +149,20 @@ void main() {
       expect(tester.takeException(), isNull);
     }
 
-    // The counter's text is laid out whole, and drawn left of the
-    // Previous Card button, so nothing covers or cuts it.
+    final chips = find.descendant(
+      of: find.byType(AppBar),
+      matching: find.text('✓ 0'),
+    );
+
+    // How much the counter is drawn smaller than its text's size.
+    double counterScale(WidgetTester tester, String counter) {
+      final text = find.text(counter);
+      return tester.getRect(text).width / tester.getSize(text).width;
+    }
+
+    // The counter's text is laid out whole, and drawn left of the chips
+    // and the Previous Card button, so nothing covers or cuts it. Beside
+    // the chips it is never drawn below 80% of its size.
     void expectCounterWhole(WidgetTester tester, String counter) {
       final text = find.text(counter);
       expect(text, findsOneWidget);
@@ -159,27 +175,50 @@ void main() {
         lessThanOrEqualTo(paragraph.size.width + 0.5),
         reason: '"$counter" is cut off',
       );
+      final right = tester.getRect(text).right;
       expect(
-        tester.getRect(text).right,
+        right,
         lessThanOrEqualTo(tester.getRect(find.byIcon(Icons.chevron_left)).left),
         reason: '"$counter" runs under the Previous Card button',
       );
+      if (tester.any(chips)) {
+        expect(
+          right,
+          lessThanOrEqualTo(tester.getRect(chips).left),
+          reason: '"$counter" runs under the chips',
+        );
+        expect(
+          counterScale(tester, counter),
+          greaterThanOrEqualTo(0.8 - 0.001),
+          reason: '"$counter" was shrunk too far beside the chips',
+        );
+      }
     }
 
     for (final (count, counter) in [(10, '1 / 10'), (120, '1 / 120')]) {
-      testWidgets('$counter is whole at 360 dp with large text', (
+      testWidgets('$counter at 360 dp, normal text: full size, with chips', (
+        tester,
+      ) async {
+        await openStudy(tester, count);
+        await useSize(tester, const Size(360, 640), textScale: 0.5);
+
+        expect(chips, findsOneWidget);
+        expectCounterWhole(tester, counter);
+        expect(counterScale(tester, counter), moreOrLessEquals(1.0));
+      });
+
+      testWidgets('$counter at 360 dp, large text: whole, chips in the menu', (
         tester,
       ) async {
         await openStudy(tester, count);
         await useSize(tester, const Size(360, 640), textScale: 1.3);
 
+        expect(chips, findsNothing);
         expectCounterWhole(tester, counter);
-        expect(find.text('✓ 0'), findsNothing);
-        expect(find.text('✗ 0'), findsNothing);
       });
     }
 
-    testWidgets('below 400 dp the counts move to the top of the ⋮ menu', (
+    testWidgets('when the counter needs their room, the counts head the menu', (
       tester,
     ) async {
       await openStudy(tester, 10);
@@ -188,6 +227,7 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text('Good'));
       await tester.pumpAndSettle();
+      expect(find.text('✓ 1'), findsNothing, reason: 'not in the app bar');
 
       await tester.tap(find.byTooltip('More'));
       await tester.pumpAndSettle();
@@ -208,60 +248,46 @@ void main() {
       );
     });
 
-    testWidgets('from 400 dp the ⋮ menu has no counts', (tester) async {
+    testWidgets('when the chips fit, the menu has no counts', (tester) async {
       await openStudy(tester, 10);
-      await useSize(tester, const Size(411, 640));
+      await useSize(tester, const Size(360, 640), textScale: 0.5);
 
       await tester.tap(find.byTooltip('More'));
       await tester.pumpAndSettle();
       expect(find.byKey(const ValueKey('more-menu-counts')), findsNothing);
-      expect(find.text('✓ 0'), findsOneWidget, reason: 'in the app bar');
+      expect(chips, findsOneWidget);
     });
 
-    testWidgets('the counter keeps its size at 360 dp with normal text', (
+    testWidgets('below 400 dp previous and next take less room', (
       tester,
     ) async {
-      await openStudy(tester, 120);
-      // Test fonts draw every glyph one em wide, about twice a real font:
-      // half the text scale gives a phone's widths at normal text.
-      await useSize(tester, const Size(360, 640), textScale: 0.5);
+      double arrowWidth() => tester
+          .getSize(
+            find.ancestor(
+              of: find.byIcon(Icons.chevron_left),
+              matching: find.byType(IconButton),
+            ),
+          )
+          .width;
 
-      expectCounterWhole(tester, '1 / 120');
-      final text = find.text('1 / 120');
-      expect(
-        tester.getRect(text).width,
-        moreOrLessEquals(tester.getSize(text).width),
-        reason: 'the counter was shrunk to fit',
-      );
+      await openStudy(tester, 10);
+      await useSize(tester, const Size(360, 640), textScale: 0.5);
+      expect(arrowWidth(), 32);
+
+      await useSize(tester, const Size(411, 640), textScale: 0.5);
+      expect(arrowWidth(), greaterThanOrEqualTo(40));
     });
 
-    // The foldable folded, about 411 dp: the app bar looks as it did, with
-    // the chips. Half the text scale gives a phone's widths (see above).
+    // The foldable folded, about 411 dp: the app bar looks as it did.
     testWidgets('the folded foldable keeps the chips and a full-size 1 / 10', (
       tester,
     ) async {
       await openStudy(tester, 10);
       await useSize(tester, const Size(411, 640), textScale: 0.5);
 
-      expect(find.text('✓ 0'), findsOneWidget);
-      expect(find.text('✗ 0'), findsOneWidget);
+      expect(chips, findsOneWidget);
       expectCounterWhole(tester, '1 / 10');
-      final text = find.text('1 / 10');
-      expect(
-        tester.getRect(text).width,
-        moreOrLessEquals(tester.getSize(text).width),
-        reason: 'the counter was shrunk to fit',
-      );
-    });
-
-    testWidgets('a long counter beside the chips shrinks, never cut', (
-      tester,
-    ) async {
-      await openStudy(tester, 120);
-      await useSize(tester, const Size(411, 640), textScale: 1.3);
-
-      expect(find.text('✓ 0'), findsOneWidget);
-      expectCounterWhole(tester, '1 / 120');
+      expect(counterScale(tester, '1 / 10'), moreOrLessEquals(1.0));
     });
 
     testWidgets('wide screens keep the chips beside the title', (tester) async {
@@ -269,7 +295,7 @@ void main() {
       await useSize(tester, const Size(750, 832));
 
       expect(find.text('Counter (1/10)'), findsOneWidget);
-      expect(find.text('✓ 0'), findsOneWidget);
+      expect(chips, findsOneWidget);
       expect(find.text('✗ 0'), findsOneWidget);
     });
   });

@@ -4,10 +4,15 @@ part of '../study_view.dart';
 /// the ⋮ menu, and the title drops its small line and the lesson title.
 const _overflowWidthCutoff = 700;
 
-/// Below this width the app bar's title has no room for the ✓/✗ chips
-/// beside the counter, which shows alone (#448). The person's foldable,
-/// folded (about 411 dp), keeps them.
-const _countChipsWidthCutoff = 400;
+/// Below this width the app bar's previous, next and ⋮ buttons take less
+/// room, to leave more for the counter beside the ✓/✗ chips (#448). The
+/// person's foldable, folded (about 411 dp), keeps the usual sizes.
+const _compactAppBarWidthCutoff = 400;
+
+/// The least the counter may shrink to beside the ✓/✗ chips on a narrow
+/// screen, as a share of its size. Where it would have to shrink more, the
+/// chips move to the ⋮ menu (#448).
+const _minCounterScale = 0.8;
 
 /// What the study screen shows for the card on screen, worked out once per
 /// build and passed to each part of the screen.

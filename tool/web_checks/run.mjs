@@ -141,22 +141,52 @@ class App {
     await this.text(new RegExp(String.raw`(^|\D)${n} ?/ ?10(\D|$)`), timeout);
   }
 
-  /// #448: the phone's review counter, "[n] / 10", is drawn whole. The
-  /// edge check misses a cut counter, which stays on screen: its text is
-  /// faded or covered inside a box too narrow for it. So the counter's box
-  /// must be as wide as Roboto draws its text at the app bar title's 22 px:
-  /// a digit is 0.5625 em, a space 0.248 em and a slash 0.412 em wide. A
-  /// counter shrunk to fit fails too.
+  /// #448: the phone's review counter, "[n] / 10", is drawn whole, at full
+  /// size, beside the ✓/✗ chips. The edge check misses a cut counter, which
+  /// stays on screen, faded or covered. The counter and chips share one
+  /// semantics label, so this reads the screenshot: in the title, the dark
+  /// text before the green ✓ chip must be as wide as Roboto draws the
+  /// counter at the app bar title's 22 px (a digit is 0.5625 em, a space
+  /// 0.248 em and a slash 0.412 em wide), less its side bearings.
   async counterWhole(n) {
     const counter = `${n} / 10`;
-    const box = await this.page.getByText(counter, { exact: true }).first().boundingBox();
+    const title = this.page.getByText(new RegExp(String.raw`(^|\D)${n} / 10(\D|$)`)).first();
+    const box = await title.boundingBox();
     expect(box, `no "${counter}" on screen`);
+    const png = await this.page.screenshot({ clip: box });
+    const { textWidth, chipFound } = await this.page.evaluate(async (data) => {
+      const bytes = Uint8Array.from(atob(data), (c) => c.charCodeAt(0));
+      const image = await createImageBitmap(new Blob([bytes], { type: 'image/png' }));
+      const canvas = new OffscreenCanvas(image.width, image.height);
+      const context = canvas.getContext('2d');
+      context.drawImage(image, 0, 0);
+      const { data: px, width, height } = context.getImageData(0, 0, image.width, image.height);
+      const at = (x, y) => px.subarray((y * width + x) * 4, (y * width + x) * 4 + 3);
+      const column = (x, test) => {
+        for (let y = 0; y < height; y++) if (test(...at(x, y))) return true;
+        return false;
+      };
+      const dark = (r, g, b) => r < 110 && g < 110 && b < 110;
+      const chip = (r, g, b) => g > r + 8 && g > b + 8 && r > 150;
+      let chipX = width;
+      for (let x = 0; x < width; x++) if (column(x, chip)) { chipX = x; break; }
+      let first = -1, last = -1;
+      for (let x = 0; x < chipX; x++) {
+        if (column(x, dark)) { if (first < 0) first = x; last = x; }
+      }
+      return {
+        textWidth: (last - first + 1) / devicePixelRatio,
+        chipFound: chipX < width,
+      };
+    }, png.toString('base64'));
+    expect(chipFound, `no ✓ chip beside "${counter}"`);
     const em = { ' ': 0.248, '/': 0.412 };
     const needed = [...counter].reduce((sum, c) => sum + (em[c] ?? 0.5625) * 22, 0);
     expect(
-      box.width >= needed * 0.95,
-      `"${counter}" is cut off: ${Math.round(box.width)} px wide, needs ${Math.round(needed)}`,
+      textWidth >= needed * 0.88,
+      `"${counter}" is cut off or shrunk: drawn ${Math.round(textWidth)} px wide, needs about ${Math.round(needed)}`,
     );
+    return textWidth;
   }
 
   async shot(name) {
@@ -347,13 +377,7 @@ const checks = {
     await app.shot('card-back');
     await app.tap('Good');
     await app.card(2);
-    // #448: a phone has no room for the ✓/✗ counts beside the counter, so
-    // they head the ⋮ menu.
-    await app.tap('More');
-    await app.button(/✓ 1\s+✗ 0/, { role: 'menuitem' }).waitFor();
-    await app.shot('more-menu');
-    await app.page.keyboard.press('Escape');
-    await app.page.waitForTimeout(500);
+    await app.counterWhole(2);
     await app.tap('Back');
     await app.tap('Leave');
     await app.button('Study (9)').waitFor();
