@@ -119,6 +119,11 @@ abstract class _AppProviderState extends ChangeNotifier
 
   bool _syncShouldRetry = false;
 
+  /// Where automatic backups are saved on this platform; null where there
+  /// are none. Test hook: tests put a fake folder here.
+  @visibleForTesting
+  BackupFolder? backupFolderAccess = BackupFolder.forPlatform();
+
   Future<void> _syncTracking = Future.value();
 
   /// Where each sentence id was in [_sentences] when the index was last

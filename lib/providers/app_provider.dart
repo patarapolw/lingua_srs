@@ -7,6 +7,7 @@ import 'dart:convert';
 import 'dart:math';
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart' show PlatformException;
 import 'package:http/http.dart' as http;
 import 'package:uuid/uuid.dart';
 
@@ -34,6 +35,9 @@ import '../services/study/imported_review.dart';
 import '../services/study/new_card_quota.dart';
 import '../services/study/review_log.dart';
 import '../services/study/srs_service.dart';
+import '../services/storage/backup_folder.dart';
+import '../services/storage/backup_schedule.dart';
+import '../services/storage/backup_service.dart';
 import '../services/storage/leftover_data.dart';
 import '../services/storage/storage_service.dart';
 import '../services/study/study_queue_order.dart';
@@ -68,6 +72,7 @@ part 'app_provider/vocab.dart';
 part 'app_provider/ai.dart';
 part 'app_provider/lessons.dart';
 part 'app_provider/cleanup.dart';
+part 'app_provider/backup.dart';
 
 class StudyCardItem {
   final VocabItem vocab;
@@ -147,7 +152,8 @@ class AppProvider extends _AppProviderState
         _VocabArea,
         _AiArea,
         _LessonsArea,
-        _CleanupArea {
+        _CleanupArea,
+        _BackupArea {
   AppProvider() {
     init();
   }
@@ -210,6 +216,7 @@ class AppProvider extends _AppProviderState
       await StorageService.loadLanguageMaxNewCards24h(),
     );
     _typedQuestions = await StorageService.loadTypedQuestions();
+    await BackupSchedule.load();
     _reviewLog = await StorageService.loadReviewLog();
     _suggestedQuestionTaps = await StorageService.loadSuggestedQuestionTaps();
     _dailyReviewCounts = await StorageService.loadDailyReviewCounts();

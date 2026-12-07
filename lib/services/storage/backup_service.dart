@@ -14,6 +14,7 @@ import '../lesson/lesson_markdown_store.dart';
 import '../perf_log.dart';
 import '../study/review_log_store.dart';
 import '../sync/sync_state_store.dart';
+import 'backup_schedule.dart';
 import 'library_store.dart';
 import 'storage_service.dart';
 
@@ -35,6 +36,8 @@ class BackupService {
     _keySyncPairing,
     _keySyncState,
     _keySyncLastSyncedAt,
+    // When this device last backed up, and its backup folder (#356).
+    BackupSchedule.prefsKey,
   };
   static const _keyLessonMarkdownIds = 'lingua_srs_lesson_markdown_ids';
   // The review log has a file of its own; a backup carries it under the name

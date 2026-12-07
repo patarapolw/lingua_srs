@@ -18,6 +18,7 @@ import '../../widgets/lesson/lesson_hierarchy_view.dart';
 import '../../widgets/review_notes_editor.dart' show isEditingText;
 import '../../widgets/watch_while_shown.dart';
 import '../activity_heatmap_view.dart';
+import 'backup_reminder_banner.dart';
 import 'lesson_detail_view.dart';
 import 'lesson_reader_view.dart';
 import '../study_view.dart';
@@ -921,6 +922,17 @@ class LessonListView extends StatelessWidget {
                     SliverToBoxAdapter(
                       child: LessonNameClashBanner(
                         count: provider.lessonNameClashes.length,
+                      ),
+                    ),
+                  if (provider.backupReminderDue)
+                    SliverToBoxAdapter(
+                      child: BackupReminderBanner(
+                        onOpenBackup: () => SettingsView.show(
+                          context,
+                          isDarkMode: isDarkMode,
+                          onToggleTheme: onToggleTheme,
+                          showBackup: true,
+                        ),
                       ),
                     ),
                   // Top Statistics Banner

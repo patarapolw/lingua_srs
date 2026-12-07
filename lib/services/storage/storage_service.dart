@@ -1,6 +1,7 @@
 /// Local persistence and debug seed data.
 library;
 
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -21,6 +22,7 @@ import '../../models/suggested_question_tap.dart';
 import '../../models/typed_question.dart';
 import '../../models/vocab_item.dart';
 import '../../models/vocab_merge_record.dart';
+import 'backup_schedule.dart';
 import 'json_slices.dart';
 import 'library_store.dart';
 import 'secret_storage.dart';
@@ -1075,6 +1077,7 @@ class StorageService {
     // Which sentences are saved is taken now; each one's contents when its
     // slice is encoded. The save takes its turn now too (#393).
     final saved = List.of(sentences);
+    unawaited(BackupSchedule.noteChange());
     return _inOrder(
       _keySentences,
       () => PerfLog.time('save.sentences', () async {
@@ -1150,6 +1153,8 @@ class StorageService {
       for (final lesson in lessons)
         (lesson: lesson, words: List.of(lesson.vocabularies)),
     ];
+    // A review or an edit: one more reason for a backup (#356).
+    unawaited(BackupSchedule.noteChange());
     return _inOrder(
       _keyLessons,
       () => PerfLog.time('save.lessons', () => _saveLessons(saved)),

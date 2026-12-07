@@ -9,6 +9,7 @@ import 'package:lingua_srs/models/sentence.dart';
 import 'package:lingua_srs/models/srs_card.dart';
 import 'package:lingua_srs/models/suggested_question_tap.dart';
 import 'package:lingua_srs/models/typed_question.dart';
+import 'package:lingua_srs/services/storage/backup_schedule.dart';
 import 'package:lingua_srs/services/storage/backup_service.dart';
 import 'package:lingua_srs/services/storage/library_store.dart';
 import 'package:lingua_srs/services/storage/storage_service.dart';
@@ -92,6 +93,20 @@ void main() {
     await BackupService.restoreBackup(backup);
 
     expect(prefs.getString('lingua_srs_sync_pairing'), _syncLink);
+  });
+
+  test('backup omits when this device last backed up, and restore keeps '
+      'it (#356)', () async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(BackupSchedule.prefsKey, '{"autoFolder":"tree"}');
+    final backup = await BackupService.createBackup();
+    expect(
+      (jsonDecode(backup) as Map)['preferences'] as Map,
+      isNot(contains(BackupSchedule.prefsKey)),
+    );
+
+    await BackupService.restoreBackup(backup);
+    expect(prefs.getString(BackupSchedule.prefsKey), '{"autoFolder":"tree"}');
   });
 
   test('restore rejects a backup that carries a sync pairing', () async {
