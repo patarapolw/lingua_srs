@@ -115,7 +115,7 @@ class LessonFileUpdate {
     } catch (error) {
       throw FormatException('The frontmatter could not be edited: $error');
     }
-    final keys = _Keys.of(parsed, lesson);
+    final keys = parsed.writingKeys;
     var changed = 0;
     var added = 0;
     // Entries to add to the end of a section's list, by the list's path.
@@ -248,7 +248,7 @@ class LessonFileUpdate {
         if (Sentence.hasEmphasis(meaning) &&
             _loose(meaning) != _loose(fileWord.translationTextFor(theirs))) {
           (marks[example.index] ??= {})[example.translationKey ??
-                  keys.exampleTranslation] =
+                  keys.exampleMeaning] =
               meaning;
         }
       }
@@ -601,7 +601,7 @@ class LessonFileUpdate {
     Lesson lesson,
     VocabItem word,
     Map<String, Sentence> sentenceById,
-    _Keys keys,
+    WritingKeys keys,
   ) {
     String? text(String? value) =>
         value == null || value.trim().isEmpty ? null : value.trim();
@@ -614,8 +614,8 @@ class LessonFileUpdate {
     ];
     return {
       if (word.idIsExplicit) 'id': word.id,
-      keys.target: word.targetWord.trim(),
-      keys.translation: word.translation.trim(),
+      keys.word: word.targetWord.trim(),
+      keys.meaning: word.translation.trim(),
       for (final field in VocabSource.formFields)
         if (text(word.formOf(field)) case final form?)
           _formKey(lesson, field): YamlParserService.formYaml(form),
@@ -631,76 +631,20 @@ class LessonFileUpdate {
     Lesson lesson,
     VocabItem word,
     Sentence sentence,
-    _Keys keys,
+    WritingKeys keys,
   ) {
     String? text(String? value) =>
         value == null || value.trim().isEmpty ? null : value.trim();
     return {
-      keys.exampleTarget: LessonExportService.exampleTarget(
+      keys.exampleWord: LessonExportService.exampleTarget(
         lesson,
         word,
         sentence,
       ).trim(),
-      keys.exampleTranslation: ?text(word.translationTextFor(sentence)),
+      keys.exampleMeaning: ?text(word.translationTextFor(sentence)),
       'audio': ?text(sentence.audioUrl),
       'tts': ?text(sentence.ttsText),
       'notes': ?text(sentence.notes),
     };
-  }
-}
-
-/// The keys new entries and examples are written with: the ones the file
-/// uses most, else the lesson's languages.
-class _Keys {
-  final String target;
-  final String translation;
-  final String exampleTarget;
-  final String exampleTranslation;
-
-  const _Keys({
-    required this.target,
-    required this.translation,
-    required this.exampleTarget,
-    required this.exampleTranslation,
-  });
-
-  factory _Keys.of(YamlParseResult parsed, Lesson lesson) {
-    String? mostUsed(Iterable<Object?> keys) {
-      final counts = <String, int>{};
-      for (final key in keys) {
-        if (key is String) counts[key] = (counts[key] ?? 0) + 1;
-      }
-      String? best;
-      for (final entry in counts.entries) {
-        if (best == null || entry.value > counts[best]!) best = entry.key;
-      }
-      return best;
-    }
-
-    String known(String language, List<String> keys, String fallback) {
-      final key = language.trim().toLowerCase();
-      return keys.contains(key) ? key : fallback;
-    }
-
-    final examples = parsed.locations.expand((location) => location.examples);
-    final target =
-        mostUsed(parsed.locations.map((location) => location.targetKey)) ??
-        known(lesson.targetLanguage, YamlParserService.knownLangKeys, 'target');
-    final translation =
-        mostUsed(parsed.locations.map((location) => location.translationKey)) ??
-        known(
-          lesson.nativeLanguage,
-          YamlParserService.knownNativeKeys,
-          'translation',
-        );
-    return _Keys(
-      target: target,
-      translation: translation,
-      exampleTarget:
-          mostUsed(examples.map((example) => example.targetKey)) ?? target,
-      exampleTranslation:
-          mostUsed(examples.map((example) => example.translationKey)) ??
-          translation,
-    );
   }
 }

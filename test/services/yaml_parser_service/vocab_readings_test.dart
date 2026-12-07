@@ -202,7 +202,7 @@ vocabulary:
       expect(languageOf('zh-CN', 'zh'), 'zh-CN');
     });
 
-    test('dropping the region does not change the id a word gets', () {
+    test('a region that says nothing more does not change the id', () {
       String idOf(String target) => YamlParserService.parseLessonYaml('''
 target: $target
 vocabulary:
@@ -211,11 +211,11 @@ vocabulary:
       en: word
 ''').lesson.vocabularies.single.id;
 
-      // As before this change: the id is made from `target:` as written.
-      expect(idOf('ko-KR'), isNot(idOf('ko')));
+      // The id is made from the language's code, whatever the key (#352).
+      expect(idOf('ko-KR'), idOf('ko'));
     });
 
-    test('an entry key still decides the language when it is another one', () {
+    test('an entry key of another language is not the word (#352)', () {
       final parsed = YamlParserService.parseLessonYaml('''
 target: ko
 vocabulary:
@@ -223,7 +223,11 @@ vocabulary:
     - zh: 學生
       en: student
 ''');
-      expect(parsed.lesson.targetLanguage, 'zh');
+      // `target:` decides; `zh:` is taken for the meaning, as the first
+      // language-code key that is not the lesson's language.
+      expect(parsed.lesson.targetLanguage, 'ko');
+      expect(parsed.lesson.meaningLanguage, 'zh');
+      expect(parsed.lesson.vocabularies.single.targetWord, isEmpty);
     });
 
     test('the region does not change the id a word gets', () {
@@ -552,12 +556,12 @@ vocabulary:
   });
 
   group('AI vocabulary suggestions', () {
-    test('a Chinese lesson is asked for pinyin, keyed by zh', () {
+    test('a Chinese lesson is asked for pinyin, keyed by target', () {
       final prompt = LessonAiPrompt.vocabularyYamlInstructions(
         Lesson(title: 'L', targetLanguage: 'zh-TW'),
       );
 
-      expect(prompt, contains('    - zh: "..."\n      pinyin: "..."\n'));
+      expect(prompt, contains('    - target: "..."\n      pinyin: "..."\n'));
       expect(prompt, contains('traditional characters'));
       expect(prompt, isNot(contains('zh-TW:')));
       expect(prompt, isNot(contains('hanja')));
@@ -577,7 +581,7 @@ vocabulary:
         Lesson(targetLanguage: 'ko', title: 'L'),
       );
 
-      expect(prompt, contains('    - ko: "..."\n      hanja: "..."\n'));
+      expect(prompt, contains('    - target: "..."\n      hanja: "..."\n'));
       expect(prompt, isNot(contains('pinyin')));
     });
   });

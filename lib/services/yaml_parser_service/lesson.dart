@@ -2,6 +2,92 @@ part of '../yaml_parser_service.dart';
 
 // Reading a lesson file: its frontmatter vocabulary, examples and notes.
 
+/// What a key of a word or an example holds (#352).
+enum _KeyRole { word, meaning }
+
+/// Which keys of a lesson's words and examples hold the word (or sentence)
+/// and which its meaning (or translation): `target:` and `meaning:` (and
+/// their other names, [YamlParserService.wordKeys] and
+/// [YamlParserService.meaningKeys]) in any lesson, and language-code keys
+/// (`ko:`, `en:`) by the lesson's languages.
+class _LessonKeys {
+  _LessonKeys({String? targetLanguage, String? meaningLanguage})
+    : _target = _codeOf(targetLanguage),
+      _meaning = _codeOf(meaningLanguage);
+
+  /// The code of the lesson's language; null when not known, as for an AI
+  /// chat's YAML read without its lesson.
+  final String? _target;
+
+  /// The code of the language of the meanings: as the lesson names it, or
+  /// as the first language-code meaning key showed it ([meaningLanguage]).
+  String? _meaning;
+
+  /// The language of the meanings as the keys read so far show it, when
+  /// the lesson didn't name one: the first language-code key read as a
+  /// meaning (`en` for `en:`). Null when none was.
+  String? get meaningLanguage => _meaning;
+
+  static String? _codeOf(String? language) {
+    final trimmed = language?.trim() ?? '';
+    return trimmed.isEmpty ? null : Lesson.languageCodeOf(trimmed);
+  }
+
+  /// Keys of the other fields of a word or an example, never a language,
+  /// even for a lesson that names one by the same code (`id` is Indonesian).
+  static final _fieldKeys = {
+    'id',
+    'vocab_id',
+    'vocabid',
+    'audio',
+    'notes',
+    'examples',
+    'examples_of_this_word',
+    'disambiguation',
+    'tts',
+    ...YamlParserService.readingKeys,
+    ...YamlParserService.simplifiedKeys,
+    ...YamlParserService.traditionalKeys,
+    ...YamlParserService.hanjaKeys,
+    ...YamlParserService.kanjiKeys,
+    ...YamlParserService.variantsKeys,
+  };
+
+  /// Chinese by any of its codes: a `zh:` word in a `target: yue` lesson.
+  static const _chinese = {'zh', 'cmn', 'yue'};
+
+  static bool _sameLanguage(String a, String b) =>
+      a == b || (_chinese.contains(a) && _chinese.contains(b));
+
+  /// Whether [key] is a language code rather than another field's name.
+  static bool isLanguageCode(String key) =>
+      !_fieldKeys.contains(key) && RegExp(r'^[a-z]{2,3}$').hasMatch(key);
+
+  /// What [key], lowercased, holds; null for neither the word nor the
+  /// meaning. A language-code key is the word when it is the lesson's
+  /// language, and the meaning when it is the language of the meanings, or,
+  /// while that is not known, any other code in
+  /// [YamlParserService.languageKeys], which then becomes it. Without the
+  /// lesson's language, any of those codes but `en` is the word.
+  _KeyRole? roleOf(String key) {
+    if (YamlParserService.wordKeys.contains(key)) return _KeyRole.word;
+    if (YamlParserService.meaningKeys.contains(key)) return _KeyRole.meaning;
+    final code = key == 'eng' ? 'en' : key;
+    if (!isLanguageCode(code)) return null;
+    final target = _target;
+    if (target == null
+        ? code != 'en' && YamlParserService.languageKeys.contains(code)
+        : _sameLanguage(code, target)) {
+      return _KeyRole.word;
+    }
+    final meaning = _meaning;
+    if (meaning != null) return code == meaning ? _KeyRole.meaning : null;
+    if (!YamlParserService.languageKeys.contains(code)) return null;
+    _meaning = code;
+    return _KeyRole.meaning;
+  }
+}
+
 /// The fields of one example of a word: its sentence and translation as
 /// written (with any `**`), the keys they are under, and its recording,
 /// text-to-speech text and notes.
@@ -14,7 +100,7 @@ part of '../yaml_parser_service.dart';
   String? tts,
   String notes,
 })
-_exampleFields(Map example) {
+_exampleFields(Map example, _LessonKeys keys) {
   var target = '';
   var translation = '';
   Object? targetKey;
@@ -23,11 +109,11 @@ _exampleFields(Map example) {
   for (final field in example.entries) {
     final key = field.key.toString().trim().toLowerCase();
     final value = field.value?.toString().trim() ?? '';
-    if (YamlParserService.knownLangKeys.contains(key) && target.isEmpty) {
+    final role = keys.roleOf(key);
+    if (role == _KeyRole.word && target.isEmpty) {
       target = value;
       if (value.isNotEmpty) targetKey = field.key;
-    } else if (YamlParserService.knownNativeKeys.contains(key) &&
-        translation.isEmpty) {
+    } else if (role == _KeyRole.meaning && translation.isEmpty) {
       translation = value;
       if (value.isNotEmpty) translationKey = field.key;
     } else if (_isTtsKey(key) && value.isNotEmpty) {
@@ -55,12 +141,14 @@ List<ExampleSentence> _parseExampleSentences(String yaml) {
 }
 
 /// The examples in [examples], a YAML list written as in a word's `examples`
-/// in a lesson, skipping those without a sentence.
+/// in a lesson, skipping those without a sentence. Read without the lesson,
+/// as an AI chat gives them: `target:` and `meaning:`, or the keys of
+/// older answers (`ko:` and `en:`).
 List<ExampleSentence> _exampleSentences(List examples) {
   return [
     for (final example in examples)
       if (example is Map)
-        if (_exampleFields(example) case final fields
+        if (_exampleFields(example, _LessonKeys()) case final fields
             when fields.target.isNotEmpty)
           (
             sentence: Sentence(
@@ -91,15 +179,17 @@ NewWordSuggestion _newWordSuggestionOf(Map entry) {
   var word = '';
   var meaning = '';
   String? reading;
+  // Read without the lesson, as [_exampleSentences] reads examples.
+  final keys = _LessonKeys();
   for (final field in entry.entries) {
     final value = field.value;
     if (value is Map || value is List) continue;
     final key = field.key.toString().trim().toLowerCase();
     final text = value?.toString().trim() ?? '';
-    if (YamlParserService.knownLangKeys.contains(key) && word.isEmpty) {
+    final role = keys.roleOf(key);
+    if (role == _KeyRole.word && word.isEmpty) {
       word = text;
-    } else if (YamlParserService.knownNativeKeys.contains(key) &&
-        meaning.isEmpty) {
+    } else if (role == _KeyRole.meaning && meaning.isEmpty) {
       meaning = text;
     } else if (YamlParserService.readingKeys.contains(key) && text.isNotEmpty) {
       reading = text;
@@ -221,7 +311,9 @@ YamlParseResult _parseLessonYaml(
   String? unitTitle = defaultUnitTitle;
   // Set from `target:`, else decided below, before the entries are read.
   String targetLang = '';
-  String nativeLang = 'en';
+  // The `meaning:` of the file, if it has one, else decided by its keys
+  // ([_LessonKeys]), else none.
+  String? statedMeaningLang;
   // The `target:` of the file, if it has one.
   String? statedTargetLang;
 
@@ -238,8 +330,14 @@ YamlParseResult _parseLessonYaml(
         lowerKey == 'language') {
       targetLang = doc[key].toString().trim();
       statedTargetLang = targetLang;
-    } else if (lowerKey == 'native' || lowerKey == 'native_lang') {
-      nativeLang = doc[key].toString().trim();
+    } else if ((lowerKey == 'meaning' ||
+            lowerKey == 'native' ||
+            lowerKey == 'native_lang') &&
+        doc[key] is! Map &&
+        doc[key] is! List) {
+      // `native:` and `native_lang:` are the names before #352.
+      final value = doc[key]?.toString().trim() ?? '';
+      if (value.isNotEmpty) statedMeaningLang ??= value;
     } else if (lowerKey == 'unit' || lowerKey == 'unit_title') {
       unitTitle ??= doc[key].toString().trim();
     }
@@ -268,6 +366,10 @@ YamlParseResult _parseLessonYaml(
         _usableLanguage(language) ??
         (throw const LessonLanguageUnknownException());
   }
+  final keys = _LessonKeys(
+    targetLanguage: targetLang,
+    meaningLanguage: statedMeaningLang,
+  );
   final List<VocabItem> vocabList = [];
   final List<Sentence> allSentences = [];
   final List<MissingEmphasis> missingEmphasis = [];
@@ -350,20 +452,17 @@ YamlParseResult _parseLessonYaml(
         final fKey = field.key.toString().trim().toLowerCase();
         final fVal = field.value?.toString().trim() ?? '';
 
-        if (YamlParserService.knownLangKeys.contains(fKey) &&
-            targetWord.isEmpty) {
+        final role = keys.roleOf(fKey);
+        if (role == _KeyRole.word && targetWord.isEmpty) {
           targetWord = fVal;
           if (fVal.isNotEmpty) targetKey = field.key;
-          if (fKey != 'target' && fKey != 'term' && fKey != 'word') {
-            targetLang = fKey; // Infer target lang from key
+          if (!YamlParserService.wordKeys.contains(fKey)) {
+            // Infer target lang from key
+            targetLang = fKey == 'eng' ? 'en' : fKey;
           }
-        } else if (YamlParserService.knownNativeKeys.contains(fKey) &&
-            translation.isEmpty) {
+        } else if (role == _KeyRole.meaning && translation.isEmpty) {
           translation = fVal;
           if (fVal.isNotEmpty) translationKey = field.key;
-          if (fKey == 'en' || fKey == 'eng') {
-            nativeLang = 'en';
-          }
         } else if (_isTtsKey(fKey) && fVal.isNotEmpty) {
           ttsText = fVal; // tts: alternate text for TTS
           ttsKey = field.key;
@@ -421,6 +520,7 @@ YamlParseResult _parseLessonYaml(
             notes: exNotes,
           ) = _exampleFields(
             ex,
+            keys,
           );
 
           if (exTarget.isNotEmpty || exTrans.isNotEmpty) {
@@ -458,8 +558,15 @@ YamlParseResult _parseLessonYaml(
       }
 
       if (targetWord.isNotEmpty || translation.isNotEmpty) {
+        // By the language's code, whatever the key: `zh:` and `target:`
+        // in a `target: zh-TW` lesson give one id.
         final id =
-            vocabId ?? _generatedVocabId(targetLang, targetWord, translation);
+            vocabId ??
+            _generatedVocabId(
+              Lesson.languageCodeOf(targetLang),
+              targetWord,
+              translation,
+            );
         final vocab = VocabItem(
           id: id,
           idIsExplicit: vocabId != null,
@@ -540,7 +647,7 @@ YamlParseResult _parseLessonYaml(
     title: title,
     unitTitle: unitTitle,
     targetLanguage: lessonTargetLang,
-    nativeLanguage: nativeLang,
+    meaningLanguage: statedMeaningLang ?? keys.meaningLanguage ?? '',
     vocabularies: vocabList,
     markdownContent: markdownContent,
     fileName: _markdownFileName(sourcePath),
@@ -576,9 +683,9 @@ String? _usableLanguage(String? language) {
 }
 
 /// What the entries under [vocabulary] say about their language before
-/// they are read: the first language key an entry is keyed by (`ja:`),
-/// and the words of entries keyed by `target:`, `term:` or `word:`, whose
-/// script can tell it.
+/// they are read: the first language key an entry is keyed by (`ja:`; not
+/// `en:`, which is taken for the meaning), and the words of entries keyed by
+/// `target:`, `term:` or `word:`, whose script can tell it.
 ({String? key, List<String> words}) _entryLanguageHint(Object? vocabulary) {
   String? key;
   final words = <String>[];
@@ -590,12 +697,14 @@ String? _usableLanguage(String? language) {
     if (node is! Map) return;
     for (final entry in node.entries) {
       final name = entry.key.toString().trim().toLowerCase();
-      if (!YamlParserService.knownLangKeys.contains(name)) continue;
-      if (const {'target', 'term', 'word'}.contains(name)) {
+      if (YamlParserService.wordKeys.contains(name)) {
         words.add(entry.value?.toString() ?? '');
-      } else {
-        key ??= name;
+        return;
       }
+      if (name == 'en' || !YamlParserService.languageKeys.contains(name)) {
+        continue;
+      }
+      key ??= name;
       return;
     }
     node.values.forEach(visit);
@@ -655,9 +764,10 @@ String _notesText(dynamic value) {
 
 /// `tts` holds alternate text for TTS. The old names `<lang>_text` (such as
 /// `ko_text`) and `target_text` (written by older exports) are still read.
-bool _isTtsKey(String key) =>
-    key == 'tts' ||
-    (key.endsWith('_text') &&
-        YamlParserService.knownLangKeys.contains(
-          key.substring(0, key.length - '_text'.length),
-        ));
+bool _isTtsKey(String key) {
+  if (key == 'tts') return true;
+  if (!key.endsWith('_text')) return false;
+  final name = key.substring(0, key.length - '_text'.length);
+  return YamlParserService.wordKeys.contains(name) ||
+      (name != 'en' && YamlParserService.languageKeys.contains(name));
+}

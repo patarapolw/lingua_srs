@@ -233,8 +233,8 @@ class _LessonDetailViewState extends State<LessonDetailView> {
           initialYaml:
               'vocabulary:\n'
               '  nouns:\n'
-              '    - ${lesson.targetLanguageCode}: ""\n'
-              '      ${lesson.nativeLanguage}: ""\n',
+              '    - target: ""\n'
+              '      meaning: ""\n',
           vocabularyOnly: true,
         ),
       ),
@@ -1045,8 +1045,9 @@ class _LessonDetailViewState extends State<LessonDetailView> {
                                     CardDirectionChip(
                                       vocab: vocab,
                                       direction: CardDirection.nativeToTarget,
-                                      name:
-                                          '${lesson.directionLabel(toNative: false)} Cloze',
+                                      name: lesson.directionLabel(
+                                        toNative: false,
+                                      ),
                                     ),
                                   ],
                                 ),

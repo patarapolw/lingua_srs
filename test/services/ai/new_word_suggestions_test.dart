@@ -83,13 +83,13 @@ void main() {
     test('asks for the keys the lesson format reads', () {
       final text = NewWordSuggestions.instructions(
         targetLanguage: 'zh-CN',
-        nativeLanguage: 'en',
+        meaningLanguage: 'en',
         targetWord: '行',
         translation: 'to walk',
       );
 
       expect(text, contains(NewWordSuggestions.summaryTag));
-      expect(text, contains('new_word:\n  zh: "..."\n  en: "..."'));
+      expect(text, contains('new_word:\n  target: "..."\n  meaning: "..."'));
       expect(text, contains('examples_of_this_word'));
       expect(text, contains('"to walk"'));
     });
@@ -105,7 +105,7 @@ void main() {
     test('are in a word chat prompt only when a word can be added', () {
       String prompt(List<String>? saved) => WordAiPrompt.systemPrompt(
         targetLanguage: 'zh-CN',
-        nativeLanguage: 'en',
+        meaningLanguage: 'en',
         targetWord: '行',
         translation: 'to walk',
         savedExamples: saved,
@@ -231,7 +231,7 @@ void main() {
     test('asks for a JSON list, with the lesson keys and saved examples', () {
       final messages = NewWordSuggestions.otherSensesMessages(
         targetLanguage: 'zh-CN',
-        nativeLanguage: 'en',
+        meaningLanguage: 'en',
         targetWord: '行',
         translation: 'to walk; to go',
         reading: 'xing2',
@@ -240,8 +240,8 @@ void main() {
       expect(messages.map((m) => m.role), ['system', 'user']);
       final system = messages.first.content;
       expect(system, contains('"new_words"'));
-      expect(system, contains('"zh":'));
-      expect(system, contains('"en":'));
+      expect(system, contains('"target":'));
+      expect(system, contains('"meaning":'));
       expect(system, contains('examples_of_this_word'));
       expect(system, contains('{"new_words": []}'));
       final user = messages.last.content;

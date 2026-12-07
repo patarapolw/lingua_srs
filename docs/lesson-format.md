@@ -14,36 +14,40 @@ The first part becomes the parent unit; remaining parts form the lesson title an
 
 ## Vocabulary YAML
 
-Use `vocabulary:` as the root, with part-of-speech keys (such as `nouns` and `verbs`) directly beneath it. Each key contains a list of entries; do not insert another grouping key between a part-of-speech key and its entries.
+Use `vocabulary:` as the root, with part-of-speech keys (such as `nouns` and `verbs`) directly beneath it. Each key contains a list of entries; do not insert another grouping key between a part-of-speech key and its entries. `target:` at the top names the language studied, and `meaning:` the language the meanings are written in, so any pair of languages is written the same way. This Dutch lesson has its meanings in French:
 
 ```yaml
+target: nl
+meaning: fr
 vocabulary:
   nouns:
-    - ko: "예시 단어"
-      en: "example word"
+    - target: "brood"
+      meaning: "pain"
       audio: "https://example.com/word-audio.mp3"
       notes: "Optional **Markdown** notes"
       examples:
-       - ko: "저는 **예시 단어**를 배워요."
-         en: "I learn an **example word**."
+       - target: "Ik eet **brood**."
+         meaning: "Je mange du **pain**."
          notes: "Optional *Markdown* notes for this sentence."
-       - ko: "**다른** 문장입니다."
+       - target: "Het **brood** is vers."
          audio: "https://example.com/sentence-audio.mp3"
-         en: "This is **another** sentence."
+         meaning: "Le **pain** est frais."
   verbs:
-    - ko: "만들다"
-      en: "to make"
+    - target: "maken"
+      meaning: "faire"
       notes:
         - "First paragraph of **Markdown** notes."
         - "Second paragraph."
   numbers:
-    - ko: "3개"
-      tts: "세 개"
-      en: "three items"
+    - target: "3 broden"
+      tts: "drie broden"
+      meaning: "trois pains"
 ```
 
-Each entry needs a target-language field (such as `ko`) and a translation field (such as `en`). `tts`, `audio`, `notes`, `disambiguation`, `id` and `examples` are optional, and so are the reading and character-form fields under [Readings and character forms](#readings-and-character-forms).
+Each entry needs the word (`target`) and its meaning (`meaning`); in an example, `target` is the sentence and `meaning` its translation. At the top of the file, `target:` and `meaning:` are languages; inside an entry, they are the word and its meaning. `tts`, `audio`, `notes`, `disambiguation`, `id` and `examples` are optional, and so are the reading and character-form fields under [Readings and character forms](#readings-and-character-forms).
 
+- **`meaning:`** at the top is optional. Without it, the lesson's meanings are in the language of its first language-code meaning key (`en:`, below), or in no language in particular: the cards are named `NL` and `Meaning` instead of `NL ➔ FR` and `FR ➔ NL`, and AI chats answer in English. The app never asks for it. Older files name it `native:` (or `native_lang:`), which is still read.
+- **Other keys for the word and its meaning.** `term:` and `word:` are read as `target`, and `translation:`, `native:` and `trans:` as `meaning`. A language's code is read too, as older files and exports write it (`ko:` for the word and `en:` for its meaning): a code is the word when it is the lesson's language (`target:`), and the meaning when it is the language of the meanings (`meaning:`). Without `meaning:`, the first of `ko`, `ja`, `zh`, `cmn`, `yue`, `es`, `fr`, `de`, `ru`, `it`, `pt`, `ar` and `en` that is not the lesson's language is the meaning, and names the language of the meanings. Any other key is not the word or the meaning: with `meaning: fr`, an `en:` is left out. Export, AI chats and the app write `target` and `meaning`, and words the app adds to a file use the keys its other words use.
 - **`tts`** is alternate text for text-to-speech, used when there is no `audio` file (or its *Use this recording* box is unticked), for example to spell out a number. It also works on entries in `examples`. The older names `ko_text` (`<language>_text`) and `target_text` are still read, and export writes `tts`.
   - **Locale prefix.** Start the `tts` text with a locale and a colon, with no space after the colon, to have it spoken by another voice than the lesson's language: `tts: "zh-TW:垃圾"` is said by a Taiwanese Mandarin voice, `tts: "ko:세 개"` by a Korean one. The locale is a 2–3 letter language with an optional script or region (`zh`, `zh-TW`, `zh-Hant`), with no text in front of it. A colon followed by whitespace is always text, and so is anything before the colon that is not a locale (`10:30`). The prefix is kept as part of the text in the editor, and is not spoken. A prefix with no text after it (`tts: "zh-TW:"`) says the word or sentence itself in that locale. A prefix whose language is unknown (`xx:`) is ignored: the rest, or the word or sentence, is spoken in the lesson's language, and the `tts` text is kept as written. The prefix only picks the voice: how the characters are read is up to that voice, so to force a reading, respell it (`tts: "樂色"` for lè sè). On Android, the editors' *Spoken in …* button picks the prefix from the languages the phone can speak.
   - **Marks that are not read out.** Text-to-speech (of the `tts` text, or of the word or sentence while it is blank) leaves out asides in brackets, with the space before them: `(…)`, `（…）`, `[…]`, `［…］` and `【…】`, so `먹다 (to eat)` is said as `먹다`. A markdown link keeps its text. A `/`, `／`, `|` or `｜` between alternatives, and an arrow (`→`, `←`, `↔`, `⇒`), is said as a short pause: `은/는` as `은, 는`, not "은 slash 는". A slash between digits (`1/2`, `3/14`) is kept, for the voice to read as a number or date. Bold, cloze blanks and the marks `#`, `*`, `_`, `~` and `` ` `` are never spoken. To have a mark read out, or an aside said, write it out in `tts`.
@@ -61,40 +65,44 @@ Mandarin Chinese: `pinyin` (or `reading`), `simplified` and `traditional`.
 
 ```yaml
 target: zh-CN
+meaning: en
 vocabulary:
   nouns:
-    - zh: "学生"
+    - target: "学生"
       pinyin: "xuésheng"
       simplified: "学生"
       traditional: "學生"
-      en: "student"
+      meaning: "student"
 ```
 
 Korean: `hanja`, for a Sino-Korean word. Japanese: `reading` for a word written in kanji, or `kanji` for a word written in kana. Any language: `variants`, for other ways the word is written.
 
 ```yaml
+target: ko
+meaning: en
 vocabulary:
   nouns:
-    - ko: "학생"
+    - target: "학생"
       hanja: "學生"
-      en: "student"
+      meaning: "student"
 ```
 
 Several alternatives: a reading or form can list more than one, as a YAML list or in one string split by `/`, `;` or `、`. They are alternatives for the same word and meaning (誰 is read shéi or shuí; 台灣 is also written 臺灣). A reading that goes with a different meaning, such as 行 háng (row) and xíng (to walk), belongs in an entry of its own.
 
 ```yaml
 target: zh-TW
+meaning: en
 vocabulary:
   pronouns:
-    - zh: "誰"
+    - target: "誰"
       pinyin: ["shéi", "shuí"]
       simplified: "谁"
-      en: "who"
+      meaning: "who"
   nouns:
-    - zh: "台灣"
+    - target: "台灣"
       pinyin: "Táiwān"
       traditional: ["臺灣", "台灣"]
-      en: "Taiwan"
+      meaning: "Taiwan"
 ```
 
 The card shows the alternatives with a slash between them (*shéi / shuí*, *Traditional: 臺灣*, leaving out the form the word is already written in), and the character zoom draws each variant on its own. Export, and writing words back to a lesson file, write a list when there is more than one.
@@ -102,11 +110,11 @@ The card shows the alternatives with a slash between them (*shéi / shuí*, *Tra
 - **Importing the file again** treats these like the word and its translation: one edited in the app stays while the file's entry is as it was, and one changed in the file is taken. Writing the app's words back to a folder writes them too, under the key the entry already uses.
 - **Tone numbers.** Pinyin written with tone numbers, as Pleco and CC-CEDICT write it (`pinyin: xue2sheng5`, `lu:4`), is shown with tone marks on the card (*xuésheng*, *lǜ*). The file and the editor keep it as written. A Cantonese lesson (`zh-HK`, `zh-MO`, `zh-yue`) shows its reading as written, since Jyutping is written with tone numbers (`nei5 hou2`).
 - **`pinyin`** and **`reading`** are the same field: how the word is read. `reading` suits any language whose writing does not show it, such as kana for a Japanese word. When an entry has both, the first one is used. Export writes `pinyin` in a Chinese lesson and `reading` in any other.
-- **`simplified`** and **`traditional`** record both forms of a Chinese word, whichever one the lesson is written in. The card shows the form that differs from the word itself: a `zh: 学生` card shows *Traditional: 學生*.
-- **`hanja`** is the Hanja of a Korean word, shown as *Hanja: 學生*. Leave it out for a native Korean word. A word with more than one Hanja form for the same meaning lists them all, such as a full and an abbreviated character (`ko: 국`, `hanja: [國, 国]`).
-- **`kanji`** is the kanji of a Japanese word written in kana (`ja: すし`, `kanji: 寿司`), shown as *Kanji: 寿司*. A word written in kanji takes a `reading` instead.
-- **`variants`** (or `variant`) is how else the word is written, in any language: another spelling (`en: color`, `variants: colour`; `ko: 짜장면`, `variants: 자장면`) or a variant character (`ja: 寿司`, `variants: 鮨`). It is shown as *Also written: colour*.
-- **`target:`** names the lesson's language. Entries are keyed by the language alone (`zh:`, not `zh-TW:`), so write the region or script on `target:` (`zh-CN`, `zh-TW`, `zh-Hant`); it is kept, and picks the text-to-speech voice (Taiwanese for `zh-TW` and `zh-Hant`, Cantonese for `zh-HK` and `zh-MO`, mainland otherwise). A Cantonese or Mandarin lesson can also be keyed by its own code: `target: yue` with `yue:` entries, or `target: cmn` with `cmn:`. Without `target:`, the language is taken from the entry key (`zh`). With neither, it is the one the script of the words shows: Korean for Hangul, Japanese for kana, and for Han characters alone Chinese, or Japanese when the lesson has kana elsewhere; for a lesson without words, the script of its text. Latin text alone could be many languages, and neither do words in both Hangul and kana decide, so then the app asks which language the lesson is in when it is imported: in **Add Lessons**, with a **Choose language** button over the preview; for files, folders and ZIP archives, once for all the lessons that need it. A file imported before keeps the language its lesson has. Adding `target:` to the file skips the question. A region that says nothing more than the language is dropped: `ko-KR` is `ko`, `ja-JP` is `ja`, `th-TH` is `th`, and likewise `vi-VN`, `id-ID`, `tr-TR`, `de-DE`, `it-IT`, `ru-RU`, `pl-PL`, `uk-UA`, `cs-CZ`, `hu-HU`, `ro-RO`, `el-GR`, `he-IL`, `hi-IN`, `fi-FI` and `da-DK`. A region that tells a variant apart is kept (`pt-BR`, `en-GB`, `de-AT`), and Chinese, English, Spanish, Portuguese, French and Arabic always keep theirs.
+- **`simplified`** and **`traditional`** record both forms of a Chinese word, whichever one the lesson is written in. The card shows the form that differs from the word itself: a `学生` card shows *Traditional: 學生*.
+- **`hanja`** is the Hanja of a Korean word, shown as *Hanja: 學生*. Leave it out for a native Korean word. A word with more than one Hanja form for the same meaning lists them all, such as a full and an abbreviated character (`target: 국`, `hanja: [國, 国]`).
+- **`kanji`** is the kanji of a Japanese word written in kana (`target: すし`, `kanji: 寿司`), shown as *Kanji: 寿司*. A word written in kanji takes a `reading` instead.
+- **`variants`** (or `variant`) is how else the word is written, in any language: another spelling (`color`, `variants: colour`; `짜장면`, `variants: 자장면`) or a variant character (`寿司`, `variants: 鮨`). It is shown as *Also written: colour*.
+- **`target:`** names the lesson's language, with its region or script (`zh-CN`, `zh-TW`, `zh-Hant`); it is kept, and picks the text-to-speech voice (Taiwanese for `zh-TW` and `zh-Hant`, Cantonese for `zh-HK` and `zh-MO`, mainland otherwise). Language-code keys are the language alone (`zh:`, not `zh-TW:`). A Cantonese or Mandarin lesson can also be keyed by its own code: `target: yue` with `yue:` entries, or `target: cmn` with `cmn:`. Without `target:`, the language is taken from a language-code key (`zh:`; not `en:`, taken for the meaning). With neither, it is the one the script of the words shows: Korean for Hangul, Japanese for kana, and for Han characters alone Chinese, or Japanese when the lesson has kana elsewhere; for a lesson without words, the script of its text. Latin text alone could be many languages, and neither do words in both Hangul and kana decide, so then the app asks which language the lesson is in when it is imported: in **Add Lessons**, with a **Choose language** button over the preview; for files, folders and ZIP archives, once for all the lessons that need it. A file imported before keeps the language its lesson has. Adding `target:` to the file skips the question. A region that says nothing more than the language is dropped: `ko-KR` is `ko`, `ja-JP` is `ja`, `th-TH` is `th`, and likewise `vi-VN`, `id-ID`, `tr-TR`, `de-DE`, `it-IT`, `ru-RU`, `pl-PL`, `uk-UA`, `cs-CZ`, `hu-HU`, `ro-RO`, `el-GR`, `he-IL`, `hi-IN`, `fi-FI` and `da-DK`. A region that tells a variant apart is kept (`pt-BR`, `en-GB`, `de-AT`), and Chinese, English, Spanish, Portuguese, French and Arabic always keep theirs.
 
 ## Markdown frontmatter
 
@@ -236,7 +244,7 @@ So a folder or ZIP can hold a `README.md` or other pages that are not lessons: t
 
 ### Lessons without frontmatter
 
-A Markdown lesson with no frontmatter, typed into **Add Lessons** or imported from a file, has its words read from its `## Vocabulary` section. Its title is the first `#` heading, as usual. With no `target:` to say its language, the language is guessed from the section: Korean if it has Hangul, Japanese if it has kana (and no Hangul), Chinese if it has Han characters only (Japanese if the rest of the lesson has kana). A section in Latin script doesn't show its language, so the app asks for it, as for [`target:`](#readings-and-character-forms). The words are keyed by that language (`zh:` for a Chinese lesson), so a Traditional Chinese lesson read this way is `zh`, spoken by a mainland voice. To choose the language, or to edit the words as YAML, move them into a frontmatter (below) and set `target:`.
+A Markdown lesson with no frontmatter, typed into **Add Lessons** or imported from a file, has its words read from its `## Vocabulary` section. Its title is the first `#` heading, as usual. With no `target:` to say its language, the language is guessed from the section: Korean if it has Hangul, Japanese if it has kana (and no Hangul), Chinese if it has Han characters only (Japanese if the rest of the lesson has kana). A section in Latin script doesn't show its language, so the app asks for it, as for [`target:`](#readings-and-character-forms). The lesson's language is the one guessed, without a region (`zh` for a Chinese lesson), so a Traditional Chinese lesson read this way is spoken by a mainland voice, and its meanings are in no language in particular. To choose the language, or to edit the words as YAML, move them into a frontmatter (below) and set `target:`.
 
 The section is not shown in the reader. Its text that is not about one word is kept in the lesson under `## Vocabulary notes`, as when the words are moved. Writing the app's words back to the files skips a lesson without frontmatter.
 
@@ -253,7 +261,7 @@ A frontmatter the text already has (for example with only `title:`) is kept as w
 
 When Markdown typed or pasted into **Add Lessons** has a `## Vocabulary` section, the preview shows a banner. With frontmatter, it warns that the section will be removed; without, it says the words are read from it and which language was guessed. It says how many of its words and example sentences are not in the frontmatter yet.
 
-- **Move words to frontmatter** adds those words to `vocabulary:`, skipping words the frontmatter already has. A file without frontmatter gets one, with `target:` set to the guessed language. The section is removed and the rest of the file stays as it is. Section text that is not about one word is kept under a new `## Vocabulary notes` heading in place of the section, with the `###` headings it was under, so nothing is lost.
+- **Move words to frontmatter** adds those words to `vocabulary:`, skipping words the frontmatter already has. A file without frontmatter gets one, with `target:` set to the guessed language. The words are written with `target` and `meaning`, or with the keys the frontmatter's words already use (`ko:` and `en:`, say). The section is removed and the rest of the file stays as it is. Section text that is not about one word is kept under a new `## Vocabulary notes` heading in place of the section, with the `###` headings it was under, so nothing is lost.
 - With a DeepSeek key in settings, **Move with AI** reads the section instead, for prose or other layouts. Check the words it gives in the preview before importing.
 
 A file or folder being imported is listed with a note when it has the section. To move its words, paste the file into **Add Lessons**.
@@ -305,14 +313,14 @@ Its words move into the frontmatter as
 ```yaml
 vocabulary:
   nouns:
-    - zh: 学生
+    - target: 学生
       pinyin: xuésheng
       traditional: 學生
-      en: student
+      meaning: student
       notes: Also used for pupils.
       examples:
-        - zh: 我是**学生**。
-          en: I am a student.
+        - target: 我是**学生**。
+          meaning: I am a student.
           notes: 是 links two nouns.
 ```
 
@@ -385,7 +393,7 @@ A lesson file is where the lesson's text is written; its words are expected to b
 
 After **Pick Folder**, tick **Write words from the app back to the files** to bring the folder up to date with the app. It says how many unchanged files no longer match. The files you import are written too, after they are merged, and with nothing to import the button reads **Update N Files**.
 
-- **What is written:** words and translations edited in the app; `audio`, `notes`, `disambiguation` and `tts` typed in the app; examples added, removed or marked another way; and words added in the app, at the end of their section (a new section is made if there is none). A word the file already has an entry for, with its `id` or with its word and translation, is not added again, even when the lesson in the app holds it twice.
+- **What is written:** words and translations edited in the app; `audio`, `notes`, `disambiguation` and `tts` typed in the app; examples added, removed or marked another way; and words added in the app, at the end of their section (a new section is made if there is none), with the keys the file's other words use most, or `target` and `meaning` in a file with none. A word the file already has an entry for, with its `id` or with its word and translation, is not added again, even when the lesson in the app holds it twice.
 - **What is not touched:** the lesson text, other frontmatter keys (`title`, `outline`, …), comments, and entries that did not change.
 - **Small diffs, for a folder kept in Git.** Nothing is written unless the box is ticked, and then only to files whose words differ from the app's. A changed value changes its line, in the quotes the old value had; a key added to an entry (a `pinyin` the entry had none of) takes the quotes of the entry's word. An example added or removed adds or removes its own lines; a new word is added after the last entry of its section. Quotes, comments, key order and line endings elsewhere stay as they are. New entries and examples are written with their values in double quotes. Writing twice changes nothing the second time, and importing a file the app wrote changes nothing in the app.
 - **What is not written, so that files do not change back and forth:** a difference in letter case or spacing only in an example sentence (sentences are shared between lessons, and two files may write one differently); `audio`, `notes`, `disambiguation` and `tts` that came from another lesson's file; and a marking removed from an example in the app.
@@ -411,8 +419,8 @@ Open the lesson and choose **Add → Add from YAML**. The **Add Vocabulary** scr
 ```yaml
 vocabulary:
   nouns:
-    - ko: "새 단어"
-      en: "new word"
+    - target: "새 단어"
+      meaning: "new word"
 ```
 
-For a single word, choose **Add → Add manually** instead; it asks only for the Korean, English and part of speech. Everything else can be filled in later by editing the word.
+For a single word, choose **Add → Add manually** instead; it asks only for the word, its meaning and part of speech. Everything else can be filled in later by editing the word.

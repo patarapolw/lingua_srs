@@ -46,7 +46,7 @@ class AiDiscussionDialog extends StatefulWidget {
   final String targetWord;
   final String translation;
   final String targetLanguage;
-  final String nativeLanguage;
+  final String meaningLanguage;
   final String? sentenceTarget;
   final String? sentenceTranslation;
 
@@ -69,7 +69,7 @@ class AiDiscussionDialog extends StatefulWidget {
     required this.targetWord,
     required this.translation,
     required this.targetLanguage,
-    required this.nativeLanguage,
+    required this.meaningLanguage,
     this.sentenceTarget,
     this.sentenceTranslation,
     this.categories = const [],
@@ -276,7 +276,7 @@ class _AiDiscussionDialogState extends State<AiDiscussionDialog> {
             ),
         ],
         language: lesson.targetLanguage,
-        nativeLanguage: lesson.nativeLanguage,
+        meaningLanguage: lesson.aiMeaningLanguage,
       );
       return (
         filter: filter,
@@ -598,16 +598,16 @@ class _AiDiscussionDialogState extends State<AiDiscussionDialog> {
       return _isLessonChat
           ? OrphanedAiPrompt.forLesson(
               targetLanguage: widget.targetLanguage,
-              nativeLanguage: widget.nativeLanguage,
+              meaningLanguage: widget.meaningLanguage,
             )
           : OrphanedAiPrompt.forWord(
               targetLanguage: widget.targetLanguage,
-              nativeLanguage: widget.nativeLanguage,
+              meaningLanguage: widget.meaningLanguage,
             );
     }
     return WordAiPrompt.systemPrompt(
       targetLanguage: widget.targetLanguage,
-      nativeLanguage: widget.nativeLanguage,
+      meaningLanguage: widget.meaningLanguage,
       targetWord: widget.targetWord,
       translation: widget.translation,
       sentenceTarget: widget.sentenceTarget,
@@ -733,7 +733,7 @@ class _AiDiscussionDialogState extends State<AiDiscussionDialog> {
                   translation: widget.translation,
                   verbOrAdjective: _isVerbOrAdjective,
                 ),
-          nativeLanguage: widget.nativeLanguage,
+          meaningLanguage: widget.meaningLanguage,
           question: question,
           answer: answer,
           asked: [
@@ -1357,7 +1357,7 @@ AiDiscussionDialog aiDiscussionDialogFor(AiDiscussionSummary discussion) {
         discussion.lesson?.targetLanguage ??
         YamlParserService.scriptLanguage([discussion.title]) ??
         '',
-    nativeLanguage: discussion.lesson?.nativeLanguage ?? 'en',
+    meaningLanguage: discussion.lesson?.aiMeaningLanguage ?? 'en',
     sentenceTarget: discussion.sentence?.targetText,
     sentenceTranslation: discussion.sentence?.translationText,
     categories: discussion.vocab?.categoryLabels ?? const [],

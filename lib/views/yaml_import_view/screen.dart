@@ -559,9 +559,14 @@ mixin _ScreenArea on _YamlImportViewStateBase {
                             runSpacing: 8,
                             children: [
                               Chip(
+                                // The lesson's language, and that of its
+                                // meanings when it names one (#352).
+                                key: const ValueKey('preview-languages'),
                                 avatar: const Icon(Icons.language, size: 16),
                                 label: Text(
-                                  '${_previewResult!.lesson.targetLanguage.toUpperCase()} ➔ ${_previewResult!.lesson.nativeLanguage.toUpperCase()}',
+                                  _previewResult!.lesson.directionLabel(
+                                    toNative: true,
+                                  ),
                                 ),
                               ),
                               Chip(

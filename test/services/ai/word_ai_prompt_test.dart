@@ -6,7 +6,7 @@ import 'package:lingua_srs/services/yaml_parser_service.dart';
 String buildPrompt({String? sentence, String? translation}) =>
     WordAiPrompt.systemPrompt(
       targetLanguage: 'ko',
-      nativeLanguage: 'en',
+      meaningLanguage: 'en',
       targetWord: '사과',
       translation: 'apple',
       sentenceTarget: sentence,
@@ -163,8 +163,8 @@ void main() {
       final prompt = buildPrompt();
 
       expect(prompt, contains('sentences that use "사과"'));
-      expect(prompt, contains('examples:\n  - ko: "... **...** ..."'));
-      expect(prompt, contains('    en: "... **...** ..."'));
+      expect(prompt, contains('examples:\n  - target: "... **...** ..."'));
+      expect(prompt, contains('    meaning: "... **...** ..."'));
     });
 
     test('the YAML is a collapsed copy of sentences in the answer', () {
@@ -182,7 +182,7 @@ void main() {
     group('a word with few example sentences', () {
       String promptWith(int? count) => WordAiPrompt.systemPrompt(
         targetLanguage: 'ko',
-        nativeLanguage: 'en',
+        meaningLanguage: 'en',
         targetWord: '사과',
         translation: 'apple',
         sentenceCount: count,
@@ -227,18 +227,6 @@ void main() {
       );
 
       expect(examples.single.sentence.targetText, '사과가 맛있어요.');
-    });
-
-    test('uses keys the lesson format reads', () {
-      expect(
-        WordAiPrompt.exampleKeys(targetLanguage: 'zh-TW', nativeLanguage: 'en'),
-        ('zh', 'en'),
-      );
-      // Thai and Vietnamese are not lesson-format keys.
-      expect(
-        WordAiPrompt.exampleKeys(targetLanguage: 'th', nativeLanguage: 'vi'),
-        ('target', 'translation'),
-      );
     });
 
     test('reads the sentences out of an answer', () {

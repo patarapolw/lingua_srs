@@ -245,7 +245,7 @@ class _LessonReaderViewState extends State<LessonReaderView> {
         targetWord: lesson.displayTitle,
         translation: '',
         targetLanguage: lesson.targetLanguage,
-        nativeLanguage: lesson.nativeLanguage,
+        meaningLanguage: lesson.aiMeaningLanguage,
         lesson: lesson,
       ),
     );

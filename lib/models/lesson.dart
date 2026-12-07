@@ -13,7 +13,11 @@ class Lesson {
   String title;
   String? unitTitle;
   String targetLanguage; // e.g. 'ko', 'es', 'ja', 'fr'
-  String nativeLanguage; // e.g. 'en'
+  /// The language the meanings and translations are written in, as the
+  /// lesson file's `meaning:` says (`en`, `fr-CA`), or the language of its
+  /// meaning keys (`en:`). Empty when the file doesn't say: no language is
+  /// assumed ([hasMeaningLanguage], [aiMeaningLanguage]).
+  String meaningLanguage;
   List<VocabItem> vocabularies;
   String markdownContent;
 
@@ -32,20 +36,30 @@ class Lesson {
   /// for `zh-TW`, `ko` for `ko-KR`.
   String get targetLanguageCode => languageCodeOf(targetLanguage);
 
+  /// Whether the lesson says which language its meanings are in.
+  bool get hasMeaningLanguage => meaningLanguage.trim().isNotEmpty;
+
+  /// The language AI prompts ask meanings and translations in:
+  /// [meaningLanguage], or English, the app's own language, when the lesson
+  /// doesn't say. Never saved on the lesson.
+  String get aiMeaningLanguage => hasMeaningLanguage ? meaningLanguage : 'en';
+
   /// The name of a card direction in this lesson's languages, as the study
   /// screen shows it: `ZH-CN ➔ EN` from the word to its meaning ([toNative]),
-  /// `EN ➔ ZH-CN` back (#309).
+  /// `EN ➔ ZH-CN` back (#309). Without a [meaningLanguage], `ZH-CN` and
+  /// `Meaning`: the card's icon or the cloze tells the direction.
   String directionLabel({required bool toNative}) {
     final target = targetLanguage.toUpperCase();
-    final native = nativeLanguage.toUpperCase();
-    return toNative ? '$target ➔ $native' : '$native ➔ $target';
+    if (!hasMeaningLanguage) return toNative ? target : 'Meaning';
+    final meaning = meaningLanguage.toUpperCase();
+    return toNative ? '$target ➔ $meaning' : '$meaning ➔ $target';
   }
 
-  /// [lesson]'s [directionLabel], or `Word ➔ meaning` and `Meaning ➔ word`
-  /// when the lesson isn't known: no language is assumed.
+  /// [lesson]'s [directionLabel], or `Word` and `Meaning` when the lesson
+  /// isn't known: no language is assumed.
   static String directionLabelOf(Lesson? lesson, {required bool toNative}) =>
       lesson?.directionLabel(toNative: toNative) ??
-      (toNative ? 'Word ➔ meaning' : 'Meaning ➔ word');
+      (toNative ? 'Word' : 'Meaning');
 
   /// What tells this lesson's language from another's when lessons are
   /// shown one language at a time: the language's code, so that its regions
@@ -129,7 +143,7 @@ class Lesson {
     required String title,
     String? unitTitle,
     required this.targetLanguage,
-    this.nativeLanguage = 'en',
+    this.meaningLanguage = '',
     List<VocabItem>? vocabularies,
     this.markdownContent = '',
     String? fileName,
@@ -265,7 +279,7 @@ class Lesson {
     'title': title,
     'unitTitle': unitTitle,
     'targetLanguage': targetLanguage,
-    'nativeLanguage': nativeLanguage,
+    'meaningLanguage': meaningLanguage,
     'fileName': ?fileName,
     'fileFolder': ?fileFolder,
     'vocabularies': words.map((v) => v.toJson()).toList(),
@@ -281,7 +295,9 @@ class Lesson {
       final String language => language,
       _ => throw const FormatException('A saved lesson has no targetLanguage.'),
     },
-    nativeLanguage: json['nativeLanguage'] as String? ?? 'en',
+    // Saved as `nativeLanguage` before #352.
+    meaningLanguage:
+        (json['meaningLanguage'] ?? json['nativeLanguage']) as String? ?? '',
     markdownContent: json['markdownContent'] as String? ?? '',
     fileName: json['fileName'] as String?,
     fileFolder: json['fileFolder'] as String?,

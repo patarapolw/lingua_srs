@@ -609,7 +609,7 @@ void main() {
         () => AiQuestionSuggestions.aiRequest(
           language: '',
           subject: 's',
-          nativeLanguage: 'en',
+          meaningLanguage: 'en',
           question: 'q',
           answer: 'a',
           asked: const [],
@@ -780,7 +780,7 @@ void main() {
       final messages = AiQuestionSuggestions.aiRequest(
         language: 'ko',
         subject: 'the Korean word "사과" (apple)',
-        nativeLanguage: 'en',
+        meaningLanguage: 'en',
         question: 'How is it used?',
         answer: 'It is a noun.',
         asked: const ['How is it used?'],
@@ -802,7 +802,7 @@ void main() {
       final system = AiQuestionSuggestions.aiRequest(
         language: 'ko',
         subject: 's',
-        nativeLanguage: 'en',
+        meaningLanguage: 'en',
         question: 'q',
         answer: 'a',
         asked: const [],
@@ -816,7 +816,7 @@ void main() {
       final system = AiQuestionSuggestions.aiRequest(
         language: 'ko',
         subject: 's',
-        nativeLanguage: 'en',
+        meaningLanguage: 'en',
         question: 'q',
         answer: 'a',
         asked: const [],
@@ -832,7 +832,7 @@ void main() {
       final system = AiQuestionSuggestions.aiRequest(
         language: 'ko',
         subject: 's',
-        nativeLanguage: 'en',
+        meaningLanguage: 'en',
         question: 'q',
         answer: 'a',
         asked: const [],
@@ -848,7 +848,7 @@ void main() {
       final messages = AiQuestionSuggestions.aiRequest(
         language: 'ko',
         subject: 's',
-        nativeLanguage: 'en',
+        meaningLanguage: 'en',
         question: 'q',
         answer: 'a',
         asked: const ['Asked?'],
@@ -869,7 +869,7 @@ void main() {
       final messages = AiQuestionSuggestions.aiRequest(
         language: 'ko',
         subject: 'the Korean word "사과" (apple)',
-        nativeLanguage: 'en',
+        meaningLanguage: 'en',
         question: 'How is it used?',
         answer: 'It is a noun.',
         asked: const ['Where is it from?', 'How is it used?'],
@@ -889,7 +889,7 @@ void main() {
       final messages = AiQuestionSuggestions.aiRequest(
         language: 'ko',
         subject: 's',
-        nativeLanguage: 'en',
+        meaningLanguage: 'en',
         question: 'q',
         answer: 'a',
         asked: const [],
@@ -915,7 +915,7 @@ void main() {
       final messages = AiQuestionSuggestions.aiRequest(
         language: 'ko',
         subject: 's',
-        nativeLanguage: 'en',
+        meaningLanguage: 'en',
         question: 'q',
         answer: 'a',
         asked: const [],
@@ -936,7 +936,7 @@ void main() {
       final messages = AiQuestionSuggestions.aiRequest(
         language: 'ko',
         subject: 's',
-        nativeLanguage: 'en',
+        meaningLanguage: 'en',
         question: 'q',
         answer: 'a' * 2000,
         asked: const [],
@@ -950,7 +950,7 @@ void main() {
       final messages = AiQuestionSuggestions.aiRequest(
         language: 'ko',
         subject: 's',
-        nativeLanguage: 'en',
+        meaningLanguage: 'en',
         question: 'q',
         answer: 'a',
         asked: [for (var i = 0; i < 20; i++) 'question $i'],
@@ -968,7 +968,7 @@ void main() {
       final system = AiQuestionSuggestions.aiRequest(
         language: 'es-MX',
         subject: 'the Spanish word "comer" (to eat)',
-        nativeLanguage: 'en',
+        meaningLanguage: 'en',
         question: 'q',
         answer: 'a',
         asked: const [],

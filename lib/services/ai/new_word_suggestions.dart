@@ -7,7 +7,6 @@ import '../../models/vocab_item.dart';
 import '../../languages/language_support.dart';
 import '../yaml_parser_service.dart';
 import 'lesson_ai_prompt.dart';
-import 'word_ai_prompt.dart';
 
 /// Another sense of a word, suggested in the word's AI chat to be learned as
 /// a word of its own (#377): how the AI is asked to write it, how it is read
@@ -35,14 +34,12 @@ class NewWordSuggestions {
   /// YAML to write it in, with the keys the lesson format reads.
   static String instructions({
     required String targetLanguage,
-    required String nativeLanguage,
+    required String meaningLanguage,
     required String targetWord,
     required String translation,
   }) {
-    final (target, native) = WordAiPrompt.exampleKeys(
-      targetLanguage: targetLanguage,
-      nativeLanguage: nativeLanguage,
-    );
+    const target = 'target';
+    const meaning = 'meaning';
     return [
       'The learner studies "$targetWord" as "$translation". If the question '
           'or your answer is about a sense of "$targetWord" that this meaning '
@@ -56,7 +53,7 @@ class NewWordSuggestions {
       'To suggest one, put at the very end of the answer, after any other '
           'block, this collapsed block in exactly this format, with the blank '
           'lines. `$target` is the new word as written (often the same as '
-          '"$targetWord"); `$native` its meaning in $nativeLanguage, short, '
+          '"$targetWord"); `$meaning` its meaning in $meaningLanguage, short, '
           'like a dictionary gloss; `reading` only when its reading differs '
           'from that of "$targetWord" (pinyin with tone numbers for Chinese); '
           '`notes` is optional. `examples_of_this_word` lists the numbers of '
@@ -70,13 +67,13 @@ class NewWordSuggestions {
           '```yaml\n'
           'new_word:\n'
           '  $target: "..."\n'
-          '  $native: "..."\n'
+          '  $meaning: "..."\n'
           '  reading: "..."\n'
           '  notes: "..."\n'
           '  examples_of_this_word: [1, 3]\n'
           '  examples:\n'
           '    - $target: "... **...** ..."\n'
-          '      $native: "... **...** ..."\n'
+          '      $meaning: "... **...** ..."\n'
           '```\n'
           '\n'
           '</details>',
@@ -107,26 +104,24 @@ class NewWordSuggestions {
   /// ([savedExamplesList]).
   static List<AiDiscussionMessage> otherSensesMessages({
     required String targetLanguage,
-    required String nativeLanguage,
+    required String meaningLanguage,
     required String targetWord,
     required String translation,
     String reading = '',
     required List<String> savedExamples,
   }) {
-    final (target, native) = WordAiPrompt.exampleKeys(
-      targetLanguage: targetLanguage,
-      nativeLanguage: nativeLanguage,
-    );
+    const target = 'target';
+    const meaning = 'meaning';
     final example = jsonEncode({
       'new_words': [
         {
           target: '...',
-          native: '...',
+          meaning: '...',
           'reading': '...',
           'notes': '...',
           'examples_of_this_word': [1, 3],
           'examples': [
-            {target: '... **...** ...', native: '... **...** ...'},
+            {target: '... **...** ...', meaning: '... **...** ...'},
           ],
         },
       ],
@@ -137,7 +132,7 @@ class NewWordSuggestions {
         role: 'system',
         content: [
           'You help a learner of $targetLanguage, whose language is '
-              '$nativeLanguage, split the senses of a word into words of '
+              '$meaningLanguage, split the senses of a word into words of '
               'their own.',
           'Reply with only a JSON object, in exactly this format: $example',
           'List at most $maxOtherSenses senses of the word that its saved '
@@ -147,7 +142,7 @@ class NewWordSuggestions {
               'extended use of the same meaning), most useful first. When '
               'there are none, reply {"new_words": []}.',
           '`$target` is the word as written (often the same word); '
-              '`$native` its meaning in $nativeLanguage, short, like a '
+              '`$meaning` its meaning in $meaningLanguage, short, like a '
               'dictionary gloss; `reading` only when its reading differs '
               'from the saved one (pinyin with tone numbers for Chinese); '
               '`notes` is optional and short. `examples_of_this_word` lists '

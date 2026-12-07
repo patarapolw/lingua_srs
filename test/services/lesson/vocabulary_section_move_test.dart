@@ -376,7 +376,8 @@ vocabulary:
         targetLanguage: 'zh-CN',
       );
       final move = VocabularySectionMove.apply(chinese, reading);
-      expect(move.text, contains('zh: 学生'));
+      expect(move.text, contains('target: 学生'));
+      expect(move.text, contains('meaning: student'));
       expect(move.text, contains('pinyin: xuésheng'));
       expect(move.text, contains('traditional: 學生'));
       expect(move.text, endsWith('# Lesson\n'));
@@ -384,6 +385,36 @@ vocabulary:
       expect(after.lesson.vocabularies.single.targetWord, '学生');
       expect(after.sentences.single.targetText, '我是学生。');
       expect(after.sentences.single.translationText, 'I am a student.');
+    });
+
+    test('writes the keys the frontmatter\'s words already use (#352)', () {
+      const korean = '''---
+vocabulary:
+  nouns:
+    - ko: 학교
+      en: school
+      examples:
+        - ko: "**학교**에 가요."
+          en: I go to school.
+---
+
+# Lesson
+
+## Vocabulary
+
+- 물 — water
+  - **물**을 마셔요. — I drink water.
+''';
+      final reading = YamlParserService.parseVocabularySection(
+        YamlParserService.parseLessonYaml(korean).vocabularySection!,
+        targetLanguage: 'ko',
+      );
+      final move = VocabularySectionMove.apply(korean, reading);
+      expect(move.text, contains('- ko: 물'));
+      expect(move.text, contains('en: water'));
+      expect(move.text, contains('- ko: "**물**을 마셔요."'));
+      expect(move.text, isNot(contains('target:')));
+      expect(move.text, isNot(contains('meaning:')));
     });
 
     test('turns an example without the word into a note', () {
@@ -531,7 +562,7 @@ Goodbye is 안녕히 가세요.
     test('lessonPrompt asks for the lesson\'s own sentences only', () {
       final messages = VocabularySectionMove.lessonPrompt(
         pasted,
-        Lesson(title: 'L', targetLanguage: 'ko', nativeLanguage: 'en'),
+        Lesson(title: 'L', targetLanguage: 'ko', meaningLanguage: 'en'),
       );
       expect(messages.first.content, contains('"ko"'));
       expect(messages.first.content, contains('Do not write new sentences'));
@@ -608,7 +639,7 @@ Goodbye is 안녕히 가세요.
     test('prompt asks a Chinese lesson for pinyin and both forms', () {
       final messages = VocabularySectionMove.prompt(
         '- 学生 — student',
-        Lesson(title: 'L', targetLanguage: 'zh-CN', nativeLanguage: 'en'),
+        Lesson(title: 'L', targetLanguage: 'zh-CN', meaningLanguage: 'en'),
       );
       expect(messages.first.content, contains('"zh-CN"'));
       expect(messages.first.content, contains('pinyin'));

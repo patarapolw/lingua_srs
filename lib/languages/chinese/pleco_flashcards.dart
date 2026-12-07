@@ -123,8 +123,12 @@ abstract final class PlecoFlashcards {
     for (final card in cards) {
       vocabulary.putIfAbsent(card.section, () => []).add(card.toYaml());
     }
-    final frontMatter = const JsonEncoder.withIndent('  ')
-        .convert({'target': 'zh-CN', 'vocabulary': vocabulary});
+    final frontMatter = const JsonEncoder.withIndent('  ').convert({
+      'target': 'zh-CN',
+      // Pleco's definitions are in English.
+      'meaning': 'en',
+      'vocabulary': vocabulary,
+    });
     final reviews = [for (final card in cards) ?card.review];
     return PlecoLessonFile(
       path: [
@@ -289,16 +293,16 @@ class PlecoCard {
 
   Map<String, Object> toYaml() => {
     'id': id,
-    'zh': simplified,
+    'target': simplified,
     if (pinyin.isNotEmpty) 'pinyin': pinyin,
     if (traditional != simplified) 'traditional': traditional,
-    'en': definition.meaning,
+    'meaning': definition.meaning,
     if (rawDefinition.isNotEmpty)
       'notes': PlecoDefinition.note(rawDefinition, {simplified, traditional}),
     if (definition.examples.isNotEmpty)
       'examples': [
         for (final example in definition.examples)
-          {'zh': example.chinese, 'en': example.english},
+          {'target': example.chinese, 'meaning': example.english},
       ],
   };
 

@@ -82,7 +82,7 @@ class LessonAiPrompt {
         .map((v) => '- ${v.targetWord} — ${v.translation}');
     return [
       'You are a helpful language-learning tutor.',
-      'The learner is studying ${lesson.targetLanguage} with ${lesson.nativeLanguage} support.',
+      'The learner is studying ${lesson.targetLanguage} with ${lesson.aiMeaningLanguage} support.',
       'They are reading the lesson "${lesson.displayTitle}". Answer using the lesson content below, and say so when the lesson does not cover something.',
       if (body.isNotEmpty) 'Lesson content:\n"""\n$body\n"""',
       if (vocabulary.isNotEmpty) 'Lesson vocabulary:\n${vocabulary.join('\n')}',
@@ -99,9 +99,8 @@ class LessonAiPrompt {
   /// How the AI writes vocabulary to add to [lesson], so that the reply opens
   /// in the import screen as it is (see docs/lesson-format.md).
   static String vocabularyYamlInstructions(Lesson lesson) {
-    // Entries are keyed by the language alone: `zh`, not `zh-TW`.
-    final target = lesson.targetLanguageCode;
-    final native = lesson.nativeLanguage;
+    final target = lesson.targetLanguage;
+    final meaning = lesson.aiMeaningLanguage;
     final extra = LanguageSupport.of(lesson.targetLanguage)
         .aiVocabularyYamlFields(lesson.targetLanguage);
     return [
@@ -111,27 +110,29 @@ class LessonAiPrompt {
           'its vocabulary yet, each once. Besides any explanation, put them '
           'in one ```yaml code block in this format, with '
           'part-of-speech keys (such as nouns, verbs, adjectives, adverbs, '
-          'expressions) directly under `vocabulary:`. Verbs and adjectives '
+          'expressions) directly under `vocabulary:`. `target` is the word, '
+          'or an example sentence, in $target; `meaning` is its meaning, or '
+          'the sentence\'s translation, in $meaning. Verbs and adjectives '
           'are in their dictionary form. `notes` and `examples` are '
           'optional. ${extra.instruction}For each word, first look in the lesson '
           'content for sentences that use it, and reuse them as its examples '
           'exactly as written, with their translation if the lesson gives '
           'one; only write a new example when the lesson has none. In every '
           'example, the word being learned must be '
-          'wrapped in **bold** in the $target sentence. In the $native '
+          'wrapped in **bold** in the $target sentence. In the $meaning '
           'translation, also wrap in **bold** the words that translate it; '
           'if no words in the translation match it (it is left out or '
           'reworded), leave the translation without bold. Quote every value.',
       '```yaml\n'
           'vocabulary:\n'
           '  nouns:\n'
-          '    - $target: "..."\n'
+          '    - target: "..."\n'
           '${extra.yaml}'
-          '      $native: "..."\n'
+          '      meaning: "..."\n'
           '      notes: "..."\n'
           '      examples:\n'
-          '        - $target: "... **...** ..."\n'
-          '          $native: "... **...** ..."\n'
+          '        - target: "... **...** ..."\n'
+          '          meaning: "... **...** ..."\n'
           '```',
       'The learner can edit the list before adding it to the lesson.',
     ].join('\n');
@@ -221,22 +222,22 @@ class LessonAiPrompt {
 class OrphanedAiPrompt {
   static String forLesson({
     required String targetLanguage,
-    required String nativeLanguage,
-  }) => _build(targetLanguage, nativeLanguage, 'lesson', 'text or vocabulary');
+    required String meaningLanguage,
+  }) => _build(targetLanguage, meaningLanguage, 'lesson', 'text or vocabulary');
 
   static String forWord({
     required String targetLanguage,
-    required String nativeLanguage,
-  }) => _build(targetLanguage, nativeLanguage, 'vocabulary word', 'meaning');
+    required String meaningLanguage,
+  }) => _build(targetLanguage, meaningLanguage, 'vocabulary word', 'meaning');
 
   static String _build(
     String targetLanguage,
-    String nativeLanguage,
+    String meaningLanguage,
     String what,
     String detail,
   ) => [
     'You are a helpful language-learning tutor.',
-    'The learner is studying $targetLanguage with $nativeLanguage support.',
+    'The learner is studying $targetLanguage with $meaningLanguage support.',
     'This conversation was about a $what that is no longer available, so you cannot see its $detail.',
     'Continue from the conversation so far. If you need the $what itself to answer, say so instead of guessing.',
     'Format your answer using Markdown.',

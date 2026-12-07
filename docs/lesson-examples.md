@@ -12,11 +12,11 @@ The smallest useful lesson: frontmatter with one word and one example sentence, 
 ---
 vocabulary:
   nouns:
-    - ko: 학교
-      en: school
+    - target: 학교
+      meaning: school
       examples:
-        - ko: 저는 **학교**에 가요.
-          en: I go to **school**.
+        - target: 저는 **학교**에 가요.
+          meaning: I go to **school**.
 ---
 
 # Lesson 1: At school
@@ -28,7 +28,7 @@ The app reads:
 
 ```text
 title: Lesson 1: At school
-language: ko → en
+language: ko
 - [nouns] 학교 = school
     example: 저는 **학교**에 가요. = I go to **school**.
 lesson text: # Lesson 1: At school
@@ -42,26 +42,26 @@ lesson text: # Lesson 1: At school
 ---
 vocabulary:
   numbers:
-    - ko: 3개
+    - target: 3개
       tts: 세 개
-      en: three items
+      meaning: three items
       disambiguation: counting things
       notes:
         - "Native Korean numbers count things: **세** before a counter."
         - "Sino-Korean **삼** is for dates and money."
       examples:
-        - ko: 사과 **3개** 주세요.
+        - target: 사과 **3개** 주세요.
           tts: 사과 세 개 주세요.
-          en: Three apples, please.
+          meaning: Three apples, please.
           notes: "개 is the general counter."
   verbs:
-    - ko: 가다
-      en: to go
+    - target: 가다
+      meaning: to go
       audio: https://example.com/gada.mp3
       examples:
-        - ko: 집에 **가요**.
+        - target: 집에 **가요**.
           audio: https://example.com/jibe-gayo.mp3
-          en: I'm going home.
+          meaning: I'm going home.
 ---
 
 # Lesson 2: Numbers and moving
@@ -71,7 +71,7 @@ The app reads:
 
 ```text
 title: Lesson 2: Numbers and moving
-language: ko → en
+language: ko
 - [numbers] 3개 = three items
     tts: 세 개
     disambiguation: counting things
@@ -96,18 +96,18 @@ Without an `id`, a word is its form and meaning together: `배` as *pear* and `�
 ---
 vocabulary:
   nouns:
-    - ko: 배
-      en: pear
+    - target: 배
+      meaning: pear
       disambiguation: fruit
-    - ko: 배
-      en: boat
+    - target: 배
+      meaning: boat
       disambiguation: vehicle
-    - ko: 공부
-      en: study
+    - target: 공부
+      meaning: study
       id: gongbu
   verbs:
-    - ko: 공부하다
-      en: to study
+    - target: 공부하다
+      meaning: to study
       id: gongbu
 ---
 
@@ -118,7 +118,7 @@ The app reads:
 
 ```text
 title: Lesson 3
-language: ko → en
+language: ko
 - [nouns] 배 = pear
     disambiguation: fruit
 - [nouns] 배 = boat
@@ -132,25 +132,25 @@ lesson text: # Lesson 3
 
 ## A Chinese lesson
 
-`target:` names the language and region; entries are keyed by the language alone (`zh:`). `pinyin`, `simplified` and `traditional` are shown on the answer side.
+`target:` names the language and region. `pinyin`, `simplified` and `traditional` are shown on the answer side.
 
 ```markdown
 ---
 target: zh-CN
 vocabulary:
   nouns:
-    - zh: 学生
+    - target: 学生
       pinyin: xuésheng
       traditional: 學生
-      en: student
+      meaning: student
       examples:
-        - zh: 我是**学生**。
-          en: I am a student.
+        - target: 我是**学生**。
+          meaning: I am a student.
   verbs:
-    - zh: 学习
+    - target: 学习
       pinyin: xuéxí
       traditional: 學習
-      en: to study
+      meaning: to study
 ---
 
 # 第一课：学生
@@ -160,7 +160,7 @@ The app reads:
 
 ```text
 title: 第一课：学生
-language: zh-CN → en
+language: zh-CN
 - [nouns] 学生 = student
     reading: xuésheng
     traditional: 學生
@@ -180,10 +180,10 @@ lesson text: # 第一课：学生
 target: zh-TW
 vocabulary:
   nouns:
-    - zh: 學生
+    - target: 學生
       pinyin: xuéshēng
       simplified: 学生
-      en: student
+      meaning: student
 ---
 
 # 第一課
@@ -193,7 +193,7 @@ The app reads:
 
 ```text
 title: 第一課
-language: zh-TW → en
+language: zh-TW
 - [nouns] 學生 = student
     reading: xuéshēng
     simplified: 学生
@@ -208,11 +208,11 @@ lesson text: # 第一課
 ---
 vocabulary:
   nouns:
-    - ko: 학생
+    - target: 학생
       hanja: 學生
-      en: student
-    - ko: 사람
-      en: person
+      meaning: student
+    - target: 사람
+      meaning: person
 ---
 
 # 학생
@@ -222,7 +222,7 @@ The app reads:
 
 ```text
 title: 학생
-language: ko → en
+language: ko
 - [nouns] 학생 = student
     hanja: 學生
 - [nouns] 사람 = person
@@ -234,9 +234,9 @@ lesson text: # 학생
 target: ja
 vocabulary:
   nouns:
-    - ja: 学生
+    - target: 学生
       reading: がくせい
-      en: student
+      meaning: student
 ---
 
 # 学生
@@ -246,7 +246,7 @@ The app reads:
 
 ```text
 title: 学生
-language: ja → en
+language: ja
 - [nouns] 学生 = student
     reading: がくせい
 lesson text: # 学生
@@ -259,13 +259,13 @@ A Japanese word written in kana takes `kanji` instead, and `variants` is how els
 target: ja
 vocabulary:
   nouns:
-    - ja: すし
+    - target: すし
       kanji: [寿司, 鮨]
-      en: sushi
-    - ja: 寿司
+      meaning: sushi
+    - target: 寿司
       reading: すし
       variants: 鮨
-      en: sushi (in kanji)
+      meaning: sushi (in kanji)
 ---
 
 # すし
@@ -275,7 +275,7 @@ The app reads:
 
 ```text
 title: すし
-language: ja → en
+language: ja
 - [nouns] すし = sushi
     kanji: 寿司 / 鮨
 - [nouns] 寿司 = sushi (in kanji)
@@ -293,11 +293,11 @@ A part of speech can hold named groups; the word's section is the whole path.
 vocabulary:
   verbs:
     regular:
-      - ko: 먹다
-        en: to eat
+      - target: 먹다
+        meaning: to eat
     irregular:
-      - ko: 듣다
-        en: to listen
+      - target: 듣다
+        meaning: to listen
 ---
 
 # Verbs
@@ -307,7 +307,7 @@ The app reads:
 
 ```text
 title: Verbs
-language: ko → en
+language: ko
 - [verbs › regular] 먹다 = to eat
 - [verbs › irregular] 듣다 = to listen
 lesson text: # Verbs
@@ -322,8 +322,8 @@ lesson: Greetings
 unit: Unit 1
 vocabulary:
   expressions:
-    - ko: 안녕하세요
-      en: hello
+    - target: 안녕하세요
+      meaning: hello
 ```
 
 The app reads:
@@ -331,7 +331,7 @@ The app reads:
 ```text
 title: Greetings
 unit: Unit 1
-language: ko → en
+language: ko
 - [expressions] 안녕하세요 = hello
 lesson text: (none)
 ```
@@ -344,8 +344,8 @@ With frontmatter, the words come from the frontmatter, even when the file also l
 ---
 vocabulary:
   nouns:
-    - ko: 학교
-      en: school
+    - target: 학교
+      meaning: school
 ---
 
 # Lesson 4
@@ -368,7 +368,7 @@ The app reads:
 
 ```text
 title: Lesson 4
-language: ko → en
+language: ko
 - [nouns] 학교 = school
 lesson text: # Lesson 4 · ## Practice
 ```
@@ -394,7 +394,7 @@ The app reads:
 
 ```text
 title: Lesson 5: Family
-language: ko → en
+language: ko
 words read from: ## Vocabulary
 - [nouns] 엄마 = mom
     example: 우리 **엄마**는 의사예요. = My mom is a doctor.
