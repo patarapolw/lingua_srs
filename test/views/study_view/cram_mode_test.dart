@@ -250,23 +250,26 @@ void main() {
       return provider;
     }
 
-    test('new cards spread among up to 2 seen cards each, new first', () async {
-      final provider = await newProvider();
-      final lesson = lessonWith('Learn', [
-        for (var i = 0; i < 3; i++) newVocab('새$i'),
-        for (var i = 0; i < 10; i++) seenVocab('봄$i'),
-      ]);
-      provider.lessons.addAll([
-        lesson,
-        lessonWith('Other', [newVocab('딴'), seenVocab('딴봄')]),
-      ]);
+    test(
+      'new cards spread among up to 2 seen cards each, seen first',
+      () async {
+        final provider = await newProvider();
+        final lesson = lessonWith('Learn', [
+          for (var i = 0; i < 3; i++) newVocab('새$i'),
+          for (var i = 0; i < 10; i++) seenVocab('봄$i'),
+        ]);
+        provider.lessons.addAll([
+          lesson,
+          lessonWith('Other', [newVocab('딴'), seenVocab('딴봄')]),
+        ]);
 
-      final queue = provider.getLearnNewQueue(lesson.id);
-      final kinds = [for (final i in queue) i.card.isNewCard ? 'N' : 'o'];
+        final queue = provider.getLearnNewQueue(lesson.id);
+        final kinds = [for (final i in queue) i.card.isNewCard ? 'N' : 'o'];
 
-      expect(kinds.join(), 'NooNooNoo');
-      expect(queue.every((item) => item.lesson.id == lesson.id), isTrue);
-    });
+        expect(kinds.join(), 'ooNoNooNo');
+        expect(queue.every((item) => item.lesson.id == lesson.id), isTrue);
+      },
+    );
 
     test('a batch is the size of the daily new-card limit', () async {
       final provider = await newProvider(maxNewCards: 2);
@@ -500,8 +503,9 @@ void main() {
       final remainingBefore = provider.remainingNewCards24h;
 
       await openCram(tester, provider, lesson, CramMode.learnNew);
-      expect(find.text('NEW'), findsOneWidget, reason: 'a new card first');
+      expect(find.text('NEW'), findsNothing, reason: 'a seen card first');
       await answerGood(tester);
+      expect(find.text('NEW'), findsOneWidget);
       await answerGood(tester);
 
       expect(fresh.cardTargetToNative.isNewCard, isFalse);

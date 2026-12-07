@@ -156,6 +156,7 @@ mixin _SessionArea on _StudyViewStateBase {
     _learnNewCardIds.addAll(session.learnNewCardIds);
     _wrapUpRecord = session.wrapUpRecord;
     _sessionRatedCardIds.addAll(session.sessionRatedCardIds);
+    _newCardLeadIn = session.newCardLeadIn;
   }
 
   /// The session as it is now, kept when the review is left so that Undo on
@@ -181,6 +182,7 @@ mixin _SessionArea on _StudyViewStateBase {
       learnNewCardIds: {..._learnNewCardIds},
       wrapUpRecord: _wrapUpRecord,
       sessionRatedCardIds: {..._sessionRatedCardIds},
+      newCardLeadIn: _newCardLeadIn,
     );
   }
 
@@ -223,7 +225,11 @@ mixin _SessionArea on _StudyViewStateBase {
       lessonId: widget.lessonId,
     );
     if (!mounted) return;
-    setState(() => _startSession(queue));
+    final leadIn = provider.newCardLeadInFor(lessonId: widget.lessonId);
+    setState(() {
+      _startSession(queue);
+      _newCardLeadIn = leadIn;
+    });
     _triggerPreload(0);
   }
 
@@ -260,6 +266,7 @@ mixin _SessionArea on _StudyViewStateBase {
     _againCardIds.clear();
     _sessionRatedCardIds.clear();
     _wrapUpRecord = null;
+    _newCardLeadIn = 0;
     _learnNewCardIds.clear();
     if (_cramMode == CramMode.learnNew) {
       _learnNewCardIds.addAll([
@@ -267,6 +274,55 @@ mixin _SessionArea on _StudyViewStateBase {
           if (item.card.isNewCard) item.card.id,
       ]);
     }
+  }
+
+  /// Whether the session moves its new cards by how its answers go: a
+  /// review of due and new cards, or Learn New Words. Cram, mistakes
+  /// practice and previews keep their order.
+  bool get _pacesNewCards =>
+      !_isMistakesMode &&
+      !_isPreview &&
+      (_cramMode == null || _cramMode == CramMode.learnNew);
+
+  /// Brings the card on screen, when it is shown for the first time, in line
+  /// with [nextCardIsNew]: a new card or a review, by what is left of the
+  /// queue and how the session's answers went (see [paceNextCard]). Call
+  /// inside setState after moving on to an unanswered card.
+  @override
+  void _paceNewCards() {
+    if (!_pacesNewCards || _isReviewingPast) return;
+    final index = _currentIndex;
+    if (index >= _queue.length) return;
+    bool isFresh(StudyCardItem item) =>
+        !_sessionRatedCardIds.contains(item.card.id);
+    var reviewsLeft = 0;
+    var newCardsLeft = 0;
+    for (final item in _queue.skip(index)) {
+      if (!isFresh(item)) continue;
+      if (item.card.isNewCard) {
+        newCardsLeft++;
+      } else {
+        reviewsLeft++;
+      }
+    }
+    final shown = newCardPacingCounts(_history);
+    final moved = paceNextCard(
+      _queue,
+      index,
+      NewCardPacing(
+        reviewsLeft: reviewsLeft,
+        newCardsLeft: newCardsLeft,
+        reviewsShown: shown.reviewsShown,
+        reviewsSinceNewCard: shown.reviewsSinceNewCard,
+        newCardsInARow: shown.newCardsInARow,
+        leadIn: _newCardLeadIn,
+        rightCount: rightCount,
+        wrongCount: wrongCount,
+      ),
+      isFresh: isFresh,
+      isNew: (item) => item.card.isNewCard,
+    );
+    if (moved) _triggerPreload(index);
   }
 
   /// Pre-buffers audio in background for the next few cards

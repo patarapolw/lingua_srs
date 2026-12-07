@@ -119,6 +119,36 @@ int firstPassRightCount(Iterable<ReviewHistoryRecord> history) =>
         )
         .length;
 
+/// What the session has shown so far, for [NewCardPacing]: first passes
+/// of seen cards in all, those since the last new card, and new cards in a
+/// row since the last review, in the order they were shown. Repeats of a
+/// card rated Again count neither way.
+({int reviewsShown, int reviewsSinceNewCard, int newCardsInARow})
+newCardPacingCounts(Iterable<ReviewHistoryRecord> history) {
+  final firstPasses = [
+    for (final r in history)
+      if (r.wasFirstSessionRating) r,
+  ]..sort((a, b) => a.queueIndex.compareTo(b.queueIndex));
+  var reviewsShown = 0;
+  var reviewsSinceNewCard = 0;
+  var newCardsInARow = 0;
+  for (final r in firstPasses) {
+    if (r.oldStatus == SrsStatus.isNew) {
+      reviewsSinceNewCard = 0;
+      newCardsInARow++;
+    } else {
+      reviewsShown++;
+      reviewsSinceNewCard++;
+      newCardsInARow = 0;
+    }
+  }
+  return (
+    reviewsShown: reviewsShown,
+    reviewsSinceNewCard: reviewsSinceNewCard,
+    newCardsInARow: newCardsInARow,
+  );
+}
+
 /// Cards marked Again or Hard on their FIRST pass. Second-pass answers don't
 /// count, and a card reset and re-rated this session counts once.
 int firstPassWrongCount(Iterable<ReviewHistoryRecord> history) =>
@@ -726,6 +756,7 @@ class LeftStudySession implements LeftReview {
   final Set<String> learnNewCardIds;
   final WrapUpRecord? wrapUpRecord;
   final Set<String> sessionRatedCardIds;
+  final int newCardLeadIn;
 
   LeftStudySession({
     required this.leftAt,
@@ -745,6 +776,7 @@ class LeftStudySession implements LeftReview {
     required this.learnNewCardIds,
     required this.wrapUpRecord,
     required this.sessionRatedCardIds,
+    this.newCardLeadIn = 0,
   });
 
   @override
