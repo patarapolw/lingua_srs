@@ -73,7 +73,7 @@ flutter test
 - [Features](docs/features.md), and [feedback and testing](docs/feedback.md): what helps, and what the app records
 - [Lesson format](docs/lesson-format.md), with [lesson examples](docs/lesson-examples.md) and [Vocabulary section examples](docs/vocabulary-section-examples.md), and [previewing lessons with VitePress](docs/vitepress.md) while writing them
 - [Keyboard shortcuts](docs/hotkeys.md)
-- [Architecture](docs/architecture.md)
+- [Architecture](docs/architecture.md), and [building a release](docs/release.md)
 - [Using sync](docs/sync-guide.md) (not in releases; it needs a server you run yourself), its design: [sync and dictionary import](docs/sync.md), and [server administration](docs/admin.md)
 - [Privacy policy](docs/privacy-policy.md)
 - [Issues](https://github.com/patarapolw/lingua_srs/issues): bugs, ideas and plans, with no dates attached
