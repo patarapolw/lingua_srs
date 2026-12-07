@@ -3,6 +3,8 @@ library;
 
 import 'dart:convert';
 
+import 'package:flutter/foundation.dart' show kIsWeb;
+
 import 'package:file_picker/file_picker.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
@@ -11,6 +13,7 @@ import 'package:provider/provider.dart';
 
 import '../providers/app_provider.dart';
 import '../services/perf_log.dart';
+import '../services/storage/backup_schedule.dart';
 import '../services/storage/backup_service.dart';
 import '../services/storage/storage_service.dart';
 import '../services/study/review_log.dart';
@@ -25,6 +28,7 @@ import '../widgets/dialog_messenger.dart';
 import '../widgets/icon_switch.dart';
 import '../services/ai/ai_question_suggestions.dart';
 import '../widgets/language_selector.dart';
+import 'lesson/backup_reminder_banner.dart' show backupAgeText;
 import 'storage_cleanup_dialog.dart';
 import 'sync/pairing_confirmation.dart';
 import 'sync/recovery_code_dialog.dart';
@@ -47,17 +51,26 @@ class SettingsView extends StatefulWidget {
     this.isDarkMode = false,
     this.onToggleTheme,
     this.syncAccountService,
+    this.showBackup = false,
   });
+
+  /// Scrolls to *Backup and restore* when Settings opens, as the backup
+  /// reminder asks (#356).
+  final bool showBackup;
 
   /// Opens Settings as a page over [context].
   static Future<void> show(
     BuildContext context, {
     bool isDarkMode = false,
     VoidCallback? onToggleTheme,
+    bool showBackup = false,
   }) => Navigator.of(context).push(
     MaterialPageRoute<void>(
-      builder: (_) =>
-          SettingsView(isDarkMode: isDarkMode, onToggleTheme: onToggleTheme),
+      builder: (_) => SettingsView(
+        isDarkMode: isDarkMode,
+        onToggleTheme: onToggleTheme,
+        showBackup: showBackup,
+      ),
     ),
   );
 
@@ -120,6 +133,10 @@ class _SettingsViewState extends State<SettingsView> {
   bool _recoveringSyncAccount = false;
   bool _changingSyncPassword = false;
   bool _saving = false;
+
+  /// The title of *Backup and restore*, which [SettingsView.showBackup]
+  /// scrolls to.
+  final _backupKey = GlobalKey();
   String? _maxReviewsError;
 
   /// The language whose limits the two limit fields show and save: the one
@@ -196,6 +213,14 @@ class _SettingsViewState extends State<SettingsView> {
     _maxNewCardsController = TextEditingController();
     _showLanguage(provider.activeLanguage);
     provider.addListener(_followLanguage);
+    if (widget.showBackup) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        final backup = _backupKey.currentContext;
+        if (backup != null && backup.mounted) {
+          Scrollable.ensureVisible(backup, alignment: 0.1);
+        }
+      });
+    }
   }
 
   /// Shows the limits and AI instructions of the language picked at the top
@@ -1094,12 +1119,17 @@ class _SettingsViewState extends State<SettingsView> {
   Future<void> _backupData() async {
     setState(() => _saving = true);
     try {
+      final startedAt = BackupSchedule.now();
       final backup = await BackupService.createBackup();
       final saved = await FilePicker.saveFile(
         dialogTitle: 'Save LinguaSRS backup',
         fileName: 'lingua_srs_backup.json',
         bytes: Uint8List.fromList(utf8.encode(backup)),
       );
+      // A browser downloads the file without saying whether it was kept.
+      if (saved != null || kIsWeb) {
+        await _provider.noteBackupSaved(startedAt);
+      }
       if (saved != null && mounted) {
         ScaffoldMessenger.of(context)
             .showSnackBar(const SnackBar(content: Text('Backup saved.')));
@@ -1170,6 +1200,106 @@ class _SettingsViewState extends State<SettingsView> {
       messenger.showSnackBar(
         SnackBar(content: Text('Could not export the performance log: $error')),
       );
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+  }
+
+  /// When the last backup was saved, automatic backups and the reminder
+  /// (#356).
+  Widget _backupScheduleSettings(AppProvider provider) {
+    final theme = Theme.of(context);
+    final schedule = provider.backupSchedule;
+    final last = schedule.lastBackupAt;
+    final folder = schedule.autoFolder;
+    final problem = schedule.autoProblem;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const SizedBox(height: 12),
+        Text(
+          last == null
+              ? 'No backup saved on this device yet.'
+              : 'Last backup: ${backupAgeText(last, BackupSchedule.now())}.',
+          key: const ValueKey('last-backup'),
+        ),
+        if (provider.canAutoBackup) ...[
+          const SizedBox(height: 16),
+          Text('Automatic backup', style: theme.textTheme.titleSmall),
+          const SizedBox(height: 4),
+          Text(
+            folder == null
+                ? 'Save a backup to a folder of your choice each day you '
+                      'study or edit, when the app goes to the background. '
+                      'The newest ${BackupScheduleState.autoKeep} are kept.'
+                : 'On: a backup is saved to ${schedule.autoFolderName ?? folder} '
+                      'each day you study or edit. The newest '
+                      '${BackupScheduleState.autoKeep} are kept.',
+          ),
+          if (folder != null && problem != null) ...[
+            const SizedBox(height: 4),
+            Text(
+              'The last automatic backup failed: $problem',
+              key: const ValueKey('auto-backup-problem'),
+              style: TextStyle(color: theme.colorScheme.error),
+            ),
+          ],
+          const SizedBox(height: 8),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              OutlinedButton.icon(
+                onPressed: _saving ? null : _chooseAutoBackupFolder,
+                icon: const Icon(Icons.folder_open),
+                label: Text(folder == null ? 'Choose folder' : 'Change folder'),
+              ),
+              if (folder != null)
+                OutlinedButton(
+                  onPressed: _saving ? null : provider.stopAutoBackup,
+                  child: const Text('Turn off'),
+                ),
+            ],
+          ),
+        ],
+        const SizedBox(height: 8),
+        SwitchListTile(
+          key: const ValueKey('backup-reminder-switch'),
+          contentPadding: EdgeInsets.zero,
+          title: const Text('Remind me to back up'),
+          subtitle: Text(
+            'On the lesson list, when the last backup is '
+            '${BackupScheduleState.overdueAfter.inDays} days old and you '
+            'studied or edited since.',
+          ),
+          value: schedule.reminderOn,
+          onChanged: provider.setBackupReminderOn,
+        ),
+      ],
+    );
+  }
+
+  Future<void> _chooseAutoBackupFolder() async {
+    setState(() => _saving = true);
+    try {
+      final chosen = await _provider.chooseAutoBackupFolder();
+      if (!chosen || !mounted) return;
+      final problem = _provider.backupSchedule.autoProblem;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            problem == null
+                ? 'Backup saved. Automatic backup is on.'
+                : 'Could not save a backup there: $problem',
+          ),
+        ),
+      );
+    } catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Could not choose the folder: $error')),
+        );
+      }
     } finally {
       if (mounted) setState(() => _saving = false);
     }
@@ -1393,7 +1523,11 @@ class _SettingsViewState extends State<SettingsView> {
                   const SizedBox(height: 8),
                   const Divider(),
                   const SizedBox(height: 8),
-                  Text('Backup and restore', style: theme.textTheme.titleSmall),
+                  Text(
+                    'Backup and restore',
+                    key: _backupKey,
+                    style: theme.textTheme.titleSmall,
+                  ),
                   const SizedBox(height: 8),
                   Text(
                     WebDemo.enabled
@@ -1432,6 +1566,10 @@ class _SettingsViewState extends State<SettingsView> {
                           label: const Text('Export performance log'),
                         ),
                     ],
+                  ),
+                  Consumer<AppProvider>(
+                    builder: (context, provider, _) =>
+                        _backupScheduleSettings(provider),
                   ),
                   const SizedBox(height: 16),
                   Text('Storage', style: theme.textTheme.titleSmall),

@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:lingua_srs/services/storage/backup_schedule.dart';
 import 'package:lingua_srs/services/study/review_log_store.dart';
 
 import 'library_files.dart';
@@ -19,6 +20,8 @@ void setUpUnitTestStorage() {
   );
   setUp(() async {
     setUpSecretStorage();
+    // The backup state is read once and kept; each test starts without it.
+    BackupSchedule.resetForTesting();
     deleteSyncStateFile(markdownStorageDirectory);
     final reviewLog = File(
       '${markdownStorageDirectory.path}${Platform.pathSeparator}'

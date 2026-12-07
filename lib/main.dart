@@ -17,6 +17,7 @@ import 'services/sync/sync_pairing.dart';
 import 'services/storage/web_preferences_store.dart';
 import 'views/sync/pairing_confirmation.dart';
 import 'widgets/adaptive_scaffold.dart';
+import 'widgets/auto_backup_scheduler.dart';
 import 'widgets/sync_scheduler.dart';
 
 void main() {
@@ -170,11 +171,16 @@ class _LinguaSrsAppState extends State<LinguaSrsApp> {
                 (await provider.trackSyncChanges()).isNotEmpty,
             sync: provider.syncNow,
             shouldRetry: () => provider.syncShouldRetry,
-            child: AdaptiveScaffold(
-              isDarkMode: isDark,
-              onToggleTheme: () => setState(() {
-                _themeMode = isDark ? ThemeMode.light : ThemeMode.dark;
-              }),
+            child: AutoBackupScheduler(
+              changes: provider,
+              isLoaded: () => !provider.isLoading,
+              backup: provider.autoBackup,
+              child: AdaptiveScaffold(
+                isDarkMode: isDark,
+                onToggleTheme: () => setState(() {
+                  _themeMode = isDark ? ThemeMode.light : ThemeMode.dark;
+                }),
+              ),
             ),
           );
         },

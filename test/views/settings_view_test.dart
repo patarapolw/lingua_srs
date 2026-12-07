@@ -1,13 +1,17 @@
+import 'dart:convert';
 import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
 import 'package:lingua_srs/models/vocab_item.dart';
 import 'package:lingua_srs/providers/app_provider.dart';
 import 'package:lingua_srs/services/perf_log.dart';
+import 'package:lingua_srs/services/storage/backup_schedule.dart';
 import 'package:lingua_srs/views/vocab/vocab_edit_dialog.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../support/fake_backup_folder.dart';
 import '../support/app_harness.dart';
 
 void main() {
@@ -156,6 +160,105 @@ vocabulary:
       await pumpApp(tester);
       await openBackup(tester);
       expect(find.text('Export performance log'), findsOneWidget);
+    });
+  });
+
+  group('backup schedule (#356)', () {
+    Future<void> openBackup(WidgetTester tester) async {
+      await tester.tap(find.byTooltip('Settings'));
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.text('Backup and restore'));
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('says when the last backup was saved', (tester) async {
+      final now = DateTime(2026, 12, 7, 10);
+      BackupSchedule.clockForTesting = () => now;
+      await pumpApp(tester, {
+        BackupSchedule.prefsKey: jsonEncode(
+          BackupScheduleState(
+            lastBackupAt: now.subtract(const Duration(days: 3)),
+          ).toJson(),
+        ),
+      });
+      await openBackup(tester);
+      expect(find.text('Last backup: 3 days ago.'), findsOneWidget);
+    });
+
+    testWidgets('the reminder can be turned off', (tester) async {
+      final provider = await pumpApp(tester);
+      await openBackup(tester);
+      final toggle = find.byKey(const ValueKey('backup-reminder-switch'));
+      await tester.ensureVisible(toggle);
+      await tester.tap(toggle);
+      await tester.pumpAndSettle();
+      expect(provider.backupSchedule.reminderOn, isFalse);
+      expect(tester.widget<SwitchListTile>(toggle).value, isFalse);
+    });
+
+    testWidgets('choose a folder, then turn automatic backup off', (
+      tester,
+    ) async {
+      final provider = await pumpApp(tester);
+      final folder = FakeBackupFolder();
+      provider.backupFolderAccess = folder;
+      await openBackup(tester);
+      final choose = find.text('Choose folder');
+      await tester.ensureVisible(choose);
+      await tester.runAsync(() async {
+        await tester.tap(choose);
+        // The backup is written off the fake clock.
+        for (var i = 0; i < 50 && folder.files.isEmpty; i++) {
+          await Future<void>.delayed(const Duration(milliseconds: 20));
+        }
+      });
+      await tester.pumpAndSettle();
+      expect(folder.files['tree-1'], hasLength(1));
+      expect(
+        find.textContaining('a backup is saved to Backups each day'),
+        findsOneWidget,
+      );
+      expect(find.text('Last backup: today.'), findsOneWidget);
+
+      await tester.ensureVisible(find.text('Turn off'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Turn off'));
+      await tester.pumpAndSettle();
+      expect(provider.backupSchedule.autoFolder, isNull);
+      expect(find.text('Choose folder'), findsOneWidget);
+    });
+
+    testWidgets('shows a failed automatic backup', (tester) async {
+      await pumpApp(tester, {
+        BackupSchedule.prefsKey: jsonEncode(
+          const BackupScheduleState(
+            autoFolder: 'tree',
+            autoFolderName: 'Backups',
+            autoProblem: 'No permission for the folder.',
+          ).toJson(),
+        ),
+      });
+      final provider = tester
+          .element(find.byType(Scaffold).first)
+          .read<AppProvider>();
+      provider.backupFolderAccess = FakeBackupFolder();
+      await openBackup(tester);
+      expect(
+        find.text(
+          'The last automatic backup failed: No permission for the folder.',
+        ),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('no automatic backup where the platform has none', (
+      tester,
+    ) async {
+      final provider = await pumpApp(tester);
+      provider.backupFolderAccess = null;
+      await openBackup(tester);
+      expect(find.text('Automatic backup'), findsNothing);
+      expect(find.text('Choose folder'), findsNothing);
     });
   });
 
