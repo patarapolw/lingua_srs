@@ -10,6 +10,7 @@ import '../../models/lesson.dart';
 import '../../models/vocab_merge_record.dart';
 import '../../providers/app_provider.dart';
 import '../../services/lesson/lesson_export_service.dart';
+import '../../services/web_demo.dart';
 import '../../widgets/lesson/delete_with_leftovers_dialog.dart';
 import '../../widgets/lesson/folder_picker_dialog.dart';
 import '../../widgets/lesson/lesson_clash_dialog.dart';
@@ -19,6 +20,7 @@ import '../../widgets/review_notes_editor.dart' show isEditingText;
 import '../../widgets/watch_while_shown.dart';
 import '../activity_heatmap_view.dart';
 import 'backup_reminder_banner.dart';
+import 'web_demo_app_banner.dart';
 import 'lesson_detail_view.dart';
 import 'lesson_reader_view.dart';
 import '../study_view.dart';
@@ -942,6 +944,8 @@ class LessonListView extends StatelessWidget {
                         ),
                       ),
                     ),
+                  if (WebDemo.enabled)
+                    const SliverToBoxAdapter(child: WebDemoAppBanner()),
                   // Top Statistics Banner
                   SliverToBoxAdapter(
                     child: Padding(
