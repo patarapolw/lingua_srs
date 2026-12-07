@@ -12,7 +12,7 @@ const _compactAppBarWidthCutoff = 400;
 /// The least the counter may shrink to beside the ✓/✗ chips on a narrow
 /// screen, as a share of its size. Where it would have to shrink more, the
 /// chips move to the ⋮ menu (#448).
-const _minCounterScale = 0.8;
+const _minCounterScale = 0.7;
 
 /// What the study screen shows for the card on screen, worked out once per
 /// build and passed to each part of the screen.
