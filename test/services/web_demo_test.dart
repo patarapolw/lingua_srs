@@ -245,6 +245,14 @@ void main() {
       (calls.single.arguments as Map<Object?, Object?>)['url'],
       WebDemo.androidAppUrl.toString(),
     );
+
+    await tester.tap(find.text(WebDemo.repoLinkLabel));
+    await tester.pumpAndSettle();
+    expect(calls, hasLength(2));
+    expect(
+      (calls.last.arguments as Map<Object?, Object?>)['url'],
+      'https://github.com/patarapolw/lingua_srs',
+    );
   });
 
   testWidgets('the apps have no link to the Android app in Settings', (
@@ -263,6 +271,7 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(find.text(WebDemo.appLinkLabel), findsNothing);
+    expect(find.text(WebDemo.repoLinkLabel), findsNothing);
   });
 
   test('on the web, lessons\' Markdown is kept in preferences', () async {

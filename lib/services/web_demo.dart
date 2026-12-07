@@ -33,6 +33,12 @@ abstract final class WebDemo {
     'https://github.com/patarapolw/lingua_srs/releases/latest',
   );
 
+  /// The project's page on GitHub: its README, source and issues.
+  static final repoUrl = Uri.parse('https://github.com/patarapolw/lingua_srs');
+
+  /// The label of Settings' button that opens [repoUrl].
+  static const repoLinkLabel = 'View on GitHub';
+
   /// The label of the buttons that open [androidAppUrl].
   static const appLinkLabel = 'Get the Android app';
 
@@ -59,8 +65,13 @@ abstract final class WebDemo {
   }
 
   /// Opens [androidAppUrl] in a new tab, so the demo stays open.
-  static Future<bool> openAndroidApp() => launchUrl(
-    androidAppUrl,
+  static Future<bool> openAndroidApp() => _openInNewTab(androidAppUrl);
+
+  /// Opens [repoUrl] in a new tab, so the demo stays open.
+  static Future<bool> openRepo() => _openInNewTab(repoUrl);
+
+  static Future<bool> _openInNewTab(Uri url) => launchUrl(
+    url,
     mode: LaunchMode.externalApplication,
     webOnlyWindowName: '_blank',
   );

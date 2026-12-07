@@ -419,7 +419,7 @@ const checks = {
   },
 
   /// #447: on a phone, the lesson list and Settings link to the Android app
-  /// on GitHub Releases, in a new tab, and the lesson list's card stays
+  /// on GitHub Releases, and Settings to the repo, each in a new tab, and the lesson list's card stays
   /// closed once closed.
   async 'phone-android-app-link'(app) {
     const releases = 'https://github.com/patarapolw/lingua_srs/releases/latest';
@@ -428,12 +428,12 @@ const checks = {
     await context.route('https://github.com/**', (route) =>
       route.fulfill({ contentType: 'text/html', body: 'Releases' }),
     );
-    const opens = async (name) => {
+    const opens = async (name, target = releases) => {
       const [tab] = await Promise.all([
         context.waitForEvent('page'),
         app.tap(name),
       ]);
-      await tab.waitForURL(releases);
+      await tab.waitForURL(target);
       await tab.close();
       // The demo stays open in its own tab.
       expect(!app.page.isClosed(), `${name} replaced the demo`);
@@ -451,6 +451,7 @@ const checks = {
     await app.shot('settings');
     cut.push(...(await app.overflowing()));
     await opens('Get the Android app');
+    await opens('View on GitHub', 'https://github.com/patarapolw/lingua_srs');
     await app.tap('Back');
 
     await app.tap('Close');
