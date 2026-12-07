@@ -51,8 +51,24 @@ Each release raises the version in `pubspec.yaml` (`1.0.1+2`: the number after `
 
 ## Installing from GitHub Releases
 
-Tried on a Samsung tablet (Android 13) with the first signed build:
+What someone installing the app goes through, for the release notes to say.
 
-- **Over adb**, a Samsung device may refuse the APK (`INSTALL_FAILED_VERIFICATION_FAILURE: Install not allowed`). Copy it to the device and open it from the file manager instead.
-- **A first install** shows Google Play Protect's warning about an unknown app twice in a row; *More details*, then *Install anyway*, goes on. Say so in the release notes, since everyone installing from GitHub sees it.
-- **An update** over an APK signed with the same key shows *Update* and installs without a warning, keeping lessons and progress.
+### On the phone
+
+1. Download the APK from the release's page.
+2. Open it, from the browser's download notice or the file manager. The first time, Android asks to allow that app to install unknown apps: allow it.
+3. Google Play Protect warns that it doesn't know the app, and may warn twice: tap *More details*, then *Install anyway*.
+
+On a Samsung phone with Auto Blocker on (Settings, Security and privacy), the install is blocked until Auto Blocker is turned off.
+
+### With adb, from a computer
+
+```sh
+adb install -r LinguaSRS-1.0.0.apk
+```
+
+Some devices, Samsung's among them, refuse an APK sent over adb (`INSTALL_FAILED_VERIFICATION_FAILURE: Install not allowed`). Copy it to the device and open it there instead.
+
+### Updating
+
+Download the new APK and open it: Android offers *Update*, without the Play Protect warning, and lessons and progress are kept. Don't uninstall first; that deletes them. An APK that isn't signed with the release key (any build made without `key.properties`) can't update a released app.
