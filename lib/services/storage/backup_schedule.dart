@@ -197,6 +197,25 @@ class BackupSchedule {
     await prefs.setString(prefsKey, jsonEncode(state.toJson()));
   }
 
+  /// Settles the first start with this feature: when nothing was saved yet
+  /// and lessons were (an update from a version without it), there may
+  /// never have been a backup, so the reminder shows at once, as if the
+  /// first change were [BackupScheduleState.overdueAfter] old. A fresh
+  /// install, with no lessons, waits as usual. Later starts change nothing.
+  static Future<void> settleFirstStart({required bool hasLessons}) async {
+    final prefs = await SharedPreferences.getInstance();
+    if (prefs.containsKey(prefsKey)) return;
+    final current = await load();
+    await save(
+      hasLessons && current.changedSince == null
+          ? current.copyWith(
+              changedSince: () =>
+                  _clock().subtract(BackupScheduleState.overdueAfter),
+            )
+          : current,
+    );
+  }
+
   /// Notes that lessons, progress or sentences changed. Saves only the first
   /// change since the last backup, so a review adds no write.
   static Future<void> noteChange() async {

@@ -231,6 +231,8 @@ class AppProvider extends _AppProviderState
     );
     await _settleActivityRestLanguage();
     _lessons = await StorageService.loadLessons();
+    // Before anything saves lessons, which would count as a change today.
+    await BackupSchedule.settleFirstStart(hasLessons: _lessons.isNotEmpty);
     if (_dailyReviewCounts.isEmpty && _backfillDailyReviewCounts()) {
       await StorageService.saveDailyReviewCounts(_dailyReviewCounts);
     }
