@@ -28,7 +28,8 @@ abstract final class WebDemo {
   static const sampleLessons = [
     (asset: 'assets/demo/korean-greetings.md', folder: 'Korean basics'),
     (asset: 'assets/demo/korean-cafe.md', folder: 'Korean basics'),
-    (asset: 'assets/demo/spanish-greetings.md', folder: 'Spanish basics'),
+    (asset: 'assets/demo/chinese-polite-words.md', folder: 'Chinese basics'),
+    (asset: 'assets/demo/chinese-restaurant.md', folder: 'Chinese basics'),
   ];
 
   /// Set once the sample lessons were added, so a learner who deletes them
