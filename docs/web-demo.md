@@ -40,6 +40,8 @@ flutter build web --release --no-web-resources-cdn --base-href /
 - CI's `check` job runs both Chrome tests and builds the demo on every pull request, after the VM tests. The Chrome run needs the same GTK and Rust setup: it runs super_clipboard's build hook too.
 - `tool/web_checks/run.mjs` drives the built demo in the installed Chrome with Playwright, as a visitor would: it studies a card, backs up and restores, presses Ctrl+Z after leaving a review, times *Find duplicates*, taps a spoiler in the reader, and checks the icons. Each check starts as a first visit, in a fresh profile. Screenshots go to `build/web_checks/`. Build the demo first, then run `npm ci` and `node run.mjs` in `tool/web_checks/` (name checks to run only those). It runs locally; CI doesn't run it.
 
+*Find duplicates* runs on the main thread on the web, so the check times how long it freezes the page, on 3000 generated words by default (`WEB_CHECK_WORDS`), against a limit of 1 s (`WEB_CHECK_FREEZE_MS`). To time it on a real collection, give a backup in `WEB_CHECK_BACKUP`: it is restored into a throwaway browser profile, and each of its languages is timed. A backup of 1418 Korean and 9548 Mandarin words froze it for at most 0.4 s.
+
 ### Phone checks without a phone
 
 Flutter draws the whole page itself with CanvasKit, with its own fonts, so a phone-sized window in desktop Chrome lays out as Android Chrome does. The phone checks use a 360 × 740 window with touch and an Android Chrome user agent: without the user agent, Flutter takes the page for a desktop one and shows keyboard shortcuts. An Android phone is needed only for what the browser gets from the system: its voices, its file picker and keyboard, and the home-screen icon Android draws from the maskable one.

@@ -36,6 +36,11 @@ const desktop = { viewport: { width: 1440, height: 900 } };
 const duplicateWords = Number(process.env.WEB_CHECK_WORDS ?? 3000);
 const freezeLimit = Number(process.env.WEB_CHECK_FREEZE_MS ?? 1000);
 
+/// A real backup to time Find duplicates on instead of generated words. It
+/// is restored into a throwaway browser profile only. Its screenshots show
+/// its words: they stay in build/web_checks/, which git ignores.
+const realBackup = process.env.WEB_CHECK_BACKUP;
+
 // ---------------------------------------------------------------- server
 
 const types = {
@@ -148,6 +153,45 @@ class App {
     await this.page.waitForTimeout(500);
   }
 
+  /// Restores the backup [file] from Settings, and returns to the lessons.
+  async restore(file) {
+    await this.tap('Settings');
+    for (let i = 0; i < 3; i++) await this.scroll(500);
+    const [chooser] = await Promise.all([
+      this.page.waitForEvent('filechooser'),
+      this.tap('Restore'),
+    ]);
+    await chooser.setFiles(file);
+    await this.tap('Restore', { settle: 3000 });
+    await this.button('Study (')
+      .waitFor({ timeout: 120000 })
+      .catch(async () => {
+        if (await this.button('Back').count()) await this.tap('Back');
+      });
+  }
+
+  /// Opens Find duplicates and times it: how long until pairs show, and the
+  /// longest the page froze meanwhile.
+  async timeFindDuplicates() {
+    await this.page.evaluate(() => {
+      window.__longTasks = [];
+      new PerformanceObserver((list) => {
+        for (const e of list.getEntries()) window.__longTasks.push(e.duration);
+      }).observe({ type: 'longtask' });
+    });
+    await this.tap('More options');
+    const started = Date.now();
+    await this.tap('Find duplicates', { role: 'menuitem', settle: 0 });
+    await this.page
+      .getByRole('checkbox')
+      .or(this.page.getByText(/no likely duplicates/i))
+      .first()
+      .waitFor({ timeout: 120000 });
+    const shown = Date.now() - started;
+    const longest = Math.max(0, ...(await this.page.evaluate(() => window.__longTasks)));
+    return { shown, longest: Math.round(longest) };
+  }
+
   /// Imports [files] (name and contents) through Add Lessons' file button,
   /// and saves them. A phone has an icon button and Save; a wide window
   /// has Files and Import.
@@ -181,7 +225,10 @@ function expect(condition, message) {
 /// again in a second lesson under another meaning: likely pairs for
 /// Find duplicates, in a collection large enough to time.
 function duplicateLessons(count, duplicates) {
-  const syllables = [...'가나다라마바사아자차카타파하고노도로모보소오조초'];
+  // Any Hangul syllable, so that few words share a first syllable, as in a
+  // real collection: Find duplicates compares the words that do, and a
+  // handful of syllables would make it compare thousands.
+  const syllables = Array.from({ length: 11172 }, (_, i) => String.fromCharCode(0xac00 + i));
   let seed = 7;
   const next = () => (seed = (seed * 48271) % 2147483647);
   const words = new Set();
@@ -274,16 +321,7 @@ const checks = {
       (await fresh.page.getByRole('button', { name: 'Web check restore' }).count()) === 0,
       'a fresh browser already has the lesson',
     );
-    await fresh.tap('Settings');
-    for (let i = 0; i < 2; i++) await fresh.scroll(500);
-    const [chooser] = await Promise.all([
-      fresh.page.waitForEvent('filechooser'),
-      fresh.tap('Restore'),
-    ]);
-    await chooser.setFiles(backup);
-    await fresh.tap('Restore', { role: 'button', settle: 3000 });
-    await fresh.shot('restored');
-    if (await fresh.button('Back').count()) await fresh.tap('Back');
+    await fresh.restore(backup);
     await fresh.button('Web check restore').waitFor({ timeout: 15000 });
     await fresh.shot('lessons');
   },
@@ -310,24 +348,40 @@ const checks = {
   /// a long freeze (it runs on the main thread on the web); a merge, then
   /// Undo last merge, takes it back.
   async 'desktop-find-duplicates'(app) {
+    if (realBackup) {
+      // A real collection: restore it, and time each of its languages.
+      await app.restore(realBackup);
+      const menu = await app
+        .button('Language:')
+        .evaluate((e) => e.getAttribute('aria-label') ?? e.textContent);
+      await app.tap('Language:');
+      const languages = await app.page
+        .getByRole('menuitem')
+        .evaluateAll((all) =>
+          all.map((e) => (e.getAttribute('aria-label') ?? e.textContent).trim()),
+        );
+      await app.page.keyboard.press('Escape');
+      console.log(`    ${menu.split('\n')[0]}; languages: ${languages.join(', ')}`);
+      let worst = 0;
+      for (const language of languages) {
+        await app.tap('Language:');
+        await app.tap(language, { role: 'menuitem', settle: 2000 });
+        const { shown, longest } = await app.timeFindDuplicates();
+        worst = Math.max(worst, longest);
+        console.log(`    ${language}: pairs shown after ${shown} ms; longest freeze ${longest} ms`);
+        await app.page.keyboard.press('Escape');
+        await app.page.waitForTimeout(800);
+      }
+      expect(worst < freezeLimit, `the page froze for ${worst} ms (limit ${freezeLimit} ms)`);
+      return;
+    }
     const lessons = duplicateLessons(duplicateWords, 20);
     await app.importLessons(lessons.slice(0, 1));
     await app.shot('imported-big');
     await app.importLessons(lessons.slice(1));
     await app.button('Web check again').waitFor();
 
-    await app.page.evaluate(() => {
-      window.__longTasks = [];
-      new PerformanceObserver((list) => {
-        for (const e of list.getEntries()) window.__longTasks.push(e.duration);
-      }).observe({ type: 'longtask' });
-    });
-    await app.tap('More options');
-    const started = Date.now();
-    await app.tap('Find duplicates', { role: 'menuitem', settle: 0 });
-    await app.page.getByRole('checkbox').first().waitFor({ timeout: 30000 });
-    const shown = Date.now() - started;
-    const longest = Math.max(0, ...(await app.page.evaluate(() => window.__longTasks)));
+    const { shown, longest } = await app.timeFindDuplicates();
     await app.shot('pairs');
     console.log(`    pairs shown after ${shown} ms; longest freeze ${Math.round(longest)} ms`);
     expect(
