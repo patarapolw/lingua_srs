@@ -69,7 +69,7 @@ jobs:
       - run: flutter test --platform chrome test/services/web_smoke_test.dart test/services/storage/indexed_db_preferences_store_test.dart
       - run: >-
           flutter build web --release --no-web-resources-cdn
-          --base-href /${{ github.event.repository.name }}/demo/
+          --base-href /
       # After the tests, so a formatting slip doesn't hide their results.
       - run: dart format --output=none --set-exit-if-changed lib test
 

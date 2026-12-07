@@ -117,10 +117,10 @@ Which websites are contacted depends on the lessons you import or write.
 
 ## Web demo
 
-The web demo at <https://patarapolw.github.io/lingua_srs/demo/> is the app in a browser, without AI features and without sync. It has no account and no server of its own, and sends your lessons and progress nowhere.
+The web demo at <https://lingua-srs.polv.cc/> is the app in a browser, without AI features and without sync. It has no account and no server of its own, and sends your lessons and progress nowhere.
 
 - **Your data stays in the browser.** Lessons, progress and settings are kept in the browser's storage for the demo's site, on your device. Clearing the site's data in the browser deletes them. *Back up* saves a file where the browser saves downloads.
-- **Hosting.** GitHub Pages serves the demo's files. Like any web host, GitHub receives your IP address and request details when your browser loads them. [GitHub privacy statement](https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement)
+- **Hosting.** Cloudflare serves the demo's files. Like any web host, Cloudflare receives your IP address and request details when your browser loads them. Request logs and analytics are not turned on for the demo. [Cloudflare privacy policy](https://www.cloudflare.com/privacypolicy/)
 - **Text-to-speech** uses your browser's voices (the Web Speech API), not Google Translate. Some browsers offer online voices that send the text to their provider, such as Google's voices in Chrome. That is handled by your browser.
 - **Fonts.** To show characters such as Korean, Chinese or Japanese, the demo downloads fonts from Google Fonts (fonts.gstatic.com), which receives your IP address. [Google privacy policy](https://policies.google.com/privacy)
 - **Media in lessons** is loaded as described under [Media in lessons](#media-in-lessons).
