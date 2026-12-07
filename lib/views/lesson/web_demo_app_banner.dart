@@ -37,7 +37,6 @@ class _WebDemoAppBannerState extends State<WebDemoAppBanner> {
       padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
       child: Card(
         key: const ValueKey('web-demo-app-link'),
-        margin: EdgeInsets.zero,
         color: colors.secondaryContainer,
         child: ListTile(
           contentPadding: const EdgeInsets.only(left: 16, right: 4),
