@@ -1,0 +1,71 @@
+---
+target: zh-CN
+vocabulary:
+  expressions:
+    - zh: 谢谢
+      pinyin: xièxie
+      traditional: 謝謝
+      en: thank you
+      examples:
+        - zh: "**谢谢**你！"
+          en: "**Thank** you!"
+    - zh: 不客气
+      pinyin: bú kèqi
+      traditional: 不客氣
+      en: you're welcome
+      notes: "The usual answer to 谢谢. 不 (bù) is said bú before a fourth tone."
+      examples:
+        - zh: "“谢谢！”“**不客气**。”"
+          en: "“Thank you!” “**You're welcome**.”"
+    - zh: 对不起
+      pinyin: duìbuqǐ
+      traditional: 對不起
+      en: sorry
+      examples:
+        - zh: "**对不起**，我不会说汉语。"
+          en: "**Sorry**, I can't speak Chinese."
+    - zh: 没关系
+      pinyin: méi guānxi
+      traditional: 沒關係
+      en: it doesn't matter; that's OK
+      examples:
+        - zh: "“对不起！”“**没关系**。”"
+          en: "“Sorry!” “**That's OK**.”"
+    - zh: 再见
+      pinyin: zàijiàn
+      traditional: 再見
+      en: goodbye
+      examples:
+        - zh: "老师，**再见**！"
+          en: "**Goodbye**, teacher!"
+  nouns:
+    - zh: 名字
+      pinyin: míngzi
+      en: name
+      examples:
+        - zh: "你叫什么**名字**？"
+          en: "What's your **name**?"
+---
+
+# Polite words
+
+Every word in this lesson becomes two flashcards: Chinese → English and English → Chinese. Its example sentences are used as cloze cards, with the word blanked out. Press **Study** on the lesson list to start.
+
+## Tones
+
+Each syllable has a tone, which the pinyin on a card shows with a mark: mā (high), má (rising), mǎ (dipping), mà (falling), and ma (light). Tap the speaker to hear them.
+
+<TTS>谢谢</TTS> is xièxie: a falling tone, then a light one.
+
+## Simplified and traditional
+
+This lesson is written in simplified characters, as in mainland China. A card shows the traditional form too when it differs: 谢谢 is 謝謝 in Taiwan and Hong Kong.
+
+| Someone says | You answer |
+| --- | --- |
+| 谢谢 | 不客气 |
+| 对不起 | 没关系 |
+
+Quiz yourself: how do you answer *对不起*? <Spoiler>没关系</Spoiler>
+
+Next: [[At the restaurant]].

@@ -91,10 +91,33 @@ void main() {
       [
         ['Korean basics'],
         ['Korean basics'],
-        ['Spanish basics'],
+        ['Chinese basics'],
+        ['Chinese basics'],
       ],
     );
   });
+
+  test(
+    'the Chinese samples are simplified, with pinyin for every word',
+    () async {
+      final samples = await WebDemo.loadSamples();
+      final chinese = [
+        for (final sample in samples)
+          if (sample.lesson.languageKey == 'zh-cn') sample.lesson,
+      ];
+      expect(chinese, hasLength(2));
+      for (final lesson in chinese) {
+        for (final vocab in lesson.vocabularies) {
+          expect(vocab.reading, isNotEmpty, reason: vocab.targetWord);
+        }
+      }
+      // A word whose forms differ shows its traditional form on the card.
+      final thanks = chinese.first.vocabularies.firstWhere(
+        (vocab) => vocab.targetWord == '谢谢',
+      );
+      expect(thanks.traditional, '謝謝');
+    },
+  );
 
   testWidgets('a first visit to the demo starts with the sample lessons', (
     tester,
@@ -104,7 +127,7 @@ void main() {
 
     expect(
       [for (final lesson in provider.lessons) lesson.displayTitle],
-      ['Greetings', 'At the café', 'Saludos'],
+      ['Greetings', 'At the café', 'Polite words', 'At the restaurant'],
     );
     // It opens on the first sample's language, not the last one imported.
     expect(provider.activeLanguage, 'ko');

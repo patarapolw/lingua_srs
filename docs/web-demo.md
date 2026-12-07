@@ -4,7 +4,7 @@ The web demo is LinguaSRS in a browser, to try the flashcards and lesson managem
 
 ## What it has
 
-- A first visit starts with sample lessons (`assets/demo/`): a Korean unit of two lessons and a Spanish one. Deleting them does not bring them back.
+- A first visit starts with sample lessons (`assets/demo/`): a Korean unit and a Chinese one, of two lessons each. Deleting them does not bring them back.
 - Everything else of the apps' lessons and study: the reader and the lesson editor, import of files and ZIP archives, the Vocab and Sentence Pools, study activity, backup and restore.
 
 ## What is different
