@@ -1,0 +1,12 @@
+{
+  "name": "lingua-srs-web-checks",
+  "private": true,
+  "description": "The web demo's checks (#277) in a real browser; see run.mjs",
+  "type": "module",
+  "scripts": {
+    "checks": "node run.mjs"
+  },
+  "dependencies": {
+    "playwright-core": "1.65.2"
+  }
+}

@@ -47,6 +47,7 @@ lingua_srs/
 ├── tool/                              # Scripts that install the Dart or Flutter SDK, for sessions without one (AGENTS.md)
 │   ├── app_icon/                      # Generates the app icon for every platform from one design (generate.py)
 │   ├── device_checks/                 # Automated checks on the real app and data, with backup and restore (AGENTS.md)
+│   ├── web_checks/                    # The web demo's checks in a real browser, phone-sized or desktop; see web-demo.md
 │   └── web_demo/                      # Cloudflare config the web demo deploys with; see web-demo.md
 ├── assets/demo/                       # Sample lessons the web demo starts with; see web-demo.md
 ├── docs/                              # These documents; vitepress-theme/ previews lessons (vitepress.md)

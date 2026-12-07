@@ -1,0 +1,477 @@
+// The web demo's checks (#277), run in a real browser on the built demo.
+//
+//   flutter build web --release --no-web-resources-cdn --base-href /
+//   cd tool/web_checks && npm ci && node run.mjs [check ...]
+//
+// Each check gets a fresh browser profile, so it starts as a first visit,
+// with the sample lessons. "Phone" checks run at a phone's size, with touch
+// and an Android Chrome user agent, so Flutter lays out and behaves as on
+// Android: it draws its own text with CanvasKit and the same fonts, so the
+// layout matches a phone's. Screenshots go to build/web_checks/. It uses the
+// installed Chrome (CHROME_CHANNEL to pick another, such as msedge).
+// See docs/web-demo.md.
+
+import { chromium } from 'playwright-core';
+import fs from 'node:fs';
+import http from 'node:http';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const repo = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
+const root = path.join(repo, 'build/web');
+const out = path.join(repo, 'build/web_checks');
+
+const phone = {
+  viewport: { width: 360, height: 740 },
+  deviceScaleFactor: 3,
+  isMobile: true,
+  hasTouch: true,
+  userAgent:
+    'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 ' +
+    '(KHTML, like Gecko) Chrome/143.0.0.0 Mobile Safari/537.36',
+};
+const desktop = { viewport: { width: 1440, height: 900 } };
+
+/// Find duplicates' collection size, and the longest freeze it may cause.
+const duplicateWords = Number(process.env.WEB_CHECK_WORDS ?? 3000);
+const freezeLimit = Number(process.env.WEB_CHECK_FREEZE_MS ?? 1000);
+
+// ---------------------------------------------------------------- server
+
+const types = {
+  '.html': 'text/html',
+  '.js': 'text/javascript',
+  '.wasm': 'application/wasm',
+  '.json': 'application/json',
+  '.png': 'image/png',
+};
+
+function serve() {
+  const server = http.createServer((req, res) => {
+    const name = decodeURIComponent(new URL(req.url, 'http://x').pathname);
+    let file = path.join(root, name.endsWith('/') ? `${name}index.html` : name);
+    if (!file.startsWith(root) || !fs.existsSync(file)) {
+      res.writeHead(404).end();
+      return;
+    }
+    res.writeHead(200, {
+      'content-type': types[path.extname(file)] ?? 'application/octet-stream',
+    });
+    fs.createReadStream(file).pipe(res);
+  });
+  return new Promise((resolve) => server.listen(0, '127.0.0.1', () => resolve(server)));
+}
+
+// ---------------------------------------------------------------- helpers
+
+class App {
+  constructor(page, kind) {
+    this.page = page;
+    this.kind = kind;
+    this.shots = 0;
+  }
+
+  /// Opens the demo and turns on Flutter's semantics, which put a DOM
+  /// element with a role and a name over each widget.
+  async open(url) {
+    const { page } = this;
+    await page.goto(url);
+    const placeholder = page.locator('flt-semantics-placeholder');
+    await placeholder.waitFor({ state: 'attached', timeout: 60000 });
+    if (this.kind === 'phone') {
+      // On mobile, Flutter turns semantics on only for a real tap on it.
+      await placeholder.evaluate((e) =>
+        Object.assign(e.style, {
+          left: '0px',
+          top: '0px',
+          width: '40px',
+          height: '40px',
+        }),
+      );
+      await page.touchscreen.tap(20, 20);
+    } else {
+      await placeholder.evaluate((e) => e.click());
+    }
+    await page.locator('flt-semantics').first().waitFor({ timeout: 20000 });
+    await this.button('Study (').waitFor({ timeout: 20000 });
+  }
+
+  button(name, options = {}) {
+    return this.page.getByRole(options.role ?? 'button', { name }).first();
+  }
+
+  async tap(name, options) {
+    const target = this.button(name, options);
+    await target.waitFor({ timeout: 10000 });
+    if (this.kind === 'phone') await target.tap();
+    else await target.click();
+    await this.page.waitForTimeout(options?.settle ?? 700);
+  }
+
+  async text(text, timeout = 10000) {
+    await this.page.getByText(text).first().waitFor({ timeout });
+  }
+
+  /// Waits for the review's counter to show card [n] of 10: "1 / 10" on a
+  /// phone, "Greetings (1/10)" on a desktop.
+  async card(n, timeout = 10000) {
+    await this.text(new RegExp(String.raw`(^|\D)${n} ?/ ?10(\D|$)`), timeout);
+  }
+
+  async shot(name) {
+    const file = path.join(out, `${this.check}-${++this.shots}-${name}.png`);
+    await this.page.screenshot({ path: file });
+    return file;
+  }
+
+  /// Every on-screen semantics node that reaches past the window's left or
+  /// right edge: text or controls cut off, or a row too wide for a phone.
+  async overflowing() {
+    return this.page.evaluate(() => {
+      const width = window.innerWidth;
+      return [...document.querySelectorAll('flt-semantics')]
+        .map((e) => ({ e, r: e.getBoundingClientRect() }))
+        .filter(({ r }) => r.width > 0 && (r.left < -1 || r.right > width + 1))
+        .map(
+          ({ e, r }) =>
+            `"${(e.getAttribute('aria-label') ?? e.textContent).trim().slice(0, 50)}" ` +
+            `${Math.round(r.left)}..${Math.round(r.right)} of ${width}`,
+        );
+    });
+  }
+
+  /// Scrolls the page under the pointer by [dy] pixels.
+  async scroll(dy) {
+    const { width, height } = this.page.viewportSize();
+    await this.page.mouse.move(width / 2, height / 2);
+    await this.page.mouse.wheel(0, dy);
+    await this.page.waitForTimeout(500);
+  }
+
+  /// Imports [files] (name and contents) through Add Lessons' file button,
+  /// and saves them. A phone has an icon button and Save; a wide window
+  /// has Files and Import.
+  async importLessons(files) {
+    const phone = this.kind === 'phone';
+    await this.tap('Add Lessons');
+    const [chooser] = await Promise.all([
+      this.page.waitForEvent('filechooser'),
+      this.tap(phone ? 'Import Markdown, YAML' : 'Files'),
+    ]);
+    await chooser.setFiles(
+      files.map(({ name, text }) => ({
+        name,
+        mimeType: 'text/markdown',
+        buffer: Buffer.from(text),
+      })),
+    );
+    await this.page.waitForTimeout(1500);
+    await this.tap('Check all');
+    await this.tap(phone ? 'Save' : /^Import (?!Markdown, YAML)/, { settle: 2500 });
+  }
+}
+
+function expect(condition, message) {
+  if (!condition) throw new Error(message);
+}
+
+// ---------------------------------------------------------------- data
+
+/// A Korean lesson of [count] made-up words, with [duplicates] of them
+/// again in a second lesson under another meaning: likely pairs for
+/// Find duplicates, in a collection large enough to time.
+function duplicateLessons(count, duplicates) {
+  const syllables = [...'가나다라마바사아자차카타파하고노도로모보소오조초'];
+  let seed = 7;
+  const next = () => (seed = (seed * 48271) % 2147483647);
+  const words = new Set();
+  while (words.size < count) {
+    let word = '';
+    const length = 2 + (next() % 3);
+    for (let i = 0; i < length; i++) word += syllables[next() % syllables.length];
+    words.add(word);
+  }
+  const list = [...words];
+  const entry = (word, meaning) =>
+    `    - ko: ${word}\n      en: ${meaning}\n` +
+    `      examples:\n        - ko: "**${word}** 있어요."\n` +
+    `          en: "There is **${meaning}**."\n`;
+  const lesson = (title, entries) =>
+    `---\ntarget: ko\nvocabulary:\n  nouns:\n${entries.join('')}---\n\n# ${title}\n`;
+  return [
+    {
+      name: 'web-check-big.md',
+      text: lesson(
+        'Web check big',
+        list.map((word, i) => entry(word, `thing ${i}`)),
+      ),
+    },
+    {
+      name: 'web-check-again.md',
+      text: lesson(
+        'Web check again',
+        list.slice(0, duplicates).map((word, i) => entry(word, `item ${i}`)),
+      ),
+    },
+  ];
+}
+
+// ---------------------------------------------------------------- checks
+
+const checks = {
+  /// #285: the demo loads on a phone, a card can be studied, and Settings
+  /// and Add Lessons fit the narrow screen.
+  async 'phone-study-and-screens'(app) {
+    await app.shot('lessons');
+    for (const title of ['Greetings', 'At the café']) {
+      await app.button(title).waitFor();
+    }
+    await app.tap('Study (');
+    await app.card(1);
+    await app.tap('Show Answer');
+    await app.shot('card-back');
+    await app.tap('Good');
+    await app.card(2);
+    await app.tap('Back');
+    await app.tap('Leave');
+    await app.button('Study (9)').waitFor();
+
+    const cut = await app.overflowing();
+    await app.tap('Settings');
+    for (let i = 0; i < 6; i++) {
+      await app.shot('settings');
+      cut.push(...(await app.overflowing()));
+      await app.scroll(600);
+    }
+    await app.tap('Back');
+    await app.tap('Add Lessons');
+    await app.shot('add-lessons');
+    cut.push(...(await app.overflowing()));
+    expect(cut.length === 0, `past the screen's edge:\n  ${cut.join('\n  ')}`);
+  },
+
+  /// #285: a backup made on a phone restores into a browser with no data.
+  async 'phone-backup-restore'(app, { newApp }) {
+    await app.importLessons([
+      {
+        name: 'web-check-restore.md',
+        text:
+          '---\ntarget: ko\nvocabulary:\n  nouns:\n    - ko: 복원\n' +
+          '      en: restore\n      examples:\n        - ko: "**복원**했어요."\n' +
+          '          en: "I **restored** it."\n---\n\n# Web check restore\n',
+      },
+    ]);
+    await app.button('Web check restore').waitFor();
+    await app.tap('Settings');
+    for (let i = 0; i < 2; i++) await app.scroll(500);
+    const [download] = await Promise.all([app.page.waitForEvent('download'), app.tap('Back up')]);
+    const backup = path.join(out, 'web-check-backup.json');
+    await download.saveAs(backup);
+    expect(fs.statSync(backup).size > 0, 'the backup is empty');
+
+    const fresh = await newApp('phone');
+    expect(
+      (await fresh.page.getByRole('button', { name: 'Web check restore' }).count()) === 0,
+      'a fresh browser already has the lesson',
+    );
+    await fresh.tap('Settings');
+    for (let i = 0; i < 2; i++) await fresh.scroll(500);
+    const [chooser] = await Promise.all([
+      fresh.page.waitForEvent('filechooser'),
+      fresh.tap('Restore'),
+    ]);
+    await chooser.setFiles(backup);
+    await fresh.tap('Restore', { role: 'button', settle: 3000 });
+    await fresh.shot('restored');
+    if (await fresh.button('Back').count()) await fresh.tap('Back');
+    await fresh.button('Web check restore').waitFor({ timeout: 15000 });
+    await fresh.shot('lessons');
+  },
+
+  /// #299: on a desktop browser, Ctrl+Z on the lesson list reopens a review
+  /// that was left, where it was left, instead of the browser's undo.
+  async 'desktop-undo-reopens-review'(app) {
+    await app.tap('Study (');
+    await app.card(1);
+    await app.page.keyboard.press('Space');
+    await app.page.waitForTimeout(500);
+    await app.page.keyboard.press('Enter');
+    await app.card(2);
+    await app.tap('Back');
+    await app.tap('Leave');
+    await app.button('Study (9)').waitFor();
+    await app.page.keyboard.press('Control+z');
+    await app.page.waitForTimeout(1500);
+    await app.shot('after-undo');
+    await app.card(2, 5000);
+  },
+
+  /// #310: Find duplicates on a large collection lists likely pairs without
+  /// a long freeze (it runs on the main thread on the web); a merge, then
+  /// Undo last merge, takes it back.
+  async 'desktop-find-duplicates'(app) {
+    const lessons = duplicateLessons(duplicateWords, 20);
+    await app.importLessons(lessons.slice(0, 1));
+    await app.shot('imported-big');
+    await app.importLessons(lessons.slice(1));
+    await app.button('Web check again').waitFor();
+
+    await app.page.evaluate(() => {
+      window.__longTasks = [];
+      new PerformanceObserver((list) => {
+        for (const e of list.getEntries()) window.__longTasks.push(e.duration);
+      }).observe({ type: 'longtask' });
+    });
+    await app.tap('More options');
+    const started = Date.now();
+    await app.tap('Find duplicates', { role: 'menuitem', settle: 0 });
+    await app.page.getByRole('checkbox').first().waitFor({ timeout: 30000 });
+    const shown = Date.now() - started;
+    const longest = Math.max(0, ...(await app.page.evaluate(() => window.__longTasks)));
+    await app.shot('pairs');
+    console.log(`    pairs shown after ${shown} ms; longest freeze ${Math.round(longest)} ms`);
+    expect(
+      longest < freezeLimit,
+      `the page froze for ${Math.round(longest)} ms (limit ${freezeLimit} ms)`,
+    );
+
+    await app.page.getByRole('checkbox').first().click();
+    await app.tap(/^Merge selected/, { settle: 1000 });
+    await app.shot('confirm');
+    await app.tap('I understand', { role: 'checkbox' });
+    await app.tap(/^Merge( \d+)?$/, { settle: 1500 });
+    await app.tap('More options');
+    await app.tap('Find duplicates', { role: 'menuitem', settle: 1500 });
+    await app.tap('More merge options');
+    await app.tap('Undo last merge', { role: 'menuitem', settle: 1500 });
+    await app.text('Merge undone');
+    await app.shot('undone');
+  },
+
+  /// #421: in the reader, a spoiler is blurred until tapped.
+  async 'phone-reader-spoiler'(app) {
+    await app.tap('Greetings', { settle: 3000 });
+    const frame = app.page.frameLocator('iframe').first();
+    const spoiler = frame.locator('.spoiler, [class*=spoiler]').last();
+    await spoiler.waitFor({ timeout: 15000 });
+    await spoiler.scrollIntoViewIfNeeded();
+    const filter = () => spoiler.evaluate((e) => getComputedStyle(e).filter);
+    expect((await filter()).includes('blur'), `not blurred: ${await filter()}`);
+    await app.shot('blurred');
+    await spoiler.tap();
+    await app.page.waitForTimeout(800);
+    expect(!(await filter()).includes('blur'), `still blurred: ${await filter()}`);
+    await app.shot('revealed');
+  },
+
+  /// #432: the tab's favicon and the installed app's icons are the app's,
+  /// and a maskable icon keeps its design inside the circle Android crops
+  /// home-screen icons to.
+  async 'desktop-icons'(app) {
+    const page = app.page;
+    const favicon = await page.evaluate(() => document.querySelector('link[rel~=icon]')?.href);
+    expect(favicon, 'no favicon link');
+    const served = await (await page.request.get(favicon)).body();
+    expect(
+      served.equals(fs.readFileSync(path.join(repo, 'web/favicon.png'))),
+      'the favicon is not web/favicon.png',
+    );
+    const manifestUrl = await page.evaluate(
+      () => document.querySelector('link[rel=manifest]')?.href,
+    );
+    const manifest = await (await page.request.get(manifestUrl)).json();
+    const maskable = manifest.icons.filter((i) => (i.purpose ?? '').includes('maskable'));
+    expect(maskable.length > 0, 'no maskable icon: Android would crop the icon');
+    for (const icon of maskable) {
+      const url = new URL(icon.src, manifestUrl).href;
+      // The part of the design (anything unlike the corner's colour) that
+      // lies outside the safe zone: a circle of 40% of the size, centred.
+      const outside = await page.evaluate(async (src) => {
+        const image = new Image();
+        image.src = src;
+        await image.decode();
+        const canvas = new OffscreenCanvas(image.width, image.height);
+        const context = canvas.getContext('2d');
+        context.drawImage(image, 0, 0);
+        const { data, width, height } = context.getImageData(0, 0, image.width, image.height);
+        const at = (x, y) => data.slice((y * width + x) * 4, (y * width + x) * 4 + 4);
+        const corner = at(0, 0);
+        let count = 0;
+        for (let y = 0; y < height; y++) {
+          for (let x = 0; x < width; x++) {
+            const dx = x + 0.5 - width / 2;
+            const dy = y + 0.5 - height / 2;
+            if (Math.hypot(dx, dy) <= width * 0.4) continue;
+            const p = at(x, y);
+            if (p.some((v, i) => Math.abs(v - corner[i]) > 24)) count++;
+          }
+        }
+        return count / (width * height);
+      }, url);
+      expect(
+        outside < 0.001,
+        `${icon.src}: ${(outside * 100).toFixed(2)}% of it is outside the safe zone`,
+      );
+    }
+    await page.goto(new URL(maskable.at(-1).src, manifestUrl).href);
+    await app.shot('maskable-icon');
+  },
+};
+
+// ---------------------------------------------------------------- runner
+
+const wanted = process.argv.slice(2);
+const unknown = wanted.filter((name) => !(name in checks));
+if (unknown.length) {
+  console.error(`No such check: ${unknown.join(', ')}. Checks: ${Object.keys(checks).join(', ')}`);
+  process.exit(2);
+}
+if (!fs.existsSync(path.join(root, 'index.html'))) {
+  console.error(`No build in ${root}: run flutter build web first (see the top of this file).`);
+  process.exit(2);
+}
+fs.rmSync(out, { recursive: true, force: true });
+fs.mkdirSync(out, { recursive: true });
+
+const server = await serve();
+const url = `http://127.0.0.1:${server.address().port}/`;
+const browser = await chromium.launch({ channel: process.env.CHROME_CHANNEL ?? 'chrome' });
+let failed = 0;
+for (const [name, check] of Object.entries(checks)) {
+  if (wanted.length && !wanted.includes(name)) continue;
+  const contexts = [];
+  const errors = [];
+  const newApp = async (kind) => {
+    const context = await browser.newContext(kind === 'phone' ? phone : desktop);
+    contexts.push(context);
+    context.setDefaultTimeout(10000);
+    const page = await context.newPage();
+    page.on('pageerror', (e) => errors.push(e.message));
+    const app = new App(page, kind);
+    app.check = name;
+    await app.open(url);
+    return app;
+  };
+  const started = Date.now();
+  try {
+    await check(await newApp(name.startsWith('phone') ? 'phone' : 'desktop'), { newApp });
+    expect(errors.length === 0, `uncaught errors:\n  ${errors.join('\n  ')}`);
+    console.log(`PASS ${name} (${((Date.now() - started) / 1000).toFixed(1)} s)`);
+  } catch (error) {
+    failed++;
+    console.log(`FAIL ${name}: ${error.message.split('\n').slice(0, 6).join('\n  ')}`);
+    for (const context of contexts) {
+      for (const page of context.pages()) {
+        await page.screenshot({ path: path.join(out, `${name}-failed.png`) }).catch(() => {});
+      }
+    }
+  } finally {
+    for (const context of contexts) await context.close();
+  }
+}
+await browser.close();
+server.close();
+console.log(
+  failed ? `${failed} failed; screenshots in ${out}` : `All passed; screenshots in ${out}`,
+);
+process.exit(failed ? 1 : 0);
