@@ -47,14 +47,26 @@ void main() {
       expect(positions, [10, 15, 20, 25, 30]);
     });
 
-    test('with no lead-in a new card comes first', () {
+    test('with no lead-in a review still comes first', () {
       final mixed = mixNewCardsIntoReviews(
         reviews: reviews(4),
         newCards: newCards(2),
         leadIn: 0,
       );
 
-      expect(mixed, ['n0', 'r0', 'r1', 'n1', 'r2', 'r3']);
+      expect(mixed, ['r0', 'n0', 'r1', 'r2', 'n1', 'r3']);
+    });
+
+    test('with no lead-in new cards are spread from the start', () {
+      final mixed = mixNewCardsIntoReviews(
+        reviews: reviews(30),
+        newCards: newCards(5),
+        leadIn: 0,
+      );
+
+      final positions = [for (var i = 0; i < 5; i++) mixed.indexOf('n$i')];
+      // 30 reviews in 6 even shares of 5, one after each new card.
+      expect(positions, [5, 11, 17, 23, 29]);
     });
 
     test('fewer reviews than the lead-in: reviews first, then new cards', () {
@@ -74,7 +86,7 @@ void main() {
         leadIn: 0,
       );
 
-      expect(mixed, ['n0', 'n1', 'r0', 'n2', 'n3', 'r1']);
+      expect(mixed, ['r0', 'n0', 'n1', 'n2', 'r1', 'n3']);
     });
 
     test('nothing to mix in keeps the reviews as they are', () {
@@ -94,6 +106,248 @@ void main() {
         ),
         newCards(3),
       );
+    });
+  });
+
+  group('accuracyGapFactor', () {
+    test('neutral until a few cards are rated', () {
+      expect(accuracyGapFactor(0, 0), 1);
+      expect(accuracyGapFactor(0, 2), 1);
+      expect(accuracyGapFactor(2, 0), 1);
+    });
+
+    test('right answers shorten the gap, wrong ones lengthen it', () {
+      expect(accuracyGapFactor(10, 0), 0.5);
+      expect(accuracyGapFactor(9, 1), 0.5);
+      expect(accuracyGapFactor(8, 2), closeTo(1, 1e-9));
+      expect(accuracyGapFactor(7, 3), closeTo(1.5, 1e-9));
+      expect(accuracyGapFactor(6, 4), 2);
+      expect(accuracyGapFactor(0, 5), 2);
+    });
+  });
+
+  group('nextCardIsNew', () {
+    test('a session never starts with a new card while it has reviews', () {
+      expect(
+        nextCardIsNew(const NewCardPacing(reviewsLeft: 1, newCardsLeft: 20)),
+        isFalse,
+      );
+      expect(
+        nextCardIsNew(const NewCardPacing(reviewsLeft: 0, newCardsLeft: 2)),
+        isTrue,
+        reason: 'nothing but new cards',
+      );
+    });
+
+    test("no new card until the day's lead-in is done", () {
+      const during = NewCardPacing(
+        reviewsLeft: 40,
+        newCardsLeft: 5,
+        reviewsShown: 9,
+        reviewsSinceNewCard: 9,
+        leadIn: 10,
+        rightCount: 9,
+      );
+      expect(nextCardIsNew(during), isFalse);
+      expect(
+        nextCardIsNew(
+          const NewCardPacing(
+            reviewsLeft: 40,
+            newCardsLeft: 5,
+            reviewsShown: 10,
+            reviewsSinceNewCard: 10,
+            leadIn: 10,
+          ),
+        ),
+        isTrue,
+      );
+    });
+
+    // 20 reviews and 3 new cards left: an even gap of 5 reviews.
+    NewCardPacing after(int reviews, {int right = 0, int wrong = 0}) =>
+        NewCardPacing(
+          reviewsLeft: 20 - reviews,
+          newCardsLeft: 3,
+          reviewsShown: 10 + reviews,
+          reviewsSinceNewCard: reviews,
+          rightCount: right,
+          wrongCount: wrong,
+        );
+
+    test('with too few answers, new cards keep the even gap', () {
+      expect(nextCardIsNew(after(4, wrong: 2)), isFalse);
+      expect(nextCardIsNew(after(5, wrong: 2)), isTrue);
+    });
+
+    test('right answers bring the next new card sooner', () {
+      expect(nextCardIsNew(after(3, right: 10)), isTrue);
+      expect(nextCardIsNew(after(2, right: 10)), isFalse);
+    });
+
+    test('wrong answers push the next new card back', () {
+      expect(nextCardIsNew(after(5, right: 5, wrong: 5)), isFalse);
+      expect(nextCardIsNew(after(9, right: 5, wrong: 5)), isFalse);
+      expect(nextCardIsNew(after(10, right: 5, wrong: 5)), isTrue);
+    });
+
+    test('fewer cards left bring new cards closer together', () {
+      NewCardPacing left(int reviewsLeft) => NewCardPacing(
+        reviewsLeft: reviewsLeft,
+        newCardsLeft: 3,
+        reviewsShown: 12,
+        reviewsSinceNewCard: 2,
+      );
+      expect(nextCardIsNew(left(30)), isFalse);
+      expect(nextCardIsNew(left(6)), isTrue);
+    });
+
+    test('several new cards in a row only while reviews run short', () {
+      expect(
+        nextCardIsNew(
+          const NewCardPacing(
+            reviewsLeft: 1,
+            newCardsLeft: 4,
+            reviewsShown: 1,
+            newCardsInARow: 1,
+          ),
+        ),
+        isTrue,
+      );
+      expect(
+        nextCardIsNew(
+          const NewCardPacing(
+            reviewsLeft: 10,
+            newCardsLeft: 4,
+            reviewsShown: 1,
+            newCardsInARow: 1,
+          ),
+        ),
+        isFalse,
+      );
+    });
+  });
+
+  group('paceNextCard', () {
+    bool isFresh(String id) => !id.endsWith('*');
+    bool isNew(String id) => id.startsWith('n');
+
+    test('moves the first fresh card of the kind asked for to the index', () {
+      final queue = ['r0', 'n0', 'a*', 'r1', 'n1', 'r2'];
+      // A new card was just shown and reviews are not short: a review next.
+      final moved = paceNextCard(
+        queue,
+        1,
+        const NewCardPacing(
+          reviewsLeft: 4,
+          newCardsLeft: 2,
+          reviewsShown: 1,
+          reviewsSinceNewCard: 0,
+          newCardsInARow: 1,
+        ),
+        isFresh: isFresh,
+        isNew: isNew,
+      );
+
+      expect(moved, isTrue);
+      expect(queue, ['r0', 'r1', 'n0', 'a*', 'n1', 'r2']);
+    });
+
+    test('leaves the queue alone when the card fits', () {
+      final queue = ['r0', 'r1', 'n0'];
+      final moved = paceNextCard(
+        queue,
+        0,
+        const NewCardPacing(reviewsLeft: 2, newCardsLeft: 1),
+        isFresh: isFresh,
+        isNew: isNew,
+      );
+
+      expect(moved, isFalse);
+      expect(queue, ['r0', 'r1', 'n0']);
+    });
+
+    test('an Again copy on the index keeps its place', () {
+      final queue = ['a*', 'n0', 'r0'];
+      final moved = paceNextCard(
+        queue,
+        0,
+        const NewCardPacing(
+          reviewsLeft: 1,
+          newCardsLeft: 1,
+          reviewsShown: 5,
+          reviewsSinceNewCard: 5,
+        ),
+        isFresh: isFresh,
+        isNew: isNew,
+      );
+
+      expect(moved, isFalse);
+      expect(queue, ['a*', 'n0', 'r0']);
+    });
+
+    test('a session answering wrong meets its new cards later', () {
+      // Plays a session of 20 reviews and 4 new cards with no lead-in,
+      // answering every card [right] or not, and returns where the new
+      // cards were shown.
+      List<int> newCardPositions({required bool right}) {
+        final queue = mixNewCardsIntoReviews(
+          reviews: [for (var i = 0; i < 20; i++) 'r$i'],
+          newCards: [for (var i = 0; i < 4; i++) 'n$i'],
+          leadIn: 0,
+        );
+        var reviewsShown = 0;
+        var since = 0;
+        var inARow = 0;
+        var answered = 0;
+        for (var i = 0; i < queue.length; i++) {
+          var reviewsLeft = 0;
+          var newLeft = 0;
+          for (final id in queue.skip(i)) {
+            if (isNew(id)) {
+              newLeft++;
+            } else {
+              reviewsLeft++;
+            }
+          }
+          paceNextCard(
+            queue,
+            i,
+            NewCardPacing(
+              reviewsLeft: reviewsLeft,
+              newCardsLeft: newLeft,
+              reviewsShown: reviewsShown,
+              reviewsSinceNewCard: since,
+              newCardsInARow: inARow,
+              rightCount: right ? answered : 0,
+              wrongCount: right ? 0 : answered,
+            ),
+            isFresh: isFresh,
+            isNew: isNew,
+          );
+          if (isNew(queue[i])) {
+            since = 0;
+            inARow++;
+          } else {
+            reviewsShown++;
+            since++;
+            inARow = 0;
+          }
+          answered++;
+        }
+        return [
+          for (var i = 0; i < queue.length; i++)
+            if (isNew(queue[i])) i,
+        ];
+      }
+
+      final whenRight = newCardPositions(right: true);
+      final whenWrong = newCardPositions(right: false);
+      expect(whenRight.first, greaterThan(0));
+      expect(whenWrong.first, greaterThan(0));
+      for (var i = 0; i < 4; i++) {
+        expect(whenRight[i], lessThanOrEqualTo(whenWrong[i]));
+      }
+      expect(whenRight.last, lessThan(whenWrong.last));
     });
   });
 

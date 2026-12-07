@@ -185,6 +185,7 @@ mixin _RatingArea on _StudyViewStateBase {
       }
       _currentIndex++;
       _isAnswerRevealed = false;
+      _paceNewCards();
     });
 
     _triggerPreload(_currentIndex);
@@ -276,6 +277,7 @@ mixin _RatingArea on _StudyViewStateBase {
     if (_currentIndex == _answeredCount) _answeredCount++;
     _currentIndex++;
     _isAnswerRevealed = false;
+    _paceNewCards();
     return (index: index, removed: removed, wasInAgainSet: wasInAgainSet);
   }
 

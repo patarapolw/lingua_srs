@@ -450,4 +450,52 @@ void main() {
       expect(ratings, {a.card.id: SrsRating.good, b.card.id: SrsRating.good});
     });
   });
+
+  group('newCardPacingCounts', () {
+    StudyCardItem seen(String word) => StudyCardItem(
+      vocab: VocabItem(targetWord: word, translation: word, pos: 'nouns'),
+      card: SrsCard(
+        direction: CardDirection.targetToNative,
+        status: SrsStatus.review,
+      ),
+      lesson: Lesson(targetLanguage: 'ko', title: 'L'),
+    );
+
+    test('nothing shown yet', () {
+      final counts = newCardPacingCounts([]);
+      expect(counts.reviewsShown, 0);
+      expect(counts.reviewsSinceNewCard, 0);
+      expect(counts.newCardsInARow, 0);
+    });
+
+    test('counts first passes in queue order, not repeats', () {
+      final a = seen('a');
+      final history = [
+        record(a, SrsRating.again, index: 0),
+        record(seen('b'), SrsRating.good, index: 1),
+        record(itemFor('n'), SrsRating.good, index: 2),
+        record(seen('c'), SrsRating.good, index: 3),
+        // The Again copy of a: a repeat, counted neither way.
+        record(a, SrsRating.good, index: 4, firstSession: false),
+      ];
+
+      final counts = newCardPacingCounts(history);
+      expect(counts.reviewsShown, 3);
+      expect(counts.reviewsSinceNewCard, 1);
+      expect(counts.newCardsInARow, 0);
+    });
+
+    test('new cards in a row since the last review', () {
+      final history = [
+        record(seen('a'), SrsRating.good, index: 0),
+        record(itemFor('n0'), SrsRating.good, index: 1),
+        record(itemFor('n1'), SrsRating.again, index: 2),
+      ];
+
+      final counts = newCardPacingCounts(history);
+      expect(counts.reviewsShown, 1);
+      expect(counts.reviewsSinceNewCard, 0);
+      expect(counts.newCardsInARow, 2);
+    });
+  });
 }

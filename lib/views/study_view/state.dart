@@ -38,6 +38,10 @@ abstract class _StudyViewStateBase extends State<StudyView> {
 
   final Set<String> _sessionRatedCardIds = {};
 
+  // Reviews the session starts with before new cards: what was left of the
+  // day's lead-in when it started (see nextCardIsNew).
+  int _newCardLeadIn = 0;
+
   // For the review log's answer times: the card on screen, when its front was
   // first shown, and when its answer was first shown.
   StudyCardItem? _timedItem;
@@ -86,6 +90,7 @@ abstract class _StudyViewStateBase extends State<StudyView> {
   bool get _offersOnlyAgainAndGood;
   void _openAiDiscussion(StudyCardItem item);
   void _openEditCurrentCard();
+  void _paceNewCards();
   void _rateCard(SrsRating rating);
   void _reclaimKeyboardFocus(bool hasFocus);
   ReviewHistoryRecord? _recordAt(int index);

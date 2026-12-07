@@ -67,6 +67,14 @@ mixin _StudyArea on _AppProviderState {
     return today == null ? 0 : max(0, today.count - today.newCards);
   }
 
+  /// Reviews a review of [lessonId] (or of every lesson of the language
+  /// shown) starts with before new cards: what is left of the day's
+  /// lead-in in its language ([newCardLeadIn]).
+  int newCardLeadInFor({String? lessonId}) {
+    final (_, language) = _queueScope(lessonId);
+    return newCardLeadIn(_seenCardReviewsTodayOf(language));
+  }
+
   /// The lessons a queue for [lessonId] is made from, and the language
   /// whose limits it keeps: every lesson of the language shown without one.
   (List<Lesson>, String?) _queueScope(String? lessonId) {
@@ -169,7 +177,9 @@ mixin _StudyArea on _AppProviderState {
   /// frames in; [getStudyQueue] runs it to the end at once. Each kind has its
   /// own limit (new cards: see NewCardQuota). Reviews are shuffled across
   /// lessons; new cards follow hierarchy order and favor lessons already in
-  /// progress, and are mixed in after the day's first few reviews.
+  /// progress, and are mixed in after the day's first few reviews, never
+  /// first. The session then moves them by how its answers go (see
+  /// `nextCardIsNew`).
   ///
   /// It goes over every card of a library that can hold tens of thousands
   /// (#403), so it goes over them once, and makes queue items of new cards
@@ -321,7 +331,9 @@ mixin _StudyArea on _AppProviderState {
 
   /// Learn New Words queue for [lessonId]: a batch of its new cards (see
   /// [learnableNewCardCount]), spread evenly among up to
-  /// [oldCardsPerNewCard] of the lesson's seen cards each, a new card first.
+  /// [oldCardsPerNewCard] of the lesson's seen cards each, a seen card first
+  /// when there is one. The session moves new cards sooner or later by how
+  /// its answers go (see `nextCardIsNew`).
   /// The seen cards are only there to mix with; the session does not
   /// reschedule them.
   List<StudyCardItem> getLearnNewQueue(
