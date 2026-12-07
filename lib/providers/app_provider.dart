@@ -53,6 +53,7 @@ import '../services/sync/sync_records.dart';
 import '../services/ai/suggested_question_taps.dart';
 import '../services/ai/typed_questions.dart';
 import '../services/ai/vocab_ai_service.dart';
+import '../services/fallback_fonts.dart';
 import '../services/lesson/vocabulary_section_move.dart';
 import '../services/perf_log.dart';
 import '../services/web_demo.dart';
@@ -267,11 +268,27 @@ class AppProvider extends _AppProviderState
     // Here rather than at the first lookup, which a review makes as it
     // opens, in the frame that shows it (#403).
     _indexSentences();
+    // On the web, with the spinner still up: else Korean and Chinese text
+    // shows as tofu on each screen until its fonts arrive.
+    await FallbackFonts.preload(_libraryTexts());
 
     _isLoading = false;
     notifyListeners();
     // At most once a day, on Android only; a failure is silent.
     unawaited(checkForUpdate());
+  }
+
+  /// The library's text, for [FallbackFonts.preload]: made only as it is
+  /// read, which off the web it isn't.
+  Iterable<String> _libraryTexts() sync* {
+    for (final lesson in _lessons) {
+      yield jsonEncode(lesson.toJson());
+    }
+    for (final sentence in _sentences) {
+      yield sentence.targetText;
+      yield sentence.translationText;
+      yield sentence.notes;
+    }
   }
 
   /// Adds the web demo's sample lessons on a first visit ([WebDemo]). If

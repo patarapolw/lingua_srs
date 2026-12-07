@@ -191,6 +191,20 @@ class App {
     return textWidth;
   }
 
+  /// Fails if the screen changes over the next [ms] milliseconds while
+  /// nothing happens: a font arriving and redrawing tofu, say. Saves the
+  /// screen as it first was, and as it became if it changed.
+  async steady(name, ms = 3000) {
+    const first = await this.shot(name);
+    await this.page.waitForTimeout(ms);
+    const later = await this.page.screenshot();
+    if (!later.equals(fs.readFileSync(first))) {
+      const file = first.replace(/\.png$/, '-later.png');
+      fs.writeFileSync(file, later);
+      throw new Error(`"${name}" changed after it was shown: compare ${first} and ${file}`);
+    }
+  }
+
   async shot(name) {
     const file = path.join(out, `${this.check}-${++this.shots}-${name}.png`);
     await this.page.screenshot({ path: file });
@@ -384,6 +398,26 @@ const checks = {
     await app.tap('Leave');
     await app.button('Study (9)').waitFor();
     await app.screens();
+  },
+
+  /// The sample lessons' Korean and Chinese text is drawn in its own font
+  /// from the first frame that shows it, after each page load: never as
+  /// boxes (tofu) while Flutter downloads the fonts for it. Google Fonts is
+  /// slowed down here, so tofu would last long enough to be caught.
+  async 'phone-no-tofu'(_, { newApp }) {
+    const app = await newApp('phone', {
+      setup: (context) =>
+        context.route('https://fonts.gstatic.com/**', async (route) => {
+          await new Promise((resolve) => setTimeout(resolve, 1500));
+          await route.continue();
+        }),
+    });
+    await app.steady('lessons');
+    await app.tap(/^Vocab/, { role: 'tab', settle: 300 });
+    await app.steady('vocab');
+    await app.tap(/^Lessons/, { role: 'tab', settle: 300 });
+    await app.tap('Study (', { settle: 300 });
+    await app.steady('card');
   },
 
   /// #448: the hard case on a phone, a three-digit counter beside two-digit
@@ -698,9 +732,12 @@ for (const [name, check] of Object.entries(checks)) {
   if (wanted.length && !wanted.includes(name)) continue;
   const contexts = [];
   const errors = [];
-  const newApp = async (kind) => {
+  /// [setup] runs on the new context before the page opens: to route its
+  /// requests, say.
+  const newApp = async (kind, { setup } = {}) => {
     const context = await browser.newContext(profiles[kind]);
     contexts.push(context);
+    await setup?.(context);
     context.setDefaultTimeout(10000);
     const page = await context.newPage();
     page.on('pageerror', (e) => errors.push(e.message));
