@@ -24,8 +24,8 @@ abstract final class PlecoFlashcards {
   /// one does more than before, so the lessons of an export imported before
   /// are offered again: picking the same export once more brings the
   /// change to them. `cards-412` sets up their words' cards from the export
-  /// (#412).
-  static const importVersion = 'cards-412;';
+  /// (#412); `log-426` adds Pleco's reviews to the review log (#426).
+  static const importVersion = 'cards-412;log-426;';
 
   /// Whether [text] is a Pleco flashcard export.
   static bool isExport(String text) =>
@@ -355,6 +355,8 @@ class PlecoCard {
       lapses: number('incorrect'),
       lastRating: rating,
       lastMistake: rating == SrsRating.again ? lastReviewed : null,
+      source: 'pleco',
+      grades: grades,
     );
   }
 }

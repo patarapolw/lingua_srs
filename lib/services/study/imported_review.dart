@@ -33,6 +33,15 @@ class ImportedReview {
   /// When the card was last answered wrong, if known.
   final DateTime? lastMistake;
 
+  /// The app the progress comes from, such as `pleco`, as the review log
+  /// names it (`ImportedHistory.source`).
+  final String source;
+
+  /// The grades given in [source], oldest first, on its own scale (Pleco's
+  /// is 1 to 6), when it keeps them. It keeps no time for each one, only
+  /// [firstReviewed] and [lastReviewed].
+  final List<int> grades;
+
   const ImportedReview({
     required this.vocabId,
     required this.firstReviewed,
@@ -44,6 +53,8 @@ class ImportedReview {
     required this.lapses,
     required this.lastRating,
     this.lastMistake,
+    required this.source,
+    this.grades = const [],
   });
 
   /// Puts this progress on [card] when it is newer than what the card has:

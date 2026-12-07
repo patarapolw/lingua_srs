@@ -84,6 +84,82 @@ void main() {
     );
   });
 
+  group('an imported entry (#426)', () {
+    ReviewLogEntry imported() => ReviewLogEntry.fromImport(
+      at: DateTime.utc(2026, 11, 1, 9),
+      cardId: 'pleco-PACE-1_targetToNative',
+      wordId: 'pleco-PACE-1',
+      direction: CardDirection.targetToNative,
+      language: 'zh-cn',
+      rating: SrsRating.good,
+      after: state(9, ease: 2.7, lapses: 1),
+      imported: ImportedHistory(
+        source: 'pleco',
+        firstReviewed: DateTime.utc(2026, 10, 1, 8),
+        grades: const [5, 3, 5, 5],
+        interval: 9,
+        ease: 2.7,
+        lapses: 1,
+      ),
+    );
+
+    test('is marked, with what Pleco kept and no before', () {
+      final json = imported().toJson();
+      expect(json.keys, [
+        'at',
+        'cardId',
+        'wordId',
+        'direction',
+        'language',
+        'rating',
+        'session',
+        'after',
+        'imported',
+      ]);
+      expect(json['session'], 'imported');
+      expect(json['imported'], {
+        'source': 'pleco',
+        'firstReviewed': '2026-10-01T08:00:00.000Z',
+        'grades': [5, 3, 5, 5],
+        'interval': 9,
+        'ease': 2.7,
+        'lapses': 1,
+      });
+      expect(imported().isImported, isTrue);
+      expect(imported().elapsedDays, isNull);
+      expect(entry(DateTime.utc(2026, 12, 2)).isImported, isFalse);
+    });
+
+    test('reads back from JSON as it was saved', () {
+      final saved = imported();
+      final read = ReviewLogEntry.fromJson(
+        jsonDecode(jsonEncode(saved.toJson())) as Map<String, dynamic>,
+      );
+      expect(read.toJson(), saved.toJson());
+      expect(read.before, isNull);
+      expect(read.imported!.grades, [5, 3, 5, 5]);
+    });
+
+    test('is rejected without its history, or with a before', () {
+      final json = imported().toJson();
+      expect(
+        () => ReviewLogEntry.fromJson({...json}..remove('imported')),
+        throwsFormatException,
+      );
+      expect(
+        () => ReviewLogEntry.fromJson({...json, 'before': state(6).toJson()}),
+        throwsFormatException,
+      );
+      expect(
+        () => ReviewLogEntry.fromJson({
+          ...entry(DateTime.utc(2026, 12, 2)).toJson(),
+          'imported': json['imported'],
+        }),
+        throwsFormatException,
+      );
+    });
+  });
+
   test('writes ease without float noise', () {
     final noisy = ReviewCardState(
       status: SrsStatus.review,

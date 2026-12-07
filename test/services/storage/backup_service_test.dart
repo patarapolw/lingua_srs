@@ -184,6 +184,41 @@ void main() {
     );
   }
 
+  test(
+    'backup keeps an imported entry, and the export has it (#426)',
+    () async {
+      final imported = ReviewLogEntry.fromImport(
+        at: DateTime.utc(2026, 11, 1, 9),
+        cardId: 'pleco-PACE-1_targetToNative',
+        wordId: 'pleco-PACE-1',
+        direction: CardDirection.targetToNative,
+        language: 'zh-cn',
+        rating: SrsRating.good,
+        after: reviewLogEntry(9).after,
+        imported: ImportedHistory(
+          source: 'pleco',
+          firstReviewed: DateTime.utc(2026, 10, 1),
+          grades: const [5, 3, 5],
+          interval: 6,
+          ease: 2.5,
+          lapses: 1,
+        ),
+      );
+      final log = [imported, reviewLogEntry(9)];
+      await StorageService.saveReviewLog(log);
+      expect(await StorageService.reviewLogJsonl(), contains('"imported"'));
+      final backup = await BackupService.createBackup();
+      await StorageService.saveReviewLog([]);
+
+      await BackupService.restoreBackup(backup);
+
+      expect(
+        (await StorageService.loadReviewLog()).map((entry) => entry.toJson()),
+        [for (final entry in log) entry.toJson()],
+      );
+    },
+  );
+
   File reviewLogFile() => File(
     '${storageDirectory.path}${Platform.pathSeparator}'
     '${ReviewLogStore.fileName}',

@@ -4,7 +4,86 @@ import 'srs_card.dart';
 /// The kind of study session a review was made in. Only sessions whose
 /// ratings change a card's schedule are logged: a review session, *Cram and
 /// Update Schedules*, and the new cards of *Learn New Words*.
-enum ReviewSessionKind { review, cram, learnNew }
+///
+/// [imported] is no session: it marks the one entry a card gets for the
+/// reviews made in another app before it was imported, such as Pleco's
+/// (#426), with what that app kept of them ([ReviewLogEntry.imported]).
+enum ReviewSessionKind { review, cram, learnNew, imported }
+
+/// A card's reviews in another app, as an [ReviewSessionKind.imported]
+/// entry of the review log keeps them (#426): what the app gives, as it
+/// gives it. Pleco keeps the grades but no time for each, only the first
+/// and the last, so they can't go into an FSRS fit as they are; they tell
+/// how often the card was failed and where its schedule starts from.
+class ImportedHistory {
+  const ImportedHistory({
+    required this.source,
+    required this.firstReviewed,
+    required this.grades,
+    required this.interval,
+    required this.ease,
+    required this.lapses,
+  });
+
+  /// The app the reviews were made in, such as `pleco`.
+  final String source;
+
+  /// When the card was first reviewed there. The entry's `at` is when it
+  /// was last reviewed there.
+  final DateTime firstReviewed;
+
+  /// The grades given, oldest first, on [source]'s own scale: Pleco's is 1
+  /// to 6, where 6 is easy, 5 right, 4 right but hard, and 1 to 3 wrong.
+  /// Empty when the app keeps none.
+  final List<int> grades;
+
+  /// The interval in days the app had the card on.
+  final int interval;
+
+  /// The app's ease, as an SM-2 ease factor (Pleco's `difficulty` 100 is
+  /// 2.5).
+  final double ease;
+
+  /// How many times the app counted the card wrong (Pleco's `incorrect`).
+  final int lapses;
+
+  Map<String, dynamic> toJson() => {
+    'source': source,
+    'firstReviewed': savedTime(firstReviewed),
+    'grades': grades,
+    'interval': interval,
+    'ease': double.parse(ease.toStringAsFixed(2)),
+    'lapses': lapses,
+  };
+
+  factory ImportedHistory.fromJson(Map<String, dynamic> json) {
+    final source = json['source'];
+    final firstReviewed = json['firstReviewed'] is String
+        ? tryLoadedTime(json['firstReviewed'])
+        : null;
+    final grades = json['grades'];
+    final interval = json['interval'];
+    final ease = json['ease'];
+    final lapses = json['lapses'];
+    if (source is! String ||
+        firstReviewed == null ||
+        grades is! List ||
+        grades.any((grade) => grade is! int) ||
+        interval is! int ||
+        ease is! num ||
+        lapses is! int) {
+      throw const FormatException('Invalid imported history in the log.');
+    }
+    return ImportedHistory(
+      source: source,
+      firstReviewed: firstReviewed,
+      grades: List<int>.unmodifiable(grades),
+      interval: interval,
+      ease: ease.toDouble(),
+      lapses: lapses,
+    );
+  }
+}
 
 /// What a card's schedule was at one moment: before or after a review.
 class ReviewCardState {
@@ -94,7 +173,29 @@ class ReviewLogEntry {
     required this.after,
     this.thinkMs,
     this.answerMs,
+    this.imported,
   });
+
+  /// The entry for a card's reviews in another app before it was imported
+  /// (#426): [imported] keeps what the app gives. The entry is dated with
+  /// the last of those reviews and rated with its grade. It has no
+  /// [lastReviewed] and no [before], as that app keeps no time for each
+  /// review, and [after] is the state the import gives a new card, which a
+  /// replay starts from.
+  ReviewLogEntry.fromImport({
+    required this.at,
+    required this.cardId,
+    required this.wordId,
+    required this.direction,
+    required this.language,
+    required this.rating,
+    required this.after,
+    required ImportedHistory this.imported,
+  }) : session = ReviewSessionKind.imported,
+       lastReviewed = null,
+       before = null,
+       thinkMs = null,
+       answerMs = null;
 
   /// When the rating was given. It is also the entry's id: undo and re-rating
   /// find the entry by it.
@@ -109,9 +210,12 @@ class ReviewLogEntry {
   final SrsRating rating;
   final ReviewSessionKind session;
 
-  /// When the card was reviewed before this, or null for its first review.
+  /// When the card was reviewed before this, or null for its first review
+  /// and for an [imported] entry.
   final DateTime? lastReviewed;
-  final ReviewCardState before;
+
+  /// The card's state before the rating; null only for an [imported] entry.
+  final ReviewCardState? before;
   final ReviewCardState after;
 
   /// Milliseconds from showing the card to showing its answer, and from
@@ -119,6 +223,14 @@ class ReviewLogEntry {
   /// the closest thing to a Hard, which is rarely pressed.
   final int? thinkMs;
   final int? answerMs;
+
+  /// What another app kept of the card's reviews, for the entry marked
+  /// [ReviewSessionKind.imported]; null for every other entry.
+  final ImportedHistory? imported;
+
+  /// Whether this entry stands for reviews made in another app ([imported])
+  /// rather than a rating in this one. Undo and re-rating leave it alone.
+  bool get isImported => session == ReviewSessionKind.imported;
 
   /// Days between the last review and this one, the time the card actually
   /// had, against [before]'s interval, the time it was scheduled for. Null
@@ -141,6 +253,7 @@ class ReviewLogEntry {
         after: after,
         thinkMs: thinkMs,
         answerMs: answerMs,
+        imported: imported,
       );
 
   /// One line of the export as well: [elapsedDays] is written out so a
@@ -156,10 +269,11 @@ class ReviewLogEntry {
     if (lastReviewed != null) 'lastReviewed': savedTime(lastReviewed!),
     if (elapsedDays != null)
       'elapsedDays': double.parse(elapsedDays!.toStringAsFixed(3)),
-    'before': before.toJson(),
+    if (before != null) 'before': before!.toJson(),
     'after': after.toJson(),
     if (thinkMs != null) 'thinkMs': thinkMs,
     if (answerMs != null) 'answerMs': answerMs,
+    if (imported != null) 'imported': imported!.toJson(),
   };
 
   factory ReviewLogEntry.fromJson(Map<String, dynamic> json) {
@@ -180,6 +294,8 @@ class ReviewLogEntry {
     final after = json['after'];
     final thinkMs = json['thinkMs'];
     final answerMs = json['answerMs'];
+    final imported = json['imported'];
+    final isImported = session == ReviewSessionKind.imported;
     if (at == null ||
         cardId is! String ||
         cardId.isEmpty ||
@@ -189,7 +305,8 @@ class ReviewLogEntry {
         rating == null ||
         session == null ||
         (lastReviewedText != null && lastReviewed == null) ||
-        before is! Map ||
+        (isImported ? before != null : before is! Map) ||
+        (isImported ? imported is! Map : imported != null) ||
         after is! Map ||
         (thinkMs != null && thinkMs is! int) ||
         (answerMs != null && answerMs is! int)) {
@@ -204,10 +321,15 @@ class ReviewLogEntry {
       rating: rating,
       session: session,
       lastReviewed: lastReviewed,
-      before: ReviewCardState.fromJson(Map<String, dynamic>.from(before)),
+      before: before is Map
+          ? ReviewCardState.fromJson(Map<String, dynamic>.from(before))
+          : null,
       after: ReviewCardState.fromJson(Map<String, dynamic>.from(after)),
       thinkMs: thinkMs as int?,
       answerMs: answerMs as int?,
+      imported: imported is Map
+          ? ImportedHistory.fromJson(Map<String, dynamic>.from(imported))
+          : null,
     );
   }
 }

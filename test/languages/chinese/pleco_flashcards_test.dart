@@ -467,6 +467,9 @@ void main() {
       expect(review.repetitions, 5);
       expect(review.lastRating, SrsRating.easy);
       expect(review.lastMistake, isNull);
+      // The grades, for the review log (#426).
+      expect(review.source, 'pleco');
+      expect(review.grades, [4, 5, 5, 5, 6]);
     });
 
     test('a wrong last answer is Again, with no correct answers in a row', () {

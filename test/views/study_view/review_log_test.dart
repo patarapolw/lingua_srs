@@ -132,7 +132,7 @@ void main() {
     );
     expect(entry.session, ReviewSessionKind.review);
     expect(entry.rating, SrsRating.good);
-    expect(entry.before.status, SrsStatus.isNew);
+    expect(entry.before!.status, SrsStatus.isNew);
     expect(entry.after.interval, 1);
     expect(entry.thinkMs, isNotNull);
     expect(entry.answerMs, isNotNull);

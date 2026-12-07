@@ -20,6 +20,7 @@ void main() {
     lapses: 1,
     lastRating: rating,
     lastMistake: rating == SrsRating.again ? lastReviewed ?? last : null,
+    source: 'pleco',
   );
 
   SrsCard card() => SrsCard(

@@ -525,7 +525,7 @@ mixin _StudyArea on _AppProviderState {
       await StorageService.saveLanguageActivity(_languageActivity);
     }
     final logged = _reviewLog.length;
-    _reviewLog.removeWhere((entry) => entry.at == at);
+    _reviewLog.removeWhere((entry) => entry.at == at && !entry.isImported);
     if (_reviewLog.length != logged) {
       await StorageService.saveReviewLog(_reviewLog);
     }
@@ -558,7 +558,9 @@ mixin _StudyArea on _AppProviderState {
     SrsCard? card,
   }) async {
     if (from == to) return;
-    final logged = _reviewLog.indexWhere((entry) => entry.at == at);
+    final logged = _reviewLog.indexWhere(
+      (entry) => entry.at == at && !entry.isImported,
+    );
     if (logged >= 0 && card != null) {
       _reviewLog[logged] = _reviewLog[logged].rerated(
         to,
