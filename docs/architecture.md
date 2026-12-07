@@ -21,7 +21,8 @@ lingua_srs/
 │   │   ├── search/                    # Language-neutral search: words, the Vocab Pool, the merge picker
 │   │   ├── storage/                   # Saved data: local storage, backups, secrets, preferences stores, image cache
 │   │   ├── study/                     # SM-2, the study queue order, daily new-card limits, study stats, the review log (a JSON Lines file of its own, review_log_store.dart)
-│   │   └── sync/                      # Sync account, encryption, records, and the client for the Worker
+│   │   ├── sync/                      # Sync account, encryption, records, and the client for the Worker
+│   │   └── update/                    # The daily check for a newer release on GitHub (Android)
 │   ├── views/                         # Screens and full dialogs
 │   │   ├── ai/                        # AI chats, recent and related chats, AI settings
 │   │   ├── lesson/                    # The lesson list, a lesson's words, the lesson reader

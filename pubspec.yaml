@@ -79,6 +79,7 @@ dependencies:
   yaml_edit: ^2.2.4
   web: 1.1.2
   sembast: ^3.10.1
+  package_info_plus: ^10.2.2 # the installed version, for the update check (#355)
 dev_dependencies:
   flutter_test:
     sdk: flutter

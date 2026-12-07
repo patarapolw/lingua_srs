@@ -15,6 +15,7 @@ import 'package:lingua_srs/services/storage/library_store.dart';
 import 'package:lingua_srs/services/storage/storage_service.dart';
 import 'package:lingua_srs/services/study/review_log_store.dart';
 import 'package:lingua_srs/services/sync/sync_pairing.dart';
+import 'package:lingua_srs/services/update/update_check.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 const _syncPassword = 'correct horse battery staple';
@@ -107,6 +108,19 @@ void main() {
 
     await BackupService.restoreBackup(backup);
     expect(prefs.getString(BackupSchedule.prefsKey), '{"autoFolder":"tree"}');
+  });
+
+  test('backup omits the update check, and restore keeps it (#355)', () async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(UpdateCheck.prefsKey, '{"checkOn":false}');
+    final backup = await BackupService.createBackup();
+    expect(
+      (jsonDecode(backup) as Map)['preferences'] as Map,
+      isNot(contains(UpdateCheck.prefsKey)),
+    );
+
+    await BackupService.restoreBackup(backup);
+    expect(prefs.getString(UpdateCheck.prefsKey), '{"checkOn":false}');
   });
 
   test('restore rejects a backup that carries a sync pairing', () async {
