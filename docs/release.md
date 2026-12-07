@@ -48,3 +48,11 @@ apksigner verify --print-certs build/app/outputs/flutter-apk/app-release.apk
 Its SHA-256 digest must match the fingerprint recorded with the key backup.
 
 Each release raises the version in `pubspec.yaml` (`1.0.1+2`: the number after `+` is the Android `versionCode`). Android won't install a lower `versionCode` over a higher one.
+
+## Installing from GitHub Releases
+
+Tried on a Samsung tablet (Android 13) with the first signed build:
+
+- **Over adb**, a Samsung device may refuse the APK (`INSTALL_FAILED_VERIFICATION_FAILURE: Install not allowed`). Copy it to the device and open it from the file manager instead.
+- **A first install** shows Google Play Protect's warning about an unknown app twice in a row; *More details*, then *Install anyway*, goes on. Say so in the release notes, since everyone installing from GitHub sees it.
+- **An update** over an APK signed with the same key shows *Update* and installs without a warning, keeping lessons and progress.
