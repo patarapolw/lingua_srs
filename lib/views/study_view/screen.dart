@@ -4,6 +4,11 @@ part of '../study_view.dart';
 /// the ⋮ menu, and the title drops its small line and the lesson title.
 const _overflowWidthCutoff = 700;
 
+/// Below this width the app bar's title has no room for the ✓/✗ chips
+/// beside the counter, which shows alone (#448). The person's foldable,
+/// folded (about 411 dp), keeps them.
+const _countChipsWidthCutoff = 400;
+
 /// What the study screen shows for the card on screen, worked out once per
 /// build and passed to each part of the screen.
 typedef _CardOnScreen = ({

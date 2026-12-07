@@ -141,6 +141,24 @@ class App {
     await this.text(new RegExp(String.raw`(^|\D)${n} ?/ ?10(\D|$)`), timeout);
   }
 
+  /// #448: the phone's review counter, "[n] / 10", is drawn whole. The
+  /// edge check misses a cut counter, which stays on screen: its text is
+  /// faded or covered inside a box too narrow for it. So the counter's box
+  /// must be as wide as Roboto draws its text at the app bar title's 22 px:
+  /// a digit is 0.5625 em, a space 0.248 em and a slash 0.412 em wide. A
+  /// counter shrunk to fit fails too.
+  async counterWhole(n) {
+    const counter = `${n} / 10`;
+    const box = await this.page.getByText(counter, { exact: true }).first().boundingBox();
+    expect(box, `no "${counter}" on screen`);
+    const em = { ' ': 0.248, '/': 0.412 };
+    const needed = [...counter].reduce((sum, c) => sum + (em[c] ?? 0.5625) * 22, 0);
+    expect(
+      box.width >= needed * 0.95,
+      `"${counter}" is cut off: ${Math.round(box.width)} px wide, needs ${Math.round(needed)}`,
+    );
+  }
+
   async shot(name) {
     const file = path.join(out, `${this.check}-${++this.shots}-${name}.png`);
     await this.page.screenshot({ path: file });
@@ -324,6 +342,7 @@ const checks = {
     }
     await app.tap('Study (');
     await app.card(1);
+    await app.counterWhole(1);
     await app.tap('Show Answer');
     await app.shot('card-back');
     await app.tap('Good');

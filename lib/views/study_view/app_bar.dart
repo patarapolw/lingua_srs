@@ -60,7 +60,7 @@ mixin _AppBarArea on _StudyViewStateBase {
   }
 
   /// The lesson (or session kind) and the card's place in the session, with
-  /// the right and wrong counts.
+  /// the right and wrong counts, except on the narrowest phones.
   Widget _appBarTitle(BuildContext context, _CardOnScreen card) {
     final item = card.item;
     final isNarrow = card.isNarrow;
@@ -98,49 +98,61 @@ mixin _AppBarArea on _StudyViewStateBase {
                   item.lesson.effectiveUnitTitle!,
                   style: Theme.of(context).textTheme.labelSmall,
                 ),
+              // The counter shrinks rather than being cut when its room is
+              // too small for it: beside the ✓/✗ chips with a long total, or
+              // with very large text (#448).
               if (isNarrow)
-                Text(
-                  '$currentNumber / $total',
-                  maxLines: 1,
-                  softWrap: false,
-                  overflow: TextOverflow.fade,
+                FittedBox(
+                  key: const ValueKey('study-counter'),
+                  fit: BoxFit.scaleDown,
+                  alignment: AlignmentDirectional.centerStart,
+                  child: Text(
+                    '$currentNumber / $total',
+                    maxLines: 1,
+                    softWrap: false,
+                  ),
                 )
               else
                 Text('${item.lesson.displayTitle} ($currentNumber/$total)'),
             ],
           ),
         ),
-        Container(
-          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-          decoration: BoxDecoration(
-            color: Colors.green.withValues(alpha: 0.15),
-            borderRadius: BorderRadius.circular(6),
-          ),
-          child: Text(
-            '✓ $rightCount',
-            style: TextStyle(
-              fontSize: 12,
-              fontWeight: FontWeight.bold,
-              color: Colors.green.shade800,
+        // The right and wrong counts. Below _countChipsWidthCutoff the
+        // counter needs their room; the progress bar under the app bar still
+        // shows right and wrong as green and red.
+        if (MediaQuery.sizeOf(context).width >= _countChipsWidthCutoff) ...[
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+            decoration: BoxDecoration(
+              color: Colors.green.withValues(alpha: 0.15),
+              borderRadius: BorderRadius.circular(6),
+            ),
+            child: Text(
+              '✓ $rightCount',
+              style: TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.bold,
+                color: Colors.green.shade800,
+              ),
             ),
           ),
-        ),
-        const SizedBox(width: 6),
-        Container(
-          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-          decoration: BoxDecoration(
-            color: Colors.red.withValues(alpha: 0.15),
-            borderRadius: BorderRadius.circular(6),
-          ),
-          child: Text(
-            '✗ $wrongCount',
-            style: TextStyle(
-              fontSize: 12,
-              fontWeight: FontWeight.bold,
-              color: Colors.red.shade800,
+          const SizedBox(width: 6),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+            decoration: BoxDecoration(
+              color: Colors.red.withValues(alpha: 0.15),
+              borderRadius: BorderRadius.circular(6),
+            ),
+            child: Text(
+              '✗ $wrongCount',
+              style: TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.bold,
+                color: Colors.red.shade800,
+              ),
             ),
           ),
-        ),
+        ],
       ],
     );
   }
