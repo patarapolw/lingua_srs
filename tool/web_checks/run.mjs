@@ -445,9 +445,14 @@ const checks = {
     const cut = await app.overflowing();
 
     await app.tap('Settings');
-    for (let i = 0; i < 8 && !(await app.button('Get the Android app').isVisible()); i++) {
-      await app.scroll(600);
-    }
+    // Scrolls until the buttons are in the window: Flutter keeps semantics
+    // nodes a little past the screen's edge, which count as visible.
+    const inWindow = async () => {
+      const box = await app.button('View on GitHub').boundingBox();
+      return box && box.y >= 0 && box.y + box.height <= app.page.viewportSize().height;
+    };
+    for (let i = 0; i < 60 && !(await inWindow()); i++) await app.scroll(400);
+    expect(await inWindow(), 'Settings never scrolled to its links');
     await app.shot('settings');
     cut.push(...(await app.overflowing()));
     await opens('Get the Android app');
