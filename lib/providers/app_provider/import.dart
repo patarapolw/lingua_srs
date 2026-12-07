@@ -139,11 +139,13 @@ mixin _ImportArea on _AppProviderState {
   ///   dictionary's list of senses. Words imported before have their cards
   ///   set this way too when the export is imported again.
   ///
-  /// While [ReviewLog.enabled], each card of [reviews] that has no entry
-  /// for them in the review log yet gets one ([ReviewLogEntry.fromImport],
-  /// #426), whether or not the import changed the card, so importing an
-  /// export again fills in cards imported before the log, and adds no
-  /// second entry. Not counted in the returned number.
+  /// While [ReviewLog.enabled], each card of [reviews] gets one entry for
+  /// them in the review log ([ReviewLogEntry.fromImport], #426), whether or
+  /// not the import changed the card, so importing an export again fills in
+  /// cards imported before the log. A card never gets a second one: an
+  /// entry that differs, as when a later version reads the export better or
+  /// the other app has reviewed the card since, is replaced. Not counted in
+  /// the returned number.
   Future<int> applyImportedReviews(
     Iterable<ImportedReview> reviews, {
     Iterable<String> exported = const [],
@@ -168,11 +170,11 @@ mixin _ImportArea on _AppProviderState {
       }
     }
     final logged = {
-      for (final entry in _reviewLog)
-        if (entry.isImported) entry.cardId,
+      for (final (index, entry) in _reviewLog.indexed)
+        if (entry.isImported) entry.cardId: index,
     };
     var changed = 0;
-    var newEntries = 0;
+    var logChanged = false;
     for (final review in reviews) {
       final vocab = byId[review.vocabId];
       if (vocab == null) continue;
@@ -180,14 +182,26 @@ mixin _ImportArea on _AppProviderState {
       final wasOff = !card.isEnabled;
       card.isEnabled = true;
       if (review.applyTo(card) || wasOff) changed++;
-      if (ReviewLog.enabled && logged.add(card.id)) {
-        _reviewLog.add(
-          _importedLogEntry(review, card, vocab, languageOf[vocab.id]),
+      if (ReviewLog.enabled) {
+        final entry = _importedLogEntry(
+          review,
+          card,
+          vocab,
+          languageOf[vocab.id],
         );
-        newEntries++;
+        final index = logged[card.id];
+        if (index == null) {
+          logged[card.id] = _reviewLog.length;
+          _reviewLog.add(entry);
+          logChanged = true;
+        } else if (jsonEncode(_reviewLog[index].toJson()) !=
+            jsonEncode(entry.toJson())) {
+          _reviewLog[index] = entry;
+          logChanged = true;
+        }
       }
     }
-    if (newEntries > 0) await StorageService.saveReviewLog(_reviewLog);
+    if (logChanged) await StorageService.saveReviewLog(_reviewLog);
     // Looking for a sentence can go over the whole pool for each word: let
     // a frame be drawn now and then.
     final watch = Stopwatch()..start();

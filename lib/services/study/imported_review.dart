@@ -38,7 +38,7 @@ class ImportedReview {
   final String source;
 
   /// The grades given in [source], oldest first, on its own scale (Pleco's
-  /// is 1 to 6), when it keeps them. It keeps no time for each one, only
+  /// is 1 to 6), when it keeps them; the last one gave [lastRating]. It keeps no time for each one, only
   /// [firstReviewed] and [lastReviewed].
   final List<int> grades;
 
@@ -57,30 +57,56 @@ class ImportedReview {
     this.grades = const [],
   });
 
-  /// Puts this progress on [card] when it is newer than what the card has:
-  /// the card is new, or was last reviewed before [lastReviewed]. So
-  /// importing the same export again changes nothing, and progress made in
-  /// the app since is kept, while reviews made in the other app since the
-  /// last import are taken. Returns whether the card changed.
+  /// Puts this progress on [card] unless the card was reviewed in this app
+  /// after [lastReviewed]: progress made in the app since is kept, while
+  /// reviews made in the other app since the last import are taken.
+  ///
+  /// A card last reviewed at [lastReviewed] still has what an import of the
+  /// same reviews gave it, so it is set up again: a later version that
+  /// reads the export better corrects it (#426). Importing the same export
+  /// again with the same version changes nothing. Returns whether the card
+  /// changed.
   bool applyTo(SrsCard card) {
     final reviewed = card.lastReviewed;
     if (card.status != SrsStatus.isNew &&
         reviewed != null &&
-        !reviewed.isBefore(lastReviewed)) {
+        reviewed.isAfter(lastReviewed)) {
       return false;
     }
     final failed = lastRating == SrsRating.again;
+    final status = failed ? SrsStatus.learning : SrsStatus.review;
+    final newInterval = failed ? 0 : max(1, interval);
+    final newRepetitions = failed ? 0 : repetitions;
+    final ease = max(SrsCard.minEaseFactor, easeFactor);
+    final newLapses = max(card.lapses, lapses);
+    // A mistake date the import itself set, when the last grade was read
+    // as wrong, goes when it is read as right.
+    final mistake =
+        lastMistake ??
+        (card.lastMistakeDate == lastReviewed ? null : card.lastMistakeDate);
+    if (card.status == status &&
+        card.interval == newInterval &&
+        card.repetitions == newRepetitions &&
+        card.easeFactor == ease &&
+        card.lapses == newLapses &&
+        card.lastReviewed == lastReviewed &&
+        card.lastRating == lastRating &&
+        card.dueDate == dueDate &&
+        card.introducedAt != null &&
+        card.lastMistakeDate == mistake) {
+      return false;
+    }
     card
-      ..status = failed ? SrsStatus.learning : SrsStatus.review
-      ..interval = failed ? 0 : max(1, interval)
-      ..repetitions = failed ? 0 : repetitions
-      ..easeFactor = max(SrsCard.minEaseFactor, easeFactor)
-      ..lapses = max(card.lapses, lapses)
+      ..status = status
+      ..interval = newInterval
+      ..repetitions = newRepetitions
+      ..easeFactor = ease
+      ..lapses = newLapses
       ..lastReviewed = lastReviewed
       ..lastRating = lastRating
       ..dueDate = dueDate
-      ..introducedAt ??= firstReviewed;
-    if (lastMistake != null) card.lastMistakeDate = lastMistake;
+      ..introducedAt ??= firstReviewed
+      ..lastMistakeDate = mistake;
     return true;
   }
 }

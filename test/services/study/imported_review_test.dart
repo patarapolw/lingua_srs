@@ -75,6 +75,38 @@ void main() {
     expect(target.lastReviewed, later);
   });
 
+  test('the same reviews again change nothing', () {
+    final target = card();
+    review().applyTo(target);
+
+    expect(review().applyTo(target), isFalse);
+  });
+
+  test('corrects a card still as an import of the same reviews left it, '
+      'and the mistake date that import set (#426)', () {
+    final target = card();
+    // Read the wrong way round before #426: the last grade looked wrong.
+    review(rating: SrsRating.again).applyTo(target);
+    expect(target.lastMistakeDate, last);
+
+    expect(review().applyTo(target), isTrue);
+
+    expect(target.status, SrsStatus.review);
+    expect(target.interval, 16);
+    expect(target.repetitions, 4);
+    expect(target.lastRating, SrsRating.good);
+    expect(target.lastMistakeDate, isNull);
+  });
+
+  test('keeps a mistake made at another time', () {
+    final earlier = last.subtract(const Duration(days: 30));
+    final target = card()..lastMistakeDate = earlier;
+
+    review().applyTo(target);
+
+    expect(target.lastMistakeDate, earlier);
+  });
+
   test('takes reviews made in the other app since the last import', () {
     final target = card();
     review().applyTo(target);

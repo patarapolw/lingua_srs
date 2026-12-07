@@ -299,6 +299,59 @@ vocabulary:
         expect(await StorageService.loadReviewLog(), hasLength(1));
       });
 
+      test('an import that read the grades the wrong way round is '
+          'corrected, card and entry, and a card studied since keeps its '
+          'progress', () async {
+        final provider = await loaded();
+        final lesson = await provider.importYaml(yaml);
+        ImportedReview misread(String id) => ImportedReview(
+          vocabId: id,
+          firstReviewed: DateTime(2026, 10, 1),
+          lastReviewed: last,
+          dueDate: last.add(const Duration(days: 9)),
+          interval: 9,
+          easeFactor: 2.5,
+          repetitions: 0,
+          lapses: 1,
+          lastRating: SrsRating.again,
+          lastMistake: last,
+          source: 'pleco',
+          grades: const [5, 5, 5, 3],
+        );
+        await provider.applyImportedReviews([
+          misread('pleco-PACE-1'),
+          misread('pleco-PACE-2'),
+        ]);
+        final student = lesson.vocabularies.first.cardTargetToNative;
+        final teacher = lesson.vocabularies.last.cardTargetToNative;
+        expect(student.status, SrsStatus.learning);
+        // Studied in the app since.
+        await provider.recordCardReview(teacher, SrsRating.good);
+        final teacherInterval = teacher.interval;
+
+        expect(
+          await provider.applyImportedReviews([
+            review('pleco-PACE-1'),
+            review('pleco-PACE-2'),
+          ]),
+          1,
+        );
+
+        expect(student.status, SrsStatus.review);
+        expect(student.interval, 9);
+        expect(student.lastMistakeDate, isNull);
+        expect(teacher.interval, teacherInterval);
+        final entries = provider.reviewLog.where((e) => e.isImported);
+        expect(entries, hasLength(2));
+        for (final entry in entries) {
+          expect(entry.rating, SrsRating.good);
+          expect(entry.imported!.grades, [5, 3, 5, 5]);
+        }
+        final saved = await StorageService.loadReviewLog();
+        expect(saved.where((e) => e.isImported), hasLength(2));
+        expect(saved.first.imported!.grades, [5, 3, 5, 5]);
+      });
+
       test('undoing a review made at the same time leaves it', () async {
         final provider = await loaded();
         await provider.importYaml(yaml);
