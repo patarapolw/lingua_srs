@@ -92,7 +92,8 @@ void main() {
     expect(entry.lastReviewed, isNull);
     expect(entry.elapsedDays, isNull);
     expect(entry.before.status, SrsStatus.isNew);
-    expect(entry.after.lapses, 1);
+    expect(entry.after.status, SrsStatus.learning);
+    expect(entry.after.lapses, 0); // a new card's Again is no lapse (#424)
     expect(entry.toJson().containsKey('elapsedDays'), isFalse);
   });
 

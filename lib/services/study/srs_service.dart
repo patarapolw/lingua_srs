@@ -120,10 +120,13 @@ class SrsService {
   /// Again on a card that is still relearning ([isRelearning]) brings it back
   /// in [againDelay] as usual, but counts no new lapse and takes no more ease:
   /// those belong to forgetting a learned card, not to failing the relearning
-  /// step (#344).
+  /// step (#344). The same goes for a card never studied before
+  /// ([SrsStatus.isNew]): failing it on first sight is not forgetting it, so
+  /// it becomes `learning`, due in [againDelay], with no lapse and its ease
+  /// unchanged (#424).
   static void processReview(SrsCard card, SrsRating rating) {
     final now = DateTime.now();
-    final relearning = isRelearning(card);
+    final noLapse = isRelearning(card) || card.status == SrsStatus.isNew;
     card.lastReviewed = now;
     card.lastRating = rating;
     if (card.status == SrsStatus.isNew) card.introducedAt = now;
@@ -132,7 +135,7 @@ class SrsService {
       case SrsRating.again:
         card.repetitions = 0;
         card.interval = 0;
-        if (!relearning) {
+        if (!noLapse) {
           card.easeFactor = max(SrsCard.minEaseFactor, card.easeFactor - 0.2);
           card.lapses += 1;
         }
