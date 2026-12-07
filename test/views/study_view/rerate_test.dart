@@ -70,7 +70,8 @@ void main() {
 
       expect(changed, isTrue);
 
-      expect(a.card.lapses, 1);
+      expect(a.card.lapses, 0); // rolled back to new: no lapse (#424)
+      expect(a.card.easeFactor, 2.5);
       expect(a.card.interval, 0);
       expect(a.card.status, SrsStatus.learning);
       expect(againIds, {a.card.id});

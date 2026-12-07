@@ -152,7 +152,7 @@ void main() {
 
     final entry = provider.reviewLog.single;
     expect(entry.rating, SrsRating.again);
-    expect(entry.after.lapses, 1);
+    expect(entry.after.lapses, 0); // the card was new: no lapse (#424)
     expect(entry.after.interval, 0);
   });
 

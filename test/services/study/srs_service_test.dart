@@ -69,7 +69,7 @@ void main() {
       expect(card.hasRecentMistake, isFalse);
 
       SrsService.processReview(card, SrsRating.again);
-      expect(card.lapses, 1);
+      expect(card.lapses, 0); // failing a new card is no lapse (#424)
       expect(card.lastMistakeDate, isNotNull);
       expect(card.lastRating, SrsRating.again);
       expect(card.hasRecentMistake, isTrue);
@@ -77,6 +77,14 @@ void main() {
       // Reviewing with Good clears active recent mistake state
       SrsService.processReview(card, SrsRating.good);
       expect(card.lastRating, SrsRating.good);
+      expect(card.hasRecentMistake, isFalse);
+      expect(card.lapses, 0);
+
+      SrsService.processReview(card, SrsRating.again);
+      expect(card.lapses, 1);
+      expect(card.hasRecentMistake, isTrue);
+
+      SrsService.processReview(card, SrsRating.good);
       expect(card.hasRecentMistake, isFalse);
       expect(card.lapses, 1); // retains total lapse count
     });
@@ -135,17 +143,6 @@ void main() {
       expect(card.easeFactor, closeTo(2.1, 1e-9));
     });
 
-    test("a new card's first Again still counts a lapse", () {
-      final card = SrsCard(direction: CardDirection.targetToNative);
-      SrsService.processReview(card, SrsRating.again);
-      expect(card.lapses, 1);
-      expect(card.easeFactor, closeTo(2.3, 1e-9));
-
-      SrsService.processReview(card, SrsRating.again);
-      expect(card.lapses, 1);
-      expect(card.easeFactor, closeTo(2.3, 1e-9));
-    });
-
     test('previewInterval for Again while relearning is 1 h and changes '
         'nothing', () {
       final card = reviewCard();
@@ -166,6 +163,77 @@ void main() {
         card.dueDate,
         card.lastMistakeDate,
         card.status,
+      ), before);
+    });
+  });
+
+  group('Again on a new card (#424)', () {
+    SrsCard newCard() => SrsCard(direction: CardDirection.nativeToTarget);
+
+    void expectDueInAnHour(SrsCard card) {
+      final minutes = card.dueDate.difference(DateTime.now()).inMinutes;
+      expect(minutes, inInclusiveRange(55, 65));
+    }
+
+    test('becomes learning in 1 h with no lapse and its ease kept', () {
+      final card = newCard();
+      SrsService.processReview(card, SrsRating.again);
+      expect(card.status, SrsStatus.learning);
+      expect(SrsService.isRelearning(card), isTrue);
+      expect(card.interval, 0);
+      expect(card.repetitions, 0);
+      expect(card.lapses, 0);
+      expect(card.easeFactor, 2.5);
+      expect(card.introducedAt, isNotNull);
+      expect(card.lastMistakeDate, isNotNull);
+      expect(card.lastRating, SrsRating.again);
+      expectDueInAnHour(card);
+
+      // Again again in the learning step changes nothing more either.
+      SrsService.processReview(card, SrsRating.again);
+      expect(card.lapses, 0);
+      expect(card.easeFactor, 2.5);
+      expectDueInAnHour(card);
+    });
+
+    test('keeps a lapse it already had', () {
+      final card = newCard()..lapses = 1;
+      SrsService.processReview(card, SrsRating.again);
+      expect(card.lapses, 1);
+      expect(card.easeFactor, 2.5);
+    });
+
+    test('once learned, Again counts a lapse and costs ease', () {
+      final card = newCard();
+      SrsService.processReview(card, SrsRating.again);
+      SrsService.processReview(card, SrsRating.good);
+      expect(card.status, SrsStatus.review);
+
+      SrsService.processReview(card, SrsRating.again);
+      expect(card.lapses, 1);
+      expect(card.easeFactor, closeTo(2.3, 1e-9));
+    });
+
+    test('previewInterval for Again is 1 h and changes nothing', () {
+      final card = newCard();
+      final before = (
+        card.status,
+        card.lapses,
+        card.easeFactor,
+        card.interval,
+        card.dueDate,
+        card.introducedAt,
+      );
+
+      final preview = SrsService.previewInterval(card, SrsRating.again);
+      expect(preview.inMinutes, inInclusiveRange(55, 65));
+      expect((
+        card.status,
+        card.lapses,
+        card.easeFactor,
+        card.interval,
+        card.dueDate,
+        card.introducedAt,
       ), before);
     });
   });
