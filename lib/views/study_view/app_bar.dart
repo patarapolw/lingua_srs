@@ -118,47 +118,24 @@ mixin _AppBarArea on _StudyViewStateBase {
           ),
         ),
         // The right and wrong counts. Below _countChipsWidthCutoff the
-        // counter needs their room; the progress bar under the app bar still
-        // shows right and wrong as green and red.
-        if (MediaQuery.sizeOf(context).width >= _countChipsWidthCutoff) ...[
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-            decoration: BoxDecoration(
-              color: Colors.green.withValues(alpha: 0.15),
-              borderRadius: BorderRadius.circular(6),
-            ),
-            child: Text(
-              '✓ $rightCount',
-              style: TextStyle(
-                fontSize: 12,
-                fontWeight: FontWeight.bold,
-                color: Colors.green.shade800,
-              ),
-            ),
-          ),
-          const SizedBox(width: 6),
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-            decoration: BoxDecoration(
-              color: Colors.red.withValues(alpha: 0.15),
-              borderRadius: BorderRadius.circular(6),
-            ),
-            child: Text(
-              '✗ $wrongCount',
-              style: TextStyle(
-                fontSize: 12,
-                fontWeight: FontWeight.bold,
-                color: Colors.red.shade800,
-              ),
-            ),
-          ),
-        ],
+        // counter needs their room, and they move to the top of the ⋮ menu.
+        if (MediaQuery.sizeOf(context).width >= _countChipsWidthCutoff)
+          ..._countChips(),
       ],
     );
   }
 
+  /// The right (✓) and wrong (✗) counts, as two small chips.
+  List<Widget> _countChips() => [
+    _countChip('✓ $rightCount', Colors.green),
+    const SizedBox(width: 6),
+    _countChip('✗ $wrongCount', Colors.red),
+  ];
+
   /// The ⋮ menu: the actions that have no button, and on narrow screens the
-  /// app bar's Undo, Autoplay and Edit buttons.
+  /// app bar's Undo, Autoplay and Edit buttons. On the narrowest phones it
+  /// starts with the right and wrong counts, which the app bar has no room
+  /// for.
   Widget _moreMenu(_CardOnScreen card, AppProvider provider) {
     final item = card.item;
     final canUndo = card.canUndo;
@@ -187,6 +164,14 @@ mixin _AppBarArea on _StudyViewStateBase {
         }
       },
       itemBuilder: (context) => [
+        if (MediaQuery.sizeOf(context).width < _countChipsWidthCutoff) ...[
+          PopupMenuItem<String>(
+            key: const ValueKey('more-menu-counts'),
+            enabled: false,
+            child: Row(children: _countChips()),
+          ),
+          const PopupMenuDivider(),
+        ],
         if (MediaQuery.sizeOf(context).width < _overflowWidthCutoff) ...[
           _moreItem(
             'undo',
@@ -336,5 +321,23 @@ PopupMenuItem<String> _moreItem(
     contentPadding: EdgeInsets.zero,
     leading: Icon(icon),
     title: Text(title),
+  ),
+);
+
+/// One of the app bar's count chips: [text] in bold [color] on a pale tint
+/// of it.
+Widget _countChip(String text, MaterialColor color) => Container(
+  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+  decoration: BoxDecoration(
+    color: color.withValues(alpha: 0.15),
+    borderRadius: BorderRadius.circular(6),
+  ),
+  child: Text(
+    text,
+    style: TextStyle(
+      fontSize: 12,
+      fontWeight: FontWeight.bold,
+      color: color.shade800,
+    ),
   ),
 );

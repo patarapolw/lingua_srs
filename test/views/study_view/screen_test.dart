@@ -179,6 +179,45 @@ void main() {
       });
     }
 
+    testWidgets('below 400 dp the counts move to the top of the ⋮ menu', (
+      tester,
+    ) async {
+      await openStudy(tester, 10);
+      await useSize(tester, const Size(360, 640));
+      await tester.tap(find.textContaining('Show Answer'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Good'));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byTooltip('More'));
+      await tester.pumpAndSettle();
+      final counts = find.byKey(const ValueKey('more-menu-counts'));
+      expect(counts, findsOneWidget);
+      expect(
+        find.descendant(of: counts, matching: find.text('✓ 1')),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(of: counts, matching: find.text('✗ 0')),
+        findsOneWidget,
+      );
+      expect(
+        tester.getRect(counts).top,
+        lessThan(tester.getRect(find.text('Undo')).top),
+        reason: 'the counts head the menu',
+      );
+    });
+
+    testWidgets('from 400 dp the ⋮ menu has no counts', (tester) async {
+      await openStudy(tester, 10);
+      await useSize(tester, const Size(411, 640));
+
+      await tester.tap(find.byTooltip('More'));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('more-menu-counts')), findsNothing);
+      expect(find.text('✓ 0'), findsOneWidget, reason: 'in the app bar');
+    });
+
     testWidgets('the counter keeps its size at 360 dp with normal text', (
       tester,
     ) async {

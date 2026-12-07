@@ -347,6 +347,13 @@ const checks = {
     await app.shot('card-back');
     await app.tap('Good');
     await app.card(2);
+    // #448: a phone has no room for the ✓/✗ counts beside the counter, so
+    // they head the ⋮ menu.
+    await app.tap('More');
+    await app.button(/✓ 1\s+✗ 0/, { role: 'menuitem' }).waitFor();
+    await app.shot('more-menu');
+    await app.page.keyboard.press('Escape');
+    await app.page.waitForTimeout(500);
     await app.tap('Back');
     await app.tap('Leave');
     await app.button('Study (9)').waitFor();
