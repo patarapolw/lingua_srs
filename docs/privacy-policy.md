@@ -1,8 +1,8 @@
 # LinguaSRS privacy policy
 
-Effective date: 18 November 2026
+Effective date: 7 December 2026
 
-This policy explains what the LinguaSRS app and its optional sync server do with your data. It covers the app on every platform it is released for (Android through Google Play, and the Windows and Linux builds on GitHub Releases), the [web demo](#web-demo) and the hosted sync server.
+This policy explains what the LinguaSRS app and its optional sync server do with your data. It covers the app on Android, released as APKs on GitHub Releases, the [web demo](#web-demo) and the hosted sync server. Sync is not in the released app yet. Where the app behaves differently on other platforms, this policy says so, for builds made from the source code.
 
 In short: your lessons and progress stay on your device. Nothing leaves it unless you use a feature that needs the internet, such as sync, AI chats, online voices or lessons that load media from the web. On Android, the app also asks GitHub once a day whether a new version is out, which you can turn off. The app has no ads, no analytics and no crash reporting. If you use sync, the server stores your email address and your data in a form only your devices can decrypt.
 
