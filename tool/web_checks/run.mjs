@@ -141,6 +141,56 @@ class App {
     await this.text(new RegExp(String.raw`(^|\D)${n} ?/ ?10(\D|$)`), timeout);
   }
 
+  /// #448: the phone's review counter, such as "1 / 10", is drawn whole,
+  /// beside the ✓/✗ chips, at [least] of its size or more. The edge check misses a cut counter, which
+  /// stays on screen, faded or covered. The counter and chips share one
+  /// semantics label, so this reads the screenshot: in the title, the dark
+  /// text before the green ✓ chip must be as wide as Roboto draws the
+  /// counter at the app bar title's 22 px (a digit is 0.5625 em, a space
+  /// 0.248 em and a slash 0.412 em wide), less its side bearings.
+  async counterWhole(counter, least = 1) {
+    const pattern = counter.replace(/[/]/g, '\\/');
+    const title = this.page.getByText(new RegExp(String.raw`(^|\D)${pattern}(\D|$)`)).first();
+    const box = await title.boundingBox();
+    expect(box, `no "${counter}" on screen`);
+    const png = await this.page.screenshot({ clip: box });
+    const { textWidth, chipFound } = await this.page.evaluate(async (data) => {
+      const bytes = Uint8Array.from(atob(data), (c) => c.charCodeAt(0));
+      const image = await createImageBitmap(new Blob([bytes], { type: 'image/png' }));
+      const canvas = new OffscreenCanvas(image.width, image.height);
+      const context = canvas.getContext('2d');
+      context.drawImage(image, 0, 0);
+      const { data: px, width, height } = context.getImageData(0, 0, image.width, image.height);
+      const at = (x, y) => px.subarray((y * width + x) * 4, (y * width + x) * 4 + 3);
+      const column = (x, test) => {
+        for (let y = 0; y < height; y++) if (test(...at(x, y))) return true;
+        return false;
+      };
+      const dark = (r, g, b) => r < 110 && g < 110 && b < 110;
+      const chip = (r, g, b) => g > r + 8 && g > b + 8 && r > 150;
+      let chipX = width;
+      for (let x = 0; x < width; x++) if (column(x, chip)) { chipX = x; break; }
+      let first = -1, last = -1;
+      for (let x = 0; x < chipX; x++) {
+        if (column(x, dark)) { if (first < 0) first = x; last = x; }
+      }
+      return {
+        textWidth: (last - first + 1) / devicePixelRatio,
+        chipFound: chipX < width,
+      };
+    }, png.toString('base64'));
+    expect(chipFound, `no ✓ chip beside "${counter}"`);
+    const em = { ' ': 0.248, '/': 0.412 };
+    const needed = [...counter].reduce((sum, c) => sum + (em[c] ?? 0.5625) * 22, 0);
+    // Ink is a little narrower than the text's advance: its side bearings.
+    expect(
+      textWidth >= needed * least * 0.88,
+      `"${counter}" is cut off or shrunk: drawn ${Math.round(textWidth)} px wide, ` +
+        `needs about ${Math.round(needed * least)}`,
+    );
+    return textWidth;
+  }
+
   async shot(name) {
     const file = path.join(out, `${this.check}-${++this.shots}-${name}.png`);
     await this.page.screenshot({ path: file });
@@ -324,14 +374,58 @@ const checks = {
     }
     await app.tap('Study (');
     await app.card(1);
+    await app.counterWhole('1 / 10');
     await app.tap('Show Answer');
     await app.shot('card-back');
     await app.tap('Good');
     await app.card(2);
+    await app.counterWhole('2 / 10');
     await app.tap('Back');
     await app.tap('Leave');
     await app.button('Study (9)').waitFor();
     await app.screens();
+  },
+
+  /// #448: the hard case on a phone, a three-digit counter beside two-digit
+  /// counts: "100 / 120" with ✓ and ✗ both past 9 is whole, beside the
+  /// chips, and shrunk to no less than 70%. Raises the new-card limit so
+  /// one session holds a 120-word lesson. Slow: it rates 99 cards.
+  async 'phone-long-counter'(app) {
+    await app.tap('Settings');
+    const limit = app.page.getByRole('textbox', { name: 'Max new cards per 24 hours' });
+    for (let i = 0; i < 8 && (await limit.count()) === 0; i++) await app.scroll(400);
+    await limit.click();
+    await app.page.keyboard.press('Control+A');
+    await app.page.keyboard.type('200');
+    // Saving closes Settings.
+    await app.tap('Save', { settle: 1500 });
+    const words = Array.from(
+      { length: 120 },
+      (_, i) => `    - ko: 단어${i + 1}\n      en: word${i + 1}`,
+    ).join('\n');
+    await app.importLessons([
+      {
+        name: 'web-check-long.md',
+        text: `---\ntarget: ko\nvocabulary:\n  nouns:\n${words}\n---\n\n# Web check long\n`,
+      },
+    ]);
+    await app.button('Web check long').waitFor();
+    // The new lesson is last, so its Study button is the last one.
+    await app.page.getByRole('button', { name: 'Study', exact: true }).last().click();
+    await app.text(/(^|\D)1 \/ 120(\D|$)/);
+    const at100 = app.page.getByText(/(^|\D)100 \/ 120(\D|$)/);
+    // Good, with an Again now and then, so both counts reach two digits.
+    for (let i = 0; i < 200 && (await at100.count()) === 0; i++) {
+      await app.tap('Show Answer', { settle: 150 });
+      await app.tap(i % 8 === 3 ? 'Again' : 'Good', { settle: 150 });
+    }
+    await app.page.waitForTimeout(800);
+    await app.shot('card-100');
+    await app.counterWhole('100 / 120', 0.7);
+    expect(
+      (await app.page.getByText(/✗ \d\d/).count()) > 0,
+      'the ✗ count has not reached two digits',
+    );
   },
 
   /// The lesson list, Settings and Add Lessons on the foldable unfolded,

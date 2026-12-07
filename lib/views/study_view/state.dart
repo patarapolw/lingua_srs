@@ -63,6 +63,10 @@ abstract class _StudyViewStateBase extends State<StudyView> {
 
   bool _confirmingLeave = false;
 
+  // Whether the app bar's title, at its last layout, had no room for the
+  // ✓/✗ chips; the ⋮ menu then shows the counts (#448).
+  bool _countChipsHidden = false;
+
   // Members one part calls on another, implemented in their parts.
   bool get _canChangeSentence;
   bool get _canResetCurrentCard;
