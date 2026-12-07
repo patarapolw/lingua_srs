@@ -1,10 +1,10 @@
-"""Generates the app icon (design K: a 文 card and a 가 card) for Android
-and the web demo.
+"""Generates the app icon (design K: a 文 card and a 가 card) for every
+platform: Android, iOS, macOS, Windows and the web demo.
 
 Run from the repo root, with network access (it fetches the two glyphs from
 Google Fonts) and Node with Playwright (for the PNGs):
 
-    pip install fonttools brotli skia-pathops
+    pip install fonttools brotli skia-pathops pillow
     python3 tool/app_icon/generate.py
 
 It writes the glyphs as outlines, so no output depends on an installed font:
@@ -15,6 +15,13 @@ It writes the glyphs as outlines, so no output depends on an installed font:
   monochrome layer for themed icons on Android 13+), plus the bitmap
   ic_launcher.png for launchers older than Android 8.
 - web/: the PWA icons (plain and maskable) and favicon.png.
+- iOS: every size in AppIcon.appiconset, square and opaque (iOS rounds the
+  corners itself).
+- macOS: every size in AppIcon.appiconset, a rounded square with a margin
+  and a shadow, as on Apple's icon grid.
+- Windows: app_icon.ico, with a rounded square at each size it holds.
+
+Linux has no icon to replace: the Flutter runner sets none.
 
 The glyphs come from Noto Sans SC and Noto Sans KR Bold (SIL Open Font
 License 1.1).
@@ -24,6 +31,7 @@ import io
 import json
 import os
 import subprocess
+import tempfile
 import urllib.parse
 import urllib.request
 
@@ -32,6 +40,7 @@ from fontTools.pens.svgPathPen import SVGPathPen
 from fontTools.pens.transformPen import TransformPen
 from fontTools.misc.transform import Transform
 from fontTools.ttLib import TTFont
+from PIL import Image
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
@@ -212,11 +221,42 @@ def main():
              ('web/icons/Icon-maskable-192.png', 192, 'maskable'),
              ('web/icons/Icon-maskable-512.png', 512, 'maskable'),
              ('web/favicon.png', 32, 'rounded')]
-    spec = {'svg': _svg(shapes),
-            'jobs': [{'out': os.path.join(ROOT, out), 'size': size, 'shape': shape}
-                     for out, size, shape in jobs]}
-    subprocess.run(['node', os.path.join(HERE, 'render.js')],
-                   input=json.dumps(spec).encode(), check=True)
+
+    ios = 'ios/Runner/Assets.xcassets/AppIcon.appiconset/'
+    ios_files = _asset_catalog(ios)
+    jobs += [(ios + name, size, 'square') for name, size in ios_files.items()]
+    macos = 'macos/Runner/Assets.xcassets/AppIcon.appiconset/'
+    jobs += [(macos + name, size, 'macos')
+             for name, size in _asset_catalog(macos).items()]
+
+    with tempfile.TemporaryDirectory() as tmp:
+        ico_sizes = [16, 24, 32, 48, 64, 128, 256]
+        ico_parts = [os.path.join(tmp, f'{size}.png') for size in ico_sizes]
+        spec = {'svg': _svg(shapes),
+                'jobs': [{'out': os.path.join(ROOT, out), 'size': size, 'shape': shape}
+                         for out, size, shape in jobs] +
+                        [{'out': out, 'size': size, 'shape': 'rounded'}
+                         for out, size in zip(ico_parts, ico_sizes)]}
+        subprocess.run(['node', os.path.join(HERE, 'render.js')],
+                       input=json.dumps(spec).encode(), check=True)
+
+        images = [Image.open(part) for part in ico_parts]
+        images[-1].save(os.path.join(ROOT, 'windows/runner/resources/app_icon.ico'),
+                        sizes=[(s, s) for s in ico_sizes], append_images=images[:-1])
+
+    # The App Store refuses an icon with an alpha channel.
+    for name in ios_files:
+        path = os.path.join(ROOT, ios + name)
+        Image.open(path).convert('RGB').save(path)
+
+
+def _asset_catalog(folder):
+    """Each file an Xcode AppIcon.appiconset lists, with its size in pixels."""
+    with open(os.path.join(ROOT, folder, 'Contents.json'), encoding='utf-8') as f:
+        images = json.load(f)['images']
+    return {image['filename']:
+            round(float(image['size'].split('x')[0]) * int(image['scale'][:-1]))
+            for image in images if 'filename' in image}
 
 
 if __name__ == '__main__':
