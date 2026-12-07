@@ -7,8 +7,11 @@
 // with the sample lessons. "Phone" checks run at a phone's size, with touch
 // and an Android Chrome user agent, so Flutter lays out and behaves as on
 // Android: it draws its own text with CanvasKit and the same fonts, so the
-// layout matches a phone's. Screenshots go to build/web_checks/. It uses the
-// installed Chrome (CHROME_CHANNEL to pick another, such as msedge).
+// layout matches a phone's; "fold" and "fold-side" checks do the same on a
+// foldable unfolded, upright and on its side. Screenshots go to
+// build/web_checks/. It uses the installed Chrome (CHROME_CHANNEL to pick
+// another, such as msedge, or CHROME_PATH for a browser binary, such as a
+// cloud session's /opt/pw-browsers Chromium).
 // See docs/web-demo.md.
 
 import { chromium } from 'playwright-core';
@@ -21,16 +24,30 @@ const repo = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..')
 const root = path.join(repo, 'build/web');
 const out = path.join(repo, 'build/web_checks');
 
-const phone = {
-  viewport: { width: 360, height: 740 },
-  deviceScaleFactor: 3,
+/// A touch screen with Android Chrome's user agent, [width] × [height].
+const android = (width, height, deviceScaleFactor) => ({
+  viewport: { width, height },
+  deviceScaleFactor,
   isMobile: true,
   hasTouch: true,
   userAgent:
     'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 ' +
     '(KHTML, like Gecko) Chrome/143.0.0.0 Mobile Safari/537.36',
+});
+
+/// The browser each kind of check runs in, by the start of its name: a
+/// phone, the person's foldable unfolded (under the rail's 800 dp, so with
+/// the bottom bar) and on its side (with the rail), and a desktop window.
+const profiles = {
+  phone: android(360, 740, 3),
+  'fold-side': android(832, 750, 2),
+  fold: android(750, 832, 2),
+  desktop: { viewport: { width: 1440, height: 900 } },
 };
-const desktop = { viewport: { width: 1440, height: 900 } };
+
+/// The kind of the check [name]: the profile its name starts with.
+const kindOf = (name) =>
+  Object.keys(profiles).find((kind) => name.startsWith(`${kind}-`)) ?? 'desktop';
 
 /// Find duplicates' collection size, and the longest freeze it may cause.
 const duplicateWords = Number(process.env.WEB_CHECK_WORDS ?? 3000);
@@ -73,6 +90,7 @@ class App {
   constructor(page, kind) {
     this.page = page;
     this.kind = kind;
+    this.touch = profiles[kind].hasTouch === true;
     this.shots = 0;
   }
 
@@ -83,7 +101,7 @@ class App {
     await page.goto(url);
     const placeholder = page.locator('flt-semantics-placeholder');
     await placeholder.waitFor({ state: 'attached', timeout: 60000 });
-    if (this.kind === 'phone') {
+    if (this.touch) {
       // On mobile, Flutter turns semantics on only for a real tap on it.
       await placeholder.evaluate((e) =>
         Object.assign(e.style, {
@@ -108,7 +126,7 @@ class App {
   async tap(name, options) {
     const target = this.button(name, options);
     await target.waitFor({ timeout: 10000 });
-    if (this.kind === 'phone') await target.tap();
+    if (this.touch) await target.tap();
     else await target.click();
     await this.page.waitForTimeout(options?.settle ?? 700);
   }
@@ -145,12 +163,43 @@ class App {
     });
   }
 
-  /// Scrolls the page under the pointer by [dy] pixels.
+  /// Scrolls the page under the pointer by [dy] pixels. Flutter divides a
+  /// wheel's distance by the square of the device pixel ratio, so the wheel
+  /// moves by that much more: a phone at 3× would otherwise scroll a ninth.
   async scroll(dy) {
     const { width, height } = this.page.viewportSize();
+    const ratio = profiles[this.kind].deviceScaleFactor ?? 1;
     await this.page.mouse.move(width / 2, height / 2);
-    await this.page.mouse.wheel(0, dy);
+    await this.page.mouse.wheel(0, dy * ratio * ratio);
     await this.page.waitForTimeout(500);
+  }
+
+  /// Screenshots the lesson list, the whole of Settings a screen at a time,
+  /// and Add Lessons, and fails if anything reaches past the window's edge.
+  /// A starting point for a UI change: see how it looks at each size.
+  async screens() {
+    await this.shot('lessons');
+    const cut = await this.overflowing();
+    await this.tap('Settings');
+    const { height } = this.page.viewportSize();
+    let last;
+    for (let i = 0; i < 20; i++) {
+      const file = await this.shot('settings');
+      cut.push(...(await this.overflowing()));
+      const image = fs.readFileSync(file);
+      if (last && image.equals(last)) {
+        fs.rmSync(file); // the end: scrolling no longer moves it
+        break;
+      }
+      last = image;
+      await this.scroll(height * 0.8);
+    }
+    await this.tap('Back');
+    await this.tap('Add Lessons');
+    await this.shot('add-lessons');
+    cut.push(...(await this.overflowing()));
+    await this.tap('Back');
+    expect(cut.length === 0, `past the screen's edge:\n  ${[...new Set(cut)].join('\n  ')}`);
   }
 
   /// Restores the backup [file] from Settings, and returns to the lessons.
@@ -282,19 +331,20 @@ const checks = {
     await app.tap('Back');
     await app.tap('Leave');
     await app.button('Study (9)').waitFor();
+    await app.screens();
+  },
 
-    const cut = await app.overflowing();
-    await app.tap('Settings');
-    for (let i = 0; i < 6; i++) {
-      await app.shot('settings');
-      cut.push(...(await app.overflowing()));
-      await app.scroll(600);
-    }
-    await app.tap('Back');
-    await app.tap('Add Lessons');
-    await app.shot('add-lessons');
-    cut.push(...(await app.overflowing()));
-    expect(cut.length === 0, `past the screen's edge:\n  ${cut.join('\n  ')}`);
+  /// The lesson list, Settings and Add Lessons on the foldable unfolded,
+  /// on its side, and in a desktop window: nothing past the edge, and
+  /// screenshots to look at (AGENTS.md, Cloud sessions).
+  async 'fold-screens'(app) {
+    await app.screens();
+  },
+  async 'fold-side-screens'(app) {
+    await app.screens();
+  },
+  async 'desktop-screens'(app) {
+    await app.screens();
   },
 
   /// #285: a backup made on a phone restores into a browser with no data.
@@ -489,14 +539,18 @@ fs.mkdirSync(out, { recursive: true });
 
 const server = await serve();
 const url = `http://127.0.0.1:${server.address().port}/`;
-const browser = await chromium.launch({ channel: process.env.CHROME_CHANNEL ?? 'chrome' });
+const browser = await chromium.launch(
+  process.env.CHROME_PATH
+    ? { executablePath: process.env.CHROME_PATH }
+    : { channel: process.env.CHROME_CHANNEL ?? 'chrome' },
+);
 let failed = 0;
 for (const [name, check] of Object.entries(checks)) {
   if (wanted.length && !wanted.includes(name)) continue;
   const contexts = [];
   const errors = [];
   const newApp = async (kind) => {
-    const context = await browser.newContext(kind === 'phone' ? phone : desktop);
+    const context = await browser.newContext(profiles[kind]);
     contexts.push(context);
     context.setDefaultTimeout(10000);
     const page = await context.newPage();
@@ -508,7 +562,7 @@ for (const [name, check] of Object.entries(checks)) {
   };
   const started = Date.now();
   try {
-    await check(await newApp(name.startsWith('phone') ? 'phone' : 'desktop'), { newApp });
+    await check(await newApp(kindOf(name)), { newApp });
     expect(errors.length === 0, `uncaught errors:\n  ${errors.join('\n  ')}`);
     console.log(`PASS ${name} (${((Date.now() - started) / 1000).toFixed(1)} s)`);
   } catch (error) {
