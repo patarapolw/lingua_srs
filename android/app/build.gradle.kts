@@ -60,7 +60,10 @@ android {
                 }
                 storePassword = releaseKeyProperty("storePassword")
                 keyAlias = releaseKeyProperty("keyAlias")
-                keyPassword = releaseKeyProperty("keyPassword")
+                // A PKCS12 keystore, keytool's default, has one password for
+                // the store and its keys, so keyPassword may be left out.
+                keyPassword = keystoreProperties.getProperty("keyPassword")
+                    ?.takeIf { it.isNotBlank() } ?: storePassword
             }
         }
     }

@@ -15,14 +15,15 @@ void main() {
 
   test('reads the release key from android/key.properties', () {
     expect(gradle, contains('rootProject.file("key.properties")'));
-    for (final name in [
-      'storeFile',
-      'storePassword',
-      'keyAlias',
-      'keyPassword',
-    ]) {
+    for (final name in ['storeFile', 'storePassword', 'keyAlias']) {
       expect(gradle, contains('releaseKeyProperty("$name")'), reason: name);
     }
+  });
+
+  test('uses the store password for the key when keyPassword is left out', () {
+    // keytool makes PKCS12 keystores, with one password for both.
+    expect(gradle, contains('getProperty("keyPassword")'));
+    expect(gradle, contains('?: storePassword'));
   });
 
   test('signs every build type with the same key', () {

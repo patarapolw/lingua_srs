@@ -17,8 +17,9 @@ Write `android/key.properties`. It is git-ignored; never commit it or the keysto
 storeFile=C:/path/to/release-keystore.jks
 storePassword=...
 keyAlias=...
-keyPassword=...
 ```
+
+A keystore made by `keytool` (PKCS12, its default) has one password, for the store and its keys. Add `keyPassword=...` only for an older JKS keystore whose key has a password of its own.
 
 A relative `storeFile` is read from `android/app/`. A missing setting or keystore stops the build with an error that says which.
 
