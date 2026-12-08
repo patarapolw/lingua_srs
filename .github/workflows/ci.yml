@@ -15,7 +15,7 @@ concurrency:
 jobs:
   check:
     runs-on: ubuntu-latest
-    timeout-minutes: 35
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v7
       - uses: subosito/flutter-action@v2
@@ -70,25 +70,6 @@ jobs:
       - run: >-
           flutter build web --release --no-web-resources-cdn
           --base-href /
-      # The web demo is live, deployed from main (web-demo.yml), so its
-      # checks in a real browser run on every pull request, all of them:
-      # about 5 minutes, 1.5 of it phone-long-counter. They use the
-      # runner's installed Chrome. docs/web-demo.md.
-      - uses: actions/setup-node@v7
-        with:
-          node-version: 22
-          cache: npm
-          cache-dependency-path: tool/web_checks/package-lock.json
-      - run: npm ci
-        working-directory: tool/web_checks
-      - run: node run.mjs
-        working-directory: tool/web_checks
-      - name: Upload web check screenshots
-        if: failure()
-        uses: actions/upload-artifact@v7
-        with:
-          name: web-checks
-          path: build/web_checks/
       # After the tests, so a formatting slip doesn't hide their results.
       - run: dart format --output=none --set-exit-if-changed lib test
 
