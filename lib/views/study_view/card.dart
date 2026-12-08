@@ -217,7 +217,10 @@ mixin _CardArea on _StudyViewStateBase {
                 children: [
                   const SizedBox(height: 10),
                   EmphasisText(
-                    item.vocab.clozeFor(item.sentence!),
+                    item.vocab.clozeFor(
+                      item.sentence!,
+                      target: LanguageSupport.of(item.lesson.targetLanguage),
+                    ),
                     style: theme.textTheme.titleLarge?.copyWith(
                       height: 1.4,
                       fontWeight: FontWeight.w600,

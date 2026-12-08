@@ -620,6 +620,41 @@ const checks = {
     await app.shot('undone');
   },
 
+  /// #357: a first visit has the Japanese samples, which study in the
+  /// browser. A visitor from before them, whose browser kept only that the
+  /// first samples were added (`web_demo_seeded`), gets the Japanese unit
+  /// and not the Korean and Chinese samples again.
+  async 'phone-japanese-samples'(app, { newApp }) {
+    await app.tap('Language:');
+    await app.tap(/Japanese/, { role: 'menuitem', settle: 1500 });
+    for (const title of ['Meeting people', 'Eating out']) {
+      await app.button(title).waitFor();
+    }
+    await app.shot('lessons');
+    await app.tap('Study (');
+    await app.card(1);
+    await app.shot('card');
+
+    const earlier = await newApp('phone', {
+      // Earlier versions kept preferences in localStorage, which the app
+      // moves to IndexedDB on its first start.
+      setup: (context) =>
+        context.addInitScript(() => {
+          if (!sessionStorage.getItem('seeded')) {
+            sessionStorage.setItem('seeded', '1');
+            localStorage.setItem('flutter.web_demo_seeded', 'true');
+          }
+        }),
+    });
+    await earlier.button('Meeting people').waitFor();
+    await earlier.button('Eating out').waitFor();
+    expect(
+      (await earlier.page.getByRole('button', { name: 'Greetings' }).count()) === 0,
+      'the Korean samples were added again',
+    );
+    await earlier.shot('returning');
+  },
+
   /// #421: in the reader, a spoiler is blurred until tapped.
   async 'phone-reader-spoiler'(app) {
     await app.tap('Greetings', { settle: 3000 });

@@ -452,17 +452,28 @@ String? _emphasizeWord(
   String language = '',
 }) {
   if (sentence.contains('**')) return sentence;
-  final candidates = <String>[
+  final support = LanguageSupport.of(language);
+  final forms = <String>[
     word,
     ...alternatives,
-    ...LanguageSupport.of(language).wordStems(word),
-  ].map((candidate) => candidate.trim()).where((c) => c.isNotEmpty);
+  ].map((candidate) => candidate.trim()).where((c) => c.isNotEmpty).toList();
+  final candidates = [...forms, ...support.wordStems(word)];
+  String mark(int at, int end) =>
+      '${sentence.substring(0, at)}**${sentence.substring(at, end)}**'
+      '${sentence.substring(end)}';
   for (final candidate in candidates) {
     final at = sentence.toLowerCase().indexOf(candidate.toLowerCase());
     if (at == -1) continue;
-    final end = at + candidate.length;
-    return '${sentence.substring(0, at)}**${sentence.substring(at, end)}**'
-        '${sentence.substring(end)}';
+    return mark(at, at + candidate.length);
+  }
+  // Conjugated: 食べました for 食べる, or for its kana reading たべる.
+  for (final form in forms) {
+    final match = support
+        .inflectedForms(form)
+        ?.allMatches(sentence)
+        .where((match) => match.end > match.start)
+        .firstOrNull;
+    if (match != null) return mark(match.start, match.end);
   }
   return null;
 }

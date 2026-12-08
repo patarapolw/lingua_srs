@@ -258,9 +258,8 @@ class AppProvider extends _AppProviderState
       await StorageService.saveAiDiscussions(_aiDiscussions);
     }
 
-    if (await WebDemo.shouldAddSamples(hasLessons: _lessons.isNotEmpty)) {
-      await _addDemoSamples();
-    }
+    final samples = await WebDemo.samplesToAdd(hasLessons: _lessons.isNotEmpty);
+    if (samples.isNotEmpty) await _addDemoSamples(samples);
 
     if (_lessons.isNotEmpty) {
       _selectedLessonId = _lessons.first.id;
@@ -291,16 +290,23 @@ class AppProvider extends _AppProviderState
     }
   }
 
-  /// Adds the web demo's sample lessons on a first visit ([WebDemo]). If
+  /// Adds the web demo's sample lessons ([WebDemo.samplesToAdd]): all of
+  /// them on a first visit, and later the ones new since the last visit. If
   /// they cannot be read, the demo opens without them.
-  Future<void> _addDemoSamples() async {
+  Future<void> _addDemoSamples(
+    List<({String asset, String folder})> samples,
+  ) async {
     try {
-      final lessons = await importParsedLessons(await WebDemo.loadSamples());
-      // Importing shows the language of the last sample; open on the first.
-      if (lessons.isNotEmpty) {
-        await setActiveLanguage(lessons.first.languageKey);
-      }
-      await WebDemo.markSamplesAdded();
+      final hadLessons = _lessons.isNotEmpty;
+      final language = activeLanguage;
+      final lessons = await importParsedLessons(
+        await WebDemo.loadSamples(null, samples),
+      );
+      // Importing shows the language of the last sample. A first visit
+      // opens on the first sample's; a returning visitor stays on theirs.
+      final open = hadLessons ? language : lessons.firstOrNull?.languageKey;
+      if (open != null && open.isNotEmpty) await setActiveLanguage(open);
+      await WebDemo.markSamplesAdded(samples);
     } catch (error) {
       debugPrint('Could not add the demo lessons: $error');
     }

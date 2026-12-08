@@ -1,5 +1,7 @@
 import 'package:uuid/uuid.dart';
 
+import '../languages/language_support.dart';
+
 import 'sentence.dart';
 import 'shared_vocab.dart';
 import '../services/audio/tts_text.dart';
@@ -242,8 +244,14 @@ class VocabItem {
   );
 
   /// [sentence] with this word's emphasis blanked out for a review card.
-  String clozeFor(Sentence sentence) =>
-      Sentence.clozeOf(targetTextFor(sentence), targetWord: targetWord);
+  /// [target] is the lesson's language, whose rules find the word
+  /// conjugated ([LanguageSupport.inflectedForms]).
+  String clozeFor(Sentence sentence, {LanguageSupport? target}) =>
+      Sentence.clozeOf(
+        targetTextFor(sentence),
+        targetWord: targetWord,
+        target: target,
+      );
 
   /// Names [sentence] as this word shows it, `**` marking included, so an
   /// example can be told from the same sentence marked another way.

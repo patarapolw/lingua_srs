@@ -17,7 +17,7 @@ void main() {
   Future<AppProvider> loadedProvider(WidgetTester tester) async {
     // Browser tests serve no assets, so the sample lessons are left out;
     // test/services/web_demo_test.dart covers them.
-    SharedPreferences.setMockInitialValues({'web_demo_seeded': true});
+    SharedPreferences.setMockInitialValues(WebDemo.allSamplesAdded);
     final provider = AppProvider();
     for (var i = 0; i < 200 && provider.isLoading; i++) {
       await tester.runAsync(

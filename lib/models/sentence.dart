@@ -112,8 +112,8 @@ class Sentence {
   ///
   /// With [target], [vocabulary] is a word of that language rather than a
   /// translation: it is looked for whole, and when it isn't found, by its
-  /// stems ([LanguageSupport.wordStems]) with the endings that can follow
-  /// them ([LanguageSupport.inflectionPattern]), as `먹어요` for `먹다`.
+  /// inflected forms ([LanguageSupport.inflectedForms]), as `먹어요` for
+  /// `먹다` or `食べました` for `食べる`.
   static String suggestEmphasis(
     String text,
     String vocabulary, {
@@ -136,12 +136,12 @@ class Sentence {
         caseSensitive: false,
       ).allMatches(text).toList();
       if (matches.isEmpty && target != null) {
-        final stem = target.wordStems(candidate).firstOrNull;
-        if (stem == null || stem.isEmpty) continue;
-        matches = RegExp(
-          '${RegExp.escape(stem)}${target.inflectionPattern}',
-          caseSensitive: false,
-        ).allMatches(text).toList();
+        final inflected = target.inflectedForms(candidate);
+        if (inflected == null) continue;
+        matches = inflected
+            .allMatches(text)
+            .where((match) => match.end > match.start)
+            .toList();
       }
       for (final match in matches) {
         ranges.add([match.start, match.end]);
@@ -414,16 +414,21 @@ class Sentence {
   /// 1. If target word is wrapped in markdown bold (**word**), replaces **word** with (___).
   /// 2. If targetWord matches directly, replaces with (___).
   /// 3. If targetWord is a verb/adjective with a stem (e.g. 도착하다 -> stem 도착),
-  ///    replaces the conjugated word with (___).
+  ///    replaces the conjugated word with (___), by the rules of [target]
+  ///    ([LanguageSupport.inflectedForms]); Korean's when [target] is null.
   ///
   /// This blanks the `**` of the sentence's own text. A pool sentence is plain,
   /// so a review blanks a word's own marking instead: see
   /// `VocabItem.clozeFor`.
-  String toCloze({String? targetWord}) =>
-      clozeOf(targetText, targetWord: targetWord);
+  String toCloze({String? targetWord, LanguageSupport? target}) =>
+      clozeOf(targetText, targetWord: targetWord, target: target);
 
   /// The cloze of [text], as [toCloze] describes.
-  static String clozeOf(String text, {String? targetWord}) {
+  static String clozeOf(
+    String text, {
+    String? targetWord,
+    LanguageSupport? target,
+  }) {
     // 1. If sentence has bold markdown like **word**, replace all bold segments
     final boldRegex = RegExp(r'\*\*([^*]+)\*\*');
     if (boldRegex.hasMatch(text)) {
@@ -439,18 +444,15 @@ class Sentence {
         return text.replaceAll(cleanWord, '(___)');
       }
 
-      // 3. Korean verb/adjective stem matching (e.g. 도착하다 -> 도착, 복잡하다 -> 복잡)
-      String stem = cleanWord;
-      if (cleanWord.endsWith('하다') && cleanWord.length > 2) {
-        stem = cleanWord.substring(0, cleanWord.length - 2);
-      } else if (cleanWord.endsWith('다') && cleanWord.length > 1) {
-        stem = cleanWord.substring(0, cleanWord.length - 1);
-      }
-
-      if (stem.isNotEmpty && text.contains(stem)) {
-        // Replace stem + following Korean letters
-        final stemRegex = RegExp('$stem[가-힣]*');
-        return text.replaceAll(stemRegex, '(___)');
+      // 3. The word conjugated: 도착하다 in 도착했어요, 食べる in 食べました.
+      final inflected = (target ?? LanguageSupport.of('ko')).inflectedForms(
+        cleanWord,
+      );
+      if (inflected != null && inflected.hasMatch(text)) {
+        return text.replaceAllMapped(
+          inflected,
+          (match) => match.end > match.start ? '(___)' : '',
+        );
       }
     }
 

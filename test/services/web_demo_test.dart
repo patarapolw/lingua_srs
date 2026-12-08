@@ -93,6 +93,8 @@ void main() {
         ['Korean basics'],
         ['Chinese basics'],
         ['Chinese basics'],
+        ['Japanese basics'],
+        ['Japanese basics'],
       ],
     );
   });
@@ -127,18 +129,89 @@ void main() {
 
     expect(
       [for (final lesson in provider.lessons) lesson.displayTitle],
-      ['Greetings', 'At the café', 'Polite words', 'At the restaurant'],
+      [
+        'Greetings',
+        'At the café',
+        'Polite words',
+        'At the restaurant',
+        'Meeting people',
+        'Eating out',
+      ],
     );
     // It opens on the first sample's language, not the last one imported.
     expect(provider.activeLanguage, 'ko');
     final prefs = await SharedPreferences.getInstance();
-    expect(prefs.getBool('web_demo_seeded'), isTrue);
+    expect(
+      prefs.getStringList('web_demo_seeded_samples'),
+      WebDemo.allSamplesAdded.values.single,
+    );
   });
 
   testWidgets('deleted sample lessons do not come back', (tester) async {
     WebDemo.debugEnabled = true;
-    final provider = await loadedProvider(tester, {'web_demo_seeded': true});
+    final provider = await loadedProvider(tester, WebDemo.allSamplesAdded);
     expect(provider.lessons, isEmpty);
+  });
+
+  testWidgets('a visitor from before the Japanese samples gets them added, and '
+      'stays on their language', (tester) async {
+    WebDemo.debugEnabled = true;
+    // An earlier visit: the Korean and Chinese samples, one of them
+    // deleted since, and Mandarin picked in the language switch.
+    SharedPreferences.setMockInitialValues({
+      'lingua_srs_windows_legacy_migration_complete': true,
+      'web_demo_seeded': true,
+    });
+    final first = (await tester.runAsync(
+      () => WebDemo.loadSamples(null, WebDemo.sampleLessons.skip(2).take(1)),
+    ))!;
+    final earlier = AppProvider();
+    for (var i = 0; i < 200 && earlier.isLoading; i++) {
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 20)),
+      );
+      await tester.pump(const Duration(milliseconds: 20));
+    }
+    await tester.runAsync(() => earlier.importParsedLessons(first));
+    await tester.runAsync(() => earlier.setActiveLanguage('zh-cn'));
+    earlier.dispose();
+
+    final provider = AppProvider();
+    addTearDown(provider.dispose);
+    for (var i = 0; i < 200 && provider.isLoading; i++) {
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 20)),
+      );
+      await tester.pump(const Duration(milliseconds: 20));
+    }
+    expect([
+      for (final lesson in provider.lessons) lesson.displayTitle,
+    ], unorderedEquals(['Polite words', 'Meeting people', 'Eating out']));
+    expect(provider.activeLanguage, 'zh-cn');
+    final prefs = await SharedPreferences.getInstance();
+    expect(prefs.getBool('web_demo_seeded'), isNull);
+    expect(
+      prefs.getStringList('web_demo_seeded_samples'),
+      WebDemo.allSamplesAdded.values.single,
+    );
+  });
+
+  test('the Japanese samples have readings or kanji, and conjugated '
+      'examples', () async {
+    WebDemo.debugEnabled = true;
+    final samples = await WebDemo.loadSamples(
+      null,
+      WebDemo.sampleLessons.where((s) => s.folder == 'Japanese basics'),
+    );
+    final words = {
+      for (final sample in samples)
+        for (final vocab in sample.lesson.vocabularies) vocab.targetWord: vocab,
+    };
+    expect(samples.first.lesson.languageKey, 'ja');
+    expect(words['学生']!.reading, 'がくせい');
+    expect(words['すし']!.kanji, '寿司');
+    expect(words['食べる']!.reading, 'たべる');
+    expect(words['おいしい']!.kanji, '美味しい');
   });
 
   testWidgets('the apps do not get the sample lessons', (tester) async {
@@ -151,7 +224,7 @@ void main() {
   ) async {
     WebDemo.debugEnabled = true;
     final provider = await loadedProvider(tester, {
-      'web_demo_seeded': true,
+      ...WebDemo.allSamplesAdded,
       'lingua_srs_show_ai': true,
     });
     await tester.runAsync(() => provider.setDeepSeekApiKey('sk-test'));
@@ -185,7 +258,7 @@ void main() {
     tester,
   ) async {
     WebDemo.debugEnabled = true;
-    final provider = await loadedProvider(tester, {'web_demo_seeded': true});
+    final provider = await loadedProvider(tester, WebDemo.allSamplesAdded);
     tester.view.physicalSize = const Size(1200, 2400);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.resetPhysicalSize);
@@ -225,7 +298,7 @@ void main() {
       return true;
     });
     addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
-    final provider = await loadedProvider(tester, {'web_demo_seeded': true});
+    final provider = await loadedProvider(tester, WebDemo.allSamplesAdded);
     tester.view.physicalSize = const Size(1200, 2400);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.resetPhysicalSize);

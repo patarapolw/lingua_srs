@@ -37,7 +37,7 @@ void main() {
   ) async {
     WebDemo.debugEnabled = true;
     final launches = recordLaunches();
-    await pumpApp(tester, {'web_demo_seeded': true});
+    await pumpApp(tester, WebDemo.allSamplesAdded);
 
     expect(card, findsOneWidget);
     expect(find.text(WebDemo.appLinkLabel), findsOneWidget);
@@ -58,7 +58,7 @@ void main() {
   testWidgets('closing the card keeps it closed', (tester) async {
     WebDemo.debugEnabled = true;
     final launches = recordLaunches();
-    await pumpApp(tester, {'web_demo_seeded': true});
+    await pumpApp(tester, WebDemo.allSamplesAdded);
 
     await tester.tap(
       find.descendant(of: card, matching: find.byTooltip('Close')),
@@ -73,7 +73,7 @@ void main() {
     expect(await WebDemo.showAppLink(), isFalse);
 
     await pumpApp(tester, {
-      'web_demo_seeded': true,
+      ...WebDemo.allSamplesAdded,
       'web_demo_app_link_closed': true,
     });
     expect(card, findsNothing);
@@ -86,7 +86,7 @@ void main() {
     tester.platformDispatcher.textScaleFactorTestValue = 1.3;
     addTearDown(tester.view.reset);
     addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
-    await pumpApp(tester, {'web_demo_seeded': true});
+    await pumpApp(tester, WebDemo.allSamplesAdded);
 
     expect(tester.takeException(), isNull);
     expect(card, findsOneWidget);
