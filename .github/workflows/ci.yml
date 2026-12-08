@@ -13,12 +13,13 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  # `flutter test` is split by folder into two jobs that run side by side
-  # (#457): views/, the slowest folder, and every other one. Each loads only
-  # its own files; `--total-shards` would split every file's tests instead,
-  # so both jobs would load all of them. The jobs share the setup below;
-  # `flutter analyze` runs in the views job, the Chrome tests and the
-  # format check in the other, so they take about as long.
+  # Three jobs that run side by side, with the setup below (#457):
+  # - views: `flutter analyze`, then the tests in test/views/, the slowest
+  #   folder;
+  # - rest: the tests in every other folder. Split by folder, each job loads
+  #   only its own files; `--total-shards` would split every file's tests
+  #   instead, so both jobs would load all of them;
+  # - chrome: the web demo's tests in Chrome, then the format check.
   check:
     name: check (${{ matrix.tests }})
     runs-on: ubuntu-latest
@@ -26,7 +27,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        tests: [views, rest]
+        tests: [views, rest, chrome]
     steps:
       - uses: actions/checkout@v7
       - uses: subosito/flutter-action@v2
@@ -77,6 +78,7 @@ jobs:
       # cores, 2 on the runner's 4, and leaves the CPU half idle. One file
       # per core ran the whole suite in 156 s instead of 241 s (#457).
       - name: flutter test (${{ matrix.tests }})
+        if: matrix.tests != 'chrome'
         env:
           TESTS: ${{ matrix.tests }}
         run: |
@@ -92,10 +94,10 @@ jobs:
       # build for the web, or throw there (`Platform` checks), which the VM
       # tests cannot see. The Chrome run needs the GTK and Rust setup above
       # too: it runs the same build hooks. docs/web-demo.md.
-      - if: matrix.tests == 'rest'
+      - if: matrix.tests == 'chrome'
         run: flutter test --platform chrome test/services/web_smoke_test.dart test/services/storage/indexed_db_preferences_store_test.dart
       # After the tests, so a formatting slip doesn't hide their results.
-      - if: matrix.tests == 'rest'
+      - if: matrix.tests == 'chrome'
         run: dart format --output=none --set-exit-if-changed lib test
 
   # The web demo is live, deployed from main (web-demo.yml), so every pull
