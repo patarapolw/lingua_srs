@@ -23,7 +23,7 @@ The [privacy policy](privacy-policy.md#web-demo) says what the demo sends where.
 
 ## Where its data lives
 
-The browser keeps the demo's data per *origin*, the scheme and host of its address, not per path. That is why the demo has a subdomain of its own rather than a path on a shared site such as `https://patarapolw.github.io/`, where every project site's pages could read and clear its storage. Nothing else is to be served from the demo's host: the docs site (#273) needs an address of its own.
+The browser keeps the demo's data per *origin*, the scheme and host of its address, not per path. That is why the demo has a subdomain of its own rather than a path on a shared site, where every other page on that site could read and clear its storage. Nothing else is to be served from the demo's host: the docs site (#273) needs an address of its own.
 
 ## Building and running it
 
