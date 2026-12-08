@@ -18,6 +18,7 @@ import 'services/storage/web_preferences_store.dart';
 import 'views/sync/pairing_confirmation.dart';
 import 'widgets/adaptive_scaffold.dart';
 import 'widgets/auto_backup_scheduler.dart';
+import 'widgets/han_language_scope.dart';
 import 'widgets/sync_scheduler.dart';
 
 void main() {
@@ -120,6 +121,14 @@ class _LinguaSrsAppState extends State<LinguaSrsApp> {
       title: 'LinguaSRS - Language Learning Flashcards',
       debugShowCheckedModeBanner: false,
       themeMode: _themeMode,
+      // The language shown draws its Han characters with its own shapes,
+      // on every screen and dialog (#474).
+      builder: (context, child) => HanLanguageScope(
+        language: context.select<AppProvider, String?>(
+          (provider) => provider.activeLanguage,
+        ),
+        child: child!,
+      ),
       theme: ThemeData(
         useMaterial3: true,
         colorScheme: ColorScheme.fromSeed(

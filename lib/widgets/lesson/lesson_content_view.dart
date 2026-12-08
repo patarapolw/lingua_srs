@@ -601,12 +601,17 @@ class _LessonContentViewState extends State<LessonContentView> {
       await _web.setBackgroundColor(theme.colorScheme.surface);
     } catch (_) {}
     if (_useWindowsHostAsset) {
-      _injection = LessonHtml.injection(css, _body, start: start);
+      _injection = LessonHtml.injection(
+        css,
+        _body,
+        start: start,
+        language: widget.language,
+      );
       await _web.loadFlutterAsset(_windowsHostAsset);
     } else {
       _injection = null;
       await _web.loadHtmlString(
-        LessonHtml.page(css, _body, start: start),
+        LessonHtml.page(css, _body, start: start, language: widget.language),
         baseUrl: '${YouTubeEmbed.playerOrigin}/',
       );
     }

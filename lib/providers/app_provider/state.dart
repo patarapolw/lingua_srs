@@ -141,6 +141,11 @@ abstract class _AppProviderState extends ChangeNotifier
 
   // Members one area calls on another, implemented in their areas.
   Future<void> saveState();
+
+  /// On the web, loads the fonts of characters new to a Han language, such
+  /// as an imported lesson's (#474); until they arrive Flutter's fallback
+  /// draws them.
+  void _loadNewHanFonts();
   String? get activeLanguage;
   List<Lesson> get activeLessons;
   List<VocabGroup> get vocabGroups;

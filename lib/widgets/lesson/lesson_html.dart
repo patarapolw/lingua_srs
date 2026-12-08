@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:material_ui/material_ui.dart' show Brightness, Color, ThemeData;
 import 'package:markdown/markdown.dart' as md;
 
+import '../../languages/han_locale.dart';
 import '../../models/lesson.dart' show looseNameKey;
 import 'lesson_content_view.dart' show LessonContent;
 import '../markdown/youtube_embed.dart';
@@ -305,15 +306,45 @@ document.querySelectorAll('.yt').forEach(function (el) {
       '<style>$css</style></head>'
       '<body><div id="content">$body</div>';
 
-  /// A whole page, for a WebView that can load an HTML string.
-  static String page(String css, String body, {String start = ''}) =>
-      '<!DOCTYPE html><html>${inner(css, body)}'
-      '<script>$script\n$start</script></body></html>';
+  /// The `lang` of a lesson in [language], a language tag: the browser
+  /// draws Han characters with the shapes of the page's language (#474),
+  /// so a Chinese, Japanese or Korean one names its [HanLocale]. Null for
+  /// no language, or a tag that isn't one.
+  static String? langOf(String? language) {
+    final tag =
+        HanLocale.of(language)?.toLanguageTag() ??
+        language?.trim().replaceAll('_', '-');
+    if (tag == null ||
+        !RegExp(r'^[A-Za-z]{2,8}(-[A-Za-z0-9]{1,8})*$').hasMatch(tag)) {
+      return null;
+    }
+    return tag;
+  }
+
+  /// A whole page, for a WebView that can load an HTML string, in
+  /// [language] ([langOf]).
+  static String page(
+    String css,
+    String body, {
+    String start = '',
+    String? language,
+  }) {
+    final lang = langOf(language);
+    return '<!DOCTYPE html><html${lang == null ? '' : ' lang="$lang"'}>'
+        '${inner(css, body)}'
+        '<script>$script\n$start</script></body></html>';
+  }
 
   /// A script that replaces the page of the WebView with this lesson, for
   /// platforms that cannot load an HTML string with a base URL.
-  static String injection(String css, String body, {String start = ''}) =>
+  static String injection(
+    String css,
+    String body, {
+    String start = '',
+    String? language,
+  }) =>
       'document.documentElement.innerHTML = ${_json('${inner(css, body)}</body>')};\n'
+      'document.documentElement.lang = ${_json(langOf(language) ?? '')};\n'
       '$script\n$start';
 }
 
