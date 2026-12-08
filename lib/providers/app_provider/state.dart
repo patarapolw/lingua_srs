@@ -145,6 +145,7 @@ abstract class _AppProviderState extends ChangeNotifier
   List<Lesson> get activeLessons;
   List<VocabGroup> get vocabGroups;
   List<VocabGroup> vocabGroupsOf([Set<String>? ids]);
+  List<VocabGroup> _vocabGroupsIn(Iterable<Lesson> lessons, Set<String>? ids);
   Sentence _upsertSentence(
     Sentence incoming, {
     Map<String, List<Sentence>>? bySignature,
