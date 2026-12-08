@@ -14,15 +14,6 @@ mixin _VocabArea on _AppProviderState {
     ];
   }
 
-  /// The kanji entry ([VocabItem.isKanjiEntry]) for [character] in a lesson
-  /// of [languageKey], or null when the library has none.
-  @override
-  VocabItem? kanjiEntryFor(String character, String languageKey) =>
-      _wordsIn(languageKey)
-          .where((vocab) => vocab.isKanjiEntry)
-          .where((vocab) => vocab.targetWord.trim() == character)
-          .firstOrNull;
-
   /// The words in lessons of [languageKey] written with [kanji]'s
   /// character, in the word itself or in its kanji or other forms (食べる,
   /// and すし for 寿 when its kanji is 寿司), for the back of the kanji's

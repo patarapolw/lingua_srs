@@ -138,7 +138,7 @@ vocabulary:
 
 - A kanji gets one card, from the kanji to its meaning. Cards from a kanji to each of its readings are not made yet (#470).
 - The back of the card shows its readings (*On: ショク*, *Kun: た.べる / く.う*) and the words in your lessons of the same language that are written with it, with their meanings (*食べる to eat*). A word counts when the kanji is in the word, its `kanji` or its `variants`.
-- Zooming into a word's characters draws its kanji alone, each apart (食べる as 食), and shows, under them, the meaning and readings of each kanji that is in a `kanji` section of a lesson of the same language.
+- Zooming into a word's characters draws its kanji alone, each apart (食べる as 食; すし with `kanji: [寿司, 鮨]` as 寿 司 and 鮨), with the word and its reading above them. It needs no `kanji` section: a word's zoom shows nothing from it.
 - The vocabulary editor has *On'yomi* and *Kun'yomi* fields for an entry in a `kanji` section. They are exported, backed up, synced and written back to the lesson file like other readings.
 
 ## Markdown frontmatter

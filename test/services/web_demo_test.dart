@@ -242,7 +242,7 @@ void main() {
     };
     expect(samples.first.lesson.languageKey, 'ja');
     expect(words['学生']!.reading, 'がくせい');
-    expect(words['すし']!.kanji, '寿司');
+    expect(words['すし']!.kanji, '寿司 / 鮨');
     expect(words['食べる']!.reading, 'たべる');
     expect(words['おいしい']!.kanji, '美味しい');
     expect(words['食']!.isKanjiEntry, isTrue);

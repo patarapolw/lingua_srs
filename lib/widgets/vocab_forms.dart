@@ -1,11 +1,8 @@
 import 'package:material_ui/material_ui.dart';
 
-import 'package:provider/provider.dart';
-
 import '../languages/language_support.dart';
 import '../models/lesson.dart';
 import '../models/vocab_item.dart';
-import '../providers/app_provider.dart';
 
 /// The readings of [vocab] as a lesson of [language] shows them
 /// ([LanguageSupport.displayReading]: `xue2sheng5` is shown `xuésheng`).
@@ -232,41 +229,11 @@ class CharacterZoom extends StatelessWidget {
     );
   }
 
-  /// The kanji entries of the library ([VocabItem.isKanjiEntry]) for the
-  /// characters of [forms], in the lesson's language, each once and in the
-  /// order the characters come: what the zoom shows under the characters.
-  /// [vocab] itself is left out, as its card already shows it. Empty with
-  /// no library to look in (a dialog opened outside the app's provider).
-  List<VocabItem> _kanjiEntries(
-    BuildContext context,
-    List<({String label, String form})> forms,
-  ) {
-    final AppProvider provider;
-    try {
-      provider = Provider.of<AppProvider>(context, listen: false);
-    } on ProviderNotFoundException {
-      return const [];
-    }
-    final languageKey = Lesson.languageKeyOf(language ?? '');
-    final seen = <String>{};
-    return [
-      for (final f in forms)
-        for (final character in f.form.characters)
-          if (_han.hasMatch(character) && seen.add(character))
-            if (provider.kanjiEntryFor(character, languageKey) case final entry?
-                when entry.id != vocab.id)
-              entry,
-    ];
-  }
-
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final word = vocab.targetWord.trim();
     final forms = zoomForms(vocab, language: language);
-    final kanji = _kanjiEntries(context, forms);
-    final muted = theme.colorScheme.onSurfaceVariant;
-    final readingStyle = theme.textTheme.bodyMedium?.copyWith(color: muted);
     // The heading says what the characters read as: the reading, and the
     // word when it is not drawn below (a Hangul word with its Hanja).
     final heading = {
@@ -338,56 +305,6 @@ class CharacterZoom extends StatelessWidget {
                   ),
                 ),
               ),
-              // Each kanji of the library in these characters: its meaning
-              // and readings, as its own card's back has them.
-              for (final entry in kanji)
-                Padding(
-                  key: ValueKey('zoom-kanji-${entry.targetWord.trim()}'),
-                  padding: const EdgeInsets.only(top: 8, right: 16),
-                  // A node of its own, so a screen reader reads it.
-                  child: Semantics(
-                    container: true,
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Text.rich(
-                          TextSpan(
-                            children: [
-                              TextSpan(
-                                text: '${entry.targetWord.trim()}  ',
-                                style: theme.textTheme.titleLarge?.copyWith(
-                                  color: theme.colorScheme.primary,
-                                ),
-                              ),
-                              TextSpan(
-                                text: entry.translation,
-                                style: theme.textTheme.bodyLarge,
-                              ),
-                            ],
-                          ),
-                          textAlign: TextAlign.center,
-                        ),
-                        // The readings on a line of their own, half a line
-                        // under the kanji and its meaning.
-                        if (entry.kanjiReadings.isNotEmpty)
-                          Padding(
-                            padding: EdgeInsets.only(
-                              top: (readingStyle?.fontSize ?? 14) / 2,
-                            ),
-                            child: Text(
-                              [
-                                for (final reading in entry.kanjiReadings)
-                                  '${reading.label} '
-                                      '${reading.readings.join(VocabItem.variantsSeparator)}',
-                              ].join('  '),
-                              style: readingStyle,
-                              textAlign: TextAlign.center,
-                            ),
-                          ),
-                      ],
-                    ),
-                  ),
-                ),
             ],
           ),
         ),

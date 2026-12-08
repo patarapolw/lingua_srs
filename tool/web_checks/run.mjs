@@ -656,8 +656,8 @@ const checks = {
   },
 
   /// #357: a kanji's card shows its readings and the words of the
-  /// Japanese lessons written with it, and zooming into a word shows the
-  /// meaning and readings of each of its kanji.
+  /// Japanese lessons written with it, and zooming into a word draws its
+  /// kanji alone.
   async 'phone-kanji-card'(app) {
     await app.tap('Language:');
     await app.tap(/Japanese/, { role: 'menuitem', settle: 1500 });
@@ -680,24 +680,34 @@ const checks = {
     await app.tap('Back');
     await app.tap('Back');
 
-    await app.tap('Eating out', { settle: 1500 });
-    await app.tap('View Vocabulary', { settle: 1500 });
-    // Verbs come after the adjectives and nouns: scrolls down until 食べる
-    // is in the window. Flutter keeps semantics nodes a little past the
-    // screen's edge, so one that is there may not be on screen yet.
-    const word = app.button(/^Zoom characters\s+食べる$/);
-    const inWindow = async () => {
-      const box = (await word.count()) ? await word.boundingBox() : null;
-      const { height } = app.page.viewportSize();
-      return box && box.y >= 0 && box.y + box.height <= height;
+    // A word's zoom draws its kanji alone, each apart: 学生 as 学 生, and
+    // すし (kanji 寿司 / 鮨) as 寿 司 and 鮨. The words are found by
+    // searching the lesson's vocabulary, so the list needn't be scrolled.
+    const zoom = async (lesson, search, word, drawn, shot) => {
+      await app.tap(lesson, { settle: 1500 });
+      await app.tap('View Vocabulary', { settle: 1500 });
+      await app.tap('Search vocab');
+      // Taps the field, left of its close button: its text box is Flutter's
+      // hidden input, which Playwright doesn't count as visible.
+      const close = await app.settled(app.button('Close search'));
+      await app.page.touchscreen.tap(close.x - 60, close.y + close.height / 2);
+      await app.page.keyboard.type(search);
+      await app.page.waitForTimeout(700);
+      // The word's zoom is a button, or a tappable group whose label goes
+      // on with the rest of its entry.
+      const name = new RegExp(String.raw`^Zoom characters\s+${word}(\s|$)`);
+      const target = app.button(name).or(app.page.getByLabel(name)).first();
+      await target.waitFor();
+      await target.tap();
+      await app.page.waitForTimeout(1000);
+      for (const text of drawn) await app.text(text);
+      await app.shot(shot);
+      await app.tap('Close');
+      await app.tap('Back');
+      await app.tap('Back');
     };
-    for (let i = 0; i < 30 && !(await inWindow()); i++) await app.scroll(300);
-    expect(await inWindow(), 'the list never scrolled to 食べる');
-    await word.tap();
-    await app.page.waitForTimeout(1000);
-    await shown(/eat, food/).waitFor();
-    await shown(/On ショク/).waitFor();
-    await app.shot('zoom');
+    await zoom('Meeting people', 'student', '学生', ['学 生'], 'zoom-gakusei');
+    await zoom('Eating out', 'sushi', 'すし', ['寿 司', '鮨'], 'zoom-sushi');
   },
 
   /// #421: in the reader, a spoiler is blurred until tapped.

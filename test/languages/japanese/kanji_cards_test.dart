@@ -205,7 +205,7 @@ void main() {
   });
 
   group('the library', () {
-    testWidgets('finds a kanji and its words in the same language only', (
+    testWidgets('finds the words written with a kanji in its language only', (
       tester,
     ) async {
       final provider = await _loadedProvider(tester);
@@ -215,9 +215,6 @@ void main() {
       await tester.runAsync(() => provider.importYaml(_mandarin));
       final eat = lesson.vocabularies.firstWhere((v) => v.targetWord == '食');
 
-      expect(provider.kanjiEntryFor('食', 'ja'), same(eat));
-      expect(provider.kanjiEntryFor('食', 'zh-CN'), isNull);
-      expect(provider.kanjiEntryFor('学', 'ja'), isNull);
       expect(
         provider.wordsUsingKanji(eat, 'ja').map((v) => v.targetWord),
         unorderedEquals(['食べる', '食堂', 'たべもの']),
@@ -292,65 +289,32 @@ void main() {
       expect(find.byKey(const ValueKey('kanji-words')), findsNothing);
     });
 
-    testWidgets('zooming into a word shows each of its kanji', (tester) async {
+    testWidgets('zooming into a word draws its kanji alone, and nothing '
+        'from the kanji section', (tester) async {
       await study(tester, only: '食堂');
 
       await tester.tap(find.byKey(const ValueKey('vocab-zoom-word')));
       await tester.pumpAndSettle();
 
       final zoom = find.byKey(const ValueKey('character-zoom'));
-      final eat = find.descendant(
-        of: zoom,
-        matching: find.byKey(const ValueKey('zoom-kanji-食')),
-      );
-      expect(eat, findsOneWidget);
       expect(
-        find.descendant(
-          of: eat,
-          matching: find.textContaining('eat, food', findRichText: true),
-        ),
+        find.descendant(of: zoom, matching: find.text('食 堂')),
         findsOneWidget,
       );
       expect(
-        find.descendant(
-          of: eat,
-          matching: find.textContaining(
-            'On ショク  Kun た.べる / く.う',
-            findRichText: true,
-          ),
-        ),
+        find.descendant(of: zoom, matching: find.text('食堂 · しょくどう')),
         findsOneWidget,
       );
-      // 堂 has no kanji entry in the library.
-      expect(find.byKey(const ValueKey('zoom-kanji-堂')), findsNothing);
+      // 食 is in the kanji section, but a word's zoom needs none of it.
+      expect(
+        find.descendant(of: zoom, matching: find.textContaining('eat, food')),
+        findsNothing,
+      );
+      expect(
+        find.descendant(of: zoom, matching: find.textContaining('ショク')),
+        findsNothing,
+      );
     });
-
-    testWidgets('zooming into a kanji doesn\'t list it again', (tester) async {
-      await study(tester, only: '食');
-
-      await tester.tap(find.byKey(const ValueKey('vocab-zoom-word')));
-      await tester.pumpAndSettle();
-
-      expect(find.byKey(const ValueKey('character-zoom')), findsOneWidget);
-      expect(find.byKey(const ValueKey('zoom-kanji-食')), findsNothing);
-    });
-  });
-
-  testWidgets('the zoom opens with no library to look in', (tester) async {
-    // As from a dialog shown outside the app's provider: no kanji rows, and
-    // no error.
-    final word = _byWord(YamlParserService.parseLessonYaml(_lesson))['食堂']!;
-    await tester.pumpWidget(
-      MaterialApp(
-        home: Scaffold(
-          body: CharacterZoom(vocab: word, language: 'ja'),
-        ),
-      ),
-    );
-    expect(find.text('食 堂'), findsOneWidget);
-    expect(find.text('食堂 · しょくどう'), findsOneWidget);
-    expect(find.byKey(const ValueKey('zoom-kanji-食')), findsNothing);
-    expect(tester.takeException(), isNull);
   });
 }
 

@@ -4,7 +4,7 @@ meaning: en
 vocabulary:
   nouns:
     - target: すし
-      kanji: 寿司
+      kanji: [寿司, 鮨]
       meaning: sushi
       examples:
         - target: "**すし**が好きです。"
@@ -61,6 +61,6 @@ The polite form ends in **ます**, and in the past **ました**:
 
 ## Ordering
 
-Ask for something with **(thing) をください**: "please give me (thing)". すし is usually written in kana; its kanji, 寿司, are shown on the back of its card.
+Ask for something with **(thing) をください**: "please give me (thing)". すし is usually written in kana; its kanji, 寿司 or 鮨, are shown on the back of its card.
 
 Back to [[Meeting people]].
