@@ -27,10 +27,10 @@ The web demo is live, built from main: for a change it shows, add or update chec
 
 <!--
 Only checks that tests can't cover, such as how something looks on a phone. Write "None" and why if there are none.
-- Unticked boxes, for Android only: v1 is an Android release. The person reviewing ticks them.
+- Unticked boxes, for Android and the web version only. The person reviewing ticks them.
 - Say what to do and what it should show. Put sample lessons in a collapsed <details> block, title starting with the PR number.
 - If the change could also affect desktop, iOS or sync, say so in one line, without a checkbox.
-- A web demo check that tool/web_checks/run.mjs can't do goes in #277, as an unticked box starting with the PR number.
+- A web check goes in tool/web_checks/run.mjs; a box here only for what it can't check, saying it's for the web.
 -->
 
 - [ ] 
