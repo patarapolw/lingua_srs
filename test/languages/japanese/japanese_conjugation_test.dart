@@ -35,6 +35,8 @@ void main() {
       expect(_found('買う', '本を買った'), '買った');
       expect(_found('買う', '本を買わない'), '買わない');
       expect(_found('わかる', 'よくわかりました'), 'わかりました');
+      expect(_found('行く', '学校に行って'), '行って');
+      expect(_found('行く', '行きましょう'), '行きましょう');
     });
 
     test('a godan verb is not found with another row', () {

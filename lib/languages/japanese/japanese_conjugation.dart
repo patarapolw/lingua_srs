@@ -46,8 +46,10 @@ abstract final class JapaneseConjugation {
       return ['$escaped$_adjective'];
     }
 
-    final row = _godanRows[ending];
+    var row = _godanRows[ending];
     if (row == null) return const [];
+    // 行く is 行って and 行った, not 行いて.
+    if (stem.endsWith('行') || word == 'いく') row = '$rowっ';
     return [
       // An -いる/-える verb, or one whose kanji hides the vowel before る,
       // may be ichidan (食べる → 食べます), so it is looked for both ways.

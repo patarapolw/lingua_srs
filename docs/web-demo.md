@@ -4,7 +4,7 @@ The web demo is LinguaSRS in a browser, to try the flashcards and lesson managem
 
 ## What it has
 
-- A first visit starts with sample lessons (`assets/demo/`): a Korean unit and a Chinese one, of two lessons each. Deleting them does not bring them back.
+- A first visit starts with sample lessons (`assets/demo/`): a Korean unit, a Chinese one and a Japanese one, of two lessons each. Deleting them does not bring them back. The demo remembers which samples it added (`web_demo_seeded_samples`), so a sample added to `WebDemo.sampleLessons` later is added on a returning visitor's next load too, beside their own lessons and without changing the language they had picked: the Japanese unit for visitors from before it, whose browsers only kept that the first four samples were added (`web_demo_seeded`).
 - Everything else of the apps' lessons and study: the reader and the lesson editor, import of files and ZIP archives, the Vocab and Sentence Pools, study activity, backup and restore.
 
 ## What is different

@@ -77,39 +77,90 @@ abstract final class WebDemo {
   );
 
   /// The lessons a first visit starts with, and the folder each goes in.
+  /// A sample added to the end later is also added for a returning visitor
+  /// ([samplesToAdd]).
   static const sampleLessons = [
     (asset: 'assets/demo/korean-greetings.md', folder: 'Korean basics'),
     (asset: 'assets/demo/korean-cafe.md', folder: 'Korean basics'),
     (asset: 'assets/demo/chinese-polite-words.md', folder: 'Chinese basics'),
     (asset: 'assets/demo/chinese-restaurant.md', folder: 'Chinese basics'),
+    (
+      asset: 'assets/demo/japanese-meeting-people.md',
+      folder: 'Japanese basics',
+    ),
+    (asset: 'assets/demo/japanese-eating-out.md', folder: 'Japanese basics'),
   ];
 
-  /// Set once the sample lessons were added, so a learner who deletes them
-  /// does not get them back. It does not start with `lingua_srs_`, so a
-  /// backup leaves it out and a restore keeps it.
-  static const _seededKey = 'web_demo_seeded';
+  /// The samples the demo had when it only remembered that they were added
+  /// ([_legacySeededKey]), not which.
+  static const _firstSamples = 4;
 
-  /// Whether the sample lessons should be added now: in the demo, on a first
-  /// visit, with no lessons yet.
-  static Future<bool> shouldAddSamples({required bool hasLessons}) async {
-    if (!enabled || hasLessons) return false;
+  /// The [sampleLessons] assets added so far, so a learner who deletes one
+  /// does not get it back, and a sample new since the last visit is added.
+  /// Like the keys below, it does not start with `lingua_srs_`, so a backup
+  /// leaves it out and a restore keeps it.
+  static const _seededKey = 'web_demo_seeded_samples';
+
+  /// Set by earlier versions once the first [_firstSamples] were added.
+  static const _legacySeededKey = 'web_demo_seeded';
+
+  /// The [sampleLessons] to add now, in the demo: all of them on a first
+  /// visit with no lessons yet, and on a later visit those not added before,
+  /// such as the Japanese ones for a visitor who had only the Korean and
+  /// Chinese samples. None in the apps.
+  static Future<List<({String asset, String folder})>> samplesToAdd({
+    required bool hasLessons,
+  }) async {
+    if (!enabled) return const [];
     final prefs = await SharedPreferences.getInstance();
-    return prefs.getBool(_seededKey) != true;
+    final seeded = _seeded(prefs);
+    if (seeded == null) return hasLessons ? const [] : sampleLessons;
+    return [
+      for (final sample in sampleLessons)
+        if (!seeded.contains(sample.asset)) sample,
+    ];
   }
 
-  /// Remembers that the sample lessons were added.
-  static Future<void> markSamplesAdded() async {
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setBool(_seededKey, true);
+  /// The samples added before, or null on a first visit.
+  static Set<String>? _seeded(SharedPreferences prefs) {
+    final list = prefs.getStringList(_seededKey);
+    if (list != null) return list.toSet();
+    if (prefs.getBool(_legacySeededKey) == true) {
+      return {
+        for (final sample in sampleLessons.take(_firstSamples)) sample.asset,
+      };
+    }
+    return null;
   }
 
-  /// Reads [sampleLessons] from [bundle] (the app's assets by default).
+  /// Preferences of a visitor who has every sample already, for tests that
+  /// need the demo without them.
+  @visibleForTesting
+  static Map<String, Object> get allSamplesAdded => {
+    _seededKey: [for (final sample in sampleLessons) sample.asset],
+  };
+
+  /// Remembers that [samples] were added, with those added before.
+  static Future<void> markSamplesAdded(
+    Iterable<({String asset, String folder})> samples,
+  ) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setStringList(_seededKey, [
+      ...?_seeded(prefs),
+      for (final sample in samples) sample.asset,
+    ]);
+    await prefs.remove(_legacySeededKey);
+  }
+
+  /// Reads [samples] ([sampleLessons] by default) from [bundle] (the app's
+  /// assets by default).
   static Future<List<YamlParseResult>> loadSamples([
     AssetBundle? bundle,
+    Iterable<({String asset, String folder})> samples = sampleLessons,
   ]) async {
     final assets = bundle ?? rootBundle;
     return [
-      for (final sample in sampleLessons)
+      for (final sample in samples)
         YamlParserService.parseLessonYaml(
           await assets.loadString(sample.asset),
           defaultUnitTitle: sample.folder,
