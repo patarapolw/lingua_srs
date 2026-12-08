@@ -67,11 +67,42 @@ jobs:
       # tests cannot see. The Chrome run needs the GTK and Rust setup above
       # too: it runs the same build hooks. docs/web-demo.md.
       - run: flutter test --platform chrome test/services/web_smoke_test.dart test/services/storage/indexed_db_preferences_store_test.dart
+      # After the tests, so a formatting slip doesn't hide their results.
+      - run: dart format --output=none --set-exit-if-changed lib test
+
+  # The web demo is live, deployed from main (web-demo.yml), so every pull
+  # request builds it and runs all its checks in a real browser, the
+  # runner's installed Chrome (docs/web-demo.md). In a job of its own, beside
+  # `check`: a web build needs none of the GTK and Rust setup there, and the
+  # checks take about 4 minutes, 1.2 of it phone-long-counter.
+  web:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+      - run: flutter pub get
       - run: >-
           flutter build web --release --no-web-resources-cdn
           --base-href /
-      # After the tests, so a formatting slip doesn't hide their results.
-      - run: dart format --output=none --set-exit-if-changed lib test
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: tool/web_checks/package-lock.json
+      - run: npm ci
+        working-directory: tool/web_checks
+      - run: node run.mjs
+        working-directory: tool/web_checks
+      - name: Upload web check screenshots
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: web-checks
+          path: build/web_checks/
 
   worker:
     runs-on: ubuntu-latest

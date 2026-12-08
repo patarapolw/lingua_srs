@@ -209,13 +209,16 @@ void main() {
       expect(find.text(counter), findsOneWidget);
     }
 
-    testWidgets('100 / 120 at 360 dp, normal text: whole, beside the chips', (
+    // The hard case: a three-digit counter beside two-digit counts. Rating
+    // 99 cards is slow, so one session is rated once and then laid out at
+    // three text sizes. With the test font, text scale 0.7 makes 100 / 120
+    // need about 77% of its size beside the chips, and 0.75 less than 70%.
+    testWidgets('100 / 120 beside two-digit counts, at three text sizes', (
       tester,
     ) async {
       await openStudy(tester, 120);
       await useSize(tester, const Size(360, 640), textScale: 0.5);
       await rateUntil(tester, '100 / 120');
-
       expect(
         find.descendant(
           of: find.byType(AppBar),
@@ -224,28 +227,19 @@ void main() {
         findsOneWidget,
         reason: 'two-digit counts beside the counter',
       );
+
+      // At 360 dp with normal text it is whole, beside the chips.
+      expect(chips, findsOneWidget);
       expectCounterWhole(tester, '100 / 120');
-    });
 
-    // With the test font, text scale 0.7 makes 100 / 120 need about 77% of
-    // its size beside the chips, and 0.75 less than 70%.
-    testWidgets('100 / 120 may shrink to 70% beside the chips', (tester) async {
-      await openStudy(tester, 120);
+      // It may shrink to 70% beside the chips.
       await useSize(tester, const Size(360, 640), textScale: 0.7);
-      await rateUntil(tester, '100 / 120');
-
       expect(chips, findsOneWidget);
       expect(counterScale(tester, '100 / 120'), lessThan(0.8));
       expectCounterWhole(tester, '100 / 120');
-    });
 
-    testWidgets('100 / 120 needing less than 70%: chips go, full size', (
-      tester,
-    ) async {
-      await openStudy(tester, 120);
+      // Needing less than 70%, the chips go and it is full size.
       await useSize(tester, const Size(360, 640), textScale: 0.75);
-      await rateUntil(tester, '100 / 120');
-
       expect(chips, findsNothing);
       expectCounterWhole(tester, '100 / 120');
       expect(counterScale(tester, '100 / 120'), moreOrLessEquals(1.0));
