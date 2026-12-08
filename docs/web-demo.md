@@ -23,7 +23,7 @@ The [privacy policy](privacy-policy.md#web-demo) says what the demo sends where.
 
 ## Where its data lives
 
-The browser keeps the demo's data per *origin*, the scheme and host of its address, not per path. That is why the demo has a subdomain of its own rather than a path on a shared site such as `https://patarapolw.github.io/`, where every project site's pages could read and clear its storage. Nothing else is to be served from `lingua-srs.polv.cc`: the docs site (#273) needs an address of its own.
+The browser keeps the demo's data per *origin*, the scheme and host of its address, not per path. That is why the demo has a subdomain of its own rather than a path on a shared site such as `https://patarapolw.github.io/`, where every project site's pages could read and clear its storage. Nothing else is to be served from the demo's host: the docs site (#273) needs an address of its own.
 
 ## Building and running it
 
@@ -58,7 +58,7 @@ The config turns off the `workers.dev` and preview addresses, which would be oth
 
 Set up once, in Cloudflare and GitHub. Nothing needs creating in the dashboard: the first deploy creates the Worker, and the DNS record and certificate of its custom domain.
 
-1. Create an API token from the *Edit Cloudflare Workers* template, scoped to the account and the `polv.cc` zone.
+1. Create an API token from the *Edit Cloudflare Workers* template, scoped to the account and the zone of the demo's domain (the custom domain in `wrangler.jsonc`).
 2. Add it to the repository's *Settings → Secrets and variables → Actions* as `CLOUDFLARE_API_TOKEN`, with the account ID as `CLOUDFLARE_ACCOUNT_ID`. Never commit either.
-3. Make sure `polv.cc` has no DNS record for `lingua-srs` yet: a custom domain can't be added over an existing CNAME.
+3. Make sure that zone has no DNS record for the demo's host yet: a custom domain can't be added over an existing CNAME.
 4. Run the workflow (*Actions → Web demo → Run workflow*).
