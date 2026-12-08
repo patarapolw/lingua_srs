@@ -198,7 +198,7 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.text('Web demo'), findsOneWidget);
+    expect(find.text('Web version'), findsOneWidget);
     expect(find.text(WebDemo.settingsNote), findsOneWidget);
     expect(find.text(WebDemo.appLinkLabel), findsOneWidget);
     expect(find.text('Sync'), findsNothing);

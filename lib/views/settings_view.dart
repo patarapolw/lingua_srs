@@ -1625,7 +1625,7 @@ class _SettingsViewState extends State<SettingsView> {
                   ),
                   const SizedBox(height: 24),
                   if (WebDemo.enabled) ...[
-                    Text('Web demo', style: theme.textTheme.titleSmall),
+                    Text('Web version', style: theme.textTheme.titleSmall),
                     const SizedBox(height: 8),
                     const Text(WebDemo.settingsNote),
                     const SizedBox(height: 12),

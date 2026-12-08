@@ -57,6 +57,6 @@ void main() {
     await show(tester, provider, const SettingsView());
     await tester.pump();
     expect(tester.takeException(), isNull);
-    expect(find.text('Web demo'), findsOneWidget);
+    expect(find.text('Web version'), findsOneWidget);
   });
 }
