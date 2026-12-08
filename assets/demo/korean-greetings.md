@@ -1,39 +1,41 @@
 ---
+target: ko
+meaning: en
 vocabulary:
   expressions:
-    - ko: 안녕하세요
-      en: hello
+    - target: 안녕하세요
+      meaning: hello
       notes: "The everyday polite greeting, for any time of day."
       examples:
-        - ko: "**안녕하세요**, 저는 민수예요."
-          en: "**Hello**, I'm Minsu."
-    - ko: 감사합니다
-      en: thank you
+        - target: "**안녕하세요**, 저는 민수예요."
+          meaning: "**Hello**, I'm Minsu."
+    - target: 감사합니다
+      meaning: thank you
       examples:
-        - ko: "도와주셔서 **감사합니다**."
-          en: "**Thank you** for helping me."
-    - ko: 네
-      en: "yes"
+        - target: "도와주셔서 **감사합니다**."
+          meaning: "**Thank you** for helping me."
+    - target: 네
+      meaning: "yes"
       examples:
-        - ko: "**네**, 맞아요."
-          en: "**Yes**, that's right."
+        - target: "**네**, 맞아요."
+          meaning: "**Yes**, that's right."
   nouns:
-    - ko: 학생
+    - target: 학생
       hanja: 學生
-      en: student
+      meaning: student
       examples:
-        - ko: "저는 **학생**이에요."
-          en: "I am a **student**."
-    - ko: 선생님
-      en: teacher
+        - target: "저는 **학생**이에요."
+          meaning: "I am a **student**."
+    - target: 선생님
+      meaning: teacher
       examples:
-        - ko: "김 **선생님**은 친절해요."
-          en: "**Teacher** Kim is kind."
-    - ko: 이름
-      en: name
+        - target: "김 **선생님**은 친절해요."
+          meaning: "**Teacher** Kim is kind."
+    - target: 이름
+      meaning: name
       examples:
-        - ko: "**이름**이 뭐예요?"
-          en: "What is your **name**?"
+        - target: "**이름**이 뭐예요?"
+          meaning: "What is your **name**?"
 ---
 
 # Greetings

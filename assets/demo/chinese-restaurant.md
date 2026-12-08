@@ -1,41 +1,42 @@
 ---
 target: zh-CN
+meaning: en
 vocabulary:
   nouns:
-    - zh: 茶
+    - target: 茶
       pinyin: chá
-      en: tea
+      meaning: tea
       examples:
-        - zh: "我想喝**茶**。"
-          en: "I'd like some **tea**."
-    - zh: 米饭
+        - target: "我想喝**茶**。"
+          meaning: "I'd like some **tea**."
+    - target: 米饭
       pinyin: mǐfàn
       traditional: 米飯
-      en: (cooked) rice
+      meaning: (cooked) rice
       examples:
-        - zh: "我们吃**米饭**。"
-          en: "We'll have **rice**."
+        - target: "我们吃**米饭**。"
+          meaning: "We'll have **rice**."
   verbs:
-    - zh: 喝
+    - target: 喝
       pinyin: hē
-      en: to drink
+      meaning: to drink
       examples:
-        - zh: "我想**喝**茶。"
-          en: "I'd like to **drink** tea."
-    - zh: 吃
+        - target: "我想**喝**茶。"
+          meaning: "I'd like to **drink** tea."
+    - target: 吃
       pinyin: chī
-      en: to eat
+      meaning: to eat
       examples:
-        - zh: "我们去饭店**吃**饭吧。"
-          en: "Let's go **eat** at a restaurant."
+        - target: "我们去饭店**吃**饭吧。"
+          meaning: "Let's go **eat** at a restaurant."
   expressions:
-    - zh: 多少钱
+    - target: 多少钱
       pinyin: duōshao qián
       traditional: 多少錢
-      en: how much (money)
+      meaning: how much (money)
       examples:
-        - zh: "这个**多少钱**？"
-          en: "**How much** is this?"
+        - target: "这个**多少钱**？"
+          meaning: "**How much** is this?"
 ---
 
 # At the restaurant

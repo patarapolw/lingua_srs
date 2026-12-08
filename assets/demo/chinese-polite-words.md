@@ -1,50 +1,51 @@
 ---
 target: zh-CN
+meaning: en
 vocabulary:
   expressions:
-    - zh: 谢谢
+    - target: 谢谢
       pinyin: xièxie
       traditional: 謝謝
-      en: thank you
+      meaning: thank you
       examples:
-        - zh: "**谢谢**你！"
-          en: "**Thank** you!"
-    - zh: 不客气
+        - target: "**谢谢**你！"
+          meaning: "**Thank** you!"
+    - target: 不客气
       pinyin: bú kèqi
       traditional: 不客氣
-      en: you're welcome
+      meaning: you're welcome
       notes: "The usual answer to 谢谢. 不 (bù) is said bú before a fourth tone."
       examples:
-        - zh: "“谢谢！”“**不客气**。”"
-          en: "“Thank you!” “**You're welcome**.”"
-    - zh: 对不起
+        - target: "“谢谢！”“**不客气**。”"
+          meaning: "“Thank you!” “**You're welcome**.”"
+    - target: 对不起
       pinyin: duìbuqǐ
       traditional: 對不起
-      en: sorry
+      meaning: sorry
       examples:
-        - zh: "**对不起**，我不会说汉语。"
-          en: "**Sorry**, I can't speak Chinese."
-    - zh: 没关系
+        - target: "**对不起**，我不会说汉语。"
+          meaning: "**Sorry**, I can't speak Chinese."
+    - target: 没关系
       pinyin: méi guānxi
       traditional: 沒關係
-      en: it doesn't matter; that's OK
+      meaning: it doesn't matter; that's OK
       examples:
-        - zh: "“对不起！”“**没关系**。”"
-          en: "“Sorry!” “**That's OK**.”"
-    - zh: 再见
+        - target: "“对不起！”“**没关系**。”"
+          meaning: "“Sorry!” “**That's OK**.”"
+    - target: 再见
       pinyin: zàijiàn
       traditional: 再見
-      en: goodbye
+      meaning: goodbye
       examples:
-        - zh: "老师，**再见**！"
-          en: "**Goodbye**, teacher!"
+        - target: "老师，**再见**！"
+          meaning: "**Goodbye**, teacher!"
   nouns:
-    - zh: 名字
+    - target: 名字
       pinyin: míngzi
-      en: name
+      meaning: name
       examples:
-        - zh: "你叫什么**名字**？"
-          en: "What's your **name**?"
+        - target: "你叫什么**名字**？"
+          meaning: "What's your **name**?"
 ---
 
 # Polite words

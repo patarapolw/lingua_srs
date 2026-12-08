@@ -15,48 +15,49 @@ import 'package:lingua_srs/services/yaml_parser_service.dart';
 const _lesson = '''
 ---
 target: ja
+meaning: en
 vocabulary:
   nouns:
-    - ja: 学生
+    - target: 学生
       reading: がくせい
-      en: student
+      meaning: student
       examples:
-        - ja: "私は**学生**です。"
-          en: "I am a **student**."
-    - ja: すし
+        - target: "私は**学生**です。"
+          meaning: "I am a **student**."
+    - target: すし
       kanji: [寿司, 鮨]
-      en: sushi
+      meaning: sushi
       examples:
-        - ja: "**すし**が好きです。"
-          en: "I like **sushi**."
+        - target: "**すし**が好きです。"
+          meaning: "I like **sushi**."
   verbs:
-    - ja: 食べる
+    - target: 食べる
       reading: たべる
-      en: to eat
+      meaning: to eat
       examples:
-        - ja: "昨日、すしを**食べました**。"
-          en: "I **ate** sushi yesterday."
-        - ja: "まだ**食べていない**。"
-          en: "I **haven't eaten** yet."
-    - ja: 飲む
+        - target: "昨日、すしを**食べました**。"
+          meaning: "I **ate** sushi yesterday."
+        - target: "まだ**食べていない**。"
+          meaning: "I **haven't eaten** yet."
+    - target: 飲む
       reading: のむ
-      en: to drink
+      meaning: to drink
       examples:
-        - ja: "お茶を**飲んだ**。"
-          en: "I **drank** tea."
-    - ja: 勉強する
+        - target: "お茶を**飲んだ**。"
+          meaning: "I **drank** tea."
+    - target: 勉強する
       reading: べんきょうする
-      en: to study
+      meaning: to study
       examples:
-        - ja: "毎日**勉強しています**。"
-          en: "I **study** every day."
+        - target: "毎日**勉強しています**。"
+          meaning: "I **study** every day."
   adjectives:
-    - ja: たかい
+    - target: たかい
       kanji: 高い
-      en: expensive
+      meaning: expensive
       examples:
-        - ja: "このすしは**たかかった**。"
-          en: "This sushi **was expensive**."
+        - target: "このすしは**たかかった**。"
+          meaning: "This sushi **was expensive**."
 ---
 
 # Japanese round trip

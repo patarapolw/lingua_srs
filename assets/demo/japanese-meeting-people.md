@@ -1,43 +1,44 @@
 ---
 target: ja
+meaning: en
 vocabulary:
   expressions:
-    - ja: こんにちは
-      en: hello
+    - target: こんにちは
+      meaning: hello
       notes: "The everyday greeting in the daytime."
       examples:
-        - ja: "**こんにちは**、田中です。"
-          en: "**Hello**, I'm Tanaka."
-    - ja: はじめまして
-      en: nice to meet you
+        - target: "**こんにちは**、田中です。"
+          meaning: "**Hello**, I'm Tanaka."
+    - target: はじめまして
+      meaning: nice to meet you
       notes: "Said only the first time you meet someone."
       examples:
-        - ja: "**はじめまして**、マリアです。"
-          en: "**Nice to meet you**, I'm Maria."
-    - ja: ありがとう
-      en: thank you
+        - target: "**はじめまして**、マリアです。"
+          meaning: "**Nice to meet you**, I'm Maria."
+    - target: ありがとう
+      meaning: thank you
       examples:
-        - ja: "手伝ってくれて**ありがとう**。"
-          en: "**Thank you** for helping me."
+        - target: "手伝ってくれて**ありがとう**。"
+          meaning: "**Thank you** for helping me."
   nouns:
-    - ja: 学生
+    - target: 学生
       reading: がくせい
-      en: student
+      meaning: student
       examples:
-        - ja: "私は**学生**です。"
-          en: "I am a **student**."
-    - ja: 先生
+        - target: "私は**学生**です。"
+          meaning: "I am a **student**."
+    - target: 先生
       reading: せんせい
-      en: teacher
+      meaning: teacher
       examples:
-        - ja: "田中**先生**は優しいです。"
-          en: "**Teacher** Tanaka is kind."
-    - ja: 名前
+        - target: "田中**先生**は優しいです。"
+          meaning: "**Teacher** Tanaka is kind."
+    - target: 名前
       reading: なまえ
-      en: name
+      meaning: name
       examples:
-        - ja: "お**名前**は何ですか。"
-          en: "What is your **name**?"
+        - target: "お**名前**は何ですか。"
+          meaning: "What is your **name**?"
 ---
 
 # Meeting people
