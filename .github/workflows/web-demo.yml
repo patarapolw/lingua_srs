@@ -2,20 +2,13 @@
 # static assets (tool/web_demo/wrangler.jsonc), served at
 # https://lingua-srs.polv.cc/: an origin of its own, so no other site can read
 # or clear the demo's data in the browser. See docs/web-demo.md.
+#
+# By hand only (Actions -> Web demo -> Run workflow), as for the first
+# deploy, and without the web checks. Pushes to main deploy from ci.yml's
+# deploy job, once every CI job has passed, with the build the checks ran on.
 name: Web demo
 
 on:
-  push:
-    branches: [main]
-    # Only changes that can change the built demo.
-    paths:
-      - lib/**
-      - assets/**
-      - web/**
-      - pubspec.yaml
-      - pubspec.lock
-      - tool/web_demo/**
-      - .github/workflows/web-demo.yml
   workflow_dispatch:
 
 permissions:
