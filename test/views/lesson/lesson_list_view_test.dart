@@ -45,10 +45,11 @@ void main() {
       builtRows,
     );
 
-    // The last lesson is still there, a scroll away.
+    // The last lesson is still there, a scroll away. Steps shorter than the
+    // screen can't jump past it; 500 px steps took 4.6 s of this test (#457).
     await tester.scrollUntilVisible(
       find.text('Lesson 119'),
-      500,
+      1500,
       scrollable: find.byType(Scrollable).first,
     );
     expect(find.text('Lesson 119'), findsOneWidget);
