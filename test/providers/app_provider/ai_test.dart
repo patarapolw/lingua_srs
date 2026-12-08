@@ -174,6 +174,43 @@ vocabulary:
         },
       );
 
+      test('suggestEnKoHint sends same-front cards of the word\'s language '
+          'only (#466)', () async {
+        final provider = await newProvider();
+        await provider.setDeepSeekApiKey('k');
+        final big = await provider.importYaml(adjYaml('L1', '크다', 'big'));
+        final large = await provider.importYaml(adjYaml('L2', '거대하다', 'big'));
+        final japanese = await provider.importYaml('''
+---
+target: ja
+meaning: en
+vocabulary:
+  adjectives:
+    - target: 大きい
+      meaning: big
+---
+# L3
+''');
+        for (final lesson in [big, large, japanese]) {
+          only(lesson).cardNativeToTarget.isEnabled = true;
+        }
+
+        final client = MockClient((request) async {
+          final body = jsonDecode(request.body) as Map<String, dynamic>;
+          final user = jsonDecode(
+            (body['messages'] as List)[1]['content'] as String,
+          ) as Map<String, dynamic>;
+          final sameFront = [
+            for (final entry in user['sameFront'] as List) entry['word'],
+          ];
+          expect(sameFront, ['거대하다']);
+          return ok({'hint': 'size', 'similar': []});
+        });
+
+        await provider.suggestEnKoHint(only(big), client: client);
+        provider.dispose();
+      });
+
       test('suggestKoEnHint sends only same-spelling entries', () async {
         final provider = await newProvider();
         await provider.setDeepSeekApiKey('k');

@@ -174,14 +174,8 @@ mixin _AiArea on _AppProviderState {
   }
 
   /// The language of the lesson [vocab] is in, or null.
-  String? _languageOfVocab(VocabItem vocab) => _lessons
-      .where(
-        (lesson) => lesson.vocabularies.any(
-          (word) => identical(word, vocab) || word.id == vocab.id,
-        ),
-      )
-      .firstOrNull
-      ?.targetLanguage;
+  String? _languageOfVocab(VocabItem vocab) =>
+      _lessonOfVocab(vocab)?.targetLanguage;
 
   /// Target ➔ EN: only words with the same spelling matter. No request is
   /// made when there are none. [language] is the word's lesson language,
@@ -221,6 +215,7 @@ mixin _AiArea on _AppProviderState {
       final sameFront = getDuplicateFrontVocabularies(
         vocab,
         CardDirection.nativeToTarget,
+        language: language,
       );
       final pool = VocabSimilarity.shortlist(
         vocab,

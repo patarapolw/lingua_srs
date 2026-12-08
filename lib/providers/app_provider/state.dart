@@ -170,8 +170,10 @@ abstract class _AppProviderState extends ChangeNotifier
   bool hasSentenceForVocab(VocabItem vocab);
   List<VocabItem> getDuplicateFrontVocabularies(
     VocabItem vocab,
-    CardDirection direction,
-  );
+    CardDirection direction, {
+    String? language,
+  });
+  Lesson? _lessonOfVocab(VocabItem vocab);
   bool get canUseAi;
   Future<void> _settleActivityRestLanguage();
   void _reuseVocabProgressFromIndex(

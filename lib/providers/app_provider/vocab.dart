@@ -5,30 +5,55 @@ mixin _VocabArea on _AppProviderState {
   @override
   List<VocabItem> getDuplicateFrontVocabularies(
     VocabItem vocab,
-    CardDirection direction,
-  ) {
+    CardDirection direction, {
+    String? language,
+  }) {
+    // Reviews are per language, so only cards of lessons the language switch
+    // shows as the same language ([Lesson.languageKey]) can be mixed up
+    // (#466). Without a language, nor a lesson holding [vocab], every
+    // lesson counts.
+    final targetLanguage = language ?? _lessonOfVocab(vocab)?.targetLanguage;
+    final languageKey = targetLanguage == null
+        ? null
+        : Lesson.languageKeyOf(targetLanguage);
     final prompt = direction == CardDirection.targetToNative
         ? vocab.targetWord
         : vocab.translation;
     final normalizedPrompt = _normalizeVocabWord(prompt);
     if (normalizedPrompt.isEmpty) return [];
 
-    return _lessons.expand((lesson) => lesson.vocabularies).where((candidate) {
-      if (identical(candidate, vocab) ||
-          candidate.id == vocab.id ||
-          _normalizeVocabWord(
-                direction == CardDirection.targetToNative
-                    ? candidate.targetWord
-                    : candidate.translation,
-              ) !=
-              normalizedPrompt) {
-        return false;
-      }
-      return direction == CardDirection.targetToNative
-          ? candidate.cardTargetToNative.isActive
-          : candidate.cardNativeToTarget.isActive;
-    }).toList();
+    return _lessons
+        .where(
+          (lesson) => languageKey == null || lesson.languageKey == languageKey,
+        )
+        .expand((lesson) => lesson.vocabularies)
+        .where((candidate) {
+          if (identical(candidate, vocab) ||
+              candidate.id == vocab.id ||
+              _normalizeVocabWord(
+                    direction == CardDirection.targetToNative
+                        ? candidate.targetWord
+                        : candidate.translation,
+                  ) !=
+                  normalizedPrompt) {
+            return false;
+          }
+          return direction == CardDirection.targetToNative
+              ? candidate.cardTargetToNative.isActive
+              : candidate.cardNativeToTarget.isActive;
+        })
+        .toList();
   }
+
+  /// The lesson [vocab] is in, or null.
+  @override
+  Lesson? _lessonOfVocab(VocabItem vocab) => _lessons
+      .where(
+        (lesson) => lesson.vocabularies.any(
+          (word) => identical(word, vocab) || word.id == vocab.id,
+        ),
+      )
+      .firstOrNull;
 
   /// Suspends [card], taking it out of reviews with its progress kept, or
   /// unsuspends it.

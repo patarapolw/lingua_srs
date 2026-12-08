@@ -292,6 +292,7 @@ class _VocabEditDialogState extends State<VocabEditDialog>
                                   .getDuplicateFrontVocabularies(
                                     widget.vocab,
                                     direction,
+                                    language: _lesson(context)?.targetLanguage,
                                   )
                                   .isNotEmpty,
                             ),
@@ -867,6 +868,7 @@ class _VocabEditDialogState extends State<VocabEditDialog>
     final duplicates = provider.getDuplicateFrontVocabularies(
       widget.vocab,
       direction,
+      language: _lesson(context)?.targetLanguage,
     );
     if (duplicates.isEmpty) return const SizedBox.shrink();
 
@@ -1715,16 +1717,20 @@ class _VocabEditDialogState extends State<VocabEditDialog>
       translation: _translationCtrl.text.trim(),
       pos: _posCtrl.text.trim(),
     );
+    // The draft isn't in a lesson yet, so its lesson's language is given.
+    final language = _lesson(context)?.targetLanguage;
     final duplicates = <VocabItem>{
       if (_enableTargetToNative)
         ...provider.getDuplicateFrontVocabularies(
           draft,
           CardDirection.targetToNative,
+          language: language,
         ),
       if (_enableNativeToTarget)
         ...provider.getDuplicateFrontVocabularies(
           draft,
           CardDirection.nativeToTarget,
+          language: language,
         ),
     };
     if (duplicates.isEmpty) return true;
