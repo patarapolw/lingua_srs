@@ -88,15 +88,15 @@ void main() {
       expect(HanLocale.notoFontOf(null), isNull);
     });
 
-    test('is wanted for Han, kana and Hangul, not for Latin', () {
-      for (final character in ['直', '骨', 'た', 'カ', '한', '、', '。', '！', '𠀀']) {
+    test('is wanted for Han and kana, not for Hangul or Latin', () {
+      for (final character in ['直', '骨', 'た', 'カ', '、', '。', '！', '𠀀']) {
         expect(
           HanLocale.isLanguageSpecific(character.runes.single),
           isTrue,
           reason: character,
         );
       }
-      for (final character in ['a', 'é', 'Ж', '→', '✓']) {
+      for (final character in ['a', 'é', 'Ж', '→', '✓', '한', 'ㄱ']) {
         expect(
           HanLocale.isLanguageSpecific(character.runes.single),
           isFalse,
@@ -170,7 +170,7 @@ void main() {
         'ja': ['{"target":"直す","reading":"なおす"}'],
         'zh-cn': ['直', '骨'],
         'zh-tw': ['直'],
-        'ko': ['한국'],
+        'ko': ['한국 韓國'],
         'es': ['直'],
       });
       expect(
@@ -179,7 +179,7 @@ void main() {
           'Noto Sans JP',
           'Noto Sans SC',
           'Noto Sans TC',
-          // Its characters are in no slice of the fake stylesheet.
+          // For its Hanja, which are in no slice of the fake stylesheet.
           'Noto Sans KR',
         ]),
       );

@@ -77,14 +77,14 @@ abstract final class HanLocale {
   };
 
   /// Whether [codePoint] is drawn differently by the fonts of different
-  /// [of] locales, or found in some of them only: Han characters, kana,
-  /// Hangul, and the CJK punctuation and full-width forms, which sit apart
-  /// in each.
+  /// [of] locales: Han characters, kana, and the CJK punctuation and
+  /// full-width forms, which sit apart in each. Not Hangul: only a Korean
+  /// font has it, so it is drawn with Korean shapes whatever the locale,
+  /// and loading it for a large Korean library would fetch most of a font.
   static bool isLanguageSpecific(int codePoint) =>
-      (codePoint >= 0x1100 && codePoint < 0x1200) || // Hangul Jamo
-      (codePoint >= 0x2E80 && codePoint < 0xA000) || // CJK, kana, Hangul compat
-      (codePoint >= 0xA960 && codePoint < 0xA980) || // Hangul Jamo ext A
-      (codePoint >= 0xAC00 && codePoint < 0xD800) || // Hangul syllables
+      (codePoint >= 0x2E80 &&
+          codePoint < 0x3130) || // radicals, CJK punctuation, kana
+      (codePoint >= 0x3190 && codePoint < 0xA000) || // kanbun, CJK, ideographs
       (codePoint >= 0xF900 && codePoint < 0xFB00) || // compatibility ideographs
       (codePoint >= 0xFE30 && codePoint < 0xFE50) || // CJK compatibility forms
       (codePoint >= 0xFF00 && codePoint < 0xFFF0) || // half- and full-width
