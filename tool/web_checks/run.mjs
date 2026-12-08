@@ -682,9 +682,17 @@ const checks = {
 
     await app.tap('Eating out', { settle: 1500 });
     await app.tap('View Vocabulary', { settle: 1500 });
-    // Verbs come after the adjectives and nouns: scrolls down to 食べる.
+    // Verbs come after the adjectives and nouns: scrolls down until 食べる
+    // is in the window. Flutter keeps semantics nodes a little past the
+    // screen's edge, so one that is there may not be on screen yet.
     const word = app.button(/^Zoom characters\s+食べる$/);
-    for (let i = 0; i < 30 && !(await word.count()); i++) await app.scroll(400);
+    const inWindow = async () => {
+      const box = (await word.count()) ? await word.boundingBox() : null;
+      const { height } = app.page.viewportSize();
+      return box && box.y >= 0 && box.y + box.height <= height;
+    };
+    for (let i = 0; i < 30 && !(await inWindow()); i++) await app.scroll(300);
+    expect(await inWindow(), 'the list never scrolled to 食べる');
     await word.tap();
     await app.page.waitForTimeout(1000);
     await shown(/eat, food/).waitFor();
