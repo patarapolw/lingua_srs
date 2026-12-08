@@ -127,4 +127,47 @@ void main() {
       isNull,
     );
   });
+
+  test('a lesson without ** marks each word conjugated, and its card '
+      'blanks the whole form', () {
+    final parsed = YamlParserService.parseLessonYaml('''
+# Japanese conjugation
+
+## Vocabulary
+
+### Verbs
+
+- 食べる (たべる) — to eat
+  - Example: 昨日すしを食べました。 — I ate sushi yesterday.
+- 飲む (のむ) — to drink
+  - Example: お茶を飲んだ。 — I drank tea.
+- 勉強する (べんきょうする) — to study
+  - Example: 毎日勉強しています。 — I study every day.
+- 行く (いく) — to go
+  - Example: 学校に行って、友達に会った。 — I went to school and met a friend.
+
+### Adjectives
+
+- 高い (たかい) — expensive
+  - Example: 昨日のすしは高かった。 — Yesterday's sushi was expensive.
+''');
+    expect(parsed.lesson.targetLanguage, 'ja');
+    final sentences = {
+      for (final sentence in parsed.sentences) sentence.id: sentence,
+    };
+    final cards = {
+      for (final vocab in parsed.lesson.vocabularies)
+        vocab.targetWord: vocab.clozeFor(
+          sentences[vocab.sentenceIds.single]!,
+          target: ja,
+        ),
+    };
+    expect(cards, {
+      '食べる': '昨日すしを(___)。',
+      '飲む': 'お茶を(___)。',
+      '勉強する': '毎日(___)。',
+      '行く': '学校に(___)、友達に会った。',
+      '高い': '昨日のすしは(___)。',
+    });
+  });
 }
