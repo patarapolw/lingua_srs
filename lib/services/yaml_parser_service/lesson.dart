@@ -181,6 +181,7 @@ NewWordSuggestion _newWordSuggestionOf(Map entry) {
   var word = '';
   var meaning = '';
   String? reading;
+  String? kanji;
   // Read without the lesson, as [_exampleSentences] reads examples.
   final keys = _LessonKeys();
   for (final field in entry.entries) {
@@ -195,6 +196,8 @@ NewWordSuggestion _newWordSuggestionOf(Map entry) {
       meaning = text;
     } else if (YamlParserService.readingKeys.contains(key) && text.isNotEmpty) {
       reading = text;
+    } else if (YamlParserService.kanjiKeys.contains(key) && text.isNotEmpty) {
+      kanji = text;
     }
   }
   if (word.isEmpty || meaning.isEmpty) {
@@ -206,6 +209,7 @@ NewWordSuggestion _newWordSuggestionOf(Map entry) {
     word: word,
     meaning: meaning,
     reading: reading,
+    kanji: kanji,
     notes: entry['notes'] == null ? '' : _notesText(entry['notes']),
     savedExamples: <int>{
       if (saved is List)

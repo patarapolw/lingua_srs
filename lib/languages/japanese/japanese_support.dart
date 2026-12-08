@@ -17,11 +17,37 @@ class JapaneseSupport extends LanguageSupport {
 
   @override
   String get aiLessonWordFields =>
-      '- "reading": the kana reading of a word written in kanji.\n';
+      '- "reading": the kana reading of a word written in kanji.\n'
+      '- "kanji": for a word usually written in kana, its most common '
+      'kanji form, when it has one.\n';
 
   @override
   String get aiSectionWordFields =>
-      '- "reading": the kana reading, when the section gives it.\n';
+      '- "reading": the kana reading, when the section gives it.\n'
+      '- "kanji": the kanji of a word written in kana, when the section '
+      'gives them.\n';
+
+  /// How a word is written: in kanji with its kana `reading`, or in kana,
+  /// as it is usually written, with its most common kanji form (#357).
+  static const _aiWriting =
+      'Write each word as it is usually written: in kanji, with its kana '
+      '`reading`, or in kana when it is usually written in kana, with its '
+      'most common kanji form as `kanji` when it has one. ';
+
+  @override
+  ({String instruction, String yaml}) aiVocabularyYamlFields(String language) =>
+      (
+        instruction: _aiWriting,
+        yaml: '      reading: "..."\n      kanji: "..."\n',
+      );
+
+  @override
+  ({String instruction, String yaml, Map<String, String> json})
+  get aiNewWordFields => (
+    instruction: '$_aiWriting`kanji` is for a word written in kana only. ',
+    yaml: '  kanji: "..."\n',
+    json: const {'kanji': '...'},
+  );
 
   /// Verbs (godan, ichidan, する, 来る) and い-adjectives in their
   /// conjugated forms ([JapaneseConjugation]).

@@ -40,6 +40,7 @@ class NewWordSuggestions {
   }) {
     const target = 'target';
     const meaning = 'meaning';
+    final extra = LanguageSupport.of(targetLanguage).aiNewWordFields;
     return [
       'The learner studies "$targetWord" as "$translation". If the question '
           'or your answer is about a sense of "$targetWord" that this meaning '
@@ -56,6 +57,7 @@ class NewWordSuggestions {
           '"$targetWord"); `$meaning` its meaning in $meaningLanguage, short, '
           'like a dictionary gloss; `reading` only when its reading differs '
           'from that of "$targetWord" (pinyin with tone numbers for Chinese); '
+          '${extra.instruction}'
           '`notes` is optional. `examples_of_this_word` lists the numbers of '
           'the saved example sentences above that use the new sense, or is '
           'empty. `examples` holds one to three new sentences in '
@@ -69,6 +71,7 @@ class NewWordSuggestions {
           '  $target: "..."\n'
           '  $meaning: "..."\n'
           '  reading: "..."\n'
+          '${extra.yaml}'
           '  notes: "..."\n'
           '  examples_of_this_word: [1, 3]\n'
           '  examples:\n'
@@ -112,12 +115,14 @@ class NewWordSuggestions {
   }) {
     const target = 'target';
     const meaning = 'meaning';
+    final extra = LanguageSupport.of(targetLanguage).aiNewWordFields;
     final example = jsonEncode({
       'new_words': [
         {
           target: '...',
           meaning: '...',
           'reading': '...',
+          ...extra.json,
           'notes': '...',
           'examples_of_this_word': [1, 3],
           'examples': [
@@ -145,6 +150,7 @@ class NewWordSuggestions {
               '`$meaning` its meaning in $meaningLanguage, short, like a '
               'dictionary gloss; `reading` only when its reading differs '
               'from the saved one (pinyin with tone numbers for Chinese); '
+              '${extra.instruction}'
               '`notes` is optional and short. `examples_of_this_word` lists '
               'the numbers of the saved example sentences that use that '
               'sense, or is empty. `examples` holds one or two new sentences '
@@ -210,7 +216,7 @@ class NewWordSuggestions {
   /// A new word made from [vocab] as [suggestion] says, to be edited and
   /// saved in the word editor as a copy of [vocab]
   /// ([VocabItem.copyAsNewWord]): it has the suggested word, meaning,
-  /// reading and notes, and of [vocab]'s examples only those the suggestion
+  /// reading, kanji and notes, and of [vocab]'s examples only those the suggestion
   /// picked from [savedExamples], the ids of the examples listed to the AI,
   /// in that order. The hints and back notes of its cards, and its
   /// disambiguation, are cleared: they tell [vocab]'s own sense apart. Which
@@ -257,6 +263,7 @@ class NewWordSuggestions {
         ..variants = ''
         ..ttsText = null;
     }
+    if (suggestion.kanji case final kanji?) word.kanji = kanji;
     return word;
   }
 

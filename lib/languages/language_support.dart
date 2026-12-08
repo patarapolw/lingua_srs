@@ -196,6 +196,13 @@ class LanguageSupport {
   ({String instruction, String yaml}) aiVocabularyYamlFields(String language) =>
       (instruction: '', yaml: '');
 
+  /// What the AI is told about this language's fields when it suggests a
+  /// word's other sense as a new word (#377), beside `reading`: an
+  /// instruction for the prose, and the field's line in the YAML example
+  /// (indented for `new_word:`) and its key in the JSON example.
+  ({String instruction, String yaml, Map<String, String> json})
+  get aiNewWordFields => (instruction: '', yaml: '', json: const {});
+
   /// A pair of words that are easy to confuse, shown as an example in the
   /// AI prompt for similar meanings, such as `크다 "big" versus 넓다 "wide"`.
   /// Null when the language has none.
