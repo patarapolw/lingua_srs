@@ -20,7 +20,7 @@ abstract final class WebDemo {
 
   /// What Settings says about the demo in place of the sync and AI sections.
   static const settingsNote =
-      'This is the web demo. It has no account and no server: lessons and '
+      'This is the web version. It has no account and no server: lessons and '
       'study progress are kept in this browser only. Back up keeps a copy, '
       'which Restore can open in the Android app. The app adds AI chats and '
       'suggestions, with your own DeepSeek API key. Install it via APK '
