@@ -1057,7 +1057,7 @@ class _VocabEditDialogState extends State<VocabEditDialog>
                     Align(
                       alignment: Alignment.centerLeft,
                       child: Text(
-                        'Cloze: ${Sentence.clozeOf(targetCtrl.text, targetWord: _targetWordCtrl.text)}',
+                        'Cloze: ${Sentence.clozeOf(targetCtrl.text, targetWord: _targetWordCtrl.text, target: _language(context.read<AppProvider>()))}',
                         style: theme.textTheme.bodySmall,
                       ),
                     ),

@@ -162,10 +162,11 @@ class LanguageSupport {
   /// sentence, such as the stem of a Korean `-다` word.
   Iterable<String> wordStems(String word) => const [];
 
-  /// The regular expression source for the endings that can follow a stem
-  /// of [wordStems] in a sentence (`[가-힣]*` for Korean: `먹` + `어요`).
-  /// Empty when stems are found alone.
-  String get inflectionPattern => '';
+  /// A pattern that finds [word] as it is inflected in a sentence, when it
+  /// isn't there as written: `먹어요` for Korean `먹다`, `食べました` for
+  /// Japanese `食べる`. Null when this language has no such rules for
+  /// [word]; the learner then marks the word with `**` by hand.
+  RegExp? inflectedForms(String word) => null;
 
   /// The forms of [word], a word of a search query or document, that search
   /// treats as the same word: the word itself, and for Korean its stem with

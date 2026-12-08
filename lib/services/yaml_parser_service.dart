@@ -221,6 +221,8 @@ class YamlParserService {
   /// forms) is in it marked in `**`, or null when it is not in it. For a
   /// Korean `-다` word, its stem is looked for too (`먹다` in `먹어요`), and
   /// for a `-하다` verb the part before `하다` (`공부하다` in `공부해요`).
+  /// Failing that, the word conjugated is marked whole
+  /// ([LanguageSupport.inflectedForms]): `食べる` in `食べました`.
   static String? emphasizeWord(
     String sentence,
     String word, {

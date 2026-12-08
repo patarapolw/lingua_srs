@@ -8,7 +8,7 @@ lingua_srs/
 │   ├── languages/                     # What each language does differently; language_support.dart looks them up by code, note_formats.dart shows notes kept in another app's format
 │   │   ├── chinese/                   # Pinyin readings and tone numbers, Simplified and Traditional forms, AI chat questions, Pleco flashcard import
 │   │   ├── english/                   # English meanings: full-text search, senses compared without "to" or articles
-│   │   ├── japanese/                  # Kana readings, kanji of words written in kana
+│   │   ├── japanese/                  # Kana readings, kanji of words written in kana, conjugated verbs and い-adjectives
 │   │   └── korean/                    # Hanja, stems for search, forms of a word, AI chat questions, romanization and IPA
 │   ├── models/                        # Lessons, words, sentences, SRS cards and the other saved data
 │   ├── providers/                     # AppProvider (app_provider.dart)

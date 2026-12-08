@@ -69,8 +69,13 @@ class KoreanSupport extends LanguageSupport {
       word.substring(0, word.length - 1),
   ];
 
+  /// The first of [wordStems] with the Hangul after it.
   @override
-  String get inflectionPattern => '[가-힣]*';
+  RegExp? inflectedForms(String word) {
+    final stem = wordStems(word).firstOrNull;
+    if (stem == null || stem.isEmpty) return null;
+    return RegExp('${RegExp.escape(stem)}[가-힣]*');
+  }
 
   @override
   Set<String> searchVariants(String word, {bool expandIrregular = false}) =>

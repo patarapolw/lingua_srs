@@ -1,4 +1,5 @@
 import '../language_support.dart';
+import 'japanese_conjugation.dart';
 
 /// Japanese: kana readings of words written in kanji, and the kanji of words
 /// written in kana.
@@ -21,6 +22,11 @@ class JapaneseSupport extends LanguageSupport {
   @override
   String get aiSectionWordFields =>
       '- "reading": the kana reading, when the section gives it.\n';
+
+  /// Verbs (godan, ichidan, する, 来る) and い-adjectives in their
+  /// conjugated forms ([JapaneseConjugation]).
+  @override
+  RegExp? inflectedForms(String word) => JapaneseConjugation.patternOf(word);
 
   /// Kana alone is the reading of a word (`寿司 (すし)`); kanji after a word
   /// written in kana are its kanji (`すし (寿司)`).
