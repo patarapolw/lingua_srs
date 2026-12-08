@@ -4,7 +4,8 @@
 //   cd tool/web_checks && npm ci && node run.mjs [check ...]
 //
 // Each check gets a fresh browser profile, so it starts as a first visit,
-// with the sample lessons. "Phone" checks run at a phone's size, with touch
+// with the sample lessons. Three checks run at once (WEB_CHECK_JOBS), after
+// the ones that time the page, which run alone. "Phone" checks run at a phone's size, with touch
 // and an Android Chrome user agent, so Flutter lays out and behaves as on
 // Android: it draws its own text with CanvasKit and the same fonts, so the
 // layout matches a phone's; "fold" and "fold-side" checks do the same on a
@@ -472,7 +473,7 @@ const checks = {
     }
     await app.page.waitForTimeout(500);
     const shown = await counterNow();
-    console.log(`    counter at ${shown} / 120 after ${ratings} ratings pressed`);
+    console.log(`    phone-long-counter: ${shown} / 120 after ${ratings} ratings pressed`);
     expect(shown >= 100 && shown < 120, `the counter shows ${shown} / 120, not 100-119`);
     await app.shot('card-100');
     await app.counterWhole(`${shown} / 120`, 0.7);
@@ -747,9 +748,15 @@ const browser = await chromium.launch(
     ? { executablePath: process.env.CHROME_PATH }
     : { channel: process.env.CHROME_CHANNEL ?? 'chrome' },
 );
+/// Checks that time the page run alone, so others don't slow it down: Find
+/// duplicates' freeze limit, and fonts that must arrive before text shows.
+const alone = new Set(['phone-no-tofu', 'desktop-find-duplicates']);
+/// How many of the other checks run at once, each in its own browser
+/// profile (#457).
+const jobs = Math.max(1, Number(process.env.WEB_CHECK_JOBS ?? 3));
+
 let failed = 0;
-for (const [name, check] of Object.entries(checks)) {
-  if (wanted.length && !wanted.includes(name)) continue;
+async function run(name, check) {
   const contexts = [];
   const errors = [];
   /// [setup] runs on the new context before the page opens: to route its
@@ -783,6 +790,19 @@ for (const [name, check] of Object.entries(checks)) {
     for (const context of contexts) await context.close();
   }
 }
+
+const selected = Object.entries(checks).filter(
+  ([name]) => !wanted.length || wanted.includes(name),
+);
+for (const [name, check] of selected.filter(([name]) => alone.has(name))) {
+  await run(name, check);
+}
+const queue = selected.filter(([name]) => !alone.has(name));
+await Promise.all(
+  Array.from({ length: jobs }, async () => {
+    for (let next = queue.shift(); next; next = queue.shift()) await run(...next);
+  }),
+);
 await browser.close();
 server.close();
 console.log(
