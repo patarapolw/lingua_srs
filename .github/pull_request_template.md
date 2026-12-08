@@ -1,7 +1,7 @@
 <!--
 Thanks for contributing! The comments in this template are hidden on GitHub; you can leave or delete them.
 The full rules for PRs are in AGENTS.md (Rules); the short version is below.
-Every PR keeps the headings, docs-only ones too: under one with nothing to report, write "None" and why.
+A docs-only or wording-only PR keeps only ## Changes. A change to tests or tool/web_checks/run.mjs is code and keeps ## Tests.
 -->
 
 Fixes #
