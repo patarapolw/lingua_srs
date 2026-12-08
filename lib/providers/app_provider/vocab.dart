@@ -2,6 +2,38 @@ part of '../app_provider.dart';
 
 /// Editing, deleting and resetting words and cards.
 mixin _VocabArea on _AppProviderState {
+  /// The words of lessons in [languageKey] (as the language switch keeps
+  /// them apart, [Lesson.languageKey]), each once.
+  Iterable<VocabItem> _wordsIn(String languageKey) {
+    final seen = <String>{};
+    return [
+      for (final lesson in _lessons)
+        if (lesson.languageKey == languageKey)
+          for (final vocab in lesson.vocabularies)
+            if (seen.add(vocab.id)) vocab,
+    ];
+  }
+
+  /// The words in lessons of [languageKey] written with [kanji]'s
+  /// character, in the word itself or in its kanji or other forms (食べる,
+  /// and すし for 寿 when its kanji is 寿司), for the back of the kanji's
+  /// card. Kanji entries are left out.
+  @override
+  List<VocabItem> wordsUsingKanji(VocabItem kanji, String languageKey) {
+    final character = kanji.targetWord.trim();
+    if (character.isEmpty) return const [];
+    return [
+      for (final vocab in _wordsIn(languageKey))
+        if (!vocab.isKanjiEntry &&
+            [
+              vocab.targetWord,
+              vocab.kanji,
+              vocab.variants,
+            ].any((form) => form.contains(character)))
+          vocab,
+    ];
+  }
+
   @override
   List<VocabItem> getDuplicateFrontVocabularies(
     VocabItem vocab,

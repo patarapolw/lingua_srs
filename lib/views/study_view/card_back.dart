@@ -96,6 +96,48 @@ mixin _CardBackArea on _StudyViewStateBase {
             style: theme.textTheme.titleLarge,
             textAlign: TextAlign.center,
           ),
+          if (item.vocab.isKanjiEntry) _kanjiWords(context, item),
+        ],
+      ),
+    );
+  }
+
+  /// On a kanji's card, the words of its language that are written with
+  /// it, each with its meaning: 食べる — to eat.
+  Widget _kanjiWords(BuildContext context, StudyCardItem item) {
+    final theme = Theme.of(context);
+    final words = Provider.of<AppProvider>(
+      context,
+      listen: false,
+    ).wordsUsingKanji(item.vocab, item.lesson.languageKey);
+    if (words.isEmpty) return const SizedBox.shrink();
+    final muted = theme.colorScheme.onSurfaceVariant;
+    return Padding(
+      key: const ValueKey('kanji-words'),
+      padding: const EdgeInsets.only(top: 12),
+      child: Column(
+        children: [
+          Text(
+            'Words with ${item.vocab.targetWord.trim()}',
+            style: theme.textTheme.labelLarge?.copyWith(color: muted),
+          ),
+          const SizedBox(height: 4),
+          for (final word in words)
+            Text.rich(
+              TextSpan(
+                children: [
+                  TextSpan(
+                    text: word.targetWord,
+                    style: theme.textTheme.titleMedium,
+                  ),
+                  TextSpan(
+                    text: '  ${word.translation}',
+                    style: theme.textTheme.bodyMedium?.copyWith(color: muted),
+                  ),
+                ],
+              ),
+              textAlign: TextAlign.center,
+            ),
         ],
       ),
     );

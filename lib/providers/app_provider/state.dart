@@ -169,6 +169,7 @@ abstract class _AppProviderState extends ChangeNotifier
   Sentence? getSentenceById(String id);
   Sentence? getRandomSentenceForVocab(VocabItem vocab);
   bool hasSentenceForVocab(VocabItem vocab);
+  List<VocabItem> wordsUsingKanji(VocabItem kanji, String languageKey);
   List<VocabItem> getDuplicateFrontVocabularies(
     VocabItem vocab,
     CardDirection direction, {

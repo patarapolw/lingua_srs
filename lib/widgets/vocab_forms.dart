@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../languages/language_support.dart';
+import '../models/lesson.dart';
 import '../models/vocab_item.dart';
 
 /// The readings of [vocab] as a lesson of [language] shows them
@@ -45,7 +46,12 @@ class VocabForms extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final readings = _readingsShown(vocab, language);
-    final forms = vocab.otherForms;
+    // A kanji entry's on'yomi and kun'yomi are tags like its other forms.
+    final forms = [
+      ...vocab.otherForms,
+      for (final reading in vocab.kanjiReadings)
+        (label: reading.label, forms: reading.readings),
+    ];
     if (readings.isEmpty && forms.isEmpty) return const SizedBox.shrink();
     final muted = theme.colorScheme.onSurfaceVariant;
     // Alternatives one after another, split by a muted slash.
@@ -98,7 +104,7 @@ class VocabForms extends StatelessWidget {
                     borderRadius: BorderRadius.circular(8),
                     child: InkWell(
                       borderRadius: BorderRadius.circular(8),
-                      onTap: CharacterZoom.canZoom(vocab)
+                      onTap: CharacterZoom.canZoom(vocab, language: language)
                           ? () => CharacterZoom.show(
                               context,
                               vocab,
@@ -162,18 +168,37 @@ class CharacterZoom extends StatelessWidget {
 
   /// The forms of [vocab] that have Han characters, the word first and
   /// unlabelled, then each variant of its other forms with its form's label.
-  static List<({String label, String form})> zoomForms(VocabItem vocab) => [
-    for (final f in [
-      (label: '', form: vocab.targetWord.trim()),
-      for (final other in vocab.otherForms)
-        for (final form in other.forms) (label: other.label, form: form),
-    ])
-      if (_han.hasMatch(f.form)) f,
-  ];
+  /// In a Japanese lesson ([language]), only the kanji of each form are
+  /// drawn, each apart: 食べる is zoomed as 食, and 落ち着く as 落 and 着.
+  /// The kana are what the learner can read already, and are in the
+  /// heading with the word.
+  static List<({String label, String form})> zoomForms(
+    VocabItem vocab, {
+    String? language,
+  }) {
+    final japanese = Lesson.languageKeyOf(language ?? '') == 'ja';
+    final seen = <String>{};
+    return [
+      for (final f in [
+        (label: '', form: vocab.targetWord.trim()),
+        for (final other in vocab.otherForms)
+          for (final form in other.forms) (label: other.label, form: form),
+      ])
+        if (_han.hasMatch(f.form))
+          if (japanese ? _kanjiOf(f.form) : f.form case final form
+              when seen.add(form))
+            (label: f.label, form: form),
+    ];
+  }
+
+  /// The kanji of [form], each apart: 落ち着く is `落 着`.
+  static String _kanjiOf(String form) =>
+      form.characters.where((character) => _han.hasMatch(character)).join(' ');
 
   /// Whether [vocab] has Han characters to zoom into, in the word or in
   /// another form of it.
-  static bool canZoom(VocabItem vocab) => zoomForms(vocab).isNotEmpty;
+  static bool canZoom(VocabItem vocab, {String? language}) =>
+      zoomForms(vocab, language: language).isNotEmpty;
 
   static Future<void> show(
     BuildContext context,
@@ -192,7 +217,7 @@ class CharacterZoom extends StatelessWidget {
     required Widget child,
     String? language,
   }) {
-    if (!canZoom(vocab)) return child;
+    if (!canZoom(vocab, language: language)) return child;
     return Tooltip(
       message: 'Zoom characters',
       child: InkWell(
@@ -208,7 +233,7 @@ class CharacterZoom extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final word = vocab.targetWord.trim();
-    final forms = zoomForms(vocab);
+    final forms = zoomForms(vocab, language: language);
     // The heading says what the characters read as: the reading, and the
     // word when it is not drawn below (a Hangul word with its Hanja).
     final heading = {

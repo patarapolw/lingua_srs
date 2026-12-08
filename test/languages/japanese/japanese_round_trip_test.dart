@@ -209,7 +209,11 @@ void main() {
   });
 
   test('the web demo\'s Japanese lessons round-trip unchanged', () {
-    for (final name in ['japanese-meeting-people', 'japanese-eating-out']) {
+    for (final name in [
+      'japanese-meeting-people',
+      'japanese-eating-out',
+      'japanese-kanji',
+    ]) {
       final parsed = YamlParserService.parseLessonYaml(
         File('assets/demo/$name.md').readAsStringSync(),
       );

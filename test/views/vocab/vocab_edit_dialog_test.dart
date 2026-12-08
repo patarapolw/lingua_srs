@@ -154,6 +154,59 @@ void main() {
     expect(vocab.kanji, '寿司');
   });
 
+  testWidgets('Edit dialog offers on\'yomi and kun\'yomi for a kanji', (
+    tester,
+  ) async {
+    final provider = await pumpApp(tester);
+    final kanji = VocabItem(
+      targetWord: '食',
+      translation: 'eat, food',
+      pos: 'kanji',
+      onyomi: 'ショク',
+    );
+    final word = VocabItem(
+      targetWord: '食べる',
+      translation: 'to eat',
+      pos: 'verbs',
+    );
+    final lesson = Lesson(
+      title: 'Japanese',
+      targetLanguage: 'ja',
+      vocabularies: [kanji, word],
+    );
+    provider.lessons.add(lesson);
+    Future<void> edit(VocabItem vocab) async {
+      unawaited(
+        VocabEditDialog.show(
+          tester.element(find.byType(Scaffold).first),
+          vocab,
+          lessonId: lesson.id,
+        ),
+      );
+      await tester.pumpAndSettle();
+    }
+
+    // A word isn't a kanji: no fields for a kanji's readings.
+    await edit(word);
+    expect(find.byKey(const ValueKey('vocab-onyomi-field')), findsNothing);
+    expect(find.byKey(const ValueKey('vocab-kunyomi-field')), findsNothing);
+    await tester.tap(find.text('Cancel'));
+    await tester.pumpAndSettle();
+
+    await edit(kanji);
+    final onyomi = find.byKey(const ValueKey('vocab-onyomi-field'));
+    final kunyomi = find.byKey(const ValueKey('vocab-kunyomi-field'));
+    expect(tester.widget<TextField>(onyomi).controller!.text, 'ショク');
+    // Shown empty too, as a kanji's readings are what its card is about.
+    expect(tester.widget<TextField>(kunyomi).controller!.text, '');
+    await tester.enterText(kunyomi, ' た.べる / く.う ');
+    await tester.tap(find.widgetWithText(FilledButton, 'Save'));
+    await tester.pumpAndSettle();
+
+    expect(kanji.onyomi, 'ショク');
+    expect(kanji.kunyomi, 'た.べる / く.う');
+  });
+
   testWidgets('Edit dialog assumes no language without the word\'s lesson', (
     tester,
   ) async {

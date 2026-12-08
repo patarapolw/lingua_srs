@@ -259,6 +259,11 @@ class YamlParserService {
   /// Keys that hold the kanji of a Japanese word written in kana.
   static const kanjiKeys = ['kanji'];
 
+  /// Keys that hold a kanji's on'yomi and kun'yomi, in a kanji entry
+  /// ([VocabItem.isKanjiEntry]).
+  static const onyomiKeys = ['onyomi', "on'yomi", 'on', '音読み'];
+  static const kunyomiKeys = ['kunyomi', "kun'yomi", 'kun', '訓読み'];
+
   /// Keys that hold other ways a word is written, in any language.
   static const variantsKeys = ['variants', 'variant'];
 

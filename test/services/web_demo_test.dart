@@ -95,6 +95,7 @@ void main() {
         ['Chinese basics'],
         ['Japanese basics'],
         ['Japanese basics'],
+        ['Japanese basics'],
       ],
     );
   });
@@ -161,6 +162,7 @@ void main() {
         'At the restaurant',
         'Meeting people',
         'Eating out',
+        'Kanji',
       ],
     );
     // It opens on the first sample's language, not the last one imported.
@@ -209,9 +211,15 @@ void main() {
       );
       await tester.pump(const Duration(milliseconds: 20));
     }
-    expect([
-      for (final lesson in provider.lessons) lesson.displayTitle,
-    ], unorderedEquals(['Polite words', 'Meeting people', 'Eating out']));
+    expect(
+      [for (final lesson in provider.lessons) lesson.displayTitle],
+      unorderedEquals([
+        'Polite words',
+        'Meeting people',
+        'Eating out',
+        'Kanji',
+      ]),
+    );
     expect(provider.activeLanguage, 'zh-cn');
     final prefs = await SharedPreferences.getInstance();
     expect(prefs.getBool('web_demo_seeded'), isNull);
@@ -234,9 +242,11 @@ void main() {
     };
     expect(samples.first.lesson.languageKey, 'ja');
     expect(words['学生']!.reading, 'がくせい');
-    expect(words['すし']!.kanji, '寿司');
+    expect(words['すし']!.kanji, '寿司 / 鮨');
     expect(words['食べる']!.reading, 'たべる');
     expect(words['おいしい']!.kanji, '美味しい');
+    expect(words['食']!.isKanjiEntry, isTrue);
+    expect(words['食']!.kunyomi, 'た.べる / く.う');
   });
 
   testWidgets('the apps do not get the sample lessons', (tester) async {
