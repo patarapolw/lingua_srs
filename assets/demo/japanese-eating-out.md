@@ -1,45 +1,46 @@
 ---
 target: ja
+meaning: en
 vocabulary:
   nouns:
-    - ja: すし
+    - target: すし
       kanji: 寿司
-      en: sushi
+      meaning: sushi
       examples:
-        - ja: "**すし**が好きです。"
-          en: "I like **sushi**."
-    - ja: 水
+        - target: "**すし**が好きです。"
+          meaning: "I like **sushi**."
+    - target: 水
       reading: みず
-      en: water
+      meaning: water
       examples:
-        - ja: "**水**をください。"
-          en: "**Water**, please."
+        - target: "**水**をください。"
+          meaning: "**Water**, please."
   verbs:
-    - ja: 食べる
+    - target: 食べる
       reading: たべる
-      en: to eat
+      meaning: to eat
       examples:
-        - ja: "昨日、すしを**食べました**。"
-          en: "I **ate** sushi yesterday."
-    - ja: 飲む
+        - target: "昨日、すしを**食べました**。"
+          meaning: "I **ate** sushi yesterday."
+    - target: 飲む
       reading: のむ
-      en: to drink
+      meaning: to drink
       examples:
-        - ja: "朝、お茶を**飲みます**。"
-          en: "I **drink** tea in the morning."
-    - ja: 行く
+        - target: "朝、お茶を**飲みます**。"
+          meaning: "I **drink** tea in the morning."
+    - target: 行く
       reading: いく
-      en: to go
+      meaning: to go
       examples:
-        - ja: "レストランに**行きましょう**。"
-          en: "Let's **go** to a restaurant."
+        - target: "レストランに**行きましょう**。"
+          meaning: "Let's **go** to a restaurant."
   adjectives:
-    - ja: おいしい
+    - target: おいしい
       kanji: 美味しい
-      en: delicious
+      meaning: delicious
       examples:
-        - ja: "このラーメンは**おいしかった**。"
-          en: "This ramen **was delicious**."
+        - target: "このラーメンは**おいしかった**。"
+          meaning: "This ramen **was delicious**."
 ---
 
 # Eating out

@@ -99,6 +99,31 @@ void main() {
     );
   });
 
+  test('the samples are written as docs/lesson-format.md shows (#352)', () {
+    for (final sample in WebDemo.sampleLessons) {
+      final text = File(sample.asset).readAsStringSync();
+      final frontmatter = text.substring(0, text.indexOf('\n---', 4));
+      // The languages named at the top, and target/meaning in entries,
+      // not the older language-code keys (`ko:`, `en:`).
+      expect(
+        frontmatter,
+        matches(RegExp(r'^target: \S+\nmeaning: \S+$', multiLine: true)),
+        reason: sample.asset,
+      );
+      // The codes docs/lesson-format.md lists as older word and meaning
+      // keys.
+      final codeKey = RegExp(
+        r'^\s*(?:- )?(ko|ja|zh|cmn|yue|es|fr|de|ru|it|pt|ar|en):',
+        multiLine: true,
+      );
+      expect(
+        codeKey.allMatches(frontmatter).map((m) => m[0]!.trim()),
+        isEmpty,
+        reason: sample.asset,
+      );
+    }
+  });
+
   test(
     'the Chinese samples are simplified, with pinyin for every word',
     () async {

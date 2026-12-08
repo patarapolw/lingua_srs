@@ -1,34 +1,36 @@
 ---
+target: ko
+meaning: en
 vocabulary:
   nouns:
-    - ko: 커피
-      en: coffee
+    - target: 커피
+      meaning: coffee
       examples:
-        - ko: "**커피** 한 잔 주세요."
-          en: "One **coffee**, please."
-    - ko: 물
-      en: water
+        - target: "**커피** 한 잔 주세요."
+          meaning: "One **coffee**, please."
+    - target: 물
+      meaning: water
       examples:
-        - ko: "**물** 좀 주세요."
-          en: "Some **water**, please."
+        - target: "**물** 좀 주세요."
+          meaning: "Some **water**, please."
   verbs:
-    - ko: 마시다
-      en: to drink
+    - target: 마시다
+      meaning: to drink
       examples:
-        - ko: "아침에 커피를 **마셔요**."
-          en: "I **drink** coffee in the morning."
-    - ko: 주다
-      en: to give
+        - target: "아침에 커피를 **마셔요**."
+          meaning: "I **drink** coffee in the morning."
+    - target: 주다
+      meaning: to give
       examples:
-        - ko: "친구에게 책을 **줬어요**."
-          en: "I **gave** a book to my friend."
+        - target: "친구에게 책을 **줬어요**."
+          meaning: "I **gave** a book to my friend."
   counters:
-    - ko: 한 잔
-      en: one cup
+    - target: 한 잔
+      meaning: one cup
       disambiguation: a drink
       examples:
-        - ko: "커피 **한 잔** 주세요."
-          en: "**One** coffee, please."
+        - target: "커피 **한 잔** 주세요."
+          meaning: "**One** coffee, please."
 ---
 
 # At the café
