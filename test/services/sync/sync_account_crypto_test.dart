@@ -60,7 +60,9 @@ void main() {
   // The app used cryptography_plus's DartArgon2id until #167 moved it to
   // hashlib's, which is faster. Both must give the same master key, or
   // accounts made before the change could no longer sign in. The known-answer
-  // test above checks one case; this checks odd emails and passwords too.
+  // test above checks one case, reader@example.com, so it isn't repeated
+  // here: each case runs Argon2id twice at full cost (64 MiB, 3 passes),
+  // once in the slower DartArgon2id. This checks odd emails and passwords.
   test('Argon2id gives the same bytes as the earlier implementation', () async {
     const earlier = DartArgon2id(
       memory: 65536,
@@ -69,7 +71,6 @@ void main() {
       hashLength: 32,
     );
     final cases = [
-      ('reader@example.com', 'TEST-ONLY-CRYPTO-PASSWORD'),
       ('a@b.c', 'x'),
       for (var seed = 0; seed < 2; seed++)
         (
