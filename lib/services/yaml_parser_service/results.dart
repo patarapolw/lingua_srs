@@ -325,6 +325,9 @@ typedef NewWordSuggestion = ({
   /// is read differently is the one to split off.
   String? reading,
 
+  /// Its kanji, when the AI gives them: a Japanese word written in kana.
+  String? kanji,
+
   /// Notes on the new word, or empty.
   String notes,
 
