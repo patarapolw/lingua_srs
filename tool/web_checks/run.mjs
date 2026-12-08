@@ -447,15 +447,35 @@ const checks = {
     // The new lesson is last, so its Study button is the last one.
     await app.page.getByRole('button', { name: 'Study', exact: true }).last().click();
     await app.text(/(^|\D)1 \/ 120(\D|$)/);
-    const at100 = app.page.getByText(/(^|\D)100 \/ 120(\D|$)/);
-    // Good, with an Again now and then, so both counts reach two digits.
-    for (let i = 0; i < 200 && (await at100.count()) === 0; i++) {
-      await app.tap('Show Answer', { settle: 150 });
-      await app.tap(i % 8 === 3 ? 'Again' : 'Good', { settle: 150 });
+    // Good, with an Again now and then, so both counts reach two digits,
+    // until the counter has three digits: any of 100-119 / 120 is the hard
+    // case. With the study shortcuts (Enter shows the answer, 1 is Again and
+    // 3 Good), in bursts: tapping the buttons, each found through the
+    // accessibility tree and followed by a pause, took 75 s on CI (#457).
+    // Keys pressed back to back are sometimes dropped, so each burst is the
+    // ratings still missing to reach 100, and the counter is read again
+    // after it. A rating moves the counter at most one, so a burst can't
+    // pass 100 unless the counter was read late, by a few cards at most.
+    const counterNow = async () => {
+      await app.page.waitForTimeout(300);
+      const title = app.page.getByText(/(^|\D)\d+ \/ 120(\D|$)/).first();
+      return Number((await title.textContent()).match(/(\d+) \/ 120/)[1]);
+    };
+    let ratings = 0;
+    for (let burst = 0; burst < 20; burst++) {
+      const shown = await counterNow();
+      if (shown >= 100) break;
+      for (let i = shown; i < 100; i++, ratings++) {
+        await app.page.keyboard.press('Enter');
+        await app.page.keyboard.press(ratings % 8 === 3 ? 'Digit1' : 'Digit3');
+      }
     }
-    await app.page.waitForTimeout(800);
+    await app.page.waitForTimeout(500);
+    const shown = await counterNow();
+    console.log(`    counter at ${shown} / 120 after ${ratings} ratings pressed`);
+    expect(shown >= 100 && shown < 120, `the counter shows ${shown} / 120, not 100-119`);
     await app.shot('card-100');
-    await app.counterWhole('100 / 120', 0.7);
+    await app.counterWhole(`${shown} / 120`, 0.7);
     expect(
       (await app.page.getByText(/✗ \d\d/).count()) > 0,
       'the ✗ count has not reached two digits',

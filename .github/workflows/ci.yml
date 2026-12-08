@@ -104,7 +104,7 @@ jobs:
   # request builds it and runs all its checks in a real browser, the
   # runner's installed Chrome (docs/web-demo.md). In a job of its own, beside
   # `check`: a web build needs none of the GTK and Rust setup there, and the
-  # checks take about 4 minutes, 1.2 of it phone-long-counter.
+  # checks take a few minutes, phone-long-counter the longest (about 40 s).
   web:
     runs-on: ubuntu-latest
     timeout-minutes: 20
