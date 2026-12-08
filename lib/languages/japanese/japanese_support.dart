@@ -18,8 +18,8 @@ class JapaneseSupport extends LanguageSupport {
   @override
   String get aiLessonWordFields =>
       '- "reading": the kana reading of a word written in kanji.\n'
-      '- "kanji": for a word usually written in kana (すし), its most '
-      'common kanji form (寿司), when it has one.\n';
+      '- "kanji": for a word usually written in kana, its most common '
+      'kanji form, when it has one.\n';
 
   @override
   String get aiSectionWordFields =>
@@ -31,9 +31,8 @@ class JapaneseSupport extends LanguageSupport {
   /// as it is usually written, with its most common kanji form (#357).
   static const _aiWriting =
       'Write each word as it is usually written: in kanji, with its kana '
-      '`reading` (食べる, reading たべる), or in kana when it is usually '
-      'written in kana, with its most common kanji form as `kanji` when it '
-      'has one (すし, kanji 寿司). ';
+      '`reading`, or in kana when it is usually written in kana, with its '
+      'most common kanji form as `kanji` when it has one. ';
 
   @override
   ({String instruction, String yaml}) aiVocabularyYamlFields(String language) =>

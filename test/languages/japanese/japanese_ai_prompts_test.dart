@@ -27,7 +27,7 @@ void main() {
         lesson('ja'),
       ).first.content;
       expect(prompt, contains('"kanji": "…"'));
-      expect(prompt, contains('its most common kanji form (寿司)'));
+      expect(prompt, contains('usually written in kana, its most common'));
     });
 
     test('reading a Vocabulary section takes the kanji it gives', () {
@@ -44,7 +44,7 @@ void main() {
         lesson('ja'),
       );
       expect(instructions, contains('as it is usually written'));
-      expect(instructions, contains('(すし, kanji 寿司)'));
+      expect(instructions, contains('most common kanji form as `kanji`'));
       expect(instructions, contains('      reading: "..."\n'));
       expect(instructions, contains('      kanji: "..."\n'));
     });
@@ -68,6 +68,25 @@ void main() {
       ).first.content;
       expect(split, contains('"kanji":"..."'));
       expect(split, contains('`kanji` is for a word written in kana'));
+    });
+
+    test('name no example words, which the AI could copy', () {
+      final prompts = [
+        ja.aiLessonWordFields,
+        ja.aiSectionWordFields,
+        LessonAiPrompt.vocabularyYamlInstructions(lesson('ja')),
+        NewWordSuggestions.instructions(
+          targetLanguage: 'ja',
+          meaningLanguage: 'English',
+          targetWord: '行く',
+          translation: 'to go',
+        ),
+      ];
+      for (final prompt in prompts) {
+        for (final word in ['すし', '寿司', '食べる', 'たべる']) {
+          expect(prompt, isNot(contains(word)));
+        }
+      }
     });
 
     test('other languages are not asked for kanji', () {
