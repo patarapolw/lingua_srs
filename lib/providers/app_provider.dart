@@ -11,6 +11,7 @@ import 'package:flutter/services.dart' show PlatformException;
 import 'package:http/http.dart' as http;
 import 'package:uuid/uuid.dart';
 
+import '../languages/han_locale.dart';
 import '../languages/language_support.dart';
 import '../models/ai_discussion_message.dart';
 import '../models/lesson.dart';
@@ -54,6 +55,7 @@ import '../services/ai/suggested_question_taps.dart';
 import '../services/ai/typed_questions.dart';
 import '../services/ai/vocab_ai_service.dart';
 import '../services/fallback_fonts.dart';
+import '../services/han_fonts.dart';
 import '../services/lesson/vocabulary_section_move.dart';
 import '../services/perf_log.dart';
 import '../services/web_demo.dart';
@@ -268,7 +270,11 @@ class AppProvider extends _AppProviderState
     // opens, in the frame that shows it (#403).
     _indexSentences();
     // On the web, with the spinner still up: else Korean and Chinese text
-    // shows as tofu on each screen until its fonts arrive.
+    // shows as tofu on each screen until its fonts arrive. Each Han
+    // language's own font first, so Flutter's fallback isn't asked for the
+    // characters it has (#474).
+    await HanFonts.load(_hanTextsByLanguage())
+        .timeout(HanFonts.timeout, onTimeout: () {});
     await FallbackFonts.preload(_libraryTexts());
 
     _isLoading = false;
@@ -288,6 +294,35 @@ class AppProvider extends _AppProviderState
       yield sentence.translationText;
       yield sentence.notes;
     }
+  }
+
+  /// The text of each language written with Han characters, by
+  /// [Lesson.languageKey], for [HanFonts.load]: its lessons, and the
+  /// sentences of its Sentence Pool. Made only as it is read, which off the
+  /// web it isn't.
+  Map<String, Iterable<String>> _hanTextsByLanguage() {
+    final keys = [
+      for (final language in languages)
+        if (HanLocale.of(language) != null) language,
+    ];
+    if (keys.isEmpty) return const {};
+    Iterable<String> textsOf(String key) sync* {
+      for (final lesson in _lessons) {
+        if (lesson.languageKey == key) yield jsonEncode(lesson.toJson());
+      }
+      final code = Lesson.languageCodeOf(key);
+      final languageOf = _sentenceLanguages({
+        for (final language in languages) Lesson.languageCodeOf(language),
+      });
+      for (final sentence in _sentences) {
+        if (languageOf[sentence.id] == code) {
+          yield sentence.targetText;
+          yield sentence.notes;
+        }
+      }
+    }
+
+    return {for (final key in keys) key: textsOf(key)};
   }
 
   /// Adds the web demo's sample lessons ([WebDemo.samplesToAdd]): all of
@@ -325,6 +360,12 @@ class AppProvider extends _AppProviderState
       await StorageService.saveSentences(_sentences);
     });
     notifyListeners();
+    _loadNewHanFonts();
+  }
+
+  @override
+  void _loadNewHanFonts() {
+    if (HanFonts.enabled) unawaited(HanFonts.load(_hanTextsByLanguage()));
   }
 }
 

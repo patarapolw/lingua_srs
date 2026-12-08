@@ -380,6 +380,7 @@ mixin _ImportArea on _AppProviderState {
   Future<void> _saveImportedLessons() async {
     await StorageService.saveSentences(_sentences);
     await StorageService.saveLessons(_lessons);
+    _loadNewHanFonts();
   }
 
   /// The saved lesson [incoming] would update, and whether that has to be

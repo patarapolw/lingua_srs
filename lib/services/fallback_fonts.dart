@@ -8,6 +8,8 @@ import 'dart:ui' as ui;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/painting.dart';
 
+import 'han_fonts.dart';
+
 /// On the web, Flutter draws text with Roboto only, until it finds
 /// characters Roboto lacks: then it downloads the Noto fonts for them from
 /// Google Fonts and draws again. Until they arrive, those characters show as
@@ -87,7 +89,8 @@ abstract final class FallbackFonts {
   }
 
   /// The characters of [texts] that need a fallback font, with
-  /// [appSymbols], that no earlier [preload] asked for, each once.
+  /// [appSymbols], that no earlier [preload] asked for, each once. Those a
+  /// language's own font has ([HanFonts.covers]) are left to it.
   static String charactersToLoad(Iterable<String> texts) {
     final found = <int>{
       for (final rune in appSymbols.runes)
@@ -95,7 +98,11 @@ abstract final class FallbackFonts {
     };
     for (final text in texts) {
       for (final rune in text.runes) {
-        if (needsFallback(rune) && !_requested.contains(rune)) found.add(rune);
+        if (needsFallback(rune) &&
+            !_requested.contains(rune) &&
+            !HanFonts.covers(rune)) {
+          found.add(rune);
+        }
       }
     }
     return String.fromCharCodes(found);
