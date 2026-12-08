@@ -51,6 +51,8 @@ class _LessonKeys {
     ...YamlParserService.hanjaKeys,
     ...YamlParserService.kanjiKeys,
     ...YamlParserService.variantsKeys,
+    ...YamlParserService.onyomiKeys,
+    ...YamlParserService.kunyomiKeys,
   };
 
   /// Chinese by any of its codes: a `zh:` word in a `target: yue` lesson.
@@ -422,6 +424,8 @@ YamlParseResult _parseLessonYaml(
       String hanja = '';
       String kanji = '';
       String variants = '';
+      String onyomi = '';
+      String kunyomi = '';
       String? vocabId;
       String? vocabAudio;
       String? ttsText;
@@ -502,6 +506,18 @@ YamlParseResult _parseLessonYaml(
           if (variants.isNotEmpty) {
             formKeys[VocabSource.variantsField] = field.key;
           }
+        } else if (YamlParserService.onyomiKeys.contains(fKey) &&
+            onyomi.isEmpty) {
+          onyomi = _formText(field.value);
+          if (onyomi.isNotEmpty) {
+            formKeys[VocabSource.onyomiField] = field.key;
+          }
+        } else if (YamlParserService.kunyomiKeys.contains(fKey) &&
+            kunyomi.isEmpty) {
+          kunyomi = _formText(field.value);
+          if (kunyomi.isNotEmpty) {
+            formKeys[VocabSource.kunyomiField] = field.key;
+          }
         }
       }
 
@@ -578,6 +594,8 @@ YamlParseResult _parseLessonYaml(
           hanja: hanja,
           kanji: kanji,
           variants: variants,
+          onyomi: onyomi,
+          kunyomi: kunyomi,
           pos: sectionPath.last,
           sectionPath: sectionPath,
           audioUrl: vocabAudio,
@@ -596,6 +614,8 @@ YamlParseResult _parseLessonYaml(
           hanja: hanja,
           kanji: kanji,
           variants: variants,
+          onyomi: onyomi,
+          kunyomi: kunyomi,
           sectionPath: sectionPath,
           examples: [
             for (final id in itemSentenceIds)

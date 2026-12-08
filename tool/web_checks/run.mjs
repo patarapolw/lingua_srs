@@ -627,7 +627,7 @@ const checks = {
   async 'phone-japanese-samples'(app, { newApp }) {
     await app.tap('Language:');
     await app.tap(/Japanese/, { role: 'menuitem', settle: 1500 });
-    for (const title of ['Meeting people', 'Eating out']) {
+    for (const title of ['Meeting people', 'Eating out', 'Kanji']) {
       await app.button(title).waitFor();
     }
     await app.shot('lessons');
@@ -653,6 +653,43 @@ const checks = {
       'the Korean samples were added again',
     );
     await earlier.shot('returning');
+  },
+
+  /// #357: a kanji's card shows its readings and the words of the
+  /// Japanese lessons written with it, and zooming into a word shows the
+  /// meaning and readings of each of its kanji.
+  async 'phone-kanji-card'(app) {
+    await app.tap('Language:');
+    await app.tap(/Japanese/, { role: 'menuitem', settle: 1500 });
+    // A lesson opens in the reader; its words and Study are under View
+    // Vocabulary.
+    await app.tap('Kanji', { settle: 1500 });
+    await app.tap('View Vocabulary', { settle: 1500 });
+    await app.tap('Study (');
+    await app.text(/(^|\D)1 ?\/ ?5(\D|$)/);
+    await app.shot('kanji-front');
+    await app.tap('Show Answer');
+    // The card's text is in its group's label; the readings are tags.
+    const shown = (re) => app.page.getByText(re).or(app.page.getByLabel(re)).first();
+    await shown(/Words with ./).waitFor();
+    await app.button(/^On: /).waitFor();
+    await app.button(/^Kun: /).waitFor();
+    await app.shot('kanji-back');
+    await app.tap('Back');
+    if (await app.button('Leave').count()) await app.tap('Leave');
+    await app.tap('Back');
+    await app.tap('Back');
+
+    await app.tap('Eating out', { settle: 1500 });
+    await app.tap('View Vocabulary', { settle: 1500 });
+    // Verbs come after the adjectives and nouns: scrolls down to 食べる.
+    const word = app.button(/^Zoom characters\s+食べる$/);
+    for (let i = 0; i < 30 && !(await word.count()); i++) await app.scroll(400);
+    await word.tap();
+    await app.page.waitForTimeout(1000);
+    await shown(/eat, food/).waitFor();
+    await shown(/On ショク/).waitFor();
+    await app.shot('zoom');
   },
 
   /// #421: in the reader, a spoiler is blurred until tapped.

@@ -157,6 +157,8 @@ class LessonExportService {
       ('hanja', vocab.hanja),
       ('kanji', vocab.kanji),
       ('variants', vocab.variants),
+      ('onyomi', vocab.onyomi),
+      ('kunyomi', vocab.kunyomi),
     ]) {
       if (value.isNotEmpty) entry[key] = YamlParserService.formYaml(value);
     }

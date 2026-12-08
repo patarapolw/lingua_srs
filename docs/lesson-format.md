@@ -113,8 +113,33 @@ The card shows the alternatives with a slash between them (*shéi / shuí*, *Tra
 - **`simplified`** and **`traditional`** record both forms of a Chinese word, whichever one the lesson is written in. The card shows the form that differs from the word itself: a `学生` card shows *Traditional: 學生*.
 - **`hanja`** is the Hanja of a Korean word, shown as *Hanja: 學生*. Leave it out for a native Korean word. A word with more than one Hanja form for the same meaning lists them all, such as a full and an abbreviated character (`target: 국`, `hanja: [國, 国]`).
 - **`kanji`** is the kanji of a Japanese word written in kana (`target: すし`, `kanji: 寿司`), shown as *Kanji: 寿司*. A word written in kanji takes a `reading` instead.
+- **`onyomi`** and **`kunyomi`** are the readings of a kanji studied on its own, in a `kanji` section (see [Kanji](#kanji) below).
 - **`variants`** (or `variant`) is how else the word is written, in any language: another spelling (`color`, `variants: colour`; `짜장면`, `variants: 자장면`) or a variant character (`寿司`, `variants: 鮨`). It is shown as *Also written: colour*.
 - **`target:`** names the lesson's language, with its region or script (`zh-CN`, `zh-TW`, `zh-Hant`); it is kept, and picks the text-to-speech voice (Taiwanese for `zh-TW` and `zh-Hant`, Cantonese for `zh-HK` and `zh-MO`, mainland otherwise). Language-code keys are the language alone (`zh:`, not `zh-TW:`). A Cantonese or Mandarin lesson can also be keyed by its own code: `target: yue` with `yue:` entries, or `target: cmn` with `cmn:`. Without `target:`, the language is taken from a language-code key (`zh:`; not `en:`, taken for the meaning). With neither, it is the one the script of the words shows: Korean for Hangul, Japanese for kana, and for Han characters alone Chinese, or Japanese when the lesson has kana elsewhere; for a lesson without words, the script of its text. Latin text alone could be many languages, and neither do words in both Hangul and kana decide, so then the app asks which language the lesson is in when it is imported: in **Add Lessons**, with a **Choose language** button over the preview; for files, folders and ZIP archives, once for all the lessons that need it. A file imported before keeps the language its lesson has. Adding `target:` to the file skips the question. A region that says nothing more than the language is dropped: `ko-KR` is `ko`, `ja-JP` is `ja`, `th-TH` is `th`, and likewise `vi-VN`, `id-ID`, `tr-TR`, `de-DE`, `it-IT`, `ru-RU`, `pl-PL`, `uk-UA`, `cs-CZ`, `hu-HU`, `ro-RO`, `el-GR`, `he-IL`, `hi-IN`, `fi-FI` and `da-DK`. A region that tells a variant apart is kept (`pt-BR`, `en-GB`, `de-AT`), and Chinese, English, Spanish, Portuguese, French and Arabic always keep theirs.
+
+## Kanji
+
+A Japanese lesson can study kanji on their own: put them in a `kanji` (or `漢字`) section, each with its meaning and its readings, `onyomi` and `kunyomi` (or `on`/`kun`, `on'yomi`/`kun'yomi`, `音読み`/`訓読み`). Either can list more than one, as other readings do.
+
+```yaml
+target: ja
+meaning: en
+vocabulary:
+  kanji:
+    - target: "食"
+      onyomi: "ショク"
+      kunyomi: ["た.べる", "く.う"]
+      meaning: "eat, food"
+  verbs:
+    - target: "食べる"
+      reading: "たべる"
+      meaning: "to eat"
+```
+
+- A kanji gets one card, from the kanji to its meaning. Cards from a kanji to each of its readings are not made yet (#470).
+- The back of the card shows its readings (*On: ショク*, *Kun: た.べる / く.う*) and the words in your lessons of the same language that are written with it, with their meanings (*食べる to eat*). A word counts when the kanji is in the word, its `kanji` or its `variants`.
+- Zooming into a word's characters draws its kanji alone, each apart (食べる as 食), and shows, under them, the meaning and readings of each kanji that is in a `kanji` section of a lesson of the same language.
+- The vocabulary editor has *On'yomi* and *Kun'yomi* fields for an entry in a `kanji` section. They are exported, backed up, synced and written back to the lesson file like other readings.
 
 ## Markdown frontmatter
 

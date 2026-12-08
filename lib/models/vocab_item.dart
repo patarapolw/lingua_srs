@@ -23,6 +23,8 @@ class VocabSource {
   final String hanja;
   final String kanji;
   final String variants;
+  final String onyomi;
+  final String kunyomi;
   final List<String> sectionPath;
 
   static const readingField = 'reading';
@@ -31,6 +33,8 @@ class VocabSource {
   static const hanjaField = 'hanja';
   static const kanjiField = 'kanji';
   static const variantsField = 'variants';
+  static const onyomiField = 'onyomi';
+  static const kunyomiField = 'kunyomi';
 
   /// The names of the reading and form fields, as saved.
   static const formFields = [
@@ -40,6 +44,8 @@ class VocabSource {
     hanjaField,
     kanjiField,
     variantsField,
+    onyomiField,
+    kunyomiField,
   ];
 
   /// The word's examples in the file, as [VocabItem.exampleKey] names them.
@@ -54,6 +60,8 @@ class VocabSource {
     this.hanja = '',
     this.kanji = '',
     this.variants = '',
+    this.onyomi = '',
+    this.kunyomi = '',
     this.sectionPath = const [],
     this.examples = const [],
   });
@@ -67,6 +75,8 @@ class VocabSource {
     if (hanja.isNotEmpty) hanjaField: hanja,
     if (kanji.isNotEmpty) kanjiField: kanji,
     if (variants.isNotEmpty) variantsField: variants,
+    if (onyomi.isNotEmpty) onyomiField: onyomi,
+    if (kunyomi.isNotEmpty) kunyomiField: kunyomi,
     'sectionPath': sectionPath,
     'examples': examples,
   };
@@ -86,6 +96,8 @@ class VocabSource {
       hanja: json[hanjaField] as String? ?? '',
       kanji: json[kanjiField] as String? ?? '',
       variants: json[variantsField] as String? ?? '',
+      onyomi: json[onyomiField] as String? ?? '',
+      kunyomi: json[kunyomiField] as String? ?? '',
       sectionPath: strings(json['sectionPath']),
       examples: strings(json['examples']),
     );
@@ -119,6 +131,13 @@ class VocabItem {
   /// (colour for color, 자장면 for 짜장면) or a variant character (鮨 for
   /// 寿司). Empty when not given.
   String variants;
+
+  /// The on'yomi and kun'yomi of a kanji entry ([isKanjiEntry]): its
+  /// Chinese-derived readings in katakana (ショク) and its native Japanese
+  /// ones in hiragana (た.べる), each with its alternatives. Empty when not
+  /// given, as for every other word.
+  String onyomi;
+  String kunyomi;
   String pos; // Part of speech or category (e.g. nouns, verbs, adjectives)
   List<String> sectionPath;
   List<String> sentenceIds; // Reference to sentences in the pool
@@ -147,6 +166,8 @@ class VocabItem {
     this.hanja = '',
     this.kanji = '',
     this.variants = '',
+    this.onyomi = '',
+    this.kunyomi = '',
     required this.pos,
     List<String>? sectionPath,
     String? audioUrl,
@@ -284,6 +305,8 @@ class VocabItem {
     VocabSource.hanjaField => hanja,
     VocabSource.kanjiField => kanji,
     VocabSource.variantsField => variants,
+    VocabSource.onyomiField => onyomi,
+    VocabSource.kunyomiField => kunyomi,
     _ => throw ArgumentError.value(field, 'field'),
   };
 
@@ -310,6 +333,26 @@ class VocabItem {
   /// The ways [reading] says the word is read, alternatives of one another
   /// (誰 is shéi or shuí). Empty when there is no reading.
   List<String> get readings => variantsOf(reading);
+
+  /// The section names that make an entry a kanji entry: a card for one
+  /// character, with its meaning and its on'yomi and kun'yomi (#357).
+  static const kanjiSections = {'kanji', '漢字'};
+
+  /// Whether this entry is a kanji, not a word: it is under a `kanji:`
+  /// section of the vocabulary. Its card asks for the kanji's meaning, and
+  /// its back shows [kanjiReadings] and the words that use it.
+  bool get isKanjiEntry => categoryLabels.any(
+    (label) => kanjiSections.contains(label.trim().toLowerCase()),
+  );
+
+  /// The on'yomi and kun'yomi, labelled, for the back of a kanji's card
+  /// and the character zoom: each with its alternatives, and left out
+  /// when empty.
+  List<({String label, List<String> readings})> get kanjiReadings => [
+    for (final (label, value) in [('On', onyomi), ('Kun', kunyomi)])
+      if (variantsOf(value) case final readings when readings.isNotEmpty)
+        (label: label, readings: readings),
+  ];
 
   /// The other ways this word is written, labelled, for the back of a card:
   /// its simplified and traditional forms, its Hanja or kanji, and the
@@ -354,6 +397,8 @@ class VocabItem {
       hanja: hanja,
       kanji: kanji,
       variants: variants,
+      onyomi: onyomi,
+      kunyomi: kunyomi,
       pos: pos,
       sectionPath: [...sectionPath],
       audioUrl: audioUrl,
@@ -391,6 +436,8 @@ class VocabItem {
     if (hanja.isNotEmpty) 'hanja': hanja,
     if (kanji.isNotEmpty) 'kanji': kanji,
     if (variants.isNotEmpty) 'variants': variants,
+    if (onyomi.isNotEmpty) 'onyomi': onyomi,
+    if (kunyomi.isNotEmpty) 'kunyomi': kunyomi,
     'pos': pos,
     'sectionPath': sectionPath,
     'audioUrl': audioUrl,
@@ -419,6 +466,8 @@ class VocabItem {
     hanja: json['hanja'] as String? ?? '',
     kanji: json['kanji'] as String? ?? '',
     variants: json['variants'] as String? ?? '',
+    onyomi: json['onyomi'] as String? ?? '',
+    kunyomi: json['kunyomi'] as String? ?? '',
     pos: json['pos'] as String? ?? 'general',
     sectionPath: (json['sectionPath'] as List<dynamic>?)
         ?.map((e) => e.toString())

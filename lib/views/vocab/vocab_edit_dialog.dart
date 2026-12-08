@@ -101,6 +101,8 @@ class _VocabEditDialogState extends State<VocabEditDialog>
   late TextEditingController _traditionalCtrl;
   late TextEditingController _hanjaCtrl;
   late TextEditingController _kanjiCtrl;
+  late TextEditingController _onyomiCtrl;
+  late TextEditingController _kunyomiCtrl;
   late TextEditingController _variantsCtrl;
   late TextEditingController _posCtrl;
   late TextEditingController _audioCtrl;
@@ -698,6 +700,8 @@ class _VocabEditDialogState extends State<VocabEditDialog>
     _traditionalCtrl,
     _hanjaCtrl,
     _kanjiCtrl,
+    _onyomiCtrl,
+    _kunyomiCtrl,
     _variantsCtrl,
     _posCtrl,
     _audioCtrl,
@@ -720,6 +724,8 @@ class _VocabEditDialogState extends State<VocabEditDialog>
     _traditionalCtrl.dispose();
     _hanjaCtrl.dispose();
     _kanjiCtrl.dispose();
+    _onyomiCtrl.dispose();
+    _kunyomiCtrl.dispose();
     _variantsCtrl.dispose();
     _posCtrl.dispose();
     _audioCtrl.dispose();
@@ -742,6 +748,8 @@ class _VocabEditDialogState extends State<VocabEditDialog>
     _traditionalCtrl = TextEditingController(text: widget.vocab.traditional);
     _hanjaCtrl = TextEditingController(text: widget.vocab.hanja);
     _kanjiCtrl = TextEditingController(text: widget.vocab.kanji);
+    _onyomiCtrl = TextEditingController(text: widget.vocab.onyomi);
+    _kunyomiCtrl = TextEditingController(text: widget.vocab.kunyomi);
     _variantsCtrl = TextEditingController(text: widget.vocab.variants);
     _posCtrl = TextEditingController(text: widget.vocab.pos);
     _audioCtrl = TextEditingController(text: widget.vocab.audioUrl ?? '');
@@ -1873,6 +1881,28 @@ class _VocabEditDialogState extends State<VocabEditDialog>
           support.readingHint,
         ),
       ],
+      // A kanji entry's readings: shown with the reading, not folded
+      // into Other forms, as they are what its card is about.
+      for (final (key, controller, label, hint, saved) in [
+        (
+          'vocab-onyomi-field',
+          _onyomiCtrl,
+          "On'yomi",
+          'e.g. ショク',
+          widget.vocab.onyomi,
+        ),
+        (
+          'vocab-kunyomi-field',
+          _kunyomiCtrl,
+          "Kun'yomi",
+          'e.g. た.べる / く.う',
+          widget.vocab.kunyomi,
+        ),
+      ])
+        if (widget.vocab.isKanjiEntry || saved.isNotEmpty) ...[
+          const SizedBox(height: 16),
+          fieldOf(key, controller, label, hint),
+        ],
       for (final form in shown) ...[
         const SizedBox(height: 16),
         fieldOf(form.key, form.controller, form.label, form.hint),
@@ -2037,6 +2067,8 @@ class _VocabEditDialogState extends State<VocabEditDialog>
     widget.vocab.traditional = _traditionalCtrl.text.trim();
     widget.vocab.hanja = _hanjaCtrl.text.trim();
     widget.vocab.kanji = _kanjiCtrl.text.trim();
+    widget.vocab.onyomi = _onyomiCtrl.text.trim();
+    widget.vocab.kunyomi = _kunyomiCtrl.text.trim();
     widget.vocab.variants = _variantsCtrl.text.trim();
     widget.vocab.pos = _posCtrl.text.trim();
     widget.vocab.audioUrl = _audioCtrl.text.trim().isEmpty

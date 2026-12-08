@@ -222,7 +222,9 @@ mixin _ImportMergeArea on _AppProviderState {
       )
       ..hanja = form(base?.hanja ?? '', file.hanja, word.hanja)
       ..kanji = form(base?.kanji ?? '', file.kanji, word.kanji)
-      ..variants = form(base?.variants ?? '', file.variants, word.variants);
+      ..variants = form(base?.variants ?? '', file.variants, word.variants)
+      ..onyomi = form(base?.onyomi ?? '', file.onyomi, word.onyomi)
+      ..kunyomi = form(base?.kunyomi ?? '', file.kunyomi, word.kunyomi);
     if (base == null || !_sameNames(base.sectionPath, file.sectionPath)) {
       word
         ..pos = file.pos
