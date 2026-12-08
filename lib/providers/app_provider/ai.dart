@@ -174,14 +174,15 @@ mixin _AiArea on _AppProviderState {
   }
 
   /// The language of the lesson [vocab] is in, or null.
-  String? _languageOfVocab(VocabItem vocab) => _lessons
-      .where(
-        (lesson) => lesson.vocabularies.any(
-          (word) => identical(word, vocab) || word.id == vocab.id,
-        ),
-      )
-      .firstOrNull
-      ?.targetLanguage;
+  String? _languageOfVocab(VocabItem vocab) =>
+      _lessonOfVocab(vocab)?.targetLanguage;
+
+  /// The words a hint for a word of [language] is told apart from: those of
+  /// [language], whichever language the switch shows (#466). Without a
+  /// language, those of the language shown ([vocabGroups]).
+  List<VocabGroup> _hintGroupsOf(String? language) => language == null
+      ? vocabGroups
+      : _vocabGroupsIn(_lessonsOf(Lesson.languageKeyOf(language)), null);
 
   /// Target ➔ EN: only words with the same spelling matter. No request is
   /// made when there are none. [language] is the word's lesson language,
@@ -192,14 +193,18 @@ mixin _AiArea on _AppProviderState {
     http.Client? client,
   }) {
     return _withAi(() async {
-      final sameForm = VocabSimilarity.sameFormPool(vocab, vocabGroups);
+      final wordLanguage = language ?? _languageOfVocab(vocab);
+      final sameForm = VocabSimilarity.sameFormPool(
+        vocab,
+        _hintGroupsOf(wordLanguage),
+      );
       if (sameForm.isEmpty) {
         return const SimilarMeaningResult(hint: '', similar: []);
       }
       final prompt = VocabAiPrompts.koEnPrompt(
         vocab,
         sameForm,
-        language: language ?? _languageOfVocab(vocab),
+        language: wordLanguage,
       );
       final reply = await DeepSeekService.completeJson(
         apiKey: _deepSeekApiKey,
@@ -218,19 +223,21 @@ mixin _AiArea on _AppProviderState {
     http.Client? client,
   }) {
     return _withAi(() async {
+      final wordLanguage = language ?? _languageOfVocab(vocab);
       final sameFront = getDuplicateFrontVocabularies(
         vocab,
         CardDirection.nativeToTarget,
+        language: wordLanguage,
       );
       final pool = VocabSimilarity.shortlist(
         vocab,
-        VocabSimilarity.similarPool(vocab, vocabGroups),
+        VocabSimilarity.similarPool(vocab, _hintGroupsOf(wordLanguage)),
       );
       final prompt = VocabAiPrompts.enKoPrompt(
         vocab,
         sameFront,
         pool,
-        language: language ?? _languageOfVocab(vocab),
+        language: wordLanguage,
       );
       final reply = await DeepSeekService.completeJson(
         apiKey: _deepSeekApiKey,

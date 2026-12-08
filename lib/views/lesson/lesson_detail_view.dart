@@ -259,6 +259,7 @@ class _LessonDetailViewState extends State<LessonDetailView> {
       final duplicates = provider.getDuplicateFrontVocabularies(
         vocab,
         direction,
+        language: lesson.targetLanguage,
       );
       if (duplicates.isEmpty) continue;
 

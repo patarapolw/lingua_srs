@@ -145,6 +145,7 @@ abstract class _AppProviderState extends ChangeNotifier
   List<Lesson> get activeLessons;
   List<VocabGroup> get vocabGroups;
   List<VocabGroup> vocabGroupsOf([Set<String>? ids]);
+  List<VocabGroup> _vocabGroupsIn(Iterable<Lesson> lessons, Set<String>? ids);
   Sentence _upsertSentence(
     Sentence incoming, {
     Map<String, List<Sentence>>? bySignature,
@@ -170,8 +171,10 @@ abstract class _AppProviderState extends ChangeNotifier
   bool hasSentenceForVocab(VocabItem vocab);
   List<VocabItem> getDuplicateFrontVocabularies(
     VocabItem vocab,
-    CardDirection direction,
-  );
+    CardDirection direction, {
+    String? language,
+  });
+  Lesson? _lessonOfVocab(VocabItem vocab);
   bool get canUseAi;
   Future<void> _settleActivityRestLanguage();
   void _reuseVocabProgressFromIndex(

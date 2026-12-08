@@ -41,9 +41,15 @@ mixin _MergeArea on _AppProviderState {
 
   /// [vocabGroups], only of the words whose id is in [ids] when given.
   @override
-  List<VocabGroup> vocabGroupsOf([Set<String>? ids]) {
+  List<VocabGroup> vocabGroupsOf([Set<String>? ids]) =>
+      _vocabGroupsIn(activeLessons, ids);
+
+  /// Every distinct word of [lessons], with the lessons it is in; only the
+  /// words whose id is in [ids] when not null.
+  @override
+  List<VocabGroup> _vocabGroupsIn(Iterable<Lesson> lessons, Set<String>? ids) {
     final byId = <String, VocabGroup>{};
-    for (final lesson in activeLessons) {
+    for (final lesson in lessons) {
       for (final vocab in lesson.vocabularies) {
         if (ids != null && !ids.contains(vocab.id)) continue;
         final group = byId.putIfAbsent(

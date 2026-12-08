@@ -174,6 +174,103 @@ vocabulary:
         },
       );
 
+      test('suggestEnKoHint sends same-front cards of the word\'s language '
+          'only (#466)', () async {
+        final provider = await newProvider();
+        await provider.setDeepSeekApiKey('k');
+        final big = await provider.importYaml(adjYaml('L1', '크다', 'big'));
+        final large = await provider.importYaml(adjYaml('L2', '거대하다', 'big'));
+        final japanese = await provider.importYaml('''
+---
+target: ja
+meaning: en
+vocabulary:
+  adjectives:
+    - target: 大きい
+      meaning: big
+---
+# L3
+''');
+        for (final lesson in [big, large, japanese]) {
+          only(lesson).cardNativeToTarget.isEnabled = true;
+        }
+
+        final client = MockClient((request) async {
+          final body = jsonDecode(request.body) as Map<String, dynamic>;
+          final user = jsonDecode(
+            (body['messages'] as List)[1]['content'] as String,
+          ) as Map<String, dynamic>;
+          final sameFront = [
+            for (final entry in user['sameFront'] as List) entry['word'],
+          ];
+          expect(sameFront, ['거대하다']);
+          return ok({'hint': 'size', 'similar': []});
+        });
+
+        await provider.suggestEnKoHint(only(big), client: client);
+        provider.dispose();
+      });
+
+      test('hints compare a word with words of its own language, whichever '
+          'language is shown (#466)', () async {
+        final provider = await newProvider();
+        await provider.setDeepSeekApiKey('k');
+        await provider.importYaml(adjYaml('L1', '작다', 'small'));
+        final japanese = await provider.importYaml('''
+---
+target: ja
+meaning: en
+vocabulary:
+  adjectives:
+    - target: 大きい
+      meaning: big
+    - target: 小さい
+      meaning: small
+  nouns:
+    - target: 学生
+      meaning: student
+---
+# L2
+''');
+        await provider.importYaml('''
+---
+target: zh-CN
+meaning: en
+vocabulary:
+  nouns:
+    - target: 学生
+      meaning: student
+---
+# L3
+''');
+        await provider.setActiveLanguage('zh-cn');
+        final big = japanese.vocabularies.first;
+        final student = japanese.vocabularies.last;
+
+        // EN ➔ JA: the pool is Japanese, not the Korean or Mandarin shown.
+        final client = MockClient((request) async {
+          final body = jsonDecode(request.body) as Map<String, dynamic>;
+          final user = jsonDecode(
+            (body['messages'] as List)[1]['content'] as String,
+          ) as Map<String, dynamic>;
+          expect(user['pool'], '1|小さい|small');
+          return ok({'hint': '', 'similar': []});
+        });
+        await provider.suggestEnKoHint(big, client: client);
+
+        // JA ➔ EN: Mandarin 学生 is spelled the same but is another
+        // language's word, so nothing is asked.
+        final noRequest = MockClient((_) async {
+          fail('No request expected');
+        });
+        final result = await provider.suggestKoEnHint(
+          student,
+          client: noRequest,
+        );
+        expect(result.similar, isEmpty);
+        provider.dispose();
+      });
+
       test('suggestKoEnHint sends only same-spelling entries', () async {
         final provider = await newProvider();
         await provider.setDeepSeekApiKey('k');

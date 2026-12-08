@@ -120,6 +120,89 @@ vocabulary:
       },
     );
 
+    test('Same-front cards count only in lessons of the same language '
+        '(#466)', () async {
+      SharedPreferences.setMockInitialValues({
+        'lingua_srs_windows_legacy_migration_complete': true,
+        'lingua_srs_lessons': '[]',
+        'lingua_srs_sentences': '[]',
+      });
+      final provider = AppProvider();
+      while (provider.isLoading) {
+        await Future<void>.delayed(Duration.zero);
+      }
+
+      Future<List<VocabItem>> import(String language, String words) async {
+        final lesson = await provider.importYaml('''
+---
+target: $language
+meaning: en
+vocabulary:
+  verbs:
+$words
+---
+# Lesson $language
+''');
+        for (final vocab in lesson.vocabularies) {
+          vocab.cardNativeToTarget.isEnabled = true;
+        }
+        return lesson.vocabularies;
+      }
+
+      final japanese = await import('ja', '''
+    - target: 食べる
+      meaning: to eat
+    - target: 食う
+      meaning: to eat''');
+      final mainland = await import('zh-CN', '''
+    - target: 吃
+      meaning: to eat''');
+      final taiwan = await import('zh-TW', '''
+    - target: 喫
+      meaning: to eat''');
+
+      // Only the other Japanese card, not Mandarin's 吃 or 喫.
+      expect(
+        provider.getDuplicateFrontVocabularies(
+          japanese.first,
+          CardDirection.nativeToTarget,
+        ),
+        [japanese.last],
+      );
+      // Regions the language switch keeps apart don't warn either.
+      expect(
+        provider.getDuplicateFrontVocabularies(
+          mainland.single,
+          CardDirection.nativeToTarget,
+        ),
+        isEmpty,
+      );
+      // A word not yet in a lesson, as the edit dialog's draft, is checked
+      // against the language it is given.
+      final draft = VocabItem(
+        targetWord: '喰らう',
+        translation: 'to eat',
+        pos: 'verbs',
+      );
+      expect(
+        provider.getDuplicateFrontVocabularies(
+          draft,
+          CardDirection.nativeToTarget,
+          language: 'zh-TW',
+        ),
+        [taiwan.single],
+      );
+      expect(
+        provider.getDuplicateFrontVocabularies(
+          draft,
+          CardDirection.nativeToTarget,
+          language: 'ja',
+        ),
+        unorderedEquals(japanese),
+      );
+      provider.dispose();
+    });
+
     test(
       'Startup merges duplicate sentences in one pass and keeps audio',
       () async {
