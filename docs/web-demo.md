@@ -52,7 +52,7 @@ Flutter puts its widgets in the page as elements with a role and a name (its sem
 
 ## Deploying it
 
-The demo is a Cloudflare Worker with static assets only, configured in `tool/web_demo/wrangler.jsonc`: Cloudflare serves the files of `build/web` and runs no code. `.github/workflows/web-demo.yml` builds the demo and deploys it with Wrangler on every push to `main` that changes `lib/`, `assets/`, `web/`, the pubspec or that config, and when run by hand (*Actions → Web demo → Run workflow*). Cloudflare's own build, which has no Flutter, is not used.
+The demo is a Cloudflare Worker with static assets only, configured in `tool/web_demo/wrangler.jsonc`: Cloudflare serves the files of `build/web` and runs no code. On every push to `main`, the `deploy` job of `.github/workflows/ci.yml` deploys it with Wrangler, once every CI job has passed, with the very build the `web` job ran the checks on: a red CI never reaches the demo. `.github/workflows/web-demo.yml` builds and deploys it by hand, without the checks (*Actions → Web demo → Run workflow*), as for the first deploy. Cloudflare's own build, which has no Flutter, is not used.
 
 The config turns off the `workers.dev` and preview addresses, which would be other origins with storage apart from the demo's, and request logs: the [privacy policy](privacy-policy.md#web-demo) says the demo has no analytics.
 

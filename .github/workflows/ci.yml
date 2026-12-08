@@ -8,9 +8,11 @@ on:
 permissions:
   contents: read
 
+# A newer push cancels an older run, except on main: a run there may be
+# deploying the web demo (the deploy job below), which must not stop halfway.
 concurrency:
   group: ci-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 jobs:
   # Three jobs that run side by side, with the setup below (#457):
@@ -100,11 +102,11 @@ jobs:
       - if: matrix.tests == 'chrome'
         run: dart format --output=none --set-exit-if-changed lib test
 
-  # The web demo is live, deployed from main (web-demo.yml), so every pull
-  # request builds it and runs all its checks in a real browser, the
+  # The web demo is live, deployed from main (the deploy job below), so every
+  # pull request builds it and runs all its checks in a real browser, the
   # runner's installed Chrome (docs/web-demo.md). In a job of its own, beside
-  # `check`: a web build needs none of the GTK and Rust setup there, and the
-  # checks take a few minutes, phone-long-counter the longest (about 40 s).
+  # `check`: a web build needs none of the GTK and Rust setup there. On main,
+  # the build the checks passed on is kept for the deploy job.
   web:
     runs-on: ubuntu-latest
     timeout-minutes: 20
@@ -127,6 +129,13 @@ jobs:
         working-directory: tool/web_checks
       - run: node run.mjs
         working-directory: tool/web_checks
+      - name: Keep the build for the deploy job
+        if: github.event_name == 'push'
+        uses: actions/upload-artifact@v7
+        with:
+          name: web-demo
+          path: build/web/
+          retention-days: 1
       - name: Upload web check screenshots
         if: failure()
         uses: actions/upload-artifact@v7
@@ -150,3 +159,34 @@ jobs:
       - run: npm ci
       - run: npm run typecheck
       - run: npm test
+
+  # Deploys the web demo to Cloudflare as a Worker with static assets
+  # (tool/web_demo/wrangler.jsonc), served at https://lingua-srs.polv.cc/,
+  # only from main and only when every job above passed, with the very build
+  # the web checks ran on. docs/web-demo.md. web-demo.yml deploys by hand.
+  deploy:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: [check, web, worker]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment:
+      name: web-demo
+      url: https://lingua-srs.polv.cc/
+    # One deploy at a time; a newer one waits rather than racing an older one.
+    concurrency:
+      group: web-demo
+      cancel-in-progress: false
+    steps:
+      # For tool/web_demo/wrangler.jsonc.
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v7
+        with:
+          name: web-demo
+          path: build/web/
+      # The token is made from the "Edit Cloudflare Workers" template. It and
+      # the account ID are repository secrets; neither is committed.
+      - uses: cloudflare/wrangler-action@v4
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          command: deploy --config tool/web_demo/wrangler.jsonc
