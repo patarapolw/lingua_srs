@@ -142,6 +142,25 @@ class App {
     await this.text(new RegExp(String.raw`(^|\D)${n} ?/ ?10(\D|$)`), timeout);
   }
 
+  /// The box of [locator] once it has stopped moving: the same in two reads
+  /// 150 ms apart. A screen that opens zooms in on Android, so the review
+  /// screen's title is drawn smaller until its transition ends, and with
+  /// three checks at a time on CI that can outlast a tap's settle time.
+  /// Flutter's semantics follow the transition, so their box shows it.
+  async settled(locator, timeout = 5000) {
+    const same = (a, b) =>
+      a && b && ['x', 'y', 'width', 'height'].every((k) => Math.abs(a[k] - b[k]) < 0.5);
+    const end = Date.now() + timeout;
+    let box = await locator.boundingBox();
+    while (Date.now() < end) {
+      await this.page.waitForTimeout(150);
+      const next = await locator.boundingBox();
+      if (same(box, next)) return next;
+      box = next;
+    }
+    return box;
+  }
+
   /// #448: the phone's review counter, such as "1 / 10", is drawn whole,
   /// beside the ✓/✗ chips, at [least] of its size or more. The edge check misses a cut counter, which
   /// stays on screen, faded or covered. The counter and chips share one
@@ -152,7 +171,7 @@ class App {
   async counterWhole(counter, least = 1) {
     const pattern = counter.replace(/[/]/g, '\\/');
     const title = this.page.getByText(new RegExp(String.raw`(^|\D)${pattern}(\D|$)`)).first();
-    const box = await title.boundingBox();
+    const box = await this.settled(title);
     expect(box, `no "${counter}" on screen`);
     const png = await this.page.screenshot({ clip: box });
     const { textWidth, chipFound } = await this.page.evaluate(async (data) => {
