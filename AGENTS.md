@@ -5,11 +5,11 @@ Flutter app (Dart, `provider` state management). See [README.md](README.md) for 
 ## Commands
 
 - `flutter pub get`: install dependencies
-- `flutter test`: run all tests (`flutter test test/<folder>/<file>.dart` for one)
+- `flutter test`: run all tests (`flutter test test/<folder>/<file>.dart` for one). By default it runs as many files at once as half the cores; `-j` with the number of cores (`flutter test -j 4` on 4) runs the suite about a third faster, as CI does
 - `dart format lib test`: format (the same folders `ci.yml` checks; the repo formats on save)
 - `flutter analyze`: must stay free of warnings
 - `flutter test integration_test -d macos` (or `-d linux`): keychain and network checks on a real desktop build; CI runs them in `.github/workflows/desktop.yml` when platform code changes
-- `flutter test --platform chrome test/services/web_smoke_test.dart test/services/storage/indexed_db_preferences_store_test.dart`: the web demo's smoke test and its IndexedDB store in Chrome; CI's `check` job runs it; like `flutter test`, it needs `pkg-config` and `libgtk-3-dev` (docs/web-demo.md)
+- `flutter test --platform chrome test/services/web_smoke_test.dart test/services/storage/indexed_db_preferences_store_test.dart`: the web demo's smoke test and its IndexedDB store in Chrome; CI's `check (rest)` job runs it; like `flutter test`, it needs `pkg-config` and `libgtk-3-dev` (docs/web-demo.md)
 - `cd tool/web_checks; npm ci; node run.mjs [check ...]`: the web demo's checks in a real browser, after `flutter build web --release --no-web-resources-cdn --base-href /`; CI's `web` job builds the demo and runs them all (docs/web-demo.md)
 - `cd worker; npm test`: run the sync Worker tests (run from `worker/`; `npm run typecheck` type-checks it)
 
