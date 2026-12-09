@@ -1,0 +1,21 @@
+# Git-ignored files that Claude Code copies into each new worktree it makes
+# (gitignore syntax; only files that are also git-ignored are copied), so a
+# local session in a worktree can build the Android app and the sync Worker.
+# None of these files is committed: they hold the real, machine-specific values.
+
+# Build settings with the sync server address (copy of env.example.json),
+# for `flutter build apk --dart-define-from-file=env.json`.
+/env.json
+
+# Android: the Flutter SDK path, and the release key (docs/release.md). A
+# relative storeFile in key.properties is read from android/app/, so a
+# keystore kept there is copied too; one at an absolute path needs nothing.
+/android/local.properties
+/android/key.properties
+/android/app/*.jks
+/android/app/*.keystore
+
+# Sync Worker: the real deployment settings and local secrets (docs/sync.md).
+# Its node_modules are left out: run `npm ci` in worker/.
+/worker/wrangler.jsonc
+/worker/.dev.vars
