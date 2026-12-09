@@ -487,14 +487,6 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "4.1.2"
-  idb_shim:
-    dependency: transitive
-    description:
-      name: idb_shim
-      sha256: "44f89bcbb253ac60c91d1827987c3f5967a3bccb89a0187c837f926e83ca1baa"
-      url: "https://pub.dev"
-    source: hosted
-    version: "2.11.4"
   integration_test:
     dependency: "direct dev"
     description: flutter
@@ -852,14 +844,6 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "3.10.1"
-  sembast_web:
-    dependency: "direct main"
-    description:
-      name: sembast_web
-      sha256: "46e3a5512d0e53f5a01d15b0ba199260273de7b00d646d6c7012ef999a5201e2"
-      url: "https://pub.dev"
-    source: hosted
-    version: "2.4.7"
   shared_preferences:
     dependency: "direct main"
     description:

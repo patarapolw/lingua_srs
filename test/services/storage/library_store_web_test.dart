@@ -7,12 +7,12 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lingua_srs/services/storage/library_store.dart';
 import 'package:lingua_srs/services/storage/storage_service.dart';
-import 'package:sembast_web/sembast_web.dart';
+import 'package:lingua_srs/services/storage/web_library_records.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-/// The library's database on the web: sembast in the browser's IndexedDB
-/// (#486). Its logic is tested on the VM, with sembast's memory factory, in
-/// library_store_test.dart.
+/// The library's database on the web: its records straight in the
+/// browser's IndexedDB (#486). Its logic is tested on the VM, with
+/// sembast's memory factory, in library_store_test.dart.
 void main() {
   var databases = 0;
   late String name;
@@ -21,14 +21,11 @@ void main() {
 
   tearDown(() async {
     await LibraryStore.closeForTesting();
-    await databaseFactoryWeb.deleteDatabase(name);
+    await deleteIndexedDbLibraryRecords(name);
   });
 
-  Future<LibraryStore> store() async => LibraryStore.onThisIsolate(
-    await SharedPreferences.getInstance(),
-    databaseFactoryWeb,
-    name,
-  );
+  Future<LibraryStore> store() async =>
+      LibraryStore.inIndexedDb(await SharedPreferences.getInstance(), name);
 
   final lessons = [
     {
@@ -90,7 +87,7 @@ void main() {
 
   test('a save long enough to let frames in is kept: the frames come '
       'between records, not inside the transaction', () async {
-    // In a transaction, the browser ended sembast_web's IndexedDB
+    // With sembast_web, tried first, the browser ended its IndexedDB
     // transaction while a frame was let in, and the save never finished.
     SharedPreferences.setMockInitialValues({});
     List<Object?> big(int reviewed) => [

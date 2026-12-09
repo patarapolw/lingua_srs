@@ -22,8 +22,8 @@ void main() {
     // Browser tests serve no assets, so the sample lessons are left out;
     // test/services/web_demo_test.dart covers them.
     SharedPreferences.setMockInitialValues(WebDemo.allSamplesAdded);
-    // Made in the real zone: the library's database (sembast in IndexedDB,
-    // #486) keeps timers, which the next test's fake zone would not run.
+    // Made in the real zone: the library's database (#486) pauses between
+    // records with timers, which the fake zone of testWidgets doesn't run.
     final provider = (await tester.runAsync(() async => AppProvider()))!;
     for (var i = 0; i < 200 && provider.isLoading; i++) {
       await tester.runAsync(
