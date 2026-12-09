@@ -8,8 +8,8 @@
        lists (shared_preferences keeps every key in this one file).
      - files/lesson_markdown/: each lesson's Markdown.
      - files/library/: the library database (library.db, LibraryStore):
-       lessons with their words and progress, the shared part of each word
-       and the sentence library. Older versions kept them in the
+       lessons with their words and progress, the shared part of each word,
+       the sentence library and AI chats. Older versions kept them in the
        preferences, so a backup made by one carries them there, and the app
        moves them to the database.
      - files/review_log.jsonl: the review log (ReviewLogStore), recorded in

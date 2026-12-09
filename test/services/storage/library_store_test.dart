@@ -92,6 +92,11 @@ void main() {
     await s.write(LibraryStore.sharedVocabKey, {
       'v1': {'notes': 'a fruit'},
     });
+    await s.write(LibraryStore.aiDiscussionsKey, {
+      'v1:no-sentence': [
+        {'role': 'user', 'content': 'q'},
+      ],
+    });
 
     expect(await s.read(LibraryStore.lessonsKey), _lessons());
     expect(await s.read(LibraryStore.sentencesKey), [
@@ -99,6 +104,11 @@ void main() {
     ]);
     expect(await s.read(LibraryStore.sharedVocabKey), {
       'v1': {'notes': 'a fruit'},
+    });
+    expect(await s.read(LibraryStore.aiDiscussionsKey), {
+      'v1:no-sentence': [
+        {'role': 'user', 'content': 'q'},
+      ],
     });
   });
 
@@ -148,6 +158,47 @@ void main() {
     ]);
 
     expect(lines(), before + 1);
+  });
+
+  test('a reply added to one AI chat writes that chat alone (#477)', () async {
+    SharedPreferences.setMockInitialValues({});
+    final s = await store();
+    Map<String, Object?> message(String content) => {
+      'role': 'user',
+      'content': content,
+    };
+    final chats = {
+      for (var i = 0; i < 20; i++) 'v$i:no-sentence': [message('q$i')],
+    };
+    await s.write(LibraryStore.aiDiscussionsKey, chats);
+    final before = lines();
+
+    final replied = {
+      ...chats,
+      'v3:no-sentence': [message('q3'), message('a3')],
+    };
+    await s.write(LibraryStore.aiDiscussionsKey, replied);
+    expect(lines(), before + 1, reason: 'one chat changed');
+
+    final removed = Map.of(replied)..remove('v5:no-sentence');
+    await s.write(LibraryStore.aiDiscussionsKey, removed);
+    expect(lines(), before + 2, reason: 'one chat removed');
+    expect(await s.read(LibraryStore.aiDiscussionsKey), removed);
+  });
+
+  test('AI chats that are not a map of lists are not saved', () async {
+    SharedPreferences.setMockInitialValues({});
+    final s = await store();
+
+    await expectLater(
+      s.write(LibraryStore.aiDiscussionsKey, ['not', 'a', 'map']),
+      throwsFormatException,
+    );
+    await expectLater(
+      s.write(LibraryStore.aiDiscussionsKey, {'v1': 'not a list'}),
+      throwsFormatException,
+    );
+    expect(await s.read(LibraryStore.aiDiscussionsKey), isNull);
   });
 
   test('a lesson removed takes its words along', () async {

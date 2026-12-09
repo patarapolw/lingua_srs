@@ -5,8 +5,11 @@ import 'package:lingua_srs/models/ai_discussion_message.dart';
 import 'package:lingua_srs/services/storage/storage_service.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../../support/unit_test_storage.dart';
+
 void main() {
-  TestWidgetsFlutterBinding.ensureInitialized();
+  // The chats are saved to the library's database (#477).
+  setUpUnitTestStorage();
 
   group('StorageService.encodeAiDiscussions', () {
     String plain(Map<String, List<AiDiscussionMessage>> discussions) =>
@@ -66,6 +69,24 @@ void main() {
         StorageService.encodeAiDiscussions(discussions),
         plain(discussions),
       );
+    });
+
+    test('a save keeps the chats as they were when it was made, though '
+        'the map changes before it lands (#477)', () async {
+      SharedPreferences.setMockInitialValues({});
+      final discussions = {
+        'vocab:1': [message('user', 'q')],
+      };
+      // The database is written in a background isolate, so these land
+      // after the map below has changed.
+      final first = StorageService.saveAiDiscussions(discussions);
+      discussions['vocab:2'] = [message('user', 'other')];
+      discussions.remove('vocab:1');
+      await first;
+      expect((await StorageService.loadAiDiscussions()).keys, ['vocab:1']);
+
+      await StorageService.saveAiDiscussions(discussions);
+      expect((await StorageService.loadAiDiscussions()).keys, ['vocab:2']);
     });
 
     test('saves chats that load back the same', () async {

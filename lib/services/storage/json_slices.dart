@@ -31,6 +31,13 @@ class JsonSlices {
   Future<String> map<T>(
     List<MapEntry<String, T>> entries,
     Object? Function(T value) toJson,
+  ) => mapOfJson(entries, (value) => jsonEncode(toJson(value)));
+
+  /// [entries] as a JSON object, each value given as JSON text by [encode]
+  /// when its turn comes, which may reuse text it encoded before.
+  Future<String> mapOfJson<T>(
+    List<MapEntry<String, T>> entries,
+    String Function(T value) encode,
   ) async {
     final text = StringBuffer('{');
     for (var i = 0; i < entries.length; i++) {
@@ -39,7 +46,7 @@ class JsonSlices {
       text
         ..write(jsonEncode(entries[i].key))
         ..write(':')
-        ..write(jsonEncode(toJson(entries[i].value)));
+        ..write(encode(entries[i].value));
     }
     text.write('}');
     return text.toString();

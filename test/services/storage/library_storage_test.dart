@@ -4,6 +4,7 @@ import 'dart:io';
 
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:lingua_srs/models/ai_discussion_message.dart';
 import 'package:lingua_srs/models/lesson.dart';
 import 'package:lingua_srs/models/sentence.dart';
 import 'package:lingua_srs/models/vocab_item.dart';
@@ -11,9 +12,10 @@ import 'package:lingua_srs/services/storage/library_store.dart';
 import 'package:lingua_srs/services/storage/storage_service.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-/// Where StorageService keeps lessons, shared vocab and sentences: a
-/// database of their own (LibraryStore, #386), moved there from the
-/// preferences that held them before. The store itself is tested in library_store_test.dart.
+/// Where StorageService keeps lessons, shared vocab, sentences and AI chats:
+/// a database of their own (LibraryStore, #386 and #477), moved there from
+/// the preferences that held them before. The store itself is tested in
+/// library_store_test.dart.
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   const pathProviderChannel = MethodChannel('plugins.flutter.io/path_provider');
@@ -62,31 +64,92 @@ void main() {
     ],
   );
 
-  test(
-    'lessons, shared vocab and sentences are saved to the database',
-    () async {
-      SharedPreferences.setMockInitialValues({});
+  test('lessons, shared vocab, sentences and AI chats are saved to the '
+      'database', () async {
+    SharedPreferences.setMockInitialValues({});
 
-      await StorageService.saveLessons([lesson('l1', 'One')]);
-      await StorageService.saveSentences([
-        Sentence(id: 's1', targetText: '배', translationText: 'pear'),
-      ]);
+    await StorageService.saveLessons([lesson('l1', 'One')]);
+    await StorageService.saveSentences([
+      Sentence(id: 's1', targetText: '배', translationText: 'pear'),
+    ]);
+    await StorageService.saveAiDiscussions({
+      'pear:no-sentence': [
+        AiDiscussionMessage(role: 'user', content: 'What is 배?'),
+      ],
+    });
 
-      expect(database().existsSync(), isTrue);
-      final prefs = await SharedPreferences.getInstance();
-      for (final key in LibraryStore.keys) {
-        expect(prefs.containsKey(key), isFalse, reason: key);
-        expect(await saved(key), isNotNull, reason: key);
-      }
-      final shared = await saved(LibraryStore.sharedVocabKey) as Map;
-      expect(shared.keys, ['pear']);
+    expect(database().existsSync(), isTrue);
+    final prefs = await SharedPreferences.getInstance();
+    for (final key in LibraryStore.keys) {
+      expect(prefs.containsKey(key), isFalse, reason: key);
+      expect(await saved(key), isNotNull, reason: key);
+    }
+    final shared = await saved(LibraryStore.sharedVocabKey) as Map;
+    expect(shared.keys, ['pear']);
 
-      final lessons = await StorageService.loadLessons();
-      expect(lessons.single.title, 'One');
-      expect(lessons.single.vocabularies.single.notes, 'a fruit');
-      expect((await StorageService.loadSentences()).single.targetText, '배');
-    },
-  );
+    final lessons = await StorageService.loadLessons();
+    expect(lessons.single.title, 'One');
+    expect(lessons.single.vocabularies.single.notes, 'a fruit');
+    expect((await StorageService.loadSentences()).single.targetText, '배');
+    final chats = await StorageService.loadAiDiscussions();
+    expect(chats.keys, ['pear:no-sentence']);
+    expect(chats['pear:no-sentence']!.single.content, 'What is 배?');
+  });
+
+  test('AI chats in their preference move to the database (#477)', () async {
+    final chats = {
+      'pear:no-sentence': [
+        {'role': 'user', 'content': 'What is 배?'},
+        {'role': 'assistant', 'content': 'A pear.'},
+      ],
+    };
+    SharedPreferences.setMockInitialValues({
+      LibraryStore.aiDiscussionsKey: jsonEncode(chats),
+    });
+
+    final loaded = await StorageService.loadAiDiscussions();
+    expect(
+      [for (final m in loaded['pear:no-sentence']!) m.content],
+      ['What is 배?', 'A pear.'],
+    );
+
+    final prefs = await SharedPreferences.getInstance();
+    expect(prefs.containsKey(LibraryStore.aiDiscussionsKey), isFalse);
+    expect(await saved(LibraryStore.aiDiscussionsKey), chats);
+    // Loaded again, from the database.
+    await LibraryStore.closeForTesting();
+    expect(
+      (await StorageService.loadAiDiscussions())['pear:no-sentence'],
+      hasLength(2),
+    );
+  });
+
+  test('AI chats in a preference that cannot be decoded fail to load and '
+      'stay (#477)', () async {
+    SharedPreferences.setMockInitialValues({
+      LibraryStore.aiDiscussionsKey: '{"pear": [',
+    });
+
+    await expectLater(
+      StorageService.loadAiDiscussions(),
+      throwsFormatException,
+    );
+
+    final prefs = await SharedPreferences.getInstance();
+    expect(prefs.getString(LibraryStore.aiDiscussionsKey), '{"pear": [');
+  });
+
+  test('AI chats fail to load, rather than load as none, while the '
+      'database does not open (#477)', () async {
+    SharedPreferences.setMockInitialValues({});
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(
+          pathProviderChannel,
+          (call) async => throw PlatformException(code: 'unavailable'),
+        );
+
+    await expectLater(StorageService.loadAiDiscussions(), throwsException);
+  });
 
   test('lessons and sentences in preferences move to the database', () async {
     final lessons = jsonEncode([lesson('l1', 'One').toJson()]);
@@ -134,6 +197,7 @@ void main() {
 
       await StorageService.saveLessons([lesson('l1', 'One')]);
       await StorageService.saveSentences([]);
+      await StorageService.saveAiDiscussions({});
 
       final prefs = await SharedPreferences.getInstance();
       for (final key in LibraryStore.keys) {

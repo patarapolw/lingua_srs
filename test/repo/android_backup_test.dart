@@ -23,7 +23,7 @@ void main() {
   final includes = [
     '<include domain="sharedpref" path="FlutterSharedPreferences.xml"/>',
     '<include domain="file" path="lesson_markdown"/>',
-    // Lessons, shared vocab and sentences.
+    // Lessons, shared vocab, sentences and AI chats.
     '<include domain="file" path="${LibraryStore.folderName}"/>',
     // The review log, which older versions kept in the preferences.
     '<include domain="file" path="${ReviewLogStore.fileName}"/>',

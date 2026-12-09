@@ -87,9 +87,9 @@ class BackupService {
       preferences[key] = value is List ? List<String>.from(value) : value!;
     }
 
-    // Lessons, shared vocab and sentences have a database of their own; a
-    // backup carries them under the names of the preferences that held them,
-    // as the saves started so far left them.
+    // Lessons, shared vocab, sentences and AI chats have a database of their
+    // own; a backup carries them under the names of the preferences that
+    // held them, as the saves started so far left them.
     await StorageService.librarySaved();
     final library = await StorageService.openLibraryStore(prefs);
     for (final key in LibraryStore.keys) {

@@ -9,18 +9,21 @@ import 'package:sembast/sembast_io.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 /// Where the biggest parts of the library are kept: lessons, the shared part
-/// of each word and the sentence library. Each used to be one preference
-/// holding all of it as JSON; on Android every save sent the whole value
-/// over the platform channel, and Android rewrote the whole preferences
-/// file, which had grown to about 97 MB, so each save took about a second
-/// (#386).
+/// of each word, the sentence library and AI chats. Each used to be one
+/// preference holding all of it as JSON; on Android every save sent the
+/// whole value over the platform channel, and Android rewrote the whole
+/// preferences file, which had grown to about 97 MB, so each save took
+/// about a second (#386).
 ///
 /// Off the web, they are kept in a sembast database (`library/library.db`
 /// in the app's support folder), as many small records: a record per
-/// lesson, per word of a lesson, per shared word and per sentence. A save
-/// still hands over the whole value, as the preference took it, but only
-/// the records that changed are written, in one transaction, so a review
-/// writes about one word, not the whole library. sembast appends each
+/// lesson, per word of a lesson, per shared word, per sentence and per AI
+/// chat. AI chats moved there later (#477): they were 1.9 MB of a 2.5 MB
+/// preferences file, which Android rewrote on every preference write, so
+/// even the small writes made after each rating took about half a second.
+/// A save still hands over the whole value, as the preference took it, but
+/// only the records that changed are written, in one transaction, so a
+/// review writes about one word, not the whole library. sembast appends each
 /// change to its file, which a crash mid-write cannot leave half done, and
 /// rewrites the file when old lines pile up. The database is opened, read,
 /// encoded, compared and written in a background isolate of its own
@@ -42,9 +45,17 @@ class LibraryStore {
   /// The sentence library.
   static const sentencesKey = 'lingua_srs_sentences';
 
+  /// The AI chats: each chat's messages, by the chat's id (#477).
+  static const aiDiscussionsKey = 'lingua_srs_ai_discussions';
+
   /// Every key the store keeps, which used to be preferences of these names.
   /// Backups still carry them under these names (BackupService).
-  static const keys = [lessonsKey, sharedVocabKey, sentencesKey];
+  static const keys = [
+    lessonsKey,
+    sharedVocabKey,
+    sentencesKey,
+    aiDiscussionsKey,
+  ];
 
   /// The folder in the app's support folder that holds the database. Android
   /// backs it up (`android/app/src/main/res/xml/data_extraction_rules.xml`).
@@ -295,6 +306,10 @@ class _LibraryWorker {
 /// - `shared_vocab`: a record per word id.
 /// - `sentences`: a record per sentence, keyed by its id, holding its order
 ///   (`i`) and the sentence (`v`).
+/// - `ai_discussions`: a record per AI chat, keyed by its id, holding its
+///   list of messages. Like shared vocab, the chats load in the order of
+///   their ids, not the order they were saved in: every list of them in
+///   the app sorts them itself.
 /// - `present`: a record per key ([LibraryStore.keys]) that has a value,
 ///   so an empty library tells apart from none saved yet.
 ///
@@ -311,6 +326,7 @@ class _LibraryDatabase {
   static final _lessonWords = stringMapStoreFactory.store('lesson_words');
   static final _sharedVocab = StoreRef<String, Object?>('shared_vocab');
   static final _sentences = stringMapStoreFactory.store('sentences');
+  static final _aiDiscussions = StoreRef<String, Object?>('ai_discussions');
   static final _present = StoreRef<String, bool>('present');
 
   static Future<void> main(List<Object?> args) async {
@@ -374,6 +390,7 @@ class _LibraryDatabase {
     LibraryStore.lessonsKey => [_lessons, _lessonWords],
     LibraryStore.sharedVocabKey => [_sharedVocab],
     LibraryStore.sentencesKey => [_sentences],
+    LibraryStore.aiDiscussionsKey => [_aiDiscussions],
     _ => throw ArgumentError.value(key, 'key'),
   };
 
@@ -408,6 +425,11 @@ class _LibraryDatabase {
           for (final sentence in _inOrder(await _sentences.find(_db)))
             _plain(sentence.value['v']),
         ];
+      case LibraryStore.aiDiscussionsKey:
+        return {
+          for (final record in await _aiDiscussions.find(_db))
+            record.key: _plain(record.value),
+        };
     }
     throw ArgumentError.value(key, 'key');
   }
@@ -442,6 +464,12 @@ class _LibraryDatabase {
           sentences[sentenceKey] = {'i': i, 'v': sentence};
         });
         records[_sentences] = sentences;
+      case LibraryStore.aiDiscussionsKey:
+        final chats = _map(json);
+        for (final messages in chats.values) {
+          _list(messages);
+        }
+        records[_aiDiscussions] = Map<String, Object?>.of(chats);
       default:
         throw ArgumentError.value(key, 'key');
     }

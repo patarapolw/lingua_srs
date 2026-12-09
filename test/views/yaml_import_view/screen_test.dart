@@ -7,7 +7,13 @@ import 'package:lingua_srs/widgets/markdown/markdown_text_field.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../../support/library_files.dart';
+
 void main() {
+  // The provider loads the library, AI chats included, without a
+  // path_provider mock here.
+  keepLibraryInPreferences();
+
   testWidgets('offers separate file and folder import actions', (tester) async {
     await tester.binding.setSurfaceSize(const Size(1200, 800));
     addTearDown(() => tester.binding.setSurfaceSize(null));
