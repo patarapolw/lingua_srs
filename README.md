@@ -68,17 +68,17 @@ Korean is the best supported; Mandarin Chinese has pinyin, simplified and tradit
 ```bash
 flutter pub get
 flutter devices                   # find your phone's device id
-flutter run -d <device id>        # Android; windows (planned), chrome (web demo)
-flutter test
+flutter run -d <device id>        # Android; chrome (web demo); windows (planned)
 ```
 
 ## Docs
 
-- [Features](docs/features.md), and [feedback and testing](docs/feedback.md): what helps, and what the app records
-- [Lesson format](docs/lesson-format.md), with [lesson examples](docs/lesson-examples.md) and [Vocabulary section examples](docs/vocabulary-section-examples.md), and [previewing lessons with VitePress](docs/vitepress.md) while writing them
+- [Features](docs/features.md)
+- [Lesson format](docs/lesson-format.md)
 - [Keyboard shortcuts](docs/hotkeys.md)
-- [Architecture](docs/architecture.md), and [building a release](docs/release.md)
-- [Using sync](docs/sync-guide.md) (not in releases; it needs a server you run yourself), its design: [sync and dictionary import](docs/sync.md), and [server administration](docs/admin.md)
+- [Feedback and testing](docs/feedback.md): what helps, and what the app records
 - [Privacy policy](docs/privacy-policy.md)
 - [Issues](https://github.com/patarapolw/lingua_srs/issues): bugs, ideas and plans, with no dates attached
+- [Using sync](docs/sync-guide.md)
+- [Architecture](docs/architecture.md), and [building a release](docs/release.md)
 - [AGENTS.md](AGENTS.md): conventions for contributors and coding agents

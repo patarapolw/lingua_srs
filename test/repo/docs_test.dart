@@ -144,7 +144,7 @@ void main() {
   group('README.md', () {
     final readme = _readDoc('README.md');
 
-    test('links every document in docs/', () {
+    test('links every document in docs/, or a document that does', () {
       final names = <String>[];
       for (final entity in Directory('docs').listSync()) {
         if (entity is File && entity.path.endsWith('.md')) {
@@ -153,11 +153,20 @@ void main() {
       }
       expect(names, isNotEmpty);
 
+      // A detail page, such as how sync works, can be linked from the page
+      // the README links (sync-guide.md) instead of from the README.
+      final linked = {
+        for (final name in names)
+          if (readme.contains('](docs/$name)')) name,
+      };
+      final linkedDocs = [for (final name in linked) _readDoc('docs/$name')];
       final missing = [
         for (final name in names)
-          if (!readme.contains('](docs/$name)')) name,
+          if (!linked.contains(name) &&
+              !linkedDocs.any((doc) => doc.contains(']($name')))
+            name,
       ];
-      expect(missing, isEmpty, reason: 'README.md does not link: $missing');
+      expect(missing, isEmpty, reason: 'Nothing links: $missing');
     });
 
     test('gives every screenshot alt text', () {
