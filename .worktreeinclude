@@ -1,7 +1,7 @@
 # Git-ignored files that Claude Code copies into each new worktree it makes
 # (gitignore syntax; only files that are also git-ignored are copied), so a
 # local session in a worktree can build the Android app and the sync Worker.
-# Nothing here is committed: these are the real, machine-specific values.
+# None of these files is committed: they hold the real, machine-specific values.
 
 # Build settings with the sync server address (copy of env.example.json),
 # for `flutter build apk --dart-define-from-file=env.json`.
