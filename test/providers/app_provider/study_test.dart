@@ -6,6 +6,7 @@ import 'package:lingua_srs/providers/app_provider.dart';
 import 'package:lingua_srs/services/storage/library_store.dart';
 import 'package:lingua_srs/services/storage/storage_service.dart';
 import 'package:lingua_srs/services/study/srs_service.dart';
+import 'package:lingua_srs/services/sync/sync_records.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../support/unit_test_storage.dart';
@@ -406,6 +407,67 @@ void main() {
       await reorder([korean[1], korean[0], korean[2]]);
 
       expect(newCardLessons(provider), ['K1', 'K3', 'K2']);
+    });
+
+    Future<void> restart() async {
+      provider.dispose();
+      provider = await load();
+      await provider.setActiveLanguage(korean.first.languageKey);
+    }
+
+    test(
+      'after the update, guessed once from where cards were started',
+      () async {
+        // Started in the review of every lesson, before the start was kept.
+        await startNewCard(korean[1]);
+        final prefs = await SharedPreferences.getInstance();
+        await prefs.remove('lingua_srs_new_card_lessons_guessed');
+        await restart();
+
+        expect(newCardLessons(provider), ['K2', 'K3', 'K1']);
+
+        // Not again: a lesson started later outside a lesson's review, as
+        // by an import's history, doesn't take it.
+        await startNewCard(korean[2]);
+        await restart();
+
+        expect(newCardLessons(provider), ['K2', 'K3', 'K1']);
+      },
+    );
+
+    test('a new install guesses nothing later', () async {
+      await startNewCard(korean[1]);
+      await restart();
+
+      expect(newCardLessons(provider), ['K1', 'K2', 'K3']);
+    });
+
+    test('a pulled record moves it and is kept', () async {
+      await startNewCard(korean[0], fromLessonId: korean[0].id);
+
+      await provider.apply('device-a', {
+        SyncRecordKey(SyncKinds.newCardLesson, korean.first.languageKey): {
+          'lessonId': korean[2].id,
+          'at': DateTime.now()
+              .add(const Duration(minutes: 1))
+              .toUtc()
+              .toIso8601String(),
+        },
+      });
+      expect(newCardLessons(provider), ['K3', 'K1', 'K2']);
+
+      await restart();
+      expect(newCardLessons(provider), ['K3', 'K1', 'K2']);
+    });
+
+    test('is synced as a record of its language', () async {
+      await startNewCard(korean[1], fromLessonId: korean[1].id);
+
+      final record = provider.syncSnapshot(
+        'device-a',
+      )[SyncRecordKey(SyncKinds.newCardLesson, korean.first.languageKey)];
+
+      expect(record?['lessonId'], korean[1].id);
     });
 
     test('is kept after a restart', () async {

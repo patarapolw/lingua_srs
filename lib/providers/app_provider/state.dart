@@ -104,11 +104,9 @@ abstract class _AppProviderState extends ChangeNotifier
   /// Settled once, see [_settleActivityRestLanguage].
   String? _activityRestLanguage;
 
-  /// The lesson of each language, by [Lesson.languageKey], that the user last
-  /// started new cards of in a review opened from that lesson (its own
-  /// review, cram or Learn New Words). The review of every lesson starts its
-  /// new cards there ([lessonsFromLastStudied]).
-  Map<String, String> _newCardLessonIds = {};
+  /// The lesson each language, by [Lesson.languageKey], starts the new cards
+  /// of the review of every lesson at ([NewCardLesson]).
+  Map<String, NewCardLesson> _newCardLessons = {};
 
   bool _syncing = false;
 

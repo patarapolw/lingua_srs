@@ -9,6 +9,7 @@ import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../study/language_activity.dart';
+import '../study/new_card_lesson.dart';
 import '../study/review_log_store.dart';
 import '../lesson/lesson_markdown_store.dart';
 import '../../models/ai_discussion_message.dart';
@@ -82,6 +83,8 @@ class StorageService {
   static const String _keyActivityRestLanguage =
       'lingua_srs_activity_rest_language';
   static const String _keyNewCardLessons = 'lingua_srs_new_card_lessons';
+  static const String _keyNewCardLessonsGuessed =
+      'lingua_srs_new_card_lessons_guessed';
 
   /// Defaults for the rolling 24-hour limits.
   static const int defaultMaxReviews24h = 100;
@@ -1010,9 +1013,9 @@ class StorageService {
     await prefs.setString(_keyActivityRestLanguage, language);
   }
 
-  /// The lesson of each language (a `Lesson.languageKey`) whose new cards
-  /// were last started in a review opened from that lesson, by lesson id.
-  static Future<Map<String, String>> loadNewCardLessons() async {
+  /// The lesson each language (a `Lesson.languageKey`) starts its new
+  /// cards at ([NewCardLesson]), skipping any entry that is not one.
+  static Future<Map<String, NewCardLesson>> loadNewCardLessons() async {
     final prefs = await SharedPreferences.getInstance();
     final json = prefs.getString(_keyNewCardLessons);
     if (json == null || json.isEmpty) return {};
@@ -1021,21 +1024,39 @@ class StorageService {
       if (decoded is! Map) return {};
       return {
         for (final entry in decoded.entries)
-          if (entry.value is String && (entry.value as String).isNotEmpty)
-            '${entry.key}': entry.value as String,
+          '${entry.key}': ?NewCardLesson.fromJson(entry.value),
       };
     } on FormatException {
       return {};
     }
   }
 
-  static Future<void> saveNewCardLessons(Map<String, String> lessons) async {
+  static Future<void> saveNewCardLessons(
+    Map<String, NewCardLesson> lessons,
+  ) async {
     final prefs = await SharedPreferences.getInstance();
     if (lessons.isEmpty) {
       await prefs.remove(_keyNewCardLessons);
     } else {
-      await prefs.setString(_keyNewCardLessons, jsonEncode(lessons));
+      await prefs.setString(
+        _keyNewCardLessons,
+        jsonEncode({
+          for (final entry in lessons.entries) entry.key: entry.value.toJson(),
+        }),
+      );
     }
+  }
+
+  /// Whether the first guess of [NewCardLesson.guess] was made, once, for a
+  /// library from before these were recorded.
+  static Future<bool> loadNewCardLessonsGuessed() async {
+    final prefs = await SharedPreferences.getInstance();
+    return prefs.getBool(_keyNewCardLessonsGuessed) ?? false;
+  }
+
+  static Future<void> saveNewCardLessonsGuessed() async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool(_keyNewCardLessonsGuessed, true);
   }
 
   /// A count per day, saved as `{"YYYY-MM-DD": count}`.

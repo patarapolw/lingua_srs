@@ -241,7 +241,9 @@ mixin _StudyArea on _AppProviderState {
     yield null;
     final orderedLessons = _orderedLessons();
     yield null;
-    final lastStudiedId = language == null ? null : _newCardLessonIds[language];
+    final lastStudiedId = language == null
+        ? null
+        : _newCardLessons[language]?.lessonId;
     final prioritizedLessons = lessonsFromLastStudied(
       orderedLessons,
       (lesson) => lesson.id == lastStudiedId,
@@ -273,6 +275,21 @@ mixin _StudyArea on _AppProviderState {
         leadIn: leadIn,
       ),
     );
+  }
+
+  /// Keeps where new cards go on from over the update that started
+  /// recording it (#225): once, a language with none recorded gets the
+  /// first guess of [NewCardLesson.guess]. Only once, or a lesson imported
+  /// later with a history would take the start, as before #225.
+  Future<void> _guessNewCardLessonsOnce() async {
+    if (await StorageService.loadNewCardLessonsGuessed()) return;
+    final guesses = NewCardLesson.guess(_lessons)
+      ..removeWhere((language, _) => _newCardLessons.containsKey(language));
+    if (guesses.isNotEmpty) {
+      _newCardLessons = {..._newCardLessons, ...guesses};
+      await StorageService.saveNewCardLessons(_newCardLessons);
+    }
+    await StorageService.saveNewCardLessonsGuessed();
   }
 
   /// Cram queue: every enabled card that is not new, due or not, lesson by
@@ -470,13 +487,14 @@ mixin _StudyArea on _AppProviderState {
       _dailyNewCardCounts[date] = (_dailyNewCardCounts[date] ?? 0) + 1;
     }
     final reviewed = language ?? _languageOfCard(card);
-    var newCardLessonMoved = false;
-    if (startsNewCard &&
-        reviewed != null &&
-        fromLessonId != null &&
-        _newCardLessonIds[reviewed] != fromLessonId) {
-      _newCardLessonIds = {..._newCardLessonIds, reviewed: fromLessonId};
-      newCardLessonMoved = true;
+    final newCardLessonMoved =
+        startsNewCard && reviewed != null && fromLessonId != null;
+    if (newCardLessonMoved) {
+      // The time too when the lesson stays: of two devices, the later wins.
+      _newCardLessons = {
+        ..._newCardLessons,
+        reviewed: NewCardLesson(fromLessonId, now),
+      };
     }
     if (reviewed != null) {
       _languageActivity
@@ -491,7 +509,7 @@ mixin _StudyArea on _AppProviderState {
       await StorageService.saveLanguageActivity(_languageActivity);
       await _settleActivityRestLanguage();
       if (newCardLessonMoved) {
-        await StorageService.saveNewCardLessons(_newCardLessonIds);
+        await StorageService.saveNewCardLessons(_newCardLessons);
       }
     }
     await StorageService.saveDailyReviewCounts(_dailyReviewCounts);
