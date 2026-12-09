@@ -30,7 +30,8 @@ The web demo is live, built from main: for a change it shows, add or update chec
 Only checks that tests can't cover, such as how something looks on a phone, and that are ticked before merging. Write "None" and why if there are none.
 - Unticked boxes, for Android and the web version only. The person reviewing ticks them.
 - Say what to do and what it should show. Put sample lessons in a collapsed <details> block, title starting with the PR number.
-- If the change could also affect desktop, iOS or sync, say so in one line, without a checkbox.
+- If the change could also affect desktop or iOS, say so in one line, without a checkbox.
+- A sync check gets no checkbox here either: say in one line that it is in #330, and add it there as an unticked box linking this PR.
 - A web check goes in tool/web_checks/run.mjs; a box here only for what it can't check, saying it's for the web.
 -->
 
