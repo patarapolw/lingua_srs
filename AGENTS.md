@@ -83,6 +83,7 @@ A person can't time a frame by eye, but the performance log can (`PERF_LOG`, doc
   - **Fits a cloud session:** anything whose checks CI covers. A cloud session pushes a PR, and CI runs on it: `ci.yml`, plus `desktop.yml` when platform code changes. So not having Flutter doesn't rule a task out.
   - **Needs a local session:** the running app, profiling, a device, the person's data, or problems with the local SDK or pub cache.
   - When a task is mixed, say which part fits where.
+- A worktree that Claude Code makes gets the git-ignored files listed in `.worktreeinclude` (`env.json`, Android's `local.properties`, `key.properties` and a keystore in `android/app/`, and the Worker's `wrangler.jsonc` and `.dev.vars`), so it can build the Android app and the Worker. Run `flutter pub get` and, in `worker/`, `npm ci` there first. When a new git-ignored file is needed to build, add it to `.worktreeinclude`.
 - On a local device or desktop, run the app in debug mode for any check that isn't about timing: profile and release builds hide overflow (no yellow-and-black stripes, no error in the log). Use `--profile` only to measure time, as the automated checks below do.
 - Don't commit and push on every turn. Each one costs time, and each push starts CI again. Run the whole `flutter analyze` and `flutter test` once, when the change is done, not after every step. They are slow, but they catch before a push what CI would otherwise report after one. Then commit, and push only when the person asks. Before a push, check `git status -sb` to see where it goes.
 
