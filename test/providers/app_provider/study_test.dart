@@ -6,6 +6,7 @@ import 'package:lingua_srs/providers/app_provider.dart';
 import 'package:lingua_srs/services/storage/library_store.dart';
 import 'package:lingua_srs/services/storage/storage_service.dart';
 import 'package:lingua_srs/services/study/srs_service.dart';
+import 'package:lingua_srs/services/sync/sync_records.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../support/unit_test_storage.dart';
@@ -278,6 +279,205 @@ void main() {
         saved(await StorageService.loadLessons(), pear).notes,
         'saved with the rest',
       );
+    });
+  });
+
+  group('new cards continue from the lesson last studied directly (#225)', () {
+    late AppProvider provider;
+    late List<Lesson> korean;
+
+    Future<AppProvider> load() async {
+      final loaded = AppProvider();
+      while (loaded.isLoading) {
+        await Future<void>.delayed(const Duration(milliseconds: 10));
+      }
+      return loaded;
+    }
+
+    Lesson lesson(String language, String title) => Lesson(
+      targetLanguage: language,
+      title: title,
+      vocabularies: [
+        for (final n in [1, 2])
+          VocabItem(
+            targetWord: '$title$n',
+            translation: '$title$n',
+            pos: 'noun',
+          ),
+      ],
+    );
+
+    /// The lessons of the main review's new cards, in the order they come.
+    List<String> newCardLessons(AppProvider p) {
+      final titles = <String>[];
+      for (final item in p.getStudyQueue()) {
+        if (!item.card.isNewCard) continue;
+        if (titles.isEmpty || titles.last != item.lesson.title) {
+          titles.add(item.lesson.title);
+        }
+      }
+      return titles;
+    }
+
+    /// Starts the first new card of [lesson], in a review opened from
+    /// [fromLessonId] (null: the review of every lesson).
+    Future<void> startNewCard(Lesson lesson, {String? fromLessonId}) =>
+        provider.recordCardReview(
+          lesson.vocabularies.first.cardTargetToNative,
+          SrsRating.good,
+          language: lesson.languageKey,
+          fromLessonId: fromLessonId,
+        );
+
+    setUp(() async {
+      SharedPreferences.setMockInitialValues({
+        'lingua_srs_windows_legacy_migration_complete': true,
+        'lingua_srs_max_new_cards_24h': -1,
+      });
+      provider = await load();
+      korean = [
+        for (final t in ['K1', 'K2', 'K3']) lesson('ko', t),
+      ];
+      provider.lessons.addAll(korean);
+      await provider.saveState();
+      await provider.setActiveLanguage(korean.first.languageKey);
+    });
+
+    tearDown(() => provider.dispose());
+
+    test('never studied directly: the topmost lesson first', () {
+      expect(newCardLessons(provider), ['K1', 'K2', 'K3']);
+    });
+
+    test(
+      'starts at the lesson studied directly, then goes down and wraps',
+      () async {
+        await startNewCard(korean[1], fromLessonId: korean[1].id);
+
+        expect(newCardLessons(provider), ['K2', 'K3', 'K1']);
+      },
+    );
+
+    test('studying the topmost lesson directly brings it back first', () async {
+      await startNewCard(korean[1], fromLessonId: korean[1].id);
+      await startNewCard(korean[0], fromLessonId: korean[0].id);
+
+      expect(newCardLessons(provider), ['K1', 'K2', 'K3']);
+    });
+
+    test(
+      'a spill-over in the review of every lesson does not move it',
+      () async {
+        await startNewCard(korean[1], fromLessonId: korean[1].id);
+        await startNewCard(korean[2]);
+
+        expect(newCardLessons(provider), ['K2', 'K3', 'K1']);
+      },
+    );
+
+    test('an imported lesson\'s history does not move it', () async {
+      await startNewCard(korean[0], fromLessonId: korean[0].id);
+      // As a Pleco import or a sync sets it: started later, but not here.
+      final imported = korean[2].vocabularies.first.cardNativeToTarget;
+      imported.introducedAt = DateTime.now().add(const Duration(minutes: 1));
+
+      expect(newCardLessons(provider), ['K1', 'K2', 'K3']);
+    });
+
+    test('each language keeps its own', () async {
+      final chinese = [lesson('zh', 'Z1'), lesson('zh', 'Z2')];
+      provider.lessons.addAll(chinese);
+      await startNewCard(korean[2], fromLessonId: korean[2].id);
+      await startNewCard(chinese[0], fromLessonId: chinese[0].id);
+
+      expect(newCardLessons(provider), ['K3', 'K1', 'K2']);
+    });
+
+    Future<void> reorder(List<Lesson> lessons) => provider
+        .saveLessonHierarchyOrder([for (final l in lessons) 'lesson:${l.id}']);
+
+    test('reordered, never studied directly: the new topmost first', () async {
+      await reorder([korean[2], korean[0], korean[1]]);
+
+      expect(newCardLessons(provider), ['K3', 'K1', 'K2']);
+    });
+
+    test('reordered: goes on down the new order', () async {
+      await startNewCard(korean[0], fromLessonId: korean[0].id);
+      await reorder([korean[1], korean[0], korean[2]]);
+
+      expect(newCardLessons(provider), ['K1', 'K3', 'K2']);
+    });
+
+    Future<void> restart() async {
+      provider.dispose();
+      provider = await load();
+      await provider.setActiveLanguage(korean.first.languageKey);
+    }
+
+    test(
+      'after the update, guessed once from where cards were started',
+      () async {
+        // Started in the review of every lesson, before the start was kept.
+        await startNewCard(korean[1]);
+        final prefs = await SharedPreferences.getInstance();
+        await prefs.remove('lingua_srs_new_card_lessons_guessed');
+        await restart();
+
+        expect(newCardLessons(provider), ['K2', 'K3', 'K1']);
+
+        // Not again: a lesson started later outside a lesson's review, as
+        // by an import's history, doesn't take it.
+        await startNewCard(korean[2]);
+        await restart();
+
+        expect(newCardLessons(provider), ['K2', 'K3', 'K1']);
+      },
+    );
+
+    test('a new install guesses nothing later', () async {
+      await startNewCard(korean[1]);
+      await restart();
+
+      expect(newCardLessons(provider), ['K1', 'K2', 'K3']);
+    });
+
+    test('a pulled record moves it and is kept', () async {
+      await startNewCard(korean[0], fromLessonId: korean[0].id);
+
+      await provider.apply('device-a', {
+        SyncRecordKey(SyncKinds.newCardLesson, korean.first.languageKey): {
+          'lessonId': korean[2].id,
+          'at': DateTime.now()
+              .add(const Duration(minutes: 1))
+              .toUtc()
+              .toIso8601String(),
+        },
+      });
+      expect(newCardLessons(provider), ['K3', 'K1', 'K2']);
+
+      await restart();
+      expect(newCardLessons(provider), ['K3', 'K1', 'K2']);
+    });
+
+    test('is synced as a record of its language', () async {
+      await startNewCard(korean[1], fromLessonId: korean[1].id);
+
+      final record = provider.syncSnapshot(
+        'device-a',
+      )[SyncRecordKey(SyncKinds.newCardLesson, korean.first.languageKey)];
+
+      expect(record?['lessonId'], korean[1].id);
+    });
+
+    test('is kept after a restart', () async {
+      await startNewCard(korean[1], fromLessonId: korean[1].id);
+      provider.dispose();
+
+      provider = await load();
+      await provider.setActiveLanguage(korean.first.languageKey);
+
+      expect(newCardLessons(provider), ['K2', 'K3', 'K1']);
     });
   });
 }

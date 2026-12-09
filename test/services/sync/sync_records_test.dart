@@ -546,6 +546,16 @@ void main() {
       );
     });
 
+    test("is when a language's new cards last started in a lesson", () {
+      expect(
+        SyncSnapshot.knownChangeTime(
+          const SyncRecordKey('new_card_lesson', 'ko'),
+          {'lessonId': 'l1', 'at': '2026-11-05T09:00:00.000Z'},
+        ),
+        DateTime.utc(2026, 11, 5, 9).millisecondsSinceEpoch,
+      );
+    });
+
     test('is 0 when the contents do not tell', () {
       expect(
         SyncSnapshot.knownChangeTime(const SyncRecordKey('lesson', 'l'), {

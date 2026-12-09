@@ -430,24 +430,28 @@ void main() {
       );
     });
 
-    test('new cards finish an already-started lesson first', () async {
-      final provider = await newProvider(maxNewCards: 1);
+    /// Starts [word]'s new card in a review opened from [lesson], as its
+    /// Study or Learn New Words does.
+    Future<void> startDirectly(
+      AppProvider provider,
+      Lesson lesson,
+      String word,
+    ) => provider.recordCardReview(
+      provider
+          .getStudyQueue(lessonId: lesson.id)
+          .firstWhere((item) => item.vocab.targetWord == word)
+          .card,
+      SrsRating.good,
+      language: lesson.languageKey,
+      fromLessonId: lesson.id,
+    );
+
+    test('new cards finish the lesson last studied directly first', () async {
+      final provider = await newProvider(maxNewCards: 2);
       final notStarted = lessonWith('Not started', [newVocab('새')]);
-      final started = lessonWith('Started', [
-        VocabItem(
-          targetWord: '진행',
-          translation: 'in progress',
-          pos: 'nouns',
-          cardTargetToNative: SrsCard(
-            direction: CardDirection.targetToNative,
-            status: SrsStatus.review,
-            dueDate: DateTime.now().add(const Duration(days: 1)),
-            introducedAt: DateTime.now().subtract(const Duration(days: 2)),
-          ),
-        ),
-        newVocab('계속'),
-      ]);
+      final started = lessonWith('Started', [newVocab('시작'), newVocab('계속')]);
       provider.lessons.addAll([notStarted, started]);
+      await startDirectly(provider, started, '시작');
 
       expect(
         provider.getStudyQueue(dueOnly: true).single.lesson.id,
@@ -457,31 +461,14 @@ void main() {
 
     test('new cards go on into the next lesson when the started one runs '
         'out', () async {
-      final provider = await newProvider(maxNewCards: 3);
+      final provider = await newProvider(maxNewCards: 4);
       final notStarted = lessonWith('Not started', [newVocab('앞')]);
-      final started = lessonWith('Started', [
-        VocabItem(
-          targetWord: '진행',
-          translation: 'in progress',
-          pos: 'nouns',
-          cardTargetToNative: SrsCard(
-            direction: CardDirection.targetToNative,
-            status: SrsStatus.review,
-            dueDate: DateTime.now().add(const Duration(days: 1)),
-            introducedAt: DateTime.now().subtract(const Duration(days: 2)),
-          ),
-          cardNativeToTarget: SrsCard(
-            direction: CardDirection.nativeToTarget,
-            status: SrsStatus.review,
-            dueDate: DateTime.now().add(const Duration(days: 1)),
-          ),
-        ),
-        newVocab('계속'),
-      ]);
+      final started = lessonWith('Started', [newVocab('시작'), newVocab('계속')]);
       final next = lessonWith('Next', [
         for (var i = 0; i < 5; i++) newVocab('다음$i'),
       ]);
       provider.lessons.addAll([notStarted, started, next]);
+      await startDirectly(provider, started, '시작');
 
       final queue = provider.getStudyQueue(dueOnly: true);
 

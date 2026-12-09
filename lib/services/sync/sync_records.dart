@@ -4,6 +4,7 @@ import 'dart:convert';
 import 'package:crypto/crypto.dart';
 
 import '../study/language_activity.dart';
+import '../study/new_card_lesson.dart';
 import '../../models/ai_discussion_message.dart';
 import '../../models/lesson.dart';
 import '../../models/saved_time.dart';
@@ -60,6 +61,9 @@ abstract final class SyncKinds {
   static const activity = 'activity';
   static const lessonOrder = 'lesson_order';
   static const settings = 'settings';
+
+  /// One per language: the lesson its new cards go on from (#225).
+  static const newCardLesson = 'new_card_lesson';
 
   /// Many records in one server record, written for a large push such as a
   /// first sync (see "Packs" in `docs/sync.md`). Never a record of the app.
@@ -178,6 +182,7 @@ abstract final class SyncSnapshot {
     Map<DateTime, int> dailyNewCardCounts = const {},
     required List<DateTime> reviewTimestamps,
     LanguageActivity? languageActivity,
+    Map<String, NewCardLesson> newCardLessons = const {},
     required String deviceId,
   }) {
     final records = <SyncRecordKey, Map<String, dynamic> Function()>{};
@@ -254,6 +259,9 @@ abstract final class SyncSnapshot {
     for (final entry in typedQuestions.entries) {
       add(SyncKinds.question, entry.key, entry.value.toJson);
     }
+    for (final entry in newCardLessons.entries) {
+      add(SyncKinds.newCardLesson, entry.key, entry.value.toJson);
+    }
 
     for (final entry in dailyReviewCounts.entries) {
       final day = _dayKey(entry.key);
@@ -293,7 +301,8 @@ abstract final class SyncSnapshot {
 
   /// When the record [key] with [data] last really changed, in milliseconds,
   /// as far as its contents tell: a card's last review, a discussion's last
-  /// message, or when a typed question was last used. 0 when they do not tell, so a copy already on the server
+  /// message, when a typed question was last used, or when a language's new
+  /// cards last started in a lesson. 0 when they do not tell, so a copy already on the server
   /// wins over it.
   static int knownChangeTime(SyncRecordKey key, Map<String, dynamic> data) {
     int at(Object? value) => value is String
@@ -304,6 +313,8 @@ abstract final class SyncSnapshot {
         return at(data['lastReviewed']);
       case SyncKinds.question:
         return at(data['lastUsed']);
+      case SyncKinds.newCardLesson:
+        return at(data['at']);
       case SyncKinds.discussion:
         final messages = data['messages'];
         if (messages is! List) return 0;

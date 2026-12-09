@@ -6,6 +6,7 @@ import '../../models/shared_vocab.dart';
 import '../../models/srs_card.dart';
 import '../../models/typed_question.dart';
 import '../../models/vocab_merge_record.dart';
+import '../study/new_card_lesson.dart';
 import 'sync_records.dart';
 
 /// The parts of the app's state that sync, as [SyncSnapshot.build] reads them
@@ -29,7 +30,9 @@ class SyncAppData {
     this.showAi = true,
     this.aiInstructions = '',
     Map<String, String>? languageAiInstructions,
+    Map<String, NewCardLesson>? newCardLessons,
   }) : languageAiInstructions = languageAiInstructions ?? {},
+       newCardLessons = newCardLessons ?? {},
        languageMaxReviews24h = languageMaxReviews24h ?? {},
        languageMaxNewCards24h = languageMaxNewCards24h ?? {};
 
@@ -60,6 +63,10 @@ class SyncAppData {
   /// `Lesson.aiInstructionsKeyOf`.
   Map<String, String> languageAiInstructions;
 
+  /// The lesson each language's new cards go on from, by
+  /// `Lesson.languageKey` (#225).
+  Map<String, NewCardLesson> newCardLessons;
+
   /// Other devices' `activity` records, by local id (`<device id>:<day>`).
   Map<String, Map<String, dynamic>> remoteActivity;
 }
@@ -74,6 +81,7 @@ enum SyncAppPart {
   lessonOrder,
   settings,
   remoteActivity,
+  newCardLessons,
 }
 
 /// Applies pulled records to the app's state: the reverse of
@@ -360,6 +368,26 @@ abstract final class SyncApplier {
         }
       }
       data.typedQuestions = next;
+    }
+
+    final newCardLessons = ofKind(SyncKinds.newCardLesson);
+    if (newCardLessons.isNotEmpty) {
+      final next = {...data.newCardLessons};
+      for (final entry in newCardLessons.entries) {
+        final language = Lesson.languageKeyOf(entry.key);
+        final pulled = NewCardLesson.fromJson(entry.value);
+        if (entry.value == null) {
+          next.remove(language);
+        } else if (pulled != null) {
+          // Ours when it was started later, whatever the record's time.
+          final ours = next[language];
+          if (ours == null || !ours.at.isAfter(pulled.at)) {
+            next[language] = pulled;
+          }
+        }
+      }
+      changed.add(SyncAppPart.newCardLessons);
+      data.newCardLessons = next;
     }
 
     for (final entry in ofKind(SyncKinds.activity).entries) {

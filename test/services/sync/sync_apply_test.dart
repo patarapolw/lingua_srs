@@ -4,6 +4,7 @@ import 'package:lingua_srs/models/lesson.dart';
 import 'package:lingua_srs/models/sentence.dart';
 import 'package:lingua_srs/models/srs_card.dart';
 import 'package:lingua_srs/models/vocab_item.dart';
+import 'package:lingua_srs/services/study/new_card_lesson.dart';
 import 'package:lingua_srs/services/sync/sync_apply.dart';
 import 'package:lingua_srs/services/sync/sync_records.dart';
 
@@ -43,6 +44,7 @@ Map<SyncRecordKey, Map<String, dynamic>> _snapshot(
   ),
   dailyReviewCounts: dailyReviewCounts,
   reviewTimestamps: const [],
+  newCardLessons: data.newCardLessons,
   deviceId: data.deviceId,
 );
 
@@ -122,6 +124,9 @@ SyncAppData _filled() {
   data.languageAiInstructions = {
     'zh': 'Explain tones.',
     'ko': 'Give Hanja readings.',
+  };
+  data.newCardLessons = {
+    'ko': NewCardLesson('l2', DateTime.utc(2026, 11, 5, 10).toLocal()),
   };
   return data;
 }
@@ -232,6 +237,59 @@ void main() {
     expect(target.showAi, isFalse);
     expect(target.aiInstructions, 'Explain for an ESL learner.');
     expect(target.pronunciationOptions, {'vocabulary_ipa'});
+  });
+
+  group('where new cards go on from (#225)', () {
+    NewCardLesson at(String lessonId, int hour) =>
+        NewCardLesson(lessonId, DateTime.utc(2026, 11, 5, hour).toLocal());
+    Map<SyncRecordKey, Map<String, dynamic>?> pulled(
+      String language,
+      NewCardLesson lesson,
+    ) => {SyncRecordKey(SyncKinds.newCardLesson, language): lesson.toJson()};
+
+    test('is one record per language', () {
+      final data = _empty('device-a')
+        ..newCardLessons = {'ko': at('l1', 9), 'zh-tw': at('l9', 10)};
+
+      final records = _snapshot(data);
+
+      expect(records[const SyncRecordKey('new_card_lesson', 'ko')], {
+        'lessonId': 'l1',
+        'at': '2026-11-05T09:00:00.000Z',
+      });
+      expect(
+        records[const SyncRecordKey('new_card_lesson', 'zh-tw')]?['lessonId'],
+        'l9',
+      );
+    });
+
+    test('a lesson started there later is taken, other languages kept', () {
+      final target = _empty('device-b')
+        ..newCardLessons = {'ko': at('l1', 9), 'zh-tw': at('l9', 9)};
+
+      final changed = SyncApplier.apply(target, pulled('ko', at('l2', 10)));
+
+      expect(changed, contains(SyncAppPart.newCardLessons));
+      expect(target.newCardLessons, {'ko': at('l2', 10), 'zh-tw': at('l9', 9)});
+    });
+
+    test('a lesson started here later is kept', () {
+      final target = _empty('device-b')..newCardLessons = {'ko': at('l1', 11)};
+
+      SyncApplier.apply(target, pulled('ko', at('l2', 10)));
+
+      expect(target.newCardLessons, {'ko': at('l1', 11)});
+    });
+
+    test('a record that cannot be read changes nothing', () {
+      final target = _empty('device-b')..newCardLessons = {'ko': at('l1', 9)};
+
+      SyncApplier.apply(target, {
+        const SyncRecordKey(SyncKinds.newCardLesson, 'ko'): {'lessonId': 3},
+      });
+
+      expect(target.newCardLessons, {'ko': at('l1', 9)});
+    });
   });
 
   test('a word in two lessons shares one set of details and cards', () {

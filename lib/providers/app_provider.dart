@@ -33,6 +33,7 @@ import '../services/ai/new_word_suggestions.dart';
 import '../services/lesson/lesson_file_update.dart';
 import '../services/lesson/lesson_word_match.dart';
 import '../services/study/imported_review.dart';
+import '../services/study/new_card_lesson.dart';
 import '../services/study/new_card_quota.dart';
 import '../services/study/review_log.dart';
 import '../services/study/srs_service.dart';
@@ -237,6 +238,10 @@ class AppProvider extends _AppProviderState
       await StorageService.loadActivityRestLanguage(),
     );
     await _settleActivityRestLanguage();
+    _newCardLessons = {
+      for (final entry in (await StorageService.loadNewCardLessons()).entries)
+        Lesson.languageKeyOf(entry.key): entry.value,
+    };
     _lessons = await StorageService.loadLessons();
     // Before anything saves lessons, which would count as a change today.
     await BackupSchedule.settleFirstStart(hasLessons: _lessons.isNotEmpty);
@@ -256,6 +261,7 @@ class AppProvider extends _AppProviderState
       await StorageService.saveLessons(_lessons);
     }
     _linkSharedVocabProgress();
+    await _guessNewCardLessonsOnce();
     if (_canonicalizeAiDiscussions() || merged.chats) {
       await StorageService.saveAiDiscussions(_aiDiscussions);
     }

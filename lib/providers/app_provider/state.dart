@@ -104,6 +104,10 @@ abstract class _AppProviderState extends ChangeNotifier
   /// Settled once, see [_settleActivityRestLanguage].
   String? _activityRestLanguage;
 
+  /// The lesson each language, by [Lesson.languageKey], starts the new cards
+  /// of the review of every lesson at ([NewCardLesson]).
+  Map<String, NewCardLesson> _newCardLessons = {};
+
   bool _syncing = false;
 
   DateTime? _lastSyncedAt;

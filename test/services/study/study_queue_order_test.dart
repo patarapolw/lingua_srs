@@ -373,32 +373,28 @@ void main() {
     });
   });
 
-  group('lessonsFromMostRecentlyStarted', () {
-    final t = DateTime(2026, 1, 1);
-    final starts = <String, DateTime?>{};
-    List<String> order() => lessonsFromMostRecentlyStarted<String>([
+  group('lessonsFromLastStudied', () {
+    List<String> order(String? last) => lessonsFromLastStudied<String>([
       'a',
       'b',
       'c',
       'd',
-    ], (lesson) => starts[lesson]);
+    ], (lesson) => lesson == last);
 
-    setUp(starts.clear);
-
-    test('never started: topmost first', () {
-      expect(order(), ['a', 'b', 'c', 'd']);
+    test('never studied directly: topmost first', () {
+      expect(order(null), ['a', 'b', 'c', 'd']);
     });
 
-    test('starts at the most recently started lesson, then continues', () {
-      starts['a'] = t;
-      starts['c'] = t.add(const Duration(days: 1));
-      expect(order(), ['c', 'd', 'a', 'b']);
+    test('starts at the lesson last studied, then continues and wraps', () {
+      expect(order('c'), ['c', 'd', 'a', 'b']);
     });
 
-    test('starting the topmost lesson makes it first again', () {
-      starts['c'] = t;
-      starts['a'] = t.add(const Duration(days: 1));
-      expect(order(), ['a', 'b', 'c', 'd']);
+    test('studying the topmost lesson makes it first again', () {
+      expect(order('a'), ['a', 'b', 'c', 'd']);
+    });
+
+    test('a lesson that is gone: topmost first', () {
+      expect(order('x'), ['a', 'b', 'c', 'd']);
     });
   });
 }
