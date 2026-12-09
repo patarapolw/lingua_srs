@@ -445,14 +445,57 @@ const checks = {
   /// chips, and shrunk to no less than 70%. Raises the new-card limit so
   /// one session holds a 120-word lesson. Slow: it rates 99 cards.
   async 'phone-long-counter'(app) {
-    await app.tap('Settings');
+    // #491: the session once opened at 1 / 10, the default limit. Each step
+    // waits for its own result, so a slow or lost one fails as itself.
     const limit = app.page.getByRole('textbox', { name: 'Max new cards per 24 hours' });
-    for (let i = 0; i < 8 && (await limit.count()) === 0; i++) await app.scroll(400);
-    await limit.click();
-    await app.page.keyboard.press('Control+A');
-    await app.page.keyboard.type('200');
+    const openLimit = async () => {
+      await app.tap('Settings');
+      for (let i = 0; i < 8 && (await limit.count()) === 0; i++) await app.scroll(400);
+      // Settings zooms in as it opens: a click before it ends can miss.
+      await app.settled(limit);
+    };
+    // Whether the field shows [value] within 2 s.
+    const limitShows = async (value) => {
+      for (let i = 0; i < 20; i++) {
+        if ((await limit.inputValue()) === value) return true;
+        await app.page.waitForTimeout(100);
+      }
+      return false;
+    };
+    // Focuses the field and waits for its text. Flutter fills in the
+    // field's DOM input only once it has focus, a moment after the click:
+    // keys pressed before then were lost, and the field kept 10, or landed
+    // before its text (#491).
+    const focusLimit = async () => {
+      await limit.click();
+      for (let i = 0; i < 20 && (await limit.inputValue()) === ''; i++) {
+        await app.page.waitForTimeout(100);
+      }
+    };
+    await openLimit();
+    // Typed again if the field doesn't show 200: keys can be dropped.
+    for (let attempt = 0; attempt < 3; attempt++) {
+      await focusLimit();
+      await app.page.keyboard.press('Control+A');
+      await app.page.keyboard.type('200');
+      if (await limitShows('200')) break;
+    }
+    expect(
+      await limitShows('200'),
+      `the new-card limit field shows "${await limit.inputValue()}", not 200`,
+    );
     // Saving closes Settings.
     await app.tap('Save', { settle: 1500 });
+    await app.button('Add Lessons').waitFor();
+    // Settings opens with the saved limit.
+    await openLimit();
+    await focusLimit();
+    expect(
+      await limitShows('200'),
+      `Settings opens with a new-card limit of "${await limit.inputValue()}", not 200`,
+    );
+    await app.tap('Back');
+    await app.button('Add Lessons').waitFor();
     const words = Array.from(
       { length: 120 },
       (_, i) => `    - ko: 단어${i + 1}\n      en: word${i + 1}`,
