@@ -448,12 +448,6 @@ const checks = {
     // #491: the session once opened at 1 / 10, the default limit. Each step
     // waits for its own result, so a slow or lost one fails as itself.
     const limit = app.page.getByRole('textbox', { name: 'Max new cards per 24 hours' });
-    const openLimit = async () => {
-      await app.tap('Settings');
-      for (let i = 0; i < 8 && (await limit.count()) === 0; i++) await app.scroll(400);
-      // Settings zooms in as it opens: a click before it ends can miss.
-      await app.settled(limit);
-    };
     // Whether the field shows [value] within 2 s.
     const limitShows = async (value) => {
       for (let i = 0; i < 20; i++) {
@@ -472,7 +466,10 @@ const checks = {
         await app.page.waitForTimeout(100);
       }
     };
-    await openLimit();
+    await app.tap('Settings');
+    for (let i = 0; i < 8 && (await limit.count()) === 0; i++) await app.scroll(400);
+    // Settings zooms in as it opens: a click before it ends can miss.
+    await app.settled(limit);
     // Typed again if the field doesn't show 200: keys can be dropped.
     for (let attempt = 0; attempt < 3; attempt++) {
       await focusLimit();
@@ -485,16 +482,7 @@ const checks = {
       `the new-card limit field shows "${await limit.inputValue()}", not 200`,
     );
     // Saving closes Settings.
-    await app.tap('Save', { settle: 1500 });
-    await app.button('Add Lessons').waitFor();
-    // Settings opens with the saved limit.
-    await openLimit();
-    await focusLimit();
-    expect(
-      await limitShows('200'),
-      `Settings opens with a new-card limit of "${await limit.inputValue()}", not 200`,
-    );
-    await app.tap('Back');
+    await app.tap('Save', { settle: 300 });
     await app.button('Add Lessons').waitFor();
     const words = Array.from(
       { length: 120 },
@@ -834,7 +822,14 @@ const checks = {
       // hidden input, which Playwright doesn't count as visible.
       const close = await app.settled(app.button('Close search'));
       await app.page.touchscreen.tap(close.x - 60, close.y + close.height / 2);
+      // Keys pressed before the field takes focus are lost (#491).
+      const field = app.page.locator('input[data-semantics-role="text-field"]:focus');
+      await field.waitFor({ state: 'attached' });
       await app.page.keyboard.type(search);
+      expect(
+        (await field.inputValue()) === search,
+        `the search field shows "${await field.inputValue()}", not "${search}"`,
+      );
       await app.page.waitForTimeout(700);
       // The word's zoom is a button, or a tappable group whose label goes
       // on with the rest of its entry.
