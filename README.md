@@ -2,7 +2,9 @@
 
 SRS that puts language learning first: custom lessons, lesson-by-lesson vocabulary review, and a shared sentence pool. It uses an Anki-style SM-2 spaced repetition system.
 
-It's made and tested on **Android**. A [web demo](https://lingua-srs.polv.cc/) without AI or sync ([what differs](docs/web-demo.md)) has only been tried briefly. Windows is planned as the next release ([#483](https://github.com/patarapolw/lingua_srs/issues/483)) but isn't released yet. The Android release has no [sync](docs/sync-guide.md) between devices, and the Windows one won't either: sync needs a build you make yourself. [Other platforms](docs/features.md#platforms) aren't in the plan.
+It's made and tested on **Android**. A [web demo](https://lingua-srs.polv.cc/) without AI or sync ([what differs](docs/web-demo.md)) has only been tried briefly. Windows is planned as the next release ([#483](https://github.com/patarapolw/lingua_srs/issues/483)) but isn't released yet. [Other platforms](docs/features.md#platforms) aren't in the plan.
+
+The Android release has no [sync](docs/sync-guide.md) between devices, and the Windows one won't either: sync needs a build you make yourself.
 
 A personal project, made for and used in the maintainer's own study of Korean and Mandarin Chinese. [Feedback](https://github.com/patarapolw/lingua_srs/issues/new?template=feedback.yml) and [bug reports](https://github.com/patarapolw/lingua_srs/issues/new?template=bug_report.yml) are welcome.
 
@@ -32,7 +34,7 @@ A personal project, made for and used in the maintainer's own study of Korean an
 
 ## Highlights
 
-- **Lessons as Markdown + YAML** in any pair of languages: set `target: nl` and `meaning: fr` once, then give each word its `target:` and `meaning:` (see [lesson format](docs/lesson-format.md)):
+- **Lessons as Markdown + YAML**, in any language you learn (see [lesson format](docs/lesson-format.md)):
   - Write lessons in the app, or import files, ZIPs, folders (on desktop) and Chinese flashcards from [Pleco](docs/lesson-format.md#importing-pleco-flashcards).
   - Group lessons into units and nested folders with `::`.
   - Read the full Markdown lesson in-app.
@@ -43,24 +45,23 @@ A personal project, made for and used in the maintainer's own study of Korean an
   - Cards from the meaning hide the word in that sentence (cloze deletion).
 - **Shared pools**: browse, edit and link sentences across lessons, and search every word and meaning.
 - **Merge duplicates**: combine duplicate words into one shared card, by hand or with AI suggestions, with undo.
-- **Audio**: plays at once and is cached for offline use; the system's text-to-speech on Android and in the web demo, cached online TTS on desktop.
-- **Pronunciation cues**: optional romanization (RR) and IPA lines for Korean words and sentences, shown on the back of the card.
+- **Audio**: text-to-speech, or recordings linked in lessons.
+- **Korean and Mandarin Chinese** are the best supported:
+  - Korean: Hanja for words, and optional romanization (RR) and IPA lines for words and sentences on the back of the card.
+  - Mandarin Chinese: pinyin, where `xue2sheng5` is shown as *xuésheng*, and simplified and traditional forms.
 - **Adaptive review**:
   - *Again* brings a card back a few cards later in the same review, and makes it due 1 hour later; *Hard* makes it due 12 hours later.
   - A rolling 24-hour review limit, and a daily new-card limit that refills 16 hours after a batch, each set per language; they never hold back the *Again* and *Hard* repeats.
   - Review recent mistakes from every lesson at any time.
-  - Reset SRS progress for a lesson or a single word without changing card visibility.
 - **Review controls**:
   - Flip cards, and go back through cards already answered.
   - Undo a rating, even after leaving the review.
   - Draw or type your answer before revealing it.
 - **Study activity**: a one-year review heatmap, cards by stage, and a list of leeches (8+ lapses).
-- **AI discussions**: ask DeepSeek (your API key, in Settings) about the current card or a whole lesson; chats are saved on the device.
+- **AI discussions**: ask DeepSeek (your API key, in Settings) about a word and its sentences, or a whole lesson; chats are saved on the device.
 - **Backup and export**:
-  - Back up and restore lessons and progress as JSON (the DeepSeek key is left out).
+  - Back up and restore lessons and progress (the DeepSeek key is left out).
   - Export lessons or whole units as a ZIP of Markdown files, which imports again.
-
-Korean is the best supported; Mandarin Chinese has pinyin, simplified and traditional forms, and Korean words can carry their Hanja. Full details in [docs/features.md](docs/features.md).
 
 ## Running
 
