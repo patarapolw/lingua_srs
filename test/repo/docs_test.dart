@@ -202,9 +202,13 @@ void main() {
     });
 
     test('stays a short overview', () {
-      // AGENTS.md: keep README.md short and put detail in docs/.
-      final lines = readme.trimRight().split('\n');
-      expect(lines.length, lessThanOrEqualTo(80), reason: 'Use docs/ instead');
+      // AGENTS.md: keep README.md short and put detail in docs/. Only lines
+      // with text count, so splitting a long paragraph costs nothing.
+      final lines = readme
+          .split('\n')
+          .where((line) => line.trim().isNotEmpty)
+          .toList();
+      expect(lines.length, lessThanOrEqualTo(70), reason: 'Use docs/ instead');
 
       final start = readme.indexOf('## Highlights');
       final end = readme.indexOf('\n## ', start);

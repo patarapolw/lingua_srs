@@ -1,6 +1,10 @@
 # LinguaSRS
 
-SRS that puts language learning first: custom lessons, lesson-by-lesson vocabulary review, and a shared sentence pool. It uses an Anki-style SM-2 spaced repetition system. It's made and tested on **Android**. Other platforms aren't released: the project has folders for iOS, macOS and Linux, but the app has never been tried on them; Windows is planned as the next release ([#483](https://github.com/patarapolw/lingua_srs/issues/483)) but isn't released yet; and a [web demo](https://lingua-srs.polv.cc/) without AI or sync ([what differs](docs/web-demo.md)) has only been tried briefly. A personal project, made for and used in the maintainer's own study of Korean and Mandarin Chinese. [Feedback](https://github.com/patarapolw/lingua_srs/issues/new?template=feedback.yml) and [bug reports](https://github.com/patarapolw/lingua_srs/issues/new?template=bug_report.yml) are welcome.
+SRS that puts language learning first: custom lessons, lesson-by-lesson vocabulary review, and a shared sentence pool. It uses an Anki-style SM-2 spaced repetition system.
+
+It's made and tested on **Android**. A [web demo](https://lingua-srs.polv.cc/) without AI or sync ([what differs](docs/web-demo.md)) has only been tried briefly. Windows is planned as the next release ([#483](https://github.com/patarapolw/lingua_srs/issues/483)) but isn't released yet. iOS, macOS and Linux aren't released: the project has folders for them, but the app has never been tried on them.
+
+A personal project, made for and used in the maintainer's own study of Korean and Mandarin Chinese. [Feedback](https://github.com/patarapolw/lingua_srs/issues/new?template=feedback.yml) and [bug reports](https://github.com/patarapolw/lingua_srs/issues/new?template=bug_report.yml) are welcome.
 
 ## Screenshots
 
