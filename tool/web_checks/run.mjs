@@ -655,6 +655,106 @@ const checks = {
     await earlier.shot('returning');
   },
 
+  /// #486: the library moved from its preferences to a database of its
+  /// own. A visitor from before, whose lessons are in the preference
+  /// record that held all of them, keeps them: the first load moves them to
+  /// the database and removes the preference, and a review made then is
+  /// there after a reload.
+  async 'phone-library-moved'(_, { newApp }) {
+    const lessons = [
+      {
+        id: 'web-check-moved',
+        title: 'Web check moved',
+        targetLanguage: 'ko',
+        vocabularies: [
+          { id: 'web-check-apple', targetWord: '사과', translation: 'apple', pos: 'noun' },
+          { id: 'web-check-pear', targetWord: '배', translation: 'pear', pos: 'noun' },
+        ],
+      },
+    ];
+    const preference = 'flutter.lingua_srs_lessons';
+    // The preferences' IndexedDB database as earlier versions left it
+    // (IndexedDbPreferencesStore): a [type, value] record per preference.
+    const app = await newApp('phone', {
+      setup: async (context) => {
+        await context.route(`${url}web-check-seed.html`, (route) =>
+          route.fulfill({ contentType: 'text/html', body: '<!doctype html><title>seed</title>' }),
+        );
+        const page = await context.newPage();
+        await page.goto(`${url}web-check-seed.html`);
+        await page.evaluate(
+          ({ key, value }) =>
+            new Promise((resolve, reject) => {
+              const open = indexedDB.open('lingua_srs', 1);
+              open.onupgradeneeded = () => open.result.createObjectStore('preferences');
+              open.onerror = () => reject(open.error);
+              open.onsuccess = () => {
+                const transaction = open.result.transaction('preferences', 'readwrite');
+                transaction.objectStore('preferences').put(['String', value], key);
+                transaction.oncomplete = () => {
+                  open.result.close();
+                  resolve();
+                };
+                transaction.onerror = () => reject(transaction.error);
+              };
+            }),
+          { key: preference, value: JSON.stringify(lessons) },
+        );
+        await page.close();
+      },
+    });
+    await app.button('Web check moved').waitFor();
+    expect(
+      (await app.page.getByRole('button', { name: 'Greetings' }).count()) === 0,
+      'the samples were added beside the lessons from before',
+    );
+    await app.shot('moved');
+
+    const leftInPreferences = () =>
+      app.page.evaluate(
+        (key) =>
+          new Promise((resolve, reject) => {
+            const open = indexedDB.open('lingua_srs');
+            open.onerror = () => reject(open.error);
+            open.onsuccess = () => {
+              const get = open.result
+                .transaction('preferences', 'readonly')
+                .objectStore('preferences')
+                .get(key);
+              get.onsuccess = () => {
+                open.result.close();
+                resolve(get.result !== undefined);
+              };
+              get.onerror = () => reject(get.error);
+            };
+          }),
+        preference,
+      );
+    expect(!(await leftInPreferences()), 'the lessons were left in their preference');
+
+    const study = app.page.getByRole('button', { name: /^Study \(\d+\)/ }).first();
+    const studyName = async () => {
+      await study.waitFor();
+      return (await study.getAttribute('aria-label')) ?? (await study.textContent());
+    };
+    const unrated = await studyName();
+    await app.tap('Study (');
+    await app.text(/(^|\D)1 ?\/ ?\d+(\D|$)/);
+    await app.tap('Show Answer');
+    await app.tap('Good');
+    await app.text(/(^|\D)2 ?\/ ?\d+(\D|$)/);
+    await app.tap('Back');
+    if (await app.button('Leave').count()) await app.tap('Leave');
+    const rated = await studyName();
+    expect(rated !== unrated, `rating a card left "${rated}"`);
+
+    await app.open(url);
+    await app.button('Web check moved').waitFor();
+    const reloaded = await studyName();
+    expect(reloaded === rated, `after a reload, "${reloaded}" in place of "${rated}"`);
+    await app.shot('reloaded');
+  },
+
   /// #357: a kanji's card shows its readings and the words of the
   /// Japanese lessons written with it, and zooming into a word draws its
   /// kanji alone.

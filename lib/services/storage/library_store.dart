@@ -6,6 +6,7 @@ import 'dart:isolate';
 import 'package:flutter/foundation.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:sembast/sembast_io.dart';
+import 'package:sembast_web/sembast_web.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 /// Where the biggest parts of the library are kept: lessons, the shared part
@@ -30,11 +31,16 @@ import 'package:shared_preferences/shared_preferences.dart';
 /// (_LibraryWorker), never on the UI isolate, and it does one thing at a
 /// time, so saves land in order and a read sees every save before it.
 ///
-/// The web, which has no files, keeps the preferences (the browser's
-/// IndexedDB, see IndexedDbPreferencesStore), which write only what
-/// changed already.
+/// The web keeps the same records in a sembast database in the browser's
+/// IndexedDB ([webDatabaseName], sembast_web, #486), which writes only the
+/// records that changed. It kept them in preferences before
+/// (IndexedDbPreferencesStore), a record each holding the whole value, so
+/// every save wrote all of it; the first read moves a value from its
+/// preference to the database, as off the web. The web has no isolates, so
+/// there the database runs on the page's own thread, comparing records in
+/// slices between frames (_LocalLibrary).
 class LibraryStore {
-  LibraryStore._(this._prefs, this._directory);
+  LibraryStore._(this._prefs, this._directory, [this._local]);
 
   /// The lessons, their vocabulary and cards.
   static const lessonsKey = 'lingua_srs_lessons';
@@ -64,6 +70,10 @@ class LibraryStore {
   /// The database's file name in [folderName].
   static const databaseName = 'library.db';
 
+  /// The name of the web's IndexedDB database (#486), apart from the
+  /// preferences' own (`lingua_srs`).
+  static const webDatabaseName = 'lingua_srs_library';
+
   /// The files an earlier build of #386 kept each key in, before the
   /// database. Read once if the database has nothing for the key yet.
   static const _legacyFileNames = {
@@ -73,10 +83,18 @@ class LibraryStore {
   };
 
   final SharedPreferences _prefs;
+
+  /// The folder of the database a worker isolate keeps, off the web.
   final Directory? _directory;
 
+  /// The database run on this isolate, on the web and in tests: its
+  /// factory and name.
+  final (DatabaseFactory, String)? _local;
+
   static Future<LibraryStore> open(SharedPreferences prefs) async {
-    if (kIsWeb) return LibraryStore._(prefs, null);
+    if (kIsWeb) {
+      return LibraryStore._(prefs, null, (databaseFactoryWeb, webDatabaseName));
+    }
     final directory = await getApplicationSupportDirectory();
     return LibraryStore._(
       prefs,
@@ -84,8 +102,8 @@ class LibraryStore {
     );
   }
 
-  /// A store that keeps everything in [prefs] alone, as on the web, for
-  /// tests (`StorageService.libraryInPreferencesForTesting`).
+  /// A store that keeps everything in [prefs] alone, as the web did before
+  /// #486, for widget tests (`StorageService.libraryInPreferencesForTesting`).
   static LibraryStore inPreferences(SharedPreferences prefs) =>
       LibraryStore._(prefs, null);
 
@@ -96,22 +114,38 @@ class LibraryStore {
     Directory directory,
   ) => LibraryStore._(prefs, directory);
 
+  /// A store that runs its database on this isolate, as on the web, made
+  /// by [factory] (sembast's memory factory in tests) under [name].
+  @visibleForTesting
+  static LibraryStore onThisIsolate(
+    SharedPreferences prefs,
+    DatabaseFactory factory, [
+    String name = webDatabaseName,
+  ]) => LibraryStore._(prefs, null, (factory, name));
+
   /// Closes the database once what was asked of it is done, so a test can
   /// remove its folder. The next use opens it again.
   @visibleForTesting
-  static Future<void> closeForTesting() => _LibraryWorker.close();
+  static Future<void> closeForTesting() async {
+    await _LibraryWorker.close();
+    await _LocalLibrary.close();
+  }
 
-  /// Whether this store keeps the library in its database, written in a
-  /// background isolate, rather than in preferences (the web, and widget
-  /// tests).
-  bool get inDatabase => _directory != null;
+  /// Whether this store keeps the library in its database rather than in
+  /// preferences (widget tests): in a background isolate off the web, on
+  /// the page's thread on the web.
+  bool get inDatabase => _directory != null || _local != null;
 
-  Future<_LibraryWorker>? _worker() {
+  Future<_LibraryConnection>? _worker() {
     final directory = _directory;
-    if (directory == null) return null;
-    return _LibraryWorker.forPath(
-      '${directory.path}${Platform.pathSeparator}$databaseName',
-    );
+    if (directory != null) {
+      return _LibraryWorker.forPath(
+        '${directory.path}${Platform.pathSeparator}$databaseName',
+      );
+    }
+    final local = _local;
+    if (local != null) return _LocalLibrary.forName(local.$1, local.$2);
+    return null;
   }
 
   /// The decoded JSON saved under [key], or null when there is none.
@@ -210,11 +244,112 @@ class LibraryStore {
   }
 }
 
+/// The UI isolate's handle on the library database: a worker isolate's
+/// (_LibraryWorker) or one run on this isolate (_LocalLibrary).
+abstract class _LibraryConnection {
+  Future<(bool, Object?)> read(String key) async {
+    final reply = await _ask('read', key, null) as List<Object?>;
+    return (reply[0] as bool, reply[1]);
+  }
+
+  Future<String?> readRaw(String key) async =>
+      await _ask('readRaw', key, null) as String?;
+
+  Future<void> write(String key, Object? json) => _ask('write', key, json);
+
+  Future<void> writeRaw(String key, String raw) => _ask('writeRaw', key, raw);
+
+  Future<void> remove(String key) => _ask('remove', key, null);
+
+  /// Runs [command] ([_LibraryDatabase._run]) after those asked before it.
+  Future<Object?> _ask(String command, String key, Object? payload);
+}
+
+/// The library database run on this isolate, on the web, where there are
+/// no isolates to run it in (#486), and in tests. It compares records in
+/// slices, letting frames be drawn between them. One is open at a time;
+/// asking for another name closes the one before.
+class _LocalLibrary extends _LibraryConnection {
+  _LocalLibrary._(this.name, this._database);
+
+  final String name;
+  final _LibraryDatabase _database;
+  Future<void> _last = Future<void>.value();
+
+  static Future<_LocalLibrary>? _current;
+
+  static Future<_LocalLibrary> forName(
+    DatabaseFactory factory,
+    String name,
+  ) async {
+    final current = _current;
+    if (current != null) {
+      final library = await current;
+      if (library.name == name) return library;
+      if (!identical(_current, current)) return forName(factory, name);
+    }
+    final opening = () async {
+      if (current != null) await (await current)._close();
+      return _LocalLibrary._(
+        name,
+        _LibraryDatabase(
+          await factory.openDatabase(name),
+          breathe: _Breather().breathe,
+        ),
+      );
+    }();
+    _current = opening;
+    opening.then(
+      (_) {},
+      onError: (_) {
+        if (identical(_current, opening)) _current = null;
+      },
+    );
+    return opening;
+  }
+
+  static Future<void> close() async {
+    final current = _current;
+    _current = null;
+    if (current == null) return;
+    try {
+      await (await current)._close();
+    } catch (_) {
+      // It never opened.
+    }
+  }
+
+  Future<void> _close() async {
+    await _last;
+    await _database._db.close();
+  }
+
+  @override
+  Future<Object?> _ask(String command, String key, Object? payload) {
+    final result = _last.then((_) => _database._run(command, key, payload));
+    _last = result.then<void>((_) {}, onError: (_) {});
+    return result;
+  }
+}
+
+/// Lets the event loop run, and frames be drawn, whenever work on this
+/// isolate has gone on for [slice] since it last did (#393).
+class _Breather {
+  static const slice = Duration(milliseconds: 8);
+  final _watch = Stopwatch()..start();
+
+  Future<void> breathe() async {
+    if (_watch.elapsed < slice) return;
+    await Future<void>.delayed(Duration.zero);
+    _watch.reset();
+  }
+}
+
 /// The background isolate that owns the library database, and the UI
 /// isolate's handle on it. The app has one database, so one worker runs at
 /// a time; asking for another path closes the one before (tests use a
 /// folder each).
-class _LibraryWorker {
+class _LibraryWorker extends _LibraryConnection {
   _LibraryWorker._(this.path, this._commands, this._isolate);
 
   final String path;
@@ -269,20 +404,7 @@ class _LibraryWorker {
     _isolate.kill(priority: Isolate.beforeNextEvent);
   }
 
-  Future<(bool, Object?)> read(String key) async {
-    final reply = await _ask('read', key, null) as List<Object?>;
-    return (reply[0] as bool, reply[1]);
-  }
-
-  Future<String?> readRaw(String key) async =>
-      await _ask('readRaw', key, null) as String?;
-
-  Future<void> write(String key, Object? json) => _ask('write', key, json);
-
-  Future<void> writeRaw(String key, String raw) => _ask('writeRaw', key, raw);
-
-  Future<void> remove(String key) => _ask('remove', key, null);
-
+  @override
   Future<Object?> _ask(String command, String key, Object? payload) async {
     final port = ReceivePort();
     _commands.send([port.sendPort, command, key, payload]);
@@ -318,9 +440,14 @@ class _LibraryWorker {
 /// same list with one element changed, added or removed writes only that
 /// one, besides the order of the ones after it.
 class _LibraryDatabase {
-  _LibraryDatabase(this._db);
+  _LibraryDatabase(this._db, {this._breathe});
 
   final Database _db;
+
+  /// Called between records while a save compares them, on the web, where
+  /// the database runs on the page's thread (_LocalLibrary); null in a
+  /// worker isolate, which draws no frames.
+  final Future<void> Function()? _breathe;
 
   static final _lessons = stringMapStoreFactory.store('lessons');
   static final _lessonWords = stringMapStoreFactory.store('lesson_words');
@@ -474,23 +601,38 @@ class _LibraryDatabase {
         throw ArgumentError.value(key, 'key');
     }
 
+    // Compared first, then written in one transaction that awaits nothing
+    // but the database: on the web, the frames let in between records would
+    // otherwise come inside the transaction, which sembast_web keeps an
+    // IndexedDB transaction for, and the browser ends that one once it has
+    // nothing to do (#486). Nothing else writes in between: this database
+    // does one thing at a time.
+    final deletes = <(StoreRef<String, Object?>, String)>[];
+    final puts = <(StoreRef<String, Object?>, String, Object?)>[];
+    for (final MapEntry(key: store, value: wanted) in records.entries) {
+      final saved = {
+        for (final record in await store.find(_db)) record.key: record.value,
+      };
+      for (final key in saved.keys) {
+        if (!wanted.containsKey(key)) deletes.add((store, key));
+      }
+      for (final MapEntry(:key, :value) in wanted.entries) {
+        await _breathe?.call();
+        final old = saved[key];
+        if (old == null || !_sameJson(old, value))
+          puts.add((store, key, value));
+      }
+    }
+    final present = await _present.record(key).get(_db) == true;
+    if (deletes.isEmpty && puts.isEmpty && present) return;
     await _db.transaction((txn) async {
-      for (final MapEntry(key: store, value: wanted) in records.entries) {
-        for (final record in await store.find(txn)) {
-          if (!wanted.containsKey(record.key)) {
-            await store.record(record.key).delete(txn);
-          }
-        }
-        for (final MapEntry(:key, :value) in wanted.entries) {
-          final saved = await store.record(key).get(txn);
-          if (saved == null || !_sameJson(saved, value)) {
-            await store.record(key).put(txn, value);
-          }
-        }
+      for (final (store, key) in deletes) {
+        await store.record(key).delete(txn);
       }
-      if (await _present.record(key).get(txn) != true) {
-        await _present.record(key).put(txn, true);
+      for (final (store, key, value) in puts) {
+        await store.record(key).put(txn, value);
       }
+      if (!present) await _present.record(key).put(txn, true);
     });
   }
 
