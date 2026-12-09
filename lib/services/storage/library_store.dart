@@ -619,8 +619,9 @@ class _LibraryDatabase {
       for (final MapEntry(:key, :value) in wanted.entries) {
         await _breathe?.call();
         final old = saved[key];
-        if (old == null || !_sameJson(old, value))
+        if (old == null || !_sameJson(old, value)) {
           puts.add((store, key, value));
+        }
       }
     }
     final present = await _present.record(key).get(_db) == true;
