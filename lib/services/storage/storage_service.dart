@@ -116,16 +116,17 @@ class StorageService {
   static bool _libraryInPreferences = false;
 
   /// Keeps lessons, shared vocab, sentences and AI chats in preferences, as
-  /// on the web, instead of their database ([LibraryStore]). For widget
-  /// tests that wait for a save in their fake-async zone, where the
-  /// database, written in a background isolate, is never done. Tests of the
-  /// database are in `library_store_test.dart`.
+  /// the web did before #486, instead of their database ([LibraryStore]).
+  /// For widget tests that wait for a save in their fake-async zone, where
+  /// the database, written in a background isolate, is never done. Tests of
+  /// the database are in `library_store_test.dart`.
   @visibleForTesting
   static set libraryInPreferencesForTesting(bool inPreferences) =>
       _libraryInPreferences = inPreferences;
 
   /// Where lessons, shared vocab, sentences and AI chats are kept: a
-  /// database, or preferences on the web and in tests that ask for them.
+  /// database (in IndexedDB on the web, #486), or preferences in tests that
+  /// ask for them.
   static Future<LibraryStore> openLibraryStore([
     SharedPreferences? prefs,
   ]) async {
@@ -1119,8 +1120,8 @@ class StorageService {
   /// (#393).
   static const _saveSlice = Duration(milliseconds: 8);
 
-  /// Encodes in slices when [library] is the database; in one go when it
-  /// is preferences, as on the web and in widget tests.
+  /// Encodes in slices when [library] is the database, the web's too; in
+  /// one go when it is preferences, as in widget tests.
   static JsonSlices _jsonSlices(LibraryStore library) =>
       JsonSlices(slice: library.inDatabase ? _saveSlice : null);
 
@@ -1136,12 +1137,12 @@ class StorageService {
 
   /// Runs [write] after the saves of [key] made before it, when the library
   /// is in its database: those are encoded in slices, so a later save could
-  /// otherwise land first. Saves to preferences (the web, widget tests) are
-  /// encoded in one go, in the order they are made, and are not queued; a
-  /// widget test's save that never finishes would otherwise hold back every
-  /// save after it.
+  /// otherwise land first. Saves to preferences (widget tests) are encoded
+  /// in one go, in the order they are made, and are not queued; a widget
+  /// test's save that never finishes would otherwise hold back every save
+  /// after it.
   static Future<void> _inOrder(String key, Future<void> Function() write) {
-    if (_libraryInPreferences || kIsWeb) return write();
+    if (_libraryInPreferences) return write();
     final result = (_libraryWrites[key] ?? Future<void>.value()).then(
       (_) => write(),
     );

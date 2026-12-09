@@ -6,6 +6,7 @@ library;
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lingua_srs/providers/app_provider.dart';
+import 'package:lingua_srs/services/storage/library_store.dart';
 import 'package:lingua_srs/services/web_demo.dart';
 import 'package:lingua_srs/views/settings_view.dart';
 import 'package:lingua_srs/views/yaml_import_view.dart';
@@ -14,11 +15,16 @@ import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
+  // Each test opens the library's database again.
+  tearDown(LibraryStore.closeForTesting);
+
   Future<AppProvider> loadedProvider(WidgetTester tester) async {
     // Browser tests serve no assets, so the sample lessons are left out;
     // test/services/web_demo_test.dart covers them.
     SharedPreferences.setMockInitialValues(WebDemo.allSamplesAdded);
-    final provider = AppProvider();
+    // Made in the real zone: the library's database (#486) pauses between
+    // records with timers, which the fake zone of testWidgets doesn't run.
+    final provider = (await tester.runAsync(() async => AppProvider()))!;
     for (var i = 0; i < 200 && provider.isLoading; i++) {
       await tester.runAsync(
         () => Future<void>.delayed(const Duration(milliseconds: 20)),

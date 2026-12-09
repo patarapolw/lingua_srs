@@ -8,6 +8,9 @@ import 'package:path_provider/path_provider.dart';
 import 'package:sembast/sembast_io.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'library_records.dart';
+import 'web_library_records.dart';
+
 /// Where the biggest parts of the library are kept: lessons, the shared part
 /// of each word, the sentence library and AI chats. Each used to be one
 /// preference holding all of it as JSON; on Android every save sent the
@@ -30,11 +33,16 @@ import 'package:shared_preferences/shared_preferences.dart';
 /// (_LibraryWorker), never on the UI isolate, and it does one thing at a
 /// time, so saves land in order and a read sees every save before it.
 ///
-/// The web, which has no files, keeps the preferences (the browser's
-/// IndexedDB, see IndexedDbPreferencesStore), which write only what
-/// changed already.
+/// The web keeps the same records in the browser's IndexedDB
+/// ([webDatabaseName], IndexedDbLibraryRecords, #486), and writes only the
+/// records that changed. It kept them in preferences before
+/// (IndexedDbPreferencesStore), a record each holding the whole value, so
+/// every save wrote all of it; the first read moves a value from its
+/// preference to the database, as off the web. The web has no isolates, so
+/// there the database runs on the page's own thread, comparing records in
+/// slices between frames (_LocalLibrary).
 class LibraryStore {
-  LibraryStore._(this._prefs, this._directory);
+  LibraryStore._(this._prefs, this._directory, [this._local]);
 
   /// The lessons, their vocabulary and cards.
   static const lessonsKey = 'lingua_srs_lessons';
@@ -64,6 +72,10 @@ class LibraryStore {
   /// The database's file name in [folderName].
   static const databaseName = 'library.db';
 
+  /// The name of the web's IndexedDB database (#486), apart from the
+  /// preferences' own (`lingua_srs`).
+  static const webDatabaseName = 'lingua_srs_library';
+
   /// The files an earlier build of #386 kept each key in, before the
   /// database. Read once if the database has nothing for the key yet.
   static const _legacyFileNames = {
@@ -73,10 +85,16 @@ class LibraryStore {
   };
 
   final SharedPreferences _prefs;
+
+  /// The folder of the database a worker isolate keeps, off the web.
   final Directory? _directory;
 
+  /// The database run on this isolate, on the web and in tests: its name,
+  /// and how its records are opened.
+  final (String, Future<LibraryRecords> Function())? _local;
+
   static Future<LibraryStore> open(SharedPreferences prefs) async {
-    if (kIsWeb) return LibraryStore._(prefs, null);
+    if (kIsWeb) return inIndexedDb(prefs, webDatabaseName);
     final directory = await getApplicationSupportDirectory();
     return LibraryStore._(
       prefs,
@@ -84,8 +102,8 @@ class LibraryStore {
     );
   }
 
-  /// A store that keeps everything in [prefs] alone, as on the web, for
-  /// tests (`StorageService.libraryInPreferencesForTesting`).
+  /// A store that keeps everything in [prefs] alone, as the web did before
+  /// #486, for widget tests (`StorageService.libraryInPreferencesForTesting`).
   static LibraryStore inPreferences(SharedPreferences prefs) =>
       LibraryStore._(prefs, null);
 
@@ -96,22 +114,49 @@ class LibraryStore {
     Directory directory,
   ) => LibraryStore._(prefs, directory);
 
+  /// A store that keeps its records in the IndexedDB database [name], on
+  /// the web; [webDatabaseName] in the app.
+  static LibraryStore inIndexedDb(SharedPreferences prefs, String name) =>
+      LibraryStore._(prefs, null, (
+        name,
+        () => openIndexedDbLibraryRecords(name),
+      ));
+
+  /// A store that runs its database on this isolate, as on the web, in a
+  /// sembast database made by [factory] (its memory factory in tests).
+  @visibleForTesting
+  static LibraryStore onThisIsolate(
+    SharedPreferences prefs,
+    DatabaseFactory factory, [
+    String name = webDatabaseName,
+  ]) => LibraryStore._(prefs, null, (
+    name,
+    () async => _SembastRecords(await factory.openDatabase(name)),
+  ));
+
   /// Closes the database once what was asked of it is done, so a test can
   /// remove its folder. The next use opens it again.
   @visibleForTesting
-  static Future<void> closeForTesting() => _LibraryWorker.close();
+  static Future<void> closeForTesting() async {
+    await _LibraryWorker.close();
+    await _LocalLibrary.close();
+  }
 
-  /// Whether this store keeps the library in its database, written in a
-  /// background isolate, rather than in preferences (the web, and widget
-  /// tests).
-  bool get inDatabase => _directory != null;
+  /// Whether this store keeps the library in its database rather than in
+  /// preferences (widget tests): in a background isolate off the web, on
+  /// the page's thread on the web.
+  bool get inDatabase => _directory != null || _local != null;
 
-  Future<_LibraryWorker>? _worker() {
+  Future<_LibraryConnection>? _worker() {
     final directory = _directory;
-    if (directory == null) return null;
-    return _LibraryWorker.forPath(
-      '${directory.path}${Platform.pathSeparator}$databaseName',
-    );
+    if (directory != null) {
+      return _LibraryWorker.forPath(
+        '${directory.path}${Platform.pathSeparator}$databaseName',
+      );
+    }
+    final local = _local;
+    if (local != null) return _LocalLibrary.forName(local.$1, local.$2);
+    return null;
   }
 
   /// The decoded JSON saved under [key], or null when there is none.
@@ -210,11 +255,109 @@ class LibraryStore {
   }
 }
 
+/// The UI isolate's handle on the library database: a worker isolate's
+/// (_LibraryWorker) or one run on this isolate (_LocalLibrary).
+abstract class _LibraryConnection {
+  Future<(bool, Object?)> read(String key) async {
+    final reply = await _ask('read', key, null) as List<Object?>;
+    return (reply[0] as bool, reply[1]);
+  }
+
+  Future<String?> readRaw(String key) async =>
+      await _ask('readRaw', key, null) as String?;
+
+  Future<void> write(String key, Object? json) => _ask('write', key, json);
+
+  Future<void> writeRaw(String key, String raw) => _ask('writeRaw', key, raw);
+
+  Future<void> remove(String key) => _ask('remove', key, null);
+
+  /// Runs [command] ([_LibraryDatabase._run]) after those asked before it.
+  Future<Object?> _ask(String command, String key, Object? payload);
+}
+
+/// The library database run on this isolate, on the web, where there are
+/// no isolates to run it in (#486), and in tests. It compares records in
+/// slices, letting frames be drawn between them. One is open at a time;
+/// asking for another name closes the one before.
+class _LocalLibrary extends _LibraryConnection {
+  _LocalLibrary._(this.name, this._database);
+
+  final String name;
+  final _LibraryDatabase _database;
+  Future<void> _last = Future<void>.value();
+
+  static Future<_LocalLibrary>? _current;
+
+  static Future<_LocalLibrary> forName(
+    String name,
+    Future<LibraryRecords> Function() open,
+  ) async {
+    final current = _current;
+    if (current != null) {
+      final library = await current;
+      if (library.name == name) return library;
+      if (!identical(_current, current)) return forName(name, open);
+    }
+    final opening = () async {
+      if (current != null) await (await current)._close();
+      return _LocalLibrary._(
+        name,
+        _LibraryDatabase(await open(), breathe: _Breather().breathe),
+      );
+    }();
+    _current = opening;
+    opening.then(
+      (_) {},
+      onError: (_) {
+        if (identical(_current, opening)) _current = null;
+      },
+    );
+    return opening;
+  }
+
+  static Future<void> close() async {
+    final current = _current;
+    _current = null;
+    if (current == null) return;
+    try {
+      await (await current)._close();
+    } catch (_) {
+      // It never opened.
+    }
+  }
+
+  Future<void> _close() async {
+    await _last;
+    await _database._records.close();
+  }
+
+  @override
+  Future<Object?> _ask(String command, String key, Object? payload) {
+    final result = _last.then((_) => _database._run(command, key, payload));
+    _last = result.then<void>((_) {}, onError: (_) {});
+    return result;
+  }
+}
+
+/// Lets the event loop run, and frames be drawn, whenever work on this
+/// isolate has gone on for [slice] since it last did (#393).
+class _Breather {
+  static const slice = Duration(milliseconds: 8);
+  final _watch = Stopwatch()..start();
+
+  Future<void> breathe() async {
+    if (_watch.elapsed < slice) return;
+    await Future<void>.delayed(Duration.zero);
+    _watch.reset();
+  }
+}
+
 /// The background isolate that owns the library database, and the UI
 /// isolate's handle on it. The app has one database, so one worker runs at
 /// a time; asking for another path closes the one before (tests use a
 /// folder each).
-class _LibraryWorker {
+class _LibraryWorker extends _LibraryConnection {
   _LibraryWorker._(this.path, this._commands, this._isolate);
 
   final String path;
@@ -269,20 +412,7 @@ class _LibraryWorker {
     _isolate.kill(priority: Isolate.beforeNextEvent);
   }
 
-  Future<(bool, Object?)> read(String key) async {
-    final reply = await _ask('read', key, null) as List<Object?>;
-    return (reply[0] as bool, reply[1]);
-  }
-
-  Future<String?> readRaw(String key) async =>
-      await _ask('readRaw', key, null) as String?;
-
-  Future<void> write(String key, Object? json) => _ask('write', key, json);
-
-  Future<void> writeRaw(String key, String raw) => _ask('writeRaw', key, raw);
-
-  Future<void> remove(String key) => _ask('remove', key, null);
-
+  @override
   Future<Object?> _ask(String command, String key, Object? payload) async {
     final port = ReceivePort();
     _commands.send([port.sendPort, command, key, payload]);
@@ -318,16 +448,21 @@ class _LibraryWorker {
 /// same list with one element changed, added or removed writes only that
 /// one, besides the order of the ones after it.
 class _LibraryDatabase {
-  _LibraryDatabase(this._db);
+  _LibraryDatabase(this._records, {this._breathe});
 
-  final Database _db;
+  final LibraryRecords _records;
 
-  static final _lessons = stringMapStoreFactory.store('lessons');
-  static final _lessonWords = stringMapStoreFactory.store('lesson_words');
-  static final _sharedVocab = StoreRef<String, Object?>('shared_vocab');
-  static final _sentences = stringMapStoreFactory.store('sentences');
-  static final _aiDiscussions = StoreRef<String, Object?>('ai_discussions');
-  static final _present = StoreRef<String, bool>('present');
+  /// Called between records while a save compares them, on the web, where
+  /// the database runs on the page's thread (_LocalLibrary); null in a
+  /// worker isolate, which draws no frames.
+  final Future<void> Function()? _breathe;
+
+  static const _lessons = 'lessons';
+  static const _lessonWords = 'lesson_words';
+  static const _sharedVocab = 'shared_vocab';
+  static const _sentences = 'sentences';
+  static const _aiDiscussions = 'ai_discussions';
+  static const _present = 'present';
 
   static Future<void> main(List<Object?> args) async {
     final ready = args[0] as SendPort;
@@ -338,7 +473,7 @@ class _LibraryDatabase {
       ready.send(['error', '$error']);
       return;
     }
-    final database = _LibraryDatabase(db);
+    final database = _LibraryDatabase(_SembastRecords(db));
     final commands = ReceivePort();
     ready.send(['ok', commands.sendPort]);
     // One command at a time, in the order they came.
@@ -364,29 +499,30 @@ class _LibraryDatabase {
   Future<Object?> _run(String command, String key, Object? payload) async {
     switch (command) {
       case 'read':
-        if (await _present.record(key).get(_db) != true) return [false, null];
+        if (!await _isPresent(key)) return [false, null];
         return [true, await _read(key)];
       case 'readRaw':
-        if (await _present.record(key).get(_db) != true) return null;
+        if (!await _isPresent(key)) return null;
         return jsonEncode(await _read(key));
       case 'write':
         await _write(key, payload);
       case 'writeRaw':
         await _write(key, jsonDecode(payload as String));
       case 'remove':
-        await _db.transaction((txn) async {
-          for (final store in _storesOf(key)) {
-            await store.delete(txn);
-          }
-          await _present.record(key).delete(txn);
-        });
+        await _records.commit(
+          clears: _storesOf(key),
+          deletes: [(_present, key)],
+        );
       default:
         throw ArgumentError.value(command, 'command');
     }
     return null;
   }
 
-  static List<StoreRef<String, Object?>> _storesOf(String key) => switch (key) {
+  Future<bool> _isPresent(String key) async =>
+      await _records.get(_present, key) == true;
+
+  static List<String> _storesOf(String key) => switch (key) {
     LibraryStore.lessonsKey => [_lessons, _lessonWords],
     LibraryStore.sharedVocabKey => [_sharedVocab],
     LibraryStore.sentencesKey => [_sentences],
@@ -398,50 +534,58 @@ class _LibraryDatabase {
     switch (key) {
       case LibraryStore.lessonsKey:
         final words = <String, Map<int, Object?>>{};
-        for (final word in await _lessonWords.find(_db)) {
-          final slash = word.key.lastIndexOf('/');
+        for (final MapEntry(:key, :value) in (await _records.all(
+          _lessonWords,
+        )).entries) {
+          final slash = key.lastIndexOf('/');
           words.putIfAbsent(
-            word.key.substring(0, slash),
+            key.substring(0, slash),
             () => {},
-          )[int.parse(word.key.substring(slash + 1))] = word.value;
+          )[int.parse(key.substring(slash + 1))] = value;
         }
         return [
-          for (final lesson in _inOrder(await _lessons.find(_db)))
+          for (final (key, lesson) in _inOrder(await _records.all(_lessons)))
             {
-              ...(_plain(lesson.value['v']) as Map<String, Object?>),
+              ...(_plain(lesson['v']) as Map<String, Object?>),
               'vocabularies': [
-                for (var i = 0; i < (lesson.value['n'] as int); i++)
-                  _plain(words[lesson.key]?[i]),
+                for (var i = 0; i < (lesson['n'] as num).toInt(); i++)
+                  _plain(words[key]?[i]),
               ],
             },
         ];
       case LibraryStore.sharedVocabKey:
         return {
-          for (final record in await _sharedVocab.find(_db))
-            record.key: _plain(record.value),
+          for (final MapEntry(:key, :value) in (await _records.all(
+            _sharedVocab,
+          )).entries)
+            key: _plain(value),
         };
       case LibraryStore.sentencesKey:
         return [
-          for (final sentence in _inOrder(await _sentences.find(_db)))
-            _plain(sentence.value['v']),
+          for (final (_, sentence) in _inOrder(await _records.all(_sentences)))
+            _plain(sentence['v']),
         ];
       case LibraryStore.aiDiscussionsKey:
         return {
-          for (final record in await _aiDiscussions.find(_db))
-            record.key: _plain(record.value),
+          for (final MapEntry(:key, :value) in (await _records.all(
+            _aiDiscussions,
+          )).entries)
+            key: _plain(value),
         };
     }
     throw ArgumentError.value(key, 'key');
   }
 
-  static List<RecordSnapshot<String, Map<String, Object?>>> _inOrder(
-    List<RecordSnapshot<String, Map<String, Object?>>> records,
-  ) =>
-      records.toList()
-        ..sort((a, b) => (a.value['i'] as int).compareTo(b.value['i'] as int));
+  /// The records of a list, by key, in the list's order (`i`).
+  static List<(String, Map<Object?, Object?>)> _inOrder(
+    Map<String, Object?> records,
+  ) => [
+    for (final MapEntry(:key, :value) in records.entries)
+      (key, value as Map<Object?, Object?>),
+  ]..sort((a, b) => (a.$2['i'] as num).compareTo(b.$2['i'] as num));
 
   Future<void> _write(String key, Object? json) async {
-    final records = <StoreRef<String, Object?>, Map<String, Object?>>{};
+    final records = <String, Map<String, Object?>>{};
     switch (key) {
       case LibraryStore.lessonsKey:
         final lessons = <String, Object?>{};
@@ -474,24 +618,32 @@ class _LibraryDatabase {
         throw ArgumentError.value(key, 'key');
     }
 
-    await _db.transaction((txn) async {
-      for (final MapEntry(key: store, value: wanted) in records.entries) {
-        for (final record in await store.find(txn)) {
-          if (!wanted.containsKey(record.key)) {
-            await store.record(record.key).delete(txn);
-          }
-        }
-        for (final MapEntry(:key, :value) in wanted.entries) {
-          final saved = await store.record(key).get(txn);
-          if (saved == null || !_sameJson(saved, value)) {
-            await store.record(key).put(txn, value);
-          }
+    // Compared first, then written in one transaction: on the web, the
+    // frames let in between records would otherwise come inside it, and the
+    // browser ends an IndexedDB transaction once it has nothing to do
+    // (#486). Nothing else writes in between: this database does one thing
+    // at a time.
+    final deletes = <(String, String)>[];
+    final puts = <(String, String, Object?)>[];
+    for (final MapEntry(key: store, value: wanted) in records.entries) {
+      final saved = await _records.all(store);
+      for (final key in saved.keys) {
+        if (!wanted.containsKey(key)) deletes.add((store, key));
+      }
+      for (final MapEntry(:key, :value) in wanted.entries) {
+        await _breathe?.call();
+        final old = saved[key];
+        if (old == null || !_sameJson(old, value)) {
+          puts.add((store, key, value));
         }
       }
-      if (await _present.record(key).get(txn) != true) {
-        await _present.record(key).put(txn, true);
-      }
-    });
+    }
+    final present = await _isPresent(key);
+    if (deletes.isEmpty && puts.isEmpty && present) return;
+    await _records.commit(
+      deletes: deletes,
+      puts: [...puts, if (!present) (_present, key, true)],
+    );
   }
 
   /// Calls [each] with a key for every element of [elements]: its `id`,
@@ -525,7 +677,8 @@ class _LibraryDatabase {
     _ => throw const FormatException('Expected a JSON object.'),
   };
 
-  /// [value] as plain, changeable maps and lists: sembast's are read-only.
+  /// [value] as plain, changeable maps and lists: sembast's are read-only,
+  /// and IndexedDB's are decoded with keys of any type.
   static Object? _plain(Object? value) => switch (value) {
     final Map<Object?, Object?> map => {
       for (final MapEntry(:key, :value) in map.entries)
@@ -552,4 +705,45 @@ class _LibraryDatabase {
     }
     return a == b;
   }
+}
+
+/// The library's records in a sembast database: its file off the web, in
+/// a worker isolate, or in memory in tests.
+class _SembastRecords implements LibraryRecords {
+  _SembastRecords(this._db);
+
+  final Database _db;
+
+  static StoreRef<String, Object?> _store(String name) =>
+      StoreRef<String, Object?>(name);
+
+  @override
+  Future<Map<String, Object?>> all(String store) async => {
+    for (final record in await _store(store).find(_db))
+      record.key: record.value,
+  };
+
+  @override
+  Future<Object?> get(String store, String key) =>
+      _store(store).record(key).get(_db);
+
+  @override
+  Future<void> commit({
+    List<String> clears = const [],
+    List<(String, String)> deletes = const [],
+    List<(String, String, Object?)> puts = const [],
+  }) => _db.transaction((txn) async {
+    for (final store in clears) {
+      await _store(store).delete(txn);
+    }
+    for (final (store, key) in deletes) {
+      await _store(store).record(key).delete(txn);
+    }
+    for (final (store, key, value) in puts) {
+      await _store(store).record(key).put(txn, value);
+    }
+  });
+
+  @override
+  Future<void> close() => _db.close();
 }
