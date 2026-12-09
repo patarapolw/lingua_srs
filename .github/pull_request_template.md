@@ -1,6 +1,7 @@
 <!--
 Thanks for contributing! The comments in this template are hidden on GitHub; you can leave or delete them.
 The full rules for PRs are in AGENTS.md (Rules); the short version is below.
+The description becomes the squash-merge commit message: put open questions, follow-ups and checks done after the merge in a PR comment.
 A docs-only or wording-only PR keeps only ## Changes. A change to tests or tool/web_checks/run.mjs is code and keeps ## Tests.
 -->
 
@@ -26,7 +27,7 @@ The web demo is live, built from main: for a change it shows, add or update chec
 ## Manual checks
 
 <!--
-Only checks that tests can't cover, such as how something looks on a phone. Write "None" and why if there are none.
+Only checks that tests can't cover, such as how something looks on a phone, and that are ticked before merging. Write "None" and why if there are none.
 - Unticked boxes, for Android and the web version only. The person reviewing ticks them.
 - Say what to do and what it should show. Put sample lessons in a collapsed <details> block, title starting with the PR number.
 - If the change could also affect desktop, iOS or sync, say so in one line, without a checkbox.
