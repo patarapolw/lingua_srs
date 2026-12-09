@@ -335,6 +335,118 @@ void main() {
     });
   });
 
+  group('AiQuestionSuggestions.wordQuestions', () {
+    test('a Korean noun with a sentence: every first question, none cut, '
+        'then the Korean ones', () {
+      expect(
+        AiQuestionSuggestions.wordQuestions(
+          language: 'ko',
+          word: '사과',
+          hasSentence: true,
+          verbOrAdjective: false,
+        ),
+        [
+          mnemonic('사과'),
+          sentenceGrammar,
+          phrases,
+          similarIdea,
+          soundAlike('사과'),
+          otherUses('사과'),
+          sentenceSpeechLevel,
+          'Is "사과" Sino-Korean (Hanja) or native Korean?',
+          'What register is "사과"? Is there a more polite word for it?',
+          'How is "사과" pronounced? Which sound rules apply?',
+          'Quiz me on "사과" with 3 short questions.',
+        ],
+      );
+    });
+
+    test('has every first question and follow-up', () {
+      for (final hasSentence in [false, true]) {
+        for (final verbOrAdjective in [false, true]) {
+          final all = AiQuestionSuggestions.wordQuestions(
+            language: 'zh',
+            word: '学习',
+            hasSentence: hasSentence,
+            verbOrAdjective: verbOrAdjective,
+          );
+          final shown = [
+            ...AiQuestionSuggestions.wordFirstQuestions(
+              language: 'zh',
+              word: '学习',
+              hasSentence: hasSentence,
+              verbOrAdjective: verbOrAdjective,
+            ),
+            ...AiQuestionSuggestions.wordFollowUps(
+              language: 'zh',
+              word: '学习',
+              hasSentence: hasSentence,
+              verbOrAdjective: verbOrAdjective,
+            ),
+          ];
+          expect(all.toSet(), shown.toSet());
+        }
+      }
+    });
+
+    test('none for a lesson with no language', () {
+      expect(
+        AiQuestionSuggestions.wordQuestions(
+          language: '',
+          word: '사과',
+          hasSentence: false,
+          verbOrAdjective: false,
+        ),
+        isEmpty,
+      );
+    });
+  });
+
+  group('AiQuestionSuggestions.allQuestions', () {
+    test("typed ones first, then fixed, then the AI's, each once", () {
+      expect(
+        AiQuestionSuggestions.allQuestions(
+          typed: ['Typed 1?', 'Typed 2?', 'Typed 3?'],
+          fixed: [...fixedQuestions(6), 'typed 1'],
+          ai: [...aiQuestions(3), 'Fixed question 2'],
+        ),
+        [
+          'Typed 1?',
+          'Typed 2?',
+          'Typed 3?',
+          ...fixedQuestions(6),
+          ...aiQuestions(3),
+        ],
+      );
+    });
+
+    test('leaves out questions asked already', () {
+      expect(
+        AiQuestionSuggestions.allQuestions(
+          typed: ['Typed 1?'],
+          fixed: fixedQuestions(3),
+          asked: ['typed 1', 'Fixed question 2?'],
+        ),
+        ['Fixed question 1?', 'Fixed question 3?'],
+      );
+    });
+
+    test('hasMore: only when a question is not shown', () {
+      final all = fixedQuestions(5);
+      expect(
+        AiQuestionSuggestions.hasMore(all: all, shown: fixedQuestions(4)),
+        isTrue,
+      );
+      expect(
+        AiQuestionSuggestions.hasMore(
+          all: all,
+          shown: [...fixedQuestions(5).map((q) => q.toLowerCase())],
+        ),
+        isFalse,
+      );
+    });
+  });
+
   group('AiQuestionSuggestions.isVerbOrAdjective', () {
     bool check(
       String word,

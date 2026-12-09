@@ -280,6 +280,58 @@ void main() {
     });
   });
 
+  group('TypedQuestions.all', () {
+    final old = DateTime.utc(2026, 10, 1);
+    final latest = DateTime.utc(2026, 11, 1);
+    final kept = _keep([
+      _question('Show {word} in a dialogue.', lastUsed: latest),
+      _question('Is {word} formal?', uses: 5, lastUsed: old),
+      _question('Is {word} slang?', lastUsed: old),
+      _question('Quiz me on {word}.', uses: 3, lastUsed: old),
+      _question('Is {word} formal?', lastUsed: latest, language: 'ja'),
+      _question('Summarize {word}.', lastUsed: latest, scope: _lesson),
+    ]);
+
+    List<String> all({Iterable<String> leaveOut = const []}) => [
+      for (final offer in TypedQuestions.all(
+        kept,
+        language: 'ko',
+        scope: _word,
+        subject: '먹다',
+        leaveOut: leaveOut,
+      ))
+        offer.question,
+    ];
+
+    test('gives every question of the language, most used first', () {
+      expect(all(), [
+        'Is 먹다 formal?',
+        'Quiz me on 먹다.',
+        'Show 먹다 in a dialogue.',
+        'Is 먹다 slang?',
+      ]);
+    });
+
+    test('leaves out questions asked already', () {
+      expect(all(leaveOut: ['Quiz me on 먹다']), [
+        'Is 먹다 formal?',
+        'Show 먹다 in a dialogue.',
+        'Is 먹다 slang?',
+      ]);
+    });
+
+    test('gives the id each question is kept under', () {
+      for (final offer in TypedQuestions.all(
+        kept,
+        language: 'ko',
+        scope: _word,
+        subject: '먹다',
+      )) {
+        expect(kept, contains(offer.id));
+      }
+    });
+  });
+
   group('TypedQuestion', () {
     test('reads back what it writes', () {
       final question = _question(

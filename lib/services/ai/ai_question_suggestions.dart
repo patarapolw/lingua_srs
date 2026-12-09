@@ -127,14 +127,46 @@ class AiQuestionSuggestions {
   }) {
     final questions = _forLanguage(language);
     if (questions == null) return const [];
+    return _wordFirst(
+      questions,
+      word: word,
+      hasSentence: hasSentence,
+    ).take(maxQuestions).toList();
+  }
+
+  /// [wordFirstQuestions] before they are cut to [maxQuestions].
+  static List<String> _wordFirst(
+    LanguageAiQuestions questions, {
+    required String word,
+    required bool hasSentence,
+  }) => [
+    mnemonic(word),
+    if (hasSentence) questions.sentenceGrammar,
+    if (hasSentence) sentenceExpressions,
+    similarIdea,
+    soundAlike(word),
+    otherUses(word),
+  ];
+
+  /// Every fixed question of a word chat, for the list of all questions
+  /// (#482): the first ones, none cut by [maxQuestions], then the language's
+  /// own follow-ups. None for a language that is not [supports]ed.
+  static List<String> wordQuestions({
+    required String language,
+    required String word,
+    required bool hasSentence,
+    required bool verbOrAdjective,
+  }) {
+    final questions = _forLanguage(language);
+    if (questions == null) return const [];
     return [
-      mnemonic(word),
-      if (hasSentence) questions.sentenceGrammar,
-      if (hasSentence) sentenceExpressions,
-      similarIdea,
-      soundAlike(word),
-      otherUses(word),
-    ].take(maxQuestions).toList();
+      ..._wordFirst(questions, word: word, hasSentence: hasSentence),
+      ...questions.languageFollowUps(
+        word: word,
+        hasSentence: hasSentence,
+        verbOrAdjective: verbOrAdjective,
+      ),
+    ];
   }
 
   /// Questions for a word chat that has messages, most useful first: the ones
@@ -261,6 +293,34 @@ class AiQuestionSuggestions {
       ...fixed.take(room < maxFixedQuestions ? room : maxFixedQuestions),
       ...suggested,
     ];
+  }
+
+  /// Every question that fits a chat, for the list the "More…" chip opens
+  /// (#482): [typed], the questions the learner typed before, most used
+  /// first, then [fixed] ones, then [ai] ones, each once and none of those
+  /// [asked] already. Not cut to [maxQuestions].
+  static List<String> allQuestions({
+    required Iterable<String> fixed,
+    Iterable<String> asked = const [],
+    Iterable<String> ai = const [],
+    Iterable<String> typed = const [],
+  }) {
+    final keys = {for (final question in asked) _key(question)};
+    return [
+      ..._distinct(typed, keys),
+      ..._distinct(fixed, keys),
+      ..._distinct(ai, keys),
+    ];
+  }
+
+  /// Whether [all] has a question that [shown] does not, so that the
+  /// "More…" chip has something to add.
+  static bool hasMore({
+    required Iterable<String> all,
+    required Iterable<String> shown,
+  }) {
+    final keys = {for (final question in shown) _key(question)};
+    return all.any((question) => !keys.contains(_key(question)));
   }
 
   /// [questions] that are not empty and whose keys are not in [keys] yet,

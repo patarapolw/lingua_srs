@@ -8,6 +8,7 @@ import 'package:lingua_srs/models/ai_discussion_message.dart';
 import 'package:lingua_srs/models/lesson.dart';
 import 'package:lingua_srs/models/srs_card.dart';
 import 'package:lingua_srs/models/suggested_question_tap.dart';
+import 'package:lingua_srs/models/typed_question.dart';
 import 'package:lingua_srs/models/vocab_item.dart';
 import 'package:lingua_srs/providers/app_provider.dart';
 import 'package:lingua_srs/services/ai/ai_discussion_search.dart';
@@ -16,6 +17,8 @@ import 'package:lingua_srs/services/audio/audio_service.dart';
 import 'package:lingua_srs/services/audio/tts_voice.dart';
 import 'package:lingua_srs/services/ai/new_word_suggestions.dart';
 import 'package:lingua_srs/views/ai/ai_discussion_dialog.dart';
+import 'package:lingua_srs/views/ai/all_questions_sheet.dart';
+import 'package:lingua_srs/widgets/ai/ai_question_chip.dart';
 import 'package:lingua_srs/views/vocab/vocab_edit_dialog.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -112,8 +115,9 @@ void main() {
     WidgetTester tester,
     AppProvider provider, {
     VocabItem? vocab,
+    Size size = const Size(1200, 2400),
   }) async {
-    tester.view.physicalSize = const Size(1200, 2400);
+    tester.view.physicalSize = size;
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
@@ -213,6 +217,190 @@ void main() {
       provider.typedQuestions.values.single.template,
       'Give me a short mnemonic for "{word}".',
     );
+  });
+
+  group('the More… chip (#482)', () {
+    const origin = 'Is "사과" Sino-Korean (Hanja) or native Korean?';
+    final more = find.text(AiDiscussionDialog.moreQuestionsLabel);
+    final sheet = find.byType(AllQuestionsSheet);
+
+    testWidgets('lists the questions the chips leave out', (tester) async {
+      final provider = await loadedProvider(tester);
+      await openDialog(tester, provider);
+
+      // Korean's own questions are not chips on an empty chat.
+      expect(find.text(origin), findsNothing);
+      await tester.tap(more);
+      await tester.pumpAndSettle();
+
+      final inSheet = find.descendant(of: sheet, matching: find.text(origin));
+      expect(inSheet, findsOneWidget);
+      expect(
+        find.descendant(of: sheet, matching: find.text(mnemonic)),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('a question picked from it goes in the field, as a chip', (
+      tester,
+    ) async {
+      final provider = await loadedProvider(tester);
+      await openDialog(tester, provider);
+
+      await tester.tap(more);
+      await tester.pumpAndSettle();
+      await tester.tap(find.descendant(of: sheet, matching: find.text(origin)));
+      await tester.pumpAndSettle();
+
+      expect(sheet, findsNothing);
+      final field = tester.widget<TextField>(find.byType(TextField));
+      expect(field.controller!.text, origin);
+      expect(provider.getAiDiscussion('v-apple:new'), isEmpty);
+
+      await send(tester, provider);
+      final count = provider.suggestedQuestionTaps.values.single;
+      expect(count.source, SuggestedQuestionSource.fixed);
+      expect(
+        count.template,
+        'Is "{word}" Sino-Korean (Hanja) or native Korean?',
+      );
+      expect(provider.typedQuestions, isEmpty);
+    });
+
+    testWidgets('typed questions past the chips are there, and can go', (
+      tester,
+    ) async {
+      final provider = await loadedProvider(tester);
+      final typed = [
+        'How formal is {word}?',
+        'Is {word} used in the north?',
+        'Is {word} slang?',
+      ];
+      for (final question in typed) {
+        await tester.runAsync(
+          () => provider.recordTypedQuestion(
+            question: question.replaceAll('{word}', '사과'),
+            subject: '사과',
+            language: 'ko',
+            scope: TypedQuestionScope.word,
+          ),
+        );
+      }
+      await openDialog(tester, provider);
+      await tester.tap(more);
+      await tester.pumpAndSettle();
+
+      for (final question in typed) {
+        expect(
+          find.descendant(
+            of: sheet,
+            matching: find.text(question.replaceAll('{word}', '사과')),
+          ),
+          findsOneWidget,
+        );
+      }
+      final remove = find.descendant(
+        of: sheet,
+        matching: find.byTooltip(AiQuestionChip.removeTooltip),
+      );
+      expect(remove, findsNWidgets(3));
+
+      await tester.runAsync(() async {
+        await tester.tap(remove.first);
+        await Future<void>.delayed(const Duration(milliseconds: 50));
+      });
+      await tester.pumpAndSettle();
+      expect(remove, findsNWidgets(2));
+      expect(provider.typedQuestions, hasLength(2));
+    });
+
+    testWidgets('on a narrow phone with large text, chip and list fit', (
+      tester,
+    ) async {
+      tester.platformDispatcher.textScaleFactorTestValue = 1.3;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      final provider = await loadedProvider(tester);
+      await openDialog(tester, provider, size: const Size(360, 640));
+      expect(tester.takeException(), isNull);
+
+      await tester.ensureVisible(more);
+      await tester.pumpAndSettle();
+      await tester.tap(more);
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      final quiz = find.descendant(
+        of: sheet,
+        matching: find.text('Quiz me on "사과" with 3 short questions.'),
+      );
+      await tester.scrollUntilVisible(
+        quiz,
+        100,
+        scrollable: find
+            .descendant(of: sheet, matching: find.byType(Scrollable))
+            .first,
+      );
+      await tester.ensureVisible(quiz);
+      await tester.pumpAndSettle();
+      expect(quiz.hitTestable(), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+
+    // The foldable unfolded and on its side, and a desktop window (Windows,
+    // a browser): the sheet keeps to a readable width, not the window's.
+    for (final size in const [
+      Size(750, 832),
+      Size(832, 750),
+      Size(1440, 900),
+    ]) {
+      testWidgets('at ${size.width.toInt()} × ${size.height.toInt()}, the '
+          'list fits and keeps to a readable width', (tester) async {
+        final provider = await loadedProvider(tester);
+        await openDialog(tester, provider, size: size);
+        await tester.ensureVisible(more);
+        await tester.pumpAndSettle();
+        await tester.tap(more);
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull);
+
+        final rect = tester.getRect(sheet);
+        expect(rect.width, lessThanOrEqualTo(640));
+        expect(rect.left, greaterThanOrEqualTo(0));
+        expect(rect.right, lessThanOrEqualTo(size.width));
+        expect(rect.top, greaterThanOrEqualTo(0));
+        expect(
+          find.descendant(of: sheet, matching: find.text(origin)).hitTestable(),
+          findsOneWidget,
+        );
+      });
+    }
+
+    testWidgets('it shows after an answer too', (tester) async {
+      final provider = await loadedProvider(tester);
+      await openDialog(tester, provider);
+      await tester.tap(find.text(mnemonic));
+      await tester.pump();
+      await send(tester, provider);
+      await tester.pumpAndSettle();
+
+      final followUps = find.text('Suggested next questions');
+      expect(followUps, findsOneWidget);
+      if (more.evaluate().isEmpty) {
+        await tester.tap(followUps);
+        await tester.pumpAndSettle();
+      }
+      await tester.tap(more);
+      await tester.pumpAndSettle();
+
+      // The question asked is not offered again.
+      expect(
+        find.descendant(of: sheet, matching: find.text(mnemonic)),
+        findsNothing,
+      );
+      expect(
+        find.descendant(of: sheet, matching: find.text(origin)),
+        findsOneWidget,
+      );
+    });
   });
 
   testWidgets('an answer suggesting a new word opens it in the editor', (
