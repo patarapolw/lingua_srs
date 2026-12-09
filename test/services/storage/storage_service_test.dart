@@ -5,8 +5,11 @@ import 'package:lingua_srs/models/ai_discussion_message.dart';
 import 'package:lingua_srs/services/storage/storage_service.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../../support/unit_test_storage.dart';
+
 void main() {
-  TestWidgetsFlutterBinding.ensureInitialized();
+  // The chats are saved to the library's database (#477).
+  setUpUnitTestStorage();
 
   group('StorageService.encodeAiDiscussions', () {
     String plain(Map<String, List<AiDiscussionMessage>> discussions) =>

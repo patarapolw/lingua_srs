@@ -395,7 +395,7 @@ void main() {
     },
   );
 
-  group('lessons, shared vocab and sentences in their database', () {
+  group('lessons, shared vocab, sentences and AI chats in their database', () {
     /// What the library store holds for [key], as JSON, or null.
     Future<Object?> saved(String key) async {
       final raw = await (await StorageService.openLibraryStore()).readRaw(key);
@@ -404,13 +404,20 @@ void main() {
 
     test('a backup made after the move holds what one made before '
         'did', () async {
+      final prefs = await SharedPreferences.getInstance();
+      final chats = jsonEncode({
+        'lesson-id:no-sentence': [
+          {'role': 'user', 'content': 'q'},
+        ],
+      });
+      await prefs.setString(LibraryStore.aiDiscussionsKey, chats);
       final before = jsonDecode(await BackupService.createBackup()) as Map;
 
-      // Loading moves lessons and sentences to the database, and saving
-      // writes shared vocab there too.
+      // Loading moves lessons, sentences and AI chats to the database, and
+      // saving writes shared vocab there too.
       await StorageService.saveLessons(await StorageService.loadLessons());
       await StorageService.loadSentences();
-      final prefs = await SharedPreferences.getInstance();
+      await StorageService.loadAiDiscussions();
       for (final key in LibraryStore.keys) {
         expect(prefs.containsKey(key), isFalse, reason: key);
         expect(await saved(key), isNotNull, reason: key);
@@ -429,6 +436,10 @@ void main() {
         jsonDecode(beforePreferences[LibraryStore.lessonsKey] as String),
       );
       expect(afterPreferences[LibraryStore.sentencesKey], '[]');
+      expect(
+        jsonDecode(afterPreferences[LibraryStore.aiDiscussionsKey] as String),
+        jsonDecode(chats),
+      );
       expect(after['lessonMarkdown'], before['lessonMarkdown']);
     });
 
@@ -446,6 +457,11 @@ void main() {
               Lesson(targetLanguage: 'ko', id: 'old', title: 'Old').toJson(),
             ]),
             'lingua_srs_sentences': sentences,
+            'lingua_srs_ai_discussions': jsonEncode({
+              'old:no-sentence': [
+                {'role': 'user', 'content': 'q'},
+              ],
+            }),
             'lingua_srs_max_reviews_24h': 20,
           },
           'lessonMarkdown': {},
@@ -462,6 +478,14 @@ void main() {
         expect(await saved(LibraryStore.sharedVocabKey), isNull);
         expect((await StorageService.loadLessons()).single.title, 'Old');
         expect((await StorageService.loadSentences()).single.targetText, '안녕');
+        expect(await saved(LibraryStore.aiDiscussionsKey), {
+          'old:no-sentence': [
+            {'role': 'user', 'content': 'q'},
+          ],
+        });
+        expect((await StorageService.loadAiDiscussions()).keys, [
+          'old:no-sentence',
+        ]);
       },
     );
 

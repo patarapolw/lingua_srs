@@ -49,7 +49,7 @@ class StorageService {
       'lingua_srs_sync_remote_activity';
   static const String _keyVocabMergeHistory = 'lingua_srs_vocab_merge_history';
   static const String _keyLastReviewLeftAt = 'lingua_srs_last_review_left_at';
-  static const String _keyAiDiscussions = 'lingua_srs_ai_discussions';
+  static const String _keyAiDiscussions = LibraryStore.aiDiscussionsKey;
   static const String _keyTypedQuestions = 'lingua_srs_typed_questions';
   static const String _keySuggestedQuestionTaps =
       'lingua_srs_suggested_question_taps';
@@ -115,8 +115,8 @@ class StorageService {
 
   static bool _libraryInPreferences = false;
 
-  /// Keeps lessons, shared vocab and sentences in preferences, as on the
-  /// web, instead of their database ([LibraryStore]). For widget tests that
+  /// Keeps lessons, shared vocab, sentences and AI chats in preferences, as
+  /// on the web, instead of their database ([LibraryStore]). For widget tests that
   /// wait for a save in their fake-async zone, where the database, written
   /// in a background isolate, is never done. Tests of the database are in
   /// `library_store_test.dart`.
@@ -124,7 +124,8 @@ class StorageService {
   static set libraryInPreferencesForTesting(bool inPreferences) =>
       _libraryInPreferences = inPreferences;
 
-  /// Where lessons, shared vocab and sentences are kept: a database, or
+  /// Where lessons, shared vocab, sentences and AI chats are kept: a
+  /// database, or
   /// preferences on the web and in tests that ask for them.
   static Future<LibraryStore> openLibraryStore([
     SharedPreferences? prefs,
@@ -485,13 +486,17 @@ class StorageService {
     await prefs.setString(_keyImportedMarkdownSources, jsonEncode(sources));
   }
 
-  static Future<Map<String, List<AiDiscussionMessage>>>
-  loadAiDiscussions() async {
-    final prefs = await SharedPreferences.getInstance();
-    final json = prefs.getString(_keyAiDiscussions);
-    if (json == null || json.isEmpty) return {};
+  /// The AI chats, kept in the [LibraryStore] (#477). The first load after
+  /// the update moves them there from the preference that held them.
+  /// Throws a [FormatException] when they cannot be read, rather than load
+  /// none, which the next save would keep.
+  static Future<Map<String, List<AiDiscussionMessage>>> loadAiDiscussions() =>
+      PerfLog.time('load.ai_discussions', _loadAiDiscussions);
 
-    final decoded = jsonDecode(json);
+  static Future<Map<String, List<AiDiscussionMessage>>>
+  _loadAiDiscussions() async {
+    final decoded = await (await openLibraryStore()).read(_keyAiDiscussions);
+    if (decoded == null) return {};
     if (decoded is! Map) {
       throw const FormatException('AI discussions must be a map.');
     }
@@ -512,11 +517,20 @@ class StorageService {
     return discussions;
   }
 
+  /// Saves [discussions] to the [LibraryStore], which writes only the chats
+  /// that changed (#477).
   static Future<void> saveAiDiscussions(
     Map<String, List<AiDiscussionMessage>> discussions,
-  ) async {
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setString(_keyAiDiscussions, encodeAiDiscussions(discussions));
+  ) {
+    // Encoded now, so the save keeps the chats as they are when it is made.
+    final text = encodeAiDiscussions(discussions);
+    return _inOrder(
+      _keyAiDiscussions,
+      () => PerfLog.time('save.ai_discussions', () async {
+        final library = await openLibraryStore();
+        await library.writeRaw(_keyAiDiscussions, text);
+      }),
+    );
   }
 
   /// The JSON of each chat's message list, kept on the list itself. Every
@@ -1102,8 +1116,8 @@ class StorageService {
   /// which take turns with frames, still land in the order they were made.
   static final _libraryWrites = <String, Future<void>>{};
 
-  /// Completes once every save of lessons, shared vocab and sentences
-  /// started so far has reached the [LibraryStore], so a backup reads what
+  /// Completes once every save of lessons, shared vocab, sentences and AI
+  /// chats started so far has reached the [LibraryStore], so a backup reads what
   /// they saved and a restore is not overwritten by one still encoding.
   static Future<void> librarySaved() =>
       Future.wait(_libraryWrites.values.toList());
