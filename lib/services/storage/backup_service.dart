@@ -202,6 +202,8 @@ class BackupService {
     }
     // A save still encoding would land over the restored library.
     await StorageService.librarySaved();
+    // A review saved from now on must not patch the restored library.
+    StorageService.forgetSavedLessons();
     final library = await StorageService.openLibraryStore(prefs);
     for (final key in LibraryStore.keys) {
       final value = preferences.remove(key);
@@ -211,6 +213,8 @@ class BackupService {
         await library.remove(key);
       }
     }
+    // Nor may one by a save that landed while it was restored.
+    StorageService.forgetSavedLessons();
     final reviewLog = preferences.remove(_keyReviewLog);
     final reviewLogStore = await StorageService.openReviewLogStore(prefs);
     if (reviewLog is String) {

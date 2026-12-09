@@ -115,7 +115,7 @@ mixin _RatingArea on _StudyViewStateBase {
       } else if (_isPracticeCard(card)) {
         // Practice leaves the schedule alone but still records the mistake.
         markPracticeMistake(card);
-        provider.saveState();
+        provider.saveCards([card]);
       } else if (isFirstSessionRating) {
         final countedAt = record.countedAt = DateTime.now();
         provider.recordCardReview(
@@ -158,7 +158,7 @@ mixin _RatingArea on _StudyViewStateBase {
       if (_isMistakesMode) {
         // Good in mistakes practice dismisses the mistake without touching SRS.
         card.mistakesClearedAt = DateTime.now();
-        provider.saveState();
+        provider.saveCards([card]);
       } else if (_isPracticeCard(card)) {
         // Practice-only cram never touches the card.
       } else if (isFirstSessionRating) {
@@ -238,7 +238,7 @@ mixin _RatingArea on _StudyViewStateBase {
         card: record.card,
       );
     } else if (changedCard) {
-      provider.saveState();
+      provider.saveCards([record.card]);
     }
     _navigateForward();
   }
@@ -337,9 +337,10 @@ mixin _RatingArea on _StudyViewStateBase {
         record.ratingGiven,
         startedNewCard: record.oldStatus == SrsStatus.isNew,
         language: _languageOf(record.card),
+        card: record.card,
       );
     } else {
-      provider.saveState();
+      provider.saveCards([record.card]);
     }
 
     setState(() {
