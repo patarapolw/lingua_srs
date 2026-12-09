@@ -45,6 +45,17 @@ void main() {
       }
     });
 
+    test('a map of JSON text is that text in an object (#477)', () async {
+      final map = {for (var i = 0; i < items.length; i++) 'k"$i': items[i]};
+      for (final slice in [null, Duration.zero]) {
+        expect(
+          await JsonSlices(slice: slice)
+              .mapOfJson(map.entries.toList(), jsonEncode),
+          jsonEncode(map),
+        );
+      }
+    });
+
     test('lets the event loop run between slices', () async {
       var ran = false;
       Timer.run(() => ran = true);

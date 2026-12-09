@@ -71,30 +71,22 @@ void main() {
       );
     });
 
-    test('chats load oldest first, by their first message (#477)', () async {
+    test('a save keeps the chats as they were when it was made, though '
+        'the map changes before it lands (#477)', () async {
       SharedPreferences.setMockInitialValues({});
-      AiDiscussionMessage at(String content, int day) => AiDiscussionMessage(
-        role: 'user',
-        content: content,
-        createdAt: DateTime.utc(2026, 11, day),
-      );
-      await StorageService.saveAiDiscussions({
-        // Saved in the order of their ids, as the database loads them.
-        'a:newest': [at('a', 9)],
-        'b:oldest': [at('b2', 5), at('b1', 1)],
-        'c:undated': [AiDiscussionMessage(role: 'user', content: 'c')],
-        'd:middle': [at('d', 3), at('d2', 20)],
-        'e:also-middle': [at('e', 3)],
-      });
+      final discussions = {
+        'vocab:1': [message('user', 'q')],
+      };
+      // The database is written in a background isolate, so these land
+      // after the map below has changed.
+      final first = StorageService.saveAiDiscussions(discussions);
+      discussions['vocab:2'] = [message('user', 'other')];
+      discussions.remove('vocab:1');
+      await first;
+      expect((await StorageService.loadAiDiscussions()).keys, ['vocab:1']);
 
-      final loaded = await StorageService.loadAiDiscussions();
-      expect(loaded.keys, [
-        'c:undated',
-        'b:oldest',
-        'd:middle',
-        'e:also-middle',
-        'a:newest',
-      ]);
+      await StorageService.saveAiDiscussions(discussions);
+      expect((await StorageService.loadAiDiscussions()).keys, ['vocab:2']);
     });
 
     test('saves chats that load back the same', () async {

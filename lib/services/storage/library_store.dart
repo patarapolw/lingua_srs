@@ -10,11 +10,10 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 /// Where the biggest parts of the library are kept: lessons, the shared part
 /// of each word, the sentence library and AI chats. Each used to be one
-/// preference
-/// holding all of it as JSON; on Android every save sent the whole value
-/// over the platform channel, and Android rewrote the whole preferences
-/// file, which had grown to about 97 MB, so each save took about a second
-/// (#386).
+/// preference holding all of it as JSON; on Android every save sent the
+/// whole value over the platform channel, and Android rewrote the whole
+/// preferences file, which had grown to about 97 MB, so each save took
+/// about a second (#386).
 ///
 /// Off the web, they are kept in a sembast database (`library/library.db`
 /// in the app's support folder), as many small records: a record per
@@ -22,10 +21,9 @@ import 'package:shared_preferences/shared_preferences.dart';
 /// chat. AI chats moved there later (#477): they were 1.9 MB of a 2.5 MB
 /// preferences file, which Android rewrote on every preference write, so
 /// even the small writes made after each rating took about half a second.
-/// A save
-/// still hands over the whole value, as the preference took it, but only
-/// the records that changed are written, in one transaction, so a review
-/// writes about one word, not the whole library. sembast appends each
+/// A save still hands over the whole value, as the preference took it, but
+/// only the records that changed are written, in one transaction, so a
+/// review writes about one word, not the whole library. sembast appends each
 /// change to its file, which a crash mid-write cannot leave half done, and
 /// rewrites the file when old lines pile up. The database is opened, read,
 /// encoded, compared and written in a background isolate of its own
@@ -310,8 +308,8 @@ class _LibraryWorker {
 ///   (`i`) and the sentence (`v`).
 /// - `ai_discussions`: a record per AI chat, keyed by its id, holding its
 ///   list of messages. Like shared vocab, the chats load in the order of
-///   their ids, not the order they were saved in: the app sorts them by
-///   date where it lists them.
+///   their ids, not the order they were saved in: every list of them in
+///   the app sorts them itself.
 /// - `present`: a record per key ([LibraryStore.keys]) that has a value,
 ///   so an empty library tells apart from none saved yet.
 ///

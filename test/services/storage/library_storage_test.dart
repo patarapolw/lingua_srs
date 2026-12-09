@@ -14,8 +14,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 /// Where StorageService keeps lessons, shared vocab, sentences and AI chats:
 /// a database of their own (LibraryStore, #386 and #477), moved there from
-/// the
-/// preferences that held them before. The store itself is tested in library_store_test.dart.
+/// the preferences that held them before. The store itself is tested in
+/// library_store_test.dart.
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   const pathProviderChannel = MethodChannel('plugins.flutter.io/path_provider');

@@ -116,17 +116,16 @@ class StorageService {
   static bool _libraryInPreferences = false;
 
   /// Keeps lessons, shared vocab, sentences and AI chats in preferences, as
-  /// on the web, instead of their database ([LibraryStore]). For widget tests that
-  /// wait for a save in their fake-async zone, where the database, written
-  /// in a background isolate, is never done. Tests of the database are in
-  /// `library_store_test.dart`.
+  /// on the web, instead of their database ([LibraryStore]). For widget
+  /// tests that wait for a save in their fake-async zone, where the
+  /// database, written in a background isolate, is never done. Tests of the
+  /// database are in `library_store_test.dart`.
   @visibleForTesting
   static set libraryInPreferencesForTesting(bool inPreferences) =>
       _libraryInPreferences = inPreferences;
 
   /// Where lessons, shared vocab, sentences and AI chats are kept: a
-  /// database, or
-  /// preferences on the web and in tests that ask for them.
+  /// database, or preferences on the web and in tests that ask for them.
   static Future<LibraryStore> openLibraryStore([
     SharedPreferences? prefs,
   ]) async {
@@ -486,9 +485,8 @@ class StorageService {
     await prefs.setString(_keyImportedMarkdownSources, jsonEncode(sources));
   }
 
-  /// The AI chats, kept in the [LibraryStore] (#477), oldest first: by the
-  /// time of each chat's first message, as they were saved before, with
-  /// chats from before messages had a time first.
+  /// The AI chats, kept in the [LibraryStore] (#477). They come in no
+  /// particular order: every list of them sorts them itself.
   ///
   /// The first load after the update moves them there from the preference
   /// that held them. Throws when they cannot be read (the database does not
@@ -519,51 +517,27 @@ class StorageService {
         return AiDiscussionMessage.fromJson(Map<String, dynamic>.from(message));
       }).toList();
     }
-    return sortedAiDiscussions(discussions);
-  }
-
-  /// [discussions] oldest first, by the time of each chat's first message;
-  /// chats without one first, and chats of the same time by id.
-  @visibleForTesting
-  static Map<String, List<AiDiscussionMessage>> sortedAiDiscussions(
-    Map<String, List<AiDiscussionMessage>> discussions,
-  ) {
-    DateTime? startedAt(List<AiDiscussionMessage> messages) {
-      DateTime? first;
-      for (final message in messages) {
-        final at = message.createdAt;
-        if (at != null && (first == null || at.isBefore(first))) first = at;
-      }
-      return first;
-    }
-
-    final entries = [
-      for (final entry in discussions.entries)
-        (entry: entry, at: startedAt(entry.value)),
-    ];
-    entries.sort((a, b) {
-      final byTime = switch ((a.at, b.at)) {
-        (null, null) => 0,
-        (null, _) => -1,
-        (_, null) => 1,
-        (final x?, final y?) => x.compareTo(y),
-      };
-      return byTime != 0 ? byTime : a.entry.key.compareTo(b.entry.key);
-    });
-    return Map.fromEntries([for (final e in entries) e.entry]);
+    return discussions;
   }
 
   /// Saves [discussions] to the [LibraryStore], which writes only the chats
   /// that changed (#477).
+  ///
+  /// Only the chats not saved before are encoded ([_encodedChat]), in slices
+  /// when the store is the database. The first save after a start has none
+  /// saved before: encoding all 497 chats of a real library in one go took
+  /// about 50 ms.
   static Future<void> saveAiDiscussions(
     Map<String, List<AiDiscussionMessage>> discussions,
   ) {
-    // Encoded now, so the save keeps the chats as they are when it is made.
-    final text = encodeAiDiscussions(discussions);
+    // Taken now, so the save keeps the chats as they are when it is made:
+    // the map is changed in place, a chat's list never is.
+    final chats = discussions.entries.toList();
     return _inOrder(
       _keyAiDiscussions,
       () => PerfLog.time('save.ai_discussions', () async {
         final library = await openLibraryStore();
+        final text = await _jsonSlices(library).mapOfJson(chats, _encodedChat);
         await library.writeRaw(_keyAiDiscussions, text);
       }),
     );
@@ -590,23 +564,25 @@ class StorageService {
     for (final MapEntry(:key, value: messages) in discussions.entries) {
       if (!first) out.write(',');
       first = false;
-      final cached = _encodedChats[messages];
-      final String encoded;
-      if (cached != null && cached.$1 == messages.length) {
-        encoded = cached.$2;
-      } else {
-        encoded = jsonEncode([
-          for (final message in messages) message.toJson(),
-        ]);
-        _encodedChats[messages] = (messages.length, encoded);
-      }
       out
         ..write(jsonEncode(key))
         ..write(':')
-        ..write(encoded);
+        ..write(_encodedChat(messages));
     }
     out.write('}');
     return out.toString();
+  }
+
+  /// [messages] as JSON, from [_encodedChats] when the list was encoded
+  /// before.
+  static String _encodedChat(List<AiDiscussionMessage> messages) {
+    final cached = _encodedChats[messages];
+    if (cached != null && cached.$1 == messages.length) return cached.$2;
+    final encoded = jsonEncode([
+      for (final message in messages) message.toJson(),
+    ]);
+    _encodedChats[messages] = (messages.length, encoded);
+    return encoded;
   }
 
   /// Questions typed in AI chats, by id. See `TypedQuestions`.
@@ -1153,8 +1129,8 @@ class StorageService {
   static final _libraryWrites = <String, Future<void>>{};
 
   /// Completes once every save of lessons, shared vocab, sentences and AI
-  /// chats started so far has reached the [LibraryStore], so a backup reads what
-  /// they saved and a restore is not overwritten by one still encoding.
+  /// chats started so far has reached the [LibraryStore], so a backup reads
+  /// what they saved and a restore is not overwritten by one still encoding.
   static Future<void> librarySaved() =>
       Future.wait(_libraryWrites.values.toList());
 
