@@ -41,6 +41,35 @@ void main() {
       'Which words sound like "$word", and how do I tell them apart?';
   String otherUses(String word) => 'What other ways can I use "$word"?';
 
+  group('AiQuestionSuggestions.learnerKey', () {
+    test("Mandarin's regions share zh; Cantonese keeps yue (#340)", () {
+      for (final language in ['zh', 'zh-TW', 'zh-CN', 'zh-SG', 'zh-tw']) {
+        expect(
+          AiQuestionSuggestions.learnerKey(language),
+          'zh',
+          reason: language,
+        );
+      }
+      for (final language in ['yue', 'zh-HK']) {
+        expect(
+          AiQuestionSuggestions.learnerKey(language),
+          'yue',
+          reason: language,
+        );
+      }
+    });
+
+    test('other languages keep their key in the language switch', () {
+      expect(AiQuestionSuggestions.learnerKey('ko-KR'), 'ko');
+      expect(AiQuestionSuggestions.learnerKey('en-GB'), 'en-gb');
+      expect(AiQuestionSuggestions.learnerKey('en-US'), 'en-us');
+    });
+
+    test('takes an English name as its code', () {
+      expect(AiQuestionSuggestions.learnerKey('Korean'), 'ko');
+    });
+  });
+
   group('AiQuestionSuggestions.wordFirstQuestions', () {
     test('a Korean word with a sentence starts with a mnemonic and the '
         'sentence', () {
