@@ -4,6 +4,8 @@ SRS that puts language learning first: custom lessons, lesson-by-lesson vocabula
 
 It's made and tested on **Android**. A [web demo](https://lingua-srs.polv.cc/) without AI or sync ([what differs](docs/web-demo.md)) has only been tried briefly. Windows is planned as the next release ([#483](https://github.com/patarapolw/lingua_srs/issues/483)) but isn't released yet. [Other platforms](docs/features.md#platforms) aren't in the plan.
 
+The Android release has no [sync](docs/sync-guide.md) between devices, and the Windows one won't either: sync needs a build you make yourself.
+
 A personal project, made for and used in the maintainer's own study of Korean and Mandarin Chinese. [Feedback](https://github.com/patarapolw/lingua_srs/issues/new?template=feedback.yml) and [bug reports](https://github.com/patarapolw/lingua_srs/issues/new?template=bug_report.yml) are welcome.
 
 ## Screenshots
@@ -32,36 +34,34 @@ A personal project, made for and used in the maintainer's own study of Korean an
 
 ## Highlights
 
-- **Lessons as Markdown + YAML** in any pair of languages: `target: nl` and `meaning: fr`, then `target:` and `meaning:` on each word (see [lesson format](docs/lesson-format.md)):
-  - Write lessons in-app, or import files, folders, ZIPs and Chinese flashcards from [Pleco](docs/lesson-format.md#importing-pleco-flashcards).
+- **Lessons as Markdown + YAML**, in any language you learn (see [lesson format](docs/lesson-format.md)):
+  - Write lessons in the app, or import files, ZIPs, folders (on desktop) and Chinese flashcards from [Pleco](docs/lesson-format.md#importing-pleco-flashcards).
   - Group lessons into units and nested folders with `::`.
   - Read the full Markdown lesson in-app.
-  - Re-importing updates in place and keeps your progress.
+  - Importing a lesson again updates it and keeps your progress.
 - **Smart cards**:
   - Verbs and adjectives are studied from their meaning by default, other words from the word; switch either direction (or both) on or off per word.
-  - The front shows a random example sentence.
+  - The front shows one of the word's example sentences at random.
   - Cards from the meaning hide the word in that sentence (cloze deletion).
-- **Shared pools**: browse, edit and link sentences across lessons; search every word or meaning.
+- **Shared pools**: browse, edit and link sentences across lessons, and search every word and meaning.
 - **Merge duplicates**: combine duplicate words into one shared card, by hand or with AI suggestions, with undo.
-- **Audio**: stream-on-first-play with offline caching; system TTS on Android and in the web demo, cached online TTS elsewhere.
-- **Pronunciation cues**: optional romanization (RR) and IPA lines for Korean words and sentences, shown on the back of the card.
+- **Audio**: text-to-speech, or recordings linked in lessons.
+- **Korean and Mandarin Chinese** are the best supported:
+  - Korean: Hanja for words, and optional romanization (RR) and IPA lines for words and sentences on the back of the card.
+  - Mandarin Chinese: pinyin, where `xue2sheng5` is shown as *xuésheng*, and simplified and traditional forms.
 - **Adaptive review**:
-  - *Again* cards return a few cards later, interleaved with new cards. In addition, *Again* is due again after 1 hour and *Hard* after 12 hours.
-  - Rolling 24-hour review limit, and a daily new-card limit that refills 16 hours after a batch; the short *Again* and *Hard* repeats are never held back by them.
-  - Review recent mistakes across lessons at any time.
-  - Reset SRS progress for a lesson or a single word without changing card visibility.
+  - *Again* brings a card back a few cards later in the same review, and makes it due 1 hour later; *Hard* makes it due 12 hours later.
+  - A rolling 24-hour review limit, and a daily new-card limit that refills 16 hours after a batch, each set per language; they never hold back the *Again* and *Hard* repeats.
+  - Review recent mistakes from every lesson at any time.
 - **Review controls**:
-  - Flip cards and navigate back through answered cards.
+  - Flip cards, and go back through cards already answered.
   - Undo a rating, even after leaving the review.
   - Draw or type your answer before revealing it.
 - **Study activity**: a one-year review heatmap, cards by stage, and a list of leeches (8+ lapses).
-- **AI discussions**: ask DeepSeek (API key in Settings) about the current card or a whole lesson; chats are saved locally.
+- **AI discussions**: ask DeepSeek (your API key, in Settings) about a word and its sentences, or a whole lesson; chats are saved on the device.
 - **Backup and export**:
-  - Back up and restore lessons and progress as JSON (the DeepSeek key is left out).
-  - Export lessons or whole units as ZIP.
-- **Keyboard-enabled**: Anki-style [hotkeys](docs/hotkeys.md), with undo.
-
-Korean is the best supported; Mandarin Chinese has pinyin, simplified and traditional forms, and Korean words can carry their Hanja. Full details in [docs/features.md](docs/features.md).
+  - Back up and restore lessons and progress (the DeepSeek key is left out).
+  - Export lessons or whole units as a ZIP of Markdown files, which imports again.
 
 ## Running
 
@@ -78,7 +78,7 @@ flutter run -d <device id>        # Android; chrome (web demo); windows (planned
 - [Keyboard shortcuts](docs/hotkeys.md)
 - [Feedback and testing](docs/feedback.md): what helps, and what the app records
 - [Privacy policy](docs/privacy-policy.md)
-- [Issues](https://github.com/patarapolw/lingua_srs/issues): bugs, ideas and plans, with no dates attached
+- [Issues](https://github.com/patarapolw/lingua_srs/issues): bugs, ideas and plans
 - [Using sync](docs/sync-guide.md)
 - [Architecture](docs/architecture.md), and [building a release](docs/release.md)
 - [AGENTS.md](AGENTS.md): conventions for contributors and coding agents
