@@ -9,6 +9,7 @@ import 'package:lingua_srs/models/vocab_item.dart';
 import 'package:lingua_srs/providers/app_provider.dart';
 import 'package:lingua_srs/services/audio/audio_service.dart';
 import 'package:lingua_srs/services/audio/tts_voice.dart';
+import 'package:lingua_srs/services/storage/storage_service.dart';
 import 'package:lingua_srs/services/study/srs_service.dart';
 import 'package:lingua_srs/views/study_view.dart';
 import 'package:provider/provider.dart';
@@ -805,6 +806,30 @@ void main() {
         find.byTooltip('Cannot go forward beyond unanswered cards'),
         findsOneWidget,
       );
+    });
+
+    testWidgets('undoing a reset saves the card as it was (#484)', (
+      tester,
+    ) async {
+      final provider = await loadedProvider(tester);
+      final seeded = await seed(tester, provider);
+      final repetitions = seeded.due.repetitions;
+      await openStudy(tester, provider, seeded.lesson);
+
+      await reveal(tester);
+      await chooseFromMenu(tester, 'Reset to New');
+      await tester.tap(find.widgetWithText(FilledButton, 'Reset to New'));
+      await tester.pumpAndSettle();
+      expect(seeded.due.repetitions, 0);
+      await undo(tester);
+      await tester.runAsync(StorageService.librarySaved);
+
+      expect(seeded.due.repetitions, repetitions);
+      final lessons = (await tester.runAsync(StorageService.loadLessons))!;
+      final apple = lessons
+          .expand((lesson) => lesson.vocabularies)
+          .firstWhere((vocab) => vocab.targetWord == '사과');
+      expect(apple.cardTargetToNative.repetitions, repetitions);
     });
 
     testWidgets('wrap up keeps only the Again card already started', (

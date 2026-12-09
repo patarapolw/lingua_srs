@@ -618,6 +618,7 @@ mixin _StudyArea on _AppProviderState {
   /// written, not every lesson and sentence: [saveState] encoded and
   /// decoded the whole library, about a second on a phone, for each card
   /// rated (#484).
+  @override
   Future<void> saveCards(Iterable<SrsCard> cards) async {
     await PerfLog.time('saveCards', () => _saveWordsOf(cards));
     notifyListeners();

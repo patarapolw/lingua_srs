@@ -3,6 +3,7 @@ import 'package:lingua_srs/models/lesson.dart';
 import 'package:lingua_srs/models/srs_card.dart';
 import 'package:lingua_srs/models/vocab_item.dart';
 import 'package:lingua_srs/providers/app_provider.dart';
+import 'package:lingua_srs/services/storage/library_store.dart';
 import 'package:lingua_srs/services/storage/storage_service.dart';
 import 'package:lingua_srs/services/study/srs_service.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -230,6 +231,40 @@ void main() {
       await provider.undoCardReview(at, SrsRating.good, card: card);
       expect((await savedCard()).status, SrsStatus.isNew);
       expect((await savedCard()).lastRating, isNull);
+    });
+
+    test('suspending or resetting a card saves its word alone', () async {
+      final card = apple.cardTargetToNative;
+      await provider.recordCardReview(card, SrsRating.good);
+      pear.notes = 'changed, not saved';
+      // Read from the database as it is: loading lessons would make them
+      // the ones saved, and the provider's a full save's.
+      Future<List<Map<String, Object?>>> savedWords() async => [
+        for (final lesson
+            in await (await StorageService.openLibraryStore()).read(
+              LibraryStore.lessonsKey,
+            ) as List)
+          for (final vocab in (lesson as Map)['vocabularies'] as List)
+            Map<String, Object?>.from(vocab as Map),
+      ];
+      Future<Map<String, Object?>> savedCard() async => Map.of(
+        (await savedWords()).firstWhere(
+              (vocab) => vocab['id'] == apple.id,
+            )['cardTargetToNative']
+            as Map<String, Object?>,
+      );
+
+      await provider.setCardSuspended(card, true);
+      expect((await savedCard())['isSuspended'], isTrue);
+
+      await provider.resetCardSrs(card);
+      expect((await savedCard())['repetitions'], 0);
+      expect((await savedCard())['isSuspended'], isTrue, reason: 'still');
+
+      final savedPear = (await savedWords()).firstWhere(
+        (vocab) => vocab['id'] == pear.id,
+      );
+      expect(savedPear['notes'] ?? '', isEmpty);
     });
 
     test('a card in no lesson saves every lesson', () async {
