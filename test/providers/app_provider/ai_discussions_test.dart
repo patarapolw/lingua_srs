@@ -1,5 +1,4 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:lingua_srs/models/ai_discussion_message.dart';
 import 'package:lingua_srs/models/suggested_question_tap.dart';
 import 'package:lingua_srs/models/typed_question.dart';
 import 'package:lingua_srs/providers/app_provider.dart';
@@ -27,29 +26,6 @@ void main() {
 
   tearDown(() {
     provider.dispose();
-  });
-
-  test('opens with no chats, and saves none, when the chats cannot be '
-      'read (#477)', () async {
-    SharedPreferences.setMockInitialValues({
-      'lingua_srs_windows_legacy_migration_complete': true,
-      'lingua_srs_ai_discussions': '{"pear": [',
-    });
-    final opened = AppProvider();
-    addTearDown(opened.dispose);
-    for (var attempt = 0; attempt < 100 && opened.isLoading; attempt++) {
-      await Future<void>.delayed(const Duration(milliseconds: 10));
-    }
-
-    expect(opened.isLoading, isFalse);
-    expect(opened.aiDiscussions, isEmpty);
-    await opened.addAiDiscussionMessage(
-      'apple:no-sentence',
-      AiDiscussionMessage(role: 'user', content: 'What is 사과?'),
-    );
-    expect(opened.getAiDiscussion('apple:no-sentence'), hasLength(1));
-    final prefs = await SharedPreferences.getInstance();
-    expect(prefs.getString('lingua_srs_ai_discussions'), '{"pear": [');
   });
 
   Future<void> ask(String question, String word) =>

@@ -3,7 +3,6 @@ import 'dart:io';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lingua_srs/services/storage/backup_schedule.dart';
-import 'package:lingua_srs/services/storage/storage_service.dart';
 import 'package:lingua_srs/services/study/review_log_store.dart';
 
 import 'library_files.dart';
@@ -23,9 +22,6 @@ void setUpUnitTestStorage() {
     setUpSecretStorage();
     // The backup state is read once and kept; each test starts without it.
     BackupSchedule.resetForTesting();
-    // Chats a test could not read are saved again in the next, as after a
-    // restart.
-    StorageService.resetAiDiscussionsUnreadableForTesting();
     deleteSyncStateFile(markdownStorageDirectory);
     final reviewLog = File(
       '${markdownStorageDirectory.path}${Platform.pathSeparator}'

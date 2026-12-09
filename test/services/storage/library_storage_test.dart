@@ -38,7 +38,6 @@ void main() {
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(pathProviderChannel, null);
     StorageService.libraryInPreferencesForTesting = false;
-    StorageService.resetAiDiscussionsUnreadableForTesting();
     await LibraryStore.closeForTesting();
     await storageDirectory.delete(recursive: true);
   });
@@ -125,74 +124,31 @@ void main() {
     );
   });
 
-  test('AI chats in a preference that cannot be decoded load as none, are '
-      'not saved over, and stay (#477)', () async {
+  test('AI chats in a preference that cannot be decoded fail to load and '
+      'stay (#477)', () async {
     SharedPreferences.setMockInitialValues({
       LibraryStore.aiDiscussionsKey: '{"pear": [',
     });
 
-    expect(await StorageService.loadAiDiscussions(), isEmpty);
-    expect(StorageService.aiDiscussionsUnreadable, isTrue);
-
-    await StorageService.saveAiDiscussions({
-      'new:no-sentence': [AiDiscussionMessage(role: 'user', content: 'q')],
-    });
-    await StorageService.librarySaved();
+    await expectLater(
+      StorageService.loadAiDiscussions(),
+      throwsFormatException,
+    );
 
     final prefs = await SharedPreferences.getInstance();
     expect(prefs.getString(LibraryStore.aiDiscussionsKey), '{"pear": [');
-    // Reading opened the database, but no chat was written to it.
-    expect(
-      database().existsSync() ? database().readAsStringSync() : '',
-      isNot(contains('new:no-sentence')),
-    );
   });
 
-  test('AI chats load as none and are not saved while the database does '
-      'not open, and save again once they load (#477)', () async {
-    final chats = {
-      'pear:no-sentence': [
-        {'role': 'user', 'content': 'What is 배?'},
-      ],
-    };
+  test('AI chats fail to load, rather than load as none, while the '
+      'database does not open (#477)', () async {
     SharedPreferences.setMockInitialValues({});
-    await (await StorageService.openLibraryStore()).write(
-      LibraryStore.aiDiscussionsKey,
-      chats,
-    );
-    await LibraryStore.closeForTesting();
-    final messenger =
-        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
-    messenger.setMockMethodCallHandler(
-      pathProviderChannel,
-      (call) async => throw PlatformException(code: 'unavailable'),
-    );
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(
+          pathProviderChannel,
+          (call) async => throw PlatformException(code: 'unavailable'),
+        );
 
-    expect(await StorageService.loadAiDiscussions(), isEmpty);
-    expect(StorageService.aiDiscussionsUnreadable, isTrue);
-    // Nothing is written: the save would fail to open the database too, but
-    // it is not even tried.
-    await StorageService.saveAiDiscussions({});
-
-    messenger.setMockMethodCallHandler(pathProviderChannel, (call) async {
-      if (call.method == 'getApplicationSupportDirectory') {
-        return storageDirectory.path;
-      }
-      throw MissingPluginException('Unexpected method: ${call.method}');
-    });
-    final loaded = await StorageService.loadAiDiscussions();
-    expect(loaded.keys, ['pear:no-sentence']);
-    expect(StorageService.aiDiscussionsUnreadable, isFalse);
-
-    await StorageService.saveAiDiscussions({
-      ...loaded,
-      'apple:no-sentence': [AiDiscussionMessage(role: 'user', content: 'q')],
-    });
-    await StorageService.librarySaved();
-    expect((await saved(LibraryStore.aiDiscussionsKey) as Map).keys, {
-      'pear:no-sentence',
-      'apple:no-sentence',
-    });
+    await expectLater(StorageService.loadAiDiscussions(), throwsException);
   });
 
   test('lessons and sentences in preferences move to the database', () async {
