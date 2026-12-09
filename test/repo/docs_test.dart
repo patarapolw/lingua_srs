@@ -219,8 +219,16 @@ void main() {
       final again = SrsService.againDelay.inHours;
       final hard = SrsService.hardDelay.inHours;
 
-      expect(readme, contains('*Again* is due again after $again hour'));
-      expect(readme, contains('*Hard* after $hard hours'));
+      // Only the hours are checked, whatever the wording: the first number
+      // of hours after each rating's name, within its clause.
+      int? hoursAfter(String rating) {
+        final match = RegExp('\\*$rating\\*[^.;]*?\\b(\\d+) hours?\\b')
+            .firstMatch(readme);
+        return match == null ? null : int.parse(match[1]!);
+      }
+
+      expect(hoursAfter('Again'), again);
+      expect(hoursAfter('Hard'), hard);
     });
 
     test('stays a short overview', () {
