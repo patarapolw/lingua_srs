@@ -144,6 +144,176 @@ void main() {
     expect(await s.read(LibraryStore.lessonsKey), reviewed);
   });
 
+  group('patchWords (#484)', () {
+    final keys = LibraryStore.lessonRecordKeys(['l1', 'l2', 'l3']);
+    String wordKey(int lesson, int index) =>
+        LibraryStore.lessonWordKey(keys[lesson], index);
+
+    Future<LibraryStore> saved() async {
+      final s = await store();
+      await s.write(LibraryStore.lessonsKey, _lessons());
+      await s.write(LibraryStore.sharedVocabKey, {
+        'v1': {'card': 0},
+        'v2': {'card': 0},
+      });
+      return s;
+    }
+
+    Map<String, Object?> reviewed(String id, String target) =>
+        _word(id, target)..['card'] = {'repetitions': 1};
+
+    test('writes the records given and no others', () async {
+      SharedPreferences.setMockInitialValues({});
+      final s = await saved();
+      final before = lines();
+
+      final patched = await s.patchWords(
+        sharedVocab: {
+          'v1': {'card': 1},
+        },
+        lessonWords: {
+          wordKey(0, 0): reviewed('v1', '사과'),
+          wordKey(1, 1): reviewed('v1', '사과'),
+        },
+      );
+
+      expect(patched, isTrue);
+      expect(lines(), before + 3);
+      final lessons = _lessons();
+      (lessons[0]['vocabularies'] as List)[0] = reviewed('v1', '사과');
+      (lessons[1]['vocabularies'] as List)[1] = reviewed('v1', '사과');
+      expect(await s.read(LibraryStore.lessonsKey), lessons);
+      expect(await s.read(LibraryStore.sharedVocabKey), {
+        'v1': {'card': 1},
+        'v2': {'card': 0},
+      });
+    });
+
+    test('writes nothing for records that did not change', () async {
+      SharedPreferences.setMockInitialValues({});
+      final s = await saved();
+      final before = lines();
+
+      expect(
+        await s.patchWords(
+          sharedVocab: {
+            'v2': {'card': 0},
+          },
+          lessonWords: {wordKey(0, 1): _word('v2', '배')},
+        ),
+        isTrue,
+      );
+      expect(lines(), before);
+    });
+
+    test('the keys are those a full save gives lessons, even with ids that '
+        'come again or are missing', () async {
+      SharedPreferences.setMockInitialValues({});
+      final s = await store();
+      final lessons = [
+        {
+          'id': 'same',
+          'vocabularies': [_word('v1', 'a')],
+        },
+        {
+          'id': 'same',
+          'vocabularies': [_word('v1', 'a')],
+        },
+        {
+          'vocabularies': [_word('v1', 'a')],
+        },
+      ];
+      await s.write(LibraryStore.lessonsKey, lessons);
+      await s.write(LibraryStore.sharedVocabKey, {'v1': <String, Object?>{}});
+
+      final keys = LibraryStore.lessonRecordKeys(['same', 'same', null]);
+      expect(
+        await s.patchWords(
+          sharedVocab: {'v1': <String, Object?>{}},
+          lessonWords: {
+            for (final key in keys)
+              LibraryStore.lessonWordKey(key, 0): reviewed('v1', 'a'),
+          },
+        ),
+        isTrue,
+      );
+      expect(await s.read(LibraryStore.lessonsKey), [
+        for (final lesson in lessons)
+          {
+            ...lesson,
+            'vocabularies': [reviewed('v1', 'a')],
+          },
+      ]);
+    });
+
+    test('a record that is not there, or holds another word, writes '
+        'nothing', () async {
+      SharedPreferences.setMockInitialValues({});
+      final s = await saved();
+      final before = lines();
+      final good = {wordKey(0, 0): reviewed('v1', '사과')};
+
+      for (final (shared, words) in [
+        // Another word at that place.
+        (
+          {
+            'v1': {'card': 1},
+          },
+          {...good, wordKey(0, 1): reviewed('v1', '사과')},
+        ),
+        // A place past the end of the lesson.
+        (
+          {
+            'v1': {'card': 1},
+          },
+          {...good, wordKey(2, 0): reviewed('v1', '사과')},
+        ),
+        // A word with no shared record.
+        (
+          {
+            'v1': {'card': 1},
+            'v3': {'card': 1},
+          },
+          {...good, wordKey(1, 0): reviewed('v3', '물')},
+        ),
+      ]) {
+        expect(
+          await s.patchWords(sharedVocab: shared, lessonWords: words),
+          isFalse,
+        );
+      }
+
+      expect(lines(), before);
+      expect(await s.read(LibraryStore.lessonsKey), _lessons());
+    });
+
+    test('nothing saved yet, or in preferences, writes nothing', () async {
+      SharedPreferences.setMockInitialValues({});
+      final s = await store();
+      await s.write(LibraryStore.lessonsKey, _lessons());
+
+      expect(
+        await s.patchWords(
+          sharedVocab: {
+            'v1': {'card': 1},
+          },
+          lessonWords: {wordKey(0, 0): reviewed('v1', '사과')},
+        ),
+        isFalse,
+        reason: 'no shared vocab saved',
+      );
+      expect(await s.read(LibraryStore.lessonsKey), _lessons());
+
+      final inPreferences = LibraryStore.inPreferences(
+        await SharedPreferences.getInstance(),
+      );
+      expect(
+        await inPreferences.patchWords(sharedVocab: {}, lessonWords: {}),
+        isFalse,
+      );
+    });
+  });
+
   test('adding a sentence writes that sentence alone', () async {
     SharedPreferences.setMockInitialValues({});
     final s = await store();
@@ -497,6 +667,47 @@ void main() {
       expect(read, _lessons());
       ((read[0] as Map)['vocabularies'] as List).clear();
       expect(await s.read(LibraryStore.lessonsKey), _lessons());
+    });
+
+    test('patchWords writes the words given, and a word that is not '
+        'there writes nothing (#484)', () async {
+      SharedPreferences.setMockInitialValues({});
+      final keys = LibraryStore.lessonRecordKeys(['l1', 'l2', 'l3']);
+      final s = await webStore();
+      await s.write(LibraryStore.lessonsKey, _lessons());
+      await s.write(LibraryStore.sharedVocabKey, {
+        'v1': {'card': 0},
+      });
+      final reviewed = _word('v1', '사과')..['card'] = 1;
+
+      expect(
+        await s.patchWords(
+          sharedVocab: {
+            'v1': {'card': 1},
+          },
+          lessonWords: {LibraryStore.lessonWordKey(keys[1], 0): reviewed},
+        ),
+        isFalse,
+        reason: 'another word is at that place',
+      );
+      expect(
+        await s.patchWords(
+          sharedVocab: {
+            'v1': {'card': 1},
+          },
+          lessonWords: {LibraryStore.lessonWordKey(keys[0], 0): reviewed},
+        ),
+        isTrue,
+      );
+      await LibraryStore.closeForTesting();
+
+      final lessons = _lessons();
+      (lessons[0]['vocabularies'] as List)[0] = reviewed;
+      final again = await webStore();
+      expect(await again.read(LibraryStore.lessonsKey), lessons);
+      expect(await again.read(LibraryStore.sharedVocabKey), {
+        'v1': {'card': 1},
+      });
     });
 
     test('remove deletes the records and the preference', () async {

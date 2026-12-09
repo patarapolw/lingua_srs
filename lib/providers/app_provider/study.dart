@@ -511,7 +511,7 @@ mixin _StudyArea on _AppProviderState {
       _reviewTimestamps24h.add(now);
       await StorageService.saveReviewTimestamps(_reviewTimestamps24h);
     }
-    await saveState();
+    await saveCards([card]);
   }
 
   /// The review log, oldest first: every rating that changed a card's
@@ -524,12 +524,14 @@ mixin _StudyArea on _AppProviderState {
   /// entry toward the 24-hour limit if it had one, and its entry in the review
   /// log. The card itself is
   /// restored by the caller, before this call; this saves it, so the caller
-  /// doesn't call [saveState] as well.
+  /// doesn't call [saveState] as well: only the word holding [card] when it
+  /// is given ([saveCards]), else every lesson.
   Future<void> undoCardReview(
     DateTime at,
     SrsRating rating, {
     bool startedNewCard = false,
     String? language,
+    SrsCard? card,
   }) async {
     final date = DateTime(at.year, at.month, at.day);
     if (language != null) {
@@ -546,7 +548,7 @@ mixin _StudyArea on _AppProviderState {
     if (startedNewCard) _decrementDayCount(_dailyNewCardCounts, date);
     final hadTimestamp = _reviewTimestamps24h.remove(at);
     notifyListeners();
-    await StorageService.saveLessons(_lessons);
+    await _saveCardOrLessons(card);
     await StorageService.saveDailyReviewCounts(_dailyReviewCounts);
     await StorageService.saveDailyRatingCounts(_dailyRatingCounts);
     if (startedNewCard) {
@@ -561,7 +563,8 @@ mixin _StudyArea on _AppProviderState {
   /// card is re-rated. It is still one review, so no total changes. The
   /// caller reschedules the card before this call; this saves it, so the
   /// caller doesn't call [saveState] as well. With the rescheduled [card],
-  /// the review's entry in the review log takes the new rating and schedule.
+  /// the review's entry in the review log takes the new rating and schedule,
+  /// and only the word holding it is saved ([saveCards]), not every lesson.
   Future<void> recountCardReview(
     DateTime at,
     SrsRating from,
@@ -588,21 +591,57 @@ mixin _StudyArea on _AppProviderState {
     _addRatingCount(date, from, -1);
     _addRatingCount(date, to, 1);
     notifyListeners();
-    await StorageService.saveLessons(_lessons);
+    await _saveCardOrLessons(card);
     await StorageService.saveDailyRatingCounts(_dailyRatingCounts);
   }
 
   /// The language of a lesson [card] is in, or null when no lesson has it.
-  String? _languageOfCard(SrsCard card) {
+  String? _languageOfCard(SrsCard card) =>
+      _wordOfCard(card)?.lesson.languageKey;
+
+  /// The first word holding [card], and its lesson, or null when no lesson
+  /// has it.
+  ({Lesson lesson, VocabItem vocab})? _wordOfCard(SrsCard card) {
     for (final lesson in _lessons) {
       for (final vocab in lesson.vocabularies) {
         if (vocab.cardTargetToNative.id == card.id ||
             vocab.cardNativeToTarget.id == card.id) {
-          return lesson.languageKey;
+          return (lesson: lesson, vocab: vocab);
         }
       }
     }
     return null;
+  }
+
+  /// Saves [cards] after a review or a study action changed only them, and
+  /// tells listeners, as [saveState] does. Only the words holding them are
+  /// written, not every lesson and sentence: [saveState] encoded and
+  /// decoded the whole library, about a second on a phone, for each card
+  /// rated (#484).
+  @override
+  Future<void> saveCards(Iterable<SrsCard> cards) async {
+    await PerfLog.time('saveCards', () => _saveWordsOf(cards));
+    notifyListeners();
+  }
+
+  /// Saves the word holding [card], or every lesson without one.
+  Future<void> _saveCardOrLessons(SrsCard? card) => PerfLog.time(
+    'saveCards',
+    () => card == null
+        ? StorageService.saveLessons(_lessons)
+        : _saveWordsOf([card]),
+  );
+
+  /// Saves the words holding [cards] ([StorageService.saveWords]), or every
+  /// lesson when a card is in none.
+  Future<void> _saveWordsOf(Iterable<SrsCard> cards) {
+    final ids = <String>{};
+    for (final card in cards) {
+      final word = _wordOfCard(card);
+      if (word == null) return StorageService.saveLessons(_lessons);
+      ids.add(word.vocab.id);
+    }
+    return StorageService.saveWords(_lessons, ids);
   }
 
   /// Adds [delta] to [rating]'s count on [date], dropping counts and days that

@@ -25,8 +25,10 @@ import 'web_library_records.dart';
 /// preferences file, which Android rewrote on every preference write, so
 /// even the small writes made after each rating took about half a second.
 /// A save still hands over the whole value, as the preference took it, but
-/// only the records that changed are written, in one transaction, so a
-/// review writes about one word, not the whole library. sembast appends each
+/// only the records that changed are written, in one transaction. A review
+/// hands over even less: only the records of the words it changed
+/// ([patchWords], #484), as encoding and decoding the whole library took
+/// about a second. sembast appends each
 /// change to its file, which a crash mid-write cannot leave half done, and
 /// rewrites the file when old lines pile up. The database is opened, read,
 /// encoded, compared and written in a background isolate of its own
@@ -150,9 +152,7 @@ class LibraryStore {
   Future<_LibraryConnection>? _worker() {
     final directory = _directory;
     if (directory != null) {
-      return _LibraryWorker.forPath(
-        '${directory.path}${Platform.pathSeparator}$databaseName',
-      );
+      return _LibraryWorker.forPath(databaseId!);
     }
     final local = _local;
     if (local != null) return _LocalLibrary.forName(local.$1, local.$2);
@@ -221,6 +221,51 @@ class LibraryStore {
     await (await worker).write(key, json);
   }
 
+  /// The keys [lessonsKey]'s records of lessons with these [ids] have, in
+  /// this order: each id, with `#2`, `#3`… after one that comes again, or
+  /// `#` and its place for a lesson without one. [patchWords] needs them.
+  static List<String> lessonRecordKeys(List<String?> ids) {
+    final keys = <String>[];
+    _forEachKeyed(ids, (id) => id, (key, _, _) => keys.add(key));
+    return keys;
+  }
+
+  /// The key of the record of the word at [index] of the lesson whose
+  /// record key ([lessonRecordKeys]) is [lessonKey].
+  static String lessonWordKey(String lessonKey, int index) =>
+      '$lessonKey/$index';
+
+  /// The database's file, or its name on the web, or null when this store
+  /// keeps the library in preferences. A save remembers it to tell apart a
+  /// database it saved to from another one opened since (tests use a
+  /// folder or a name each).
+  String? get databaseId {
+    final directory = _directory;
+    if (directory != null) {
+      return '${directory.path}${Platform.pathSeparator}$databaseName';
+    }
+    final local = _local;
+    return local == null ? null : 'local:${local.$1}';
+  }
+
+  /// Writes only these records of [lessonsKey] and [sharedVocabKey], in one
+  /// transaction, for a change to a few words such as a review (#484):
+  /// [sharedVocab], by word id, and [lessonWords], by [lessonWordKey].
+  ///
+  /// Each record must be there already, and each lesson word must have the
+  /// same `id` as the word replacing it: a patch replaces words a full save
+  /// wrote, never adds one or lands on another word. When one is not, or
+  /// the library is in preferences (widget tests), nothing is
+  /// written and this returns false, and the caller saves everything.
+  Future<bool> patchWords({
+    required Map<String, Object?> sharedVocab,
+    required Map<String, Object?> lessonWords,
+  }) async {
+    final worker = _worker();
+    if (worker == null) return false;
+    return (await worker).patchWords(sharedVocab, lessonWords);
+  }
+
   /// Saves [raw], JSON text, under [key], for a restore or a migration.
   /// Throws a [FormatException] when it is not JSON.
   Future<void> writeRaw(String key, String raw) async {
@@ -269,6 +314,11 @@ abstract class _LibraryConnection {
   Future<void> write(String key, Object? json) => _ask('write', key, json);
 
   Future<void> writeRaw(String key, String raw) => _ask('writeRaw', key, raw);
+
+  Future<bool> patchWords(
+    Map<String, Object?> sharedVocab,
+    Map<String, Object?> lessonWords,
+  ) async => await _ask('patchWords', '', [sharedVocab, lessonWords]) as bool;
 
   Future<void> remove(String key) => _ask('remove', key, null);
 
@@ -508,6 +558,9 @@ class _LibraryDatabase {
         await _write(key, payload);
       case 'writeRaw':
         await _write(key, jsonDecode(payload as String));
+      case 'patchWords':
+        final [sharedVocab, lessonWords] = payload as List<Object?>;
+        return _patchWords(_map(sharedVocab), _map(lessonWords));
       case 'remove':
         await _records.commit(
           clears: _storesOf(key),
@@ -590,12 +643,12 @@ class _LibraryDatabase {
       case LibraryStore.lessonsKey:
         final lessons = <String, Object?>{};
         final words = <String, Object?>{};
-        _forEachKeyed(_list(json), (lessonKey, i, lesson) {
+        _forEachKeyed(_list(json), _idOf, (lessonKey, i, lesson) {
           final fields = Map<String, Object?>.of(_map(lesson));
           final vocabularies = _list(fields.remove('vocabularies') ?? []);
           lessons[lessonKey] = {'i': i, 'v': fields, 'n': vocabularies.length};
           for (var j = 0; j < vocabularies.length; j++) {
-            words['$lessonKey/$j'] = vocabularies[j];
+            words[LibraryStore.lessonWordKey(lessonKey, j)] = vocabularies[j];
           }
         });
         records[_lessons] = lessons;
@@ -604,7 +657,7 @@ class _LibraryDatabase {
         records[_sharedVocab] = Map<String, Object?>.of(_map(json));
       case LibraryStore.sentencesKey:
         final sentences = <String, Object?>{};
-        _forEachKeyed(_list(json), (sentenceKey, i, sentence) {
+        _forEachKeyed(_list(json), _idOf, (sentenceKey, i, sentence) {
           sentences[sentenceKey] = {'i': i, 'v': sentence};
         });
         records[_sentences] = sentences;
@@ -646,24 +699,30 @@ class _LibraryDatabase {
     );
   }
 
-  /// Calls [each] with a key for every element of [elements]: its `id`,
-  /// with `#2`, `#3`… for one that comes again, or `#` and its place for
-  /// one without; never a key given already.
-  static void _forEachKeyed(
-    List<Object?> elements,
-    void Function(String key, int index, Object? element) each,
-  ) {
-    final used = <String>{};
-    for (var i = 0; i < elements.length; i++) {
-      final element = elements[i];
-      final id = element is Map ? element['id'] : null;
-      final base = id is String ? id : '#$i';
-      var key = base;
-      for (var count = 2; !used.add(key); count++) {
-        key = '$base#$count';
-      }
-      each(key, i, element);
+  /// See [LibraryStore.patchWords]. Checks every record before writing
+  /// any, so a patch that does not fit writes nothing.
+  Future<bool> _patchWords(
+    Map<String, Object?> sharedVocab,
+    Map<String, Object?> lessonWords,
+  ) async {
+    if (!await _isPresent(LibraryStore.lessonsKey) ||
+        !await _isPresent(LibraryStore.sharedVocabKey)) {
+      return false;
     }
+    final puts = <(String, String, Object?)>[];
+    for (final MapEntry(:key, :value) in sharedVocab.entries) {
+      final saved = await _records.get(_sharedVocab, key);
+      if (saved == null) return false;
+      if (!_sameJson(saved, value)) puts.add((_sharedVocab, key, value));
+    }
+    for (final MapEntry(:key, :value) in lessonWords.entries) {
+      final saved = await _records.get(_lessonWords, key);
+      if (saved is! Map || saved['id'] != _map(value)['id']) return false;
+      if (!_sameJson(saved, value)) puts.add((_lessonWords, key, value));
+    }
+    // Commands run one at a time, so nothing has changed since the checks.
+    if (puts.isNotEmpty) await _records.commit(puts: puts);
+    return true;
   }
 
   static List<Object?> _list(Object? json) => switch (json) {
@@ -704,6 +763,30 @@ class _LibraryDatabase {
       return true;
     }
     return a == b;
+  }
+}
+
+/// The `id` of [element], a JSON object, or null.
+Object? _idOf(Object? element) => element is Map ? element['id'] : null;
+
+/// Calls [each] with a key for every element of [elements]: its id, given
+/// by [idOf], with `#2`, `#3`… for one that comes again, or `#` and its
+/// place for one without; never a key given already.
+void _forEachKeyed<T>(
+  List<T> elements,
+  Object? Function(T element) idOf,
+  void Function(String key, int index, T element) each,
+) {
+  final used = <String>{};
+  for (var i = 0; i < elements.length; i++) {
+    final element = elements[i];
+    final id = idOf(element);
+    final base = id is String ? id : '#$i';
+    var key = base;
+    for (var count = 2; !used.add(key); count++) {
+      key = '$base#$count';
+    }
+    each(key, i, element);
   }
 }
 

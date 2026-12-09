@@ -5,9 +5,13 @@ library;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:lingua_srs/models/lesson.dart';
+import 'package:lingua_srs/models/srs_card.dart';
+import 'package:lingua_srs/models/vocab_item.dart';
 import 'package:lingua_srs/services/storage/library_store.dart';
 import 'package:lingua_srs/services/storage/storage_service.dart';
 import 'package:lingua_srs/services/storage/web_library_records.dart';
+import 'package:lingua_srs/services/study/srs_service.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 /// The library's database on the web: its records straight in the
@@ -113,4 +117,38 @@ void main() {
 
     expect(await (await store()).read(LibraryStore.lessonsKey), big(3));
   });
+
+  test(
+    'a review saves the reviewed word alone, as off the web (#484)',
+    () async {
+      SharedPreferences.setMockInitialValues({});
+      StorageService.libraryInPreferencesForTesting = false;
+      addTearDown(() async {
+        await LibraryStore.closeForTesting();
+        await deleteIndexedDbLibraryRecords(LibraryStore.webDatabaseName);
+      });
+      VocabItem word(String id) =>
+          VocabItem(id: id, targetWord: id, translation: id, pos: 'noun');
+      final library = [
+        Lesson(
+          id: 'l1',
+          title: 'One',
+          targetLanguage: 'ko',
+          vocabularies: [word('a'), word('b')],
+        ),
+      ];
+      await StorageService.saveLessons(library);
+      final [a, b] = library[0].vocabularies;
+      SrsService.processReview(a.cardTargetToNative, SrsRating.good);
+      b.notes = 'not saved by a review of a';
+
+      await StorageService.saveWords(library, ['a']);
+      await LibraryStore.closeForTesting();
+
+      final [loaded] = await StorageService.loadLessons();
+      final [loadedA, loadedB] = loaded.vocabularies;
+      expect(loadedA.cardTargetToNative.repetitions, 1);
+      expect(loadedB.notes, isEmpty, reason: 'only a was saved');
+    },
+  );
 }

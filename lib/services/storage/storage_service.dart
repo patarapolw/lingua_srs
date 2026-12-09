@@ -161,6 +161,12 @@ class StorageService {
     _markedDeviceId = null;
   }
 
+  /// Forgets what the library database held after the last full save or
+  /// load of lessons, once something else has written it, as a restore
+  /// does, so the next [saveWords] saves everything rather than patch a
+  /// library it was not made against (#484).
+  static void forgetSavedLessons() => _savedLessons = null;
+
   static void resetLessonMarkdownCache() {
     _lessonMarkdownCache.clear();
     _storedLessonMarkdownIds = {};
@@ -1167,6 +1173,10 @@ class StorageService {
     final prefs = await SharedPreferences.getInstance();
     await _loadLessonMarkdown(prefs, lessons);
     _bindSharedVocab(await _readLibrary(_keySharedVocab), lessons);
+    // The database holds these lessons as they are now, so a review can
+    // patch them without a full save first (#484).
+    final path = (await openLibraryStore(prefs)).databaseId;
+    _savedLessons = path == null ? null : _SavedLessons(path, _toSave(lessons));
     return lessons;
   }
 
@@ -1176,10 +1186,7 @@ class StorageService {
     // twice nor lost. Their contents are read when their slice is encoded; a
     // change made meanwhile is saved by the save it brings. The save takes
     // its turn now too, so saves land in the order they were made (#393).
-    final saved = [
-      for (final lesson in lessons)
-        (lesson: lesson, words: List.of(lesson.vocabularies)),
-    ];
+    final saved = _toSave(lessons);
     // A review or an edit: one more reason for a backup (#356).
     unawaited(BackupSchedule.noteChange());
     return _inOrder(
@@ -1188,9 +1195,75 @@ class StorageService {
     );
   }
 
-  static Future<void> _saveLessons(
-    List<({Lesson lesson, List<VocabItem> words})> saved,
-  ) async {
+  /// Each of [lessons] with the words it holds now, which a save keeps to.
+  static List<_LessonToSave> _toSave(List<Lesson> lessons) => [
+    for (final lesson in lessons)
+      (lesson: lesson, words: List.of(lesson.vocabularies)),
+  ];
+
+  /// What the library database holds of the lessons: what the last full
+  /// save wrote, or a load read, while nothing else wrote it since. Null
+  /// when that is not known, such as after a restore or a save that
+  /// failed, and in preferences (widget tests).
+  static _SavedLessons? _savedLessons;
+
+  /// Saves the words with these [wordIds], after a review changed their
+  /// cards: their shared part, and their records in each lesson that holds
+  /// them, as [saveLessons] would, but nothing else (#484). Saving every
+  /// lesson encoded and decoded the whole library, about a second on a
+  /// phone with 11,000 words, for each card rated.
+  ///
+  /// Only these words' contents are saved: a change to anything else, such
+  /// as a lesson's title, is saved with [saveLessons]. When the patch can't
+  /// be made, all of [lessons] is saved instead: with no full save or load
+  /// since the start or a restore, when [lessons] don't hold the same words
+  /// in the same places as then (a word added, moved or replaced without a
+  /// full save), or with the library in preferences (widget tests).
+  static Future<void> saveWords(
+    List<Lesson> lessons,
+    Iterable<String> wordIds,
+  ) {
+    if (_libraryInPreferences) return saveLessons(lessons);
+    final ids = wordIds.toSet();
+    // Taken now, as saveLessons does, in case the patch can't be made.
+    final saved = _toSave(lessons);
+    unawaited(BackupSchedule.noteChange());
+    return _inOrder(
+      _keyLessons,
+      () => PerfLog.time('save.words', () async {
+        if (await _patchWords(lessons, ids)) return;
+        await PerfLog.time('save.lessons', () => _saveLessons(saved));
+      }),
+    );
+  }
+
+  /// Writes the records of the words with [ids], with their contents as
+  /// they are now, when [lessons] hold the same words in the same places as
+  /// [_savedLessons]. Returns false, having written nothing, when it can't.
+  static Future<bool> _patchWords(List<Lesson> lessons, Set<String> ids) async {
+    final savedLessons = _savedLessons;
+    if (savedLessons == null || !savedLessons.holdsAsSaved(lessons)) {
+      return false;
+    }
+    final library = await openLibraryStore();
+    if (library.databaseId != savedLessons.path) return false;
+    final shared = <String, Object?>{};
+    final words = <String, Object?>{};
+    for (final id in ids) {
+      final places = savedLessons.placesOf(id);
+      if (places.isEmpty) return false;
+      for (final (:key, :word) in places) {
+        words[key] = word.toJson();
+      }
+      shared[id] = places.first.word.shared.toJson();
+    }
+    if (shared.isEmpty) return true;
+    return library.patchWords(sharedVocab: shared, lessonWords: words);
+  }
+
+  static Future<void> _saveLessons(List<_LessonToSave> saved) async {
+    // Unknown until this save is written, should it fail half way.
+    _savedLessons = null;
     final lessons = [for (final entry in saved) entry.lesson];
     final prefs = await SharedPreferences.getInstance();
     final markdownIds = <String>[];
@@ -1247,6 +1320,8 @@ class StorageService {
       library.writeRaw(_keySharedVocab, sharedText),
       library.writeRaw(_keyLessons, lessonsText),
     ]);
+    final path = library.databaseId;
+    if (path != null) _savedLessons = _SavedLessons(path, saved);
   }
 
   static void _bindSharedVocab(Object? storedJson, List<Lesson> lessons) {
@@ -1462,4 +1537,64 @@ class StorageService {
       return false;
     }
   }
+}
+
+/// A lesson and the words it held when a save began (#393).
+typedef _LessonToSave = ({Lesson lesson, List<VocabItem> words});
+
+/// A word's record in the library database: its [key], and the [word]
+/// saved in it.
+typedef _WordPlace = ({String key, VocabItem word});
+
+/// The lessons as the library database at [path] holds them, after a full
+/// save or a load: which word is in which record, so that
+/// [StorageService.saveWords] writes the records of a word and no others
+/// (#484).
+class _SavedLessons {
+  _SavedLessons(this.path, List<_LessonToSave> lessons)
+    : _keys = LibraryStore.lessonRecordKeys([
+        for (final entry in lessons) entry.lesson.id,
+      ]),
+      _lessons = lessons;
+
+  final String path;
+  final List<String> _keys;
+  final List<_LessonToSave> _lessons;
+
+  /// Each word's records, by its id: built the first time it is asked for,
+  /// not on every full save.
+  late final Map<String, List<_WordPlace>> _places = () {
+    final places = <String, List<_WordPlace>>{};
+    for (var i = 0; i < _lessons.length; i++) {
+      final words = _lessons[i].words;
+      for (var j = 0; j < words.length; j++) {
+        places.putIfAbsent(words[j].id, () => []).add((
+          key: LibraryStore.lessonWordKey(_keys[i], j),
+          word: words[j],
+        ));
+      }
+    }
+    return places;
+  }();
+
+  /// Whether [lessons] are the lessons saved, holding the words saved in
+  /// the same places: the same objects, so a word added, removed, moved or
+  /// replaced since, without a full save, is noticed. It goes over every
+  /// word, which takes well under a millisecond for 11,000.
+  bool holdsAsSaved(List<Lesson> lessons) {
+    if (lessons.length != _lessons.length) return false;
+    for (var i = 0; i < lessons.length; i++) {
+      final (:lesson, :words) = _lessons[i];
+      if (!identical(lessons[i], lesson)) return false;
+      final now = lesson.vocabularies;
+      if (now.length != words.length) return false;
+      for (var j = 0; j < now.length; j++) {
+        if (!identical(now[j], words[j])) return false;
+      }
+    }
+    return true;
+  }
+
+  /// The records of the word with [id]; none when no lesson held it.
+  List<_WordPlace> placesOf(String id) => _places[id] ?? const [];
 }

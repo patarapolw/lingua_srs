@@ -359,7 +359,7 @@ mixin _ActionsArea on _StudyViewStateBase {
   @override
   void _undoReset(ResetRecord record) {
     record.before.restore();
-    context.read<AppProvider>().saveState();
+    context.read<AppProvider>().saveCards([record.item.card]);
     setState(() => _unskip(record));
     _showSnack('Undid reset of "${record.item.vocab.targetWord}".');
   }

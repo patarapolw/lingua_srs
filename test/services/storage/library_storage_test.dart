@@ -7,9 +7,11 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:lingua_srs/models/ai_discussion_message.dart';
 import 'package:lingua_srs/models/lesson.dart';
 import 'package:lingua_srs/models/sentence.dart';
+import 'package:lingua_srs/models/srs_card.dart';
 import 'package:lingua_srs/models/vocab_item.dart';
 import 'package:lingua_srs/services/storage/library_store.dart';
 import 'package:lingua_srs/services/storage/storage_service.dart';
+import 'package:lingua_srs/services/study/srs_service.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 /// Where StorageService keeps lessons, shared vocab, sentences and AI chats:
@@ -261,6 +263,186 @@ void main() {
       await StorageService.migrateLegacyWindowsStoreForTesting(legacyStore);
 
       expect((await StorageService.loadLessons()).single.title, 'Current');
+    });
+  });
+
+  group('saveWords saves only the words a review changed (#484)', () {
+    VocabItem word(String id) =>
+        VocabItem(id: id, targetWord: id, translation: id, pos: 'noun');
+    List<Lesson> library() => [
+      Lesson(
+        id: 'l1',
+        title: 'One',
+        targetLanguage: 'ko',
+        vocabularies: [word('a'), word('b')],
+      ),
+      Lesson(
+        id: 'l2',
+        title: 'Two',
+        targetLanguage: 'ko',
+        vocabularies: [word('c')],
+      ),
+    ];
+    VocabItem find(List<Lesson> lessons, String id) => lessons
+        .expand((lesson) => lesson.vocabularies)
+        .firstWhere((vocab) => vocab.id == id);
+
+    /// Reviews word `a` and adds a note to word `b`, then saves word `a`
+    /// alone. Returns the lessons loaded back.
+    Future<List<Lesson>> reviewA(List<Lesson> lessons) async {
+      final a = find(lessons, 'a');
+      // Word a is in both lessons, which share its cards.
+      lessons[1].vocabularies.add(word('a')..shared = a.shared);
+      SrsService.processReview(a.cardTargetToNative, SrsRating.good);
+      find(lessons, 'b').notes = 'not saved by a review of a';
+      await StorageService.saveWords(lessons, ['a']);
+      return StorageService.loadLessons();
+    }
+
+    test('a review after a full save writes word a alone, in every lesson '
+        'that holds it', () async {
+      SharedPreferences.setMockInitialValues({});
+      final lessons = library();
+      final a = find(lessons, 'a');
+      lessons[1].vocabularies.add(word('a')..shared = a.shared);
+      await StorageService.saveLessons(lessons);
+      SrsService.processReview(a.cardTargetToNative, SrsRating.good);
+      find(lessons, 'b').notes = 'not saved by a review of a';
+
+      await StorageService.saveWords(lessons, ['a']);
+
+      final loaded = await StorageService.loadLessons();
+      expect(find(loaded, 'a').cardTargetToNative.repetitions, 1);
+      expect(find(loaded, 'b').notes, isEmpty, reason: 'only a was saved');
+      for (final lesson in await saved(LibraryStore.lessonsKey) as List) {
+        for (final vocab in (lesson as Map)['vocabularies'] as List) {
+          if ((vocab as Map)['id'] != 'a') continue;
+          expect(
+            (vocab['cardTargetToNative'] as Map)['repetitions'],
+            1,
+            reason: 'in ${lesson['id']}',
+          );
+        }
+      }
+    });
+
+    test('a review after a load writes word a alone', () async {
+      SharedPreferences.setMockInitialValues({});
+      await StorageService.saveLessons(library());
+      final lessons = await StorageService.loadLessons();
+      SrsService.processReview(
+        find(lessons, 'a').cardTargetToNative,
+        SrsRating.good,
+      );
+      find(lessons, 'b').notes = 'not saved by a review of a';
+
+      await StorageService.saveWords(lessons, ['a']);
+
+      final loaded = await StorageService.loadLessons();
+      expect(find(loaded, 'a').cardTargetToNative.repetitions, 1);
+      expect(find(loaded, 'b').notes, isEmpty);
+    });
+
+    test('with no full save made, everything is saved', () async {
+      SharedPreferences.setMockInitialValues({});
+
+      final loaded = await reviewA(library());
+
+      expect(find(loaded, 'a').cardTargetToNative.repetitions, 1);
+      expect(find(loaded, 'b').notes, 'not saved by a review of a');
+      expect(loaded[1].vocabularies.map((vocab) => vocab.id), ['c', 'a']);
+    });
+
+    test('after a word moved without a save, everything is saved', () async {
+      SharedPreferences.setMockInitialValues({});
+      final lessons = library();
+      await StorageService.saveLessons(lessons);
+
+      // Word a was added to lesson two, and no full save made.
+      final loaded = await reviewA(lessons);
+
+      expect(find(loaded, 'a').cardTargetToNative.repetitions, 1);
+      expect(find(loaded, 'b').notes, 'not saved by a review of a');
+      expect(loaded[1].vocabularies.map((vocab) => vocab.id), ['c', 'a']);
+    });
+
+    test(
+      'after a word was replaced without a save, everything is saved',
+      () async {
+        SharedPreferences.setMockInitialValues({});
+        final lessons = library();
+        await StorageService.saveLessons(lessons);
+        lessons[0].vocabularies[0] = word('a')..notes = 'a new copy';
+        SrsService.processReview(
+          find(lessons, 'a').cardTargetToNative,
+          SrsRating.good,
+        );
+
+        await StorageService.saveWords(lessons, ['a']);
+
+        final loaded = await StorageService.loadLessons();
+        expect(find(loaded, 'a').notes, 'a new copy');
+        expect(find(loaded, 'a').cardTargetToNative.repetitions, 1);
+      },
+    );
+
+    test(
+      'after a restore forgets the saved lessons, everything is saved',
+      () async {
+        SharedPreferences.setMockInitialValues({});
+        final lessons = library();
+        await StorageService.saveLessons(lessons);
+        StorageService.forgetSavedLessons();
+        SrsService.processReview(
+          find(lessons, 'a').cardTargetToNative,
+          SrsRating.good,
+        );
+        find(lessons, 'b').notes = 'saved in full';
+
+        await StorageService.saveWords(lessons, ['a']);
+
+        final loaded = await StorageService.loadLessons();
+        expect(find(loaded, 'a').cardTargetToNative.repetitions, 1);
+        expect(find(loaded, 'b').notes, 'saved in full');
+      },
+    );
+
+    test('in preferences, as on the web, everything is saved', () async {
+      SharedPreferences.setMockInitialValues({});
+      StorageService.libraryInPreferencesForTesting = true;
+      final lessons = library();
+      await StorageService.saveLessons(lessons);
+      SrsService.processReview(
+        find(lessons, 'a').cardTargetToNative,
+        SrsRating.good,
+      );
+      find(lessons, 'b').notes = 'saved in full';
+
+      await StorageService.saveWords(lessons, ['a']);
+
+      final loaded = await StorageService.loadLessons();
+      expect(find(loaded, 'a').cardTargetToNative.repetitions, 1);
+      expect(find(loaded, 'b').notes, 'saved in full');
+    });
+
+    test('lands after the saves made before it', () async {
+      SharedPreferences.setMockInitialValues({});
+      final lessons = library();
+      await StorageService.saveLessons(lessons);
+      final b = find(lessons, 'b');
+      lessons[0].vocabularies.remove(b);
+
+      final full = StorageService.saveLessons(lessons);
+      SrsService.processReview(
+        find(lessons, 'a').cardTargetToNative,
+        SrsRating.good,
+      );
+      final patch = StorageService.saveWords(lessons, ['a']);
+      await Future.wait([full, patch]);
+
+      final loaded = await StorageService.loadLessons();
+      expect(loaded[0].vocabularies.map((vocab) => vocab.id), ['a']);
+      expect(find(loaded, 'a').cardTargetToNative.repetitions, 1);
     });
   });
 

@@ -103,7 +103,7 @@ mixin _VocabArea on _AppProviderState {
     if (card.isEnabled == enabled && card.isSuspended == suspended) return;
     card.setStudyState(enabled: enabled, suspended: suspended);
     notifyListeners(); // Screens update before the save finishes.
-    await saveState();
+    await saveCards([card]);
   }
 
   // Toggle card directions
@@ -259,7 +259,7 @@ mixin _VocabArea on _AppProviderState {
   // item); the other direction keeps its progress.
   Future<void> resetCardSrs(SrsCard card) async {
     card.resetProgress();
-    await saveState();
+    await saveCards([card]);
   }
 
   // Reset SRS learning state for all vocabulary items in a lesson

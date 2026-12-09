@@ -26,7 +26,7 @@ mixin _CardBackArea on _StudyViewStateBase {
         lesson: item.lesson,
         onSave: (text) {
           item.card.backNotes = text;
-          context.read<AppProvider>().saveState();
+          context.read<AppProvider>().saveCards([item.card]);
           setState(() {});
         },
       ),

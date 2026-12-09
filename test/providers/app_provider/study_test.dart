@@ -3,6 +3,8 @@ import 'package:lingua_srs/models/lesson.dart';
 import 'package:lingua_srs/models/srs_card.dart';
 import 'package:lingua_srs/models/vocab_item.dart';
 import 'package:lingua_srs/providers/app_provider.dart';
+import 'package:lingua_srs/services/storage/library_store.dart';
+import 'package:lingua_srs/services/storage/storage_service.dart';
 import 'package:lingua_srs/services/study/srs_service.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -152,6 +154,130 @@ void main() {
       // But cram mode (dueOnly: false) still allows studying all cards
       final cramQueue = provider.getStudyQueue(dueOnly: false);
       expect(cramQueue, hasLength(3));
+    });
+  });
+
+  group('saving a review (#484)', () {
+    late AppProvider provider;
+    late VocabItem apple;
+    late VocabItem pear;
+
+    setUp(() async {
+      SharedPreferences.setMockInitialValues({
+        'lingua_srs_windows_legacy_migration_complete': true,
+      });
+      provider = AppProvider();
+      while (provider.isLoading) {
+        await Future<void>.delayed(const Duration(milliseconds: 10));
+      }
+      apple = VocabItem(targetWord: '사과', translation: 'apple', pos: 'noun');
+      pear = VocabItem(targetWord: '배', translation: 'pear', pos: 'noun');
+      provider.lessons.add(
+        Lesson(targetLanguage: 'ko', title: 'Fruit', vocabularies: [apple]),
+      );
+      provider.lessons.add(
+        Lesson(
+          targetLanguage: 'ko',
+          title: 'More fruit',
+          vocabularies: [pear, apple],
+        ),
+      );
+      await provider.saveState();
+    });
+
+    tearDown(() => provider.dispose());
+
+    VocabItem saved(List<Lesson> lessons, VocabItem word) => lessons
+        .expand((lesson) => lesson.vocabularies)
+        .firstWhere((vocab) => vocab.id == word.id);
+
+    test('a rating saves the rated word alone', () async {
+      pear.notes = 'changed, not saved';
+
+      await provider.recordCardReview(apple.cardTargetToNative, SrsRating.good);
+
+      final lessons = await StorageService.loadLessons();
+      expect(saved(lessons, apple).cardTargetToNative.repetitions, 1);
+      expect(
+        lessons[1].vocabularies[1].cardTargetToNative.repetitions,
+        1,
+        reason: 'the copy in the second lesson too',
+      );
+      expect(saved(lessons, pear).notes, isEmpty);
+    });
+
+    test('re-rating and undoing save the word too', () async {
+      final card = apple.cardTargetToNative;
+      final at = DateTime.now();
+      await provider.recordCardReview(card, SrsRating.again, at: at);
+      Future<SrsCard> savedCard() async =>
+          saved(await StorageService.loadLessons(), apple).cardTargetToNative;
+
+      // The caller reschedules the card, then recounts the review.
+      card.lastRating = SrsRating.good;
+      await provider.recountCardReview(
+        at,
+        SrsRating.again,
+        SrsRating.good,
+        card: card,
+      );
+      expect((await savedCard()).lastRating, SrsRating.good);
+
+      // The caller restores the card, then undoes the review.
+      card
+        ..repetitions = 0
+        ..status = SrsStatus.isNew
+        ..lastRating = null;
+      await provider.undoCardReview(at, SrsRating.good, card: card);
+      expect((await savedCard()).status, SrsStatus.isNew);
+      expect((await savedCard()).lastRating, isNull);
+    });
+
+    test('suspending or resetting a card saves its word alone', () async {
+      final card = apple.cardTargetToNative;
+      await provider.recordCardReview(card, SrsRating.good);
+      pear.notes = 'changed, not saved';
+      // Read from the database as it is: loading lessons would make them
+      // the ones saved, and the provider's a full save's.
+      Future<List<Map<String, Object?>>> savedWords() async => [
+        for (final lesson
+            in await (await StorageService.openLibraryStore()).read(
+              LibraryStore.lessonsKey,
+            ) as List)
+          for (final vocab in (lesson as Map)['vocabularies'] as List)
+            Map<String, Object?>.from(vocab as Map),
+      ];
+      Future<Map<String, Object?>> savedCard() async => Map.of(
+        (await savedWords()).firstWhere(
+              (vocab) => vocab['id'] == apple.id,
+            )['cardTargetToNative']
+            as Map<String, Object?>,
+      );
+
+      await provider.setCardSuspended(card, true);
+      expect((await savedCard())['isSuspended'], isTrue);
+
+      await provider.resetCardSrs(card);
+      expect((await savedCard())['repetitions'], 0);
+      expect((await savedCard())['isSuspended'], isTrue, reason: 'still');
+
+      final savedPear = (await savedWords()).firstWhere(
+        (vocab) => vocab['id'] == pear.id,
+      );
+      expect(savedPear['notes'] ?? '', isEmpty);
+    });
+
+    test('a card in no lesson saves every lesson', () async {
+      pear.notes = 'saved with the rest';
+
+      await provider.saveCards([
+        SrsCard(direction: CardDirection.targetToNative),
+      ]);
+
+      expect(
+        saved(await StorageService.loadLessons(), pear).notes,
+        'saved with the rest',
+      );
     });
   });
 }

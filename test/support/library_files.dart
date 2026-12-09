@@ -10,9 +10,12 @@ import 'package:lingua_srs/services/storage/storage_service.dart';
 /// returns. Preferences start again in every test, but a folder shared by
 /// a file's tests keeps the lessons and sentences from one test to the
 /// next, and the database wins over the preferences a test starts with,
-/// unless it is removed in `setUp`.
+/// unless it is removed in `setUp`. StorageService forgets what it saved
+/// there, so the next test's first review saves in full (#484).
 Future<void> deleteLibraryFiles(Directory directory) async {
   await LibraryStore.closeForTesting();
+  // What the last test saved is gone: its reviews must save in full.
+  StorageService.forgetSavedLessons();
   final folder = Directory(
     '${directory.path}${Platform.pathSeparator}${LibraryStore.folderName}',
   );
