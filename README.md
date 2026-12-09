@@ -68,7 +68,7 @@ Korean is the best supported; Mandarin Chinese has pinyin, simplified and tradit
 ```bash
 flutter pub get
 flutter devices                   # find your phone's device id
-flutter run -d <device id>        # Android or iOS; or windows, macos, linux, chrome
+flutter run -d <device id>        # Android; windows (planned), chrome (web demo)
 flutter test
 ```
 
