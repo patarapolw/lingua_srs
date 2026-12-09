@@ -173,7 +173,14 @@ void main() {
       }
     });
 
-    test('names every platform that has a project folder', () {
+    test('names Android, and links the other platforms in docs/', () {
+      final intro = readme.substring(0, readme.indexOf('\n## '));
+      expect(intro, contains('**Android**'));
+      expect(intro, contains('(docs/features.md#platforms)'));
+    });
+
+    test('docs/features.md names every platform that has a project '
+        'folder', () {
       const platforms = {
         'android': 'Android',
         'ios': 'iOS',
@@ -181,14 +188,20 @@ void main() {
         'macos': 'macOS',
         'windows': 'Windows',
       };
-      final intro = readme.substring(0, readme.indexOf('\n## '));
+      final features = _readDoc('docs/features.md');
+      final start = features.indexOf('## Platforms');
+      expect(start, isNot(-1), reason: 'docs/features.md has no Platforms');
+      final section = features.substring(
+        start,
+        features.indexOf('\n## ', start + 1),
+      );
 
       for (final entry in platforms.entries) {
         if (!Directory(entry.key).existsSync()) continue;
         expect(
-          intro,
+          section,
           contains(entry.value),
-          reason: '${entry.key}/ exists but the intro omits ${entry.value}',
+          reason: '${entry.key}/ exists but Platforms omits ${entry.value}',
         );
       }
     });
