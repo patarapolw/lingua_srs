@@ -4,9 +4,9 @@ Full feature reference. For a short overview see the [README](../README.md).
 
 ## Platforms
 
-- **Android** is where the app is made and tested; its releases are APKs on GitHub Releases.
+- **Android** is where the app is made and tested; its releases are APKs on GitHub Releases, without sync ([using sync](sync-guide.md)).
 - The **web demo** ([what differs](web-demo.md)) has no AI or sync, and has only been tried briefly.
-- **Windows** is planned as the next release ([#483](https://github.com/patarapolw/lingua_srs/issues/483)) but isn't released yet.
+- **Windows** is planned as the next release ([#483](https://github.com/patarapolw/lingua_srs/issues/483)) but isn't released yet. It won't have sync either.
 - **iOS, macOS and Linux** aren't in the plan: the project has folders for them, but the app has never been tried on them.
 
 ## Features

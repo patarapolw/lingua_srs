@@ -4,7 +4,7 @@ Sync keeps lessons and study progress the same on all your devices: phone, table
 
 ## Before you start
 
-Sync needs a build of the app that knows the sync server. Without one, Settings has no Sync section. If you build the app yourself:
+Sync needs a build of the app that knows the sync server. Without one, Settings has no Sync section. The releases on GitHub (Android, and Windows once it's out) are built without one, so they have no sync. If you build the app yourself:
 
 ```
 cp env.example.json env.json    # then put the server address in it
