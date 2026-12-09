@@ -27,6 +27,7 @@ import '../../widgets/markdown/markdown_content.dart';
 import '../../widgets/markdown/streaming_markdown.dart';
 import '../../widgets/unsaved_changes_scope.dart';
 import 'ai_settings_dialog.dart';
+import 'all_questions_sheet.dart';
 import 'related_ai_discussions_sheet.dart';
 import '../vocab/vocab_edit_dialog.dart';
 import '../yaml_import_view.dart';
@@ -77,6 +78,10 @@ class AiDiscussionDialog extends StatefulWidget {
     this.vocab,
     this.orphaned = false,
   });
+
+  /// The label of the chip after the suggested questions that opens the list
+  /// of every question (#482).
+  static const moreQuestionsLabel = 'More…';
 
   @override
   State<AiDiscussionDialog> createState() => _AiDiscussionDialogState();
@@ -705,6 +710,55 @@ class _AiDiscussionDialogState extends State<AiDiscussionDialog> {
     );
   }
 
+  /// Every question that fits this chat and was not asked in it, for the
+  /// list the "More…" chip opens (#482): the ones typed before, most used
+  /// first, the fixed ones, the language's own, and the AI's.
+  List<OfferedQuestion> _allQuestions(AppProvider provider) {
+    if (widget.orphaned) return const [];
+    final asked = [
+      for (final message in provider.getAiDiscussion(widget.discussionId))
+        if (message.role == 'user') message.content,
+    ];
+    final typed = {
+      for (final offer in TypedQuestions.all(
+        provider.typedQuestions,
+        language: widget.targetLanguage,
+        scope: _scope,
+        subject: widget.targetWord,
+        leaveOut: asked,
+      ))
+        offer.question: offer.id,
+    };
+    final questions = AiQuestionSuggestions.allQuestions(
+      typed: typed.keys,
+      fixed: widget.lesson != null
+          ? [
+              ...LessonAiPrompt.suggestedQuestions(false),
+              ...LessonAiPrompt.suggestedQuestions(true),
+            ]
+          : AiQuestionSuggestions.wordQuestions(
+              language: widget.targetLanguage,
+              word: widget.targetWord,
+              hasSentence: _hasSentence,
+              verbOrAdjective: _isVerbOrAdjective,
+            ),
+      asked: asked,
+      ai: _aiQuestions,
+    );
+    return [
+      for (final question in questions)
+        (question: question, typedId: typed[question]),
+    ];
+  }
+
+  /// Opens the list of every question, and puts the one picked in the
+  /// question field, as tapping its chip does.
+  Future<void> _openAllQuestions() async {
+    final picked = await showAllQuestions(context, questions: _allQuestions);
+    if (picked == null || !mounted) return;
+    _selectSuggestedQuestion(picked.question, typed: picked.typedId != null);
+  }
+
   /// Asks the AI what the learner may want to ask next. The questions are a
   /// bonus, so a failure is not shown.
   Future<void> _loadAiQuestions({
@@ -974,6 +1028,13 @@ class _AiDiscussionDialogState extends State<AiDiscussionDialog> {
         : () => context.read<AppProvider>().removeTypedQuestion(typedId),
   );
 
+  /// The chip after the offered questions that opens the list of every
+  /// question.
+  Widget _moreQuestionsChip() => AiQuestionChip(
+    label: AiDiscussionDialog.moreQuestionsLabel,
+    onPressed: _sending ? null : _openAllQuestions,
+  );
+
   @override
   Widget build(BuildContext context) {
     final provider = context.watch<AppProvider>();
@@ -982,6 +1043,10 @@ class _AiDiscussionDialogState extends State<AiDiscussionDialog> {
     final typedQuestions = _typedQuestions(provider, messages);
     final firstQuestions = _firstQuestions(typedQuestions.keys);
     final followUps = _followUpQuestions(messages, typed: typedQuestions.keys);
+    final hasMoreQuestions = AiQuestionSuggestions.hasMore(
+      all: [for (final offered in _allQuestions(provider)) offered.question],
+      shown: messages.isEmpty ? firstQuestions : followUps,
+    );
     final theme = Theme.of(context);
     final width = MediaQuery.sizeOf(context).width;
     final height = MediaQuery.sizeOf(context).height;
@@ -1145,14 +1210,15 @@ class _AiDiscussionDialogState extends State<AiDiscussionDialog> {
                                       alignment: WrapAlignment.center,
                                       spacing: 6,
                                       runSpacing: 6,
-                                      children: firstQuestions
-                                          .map(
-                                            (question) => _questionChip(
-                                              question,
-                                              typedQuestions[question],
-                                            ),
-                                          )
-                                          .toList(),
+                                      children: [
+                                        for (final question in firstQuestions)
+                                          _questionChip(
+                                            question,
+                                            typedQuestions[question],
+                                          ),
+                                        if (hasMoreQuestions)
+                                          _moreQuestionsChip(),
+                                      ],
                                     ),
                                   ),
                                 ],
@@ -1243,6 +1309,7 @@ class _AiDiscussionDialogState extends State<AiDiscussionDialog> {
                           children: [
                             for (final question in followUps)
                               _questionChip(question, typedQuestions[question]),
+                            if (hasMoreQuestions) _moreQuestionsChip(),
                           ],
                         ),
                       ),

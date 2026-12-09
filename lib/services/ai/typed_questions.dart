@@ -153,32 +153,14 @@ abstract final class TypedQuestions {
     Iterable<String> leaveOut = const [],
     int max = AiQuestionSuggestions.maxTypedQuestions,
   }) {
-    final code = AiQuestionSuggestions.learnerKey(language);
-    final leaveOutKeys = {
-      for (final question in leaveOut)
-        AiQuestionSuggestions.questionKey(question),
-    };
-    final candidates = [
-      for (final entry in kept.entries)
-        if (entry.value.language == code && entry.value.scope == scope)
-          (
-            id: entry.key,
-            item: entry.value,
-            question: entry.value.forSubject(subject),
-          ),
-    ];
-    candidates.removeWhere(
-      (candidate) => leaveOutKeys.contains(
-        AiQuestionSuggestions.questionKey(candidate.question),
-      ),
+    final candidates = _candidates(
+      kept,
+      language: language,
+      scope: scope,
+      subject: subject,
+      leaveOut: leaveOut,
     );
-    final mostUsed = [...candidates]
-      ..sort((a, b) {
-        final byUses = b.item.uses.compareTo(a.item.uses);
-        return byUses != 0
-            ? byUses
-            : b.item.lastUsed.compareTo(a.item.lastUsed);
-      });
+    final mostUsed = [...candidates]..sort(_byUses);
     final mostRecent = [...candidates]
       ..sort((a, b) => b.item.lastUsed.compareTo(a.item.lastUsed));
 
@@ -197,5 +179,69 @@ abstract final class TypedQuestions {
       }
     }
     return offered;
+  }
+
+  /// Every question of [language] and [scope] to offer in a chat about
+  /// [subject], most used first, for the list of all questions (#482).
+  /// Questions whose text is in [leaveOut] are not offered. Each comes with
+  /// its id, so it can be removed.
+  static List<({String id, String question})> all(
+    Map<String, TypedQuestion> kept, {
+    required String language,
+    required TypedQuestionScope scope,
+    required String subject,
+    Iterable<String> leaveOut = const [],
+  }) {
+    final candidates = _candidates(
+      kept,
+      language: language,
+      scope: scope,
+      subject: subject,
+      leaveOut: leaveOut,
+    )..sort(_byUses);
+    final keys = <String>{};
+    return [
+      for (final candidate in candidates)
+        if (keys.add(AiQuestionSuggestions.questionKey(candidate.question)))
+          (id: candidate.id, question: candidate.question),
+    ];
+  }
+
+  /// The kept questions of [language] and [scope], put to [subject], but
+  /// those in [leaveOut].
+  static List<({String id, TypedQuestion item, String question})> _candidates(
+    Map<String, TypedQuestion> kept, {
+    required String language,
+    required TypedQuestionScope scope,
+    required String subject,
+    required Iterable<String> leaveOut,
+  }) {
+    final code = AiQuestionSuggestions.learnerKey(language);
+    final leaveOutKeys = {
+      for (final question in leaveOut)
+        AiQuestionSuggestions.questionKey(question),
+    };
+    return [
+      for (final entry in kept.entries)
+        if (entry.value.language == code && entry.value.scope == scope)
+          (
+            id: entry.key,
+            item: entry.value,
+            question: entry.value.forSubject(subject),
+          ),
+    ]..removeWhere(
+      (candidate) => leaveOutKeys.contains(
+        AiQuestionSuggestions.questionKey(candidate.question),
+      ),
+    );
+  }
+
+  /// Most used first; of two used as often, the one used last.
+  static int _byUses(
+    ({String id, TypedQuestion item, String question}) a,
+    ({String id, TypedQuestion item, String question}) b,
+  ) {
+    final byUses = b.item.uses.compareTo(a.item.uses);
+    return byUses != 0 ? byUses : b.item.lastUsed.compareTo(a.item.lastUsed);
   }
 }
