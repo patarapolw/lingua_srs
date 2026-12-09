@@ -97,7 +97,7 @@ jobs:
       # tests cannot see. The Chrome run needs the GTK and Rust setup above
       # too: it runs the same build hooks. docs/web-demo.md.
       - if: matrix.tests == 'chrome'
-        run: flutter test --platform chrome test/services/web_smoke_test.dart test/services/storage/indexed_db_preferences_store_test.dart
+        run: flutter test --platform chrome test/services/web_smoke_test.dart test/services/storage/indexed_db_preferences_store_test.dart test/services/storage/library_store_web_test.dart
       # After the tests, so a formatting slip doesn't hide their results.
       - if: matrix.tests == 'chrome'
         run: dart format --output=none --set-exit-if-changed lib test

@@ -116,16 +116,17 @@ class StorageService {
   static bool _libraryInPreferences = false;
 
   /// Keeps lessons, shared vocab, sentences and AI chats in preferences, as
-  /// on the web, instead of their database ([LibraryStore]). For widget
-  /// tests that wait for a save in their fake-async zone, where the
-  /// database, written in a background isolate, is never done. Tests of the
-  /// database are in `library_store_test.dart`.
+  /// the web did before #486, instead of their database ([LibraryStore]).
+  /// For widget tests that wait for a save in their fake-async zone, where
+  /// the database, written in a background isolate, is never done. Tests of
+  /// the database are in `library_store_test.dart`.
   @visibleForTesting
   static set libraryInPreferencesForTesting(bool inPreferences) =>
       _libraryInPreferences = inPreferences;
 
   /// Where lessons, shared vocab, sentences and AI chats are kept: a
-  /// database, or preferences on the web and in tests that ask for them.
+  /// database (in IndexedDB on the web, #486), or preferences in tests that
+  /// ask for them.
   static Future<LibraryStore> openLibraryStore([
     SharedPreferences? prefs,
   ]) async {
@@ -1125,8 +1126,8 @@ class StorageService {
   /// (#393).
   static const _saveSlice = Duration(milliseconds: 8);
 
-  /// Encodes in slices when [library] is the database; in one go when it
-  /// is preferences, as on the web and in widget tests.
+  /// Encodes in slices when [library] is the database, the web's too; in
+  /// one go when it is preferences, as in widget tests.
   static JsonSlices _jsonSlices(LibraryStore library) =>
       JsonSlices(slice: library.inDatabase ? _saveSlice : null);
 
@@ -1142,12 +1143,12 @@ class StorageService {
 
   /// Runs [write] after the saves of [key] made before it, when the library
   /// is in its database: those are encoded in slices, so a later save could
-  /// otherwise land first. Saves to preferences (the web, widget tests) are
-  /// encoded in one go, in the order they are made, and are not queued; a
-  /// widget test's save that never finishes would otherwise hold back every
-  /// save after it.
+  /// otherwise land first. Saves to preferences (widget tests) are encoded
+  /// in one go, in the order they are made, and are not queued; a widget
+  /// test's save that never finishes would otherwise hold back every save
+  /// after it.
   static Future<void> _inOrder(String key, Future<void> Function() write) {
-    if (_libraryInPreferences || kIsWeb) return write();
+    if (_libraryInPreferences) return write();
     final result = (_libraryWrites[key] ?? Future<void>.value()).then(
       (_) => write(),
     );
@@ -1174,7 +1175,7 @@ class StorageService {
     _bindSharedVocab(await _readLibrary(_keySharedVocab), lessons);
     // The database holds these lessons as they are now, so a review can
     // patch them without a full save first (#484).
-    final path = (await openLibraryStore(prefs)).databasePath;
+    final path = (await openLibraryStore(prefs)).databaseId;
     _savedLessons = path == null ? null : _SavedLessons(path, _toSave(lessons));
     return lessons;
   }
@@ -1203,7 +1204,7 @@ class StorageService {
   /// What the library database holds of the lessons: what the last full
   /// save wrote, or a load read, while nothing else wrote it since. Null
   /// when that is not known, such as after a restore or a save that
-  /// failed, and in preferences (the web, widget tests).
+  /// failed, and in preferences (widget tests).
   static _SavedLessons? _savedLessons;
 
   /// Saves the words with these [wordIds], after a review changed their
@@ -1217,12 +1218,12 @@ class StorageService {
   /// be made, all of [lessons] is saved instead: with no full save or load
   /// since the start or a restore, when [lessons] don't hold the same words
   /// in the same places as then (a word added, moved or replaced without a
-  /// full save), or with the library in preferences, as on the web.
+  /// full save), or with the library in preferences (widget tests).
   static Future<void> saveWords(
     List<Lesson> lessons,
     Iterable<String> wordIds,
   ) {
-    if (_libraryInPreferences || kIsWeb) return saveLessons(lessons);
+    if (_libraryInPreferences) return saveLessons(lessons);
     final ids = wordIds.toSet();
     // Taken now, as saveLessons does, in case the patch can't be made.
     final saved = _toSave(lessons);
@@ -1245,7 +1246,7 @@ class StorageService {
       return false;
     }
     final library = await openLibraryStore();
-    if (library.databasePath != savedLessons.path) return false;
+    if (library.databaseId != savedLessons.path) return false;
     final shared = <String, Object?>{};
     final words = <String, Object?>{};
     for (final id in ids) {
@@ -1319,7 +1320,7 @@ class StorageService {
       library.writeRaw(_keySharedVocab, sharedText),
       library.writeRaw(_keyLessons, lessonsText),
     ]);
-    final path = library.databasePath;
+    final path = library.databaseId;
     if (path != null) _savedLessons = _SavedLessons(path, saved);
   }
 

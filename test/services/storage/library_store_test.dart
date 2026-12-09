@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lingua_srs/services/storage/library_store.dart';
+import 'package:sembast/sembast_memory.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 Map<String, Object?> _word(String id, String target) => {
@@ -303,10 +304,13 @@ void main() {
       );
       expect(await s.read(LibraryStore.lessonsKey), _lessons());
 
-      final web = LibraryStore.inPreferences(
+      final inPreferences = LibraryStore.inPreferences(
         await SharedPreferences.getInstance(),
       );
-      expect(await web.patchWords(sharedVocab: {}, lessonWords: {}), isFalse);
+      expect(
+        await inPreferences.patchWords(sharedVocab: {}, lessonWords: {}),
+        isFalse,
+      );
     });
   });
 
@@ -566,6 +570,159 @@ void main() {
     expect(await s.read(LibraryStore.sentencesKey), [
       {'id': 's1'},
     ]);
+  });
+
+  group('on this isolate, as on the web (#486)', () {
+    late DatabaseFactory factory;
+    setUp(() => factory = newDatabaseFactoryMemory());
+
+    Future<LibraryStore> webStore() async => LibraryStore.onThisIsolate(
+      await SharedPreferences.getInstance(),
+      factory,
+    );
+
+    test('saves to the database and loads back the same, after it is '
+        'opened again', () async {
+      SharedPreferences.setMockInitialValues({});
+      final s = await webStore();
+      expect(s.inDatabase, isTrue);
+
+      await s.write(LibraryStore.lessonsKey, _lessons());
+      await s.writeRaw(LibraryStore.sentencesKey, '[{"id":"s1"}]');
+      await LibraryStore.closeForTesting();
+
+      expect(
+        await (await webStore()).read(LibraryStore.lessonsKey),
+        _lessons(),
+      );
+      expect(
+        await (await webStore()).readRaw(LibraryStore.sentencesKey),
+        '[{"id":"s1"}]',
+      );
+      final prefs = await SharedPreferences.getInstance();
+      expect(prefs.getKeys(), isEmpty);
+    });
+
+    test('moves the value in the preference to the database', () async {
+      SharedPreferences.setMockInitialValues({
+        LibraryStore.lessonsKey: jsonEncode(_lessons()),
+      });
+
+      expect(
+        await (await webStore()).read(LibraryStore.lessonsKey),
+        _lessons(),
+      );
+
+      final prefs = await SharedPreferences.getInstance();
+      expect(prefs.containsKey(LibraryStore.lessonsKey), isFalse);
+      await LibraryStore.closeForTesting();
+      expect(
+        await (await webStore()).read(LibraryStore.lessonsKey),
+        _lessons(),
+      );
+    });
+
+    test('a preference that cannot be decoded is kept', () async {
+      SharedPreferences.setMockInitialValues({
+        LibraryStore.lessonsKey: '[{"id": "l1"',
+      });
+
+      await expectLater(
+        (await webStore()).read(LibraryStore.lessonsKey),
+        throwsFormatException,
+      );
+
+      final prefs = await SharedPreferences.getInstance();
+      expect(prefs.getString(LibraryStore.lessonsKey), '[{"id": "l1"');
+      // A backup still gets it as it is.
+      expect(
+        await (await webStore()).readRaw(LibraryStore.lessonsKey),
+        '[{"id": "l1"',
+      );
+    });
+
+    test('saves made at once land in order', () async {
+      SharedPreferences.setMockInitialValues({});
+      final s = await webStore();
+
+      await Future.wait([
+        for (var i = 0; i < 5; i++)
+          s.write(LibraryStore.sentencesKey, [
+            for (var j = 0; j <= i; j++) {'id': 's$j'},
+          ]),
+      ]);
+
+      expect(await s.read(LibraryStore.sentencesKey), hasLength(5));
+    });
+
+    test('a value read back can be changed without changing the saved '
+        'one', () async {
+      SharedPreferences.setMockInitialValues({});
+      final s = await webStore();
+      final lessons = _lessons();
+      await s.write(LibraryStore.lessonsKey, lessons);
+      ((lessons[0]['vocabularies'] as List)[0] as Map)['targetWord'] = 'x';
+
+      final read = await s.read(LibraryStore.lessonsKey) as List;
+      expect(read, _lessons());
+      ((read[0] as Map)['vocabularies'] as List).clear();
+      expect(await s.read(LibraryStore.lessonsKey), _lessons());
+    });
+
+    test('patchWords writes the words given, and a word that is not '
+        'there writes nothing (#484)', () async {
+      SharedPreferences.setMockInitialValues({});
+      final keys = LibraryStore.lessonRecordKeys(['l1', 'l2', 'l3']);
+      final s = await webStore();
+      await s.write(LibraryStore.lessonsKey, _lessons());
+      await s.write(LibraryStore.sharedVocabKey, {
+        'v1': {'card': 0},
+      });
+      final reviewed = _word('v1', '사과')..['card'] = 1;
+
+      expect(
+        await s.patchWords(
+          sharedVocab: {
+            'v1': {'card': 1},
+          },
+          lessonWords: {LibraryStore.lessonWordKey(keys[1], 0): reviewed},
+        ),
+        isFalse,
+        reason: 'another word is at that place',
+      );
+      expect(
+        await s.patchWords(
+          sharedVocab: {
+            'v1': {'card': 1},
+          },
+          lessonWords: {LibraryStore.lessonWordKey(keys[0], 0): reviewed},
+        ),
+        isTrue,
+      );
+      await LibraryStore.closeForTesting();
+
+      final lessons = _lessons();
+      (lessons[0]['vocabularies'] as List)[0] = reviewed;
+      final again = await webStore();
+      expect(await again.read(LibraryStore.lessonsKey), lessons);
+      expect(await again.read(LibraryStore.sharedVocabKey), {
+        'v1': {'card': 1},
+      });
+    });
+
+    test('remove deletes the records and the preference', () async {
+      SharedPreferences.setMockInitialValues({
+        LibraryStore.sentencesKey: '["left"]',
+      });
+      final s = await webStore();
+      await s.write(LibraryStore.sentencesKey, ['a']);
+
+      await s.remove(LibraryStore.sentencesKey);
+
+      expect(await s.read(LibraryStore.sentencesKey), isNull);
+      final prefs = await SharedPreferences.getInstance();
+      expect(prefs.containsKey(LibraryStore.sentencesKey), isFalse);
+    });
   });
 
   group('in preferences, as on the web', () {
