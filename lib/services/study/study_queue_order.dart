@@ -189,23 +189,18 @@ bool paceNextCard<T>(
   return false;
 }
 
-/// Rotates [ordered] lessons to start at the one whose new cards were started
-/// most recently ([lastIntroducedAt]), so new cards continue where the user
-/// left off, then go on down the order and wrap around to the top. With no
-/// lesson ever started, the order is unchanged and the topmost comes first.
-List<T> lessonsFromMostRecentlyStarted<T>(
+/// Rotates [ordered] lessons to start at the one the user last started new
+/// cards of directly ([isLastStudied]), in a review opened from that lesson,
+/// so new cards continue where the user left off, then go on down the order
+/// and wrap around to the top. Lessons whose new cards were started some
+/// other way (an import's history, the review of every lesson, another
+/// device) don't move the start (#225). With no such lesson, or when it is
+/// gone, the order is unchanged and the topmost comes first.
+List<T> lessonsFromLastStudied<T>(
   List<T> ordered,
-  DateTime? Function(T lesson) lastIntroducedAt,
+  bool Function(T lesson) isLastStudied,
 ) {
-  var best = -1;
-  DateTime? bestAt;
-  for (var i = 0; i < ordered.length; i++) {
-    final at = lastIntroducedAt(ordered[i]);
-    if (at != null && (bestAt == null || at.isAfter(bestAt))) {
-      best = i;
-      bestAt = at;
-    }
-  }
-  if (best <= 0) return List.of(ordered);
-  return [...ordered.skip(best), ...ordered.take(best)];
+  final start = ordered.indexWhere(isLastStudied);
+  if (start <= 0) return List.of(ordered);
+  return [...ordered.skip(start), ...ordered.take(start)];
 }

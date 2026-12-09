@@ -124,6 +124,7 @@ mixin _RatingArea on _StudyViewStateBase {
           at: countedAt,
           language: _languageOf(card),
           log: _reviewLogContext(item),
+          fromLessonId: widget.lessonId,
         );
       }
 
@@ -169,6 +170,7 @@ mixin _RatingArea on _StudyViewStateBase {
           at: countedAt,
           language: _languageOf(card),
           log: _reviewLogContext(item),
+          fromLessonId: widget.lessonId,
         );
       }
     }

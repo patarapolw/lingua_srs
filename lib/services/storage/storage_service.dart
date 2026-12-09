@@ -81,6 +81,7 @@ class StorageService {
   static const String _keyLanguageActivity = 'lingua_srs_language_activity';
   static const String _keyActivityRestLanguage =
       'lingua_srs_activity_rest_language';
+  static const String _keyNewCardLessons = 'lingua_srs_new_card_lessons';
 
   /// Defaults for the rolling 24-hour limits.
   static const int defaultMaxReviews24h = 100;
@@ -1007,6 +1008,34 @@ class StorageService {
   static Future<void> saveActivityRestLanguage(String language) async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString(_keyActivityRestLanguage, language);
+  }
+
+  /// The lesson of each language (a `Lesson.languageKey`) whose new cards
+  /// were last started in a review opened from that lesson, by lesson id.
+  static Future<Map<String, String>> loadNewCardLessons() async {
+    final prefs = await SharedPreferences.getInstance();
+    final json = prefs.getString(_keyNewCardLessons);
+    if (json == null || json.isEmpty) return {};
+    try {
+      final decoded = jsonDecode(json);
+      if (decoded is! Map) return {};
+      return {
+        for (final entry in decoded.entries)
+          if (entry.value is String && (entry.value as String).isNotEmpty)
+            '${entry.key}': entry.value as String,
+      };
+    } on FormatException {
+      return {};
+    }
+  }
+
+  static Future<void> saveNewCardLessons(Map<String, String> lessons) async {
+    final prefs = await SharedPreferences.getInstance();
+    if (lessons.isEmpty) {
+      await prefs.remove(_keyNewCardLessons);
+    } else {
+      await prefs.setString(_keyNewCardLessons, jsonEncode(lessons));
+    }
   }
 
   /// A count per day, saved as `{"YYYY-MM-DD": count}`.

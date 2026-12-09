@@ -237,6 +237,10 @@ class AppProvider extends _AppProviderState
       await StorageService.loadActivityRestLanguage(),
     );
     await _settleActivityRestLanguage();
+    _newCardLessonIds = {
+      for (final entry in (await StorageService.loadNewCardLessons()).entries)
+        Lesson.languageKeyOf(entry.key): entry.value,
+    };
     _lessons = await StorageService.loadLessons();
     // Before anything saves lessons, which would count as a change today.
     await BackupSchedule.settleFirstStart(hasLessons: _lessons.isNotEmpty);

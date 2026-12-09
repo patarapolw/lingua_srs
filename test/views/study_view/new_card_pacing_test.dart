@@ -207,4 +207,32 @@ void main() {
 
     expect(onNewCard(), isFalse, reason: 'the 4th card at even spacing');
   });
+
+  testWidgets(
+    'new cards started in a lesson\'s review make the review of every lesson '
+    'start there (#225)',
+    (tester) async {
+      final provider = await loadedProvider(tester);
+      final top = lessonWith('Top', [newVocab('위')]);
+      final second = lessonWith('Second', [newVocab('둘'), newVocab('셋')]);
+      provider.lessons.addAll([top, second]);
+      String firstNewLesson() => provider
+          .getStudyQueue()
+          .firstWhere((item) => item.card.isNewCard)
+          .lesson
+          .title;
+      expect(firstNewLesson(), 'Top');
+
+      await openReview(tester, provider, second);
+      expect(onNewCard(), isTrue);
+      await answer(tester, 'Good');
+      // Lets the rating's saves end.
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 50)),
+      );
+      await tester.pump(const Duration(milliseconds: 50));
+
+      expect(firstNewLesson(), 'Second');
+    },
+  );
 }

@@ -196,15 +196,8 @@ mixin _StudyArea on _AppProviderState {
     // Each lesson's new cards, in its own order, made into queue items only
     // when the limit reaches the lesson.
     final newCardsByLesson = <String, List<(VocabItem, SrsCard)>>{};
-    // When each lesson's newest card was started, for the lesson order below.
-    final lastStartedAt = Map<Lesson, DateTime?>.identity();
     for (final lesson in lessons) {
-      DateTime? latest;
       void visit(VocabItem vocab, SrsCard card) {
-        final at = card.introducedAt;
-        if (at != null && (latest == null || at.isAfter(latest!))) {
-          latest = at;
-        }
         if (!card.isActive) return;
         final isNew = card.status == SrsStatus.isNew;
         if (!isNew && card.dueDate.isAfter(now)) return;
@@ -223,7 +216,6 @@ mixin _StudyArea on _AppProviderState {
         visit(vocab, vocab.cardNativeToTarget);
         if (i % 256 == 255) yield null;
       }
-      lastStartedAt[lesson] = latest;
       yield null;
     }
 
@@ -242,18 +234,17 @@ mixin _StudyArea on _AppProviderState {
     }
     yield null;
 
-    // Continue from the lesson whose new cards were started most recently,
-    // not necessarily the topmost one. Each lesson's new cards are shuffled,
-    // interleaved across parts of speech.
+    // Continue from the lesson whose new cards the user last started
+    // directly, not necessarily the topmost one. Each lesson's new cards are
+    // shuffled, interleaved across parts of speech.
     final newCardLimit = remainingNewCards24hOf(language);
     yield null;
     final orderedLessons = _orderedLessons();
     yield null;
-    final prioritizedLessons = lessonsFromMostRecentlyStarted(
+    final lastStudiedId = language == null ? null : _newCardLessonIds[language];
+    final prioritizedLessons = lessonsFromLastStudied(
       orderedLessons,
-      (lesson) => lastStartedAt.containsKey(lesson)
-          ? lastStartedAt[lesson]
-          : _lastStartedAt(lesson),
+      (lesson) => lesson.id == lastStudiedId,
     );
     yield null;
     final newCards = <StudyCardItem>[];
@@ -282,20 +273,6 @@ mixin _StudyArea on _AppProviderState {
         leadIn: leadIn,
       ),
     );
-  }
-
-  /// When the newest card of [lesson] was started, if any was.
-  DateTime? _lastStartedAt(Lesson lesson) {
-    DateTime? latest;
-    for (final vocab in lesson.vocabularies) {
-      for (final card in [vocab.cardTargetToNative, vocab.cardNativeToTarget]) {
-        final at = card.introducedAt;
-        if (at != null && (latest == null || at.isAfter(latest))) {
-          latest = at;
-        }
-      }
-    }
-    return latest;
   }
 
   /// Cram queue: every enabled card that is not new, due or not, lesson by
@@ -447,12 +424,17 @@ mixin _StudyArea on _AppProviderState {
   ///
   /// With [log], and while [ReviewLog.enabled], the review is also added to
   /// the review log, under [at].
+  ///
+  /// [fromLessonId] is the lesson the review was opened from, null for the
+  /// review of every lesson. Starting a new card there makes it the lesson
+  /// the review of every lesson starts its new cards from (#225).
   Future<void> recordCardReview(
     SrsCard card,
     SrsRating rating, {
     DateTime? at,
     String? language,
     ReviewLogContext? log,
+    String? fromLessonId,
   }) async {
     // Decide before processReview reschedules the card: reviewing a card that
     // was on a sub-24h interval does not count toward the 24 h review limit.
@@ -488,6 +470,14 @@ mixin _StudyArea on _AppProviderState {
       _dailyNewCardCounts[date] = (_dailyNewCardCounts[date] ?? 0) + 1;
     }
     final reviewed = language ?? _languageOfCard(card);
+    var newCardLessonMoved = false;
+    if (startsNewCard &&
+        reviewed != null &&
+        fromLessonId != null &&
+        _newCardLessonIds[reviewed] != fromLessonId) {
+      _newCardLessonIds = {..._newCardLessonIds, reviewed: fromLessonId};
+      newCardLessonMoved = true;
+    }
     if (reviewed != null) {
       _languageActivity
         ..prune(now)
@@ -500,6 +490,9 @@ mixin _StudyArea on _AppProviderState {
         );
       await StorageService.saveLanguageActivity(_languageActivity);
       await _settleActivityRestLanguage();
+      if (newCardLessonMoved) {
+        await StorageService.saveNewCardLessons(_newCardLessonIds);
+      }
     }
     await StorageService.saveDailyReviewCounts(_dailyReviewCounts);
     await StorageService.saveDailyRatingCounts(_dailyRatingCounts);
