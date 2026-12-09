@@ -423,13 +423,6 @@ abstract final class SyncApplier {
         ..maxNewCards24h = settings.containsKey('maxNewCards24h')
             ? (settings['maxNewCards24h'] as num?)?.toInt()
             : data.maxNewCards24h
-        // A record from an older app has no sizes by language: keep ours.
-        ..languageMaxReviews24h =
-            _languageLimits(settings['languageMaxReviews24h']) ??
-            data.languageMaxReviews24h
-        ..languageMaxNewCards24h =
-            _languageLimits(settings['languageMaxNewCards24h']) ??
-            data.languageMaxNewCards24h
         ..autoplayAudio =
             settings['autoplayAudio'] as bool? ?? data.autoplayAudio
         ..pronunciationOptions = {
@@ -439,13 +432,63 @@ abstract final class SyncApplier {
         }
         ..showAi = settings['showAi'] as bool? ?? data.showAi
         ..aiInstructions =
-            settings['aiInstructions'] as String? ?? data.aiInstructions
-        // A record from an older app has no instructions by language: keep
-        // ours.
-        ..languageAiInstructions =
-            _languageTexts(settings['languageAiInstructions']) ??
-            data.languageAiInstructions;
+            settings['aiInstructions'] as String? ?? data.aiInstructions;
+      // What a `settings` record from before #494 holds by language is not
+      // read: each language is a record of its own now.
     }
+
+    // Each language's limits and AI instructions: a deleted record drops
+    // the language's own value, and one that cannot be read is skipped.
+    // Keys are left as the record has them; AppProvider merges variants.
+    Map<String, T>? byLanguage<T>(
+      String kind,
+      Map<String, T> current,
+      String field,
+      bool Function(Object?) valid,
+    ) {
+      final pulled = ofKind(kind);
+      if (pulled.isEmpty) return null;
+      final next = {...current};
+      for (final entry in pulled.entries) {
+        final json = entry.value;
+        if (json == null) {
+          next.remove(entry.key);
+        } else if (json.containsKey(field) && valid(json[field])) {
+          next[entry.key] = json[field] as T;
+        }
+      }
+      changed.add(SyncAppPart.settings);
+      return next;
+    }
+
+    int? size(Object? value) => (value as num?)?.toInt();
+    final reviews = byLanguage<num?>(
+      SyncKinds.languageMaxReviews,
+      data.languageMaxReviews24h,
+      'size',
+      (value) => value == null || value is num,
+    );
+    if (reviews != null) {
+      data.languageMaxReviews24h = reviews.map((k, v) => MapEntry(k, size(v)));
+    }
+    final newCards = byLanguage<num?>(
+      SyncKinds.languageMaxNewCards,
+      data.languageMaxNewCards24h,
+      'size',
+      (value) => value == null || value is num,
+    );
+    if (newCards != null) {
+      data.languageMaxNewCards24h = newCards.map(
+        (k, v) => MapEntry(k, size(v)),
+      );
+    }
+    final texts = byLanguage<String>(
+      SyncKinds.languageAiInstructions,
+      data.languageAiInstructions,
+      'text',
+      (value) => value is String,
+    );
+    if (texts != null) data.languageAiInstructions = texts;
     return changed;
   }
 
@@ -537,22 +580,3 @@ abstract final class SyncApplier {
     return next.whereType<T>().toList();
   }
 }
-
-/// Sizes by language from a `settings` record (a null size is no limit),
-/// or null when it has none.
-Map<String, int?>? _languageLimits(Object? value) => value is Map
-    ? {
-        for (final entry in value.entries)
-          if (entry.value == null || entry.value is num)
-            '${entry.key}': (entry.value as num?)?.toInt(),
-      }
-    : null;
-
-/// Texts by language from a pulled settings record, skipping entries that
-/// are not text. Null when the record has none, as from an older app.
-Map<String, String>? _languageTexts(Object? value) => value is Map
-    ? {
-        for (final entry in value.entries)
-          if (entry.value is String) '${entry.key}': entry.value as String,
-      }
-    : null;

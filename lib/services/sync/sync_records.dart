@@ -65,6 +65,18 @@ abstract final class SyncKinds {
   /// One per language: the lesson its new cards go on from (#225).
   static const newCardLesson = 'new_card_lesson';
 
+  /// One per language that has its own size, by `Lesson.languageKey`: the
+  /// 24-hour review limit (`size`, null for no limit). Apart from `settings`,
+  /// so a change in one language never overwrites another's (#494).
+  static const languageMaxReviews = 'language_max_reviews';
+
+  /// The same for the new-card limit.
+  static const languageMaxNewCards = 'language_max_new_cards';
+
+  /// One per language with AI instructions of its own, by
+  /// `Lesson.aiInstructionsKeyOf`: their `text` (#494).
+  static const languageAiInstructions = 'language_ai_instructions';
+
   /// Many records in one server record, written for a large push such as a
   /// first sync (see "Packs" in `docs/sync.md`). Never a record of the app.
   static const pack = 'pack';
@@ -100,8 +112,8 @@ class SyncSettings {
   final int? maxNewCards24h;
 
   /// The limits' sizes of languages that have their own, by
-  /// `Lesson.languageKey`. An older app ignores them and uses the two above
-  /// for every language.
+  /// `Lesson.languageKey`. Each syncs as a record of its own
+  /// ([SyncKinds.languageMaxReviews]), not in [toJson].
   final Map<String, int?> languageMaxReviews24h;
   final Map<String, int?> languageMaxNewCards24h;
   final bool autoplayAudio;
@@ -113,29 +125,18 @@ class SyncSettings {
   final String aiInstructions;
 
   /// The learner's instructions for one language each, by
-  /// `Lesson.aiInstructionsKeyOf`, added only to that language's chats. An
-  /// older app ignores them.
+  /// `Lesson.aiInstructionsKeyOf`, added only to that language's chats. Each
+  /// syncs as a record of its own ([SyncKinds.languageAiInstructions]), not
+  /// in [toJson].
   final Map<String, String> languageAiInstructions;
 
   Map<String, dynamic> toJson() => {
     'maxReviews24h': maxReviews24h,
     'maxNewCards24h': maxNewCards24h,
-    'languageMaxReviews24h': _sorted(languageMaxReviews24h),
-    'languageMaxNewCards24h': _sorted(languageMaxNewCards24h),
     'autoplayAudio': autoplayAudio,
     'pronunciationOptions': pronunciationOptions.toList()..sort(),
     'showAi': showAi,
     'aiInstructions': aiInstructions,
-    'languageAiInstructions': {
-      for (final key in languageAiInstructions.keys.toList()..sort())
-        key: languageAiInstructions[key],
-    },
-  };
-
-  /// [limits] with its keys in order, so that the record does not change
-  /// with the order they were set in.
-  static Map<String, int?> _sorted(Map<String, int?> limits) => {
-    for (final key in limits.keys.toList()..sort()) key: limits[key],
   };
 }
 
@@ -296,6 +297,18 @@ abstract final class SyncSnapshot {
       return {'order': lessonOrder};
     });
     add(SyncKinds.settings, SyncKinds.settings, settings.toJson);
+    for (final entry in settings.languageMaxReviews24h.entries) {
+      final size = entry.value;
+      add(SyncKinds.languageMaxReviews, entry.key, () => {'size': size});
+    }
+    for (final entry in settings.languageMaxNewCards24h.entries) {
+      final size = entry.value;
+      add(SyncKinds.languageMaxNewCards, entry.key, () => {'size': size});
+    }
+    for (final entry in settings.languageAiInstructions.entries) {
+      final text = entry.value;
+      add(SyncKinds.languageAiInstructions, entry.key, () => {'text': text});
+    }
     return _LazySnapshot(records);
   }
 
