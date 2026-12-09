@@ -345,6 +345,35 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
+    // The foldable unfolded and on its side, and a desktop window (Windows,
+    // a browser): the sheet keeps to a readable width, not the window's.
+    for (final size in const [
+      Size(750, 832),
+      Size(832, 750),
+      Size(1440, 900),
+    ]) {
+      testWidgets('at ${size.width.toInt()} × ${size.height.toInt()}, the '
+          'list fits and keeps to a readable width', (tester) async {
+        final provider = await loadedProvider(tester);
+        await openDialog(tester, provider, size: size);
+        await tester.ensureVisible(more);
+        await tester.pumpAndSettle();
+        await tester.tap(more);
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull);
+
+        final rect = tester.getRect(sheet);
+        expect(rect.width, lessThanOrEqualTo(640));
+        expect(rect.left, greaterThanOrEqualTo(0));
+        expect(rect.right, lessThanOrEqualTo(size.width));
+        expect(rect.top, greaterThanOrEqualTo(0));
+        expect(
+          find.descendant(of: sheet, matching: find.text(origin)).hitTestable(),
+          findsOneWidget,
+        );
+      });
+    }
+
     testWidgets('it shows after an answer too', (tester) async {
       final provider = await loadedProvider(tester);
       await openDialog(tester, provider);
