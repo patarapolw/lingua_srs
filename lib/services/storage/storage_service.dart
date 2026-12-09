@@ -486,12 +486,42 @@ class StorageService {
     await prefs.setString(_keyImportedMarkdownSources, jsonEncode(sources));
   }
 
-  /// The AI chats, kept in the [LibraryStore] (#477). The first load after
-  /// the update moves them there from the preference that held them.
-  /// Throws a [FormatException] when they cannot be read, rather than load
-  /// none, which the next save would keep.
+  /// Whether the last load of AI chats failed, so saving them is off until
+  /// they load: a save then would replace the chats on disk with the ones
+  /// in memory, which are none of them.
+  static bool _aiDiscussionsUnreadable = false;
+
+  /// Whether the AI chats could not be read at the last load, and are not
+  /// being saved (#477).
+  static bool get aiDiscussionsUnreadable => _aiDiscussionsUnreadable;
+
+  /// Turns saving AI chats back on, as a restart does, for tests.
+  @visibleForTesting
+  static void resetAiDiscussionsUnreadableForTesting() =>
+      _aiDiscussionsUnreadable = false;
+
+  /// The AI chats, kept in the [LibraryStore] (#477), oldest first: by the
+  /// time of each chat's first message, as they were saved before, with
+  /// chats from before messages had a time first.
+  ///
+  /// The first load after the update moves them there from the preference
+  /// that held them. When they cannot be read (the database does not open,
+  /// or the old preference cannot be decoded), this gives no chats, so the
+  /// app still opens, and [saveAiDiscussions] saves nothing until a load
+  /// succeeds, so the chats on disk are kept. Lessons are unchanged: they
+  /// load as none.
   static Future<Map<String, List<AiDiscussionMessage>>> loadAiDiscussions() =>
-      PerfLog.time('load.ai_discussions', _loadAiDiscussions);
+      PerfLog.time('load.ai_discussions', () async {
+        try {
+          final discussions = await _loadAiDiscussions();
+          _aiDiscussionsUnreadable = false;
+          return discussions;
+        } catch (error) {
+          debugPrint('Could not read AI chats; not saving them: $error');
+          _aiDiscussionsUnreadable = true;
+          return {};
+        }
+      });
 
   static Future<Map<String, List<AiDiscussionMessage>>>
   _loadAiDiscussions() async {
@@ -514,14 +544,50 @@ class StorageService {
         return AiDiscussionMessage.fromJson(Map<String, dynamic>.from(message));
       }).toList();
     }
-    return discussions;
+    return sortedAiDiscussions(discussions);
+  }
+
+  /// [discussions] oldest first, by the time of each chat's first message;
+  /// chats without one first, and chats of the same time by id.
+  @visibleForTesting
+  static Map<String, List<AiDiscussionMessage>> sortedAiDiscussions(
+    Map<String, List<AiDiscussionMessage>> discussions,
+  ) {
+    DateTime? startedAt(List<AiDiscussionMessage> messages) {
+      DateTime? first;
+      for (final message in messages) {
+        final at = message.createdAt;
+        if (at != null && (first == null || at.isBefore(first))) first = at;
+      }
+      return first;
+    }
+
+    final entries = [
+      for (final entry in discussions.entries)
+        (entry: entry, at: startedAt(entry.value)),
+    ];
+    entries.sort((a, b) {
+      final byTime = switch ((a.at, b.at)) {
+        (null, null) => 0,
+        (null, _) => -1,
+        (_, null) => 1,
+        (final x?, final y?) => x.compareTo(y),
+      };
+      return byTime != 0 ? byTime : a.entry.key.compareTo(b.entry.key);
+    });
+    return Map.fromEntries([for (final e in entries) e.entry]);
   }
 
   /// Saves [discussions] to the [LibraryStore], which writes only the chats
-  /// that changed (#477).
+  /// that changed (#477). Saves nothing while the chats could not be read
+  /// ([aiDiscussionsUnreadable]).
   static Future<void> saveAiDiscussions(
     Map<String, List<AiDiscussionMessage>> discussions,
   ) {
+    if (_aiDiscussionsUnreadable) {
+      debugPrint('AI chats were not saved: they could not be read.');
+      return Future<void>.value();
+    }
     // Encoded now, so the save keeps the chats as they are when it is made.
     final text = encodeAiDiscussions(discussions);
     return _inOrder(

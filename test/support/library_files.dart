@@ -34,6 +34,7 @@ Future<Object?> savedLibrary(String key) async =>
 /// `test/services/storage/`, the log's file in `test/services/study/`.
 void keepLibraryInPreferences() {
   setUp(() {
+    StorageService.resetAiDiscussionsUnreadableForTesting();
     StorageService.libraryInPreferencesForTesting = true;
     StorageService.reviewLogInPreferencesForTesting = true;
   });

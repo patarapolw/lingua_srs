@@ -71,6 +71,32 @@ void main() {
       );
     });
 
+    test('chats load oldest first, by their first message (#477)', () async {
+      SharedPreferences.setMockInitialValues({});
+      AiDiscussionMessage at(String content, int day) => AiDiscussionMessage(
+        role: 'user',
+        content: content,
+        createdAt: DateTime.utc(2026, 11, day),
+      );
+      await StorageService.saveAiDiscussions({
+        // Saved in the order of their ids, as the database loads them.
+        'a:newest': [at('a', 9)],
+        'b:oldest': [at('b2', 5), at('b1', 1)],
+        'c:undated': [AiDiscussionMessage(role: 'user', content: 'c')],
+        'd:middle': [at('d', 3), at('d2', 20)],
+        'e:also-middle': [at('e', 3)],
+      });
+
+      final loaded = await StorageService.loadAiDiscussions();
+      expect(loaded.keys, [
+        'c:undated',
+        'b:oldest',
+        'd:middle',
+        'e:also-middle',
+        'a:newest',
+      ]);
+    });
+
     test('saves chats that load back the same', () async {
       SharedPreferences.setMockInitialValues({});
       final discussions = {
