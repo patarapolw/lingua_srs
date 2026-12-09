@@ -6,7 +6,13 @@ import 'package:lingua_srs/models/srs_card.dart';
 import 'package:lingua_srs/models/vocab_item.dart';
 import 'package:lingua_srs/services/study/new_card_lesson.dart';
 import 'package:lingua_srs/services/sync/sync_apply.dart';
+import 'package:lingua_srs/services/sync/sync_change_tracker.dart';
+import 'package:lingua_srs/services/sync/sync_client.dart';
+import 'package:lingua_srs/services/sync/sync_engine.dart';
+import 'package:lingua_srs/services/sync/sync_record_cipher.dart';
 import 'package:lingua_srs/services/sync/sync_records.dart';
+
+import '../../support/fake_sync_worker.dart';
 
 SyncAppData _empty(String deviceId) => SyncAppData(
   deviceId: deviceId,
@@ -47,6 +53,46 @@ Map<SyncRecordKey, Map<String, dynamic>> _snapshot(
   newCardLessons: data.newCardLessons,
   deviceId: data.deviceId,
 );
+
+/// A device whose records are its [SyncAppData], built and applied as the
+/// app does, synced through a [FakeWorker].
+class _AppDevice implements SyncRecordStore {
+  _AppDevice(this.deviceId, this.worker, this.cipher, this.clock)
+    : data = _empty(deviceId);
+
+  final String deviceId;
+  final FakeWorker worker;
+  final SyncRecordCipher cipher;
+  final int Function() clock;
+  final SyncAppData data;
+  final tracker = SyncChangeTracker();
+
+  @override
+  Map<SyncRecordKey, Map<String, dynamic>> snapshot(String deviceId) =>
+      _snapshot(data);
+
+  @override
+  Future<void> apply(
+    String deviceId,
+    Map<SyncRecordKey, Map<String, dynamic>?> changes, {
+    bool firstSync = false,
+  }) async => SyncApplier.apply(data, changes, firstSync: firstSync);
+
+  Future<SyncResult> sync() => SyncEngine(
+    client: SyncClient(
+      endpoint: Uri.parse('https://sync.example.com'),
+      email: 'reader@example.com',
+      authKey: 'test-auth-key',
+      client: worker.client(),
+    ),
+    cipher: cipher,
+    store: this,
+    tracker: tracker,
+    accountCreatedAt: 1000,
+    save: () async {},
+    clock: clock,
+  ).sync();
+}
 
 VocabItem _word(String id, {int interval = 0, String notes = ''}) => VocabItem(
   id: id,
@@ -132,22 +178,40 @@ SyncAppData _filled() {
 }
 
 void main() {
-  test('limit sizes by language sync, sorted by language', () {
+  const settingsKey = SyncRecordKey('settings', 'settings');
+  SyncRecordKey reviews(String language) =>
+      SyncRecordKey(SyncKinds.languageMaxReviews, language);
+  SyncRecordKey newCards(String language) =>
+      SyncRecordKey(SyncKinds.languageMaxNewCards, language);
+  SyncRecordKey instructions(String language) =>
+      SyncRecordKey(SyncKinds.languageAiInstructions, language);
+
+  test('limit sizes by language are a record per language (#494)', () {
     final records = _snapshot(_filled());
-    final settings = records[const SyncRecordKey('settings', 'settings')]!;
-    expect(settings['languageMaxReviews24h'], {'ko': 70, 'zh-tw': 20});
-    expect((settings['languageMaxReviews24h'] as Map).keys, ['ko', 'zh-tw']);
+    expect(records[reviews('ko')], {'size': 70});
+    expect(records[reviews('zh-tw')], {'size': 20});
+    expect(records[newCards('zh-tw')], {'size': 0});
+    expect(records.containsKey(newCards('ko')), isFalse);
+    expect(
+      records[settingsKey]!.keys,
+      isNot(contains('languageMaxReviews24h')),
+    );
 
     final target = _empty('device-b');
-    SyncApplier.apply(target, records);
+    final changed = SyncApplier.apply(target, records);
+    expect(changed, contains(SyncAppPart.settings));
     expect(target.languageMaxReviews24h, {'ko': 70, 'zh-tw': 20});
     expect(target.languageMaxNewCards24h, {'zh-tw': 0});
   });
 
-  test('AI instructions by language sync, sorted by language', () {
+  test('AI instructions by language are a record per language (#494)', () {
     final records = _snapshot(_filled());
-    final settings = records[const SyncRecordKey('settings', 'settings')]!;
-    expect((settings['languageAiInstructions'] as Map).keys, ['ko', 'zh']);
+    expect(records[instructions('ko')], {'text': 'Give Hanja readings.'});
+    expect(records[instructions('zh')], {'text': 'Explain tones.'});
+    expect(
+      records[settingsKey]!.keys,
+      isNot(contains('languageAiInstructions')),
+    );
 
     final target = _empty('device-b');
     SyncApplier.apply(target, records);
@@ -157,20 +221,59 @@ void main() {
     });
   });
 
-  test('a settings record from an older app keeps the AI instructions by '
-      'language', () {
+  test('a pulled record changes only its own language', () {
     final target = _empty('device-b')
+      ..languageMaxReviews24h = {'ko': 70, 'zh-tw': 20}
+      ..languageAiInstructions = {'ko': 'Give Hanja readings.', 'zh': 'Tones.'};
+    SyncApplier.apply(target, {
+      reviews('ko'): {'size': 50},
+      instructions('zh'): {'text': 'Explain tones.'},
+    });
+    expect(target.languageMaxReviews24h, {'ko': 50, 'zh-tw': 20});
+    expect(target.languageAiInstructions, {
+      'ko': 'Give Hanja readings.',
+      'zh': 'Explain tones.',
+    });
+  });
+
+  test('a deleted record drops its language, one that cannot be read is '
+      'skipped', () {
+    final target = _empty('device-b')
+      ..languageMaxReviews24h = {'ko': 70, 'zh-tw': 20}
+      ..languageMaxNewCards24h = {'ko': 3}
       ..languageAiInstructions = {'ko': 'Give Hanja readings.'};
     SyncApplier.apply(target, {
-      const SyncRecordKey('settings', 'settings'): {
+      reviews('zh-tw'): null,
+      reviews('ko'): {'size': 'many'},
+      newCards('ko'): {'other': 1},
+      instructions('ko'): {'text': 7},
+    });
+    expect(target.languageMaxReviews24h, {'ko': 70});
+    expect(target.languageMaxNewCards24h, {'ko': 3});
+    expect(target.languageAiInstructions, {'ko': 'Give Hanja readings.'});
+  });
+
+  test('a settings record from before #494 changes nothing by language', () {
+    final target = _empty('device-b')
+      ..languageMaxReviews24h = {'ko': 70}
+      ..languageMaxNewCards24h = {'zh-tw': 2}
+      ..languageAiInstructions = {'ko': 'Give Hanja readings.'};
+    SyncApplier.apply(target, {
+      settingsKey: {
         'maxReviews24h': 90,
         'maxNewCards24h': 9,
+        'languageMaxReviews24h': {'ko': 5, 'zh-tw': 5},
+        'languageMaxNewCards24h': {'zh-tw': 0},
         'autoplayAudio': true,
         'pronunciationOptions': <String>[],
         'aiInstructions': 'Explain simply.',
+        'languageAiInstructions': {'ko': 'Old text.'},
       },
     });
+    expect(target.maxReviews24h, 90);
     expect(target.aiInstructions, 'Explain simply.');
+    expect(target.languageMaxReviews24h, {'ko': 70});
+    expect(target.languageMaxNewCards24h, {'zh-tw': 2});
     expect(target.languageAiInstructions, {'ko': 'Give Hanja readings.'});
   });
 
@@ -181,11 +284,12 @@ void main() {
       ..languageMaxReviews24h = {'ko': null}
       ..languageMaxNewCards24h = {'ko': 0};
     final records = _snapshot(source);
-    final settings = records[const SyncRecordKey('settings', 'settings')]!;
+    final settings = records[settingsKey]!;
     expect(settings['maxReviews24h'], isNull);
     expect(settings.containsKey('maxReviews24h'), isTrue);
     expect(settings['maxNewCards24h'], 0);
-    expect(settings['languageMaxReviews24h'], {'ko': null});
+    expect(records[reviews('ko')], {'size': null});
+    expect(records[newCards('ko')], {'size': 0});
 
     final target = _empty('device-b');
     SyncApplier.apply(target, records);
@@ -195,21 +299,87 @@ void main() {
     expect(target.languageMaxNewCards24h, {'ko': 0});
   });
 
-  test('a settings record from an older app keeps the sizes by language', () {
-    final target = _empty('device-b')
-      ..languageMaxReviews24h = {'ko': 70}
-      ..languageMaxNewCards24h = {'zh-tw': 2};
-    SyncApplier.apply(target, {
-      const SyncRecordKey('settings', 'settings'): {
-        'maxReviews24h': 90,
-        'maxNewCards24h': 9,
-        'autoplayAudio': true,
-        'pronunciationOptions': <String>[],
-      },
+  group('each language on two devices (#494)', () {
+    late FakeWorker worker;
+    late SyncRecordCipher cipher;
+    late int now;
+    late _AppDevice a;
+    late _AppDevice b;
+
+    setUp(() async {
+      worker = FakeWorker();
+      cipher = await SyncRecordCipher.create(List<int>.generate(32, (i) => i));
+      now = 1000000;
+      a = _AppDevice('device-a', worker, cipher, () => now);
+      b = _AppDevice('device-b', worker, cipher, () => now);
+      a.data
+        ..languageMaxNewCards24h = {'ko': 10, 'zh-tw': 10}
+        ..languageAiInstructions = {'ko': 'Korean.', 'zh': 'Mandarin.'};
+      await a.sync();
+      now += 1000;
+      await b.sync();
+      now += 1000;
     });
-    expect(target.maxReviews24h, 90);
-    expect(target.languageMaxReviews24h, {'ko': 70});
-    expect(target.languageMaxNewCards24h, {'zh-tw': 2});
+
+    test('changes to two languages on two devices are both kept', () async {
+      a.data
+        ..languageMaxNewCards24h = {...a.data.languageMaxNewCards24h, 'ko': 3}
+        ..languageAiInstructions = {
+          ...a.data.languageAiInstructions,
+          'ko': 'Give Hanja readings.',
+        };
+      await a.sync();
+      now += 1000;
+      // B changes Chinese before it has pulled A's changes.
+      b.data
+        ..languageMaxNewCards24h = {
+          ...b.data.languageMaxNewCards24h,
+          'zh-tw': 5,
+        }
+        ..languageAiInstructions = {
+          ...b.data.languageAiInstructions,
+          'zh': 'Explain tones.',
+        };
+      await b.sync();
+      now += 1000;
+      await a.sync();
+
+      for (final device in [a, b]) {
+        expect(device.data.languageMaxNewCards24h, {'ko': 3, 'zh-tw': 5});
+        expect(device.data.languageAiInstructions, {
+          'ko': 'Give Hanja readings.',
+          'zh': 'Explain tones.',
+        });
+      }
+    });
+
+    test('Mandarin AI instructions are one record whichever region is '
+        'shown: the later change wins', () async {
+      // AppProvider keeps them under Lesson.aiInstructionsKeyOf, `zh` for
+      // both zh-TW and zh-CN.
+      expect(Lesson.aiInstructionsKeyOf('zh-TW'), 'zh');
+      expect(Lesson.aiInstructionsKeyOf('zh-CN'), 'zh');
+      a.data.languageAiInstructions = {
+        ...a.data.languageAiInstructions,
+        Lesson.aiInstructionsKeyOf('zh-TW'): 'Taiwan first.',
+      };
+      await a.sync();
+      now += 1000;
+      b.data.languageAiInstructions = {
+        ...b.data.languageAiInstructions,
+        Lesson.aiInstructionsKeyOf('zh-CN'): 'Mainland later.',
+      };
+      await b.sync();
+      now += 1000;
+      await a.sync();
+
+      for (final device in [a, b]) {
+        expect(device.data.languageAiInstructions, {
+          'ko': 'Korean.',
+          'zh': 'Mainland later.',
+        });
+      }
+    });
   });
 
   test('a whole snapshot applied to an empty device gives it back', () {

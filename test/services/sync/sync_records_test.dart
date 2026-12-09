@@ -256,13 +256,10 @@ void main() {
       expect(records[const SyncRecordKey('settings', 'settings')], {
         'maxReviews24h': 100,
         'maxNewCards24h': 10,
-        'languageMaxReviews24h': <String, int>{},
-        'languageMaxNewCards24h': <String, int>{},
         'autoplayAudio': true,
         'pronunciationOptions': ['sentence_romanization', 'vocabulary_ipa'],
         'showAi': true,
         'aiInstructions': '',
-        'languageAiInstructions': <String, String>{},
       });
     });
 
