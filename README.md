@@ -1,6 +1,10 @@
 # LinguaSRS
 
-SRS that puts language learning first: custom lessons, lesson-by-lesson vocabulary review, and a shared sentence pool. It uses an Anki-style SM-2 spaced repetition system. It's made and tested on **Android**. Other platforms aren't released: the project has folders for iOS, macOS and Linux, but the app has never been tried on them; it has run on Windows, which is no longer maintained; and a [web demo](https://lingua-srs.polv.cc/) without AI or sync ([what differs](docs/web-demo.md)) has only been tried briefly. A personal project, made for and used in the maintainer's own study of Korean and Mandarin Chinese. [Feedback](https://github.com/patarapolw/lingua_srs/issues/new?template=feedback.yml) and [bug reports](https://github.com/patarapolw/lingua_srs/issues/new?template=bug_report.yml) are welcome.
+SRS that puts language learning first: custom lessons, lesson-by-lesson vocabulary review, and a shared sentence pool. It uses an Anki-style SM-2 spaced repetition system.
+
+It's made and tested on **Android**. A [web demo](https://lingua-srs.polv.cc/) without AI or sync ([what differs](docs/web-demo.md)) has only been tried briefly. Windows is planned as the next release ([#483](https://github.com/patarapolw/lingua_srs/issues/483)) but isn't released yet. [Other platforms](docs/features.md#platforms) aren't in the plan.
+
+A personal project, made for and used in the maintainer's own study of Korean and Mandarin Chinese. [Feedback](https://github.com/patarapolw/lingua_srs/issues/new?template=feedback.yml) and [bug reports](https://github.com/patarapolw/lingua_srs/issues/new?template=bug_report.yml) are welcome.
 
 ## Screenshots
 
@@ -64,17 +68,17 @@ Korean is the best supported; Mandarin Chinese has pinyin, simplified and tradit
 ```bash
 flutter pub get
 flutter devices                   # find your phone's device id
-flutter run -d <device id>        # Android or iOS; or windows, macos, linux, chrome
-flutter test
+flutter run -d <device id>        # Android; chrome (web demo); windows (planned)
 ```
 
 ## Docs
 
-- [Features](docs/features.md), and [feedback and testing](docs/feedback.md): what helps, and what the app records
-- [Lesson format](docs/lesson-format.md), with [lesson examples](docs/lesson-examples.md) and [Vocabulary section examples](docs/vocabulary-section-examples.md), and [previewing lessons with VitePress](docs/vitepress.md) while writing them
+- [Features](docs/features.md)
+- [Lesson format](docs/lesson-format.md)
 - [Keyboard shortcuts](docs/hotkeys.md)
-- [Architecture](docs/architecture.md), and [building a release](docs/release.md)
-- [Using sync](docs/sync-guide.md) (not in releases; it needs a server you run yourself), its design: [sync and dictionary import](docs/sync.md), and [server administration](docs/admin.md)
+- [Feedback and testing](docs/feedback.md): what helps, and what the app records
 - [Privacy policy](docs/privacy-policy.md)
 - [Issues](https://github.com/patarapolw/lingua_srs/issues): bugs, ideas and plans, with no dates attached
+- [Using sync](docs/sync-guide.md)
+- [Architecture](docs/architecture.md), and [building a release](docs/release.md)
 - [AGENTS.md](AGENTS.md): conventions for contributors and coding agents

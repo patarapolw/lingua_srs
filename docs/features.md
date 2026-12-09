@@ -2,6 +2,15 @@
 
 Full feature reference. For a short overview see the [README](../README.md).
 
+## Platforms
+
+- **Android** is where the app is made and tested; its releases are APKs on GitHub Releases.
+- The **web demo** ([what differs](web-demo.md)) has no AI or sync, and has only been tried briefly.
+- **Windows** is planned as the next release ([#483](https://github.com/patarapolw/lingua_srs/issues/483)) but isn't released yet.
+- **iOS, macOS and Linux** aren't in the plan: the project has folders for them, but the app has never been tried on them.
+
+## Features
+
 1. **YAML/Markdown Lesson Architecture**:
    - Create lessons from the **Import Lessons** screen (**Add Lessons** in the section header) with a lesson-name field and a Markdown editor, which converts pasted HTML (a web page, a Google Docs selection) to Markdown like the lesson editor does. Both Markdown editors are a text box in a WebView, so the browser lays out the text (CJK included), with an **Edit** / **Preview** switch; Preview shows the text as the lesson reader does (in Add Lessons, without the frontmatter). The WebView starts only once there is text or you tap the editor to write. The lesson editor (**Edit Markdown** in the reader) opens on Edit; Ctrl/Cmd+S or Ctrl/Cmd+Enter in it saves. Both start empty; the editor's placeholder is a lesson written in Markdown alone: a title, some text and a `## Vocabulary` list with a word note, example sentences and a sentence note, which is all a lesson needs (see [Vocabulary sections](lesson-format.md#vocabulary-sections)). YAML frontmatter works too.
    - Use `::` in the lesson name to separate hierarchy levels. For example, `Unit 2::Lesson 1` groups the lesson under `Unit 2`; `Topic::Subtopic::Lesson A` creates a deeper hierarchy.

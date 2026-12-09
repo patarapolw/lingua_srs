@@ -144,7 +144,7 @@ void main() {
   group('README.md', () {
     final readme = _readDoc('README.md');
 
-    test('links every document in docs/', () {
+    test('links every document in docs/, or a document that does', () {
       final names = <String>[];
       for (final entity in Directory('docs').listSync()) {
         if (entity is File && entity.path.endsWith('.md')) {
@@ -153,11 +153,20 @@ void main() {
       }
       expect(names, isNotEmpty);
 
+      // A detail page, such as how sync works, can be linked from the page
+      // the README links (sync-guide.md) instead of from the README.
+      final linked = {
+        for (final name in names)
+          if (readme.contains('](docs/$name)')) name,
+      };
+      final linkedDocs = [for (final name in linked) _readDoc('docs/$name')];
       final missing = [
         for (final name in names)
-          if (!readme.contains('](docs/$name)')) name,
+          if (!linked.contains(name) &&
+              !linkedDocs.any((doc) => doc.contains(']($name')))
+            name,
       ];
-      expect(missing, isEmpty, reason: 'README.md does not link: $missing');
+      expect(missing, isEmpty, reason: 'Nothing links: $missing');
     });
 
     test('gives every screenshot alt text', () {
@@ -173,7 +182,14 @@ void main() {
       }
     });
 
-    test('names every platform that has a project folder', () {
+    test('names Android, and links the other platforms in docs/', () {
+      final intro = readme.substring(0, readme.indexOf('\n## '));
+      expect(intro, contains('**Android**'));
+      expect(intro, contains('(docs/features.md#platforms)'));
+    });
+
+    test('docs/features.md names every platform that has a project '
+        'folder', () {
       const platforms = {
         'android': 'Android',
         'ios': 'iOS',
@@ -181,14 +197,20 @@ void main() {
         'macos': 'macOS',
         'windows': 'Windows',
       };
-      final intro = readme.substring(0, readme.indexOf('\n## '));
+      final features = _readDoc('docs/features.md');
+      final start = features.indexOf('## Platforms');
+      expect(start, isNot(-1), reason: 'docs/features.md has no Platforms');
+      final section = features.substring(
+        start,
+        features.indexOf('\n## ', start + 1),
+      );
 
       for (final entry in platforms.entries) {
         if (!Directory(entry.key).existsSync()) continue;
         expect(
-          intro,
+          section,
           contains(entry.value),
-          reason: '${entry.key}/ exists but the intro omits ${entry.value}',
+          reason: '${entry.key}/ exists but Platforms omits ${entry.value}',
         );
       }
     });
@@ -202,9 +224,13 @@ void main() {
     });
 
     test('stays a short overview', () {
-      // AGENTS.md: keep README.md short and put detail in docs/.
-      final lines = readme.trimRight().split('\n');
-      expect(lines.length, lessThanOrEqualTo(80), reason: 'Use docs/ instead');
+      // AGENTS.md: keep README.md short and put detail in docs/. Only lines
+      // with text count, so splitting a long paragraph costs nothing.
+      final lines = readme
+          .split('\n')
+          .where((line) => line.trim().isNotEmpty)
+          .toList();
+      expect(lines.length, lessThanOrEqualTo(70), reason: 'Use docs/ instead');
 
       final start = readme.indexOf('## Highlights');
       final end = readme.indexOf('\n## ', start);
