@@ -113,21 +113,79 @@ vocabulary:
 
       expect(calm.cardTargetToNative.isEnabled, isTrue);
       expect(calm.cardTargetToNative.lastReviewed, last);
-      // A verb's or adjective's cloze card stays as its part of speech
-      // gives it, and so does an unreviewed word's.
-      expect(calm.cardNativeToTarget.isEnabled, isTrue);
-      expect(lesson.vocabularies.last.cardTargetToNative.isEnabled, isFalse);
+      // One direction: the cloze card its part of speech gave it goes off.
+      // An unreviewed word keeps what its part of speech gives it.
+      expect(calm.cardNativeToTarget.isEnabled, isFalse);
+      final conscientious = lesson.vocabularies.last;
+      expect(conscientious.cardTargetToNative.isEnabled, isFalse);
+      expect(conscientious.cardNativeToTarget.isEnabled, isTrue);
+      final saved = await StorageService.loadLessons();
+      final savedCalm = saved.single.vocabularies.first;
+      expect(savedCalm.cardTargetToNative.isEnabled, isTrue);
+      expect(savedCalm.cardNativeToTarget.isEnabled, isFalse);
+
+      // Hidden by the person: importing the export again leaves it hidden.
+      calm.cardTargetToNative.isEnabled = false;
+      expect(
+        await provider.applyImportedReviews(
+          [review('pleco-PACE-1')],
+          known: {calm.id},
+        ),
+        0,
+      );
+      expect(calm.cardTargetToNative.isEnabled, isFalse);
+    });
+
+    test('importing again hides a reviewed word\'s cloze card only while it '
+        'is new and not the word\'s last card', () async {
+      final provider = await loaded();
+      final lesson = await provider.importYaml('''
+---
+target: zh-CN
+vocabulary:
+  verbs:
+    - id: pleco-PACE-1
+      zh: 采取
+      en: to adopt
+    - id: pleco-PACE-2
+      zh: 忽视
+      en: to ignore
+    - id: pleco-PACE-3
+      zh: 设想
+      en: to imagine
+---
+# Level 1
+''');
+      final [adopt, ignore, imagine] = lesson.vocabularies;
+      // Imported by a version that left both directions on.
+      for (final word in [adopt, ignore, imagine]) {
+        word.cardTargetToNative.isEnabled = true;
+        review(word.id).applyTo(word.cardTargetToNative);
+      }
+      // Studied in the app since: the person's.
+      ignore.cardNativeToTarget
+        ..status = SrsStatus.review
+        ..lastReviewed = last;
+      // Studied English → Chinese alone, by the person's choice.
+      imagine.cardTargetToNative.isEnabled = false;
+      final reviews = [for (final word in lesson.vocabularies) review(word.id)];
+      final known = {for (final word in lesson.vocabularies) word.id};
+
+      expect(await provider.applyImportedReviews(reviews, known: known), 1);
+
+      expect(adopt.cardTargetToNative.isEnabled, isTrue);
+      expect(adopt.cardNativeToTarget.isEnabled, isFalse);
+      expect(ignore.cardTargetToNative.isEnabled, isTrue);
+      expect(ignore.cardNativeToTarget.isEnabled, isTrue);
+      expect(imagine.cardTargetToNative.isEnabled, isFalse);
+      expect(imagine.cardNativeToTarget.isEnabled, isTrue);
       final saved = await StorageService.loadLessons();
       expect(
-        saved.single.vocabularies.first.cardTargetToNative.isEnabled,
-        isTrue,
+        saved.single.vocabularies.first.cardNativeToTarget.isEnabled,
+        isFalse,
       );
-
-      // Imported before #412, with the progress on a card that was off.
-      calm.cardTargetToNative.isEnabled = false;
-      expect(await provider.applyImportedReviews([review('pleco-PACE-1')]), 1);
-      expect(calm.cardTargetToNative.isEnabled, isTrue);
-      expect(await provider.applyImportedReviews([review('pleco-PACE-1')]), 0);
+      // Nothing more to change.
+      expect(await provider.applyImportedReviews(reviews, known: known), 0);
     });
 
     test('turns off the new cloze card of an exported word without a '
@@ -198,7 +256,8 @@ vocabulary:
         exported: [for (final word in pleco.vocabularies) word.id],
       );
 
-      expect(changed, 2);
+      // Two cloze cards off, and each of those words' other card on.
+      expect(changed, 4);
       expect(clozeOn(), {
         '冷静': true, // its own example
         '认真': true, // a pool sentence has it, which a review shows
@@ -208,16 +267,73 @@ vocabulary:
         '态度': false, // a noun's is off
         '安静': true, // not from the export
       });
-      final saved = await StorageService.loadLessons();
+      // A word is never left with no direction: one whose cloze card went
+      // off is studied Chinese → English.
       expect(
-        saved
-            .firstWhere((lesson) => lesson.id == pleco.id)
-            .vocabularies[2]
-            .cardNativeToTarget
-            .isEnabled,
-        isFalse,
+        {
+          for (final word in [...pleco.vocabularies, ...own.vocabularies])
+            word.targetWord: word.cardTargetToNative.isEnabled,
+        },
+        {
+          '冷静': false,
+          '认真': false,
+          '畅快': true,
+          '孕育': true,
+          '灵活': false,
+          '态度': true,
+          '安静': false,
+        },
       );
+      final saved = await StorageService.loadLessons();
+      final savedWord = saved
+          .firstWhere((lesson) => lesson.id == pleco.id)
+          .vocabularies[2];
+      expect(savedWord.cardNativeToTarget.isEnabled, isFalse);
+      expect(savedWord.cardTargetToNative.isEnabled, isTrue);
     });
+
+    test(
+      'importing again turns no card on, and keeps a word\'s last card',
+      () async {
+        final provider = await loaded();
+        final pleco = await provider.importYaml('''
+---
+target: zh-CN
+vocabulary:
+  verbs:
+    - id: pleco-PACE-1
+      zh: 孕育
+      en: ""
+    - id: pleco-PACE-2
+      zh: 畅谈
+      en: ""
+---
+# Level 1
+''');
+        final [conceive, talk] = pleco.vocabularies;
+        // Left with no direction by a version that turned the cloze card off
+        // alone, or by the person.
+        conceive.cardTargetToNative.isEnabled = false;
+        conceive.cardNativeToTarget.isEnabled = false;
+        // Its cloze card alone, though it has no meaning: the person's choice.
+        talk.cardTargetToNative.isEnabled = false;
+        talk.cardNativeToTarget.isEnabled = true;
+
+        expect(
+          await provider.applyImportedReviews(
+            const [],
+            exported: [conceive.id, talk.id],
+            known: {conceive.id, talk.id},
+          ),
+          0,
+        );
+
+        expect(conceive.cardTargetToNative.isEnabled, isFalse);
+        expect(conceive.cardNativeToTarget.isEnabled, isFalse);
+        expect(talk.cardTargetToNative.isEnabled, isFalse);
+        expect(talk.cardNativeToTarget.isEnabled, isTrue);
+      },
+    );
     group('review log (#426)', () {
       tearDown(() => ReviewLog.enabled = true);
 

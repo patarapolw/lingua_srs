@@ -128,16 +128,23 @@ mixin _ImportArea on _AppProviderState {
   /// Sets up the cards of words imported from another app's export, such as
   /// Pleco's (#412), and returns how many cards changed:
   ///
+  /// A word new to the app comes in studied in exactly one direction. A word
+  /// it had before, of [known] (every word is new when it is empty), keeps
+  /// the cards the person turned on and off: the import turns none of its
+  /// cards on, and turns one off only while it is new and the word keeps
+  /// another card on.
+  ///
   /// - [reviews], the progress the export brings, goes on its words'
-  ///   target-to-native cards ([ImportedReview.applyTo]), and those cards
-  ///   are turned on: a word reviewed there is reviewed here the same way,
-  ///   whatever its part of speech gives it.
+  ///   target-to-native cards ([ImportedReview.applyTo]). A new word's is
+  ///   turned on: a word reviewed there is reviewed here the same way,
+  ///   whatever its part of speech gives it. Its native-to-target card is
+  ///   turned off while it is new.
   /// - Of the words [exported], those whose native-to-target card was never
   ///   reviewed have it turned off when the word has no meaning or no
   ///   sentence a review could show ([hasSentenceForVocab]): the card's
   ///   front would be the meaning alone, which for an export is often a
-  ///   dictionary's list of senses. Words imported before have their cards
-  ///   set this way too when the export is imported again.
+  ///   dictionary's list of senses. A new word left with neither card on
+  ///   has its target-to-native card turned on.
   ///
   /// While [ReviewLog.enabled], each card of [reviews] gets one entry for
   /// them in the review log ([ReviewLogEntry.fromImport], #426), whether or
@@ -149,16 +156,41 @@ mixin _ImportArea on _AppProviderState {
   Future<int> applyImportedReviews(
     Iterable<ImportedReview> reviews, {
     Iterable<String> exported = const [],
+    Set<String> known = const {},
   }) => PerfLog.time(
     'import.reviews',
-    () => _applyImportedReviews(reviews, exported),
+    () => _applyImportedReviews(reviews, exported, known),
     always: true,
     detail: (changed) => {'cards': changed},
   );
 
+  /// Imports [parsedLessons] as [importParsedLessons] does, then sets up the
+  /// cards of their words from an export ([applyImportedReviews]), knowing
+  /// which words the app had before.
+  Future<List<Lesson>> importLessonFiles(
+    List<YamlParseResult> parsedLessons, {
+    Iterable<ImportedReview> reviews = const [],
+    Iterable<String> exported = const [],
+    void Function(int current, int total)? onProgress,
+    Future<LessonClashChoice> Function(LessonNameClash clash)? onClash,
+  }) async {
+    final known = {
+      for (final lesson in _lessons)
+        for (final vocab in lesson.vocabularies) vocab.id,
+    };
+    final lessons = await importParsedLessons(
+      parsedLessons,
+      onProgress: onProgress,
+      onClash: onClash,
+    );
+    await applyImportedReviews(reviews, exported: exported, known: known);
+    return lessons;
+  }
+
   Future<int> _applyImportedReviews(
     Iterable<ImportedReview> reviews,
     Iterable<String> exported,
+    Set<String> known,
   ) async {
     if (reviews.isEmpty && exported.isEmpty) return 0;
     final byId = <String, VocabItem>{};
@@ -179,9 +211,19 @@ mixin _ImportArea on _AppProviderState {
       final vocab = byId[review.vocabId];
       if (vocab == null) continue;
       final card = vocab.cardTargetToNative;
-      final wasOff = !card.isEnabled;
-      card.isEnabled = true;
-      if (review.applyTo(card) || wasOff) changed++;
+      final cloze = vocab.cardNativeToTarget;
+      var shown = false;
+      if (!known.contains(vocab.id) && !card.isEnabled) {
+        card.isEnabled = true;
+        shown = true;
+      }
+      // One direction per word: the cloze card a verb's or adjective's part
+      // of speech turned on is hidden while it is new, but never the word's
+      // last card.
+      final hidden =
+          card.isEnabled && cloze.isEnabled && cloze.status == SrsStatus.isNew;
+      if (hidden) cloze.isEnabled = false;
+      if (review.applyTo(card) || shown || hidden) changed++;
       if (ReviewLog.enabled) {
         final entry = _importedLogEntry(
           review,
@@ -213,12 +255,23 @@ mixin _ImportArea on _AppProviderState {
       final vocab = byId[id];
       if (vocab == null) continue;
       final card = vocab.cardNativeToTarget;
-      if (!card.isEnabled || card.status != SrsStatus.isNew) continue;
-      if (vocab.translation.trim().isNotEmpty && hasSentenceForVocab(vocab)) {
-        continue;
+      final forward = vocab.cardTargetToNative;
+      final isNewWord = !known.contains(id);
+      // A word imported before keeps a card when it is its last: the import
+      // turns no card on for it.
+      if (card.isEnabled &&
+          card.status == SrsStatus.isNew &&
+          (isNewWord || forward.isEnabled) &&
+          (vocab.translation.trim().isEmpty || !hasSentenceForVocab(vocab))) {
+        card.isEnabled = false;
+        changed++;
       }
-      card.isEnabled = false;
-      changed++;
+      // Never no direction: a new word left with none is studied target to
+      // native, as a word of most parts of speech is.
+      if (isNewWord && !card.isEnabled && !forward.isEnabled) {
+        forward.isEnabled = true;
+        changed++;
+      }
     }
     if (changed > 0) await saveState();
     return changed;
