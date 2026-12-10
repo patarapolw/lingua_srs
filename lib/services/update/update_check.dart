@@ -215,6 +215,28 @@ class UpdateCheck {
   /// The installed version, once [currentVersion] has read it.
   static AppVersion? get current => _current;
 
+  /// Where the app was built from: `git describe --tags --always --dirty`,
+  /// passed as `--dart-define=GIT_DESCRIBE=…` (docs/release.md). Empty
+  /// when the build didn't pass it, as runs from an editor don't.
+  static const buildDescribe = String.fromEnvironment('GIT_DESCRIBE');
+
+  /// The app's name and [version] as *About* shows them, with [describe]
+  /// after it in brackets (`LinguaSRS 1.0.0 (v1.0.0-45-gb3cdd30)`), so a
+  /// build made between releases says which commit it is. A build of the
+  /// release itself, whose [describe] is that version's tag (`v1.0.0`), and
+  /// a build without it show the version alone.
+  static String versionLabel(
+    AppVersion? version, {
+    String describe = buildDescribe,
+  }) {
+    final from = describe.trim();
+    final name = version == null ? 'LinguaSRS' : 'LinguaSRS $version';
+    if (from.isEmpty || (version != null && from == 'v$version')) {
+      return name;
+    }
+    return '$name ($from)';
+  }
+
   /// Reads the installed version; null where it can't be read.
   static Future<AppVersion?> currentVersion() async {
     if (_currentRead) return _current;

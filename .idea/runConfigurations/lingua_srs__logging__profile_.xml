@@ -1,7 +1,9 @@
 <component name="ProjectRunConfigurationManager">
   <configuration default="false" name="lingua_srs (logging, profile)" type="FlutterRunConfigurationType" factoryName="Flutter">
-    <option name="additionalArgs" value="--profile --dart-define=REVIEW_LOG=true --dart-define=PERF_LOG=true" />
+    <option name="additionalArgs" value="--profile --dart-define=REVIEW_LOG=true --dart-define=PERF_LOG=true --dart-define-from-file=build/git_describe.json" />
     <option name="filePath" value="$PROJECT_DIR$/lib/main.dart" />
-    <method v="2" />
+    <method v="2">
+      <option name="RunConfigurationTask" enabled="true" run_configuration_name="git describe" run_configuration_type="DartCommandLineRunConfigurationType" />
+    </method>
   </configuration>
 </component>

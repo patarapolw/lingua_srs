@@ -32,6 +32,49 @@ void main() {
     });
   });
 
+  group('UpdateCheck.versionLabel', () {
+    const version = AppVersion(1, 0, 0);
+
+    test('adds where a build between releases was made from', () {
+      expect(
+        UpdateCheck.versionLabel(version, describe: 'v1.0.0-45-gb3cdd30'),
+        'LinguaSRS 1.0.0 (v1.0.0-45-gb3cdd30)',
+      );
+      expect(
+        UpdateCheck.versionLabel(version, describe: 'v1.0.0-dirty'),
+        'LinguaSRS 1.0.0 (v1.0.0-dirty)',
+      );
+      // A clone without tags gives the commit alone.
+      expect(
+        UpdateCheck.versionLabel(version, describe: 'b3cdd30'),
+        'LinguaSRS 1.0.0 (b3cdd30)',
+      );
+      // Built from the old tag after pubspec.yaml was raised.
+      expect(
+        UpdateCheck.versionLabel(const AppVersion(1, 0, 1), describe: 'v1.0.0'),
+        'LinguaSRS 1.0.1 (v1.0.0)',
+      );
+    });
+
+    test('shows the version alone for a release, or without it', () {
+      expect(
+        UpdateCheck.versionLabel(version, describe: 'v1.0.0'),
+        'LinguaSRS 1.0.0',
+      );
+      for (final blank in ['', '  ']) {
+        expect(
+          UpdateCheck.versionLabel(version, describe: blank),
+          'LinguaSRS 1.0.0',
+        );
+      }
+      expect(UpdateCheck.versionLabel(null, describe: ''), 'LinguaSRS');
+      expect(
+        UpdateCheck.versionLabel(null, describe: 'b3cdd30'),
+        'LinguaSRS (b3cdd30)',
+      );
+    });
+  });
+
   group('UpdateCheckState.newerThan', () {
     const latest = UpdateCheckState(
       latestVersion: '1.0.1',

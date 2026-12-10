@@ -112,14 +112,20 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v7
+        with:
+          # The tags too, so About in the demo shows the commit after the
+          # release it follows (tool/git_describe.dart).
+          fetch-depth: 0
       - uses: subosito/flutter-action@v2
         with:
           channel: stable
           cache: true
       - run: flutter pub get
+      - run: dart tool/git_describe.dart
       - run: >-
           flutter build web --release --no-web-resources-cdn
           --base-href /
+          --dart-define-from-file=build/git_describe.json
       - uses: actions/setup-node@v7
         with:
           node-version: 22

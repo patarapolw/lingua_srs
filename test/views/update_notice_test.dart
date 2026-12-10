@@ -97,6 +97,14 @@ void main() {
     await openSettings(tester, 'Settings');
     expect(find.byKey(const ValueKey('update-available')), findsNothing);
     expect(find.text('LinguaSRS 1.0.1'), findsOneWidget);
+    // Selectable, to copy into a report.
+    expect(
+      find.descendant(
+        of: find.byKey(const ValueKey('app-version')),
+        matching: find.byType(EditableText),
+      ),
+      findsOneWidget,
+    );
   });
 
   testWidgets('turning the check off in About hides the card and the dot', (
