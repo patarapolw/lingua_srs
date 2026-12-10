@@ -3,7 +3,7 @@
 /// meaning, maybe its reading, and its examples, copied to the new word.
 /// This dialog offers to change them, by hand, before anything is saved:
 /// the original's meaning, reading and text-to-speech text, and which of
-/// the examples both words have move to the new word.
+/// the examples both words have can be removed from the original.
 library;
 
 import 'package:material_ui/material_ui.dart';
@@ -18,7 +18,7 @@ import '../../services/audio/tts_text.dart';
 
 /// What the learner chose in [SplitUpdateDialog]: the original's meaning,
 /// reading and text-to-speech text (null for none), and the ids of the
-/// examples to move to the new word.
+/// examples to remove from the original (the new word keeps them).
 typedef SplitOriginalChange = ({
   String meaning,
   String reading,
@@ -196,8 +196,8 @@ class _SplitUpdateDialogState extends State<SplitUpdateDialog> {
               Text('Examples', style: theme.textTheme.titleSmall),
               const SizedBox(height: 4),
               Text(
-                'Both words have these. Ticked ones move to the new word, '
-                'and "$word" no longer has them.',
+                'Both words have these. Ticked sentences will be removed '
+                'from "$word"; the new word keeps them all.',
                 style: theme.textTheme.bodySmall,
               ),
               for (final sentence in widget.examples)

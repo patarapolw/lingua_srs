@@ -461,6 +461,47 @@ async function splitUndo(app) {
   expect(cut.length === 0, `past the screen's edge:\n  ${[...new Set(cut)].join('\n  ')}`);
 }
 
+/// #478: the offer to update the word split from, for a Chinese word: its
+/// pinyin and TTS text are offered with its meaning, and a ticked example
+/// leaves it. Fails if anything reaches past the window's edge.
+async function splitUpdateChinese(app) {
+  await app.tap('Language:');
+  await app.tap(/Chinese/, { role: 'menuitem', settle: 1500 });
+  await app.tap(/^Vocab/, { role: 'tab', settle: 700 });
+  if (app.touch) {
+    await app.tap(/不客气/, { settle: 1200 });
+  } else {
+    await app.page.getByLabel(/不客气/).first().click();
+    await app.page.waitForTimeout(1200);
+  }
+  await app.tap('More word actions');
+  await app.tap('Copy as new word', { role: 'menuitem', settle: 1200 });
+  // Keys pressed before the field takes focus are lost (#491).
+  const meaning = app.page.getByRole('textbox', { name: 'English *' }).last();
+  for (let attempt = 0; attempt < 3; attempt++) {
+    await meaning.click();
+    for (let i = 0; i < 20 && (await meaning.inputValue()) === ''; i++) {
+      await app.page.waitForTimeout(100);
+    }
+    await app.page.keyboard.press('Control+A');
+    await app.page.keyboard.type('thanks a lot');
+    if ((await meaning.inputValue()) === 'thanks a lot') break;
+  }
+  await app.tap('Save', { settle: 1000 });
+  await app.button('Skip', { exact: true }).waitFor();
+  await app.page.getByRole('textbox', { name: 'TTS text' }).waitFor();
+  await app.shot('update-original');
+  const cut = await app.overflowing();
+  await app.page.getByRole('checkbox').last().click();
+  await app.page.waitForTimeout(500);
+  await app.shot('ticked');
+  cut.push(...(await app.overflowing()));
+  await app.tap('Save', { exact: true, settle: 1200 });
+  await app.button('Undo', { exact: true }).waitFor();
+  await app.shot('saved');
+  expect(cut.length === 0, `past the screen's edge:\n  ${[...new Set(cut)].join('\n  ')}`);
+}
+
 const checks = {
   /// #285: the demo loads on a phone, a card can be studied, and Settings
   /// and Add Lessons fit the narrow screen.
@@ -1041,6 +1082,9 @@ const checks = {
   'phone-split-undo': splitUndo,
   'fold-split-undo': splitUndo,
   'desktop-split-undo': splitUndo,
+  'phone-split-update-chinese': splitUpdateChinese,
+  'fold-split-update-chinese': splitUpdateChinese,
+  'desktop-split-update-chinese': splitUpdateChinese,
 
   async 'desktop-icons'(app) {
     const page = app.page;
