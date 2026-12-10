@@ -3,7 +3,11 @@ import 'dart:convert';
 import 'package:crypto/crypto.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lingua_srs/languages/chinese/pleco_flashcards.dart';
+import 'package:lingua_srs/providers/app_provider.dart';
 import 'package:lingua_srs/views/yaml_import_view.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+import '../../support/unit_test_storage.dart';
 
 /// A Pleco export of [cards], each `(headword, pinyin, definition,
 /// category, last reviewed in seconds or null)`.
@@ -185,6 +189,102 @@ void main() {
       wordsWithoutMeaningNote([first, first])!,
       startsWith('1 word has no meaning in the export: 畅谈 chàngtán.'),
     );
+  });
+
+  group('cards', () {
+    setUpUnitTestStorage();
+
+    Future<AppProvider> loaded() async {
+      SharedPreferences.setMockInitialValues({
+        'lingua_srs_windows_legacy_migration_complete': true,
+        'lingua_srs_lessons': '[]',
+        'lingua_srs_sentences': '[]',
+      });
+      final provider = AppProvider();
+      while (provider.isLoading) {
+        await Future<void>.delayed(Duration.zero);
+      }
+      return provider;
+    }
+
+    // `(word, Chinese → English on, English → Chinese on)` for each word.
+    List<(String, bool, bool)> directions(AppProvider provider) => [
+      for (final lesson in provider.lessons)
+        for (final word in lesson.vocabularies)
+          (
+            word.targetWord,
+            word.cardTargetToNative.isEnabled,
+            word.cardNativeToTarget.isEnabled,
+          ),
+    ];
+
+    const reviewed = 1790000000;
+    PickedMarkdownSource export() => _export([
+      ('学生', 'xue2sheng5', 'noun student', 'A', null),
+      ('老师', 'lao3shi1', 'noun teacher', 'A', reviewed),
+      (
+        '采取',
+        'cai3qu3',
+        'verb adopt 采取措施 cǎiqǔ cuòshī take measures',
+        'A',
+        null,
+      ),
+      (
+        '冷静',
+        'leng3jing4',
+        'adjective calm 你要冷静 nǐ yào lěngjìng you must stay calm',
+        'A',
+        reviewed,
+      ),
+      ('灵活', 'ling2huo2', 'adjective flexible', 'A', null),
+      ('认真', 'ren4zhen1', 'adjective conscientious', 'A', reviewed),
+    ]);
+
+    Future<void> import(AppProvider provider) {
+      final files = parsePickedMarkdownSources([export()], const {}).imports;
+      return provider.importLessonFiles(
+        [for (final file in files) file.preview],
+        reviews: [for (final file in files) ...file.reviews],
+        exported: exportedWordIds(files),
+      );
+    }
+
+    test(
+      'a fresh import studies every word in exactly one direction',
+      () async {
+        final provider = await loaded();
+
+        await import(provider);
+
+        expect(directions(provider), [
+          ('学生', true, false), // a noun's
+          ('老师', true, false), // reviewed in Pleco
+          ('采取', false, true), // a verb's, with a sentence to show
+          ('冷静', true, false), // reviewed in Pleco, though it has a sentence
+          ('灵活', true, false), // no sentence for its cloze card
+          ('认真', true, false), // reviewed in Pleco
+        ]);
+      },
+    );
+
+    test('importing it again keeps the directions the person set', () async {
+      final provider = await loaded();
+      await import(provider);
+      final words = {
+        for (final word in provider.lessons.single.vocabularies)
+          word.targetWord: word,
+      };
+      words['冷静']!.cardTargetToNative.isEnabled = false;
+      words['冷静']!.cardNativeToTarget.isEnabled = true;
+      words['学生']!.cardTargetToNative.isEnabled = false;
+      words['学生']!.cardNativeToTarget.isEnabled = false;
+      words['采取']!.cardTargetToNative.isEnabled = true;
+      final before = directions(provider);
+
+      await import(provider);
+
+      expect(directions(provider), before);
+    });
   });
 
   test('other XML is an error', () {

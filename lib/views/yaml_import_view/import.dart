@@ -81,8 +81,10 @@ mixin _ImportArea on _YamlImportViewStateBase {
     });
     final provider = context.read<AppProvider>();
     try {
-      final importedLessons = await provider.importParsedLessons(
+      final importedLessons = await provider.importLessonFiles(
         selectedFiles.map((file) => file.preview).toList(),
+        reviews: [for (final file in selectedFiles) ...file.reviews],
+        exported: exportedWordIds(selectedFiles),
         onClash: _askAboutClash(selectedFiles.length),
         onProgress: (current, total) {
           if (!mounted) return;
@@ -92,9 +94,6 @@ mixin _ImportArea on _YamlImportViewStateBase {
           });
         },
       );
-      await provider.applyImportedReviews([
-        for (final file in selectedFiles) ...file.reviews,
-      ], exported: exportedWordIds(selectedFiles));
       final importedCount = importedLessons.length;
       final importedSources =
           await StorageService.loadImportedMarkdownSources();
