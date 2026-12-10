@@ -9,6 +9,7 @@ import 'package:lingua_srs/models/sentence.dart';
 import 'package:lingua_srs/models/srs_card.dart';
 import 'package:lingua_srs/models/suggested_question_tap.dart';
 import 'package:lingua_srs/models/typed_question.dart';
+import 'package:lingua_srs/models/vocab_split_record.dart';
 import 'package:lingua_srs/services/storage/backup_schedule.dart';
 import 'package:lingua_srs/services/storage/backup_service.dart';
 import 'package:lingua_srs/services/storage/library_store.dart';
@@ -350,6 +351,49 @@ void main() {
       'ko': 'Give Hanja readings.',
       'zh': 'Explain tones.',
     });
+  });
+
+  test(
+    'backup keeps the split history and restore returns it (#478)',
+    () async {
+      final record = VocabSplitRecord(
+        id: 'split-1',
+        createdAt: DateTime.utc(2026, 12, 10),
+        source: VocabSplitRecord.sourceAi,
+        originalId: 'xing',
+        original: const SplitSense(word: '行', meaning: 'to walk'),
+        newId: 'hang',
+        lessonId: 'lesson-id',
+        saved: const SplitSense(word: '行', meaning: 'row', reading: 'hang2'),
+      );
+      await StorageService.saveSplitHistory([record]);
+      final backup = await BackupService.createBackup();
+      await StorageService.saveSplitHistory([]);
+
+      await BackupService.restoreBackup(backup);
+
+      final restored = await StorageService.loadSplitHistory();
+      expect([for (final r in restored) r.toJson()], [record.toJson()]);
+    },
+  );
+
+  test('restore rejects a split history it cannot read', () async {
+    final backup = jsonEncode({
+      'format': 'lingua_srs_backup',
+      'version': 1,
+      'preferences': {
+        'lingua_srs_vocab_split_history': jsonEncode([
+          {'id': 'split-1'},
+        ]),
+        'lingua_srs_sentences': '[]',
+      },
+      'lessonMarkdown': {},
+    });
+
+    await expectLater(
+      BackupService.restoreBackup(backup),
+      throwsFormatException,
+    );
   });
 
   test('restore rejects typed AI questions it cannot read', () async {

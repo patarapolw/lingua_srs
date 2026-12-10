@@ -173,6 +173,7 @@ mixin _SyncArea on _AppProviderState {
       lessons: _lessons,
       sentences: _sentences,
       mergeHistory: _mergeHistory,
+      splitHistory: _splitHistory,
       aiDiscussions: _aiDiscussions,
       typedQuestions: _typedQuestions,
       lessonOrder: _lessonHierarchyOrder,
@@ -193,6 +194,7 @@ mixin _SyncArea on _AppProviderState {
     _lessons = data.lessons;
     _sentences = data.sentences;
     _mergeHistory = data.mergeHistory;
+    _splitHistory = data.splitHistory;
     _aiDiscussions = data.aiDiscussions;
     _typedQuestions = data.typedQuestions;
     _lessonHierarchyOrder = _composedKeys(data.lessonOrder);
@@ -253,6 +255,9 @@ mixin _SyncArea on _AppProviderState {
     if (changed.contains(SyncAppPart.mergeHistory)) {
       await StorageService.saveMergeHistory(_mergeHistory);
     }
+    if (changed.contains(SyncAppPart.splitHistory)) {
+      await StorageService.saveSplitHistory(_splitHistory);
+    }
     if (changed.contains(SyncAppPart.aiDiscussions)) {
       await StorageService.saveAiDiscussions(_aiDiscussions);
     }
@@ -289,6 +294,7 @@ mixin _SyncArea on _AppProviderState {
         lessons: _lessons,
         sentences: _sentences,
         mergeHistory: _mergeHistory,
+        splitHistory: _splitHistory,
         aiDiscussions: _aiDiscussions,
         typedQuestions: _typedQuestions,
         lessonOrder: _syncLessonHierarchyOrder(),

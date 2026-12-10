@@ -13,6 +13,7 @@ import '../../models/shared_vocab.dart';
 import '../../models/srs_card.dart';
 import '../../models/typed_question.dart';
 import '../../models/vocab_merge_record.dart';
+import '../../models/vocab_split_record.dart';
 
 /// One record the app syncs: its kind and its id on this device. The id the
 /// server sees is a keyed hash of these, made when the record is encrypted.
@@ -56,6 +57,9 @@ abstract final class SyncKinds {
   static const card = 'card';
   static const sentence = 'sentence';
   static const merge = 'merge';
+
+  /// One per sense split off a word as a new word (#478).
+  static const split = 'split';
   static const discussion = 'discussion';
   static const question = 'question';
   static const activity = 'activity';
@@ -174,6 +178,7 @@ abstract final class SyncSnapshot {
     required List<Lesson> lessons,
     required List<Sentence> sentences,
     required List<VocabMergeRecord> mergeHistory,
+    List<VocabSplitRecord> splitHistory = const [],
     required Map<String, List<AiDiscussionMessage>> aiDiscussions,
     Map<String, TypedQuestion> typedQuestions = const {},
     required Map<String, int> lessonOrder,
@@ -247,6 +252,9 @@ abstract final class SyncSnapshot {
     }
     for (final record in mergeHistory) {
       add(SyncKinds.merge, record.id, record.toJson);
+    }
+    for (final record in splitHistory) {
+      add(SyncKinds.split, record.id, record.toJson);
     }
     for (final entry in aiDiscussions.entries) {
       final messages = entry.value;

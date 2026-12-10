@@ -23,6 +23,7 @@ import '../models/suggested_question_tap.dart';
 import '../models/typed_question.dart';
 import '../models/vocab_item.dart';
 import '../models/vocab_merge_record.dart';
+import '../models/vocab_split_record.dart';
 import '../services/ai/ai_discussion_search.dart';
 import '../services/ai/ai_question_suggestions.dart';
 import '../services/ai/deepseek_service.dart';
@@ -68,6 +69,7 @@ part 'app_provider/activity.dart';
 part 'app_provider/settings.dart';
 part 'app_provider/study.dart';
 part 'app_provider/merge.dart';
+part 'app_provider/split.dart';
 part 'app_provider/sync.dart';
 part 'app_provider/ai_discussions.dart';
 part 'app_provider/sentences.dart';
@@ -150,6 +152,7 @@ class AppProvider extends _AppProviderState
         _SettingsArea,
         _StudyArea,
         _MergeArea,
+        _SplitArea,
         _SyncArea,
         _AiDiscussionsArea,
         _SentencesArea,
@@ -199,6 +202,7 @@ class AppProvider extends _AppProviderState
     _syncPairing = await StorageService.loadSyncPairing();
     _lastSyncedAt = await StorageService.loadLastSyncedAt();
     _mergeHistory = await StorageService.loadMergeHistory();
+    _splitHistory = await StorageService.loadSplitHistory();
     _lastReviewLeftAt = _latestByKey(
       await StorageService.loadLastReviewLeftAt(),
     );

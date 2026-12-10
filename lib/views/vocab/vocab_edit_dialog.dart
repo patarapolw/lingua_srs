@@ -17,6 +17,7 @@ import '../../providers/app_provider.dart';
 import '../../services/audio/tts_text.dart';
 import '../../widgets/audio/audio_button.dart';
 import '../../widgets/audio/audio_edit_fields.dart';
+import '../../widgets/dialog_messenger.dart';
 import '../../widgets/dialog_save_shortcuts.dart';
 import '../../widgets/language_selector.dart';
 import '../../widgets/emphasis_field.dart';
@@ -27,8 +28,10 @@ import '../../widgets/unsaved_changes_scope.dart';
 import 'similar_meanings_dialog.dart';
 import 'similar_search_dialog.dart';
 import 'split_sense_dialog.dart';
+import 'split_undo.dart';
 import 'vocab_merge_dialogs.dart';
 import '../../services/search/text_search.dart';
+import '../../services/yaml_parser_service.dart';
 
 const _needsEmphasis =
     'Wrap the word being studied in ** **, e.g. 저는 **배**를 먹어요';
@@ -57,6 +60,11 @@ class VocabEditDialog extends StatefulWidget {
   /// an AI chat suggests (`NewWordSuggestions.draftExamples`).
   final List<Sentence> draftExamples;
 
+  /// The sense an AI suggested for [vocab], when it is a copy of [copyOf]
+  /// made from that suggestion: kept in the split's record (#478). Null for
+  /// a copy typed in by hand.
+  final NewWordSuggestion? splitSuggestion;
+
   const VocabEditDialog({
     super.key,
     required this.vocab,
@@ -64,6 +72,7 @@ class VocabEditDialog extends StatefulWidget {
     this.isNew = false,
     this.copyOf,
     this.draftExamples = const [],
+    this.splitSuggestion,
   });
 
   @override
@@ -77,16 +86,22 @@ class VocabEditDialog extends StatefulWidget {
     bool isNew = false,
     VocabItem? copyOf,
     List<Sentence> draftExamples = const [],
+    NewWordSuggestion? splitSuggestion,
   }) {
     return showDialog<bool>(
       context: context,
       barrierDismissible: false,
-      builder: (ctx) => VocabEditDialog(
-        vocab: vocab,
-        lessonId: lessonId,
-        isNew: isNew,
-        copyOf: copyOf,
-        draftExamples: draftExamples,
+      // Its snack bars, such as Undo after a split (#478), show above it.
+      builder: (ctx) => DialogMessenger(
+        dismissible: false,
+        child: VocabEditDialog(
+          vocab: vocab,
+          lessonId: lessonId,
+          isNew: isNew,
+          copyOf: copyOf,
+          draftExamples: draftExamples,
+          splitSuggestion: splitSuggestion,
+        ),
       ),
     );
   }
@@ -790,15 +805,18 @@ class _VocabEditDialogState extends State<VocabEditDialog>
   /// saved ([VocabItem.copyAsNewWord]), to be saved as a new word in the
   /// same lesson. Edits not yet saved here are not in the copy, and stay
   /// here to be saved or dropped.
-  /// The title bar's ⋮ menu of a saved word: *Copy as new word*, and with
-  /// AI features on, *Split off another sense…* (#377), off without a key.
+  /// The title bar's ⋮ menu of a saved word: *Copy as new word*, with
+  /// AI features on, *Split off another sense…* (#377), off without a key,
+  /// and *Undo split…* when the word was split from or into another (#478).
   Widget _moreMenu() {
     final provider = context.watch<AppProvider>();
+    final splits = provider.undoableSplitsOf(widget.vocab.id);
     return PopupMenuButton<String>(
       tooltip: 'More word actions',
       onSelected: (action) => switch (action) {
         'copy' => _copyAsNewWord(),
         'split' => _splitOffSense(),
+        'undo-split' => _undoSplit(),
         _ => null,
       },
       itemBuilder: (_) => [
@@ -820,8 +838,26 @@ class _VocabEditDialogState extends State<VocabEditDialog>
               contentPadding: EdgeInsets.zero,
             ),
           ),
+        if (splits.isNotEmpty)
+          PopupMenuItem(
+            value: 'undo-split',
+            child: ListTile(
+              leading: const Icon(Icons.undo),
+              title: const Text('Undo split…'),
+              subtitle: splits.length == 1 ? Text(splits.single.label) : null,
+              contentPadding: EdgeInsets.zero,
+            ),
+          ),
       ],
     );
+  }
+
+  /// Undoes a split of this word, asking first ([pickAndUndoSplit]). When
+  /// this word is the one removed, the editor closes.
+  Future<void> _undoSplit() async {
+    final undone = await pickAndUndoSplit(context, widget.vocab.id);
+    if (undone == null || !mounted) return;
+    if (undone.newId == widget.vocab.id) Navigator.of(context).pop();
   }
 
   /// Asks the AI for other senses of this word and opens those picked as
@@ -840,10 +876,11 @@ class _VocabEditDialogState extends State<VocabEditDialog>
     );
     if (added.isEmpty || !mounted) return;
     final message = added.length == 1
-        ? 'Added "${added.single}" as a new word.'
+        ? 'Added "${added.single.targetWord}" as a new word.'
         : 'Added ${added.length} new words from "${widget.vocab.targetWord}".';
-    ScaffoldMessenger.of(context)
-        .showSnackBar(SnackBar(content: Text(message)));
+    showSplitUndoSnackBar(ScaffoldMessenger.of(context), provider, [
+      for (final word in added) word.id,
+    ], text: message);
   }
 
   Future<void> _copyAsNewWord() async {
@@ -855,8 +892,11 @@ class _VocabEditDialogState extends State<VocabEditDialog>
       copyOf: widget.vocab,
     );
     if (saved != true || !mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text('Added "${copy.targetWord}" as a new word.')),
+    showSplitUndoSnackBar(
+      ScaffoldMessenger.of(context),
+      context.read<AppProvider>(),
+      [copy.id],
+      text: 'Added "${copy.targetWord}" as a new word.',
     );
   }
 
@@ -1986,6 +2026,10 @@ class _VocabEditDialogState extends State<VocabEditDialog>
     // Only a word being added has drafts: one being edited links a new
     // example as it is made.
     final pool = context.read<AppProvider>();
+    // The examples this save adds to the pool, new there: undoing a split
+    // removes them (#478).
+    final poolBefore = {for (final sentence in pool.sentences) sentence.id};
+    final addedToPool = <String>[];
     for (final draft in _draftSentences) {
       // The pool strips the marking; the word keeps it.
       final marked = SentenceEmphasis(
@@ -1993,6 +2037,7 @@ class _VocabEditDialogState extends State<VocabEditDialog>
         translation: draft.translationText,
       );
       final canonical = await pool.addSentenceToPool(draft);
+      if (!poolBefore.contains(canonical.id)) addedToPool.add(canonical.id);
       marks[canonical.id] = marked;
       if (!_sentenceIds.contains(canonical.id)) {
         _sentenceIds.add(canonical.id);
@@ -2135,7 +2180,18 @@ class _VocabEditDialogState extends State<VocabEditDialog>
 
     final lessonId = widget.lessonId;
     if (original != null && lessonId != null) {
+      // Both are in memory before their first save, so Undo in the snack
+      // bar that follows finds the split.
       unawaited(provider.addVocabToLesson(lessonId, widget.vocab));
+      unawaited(
+        provider.recordSplit(
+          original: original,
+          word: widget.vocab,
+          lessonId: lessonId,
+          suggestion: widget.splitSuggestion,
+          addedSentenceIds: addedToPool,
+        ),
+      );
     } else {
       provider.updateVocab(widget.vocab, previousId: _originalId);
     }

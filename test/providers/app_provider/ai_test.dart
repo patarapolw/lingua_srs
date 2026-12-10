@@ -124,6 +124,38 @@ vocabulary:
         },
       );
 
+      test('merge suggestions leave out words split apart (#478)', () async {
+        final provider = await newProvider();
+        await provider.setDeepSeekApiKey('k');
+        final a = await provider.importYaml(adjYaml('L1', '아름답다', 'beautiful'));
+        final b = await provider.importYaml(
+          adjYaml('L2', '아름답다', 'to be beautiful'),
+        );
+        await provider.recordSplit(
+          original: only(a),
+          word: only(b),
+          lessonId: b.id,
+        );
+        final client = MockClient(
+          (_) async => ok({
+            'merges': [
+              {
+                'keep': 1,
+                'merge': [2],
+                'reason': 'same',
+              },
+            ],
+          }),
+        );
+
+        expect(await provider.suggestVocabMerges(client: client), isEmpty);
+        expect(
+          await provider.suggestMergesForVocab(only(a), client: client),
+          isEmpty,
+        );
+        provider.dispose();
+      });
+
       test(
         'suggestEnKoHint feeds all same-POS vocab and maps numbers back',
         () async {

@@ -35,6 +35,10 @@ abstract class _AppProviderState extends ChangeNotifier
 
   List<VocabMergeRecord> _mergeHistory = [];
 
+  /// Every sense split off a word as a new word, newest first (#478). Kept
+  /// per word pair; synced as one `split` record each.
+  List<VocabSplitRecord> _splitHistory = [];
+
   // By language ([LeftReview.language]).
   final Map<String, LeftReview> _leftReviews = {};
 
@@ -177,6 +181,8 @@ abstract class _AppProviderState extends ChangeNotifier
   int? maxReviews24hOf(String? language);
   int? maxNewCards24hOf(String? language);
   Sentence? getSentenceById(String id);
+  bool isSplitPair(String a, String b);
+  VocabMergeSuggestion? withoutSplitPairs(VocabMergeSuggestion suggestion);
   Sentence? getRandomSentenceForVocab(VocabItem vocab);
   bool hasSentenceForVocab(VocabItem vocab);
   List<VocabItem> wordsUsingKanji(VocabItem kanji, String languageKey);

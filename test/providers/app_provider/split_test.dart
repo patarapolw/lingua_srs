@@ -1,0 +1,246 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:lingua_srs/models/lesson.dart';
+import 'package:lingua_srs/models/sentence.dart';
+import 'package:lingua_srs/models/vocab_item.dart';
+import 'package:lingua_srs/models/vocab_split_record.dart';
+import 'package:lingua_srs/providers/app_provider.dart';
+import 'package:lingua_srs/services/ai/vocab_ai_service.dart';
+import 'package:lingua_srs/services/yaml_parser_service.dart';
+
+import '../../support/shared_vocab_fixtures.dart';
+import '../../support/unit_test_storage.dart';
+
+const _lesson = '''
+---
+target: zh-CN
+vocabulary:
+  verbs:
+    - zh: 行
+      pinyin: xing2
+      en: to walk; to go
+      examples:
+        - zh: 我们**行**走了很久。
+          en: We walked for a long time.
+        - zh: 我在银**行**工作。
+          en: I work at a bank.
+---
+# Split senses
+''';
+
+const NewWordSuggestion _hang = (
+  word: '行',
+  meaning: 'row; firm',
+  reading: 'hang2',
+  kanji: null,
+  notes: '',
+  savedExamples: <int>[1],
+  newExamples: <ExampleSentence>[],
+);
+
+void main() {
+  setUpUnitTestStorage();
+
+  late AppProvider provider;
+  late Lesson lesson;
+  late VocabItem xing;
+
+  setUp(() async {
+    provider = await newProvider();
+    lesson = await provider.importYaml(_lesson);
+    xing = lesson.vocabularies.single;
+  });
+  tearDown(() => provider.dispose());
+
+  /// Saves 行 háng as a word split off 行 xíng, as the word editor does: it
+  /// keeps xíng's second example, and gets a new one, added to the pool.
+  Future<(VocabItem, VocabSplitRecord, Sentence)> splitHang({
+    NewWordSuggestion? suggestion = _hang,
+  }) async {
+    final added = await provider.addSentenceToPool(
+      Sentence(targetText: '这家银行很大。', translationText: 'This bank is big.'),
+    );
+    final hang = xing.copyAsNewWord()
+      ..translation = 'row'
+      ..reading = 'hang2'
+      ..sentenceIds = [xing.sentenceIds[1], added.id];
+    await provider.addVocabToLesson(lesson.id, hang);
+    final record = await provider.recordSplit(
+      original: xing,
+      word: hang,
+      lessonId: lesson.id,
+      suggestion: suggestion,
+      addedSentenceIds: [added.id],
+    );
+    return (hang, record, added);
+  }
+
+  test(
+    'records the pair, the senses, and whether an AI suggested it',
+    () async {
+      final (hang, record, added) = await splitHang();
+      expect(provider.splitHistory, [record]);
+      expect(record.originalId, xing.id);
+      expect(record.newId, hang.id);
+      expect(record.lessonId, lesson.id);
+      expect(record.isAi, isTrue);
+      expect(
+        record.original,
+        const SplitSense(
+          word: '行',
+          meaning: 'to walk; to go',
+          reading: 'xing2',
+        ),
+      );
+      expect(
+        record.suggested,
+        const SplitSense(word: '行', meaning: 'row; firm', reading: 'hang2'),
+      );
+      expect(
+        record.saved,
+        const SplitSense(word: '行', meaning: 'row', reading: 'hang2'),
+      );
+      expect(record.addedSentenceIds, [added.id]);
+    },
+  );
+
+  test('a copy typed in by hand is recorded as manual', () async {
+    final (_, record, _) = await splitHang(suggestion: null);
+    expect(record.isAi, isFalse);
+    expect(record.suggested, isNull);
+  });
+
+  test('the history is kept after a restart, newest first', () async {
+    final (_, first, _) = await splitHang();
+    final (_, second, _) = await splitHang(suggestion: null);
+    final again = await reload();
+    addTearDown(again.dispose);
+    expect([for (final r in again.splitHistory) r.id], [second.id, first.id]);
+    expect(again.splitHistory.last.suggested, first.suggested);
+  });
+
+  test('knows which words were split apart, either way round', () async {
+    final (hang, _, _) = await splitHang();
+    expect(provider.isSplitPair(xing.id, hang.id), isTrue);
+    expect(provider.isSplitPair(hang.id, xing.id), isTrue);
+    expect(provider.isSplitPair(xing.id, 'other'), isFalse);
+    expect(provider.isSplitPair(xing.id, xing.id), isFalse);
+  });
+
+  test(
+    'either word lists the split to undo, until the new word is gone',
+    () async {
+      final (hang, record, _) = await splitHang();
+      expect(provider.undoableSplitsOf(xing.id), [record]);
+      expect(provider.undoableSplitsOf(hang.id), [record]);
+      expect(provider.splitInto(hang.id), record);
+      await provider.deleteVocab(lesson.id, hang);
+      expect(provider.undoableSplitsOf(xing.id), isEmpty);
+      expect(provider.undoableSplitsOf(hang.id), isEmpty);
+    },
+  );
+
+  group('undo', () {
+    test('says what goes, before undoing', () async {
+      final (hang, record, _) = await splitHang();
+      var preview = provider.splitUndoPreview(record);
+      expect(preview.found, isTrue);
+      expect(preview.reviews, 0);
+      expect(preview.edited, isFalse);
+      // The new example goes; the one copied from 行 xíng stays with it.
+      expect(preview.examplesRemoved, 1);
+      expect(preview.examplesKept, 0);
+
+      hang.cardTargetToNative.repetitions = 3;
+      hang.translation = 'row; line';
+      final since = await provider.addSentenceToPool(
+        Sentence(targetText: '一行字。', translationText: 'A line of text.'),
+      );
+      hang.sentenceIds.add(since.id);
+      preview = provider.splitUndoPreview(record);
+      expect(preview.reviews, 3);
+      expect(preview.edited, isTrue);
+      expect(preview.examplesKept, 1);
+    });
+
+    test('removes the new word and the examples only it had from the split, '
+        'and leaves the original as it is', () async {
+      final (hang, record, added) = await splitHang();
+      final since = await provider.addSentenceToPool(
+        Sentence(targetText: '一行字。', translationText: 'A line of text.'),
+      );
+      hang.sentenceIds.add(since.id);
+      final originalExamples = List.of(xing.sentenceIds);
+
+      final done = await provider.undoSplit(record.id);
+
+      expect(done.found, isTrue);
+      expect(lesson.vocabularies, [xing]);
+      expect(xing.translation, 'to walk; to go');
+      expect(xing.sentenceIds, originalExamples);
+      for (final id in originalExamples) {
+        expect(provider.getSentenceById(id), isNotNull);
+      }
+      expect(provider.getSentenceById(added.id), isNull);
+      // Linked since the split: kept in the pool.
+      expect(provider.getSentenceById(since.id), isNotNull);
+      expect(provider.splitHistory, isEmpty);
+      expect(provider.isSplitPair(xing.id, hang.id), isFalse);
+
+      final again = await reload();
+      addTearDown(again.dispose);
+      expect(again.splitHistory, isEmpty);
+      expect(again.lessons.single.vocabularies, hasLength(1));
+      expect(again.getSentenceById(added.id), isNull);
+    });
+
+    test('keeps an added example another word uses since', () async {
+      final (_, record, added) = await splitHang();
+      xing.sentenceIds.add(added.id);
+      expect(provider.splitUndoPreview(record).examplesRemoved, 0);
+      await provider.undoSplit(record.id);
+      expect(provider.getSentenceById(added.id), isNotNull);
+    });
+
+    test('a new word already gone: nothing to undo, the record goes', () async {
+      final (hang, record, _) = await splitHang();
+      await provider.deleteVocab(lesson.id, hang);
+      expect(provider.splitUndoPreview(record).found, isFalse);
+      final done = await provider.undoSplit(record.id);
+      expect(done.found, isFalse);
+      expect(provider.splitHistory, isEmpty);
+      expect(lesson.vocabularies, [xing]);
+    });
+  });
+
+  group('merge suggestions leave words split apart', () {
+    test('a pair split apart is dropped', () async {
+      final (hang, _, _) = await splitHang();
+      expect(
+        provider.withoutSplitPairs(
+          VocabMergeSuggestion(keepId: xing.id, mergeIds: [hang.id]),
+        ),
+        isNull,
+      );
+    });
+
+    test('others in the suggestion still merge', () async {
+      final (hang, _, _) = await splitHang();
+      final kept = provider.withoutSplitPairs(
+        VocabMergeSuggestion(
+          keepId: 'third',
+          mergeIds: [xing.id, hang.id, 'fourth'],
+          reason: 'same word',
+        ),
+      )!;
+      expect(kept.keepId, 'third');
+      // 行 háng would join 行 xíng through the survivor.
+      expect(kept.mergeIds, [xing.id, 'fourth']);
+      expect(kept.reason, 'same word');
+    });
+
+    test('a suggestion with no split pair is unchanged', () async {
+      final suggestion = VocabMergeSuggestion(keepId: 'a', mergeIds: ['b']);
+      expect(provider.withoutSplitPairs(suggestion), same(suggestion));
+    });
+  });
+}

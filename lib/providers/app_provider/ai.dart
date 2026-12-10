@@ -67,7 +67,12 @@ mixin _AiArea on _AppProviderState {
       )) {
         suggestions.addAll(await _suggestMergesFor(batch, client));
       }
-      return [for (final s in suggestions) s.withSurvivor(reviewsById)];
+      // Words split apart (#478) are not offered to merge back.
+      return [
+        for (final s in suggestions)
+          if (withoutSplitPairs(s) case final kept?)
+            kept.withSurvivor(reviewsById),
+      ];
     });
   }
 
@@ -124,8 +129,9 @@ mixin _AiArea on _AppProviderState {
       final suggestions = await _suggestMergesFor([group], client);
       return [
         for (final s in suggestions)
-          if (s.keepId == vocab.id || s.mergeIds.contains(vocab.id))
-            s.withSurvivor(reviewsById),
+          if (withoutSplitPairs(s) case final kept?)
+            if (kept.keepId == vocab.id || kept.mergeIds.contains(vocab.id))
+              kept.withSurvivor(reviewsById),
       ];
     });
   }
