@@ -67,6 +67,9 @@ class ChineseSupport extends LanguageSupport {
   String get readingHint => 'e.g. xuésheng';
 
   @override
+  String get ttsHint => 'e.g. 三个 for 3个';
+
+  @override
   String get readingKey => 'pinyin';
 
   /// Pleco's flashcard export makes Mandarin lessons (`PlecoFlashcards`).

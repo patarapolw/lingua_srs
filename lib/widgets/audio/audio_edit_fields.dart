@@ -92,7 +92,7 @@ class AudioEditFields extends StatelessWidget {
     required this.ttsText,
     required this.spokenFallback,
     this.audioUrlLabel = 'Audio URL',
-    this.ttsLabel = 'Korean TTS text (optional)',
+    this.ttsLabel = 'TTS text (optional)',
     this.ttsHintText,
     this.ttsHelperText,
   });
@@ -143,7 +143,7 @@ class TtsTextField extends StatefulWidget {
     required this.controller,
     required this.spokenFallback,
     this.language,
-    this.labelText = 'Korean TTS text (optional)',
+    this.labelText = 'TTS text (optional)',
     this.hintText,
     this.helperText,
   });

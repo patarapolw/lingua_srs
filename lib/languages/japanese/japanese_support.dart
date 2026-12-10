@@ -16,6 +16,9 @@ class JapaneseSupport extends LanguageSupport {
   String get hanCharactersForm => 'kanji';
 
   @override
+  String get ttsHint => 'e.g. みっつ for 3つ';
+
+  @override
   String get aiLessonWordFields =>
       '- "reading": the kana reading of a word written in kanji.\n'
       '- "kanji": for a word usually written in kana, its most common '

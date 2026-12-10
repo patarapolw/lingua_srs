@@ -46,6 +46,9 @@ class KoreanSupport extends LanguageSupport {
   @override
   String get hanCharactersForm => 'hanja';
 
+  @override
+  String get ttsHint => 'e.g. 세 개 for 3개';
+
   /// Han characters with no Latin letters, after a word: its Hanja.
   @override
   MapEntry<String, String>? classifyBracket(

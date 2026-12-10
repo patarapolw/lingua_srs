@@ -114,6 +114,11 @@ class LanguageSupport {
   /// The hint of the reading field in the edit dialog, if any.
   String? get readingHint => null;
 
+  /// The hint of a word's text-to-speech field in the edit dialog: a word
+  /// of this language written one way and spoken another (`세 개 for 3개`),
+  /// or null when there is no good one (#514).
+  String? get ttsHint => null;
+
   /// The key a word's reading is written under in lesson YAML.
   String get readingKey => 'reading';
 

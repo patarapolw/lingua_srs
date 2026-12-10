@@ -288,8 +288,10 @@ class _VocabEditDialogState extends State<VocabEditDialog>
                           ),
                         ],
                       ),
+                      // The reading too when adding a word, so a word in
+                      // kanji gets it without being edited again (#514).
+                      ..._writingFields(provider, theme),
                       if (!widget.isNew) ...[
-                        ..._writingFields(provider, theme),
                         const SizedBox(height: 16),
                         _duplicateFrontWarning(
                           provider,
@@ -381,10 +383,12 @@ class _VocabEditDialogState extends State<VocabEditDialog>
                         spokenFallback: _targetWordCtrl,
                         // Optional fields say so only when adding a word.
                         ttsLabel: widget.isNew
-                            ? 'Korean TTS text (optional)'
-                            : 'Korean TTS text',
-                        ttsHintText: 'e.g. 세 개 for 3개',
-                        ttsHelperText: 'Spoken instead of the Korean word when there is no recording.',
+                            ? 'TTS text (optional)'
+                            : 'TTS text',
+                        ttsHintText: _language(provider).ttsHint,
+                        ttsHelperText:
+                            'Spoken instead of the word when there is no '
+                            'recording.',
                       ),
                       if (!widget.isNew) ...[
                         const SizedBox(height: 20),

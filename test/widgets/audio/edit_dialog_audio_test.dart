@@ -43,7 +43,7 @@ class _RecordingAudio extends ChangeNotifier implements AudioService {
   dynamic noSuchMethod(Invocation invocation) => Future<void>.value();
 }
 
-const _ttsLabel = 'Korean TTS text (optional)';
+const _ttsLabel = 'TTS text (optional)';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
