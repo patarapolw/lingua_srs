@@ -461,55 +461,47 @@ class _ActivityHeatmapViewState extends State<ActivityHeatmapView> {
                       recent: recentRatings(ratingCounts, today),
                     ),
                     const SizedBox(height: 20),
-                    // The switch goes to the right of the title when there
-                    // is room, and under it on a phone.
-                    Wrap(
-                      alignment: WrapAlignment.spaceBetween,
-                      crossAxisAlignment: WrapCrossAlignment.center,
-                      spacing: 16,
-                      runSpacing: 8,
-                      children: [
-                        Text(
-                          mode == HeatmapMode.accuracy
-                              ? '$average% '
-                                    'right in the past year, of '
-                                    '${formatCount(shownRated)} rated '
-                                    '${shownRated == 1 ? 'answer' : 'answers'}'
-                              : '${formatCount(total)} '
-                                    '${total == 1 ? 'review' : 'reviews'} '
-                                    'in the past year',
-                          key: const ValueKey('heatmap-title'),
-                          style: theme.textTheme.titleSmall,
-                        ),
-                        if (shownRated > 0)
-                          // Shrinks rather than overflowing a phone with
-                          // large text.
-                          FittedBox(
-                            key: const ValueKey('heatmap-mode'),
-                            fit: BoxFit.scaleDown,
-                            child: SegmentedButton<HeatmapMode>(
-                              showSelectedIcon: false,
-                              style: const ButtonStyle(
-                                visualDensity: VisualDensity.compact,
+                    _titleAndSwitch(
+                      wide: contentWidth >= _summaryRowWidth,
+                      title: Text(
+                        mode == HeatmapMode.accuracy
+                            ? '$average% '
+                                  'right in the past year, of '
+                                  '${formatCount(shownRated)} rated '
+                                  '${shownRated == 1 ? 'answer' : 'answers'}'
+                            : '${formatCount(total)} '
+                                  '${total == 1 ? 'review' : 'reviews'} '
+                                  'in the past year',
+                        key: const ValueKey('heatmap-title'),
+                        style: theme.textTheme.titleSmall,
+                      ),
+                      modeSwitch: shownRated > 0
+                          ? FittedBox(
+                              key: const ValueKey('heatmap-mode'),
+                              fit: BoxFit.scaleDown,
+                              child: SegmentedButton<HeatmapMode>(
+                                showSelectedIcon: false,
+                                style: const ButtonStyle(
+                                  visualDensity: VisualDensity.compact,
+                                ),
+                                segments: const [
+                                  ButtonSegment(
+                                    value: HeatmapMode.reviews,
+                                    label: Text('Reviews'),
+                                    tooltip: 'Shade days by how many reviews',
+                                  ),
+                                  ButtonSegment(
+                                    value: HeatmapMode.accuracy,
+                                    label: Text('Accuracy'),
+                                    tooltip: 'Shade days by the share right',
+                                  ),
+                                ],
+                                selected: {mode},
+                                onSelectionChanged: (selected) =>
+                                    setState(() => _mode = selected.first),
                               ),
-                              segments: const [
-                                ButtonSegment(
-                                  value: HeatmapMode.reviews,
-                                  label: Text('Reviews'),
-                                  tooltip: 'Shade days by how many reviews',
-                                ),
-                                ButtonSegment(
-                                  value: HeatmapMode.accuracy,
-                                  label: Text('Accuracy'),
-                                  tooltip: 'Shade days by the share right',
-                                ),
-                              ],
-                              selected: {mode},
-                              onSelectionChanged: (selected) =>
-                                  setState(() => _mode = selected.first),
-                            ),
-                          ),
-                      ],
+                            )
+                          : null,
                     ),
                     const SizedBox(height: 16),
                     // As wide as the calendar, up to the screen, so the legend
@@ -1138,6 +1130,38 @@ class _ActivityHeatmapViewState extends State<ActivityHeatmapView> {
         label: label,
         child: Tooltip(message: label, child: square),
       ),
+    );
+  }
+
+  /// The heatmap's title with the Reviews / Accuracy switch, when there is
+  /// one ([modeSwitch]). On a [wide] window the switch sits beside the title,
+  /// at the right, and a long title wraps in the room left. Narrower, as on a
+  /// phone, it has its own line under the title, at the right: there it
+  /// stays put when the switch changes the title, rather than moving to the
+  /// next line from under a finger when the longer Accuracy title no longer
+  /// leaves it room (#510).
+  Widget _titleAndSwitch({
+    required bool wide,
+    required Widget title,
+    required Widget? modeSwitch,
+  }) {
+    if (modeSwitch == null) return title;
+    if (wide) {
+      return Row(
+        children: [
+          Expanded(child: title),
+          const SizedBox(width: 16),
+          modeSwitch,
+        ],
+      );
+    }
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        title,
+        const SizedBox(height: 8),
+        Align(alignment: Alignment.centerRight, child: modeSwitch),
+      ],
     );
   }
 
