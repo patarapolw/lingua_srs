@@ -13,7 +13,10 @@ import '../../languages/korean/korean_text_search.dart';
 import '../ai/vocab_ai_service.dart';
 import 'text_search.dart';
 
-enum PickerMatch { sameKorean, similarKorean, sameMeaning, similarMeaning }
+/// How a word relates to another: the same word (spelled the same), a
+/// similar word (another form of it: a Korean stem's conjugations), the
+/// same meaning, or a similar meaning.
+enum PickerMatch { sameWord, similarWord, sameMeaning, similarMeaning }
 
 class PickerHit {
   const PickerHit(this.group, this.score, this.matches);
@@ -22,8 +25,9 @@ class PickerHit {
   final Set<PickerMatch> matches;
 }
 
-/// Ranks vocabulary for the "Merge with another word" picker, using both
-/// Korean and English matching.
+/// Ranks vocabulary for the "Merge with another word" picker, by the word
+/// (its spelling, and a Korean word's other forms) and by its English
+/// meaning.
 class VocabPickerSearch {
   /// Below this, a word is not shown as a suggestion before typing.
   static const int suggestionThreshold = 250;
@@ -49,13 +53,13 @@ class VocabPickerSearch {
     final otherKo = VocabSimilarity.normalizeTarget(other.entry.targetWord);
     if (ko.isNotEmpty && ko == otherKo) {
       score += 1000;
-      matches.add(PickerMatch.sameKorean);
+      matches.add(PickerMatch.sameWord);
     } else if (KoreanTextSearch.areVariants(
       current.entry.targetWord,
       other.entry.targetWord,
     )) {
       score += 700;
-      matches.add(PickerMatch.similarKorean);
+      matches.add(PickerMatch.similarWord);
     }
     final en = EnglishTextSearch.score(
       current.entry.translation,

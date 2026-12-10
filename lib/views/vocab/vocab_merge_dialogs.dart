@@ -123,8 +123,8 @@ class _PickerRow {
 
 String _matchBadge(Set<PickerMatch> matches) {
   const names = {
-    PickerMatch.sameKorean: 'same word',
-    PickerMatch.similarKorean: 'similar Korean',
+    PickerMatch.sameWord: 'same word',
+    PickerMatch.similarWord: 'similar word',
     PickerMatch.sameMeaning: 'same meaning',
     PickerMatch.similarMeaning: 'similar meaning',
   };
