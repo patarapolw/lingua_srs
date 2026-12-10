@@ -18,10 +18,12 @@ class SplitSense {
   });
 
   /// The names of the forms a sense keeps in [forms], as
-  /// `VocabSource.formFields` names them: those a split sense can write
-  /// differently (はし is 橋 or 箸). The on'yomi and kun'yomi of a kanji
-  /// entry are left out.
+  /// `VocabSource.formFields` names them, in the word editor's order: those
+  /// a split sense can read or write differently (はし is 橋 or 箸; the
+  /// kanji 行 is コウ for "go" and ギョウ for "carry out").
   static const formFields = [
+    'onyomi',
+    'kunyomi',
     'simplified',
     'traditional',
     'hanja',

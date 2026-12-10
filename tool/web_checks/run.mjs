@@ -468,7 +468,10 @@ async function splitUndo(app) {
 /// Keys pressed before the field takes focus are lost (#491), so this
 /// retries until the field holds the text.
 async function fill(app, name, text) {
-  const box = app.page.getByRole('textbox', { name }).last();
+  const box = app.page
+    .getByRole('textbox', { name })
+    .locator('visible=true')
+    .last();
   for (let attempt = 0; attempt < 3; attempt++) {
     await box.click();
     await app.page.waitForTimeout(300);
@@ -533,6 +536,47 @@ async function splitUpdateJapanese(app) {
   await app.button('Skip', { exact: true }).waitFor();
   await fill(app, 'Kanji', '寿司');
   await fill(app, 'Also written', '寿し');
+  await app.shot('update-original');
+  const cut = await app.overflowing();
+  await app.page.getByRole('checkbox').last().click();
+  await app.page.waitForTimeout(500);
+  await app.shot('ticked');
+  cut.push(...(await app.overflowing()));
+  await app.tap('Save', { exact: true, settle: 1200 });
+  await app.button('Undo', { exact: true }).waitFor();
+  await app.shot('saved');
+  expect(cut.length === 0, `past the screen's edge:\n  ${[...new Set(cut)].join('\n  ')}`);
+}
+
+/// #478: the same for a kanji card: 行 "go, carry out" split into
+/// "carry out", read ギョウ and おこな.う, and the original's on'yomi and
+/// kun'yomi narrowed to コウ and い.く.
+async function splitUpdateKanji(app) {
+  await app.tap('Language:');
+  await app.tap(/Japanese/, { role: 'menuitem', settle: 1500 });
+  await app.tap(/^Vocab/, { role: 'tab', settle: 700 });
+  // The kanji chip: 行 is below the fold among all the words.
+  const chip = app.page.getByRole('checkbox', { name: 'kanji', exact: true });
+  if (app.touch) await chip.tap();
+  else await chip.click();
+  await app.page.waitForTimeout(800);
+  if (app.touch) {
+    await app.tap(/^行/, { settle: 1200 });
+  } else {
+    await app.page.getByLabel(/^行/).first().click();
+    await app.page.waitForTimeout(1200);
+  }
+  await app.tap('More word actions');
+  await app.tap('Copy as new word', { role: 'menuitem', settle: 1200 });
+  await fill(app, 'English *', 'carry out');
+  await fill(app, "On'yomi", 'ギョウ');
+  await fill(app, "Kun'yomi", 'おこな.う');
+  await app.tap('Save', { settle: 1000 });
+  await app.button('Skip', { exact: true }).waitFor();
+  await fill(app, 'Meaning', 'go');
+  await fill(app, "On'yomi", 'コウ');
+  await fill(app, "Kun'yomi", 'い.く');
+  await fill(app, 'TTS text', '行く');
   await app.shot('update-original');
   const cut = await app.overflowing();
   await app.page.getByRole('checkbox').last().click();
@@ -1130,6 +1174,9 @@ const checks = {
   'phone-split-update-japanese': splitUpdateJapanese,
   'fold-split-update-japanese': splitUpdateJapanese,
   'desktop-split-update-japanese': splitUpdateJapanese,
+  'phone-split-update-kanji': splitUpdateKanji,
+  'fold-split-update-kanji': splitUpdateKanji,
+  'desktop-split-update-kanji': splitUpdateKanji,
   'desktop-split-update-chinese': splitUpdateChinese,
 
   async 'desktop-icons'(app) {

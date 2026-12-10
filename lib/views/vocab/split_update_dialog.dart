@@ -159,6 +159,8 @@ class _SplitUpdateDialogState extends State<SplitUpdateDialog> {
 
   /// The labels of the form fields, as the word editor has them.
   static const _formLabels = {
+    'onyomi': "On'yomi",
+    'kunyomi': "Kun'yomi",
     'simplified': 'Simplified',
     'traditional': 'Traditional',
     'hanja': 'Hanja',
@@ -166,9 +168,11 @@ class _SplitUpdateDialogState extends State<SplitUpdateDialog> {
     'variants': 'Also written',
   };
 
-  /// "The new word: [value]", or null when it has none.
-  static String? _newWordHas(String value) =>
-      value.isEmpty ? null : 'The new word: $value';
+  /// "The new word: [value]" ("The new card" for a kanji), or null when
+  /// it has none.
+  String? _newWordHas(String value) => value.isEmpty
+      ? null
+      : 'The new ${widget.original.isKanjiEntry ? 'card' : 'word'}: $value';
 
   static String _describe(SplitSense sense) {
     final reading = sense.reading.isEmpty ? '' : ' (${sense.reading})';
@@ -183,6 +187,13 @@ class _SplitUpdateDialogState extends State<SplitUpdateDialog> {
     final newWord = widget.newWord;
     final showReading =
         widget.original.reading.isNotEmpty || newWord.reading.isNotEmpty;
+    // Text-to-speech, to say the word as read: with a reading, or the
+    // on'yomi or kun'yomi of a kanji.
+    final showTts =
+        showReading ||
+        _formCtrls.containsKey('onyomi') ||
+        _formCtrls.containsKey('kunyomi');
+    final entry = widget.original.isKanjiEntry ? 'kanji card' : 'word';
     return AlertDialog(
       title: Text('Update "$word" too?'),
       scrollable: true,
@@ -193,7 +204,7 @@ class _SplitUpdateDialogState extends State<SplitUpdateDialog> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              '"${_describe(saved)}" is now a word of its own. Change '
+              '"${_describe(saved)}" is now a $entry of its own. Change '
               '"$word" so that it no longer covers it.',
             ),
             const SizedBox(height: 16),
@@ -236,7 +247,7 @@ class _SplitUpdateDialogState extends State<SplitUpdateDialog> {
                 ),
               ),
             ],
-            if (showReading) ...[
+            if (showTts) ...[
               const SizedBox(height: 16),
               TextField(
                 key: const ValueKey('split-update-tts'),

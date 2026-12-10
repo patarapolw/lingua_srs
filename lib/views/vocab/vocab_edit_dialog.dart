@@ -914,6 +914,8 @@ class _VocabEditDialogState extends State<VocabEditDialog>
           _hanjaCtrl.text = widget.vocab.hanja;
           _kanjiCtrl.text = widget.vocab.kanji;
           _variantsCtrl.text = widget.vocab.variants;
+          _onyomiCtrl.text = widget.vocab.onyomi;
+          _kunyomiCtrl.text = widget.vocab.kunyomi;
           _ttsCtrl.text = widget.vocab.ttsText ?? '';
           _sentenceIds = [
             for (final id in _sentenceIds)

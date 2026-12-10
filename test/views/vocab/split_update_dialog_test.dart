@@ -179,6 +179,94 @@ void main() {
     expect(find.byType(VocabEditDialog), findsNothing);
   });
 
+  testWidgets('a kanji card: Save narrows its on\'yomi and kun\'yomi, in its '
+      'editor too', (tester) async {
+    final provider = await loadedProvider(tester);
+    final lesson = (await tester.runAsync(
+      () => provider.importYaml('''
+---
+target: ja
+meaning: en
+vocabulary:
+  kanji:
+    - target: 行
+      onyomi: [コウ, ギョウ]
+      kunyomi: [い.く, おこな.う]
+      meaning: go, carry out
+---
+# Kanji
+'''),
+    ))!;
+    final kou = lesson.vocabularies.single;
+    expect(kou.isKanjiEntry, isTrue);
+    await pumpWith(
+      tester,
+      provider,
+      opener(
+        (context) => VocabEditDialog.show(context, kou, lessonId: lesson.id),
+      ),
+    );
+    await tester.tap(find.text('open'));
+    await tester.pumpAndSettle();
+    await menu(tester, 'Copy as new word');
+    final copy = find.byType(VocabEditDialog).last;
+    await tester.enterText(
+      find.descendant(
+        of: copy,
+        matching: find.widgetWithText(TextField, 'English *'),
+      ),
+      'carry out',
+    );
+    for (final (key, text) in [
+      ('vocab-onyomi-field', 'ギョウ'),
+      ('vocab-kunyomi-field', 'おこな.う'),
+    ]) {
+      await tester.enterText(
+        find.descendant(of: copy, matching: find.byKey(ValueKey(key))),
+        text,
+      );
+    }
+    await tester.tap(
+      find.descendant(
+        of: copy,
+        matching: find.widgetWithText(FilledButton, 'Save'),
+      ),
+    );
+    await settle(tester);
+
+    expect(find.text('The new card: ギョウ'), findsOneWidget);
+    await tester.enterText(
+      find.byKey(const ValueKey('split-update-meaning')),
+      'go',
+    );
+    await tester.enterText(
+      find.byKey(const ValueKey('split-update-onyomi')),
+      'コウ',
+    );
+    await tester.enterText(
+      find.byKey(const ValueKey('split-update-kunyomi')),
+      'い.く',
+    );
+    await tester.tap(inDialog(find.widgetWithText(FilledButton, 'Save')));
+    await settle(tester);
+
+    expect(kou.onyomi, 'コウ');
+    expect(kou.kunyomi, 'い.く');
+    expect(lesson.vocabularies.last.onyomi, 'ギョウ');
+    final editor = find.byType(VocabEditDialog);
+    String field(String key) => tester
+        .widget<TextField>(
+          find.descendant(of: editor, matching: find.byKey(ValueKey(key))),
+        )
+        .controller!
+        .text;
+    expect(field('vocab-onyomi-field'), 'コウ');
+    expect(field('vocab-kunyomi-field'), 'い.く');
+    await tester.tap(find.byTooltip('Close'));
+    await tester.pumpAndSettle();
+    expect(find.byType(VocabEditDialog), findsNothing);
+  });
+
   testWidgets('a meaning left blank is required', (tester) async {
     final (_, _, xing) = await openEditor(tester);
     await copyAsRow(tester);
@@ -348,6 +436,56 @@ void main() {
         'traditional': '行',
         'variants': '',
       });
+    });
+
+    testWidgets('a kanji card: its on\'yomi, kun\'yomi and speech', (
+      tester,
+    ) async {
+      VocabItem kanji(String id, String meaning, String on, String kun) =>
+          VocabItem(
+            id: id,
+            targetWord: '行',
+            translation: meaning,
+            onyomi: on,
+            kunyomi: kun,
+            pos: 'kanji',
+          );
+      SplitOriginalChange? change;
+      await openDialog(
+        tester,
+        () => SplitUpdateDialog(
+          record: VocabSplitRecord.fromJson({
+            ...record(VocabSplitRecord.sourceManual).toJson(),
+            'saved': const SplitSense(
+              word: '行',
+              meaning: 'carry out',
+              forms: {'onyomi': 'ギョウ', 'kunyomi': 'おこな.う'},
+            ).toJson(),
+          }),
+          original: kanji('kou', 'go, carry out', 'コウ / ギョウ', 'い.く / おこな.う'),
+          newWord: kanji('gyou', 'carry out', 'ギョウ', 'おこな.う'),
+          examples: const [],
+        ),
+        (result) => change = result as SplitOriginalChange?,
+      );
+      expect(find.textContaining('is now a kanji card of its own'), findsOne);
+      expect(find.widgetWithText(TextField, "On'yomi"), findsOneWidget);
+      expect(find.widgetWithText(TextField, "Kun'yomi"), findsOneWidget);
+      expect(find.text('The new card: ギョウ'), findsOneWidget);
+      expect(find.byKey(const ValueKey('split-update-reading')), findsNothing);
+      expect(find.byKey(const ValueKey('split-update-tts')), findsOneWidget);
+
+      await tester.enterText(
+        find.byKey(const ValueKey('split-update-onyomi')),
+        'コウ',
+      );
+      await tester.enterText(
+        find.byKey(const ValueKey('split-update-kunyomi')),
+        'い.く',
+      );
+      await tester.tap(find.widgetWithText(FilledButton, 'Save'));
+      await tester.pumpAndSettle();
+      expect(change!.forms, {'onyomi': 'コウ', 'kunyomi': 'い.く'});
     });
 
     for (final (name, size, scale) in [
