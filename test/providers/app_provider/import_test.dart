@@ -2,6 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:lingua_srs/models/review_log_entry.dart';
 import 'package:lingua_srs/models/srs_card.dart';
 import 'package:lingua_srs/providers/app_provider.dart';
+import 'package:lingua_srs/services/lesson/import_duplicates.dart';
 import 'package:lingua_srs/services/storage/storage_service.dart';
 import 'package:lingua_srs/services/study/imported_review.dart';
 import 'package:lingua_srs/services/study/review_log.dart';
@@ -576,5 +577,193 @@ vocabulary:
       expect(lesson.vocabularies, hasLength(2));
       expect(lesson.meaningLanguage, 'fr');
     });
+  });
+
+  group('Duplicate words, before an import (#501)', () {
+    late AppProvider provider;
+    setUp(() async {
+      SharedPreferences.setMockInitialValues({
+        'lingua_srs_windows_legacy_migration_complete': true,
+        'lingua_srs_lessons': '[]',
+        'lingua_srs_sentences': '[]',
+      });
+      provider = AppProvider();
+      while (provider.isLoading) {
+        await Future<void>.delayed(Duration.zero);
+      }
+    });
+    tearDown(() => provider.dispose());
+
+    // A lesson of [language] whose verbs are [words]: word, reading and
+    // meaning.
+    String lesson(
+      String title,
+      String language,
+      List<(String, String, String)> words,
+    ) =>
+        '---\ntarget: $language\nmeaning: en\nvocabulary:\n  verbs:\n'
+        '${[for (final (word, reading, meaning) in words) '    - target: $word\n${reading.isEmpty ? '' : '      reading: $reading\n'}      meaning: $meaning\n'].join()}'
+        '---\n# $title\n';
+
+    YamlParseResult parse(String text, {String? sourcePath}) =>
+        YamlParserService.parseLessonYaml(text, sourcePath: sourcePath);
+
+    // Each pair as `word to import | the word it is`.
+    List<String> labels(List<ImportDuplicate> pairs) => [
+      for (final pair in pairs) '${pair.incoming.label} | ${pair.other.label}',
+    ];
+
+    const eat = ('食べる', 'たべる', 'to eat');
+
+    test('a word to import that is a saved word, nothing saved yet', () async {
+      await provider.importYaml(
+        lesson('Food', 'ja', [eat, ('飲む', 'のむ', 'to drink')]),
+      );
+      final pairs = await provider.duplicatesBeforeImport([
+        parse(
+          lesson('More food', 'ja', [
+            ('食べる', 'たべる', 'eat; consume'),
+            // Same meaning, another word.
+            ('食う', 'くう', 'to eat'),
+            // Same word, another meaning.
+            ('飲む', 'のむ', 'to swallow'),
+          ]),
+        ),
+      ]);
+      expect(labels(pairs), ['食べる — eat; consume | 食べる — to eat']);
+      expect(pairs.single.other.lessonTitles, ['Food']);
+      expect(provider.lessons, hasLength(1));
+    });
+
+    test('none for words the import links to saved ones', () async {
+      await provider.importYaml(lesson('Food', 'ja', [eat]));
+      final pairs = await provider.duplicatesBeforeImport([
+        parse(lesson('Food again', 'ja', [eat])),
+      ]);
+      expect(pairs, isEmpty);
+    });
+
+    test('words to import that are each other are paired too', () async {
+      final pairs = await provider.duplicatesBeforeImport([
+        parse(lesson('Seeing', 'ja', [('見る', 'みる', 'to see')])),
+        parse(lesson('Watching', 'ja', [('見る', 'みる', 'to see; to watch')])),
+      ]);
+      expect(labels(pairs), ['見る — to see; to watch | 見る — to see']);
+    });
+
+    test('words are compared only within their language', () async {
+      await provider.importYaml(
+        lesson('Mandarin', 'zh-CN', [('学生', '', 'student')]),
+      );
+      await provider.importYaml(
+        lesson('School', 'ja', [('学生', '', 'student')]),
+      );
+      final pairs = await provider.duplicatesBeforeImport([
+        parse(lesson('People', 'ja', [('学生', 'がくせい', 'student; pupil')])),
+      ]);
+      expect(pairs, hasLength(1));
+      expect(pairs.single.other.lessonTitles, ['School']);
+    });
+
+    test('words split apart are left out', () async {
+      final food = await provider.importYaml(lesson('Food', 'ja', [eat]));
+      final parsed = parse(
+        lesson('More', 'ja', [('食べる', 'たべる', 'eat; consume')]),
+      );
+      expect(await provider.duplicatesBeforeImport([parsed]), hasLength(1));
+      await provider.recordSplit(
+        original: food.vocabularies.single,
+        word: parsed.lesson.vocabularies.single,
+        lessonId: food.id,
+      );
+      expect(await provider.duplicatesBeforeImport([parsed]), isEmpty);
+    });
+
+    test(
+      'a file imported again edits its own words, not duplicates them',
+      () async {
+        await provider.importParsedLessons([
+          parse(
+            lesson('Lesson 1', 'ja', [eat]),
+            sourcePath: 'unit-1/lesson-1.md',
+          ),
+        ]);
+        final edited = lesson('Lesson 1', 'ja', [
+          ('食べる', 'たべる', 'to eat; to consume'),
+        ]);
+        expect(
+          await provider.duplicatesBeforeImport([
+            parse(edited, sourcePath: 'unit-1/lesson-1.md'),
+          ]),
+          isEmpty,
+        );
+        expect(
+          await provider.duplicatesBeforeImport([
+            parse(
+              edited.replaceFirst('# Lesson 1', '# Lesson 2'),
+              sourcePath: 'unit-2/lesson-2.md',
+            ),
+          ]),
+          hasLength(1),
+        );
+      },
+    );
+
+    test(
+      'a Pleco export: its reviews count, pinyin as Pleco writes it',
+      () async {
+        await provider.importYaml(
+          lesson('Mine', 'zh-CN', [('学生', 'xuésheng', 'student')]),
+        );
+        final parsed = parse(
+          lesson('Pleco', 'zh-CN', [('学生', 'xue2sheng5', 'student; pupil')]),
+        );
+        final id = parsed.lesson.vocabularies.single.id;
+        final last = DateTime(2026, 11, 1);
+        final pairs = await provider.duplicatesBeforeImport(
+          [parsed],
+          reviews: [
+            ImportedReview(
+              vocabId: id,
+              firstReviewed: DateTime(2026, 10, 1),
+              lastReviewed: last,
+              dueDate: last.add(const Duration(days: 9)),
+              interval: 9,
+              easeFactor: 2.5,
+              repetitions: 3,
+              lapses: 1,
+              lastRating: SrsRating.good,
+              source: 'pleco',
+            ),
+          ],
+        );
+        expect(pairs.single.incoming.reviews, 4);
+        expect(pairs.single.other.reviews, 0);
+      },
+    );
+
+    test(
+      'mergeAfterImport merges what was picked, as an undoable merge',
+      () async {
+        final food = await provider.importYaml(lesson('Food', 'ja', [eat]));
+        final parsed = parse(
+          lesson('More', 'ja', [('食べる', 'たべる', 'eat; consume')]),
+        );
+        final pair = (await provider.duplicatesBeforeImport([parsed])).single;
+        final more = (await provider.importParsedLessons([parsed])).single;
+        expect(
+          await provider.mergeAfterImport([
+            (survivorId: pair.other.id, absorbedIds: [pair.incoming.id]),
+            // A word the import did not bring is skipped.
+            (survivorId: 'gone', absorbedIds: [pair.other.id]),
+          ]),
+          1,
+        );
+        expect(more.vocabularies.single.id, food.vocabularies.single.id);
+        expect(provider.mergeHistory.single.source, 'import');
+        await provider.undoMerge(provider.mergeHistory.single.id);
+        expect(more.vocabularies.single.id, isNot(food.vocabularies.single.id));
+      },
+    );
   });
 }

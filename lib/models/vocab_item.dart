@@ -155,6 +155,11 @@ class VocabItem {
   /// Details and SRS cards shared by every VocabItem with the same [id].
   SharedVocab shared;
 
+  /// The ids this entry had before it was merged into another word, so that
+  /// importing its file again finds it by the id the file still gives it
+  /// (#501), instead of bringing the merged word back.
+  List<String> mergedFromIds;
+
   VocabItem({
     String? id,
     this.idIsExplicit = false,
@@ -180,7 +185,9 @@ class VocabItem {
     this.source,
     SrsCard? cardTargetToNative,
     SrsCard? cardNativeToTarget,
+    List<String>? mergedFromIds,
   }) : id = id ?? const Uuid().v4(),
+       mergedFromIds = mergedFromIds ?? [],
        sectionPath = sectionPath ?? (pos.isEmpty ? [] : [pos]),
        sentenceIds = sentenceIds ?? [],
        sentenceEmphasis = sentenceEmphasis ?? {},
@@ -478,6 +485,7 @@ class VocabItem {
     'source': ?source?.toJson(),
     'cardTargetToNative': cardTargetToNative.toJson(),
     'cardNativeToTarget': cardNativeToTarget.toJson(),
+    if (mergedFromIds.isNotEmpty) 'mergedFromIds': mergedFromIds,
   };
 
   factory VocabItem.fromJson(Map<String, dynamic> json) => VocabItem(
@@ -519,6 +527,9 @@ class VocabItem {
             Map<String, dynamic>.from(json['cardNativeToTarget'] as Map),
           )
         : null,
+    mergedFromIds: (json['mergedFromIds'] as List<dynamic>?)
+        ?.map((e) => e.toString())
+        .toList(),
   );
 
   static Map<String, SentenceEmphasis> _emphasisFromJson(Object? json) => {

@@ -89,7 +89,7 @@ class VocabMergeRecord {
   final DateTime createdAt;
   final String survivorId;
   final String label; // "absorbed → survivor", for the history list
-  final String source; // 'manual' | 'ai'
+  final String source; // 'manual' | 'ai' | 'import' (#501)
   final String reason;
   final Map<String, dynamic> survivorBefore; // SharedVocab.toJson()
   final Map<String, dynamic> survivorAfter;

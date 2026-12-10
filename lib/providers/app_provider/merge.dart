@@ -72,6 +72,7 @@ mixin _MergeArea on _AppProviderState {
 
   /// Makes every vocab in [absorbedIds] part of [survivorId]. Returns null when
   /// there was nothing to merge.
+  @override
   Future<VocabMergeRecord?> mergeVocab({
     required String survivorId,
     required Iterable<String> absorbedIds,
@@ -124,6 +125,9 @@ mixin _MergeArea on _AppProviderState {
           shared.mergeImport(field, entry.shared.valueOf(field));
         }
       }
+      if (!entry.mergedFromIds.contains(entry.id)) {
+        entry.mergedFromIds.add(entry.id);
+      }
       entry
         ..id = survivor.id
         ..idIsExplicit = true
@@ -174,6 +178,7 @@ mixin _MergeArea on _AppProviderState {
         final i = unmatched.indexWhere((s) => s.matches(lesson.id, entry));
         if (i < 0) continue;
         final snapshot = unmatched.removeAt(i);
+        entry.mergedFromIds.remove(snapshot.previousId);
         entry
           ..id = snapshot.previousId
           ..idIsExplicit = snapshot.previousIdIsExplicit
