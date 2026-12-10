@@ -1778,24 +1778,32 @@ void main() {
         expect(rect.left, greaterThanOrEqualTo(0));
         expect(rect.right, lessThanOrEqualTo(size.width));
         expect(tester.takeException(), isNull);
-        await tester.ensureVisible(toggle);
-        // Read together, after scrolling, in Reviews: the test font draws
-        // each letter as a square, about twice as wide as a real font, so
-        // the longer Accuracy title would push the switch under it here
-        // even where a phone's font leaves room.
-        final switchRect = tester.getRect(toggle);
-        final titleRect = tester.getRect(
-          find.byKey(const ValueKey('heatmap-title')),
-        );
-        // On a wide window the switch sits beside the title; on a phone, the
-        // title can need the whole line, so it goes under.
-        if (size.width >= 750) {
-          expect(switchRect.center.dy, closeTo(titleRect.center.dy, 24));
-        } else {
-          expect(switchRect.top, greaterThanOrEqualTo(titleRect.bottom));
+        // The switch's place, read with the title's after scrolling to it:
+        // beside the title on a wide window, under it on a phone, and at the
+        // content's right edge either way (#510).
+        final contentWidth = size.width - 40 < 880 ? size.width - 40 : 880;
+        final contentRight = (size.width + contentWidth) / 2;
+        Future<void> expectSwitchPlace() async {
+          await tester.ensureVisible(toggle);
+          final switchRect = tester.getRect(toggle);
+          final titleRect = tester.getRect(
+            find.byKey(const ValueKey('heatmap-title')),
+          );
+          expect(switchRect.right, closeTo(contentRight, 0.5));
+          if (size.width >= 600) {
+            expect(switchRect.center.dy, closeTo(titleRect.center.dy, 0.5));
+            expect(switchRect.left, greaterThan(titleRect.right));
+          } else {
+            expect(switchRect.top, closeTo(titleRect.bottom + 8, 0.5));
+          }
         }
+
+        await expectSwitchPlace();
         await tester.tap(find.text('Accuracy'));
         await tester.pump();
+        // The longer Accuracy title wraps beside the switch, or above it,
+        // rather than pushing it onto another line.
+        await expectSwitchPlace();
         expect(tester.takeException(), isNull);
         final legendHigh = find.byKey(const ValueKey('legend-high'));
         expect(tester.widget<Text>(legendHigh).data, '90%+');
