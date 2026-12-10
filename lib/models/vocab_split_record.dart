@@ -7,14 +7,27 @@ library;
 
 import 'saved_time.dart';
 
-/// A word and meaning, with its reading when it has one: what an AI
-/// suggested for the new word, or what the learner saved.
+/// A word and meaning, with its reading and other forms when it has them:
+/// what an AI suggested for the new word, or what the learner saved.
 class SplitSense {
   const SplitSense({
     required this.word,
     required this.meaning,
     this.reading = '',
+    this.forms = const {},
   });
+
+  /// The names of the forms a sense keeps in [forms], as
+  /// `VocabSource.formFields` names them: those a split sense can write
+  /// differently (はし is 橋 or 箸). The on'yomi and kun'yomi of a kanji
+  /// entry are left out.
+  static const formFields = [
+    'simplified',
+    'traditional',
+    'hanja',
+    'kanji',
+    'variants',
+  ];
 
   final String word;
   final String meaning;
@@ -22,32 +35,58 @@ class SplitSense {
   /// Empty when the sense has no reading of its own.
   final String reading;
 
+  /// Its other forms by [formFields] name, those with text only.
+  final Map<String, String> forms;
+
+  /// The form [field] (a [formFields] name); empty when it has none.
+  String formOf(String field) => forms[field] ?? '';
+
+  /// Whether this sense has the same word, meaning and reading as [other],
+  /// whatever their other forms.
+  bool sameWordAs(SplitSense other) =>
+      other.word == word &&
+      other.meaning == meaning &&
+      other.reading == reading;
+
   Map<String, dynamic> toJson() => {
     'word': word,
     'meaning': meaning,
     if (reading.isNotEmpty) 'reading': reading,
+    if (forms.isNotEmpty) 'forms': forms,
   };
 
   factory SplitSense.fromJson(Map<String, dynamic> json) => SplitSense(
     word: json['word'] as String? ?? '',
     meaning: json['meaning'] as String? ?? '',
     reading: json['reading'] as String? ?? '',
+    forms: {
+      for (final MapEntry(:key, :value)
+          in (json['forms'] as Map? ?? const {}).entries)
+        if (value is String && value.isNotEmpty) key as String: value,
+    },
   );
 
   @override
   bool operator ==(Object other) =>
       other is SplitSense &&
-      other.word == word &&
-      other.meaning == meaning &&
-      other.reading == reading;
+      sameWordAs(other) &&
+      other.forms.length == forms.length &&
+      forms.entries.every((entry) => other.forms[entry.key] == entry.value);
 
   @override
-  int get hashCode => Object.hash(word, meaning, reading);
+  int get hashCode => Object.hash(
+    word,
+    meaning,
+    reading,
+    Object.hashAllUnordered(
+      forms.entries.map((entry) => Object.hash(entry.key, entry.value)),
+    ),
+  );
 }
 
 /// What the learner changed on the word split from, after the split
-/// (`SplitUpdateDialog`): its meaning, reading and text-to-speech before and
-/// after, and the examples moved to the new word, which it no longer has.
+/// (`SplitUpdateDialog`): its meaning, reading, other forms and
+/// text-to-speech before and after, and the examples moved to the new word, which it no longer has.
 /// Undoing the split puts back the fields not edited since, and the
 /// examples.
 class SplitOriginalUpdate {
@@ -59,8 +98,8 @@ class SplitOriginalUpdate {
     this.movedSentenceIds = const [],
   });
 
-  /// The original's word, meaning and reading before the first update and
-  /// after the last.
+  /// The original's word, meaning, reading and other forms before the first
+  /// update and after the last.
   final SplitSense before;
   final SplitSense after;
 

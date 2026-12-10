@@ -338,5 +338,35 @@ void main() {
       expect(xing.ttsText, isNull);
       expect(provider.getSentenceById(examples[1]), isNotNull);
     });
+
+    test('changes the other forms, and undo puts back those not edited '
+        'since', () async {
+      xing.variants = '衎';
+      final (_, record, _) = await splitHang();
+      expect(record.original.forms, {'variants': '衎'});
+      await provider.updateOriginalAfterSplit(
+        record.id,
+        meaning: 'to walk',
+        reading: 'xing2',
+        forms: {'traditional': '行', 'variants': ''},
+      );
+      expect(xing.traditional, '行');
+      expect(xing.variants, isEmpty);
+      final update = provider.splitHistory.single.originalUpdate!;
+      expect(update.before.forms, {'variants': '衎'});
+      expect(update.after.forms, {'traditional': '行'});
+
+      final again = await reload();
+      addTearDown(again.dispose);
+      expect(again.splitHistory.single.originalUpdate?.after.forms, {
+        'traditional': '行',
+      });
+
+      // Edited since: kept.
+      xing.traditional = '行走';
+      await provider.undoSplit(record.id);
+      expect(xing.variants, '衎');
+      expect(xing.traditional, '行走');
+    });
   });
 }

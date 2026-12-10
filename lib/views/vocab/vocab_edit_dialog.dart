@@ -901,6 +901,7 @@ class _VocabEditDialogState extends State<VocabEditDialog>
           record.id,
           meaning: change.meaning,
           reading: change.reading,
+          forms: change.forms,
           ttsText: change.ttsText,
           move: change.move,
         );
@@ -908,6 +909,11 @@ class _VocabEditDialogState extends State<VocabEditDialog>
         setState(() {
           _translationCtrl.text = widget.vocab.translation;
           _readingCtrl.text = widget.vocab.reading;
+          _simplifiedCtrl.text = widget.vocab.simplified;
+          _traditionalCtrl.text = widget.vocab.traditional;
+          _hanjaCtrl.text = widget.vocab.hanja;
+          _kanjiCtrl.text = widget.vocab.kanji;
+          _variantsCtrl.text = widget.vocab.variants;
           _ttsCtrl.text = widget.vocab.ttsText ?? '';
           _sentenceIds = [
             for (final id in _sentenceIds)

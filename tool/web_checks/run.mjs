@@ -510,6 +510,41 @@ async function splitUpdateChinese(app) {
   expect(cut.length === 0, `past the screen's edge:\n  ${[...new Set(cut)].join('\n  ')}`);
 }
 
+/// #478: the same for a Japanese word written in kana, with its kanji:
+/// すし split into the Edo-style sense written 鮨, and the Kanji and Also
+/// written fields of the original changed to match.
+async function splitUpdateJapanese(app) {
+  await app.tap('Language:');
+  await app.tap(/Japanese/, { role: 'menuitem', settle: 1500 });
+  await app.tap(/^Vocab/, { role: 'tab', settle: 700 });
+  if (app.touch) {
+    await app.tap(/すし/, { settle: 1200 });
+  } else {
+    await app.page.getByLabel(/すし/).first().click();
+    await app.page.waitForTimeout(1200);
+  }
+  await app.tap('More word actions');
+  await app.tap('Copy as new word', { role: 'menuitem', settle: 1200 });
+  await fill(app, 'English *', 'Edo-style sushi');
+  await fill(app, 'Kanji', '鮨');
+  await app.tap('Other forms', { settle: 500 });
+  await fill(app, 'Also written', '鮓');
+  await app.tap('Save', { settle: 1000 });
+  await app.button('Skip', { exact: true }).waitFor();
+  await fill(app, 'Kanji', '寿司');
+  await fill(app, 'Also written', '寿し');
+  await app.shot('update-original');
+  const cut = await app.overflowing();
+  await app.page.getByRole('checkbox').last().click();
+  await app.page.waitForTimeout(500);
+  await app.shot('ticked');
+  cut.push(...(await app.overflowing()));
+  await app.tap('Save', { exact: true, settle: 1200 });
+  await app.button('Undo', { exact: true }).waitFor();
+  await app.shot('saved');
+  expect(cut.length === 0, `past the screen's edge:\n  ${[...new Set(cut)].join('\n  ')}`);
+}
+
 const checks = {
   /// #285: the demo loads on a phone, a card can be studied, and Settings
   /// and Add Lessons fit the narrow screen.
@@ -1092,6 +1127,9 @@ const checks = {
   'desktop-split-undo': splitUndo,
   'phone-split-update-chinese': splitUpdateChinese,
   'fold-split-update-chinese': splitUpdateChinese,
+  'phone-split-update-japanese': splitUpdateJapanese,
+  'fold-split-update-japanese': splitUpdateJapanese,
+  'desktop-split-update-japanese': splitUpdateJapanese,
   'desktop-split-update-chinese': splitUpdateChinese,
 
   async 'desktop-icons'(app) {

@@ -35,6 +35,23 @@ void main() {
     });
   });
 
+  test('setForm sets each reading and form formOf reads', () {
+    final word = VocabItem(
+      id: 'hashi',
+      targetWord: 'はし',
+      translation: 'chopsticks',
+      pos: 'nouns',
+    );
+    for (final field in VocabSource.formFields) {
+      word.setForm(field, 'x-$field');
+    }
+    for (final field in VocabSource.formFields) {
+      expect(word.formOf(field), 'x-$field');
+    }
+    expect(word.kanji, 'x-kanji');
+    expect(() => word.setForm('meaning', ''), throwsArgumentError);
+  });
+
   group('VocabItem.copyAsNewWord', () {
     test('copies every field into a word of its own with new cards', () {
       final word = VocabItem(

@@ -1,9 +1,10 @@
 /// *Update the original word* after a split (#478): once a sense is saved as
 /// a word of its own, the word it was split from still has that sense's
-/// meaning, maybe its reading, and its examples, copied to the new word.
-/// This dialog offers to change them, by hand, before anything is saved:
-/// the original's meaning, reading and text-to-speech text, and which of
-/// the examples both words have can be removed from the original.
+/// meaning, maybe its reading and other forms, and its examples, copied to
+/// the new word. This dialog offers to change them, by hand, before
+/// anything is saved: the original's meaning, reading, other forms (kanji,
+/// Hanja, …) and text-to-speech text, and which of the examples both words
+/// have can be removed from the original.
 library;
 
 import 'package:material_ui/material_ui.dart';
@@ -17,11 +18,13 @@ import '../../providers/app_provider.dart';
 import '../../services/audio/tts_text.dart';
 
 /// What the learner chose in [SplitUpdateDialog]: the original's meaning,
-/// reading and text-to-speech text (null for none), and the ids of the
-/// examples to remove from the original (the new word keeps them).
+/// reading, the other forms shown (by [SplitSense.formFields] name),
+/// text-to-speech text (null for none), and the ids of the examples to
+/// remove from the original (the new word keeps them).
 typedef SplitOriginalChange = ({
   String meaning,
   String reading,
+  Map<String, String> forms,
   String? ttsText,
   List<String> move,
 });
@@ -39,12 +42,13 @@ Future<SplitOriginalChange?> offerSplitUpdate(
   final provider = context.read<AppProvider>();
   final found = provider.splitOriginal(record);
   if (found == null) return null;
-  final (vocab: original, :lesson) = found;
+  final (vocab: original, :lesson, :newWord) = found;
   final change = await showDialog<SplitOriginalChange>(
     context: context,
     builder: (_) => SplitUpdateDialog(
       record: record,
       original: original,
+      newWord: newWord,
       examples: provider.examplesSharedBy(record),
       readingLabel: LanguageSupport.of(lesson.targetLanguage).readingLabel,
     ),
@@ -57,6 +61,7 @@ Future<SplitOriginalChange?> offerSplitUpdate(
       record.id,
       meaning: change.meaning,
       reading: change.reading,
+      forms: change.forms,
       ttsText: change.ttsText,
       move: change.move,
     );
@@ -64,8 +69,8 @@ Future<SplitOriginalChange?> offerSplitUpdate(
   return change;
 }
 
-/// The original of [record]: its meaning, reading and text-to-speech text
-/// to edit, and [examples], those it shares with the new word, to tick to
+/// The original of [record]: its meaning, reading, other forms and
+/// text-to-speech text to edit, each with [newWord]'s under it, and [examples], those it shares with the new word, to tick to
 /// move. An AI split starts with every example ticked, as the AI gave them
 /// to the new sense; a copy typed in by hand, with none. Pops with a
 /// [SplitOriginalChange], or null to skip.
@@ -74,12 +79,17 @@ class SplitUpdateDialog extends StatefulWidget {
     super.key,
     required this.record,
     required this.original,
+    required this.newWord,
     required this.examples,
     this.readingLabel = 'Reading',
   });
 
   final VocabSplitRecord record;
   final VocabItem original;
+
+  /// The new word as it is now.
+  final VocabItem newWord;
+
   final List<Sentence> examples;
 
   /// The label of the reading field in the lesson's language (`Pinyin`).
@@ -99,6 +109,15 @@ class _SplitUpdateDialogState extends State<SplitUpdateDialog> {
   late final _ttsCtrl = TextEditingController(
     text: widget.original.ttsText ?? '',
   );
+
+  /// The forms shown, those the original or the new word has, in the order
+  /// the word editor has them, each with its field.
+  late final Map<String, TextEditingController> _formCtrls = {
+    for (final field in SplitSense.formFields)
+      if (widget.original.formOf(field).isNotEmpty ||
+          widget.newWord.formOf(field).isNotEmpty)
+        field: TextEditingController(text: widget.original.formOf(field)),
+  };
   late final Set<String> _move = {
     if (widget.record.isAi)
       for (final sentence in widget.examples) sentence.id,
@@ -110,6 +129,9 @@ class _SplitUpdateDialogState extends State<SplitUpdateDialog> {
     _meaningCtrl.dispose();
     _readingCtrl.dispose();
     _ttsCtrl.dispose();
+    for (final controller in _formCtrls.values) {
+      controller.dispose();
+    }
     super.dispose();
   }
 
@@ -122,6 +144,11 @@ class _SplitUpdateDialogState extends State<SplitUpdateDialog> {
     Navigator.pop<SplitOriginalChange>(context, (
       meaning: meaning,
       reading: _readingCtrl.text.trim(),
+      forms: {
+        for (final MapEntry(key: field, value: controller)
+            in _formCtrls.entries)
+          field: controller.text.trim(),
+      },
       ttsText: TtsText.clean(_ttsCtrl.text),
       move: [
         for (final sentence in widget.examples)
@@ -129,6 +156,19 @@ class _SplitUpdateDialogState extends State<SplitUpdateDialog> {
       ],
     ));
   }
+
+  /// The labels of the form fields, as the word editor has them.
+  static const _formLabels = {
+    'simplified': 'Simplified',
+    'traditional': 'Traditional',
+    'hanja': 'Hanja',
+    'kanji': 'Kanji',
+    'variants': 'Also written',
+  };
+
+  /// "The new word: [value]", or null when it has none.
+  static String? _newWordHas(String value) =>
+      value.isEmpty ? null : 'The new word: $value';
 
   static String _describe(SplitSense sense) {
     final reading = sense.reading.isEmpty ? '' : ' (${sense.reading})';
@@ -140,8 +180,9 @@ class _SplitUpdateDialogState extends State<SplitUpdateDialog> {
     final theme = Theme.of(context);
     final word = widget.original.targetWord;
     final saved = widget.record.saved;
+    final newWord = widget.newWord;
     final showReading =
-        widget.original.reading.isNotEmpty || saved.reading.isNotEmpty;
+        widget.original.reading.isNotEmpty || newWord.reading.isNotEmpty;
     return AlertDialog(
       title: Text('Update "$word" too?'),
       scrollable: true,
@@ -163,6 +204,7 @@ class _SplitUpdateDialogState extends State<SplitUpdateDialog> {
                 labelText: 'Meaning',
                 errorText: _meaningError,
                 border: const OutlineInputBorder(),
+                floatingLabelBehavior: FloatingLabelBehavior.always,
               ),
             ),
             if (showReading) ...[
@@ -172,13 +214,29 @@ class _SplitUpdateDialogState extends State<SplitUpdateDialog> {
                 controller: _readingCtrl,
                 decoration: InputDecoration(
                   labelText: widget.readingLabel,
-                  helperText: saved.reading.isEmpty
-                      ? null
-                      : 'The new word: ${saved.reading}',
+                  helperText: _newWordHas(newWord.reading),
                   helperMaxLines: 2,
                   border: const OutlineInputBorder(),
+                  floatingLabelBehavior: FloatingLabelBehavior.always,
                 ),
               ),
+            ],
+            for (final MapEntry(key: field, value: controller)
+                in _formCtrls.entries) ...[
+              const SizedBox(height: 16),
+              TextField(
+                key: ValueKey('split-update-$field'),
+                controller: controller,
+                decoration: InputDecoration(
+                  labelText: _formLabels[field],
+                  helperText: _newWordHas(newWord.formOf(field)),
+                  helperMaxLines: 2,
+                  border: const OutlineInputBorder(),
+                  floatingLabelBehavior: FloatingLabelBehavior.always,
+                ),
+              ),
+            ],
+            if (showReading) ...[
               const SizedBox(height: 16),
               TextField(
                 key: const ValueKey('split-update-tts'),
@@ -188,6 +246,7 @@ class _SplitUpdateDialogState extends State<SplitUpdateDialog> {
                   helperText: 'To match the reading. Blank speaks the word.',
                   helperMaxLines: 4,
                   border: OutlineInputBorder(),
+                  floatingLabelBehavior: FloatingLabelBehavior.always,
                 ),
               ),
             ],

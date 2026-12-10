@@ -60,6 +60,33 @@ void main() {
     expect(back.original.reading, '');
   });
 
+  test('a sense keeps its other forms, and compares by them', () {
+    const chopsticks = SplitSense(
+      word: 'はし',
+      meaning: 'chopsticks',
+      forms: {'kanji': '箸'},
+    );
+    final back = SplitSense.fromJson(chopsticks.toJson());
+    expect(back, chopsticks);
+    expect(back.formOf('kanji'), '箸');
+    expect(back.formOf('hanja'), '');
+    const bridge = SplitSense(
+      word: 'はし',
+      meaning: 'chopsticks',
+      forms: {'kanji': '橋'},
+    );
+    expect(bridge == chopsticks, isFalse);
+    expect(bridge.sameWordAs(chopsticks), isTrue);
+    // No forms: none saved.
+    expect(
+      const SplitSense(
+        word: '배',
+        meaning: 'ship',
+      ).toJson().containsKey('forms'),
+      isFalse,
+    );
+  });
+
   test('links the pair either way round, and labels it', () {
     expect(record.links('xing', 'hang'), isTrue);
     expect(record.links('hang', 'xing'), isTrue);

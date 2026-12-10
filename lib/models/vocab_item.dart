@@ -310,6 +310,31 @@ class VocabItem {
     _ => throw ArgumentError.value(field, 'field'),
   };
 
+  /// Sets the reading or form [field] (a [VocabSource.formFields] name) to
+  /// [value].
+  void setForm(String field, String value) {
+    switch (field) {
+      case VocabSource.readingField:
+        reading = value;
+      case VocabSource.simplifiedField:
+        simplified = value;
+      case VocabSource.traditionalField:
+        traditional = value;
+      case VocabSource.hanjaField:
+        hanja = value;
+      case VocabSource.kanjiField:
+        kanji = value;
+      case VocabSource.variantsField:
+        variants = value;
+      case VocabSource.onyomiField:
+        onyomi = value;
+      case VocabSource.kunyomiField:
+        kunyomi = value;
+      default:
+        throw ArgumentError.value(field, 'field');
+    }
+  }
+
   /// What separates the alternatives of a reading or form saved as one
   /// string: `/`, `;` or `、`, in their half- or full-width shapes, with any
   /// spaces around them. A YAML list is saved joined by

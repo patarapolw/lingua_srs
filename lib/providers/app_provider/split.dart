@@ -47,6 +47,11 @@ mixin _SplitArea on _AppProviderState {
     word: vocab.targetWord,
     meaning: vocab.translation,
     reading: vocab.reading,
+    forms: {
+      for (final field in SplitSense.formFields)
+        if (vocab.formOf(field) case final form when form.isNotEmpty)
+          field: form,
+    },
   );
 
   /// Whether a split is between the words [a] and [b], either way round:
@@ -130,7 +135,7 @@ mixin _SplitArea on _AppProviderState {
       reviews:
           word.cardTargetToNative.repetitions +
           word.cardNativeToTarget.repetitions,
-      edited: _senseOf(word) != record.saved,
+      edited: !_senseOf(word).sameWordAs(record.saved),
       examplesRemoved: removed,
       examplesKept: kept,
       examplesReturned: returned.length,
@@ -144,18 +149,27 @@ mixin _SplitArea on _AppProviderState {
         if (vocab.id == record.originalId) vocab,
   ];
 
-  /// The word split from in [record] and its lesson, when it and the new
-  /// word are both still saved: what [SplitUpdateDialog] changes.
-  ({VocabItem vocab, Lesson lesson})? splitOriginal(VocabSplitRecord record) {
+  /// The word split from in [record] and its lesson, with the new word as
+  /// it is now, when both are still saved: what [SplitUpdateDialog]
+  /// changes, and what it shows of the new word.
+  ({VocabItem vocab, Lesson lesson, VocabItem newWord})? splitOriginal(
+    VocabSplitRecord record,
+  ) {
     if (splitInto(record.newId) == null) return null;
+    VocabItem? original;
+    Lesson? lessonOf;
+    VocabItem? newWord;
     for (final lesson in _lessons) {
       for (final vocab in lesson.vocabularies) {
-        if (vocab.id == record.originalId) {
-          return (vocab: vocab, lesson: lesson);
+        if (vocab.id == record.originalId && original == null) {
+          original = vocab;
+          lessonOf = lesson;
         }
+        if (vocab.id == record.newId) newWord ??= vocab;
       }
     }
-    return null;
+    if (original == null || newWord == null) return null;
+    return (vocab: original, lesson: lessonOf!, newWord: newWord);
   }
 
   /// The examples moved off the original after [record]'s split that undo
@@ -194,14 +208,16 @@ mixin _SplitArea on _AppProviderState {
   ];
 
   /// Changes the word split from in [record] after the split, as the
-  /// learner chose in [SplitUpdateDialog] (#478): its [meaning] and
-  /// [reading], in each entry that still has the ones shown, its
+  /// learner chose in [SplitUpdateDialog] (#478): its [meaning], [reading]
+  /// and other [forms] (by [SplitSense.formFields] name; a form left out
+  /// stays), in each entry that still has the ones shown, its
   /// text-to-speech text [ttsText], and the examples [move] removed from it
   /// (the new word keeps them). The record keeps what changed, for undo.
   Future<void> updateOriginalAfterSplit(
     String recordId, {
     required String meaning,
     required String reading,
+    Map<String, String> forms = const {},
     String? ttsText,
     List<String> move = const [],
   }) async {
@@ -217,6 +233,11 @@ mixin _SplitArea on _AppProviderState {
     for (final vocab in originals) {
       if (vocab.translation == before.meaning) vocab.translation = meaning;
       if (vocab.reading == before.reading) vocab.reading = reading;
+      for (final MapEntry(key: field, :value) in forms.entries) {
+        if (vocab.formOf(field) == before.formOf(field)) {
+          vocab.setForm(field, value);
+        }
+      }
       // Its marking of them stays, unused, for undo to find.
       vocab.sentenceIds = [
         for (final id in vocab.sentenceIds)
@@ -240,7 +261,8 @@ mixin _SplitArea on _AppProviderState {
   }
 
   /// Puts back on the original what [record]'s update changed: the examples
-  /// moved off it, and its meaning, reading and text-to-speech where they
+  /// moved off it, and its meaning, reading, other forms and text-to-speech
+  /// where they
   /// are still as the update left them.
   void _revertOriginalUpdate(VocabSplitRecord record) {
     final update = record.originalUpdate;
@@ -253,6 +275,13 @@ mixin _SplitArea on _AppProviderState {
       }
       if (vocab.reading == update.after.reading) {
         vocab.reading = update.before.reading;
+      }
+      for (final field in SplitSense.formFields) {
+        final after = update.after.formOf(field);
+        final before = update.before.formOf(field);
+        if (after != before && vocab.formOf(field) == after) {
+          vocab.setForm(field, before);
+        }
       }
       for (final id in update.movedSentenceIds) {
         if (returned.contains(id) && !vocab.sentenceIds.contains(id)) {

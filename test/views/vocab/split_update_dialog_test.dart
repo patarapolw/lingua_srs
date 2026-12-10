@@ -241,6 +241,16 @@ void main() {
       targetWord: '行',
       translation: 'to walk; row; a long meaning to see the field',
       reading: 'xing2',
+      traditional: '行',
+      variants: '彳亍',
+      pos: 'verbs',
+    );
+    final hang = VocabItem(
+      id: 'hang',
+      targetWord: '行',
+      translation: 'row',
+      reading: 'hang2',
+      simplified: '行',
       pos: 'verbs',
     );
     VocabSplitRecord record(String source) => VocabSplitRecord(
@@ -260,6 +270,7 @@ void main() {
         () => SplitUpdateDialog(
           record: record(VocabSplitRecord.sourceAi),
           original: original,
+          newWord: hang,
           examples: sentences,
         ),
         (_) {},
@@ -287,13 +298,56 @@ void main() {
             translation: 'pear; ship',
             pos: 'nouns',
           ),
+          newWord: VocabItem(
+            id: 'ship',
+            targetWord: '배',
+            translation: 'ship',
+            pos: 'nouns',
+          ),
           examples: const [],
         ),
         (_) {},
       );
       expect(find.byKey(const ValueKey('split-update-reading')), findsNothing);
+      expect(find.byKey(const ValueKey('split-update-hanja')), findsNothing);
       expect(find.byKey(const ValueKey('split-update-tts')), findsNothing);
       expect(find.text('Examples'), findsNothing);
+    });
+
+    testWidgets('the forms either word has, with the new word\'s', (
+      tester,
+    ) async {
+      SplitOriginalChange? change;
+      await openDialog(
+        tester,
+        () => SplitUpdateDialog(
+          record: record(VocabSplitRecord.sourceManual),
+          original: original,
+          newWord: hang,
+          examples: sentences,
+        ),
+        (result) => change = result as SplitOriginalChange?,
+      );
+      // 行 has Traditional and Also written; the new word, Simplified.
+      for (final field in ['simplified', 'traditional', 'variants']) {
+        expect(find.byKey(ValueKey('split-update-$field')), findsOneWidget);
+      }
+      expect(find.byKey(const ValueKey('split-update-hanja')), findsNothing);
+      expect(find.byKey(const ValueKey('split-update-kanji')), findsNothing);
+      expect(find.text('The new word: 行'), findsOneWidget);
+      expect(find.widgetWithText(TextField, 'Also written'), findsOneWidget);
+
+      await tester.enterText(
+        find.byKey(const ValueKey('split-update-variants')),
+        '',
+      );
+      await tester.tap(find.widgetWithText(FilledButton, 'Save'));
+      await tester.pumpAndSettle();
+      expect(change!.forms, {
+        'simplified': '',
+        'traditional': '行',
+        'variants': '',
+      });
     });
 
     for (final (name, size, scale) in [
@@ -313,6 +367,7 @@ void main() {
           () => SplitUpdateDialog(
             record: record(VocabSplitRecord.sourceAi),
             original: original,
+            newWord: hang,
             examples: sentences,
           ),
           (_) {},
