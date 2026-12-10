@@ -1143,22 +1143,33 @@ class _ActivityHeatmapViewState extends State<ActivityHeatmapView> {
       );
 
   /// Under the calendar in accuracy: the five shades from "Under 60%" to
-  /// "90%+", then what a small and a hollow square mean.
+  /// "90%+", then what a small and a hollow square mean, on one line when
+  /// there is room and wrapping onto more on a phone.
   Widget _accuracyLegend(ThemeData theme) {
     final colors = theme.colorScheme;
     final style = theme.textTheme.labelSmall;
-    Widget key(Widget square, String text) => Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        SizedBox(width: 16, height: 12, child: square),
-        Text(text, style: style),
-      ],
+    // The gap before each key is its own padding, not the Wrap's spacing:
+    // a Wrap leaves its spacing out of its intrinsic width, so in the
+    // IntrinsicWidth around the calendar it would wrap even with room.
+    Widget key(Widget square, String text) => Padding(
+      padding: const EdgeInsets.only(left: 12),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          SizedBox(width: 16, height: 12, child: square),
+          Text(text, style: style),
+        ],
+      ),
     );
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.end,
+    return Wrap(
+      key: const ValueKey('accuracy-legend'),
+      alignment: WrapAlignment.end,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      runSpacing: 4,
       children: [
+        // The scale stays in one piece.
         Row(
-          mainAxisAlignment: MainAxisAlignment.end,
+          mainAxisSize: MainAxisSize.min,
           children: [
             Text('Under 60%', key: const ValueKey('legend-low'), style: style),
             const SizedBox(width: 6),
@@ -1173,20 +1184,11 @@ class _ActivityHeatmapViewState extends State<ActivityHeatmapView> {
             Text('90%+', key: const ValueKey('legend-high'), style: style),
           ],
         ),
-        const SizedBox(height: 4),
-        // Wraps on a phone with large text rather than overflowing.
-        Wrap(
-          alignment: WrapAlignment.end,
-          spacing: 12,
-          runSpacing: 4,
-          children: [
-            key(
-              _square(_accuracyColor(colors, 3), small: true),
-              'Under $fewAnswers answers',
-            ),
-            key(_square(null, outline: colors.outline), 'No ratings'),
-          ],
+        key(
+          _square(_accuracyColor(colors, 3), small: true),
+          'Under $fewAnswers answers',
         ),
+        key(_square(null, outline: colors.outline), 'No ratings'),
       ],
     );
   }

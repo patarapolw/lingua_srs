@@ -1742,11 +1742,21 @@ void main() {
         await tester.tap(find.text('Accuracy'));
         await tester.pump();
         expect(tester.takeException(), isNull);
-        for (final text in ['No ratings', 'Under 10 answers', '90%+']) {
-          final legend = find.text(text);
+        final legendHigh = find.byKey(const ValueKey('legend-high'));
+        expect(tester.widget<Text>(legendHigh).data, '90%+');
+        for (final legend in [
+          find.text('No ratings'),
+          find.text('Under 10 answers'),
+          legendHigh,
+        ]) {
           await tester.ensureVisible(legend);
           expect(tester.getRect(legend).right, lessThanOrEqualTo(size.width));
         }
+        // The legend is one line where there is room, and wraps on a phone.
+        final onOneLine =
+            tester.getCenter(find.text('No ratings')).dy ==
+            tester.getCenter(legendHigh).dy;
+        expect(onOneLine, size.width >= 750);
         final heading = tester.renderObject<RenderParagraph>(
           find.byKey(const ValueKey('heatmap-title')),
         );
