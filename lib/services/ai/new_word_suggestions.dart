@@ -31,12 +31,16 @@ class NewWordSuggestions {
   }
 
   /// The system prompt's part on suggesting a new word: when to, and the
-  /// YAML to write it in, with the keys the lesson format reads.
+  /// YAML to write it in, with the keys the lesson format reads. With
+  /// [otherSenses], the answer mentions the word's other common senses
+  /// (`WordAiPrompt.otherSensesInstructions`), and one of them may be
+  /// suggested even when the question is not about it (#479).
   static String instructions({
     required String targetLanguage,
     required String meaningLanguage,
     required String targetWord,
     required String translation,
+    bool otherSenses = false,
   }) {
     const target = 'target';
     const meaning = 'meaning';
@@ -44,7 +48,8 @@ class NewWordSuggestions {
     return [
       'The learner studies "$targetWord" as "$translation". If the question '
           'or your answer is about a sense of "$targetWord" that this meaning '
-          'does not cover, and that sense is different enough to be learned '
+          'does not cover${otherSenses ? ', or you mention one as another '
+                    'common meaning or reading' : ''}, and that sense is different enough to be learned '
           'as a word of its own (another meaning, often with another reading '
           'or part of speech, not a nuance or an extended use of the same '
           'meaning), you may suggest adding it as a new word. Say so in the '

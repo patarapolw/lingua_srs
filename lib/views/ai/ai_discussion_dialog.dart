@@ -586,10 +586,12 @@ class _AiDiscussionDialogState extends State<AiDiscussionDialog> {
     );
   }
 
-  String _systemPrompt() {
+  /// The system prompt for the answer to [history], the saved conversation
+  /// up to the question asked.
+  String _systemPrompt(List<AiDiscussionMessage> history) {
     final provider = context.read<AppProvider>();
     return LessonAiPrompt.withInstructions(
-      _basePrompt(),
+      _basePrompt(firstAnswer: !history.any((m) => m.role == 'assistant')),
       provider.aiInstructions,
       languageInstructions: provider.languageAiInstructions(
         widget.targetLanguage,
@@ -600,7 +602,7 @@ class _AiDiscussionDialogState extends State<AiDiscussionDialog> {
     );
   }
 
-  String _basePrompt() {
+  String _basePrompt({required bool firstAnswer}) {
     if (widget.lesson case final lesson?) {
       return LessonAiPrompt.systemPrompt(lesson);
     }
@@ -620,6 +622,8 @@ class _AiDiscussionDialogState extends State<AiDiscussionDialog> {
       meaningLanguage: widget.meaningLanguage,
       targetWord: widget.targetWord,
       translation: widget.translation,
+      reading: widget.vocab?.reading ?? '',
+      firstAnswer: firstAnswer,
       sentenceTarget: widget.sentenceTarget,
       sentenceTranslation: widget.sentenceTranslation,
       sentenceCount: widget.vocab?.sentenceIds.length,
@@ -966,9 +970,10 @@ class _AiDiscussionDialogState extends State<AiDiscussionDialog> {
           // Only a count; the answer still comes.
         }
       }
+      final saved = provider.getAiDiscussion(widget.discussionId);
       final messages = [
-        AiDiscussionMessage(role: 'system', content: _systemPrompt()),
-        ..._history(provider.getAiDiscussion(widget.discussionId)),
+        AiDiscussionMessage(role: 'system', content: _systemPrompt(saved)),
+        ..._history(saved),
       ];
       final answer = StringBuffer();
       await for (final chunk in DeepSeekService.replyStream(

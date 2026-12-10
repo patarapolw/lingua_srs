@@ -49,6 +49,48 @@ void main() {
       }
     });
 
+    test('gives the reading next to the meaning, when there is one', () {
+      String prompt(String reading) => WordAiPrompt.systemPrompt(
+        targetLanguage: 'ja',
+        meaningLanguage: 'en',
+        targetWord: '生',
+        translation: 'raw',
+        reading: reading,
+      );
+
+      expect(
+        prompt('なま'),
+        contains('Vocabulary: "生" (reading: "なま") means "raw".'),
+      );
+      for (final blank in ['', '  ']) {
+        expect(prompt(blank), contains('Vocabulary: "生" means "raw".'));
+        expect(prompt(blank), isNot(contains('reading:')));
+      }
+    });
+
+    test('the first answer mentions other common senses; later ones if '
+        'asked', () {
+      String prompt({required bool first}) => WordAiPrompt.systemPrompt(
+        targetLanguage: 'zh-CN',
+        meaningLanguage: 'en',
+        targetWord: '行',
+        translation: 'to walk',
+        reading: 'xing2',
+        firstAnswer: first,
+      );
+
+      final first = prompt(first: true);
+      expect(first, contains('first answer about "行"'));
+      expect(first, contains('in one short line'));
+      expect(first, contains('that "to walk" does not cover'));
+      expect(first, contains('Leave out rare, literary and dialect senses'));
+      expect(first, isNot(contains('only when the learner asks')));
+
+      final later = prompt(first: false);
+      expect(later, contains('only when the learner asks about them'));
+      expect(later, isNot(contains('in one short line')));
+    });
+
     test('leaves out a blank sentence translation', () {
       final prompt = buildPrompt(sentence: '사과를 먹어요.', translation: '  ');
 

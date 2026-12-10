@@ -1,9 +1,12 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
 import 'package:lingua_srs/models/ai_discussion_message.dart';
 import 'package:lingua_srs/models/lesson.dart';
 import 'package:lingua_srs/models/srs_card.dart';
@@ -13,6 +16,7 @@ import 'package:lingua_srs/models/vocab_item.dart';
 import 'package:lingua_srs/providers/app_provider.dart';
 import 'package:lingua_srs/services/ai/ai_discussion_search.dart';
 import 'package:lingua_srs/services/ai/ai_question_suggestions.dart';
+import 'package:lingua_srs/services/ai/deepseek_service.dart';
 import 'package:lingua_srs/services/audio/audio_service.dart';
 import 'package:lingua_srs/services/audio/tts_voice.dart';
 import 'package:lingua_srs/services/ai/new_word_suggestions.dart';
@@ -679,6 +683,77 @@ vocabulary:
       expect(rect.right, lessThanOrEqualTo(360));
       // Wrapped onto more than one line.
       expect(rect.height, greaterThan(40));
+    });
+  });
+
+  group('the system prompt sent', () {
+    /// The system prompts of the requests sent to DeepSeek, which answers
+    /// each with an error.
+    List<String> captureSystemPrompts() {
+      final prompts = <String>[];
+      final original = DeepSeekService.newClient;
+      DeepSeekService.newClient = () => MockClient((request) async {
+        final body = jsonDecode(request.body) as Map<String, dynamic>;
+        final messages = (body['messages'] as List).cast<Map>();
+        prompts.add(messages.first['content'] as String);
+        return http.Response('{}', 500);
+      });
+      addTearDown(() => DeepSeekService.newClient = original);
+      return prompts;
+    }
+
+    Future<void> ask(WidgetTester tester, AppProvider provider) async {
+      await tester.enterText(find.byType(TextField), 'What is it?');
+      await tester.pump();
+      await send(tester, provider);
+      await tester.pumpAndSettle();
+    }
+
+    const firstLine = 'This is the first answer about "사과"';
+    const laterLine = 'only when the learner asks about them';
+
+    testWidgets('has the word\'s reading, and asks the first answer for '
+        'other common senses', (tester) async {
+      final prompts = captureSystemPrompts();
+      final provider = await loadedProvider(tester);
+      final vocab = provider.lessons.single.vocabularies.single
+        ..reading = 'sagwa';
+      await openDialog(tester, provider, vocab: vocab);
+      await ask(tester, provider);
+
+      expect(prompts, hasLength(1));
+      expect(prompts.single, contains('"사과" (reading: "sagwa") means'));
+      expect(prompts.single, contains(firstLine));
+      expect(prompts.single, isNot(contains(laterLine)));
+    });
+
+    testWidgets('after an answer, mentions them only when asked', (
+      tester,
+    ) async {
+      final prompts = captureSystemPrompts();
+      final provider = await loadedProvider(tester);
+      for (final (role, text) in [('user', 'Hi?'), ('assistant', 'Hello.')]) {
+        await tester.runAsync(
+          () => provider.addAiDiscussionMessage(
+            'v-apple:new',
+            AiDiscussionMessage(role: role, content: text),
+          ),
+        );
+      }
+      await openDialog(tester, provider);
+      await tester.enterText(find.byType(TextField), 'What is it?');
+      await tester.tap(find.byTooltip('Send question'));
+      for (var i = 0; i < 100 && prompts.isEmpty; i++) {
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 20)),
+        );
+        await tester.pump(const Duration(milliseconds: 20));
+      }
+      await tester.pumpAndSettle();
+
+      expect(prompts, hasLength(1));
+      expect(prompts.single, contains(laterLine));
+      expect(prompts.single, isNot(contains(firstLine)));
     });
   });
 

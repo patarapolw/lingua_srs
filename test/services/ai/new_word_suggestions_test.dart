@@ -94,6 +94,38 @@ void main() {
       expect(text, contains('"to walk"'));
     });
 
+    test('let a sense mentioned as another common one be suggested', () {
+      String text({bool otherSenses = false}) =>
+          NewWordSuggestions.instructions(
+            targetLanguage: 'zh-CN',
+            meaningLanguage: 'en',
+            targetWord: '行',
+            translation: 'to walk',
+            otherSenses: otherSenses,
+          );
+
+      const mentioned = 'or you mention one as another common meaning';
+      expect(text(otherSenses: true), contains(mentioned));
+      expect(text(), isNot(contains(mentioned)));
+      // Still at most one.
+      expect(text(otherSenses: true), contains('at most one new word'));
+    });
+
+    test('are told about other senses in the first answer only', () {
+      String prompt({required bool first}) => WordAiPrompt.systemPrompt(
+        targetLanguage: 'zh-CN',
+        meaningLanguage: 'en',
+        targetWord: '行',
+        translation: 'to walk',
+        savedExamples: const [],
+        firstAnswer: first,
+      );
+
+      const mentioned = 'or you mention one as another common meaning';
+      expect(prompt(first: true), contains(mentioned));
+      expect(prompt(first: false), isNot(contains(mentioned)));
+    });
+
     test('numbers the saved examples from 1', () {
       expect(
         NewWordSuggestions.savedExamplesList('行', ['**行**。', '不**行**。']),
