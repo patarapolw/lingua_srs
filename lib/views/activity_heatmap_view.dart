@@ -10,6 +10,7 @@ import '../models/srs_card.dart';
 import '../models/vocab_item.dart';
 import '../providers/app_provider.dart';
 import '../services/study/study_stats.dart';
+import 'accuracy_trend_chart.dart';
 
 const _leechLapseThreshold = 8;
 
@@ -89,11 +90,6 @@ enum HeatmapMode {
 /// sure as one of 130 at 76%. Smaller rather than fainter, since a fainter
 /// square would read as a lower share.
 const fewAnswers = 10;
-
-/// [right] of [answered] as a whole percentage, rounded as the Last 30
-/// days ring rounds it, so a shade and a tooltip agree with it.
-@visibleForTesting
-int percentRight(int right, int answered) => (right * 100 / answered).round();
 
 /// The shade, 0 to 5, of a day with [right] of [answered] answers right in
 /// [HeatmapMode.accuracy]: 0 when nothing was rated, then under 60%, the
@@ -343,6 +339,11 @@ class _ActivityHeatmapViewState extends State<ActivityHeatmapView> {
           }
           // Accuracy is offered once a day shown has ratings.
           final mode = shownRated > 0 ? _mode : HeatmapMode.reviews;
+          final accuracyWeeks = weeklyAccuracy(ratingCounts, firstDay, today);
+          // The share right over the days shown, for the title.
+          final average = shownRated > 0
+              ? percentRight(shownRight, shownRated)
+              : 0;
           final newCardCounts = provider.dailyNewCardCounts;
           final forecast = dueForecast(lessons, today);
           final times = dueTimes(lessons);
@@ -470,7 +471,7 @@ class _ActivityHeatmapViewState extends State<ActivityHeatmapView> {
                       children: [
                         Text(
                           mode == HeatmapMode.accuracy
-                              ? '${percentRight(shownRight, shownRated)}% '
+                              ? '$average% '
                                     'right in the past year, of '
                                     '${formatCount(shownRated)} rated '
                                     '${shownRated == 1 ? 'answer' : 'answers'}'
@@ -682,6 +683,24 @@ class _ActivityHeatmapViewState extends State<ActivityHeatmapView> {
                       ),
                     ),
                     const SizedBox(height: 24),
+                    // Its own section rather than part of the heatmap's
+                    // Accuracy view: the trend is worth seeing whichever
+                    // way the days are shaded.
+                    if (accuracyWeeks.where((week) => week.rated > 0).length >=
+                        2) ...[
+                      Text(
+                        'Accuracy by week',
+                        style: theme.textTheme.titleMedium,
+                      ),
+                      const SizedBox(height: 8),
+                      AccuracyTrendChart(
+                        key: const ValueKey('accuracy-trend'),
+                        weeks: accuracyWeeks,
+                        today: today,
+                        color: _rightColor,
+                      ),
+                      const SizedBox(height: 24),
+                    ],
                   ],
                   Text('Cards by stage', style: theme.textTheme.titleMedium),
                   const SizedBox(height: 8),
@@ -1403,7 +1422,7 @@ class _ActivityHeatmapViewState extends State<ActivityHeatmapView> {
     final theme = Theme.of(context);
     final (:right, :wrong) = rightWrongOf(recent);
     final answered = right + wrong;
-    final percent = (right * 100 / answered).round();
+    final percent = percentRight(right, answered);
     final quiet = theme.textTheme.bodySmall?.copyWith(
       color: theme.colorScheme.onSurfaceVariant,
     );

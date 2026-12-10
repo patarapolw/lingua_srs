@@ -1600,7 +1600,27 @@ void main() {
     DateTime daysAgo(int days) =>
         DateTime(today.year, today.month, today.day - days);
 
-    // 90%, 50%, 5 of 5 (few answers) and a day without ratings.
+    // What this week's point says, from the days below in this week: which
+    // they are depends on today's weekday.
+    String thisWeekShare() {
+      const rightAndRated = {0: (27, 30), 1: (10, 20), 2: (5, 5), 10: (7, 10)};
+      final monday = DateTime(
+        today.year,
+        today.month,
+        today.day - (today.weekday - DateTime.monday),
+      );
+      var right = 0;
+      var rated = 0;
+      for (final MapEntry(key: days, value: (r, n)) in rightAndRated.entries) {
+        if (daysAgo(days).isBefore(monday)) continue;
+        right += r;
+        rated += n;
+      }
+      return '${(right * 100 / rated).round()}% right, of $rated answers';
+    }
+
+    // 90%, 50%, 5 of 5 (few answers) and a day without ratings, and 70% in
+    // an earlier week, for the accuracy line.
     Future<AppProvider> loadDays(WidgetTester tester) async {
       late AppProvider fresh;
       await tester.runAsync(() async {
@@ -1609,6 +1629,7 @@ void main() {
           daysAgo(1): 20,
           daysAgo(2): 5,
           daysAgo(3): 12,
+          daysAgo(10): 10,
         });
         await StorageService.saveDailyRatingCounts({
           daysAgo(0): {
@@ -1622,6 +1643,7 @@ void main() {
             SrsRating.again: 6,
           },
           daysAgo(2): {SrsRating.good: 5},
+          daysAgo(10): {SrsRating.good: 7, SrsRating.again: 3},
         });
         fresh = AppProvider();
         for (var attempt = 0; attempt < 100 && fresh.isLoading; attempt++) {
@@ -1666,7 +1688,8 @@ void main() {
           (square(tester, message).decoration as BoxDecoration).color;
 
       // Reviews first: the busier day is the darker one.
-      expect(title(tester), '67 reviews in the past year');
+      expect(title(tester), '77 reviews in the past year');
+      expect(find.text('Accuracy by week'), findsOneWidget);
       final busyInReviews = colorOf(high);
       expect(colorOf(low), isNot(busyInReviews));
       expect(colorOf(unrated), isNotNull);
@@ -1674,11 +1697,12 @@ void main() {
       await tester.tap(find.text('Accuracy'));
       await tester.pump();
 
-      // 42 of 55 rated answers right.
-      expect(title(tester), '76% right in the past year, of 55 rated answers');
+      // 49 of 65 rated answers right.
+      expect(title(tester), '75% right in the past year, of 65 rated answers');
       expect(colorOf(high), isNot(colorOf(low)));
       expect(colorOf(high), isNot(busyInReviews));
-      // The day of 5 answers is the shade of 90%+, drawn smaller.
+      // The day of 5 answers at 100% has the 90% day's shade, drawn
+      // smaller.
       expect(colorOf(few), colorOf(high));
       expect(square(tester, few).constraints?.maxWidth, 8);
       expect(square(tester, high).constraints?.maxWidth, 12);
@@ -1693,10 +1717,24 @@ void main() {
       expect(find.text('No ratings'), findsOneWidget);
       expect(tester.takeException(), isNull);
 
+      // The accuracy line, a week each, with a tooltip each. It shows with
+      // either shading.
+      expect(find.text('Accuracy by week'), findsOneWidget);
+      final weekTips = find.descendant(
+        of: find.byKey(const ValueKey('accuracy-trend')),
+        matching: find.byType(Tooltip),
+      );
+      expect(weekTips, findsAtLeastNWidgets(2));
+      expect(
+        find.byTooltip('This week so far: ${thisWeekShare()}'),
+        findsOneWidget,
+      );
+
       await tester.tap(find.text('Reviews'));
       await tester.pump();
       expect(colorOf(high), busyInReviews);
       expect(find.text('No ratings'), findsNothing);
+      expect(find.text('Accuracy by week'), findsOneWidget);
     });
 
     testWidgets('no switch until a day has ratings', (tester) async {
@@ -1713,6 +1751,8 @@ void main() {
 
       expect(find.text('8 reviews in the past year'), findsOneWidget);
       expect(find.byKey(const ValueKey('heatmap-mode')), findsNothing);
+      // Nor an accuracy line.
+      expect(find.text('Accuracy by week'), findsNothing);
     });
 
     for (final (name, size, textScale) in [
@@ -1739,6 +1779,21 @@ void main() {
         expect(rect.right, lessThanOrEqualTo(size.width));
         expect(tester.takeException(), isNull);
         await tester.ensureVisible(toggle);
+        // Read together, after scrolling, in Reviews: the test font draws
+        // each letter as a square, about twice as wide as a real font, so
+        // the longer Accuracy title would push the switch under it here
+        // even where a phone's font leaves room.
+        final switchRect = tester.getRect(toggle);
+        final titleRect = tester.getRect(
+          find.byKey(const ValueKey('heatmap-title')),
+        );
+        // On a wide window the switch sits beside the title; on a phone, the
+        // title can need the whole line, so it goes under.
+        if (size.width >= 750) {
+          expect(switchRect.center.dy, closeTo(titleRect.center.dy, 24));
+        } else {
+          expect(switchRect.top, greaterThanOrEqualTo(titleRect.bottom));
+        }
         await tester.tap(find.text('Accuracy'));
         await tester.pump();
         expect(tester.takeException(), isNull);
@@ -1752,6 +1807,11 @@ void main() {
           await tester.ensureVisible(legend);
           expect(tester.getRect(legend).right, lessThanOrEqualTo(size.width));
         }
+        final chart = find.byKey(const ValueKey('accuracy-trend'));
+        await tester.ensureVisible(chart);
+        expect(tester.getRect(chart).left, greaterThanOrEqualTo(0));
+        expect(tester.getRect(chart).right, lessThanOrEqualTo(size.width));
+        expect(tester.takeException(), isNull);
         // The legend is one line where there is room, and wraps on a phone.
         final onOneLine =
             tester.getCenter(find.text('No ratings')).dy ==
@@ -1761,16 +1821,6 @@ void main() {
           find.byKey(const ValueKey('heatmap-title')),
         );
         expect(heading.didExceedMaxLines, isFalse);
-        // On a wide window the switch sits beside the title; on a phone, the
-        // title can need the whole line, so it goes under.
-        final titleRect = tester.getRect(
-          find.byKey(const ValueKey('heatmap-title')),
-        );
-        if (size.width >= 750) {
-          expect(rect.center.dy, closeTo(titleRect.center.dy, 24));
-        } else {
-          expect(rect.top, greaterThanOrEqualTo(titleRect.bottom));
-        }
       });
     }
   });

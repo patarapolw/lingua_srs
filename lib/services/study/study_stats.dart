@@ -30,6 +30,11 @@ int studyStreak(Map<DateTime, int> dailyReviewCounts, DateTime now) {
   wrong: (ratings[SrsRating.again] ?? 0) + (ratings[SrsRating.hard] ?? 0),
 );
 
+/// [right] of [answered] as a whole percentage, rounded as the Last 30
+/// days ring rounds it, so the heatmap's shades, its tooltips and the
+/// accuracy line agree with it.
+int percentRight(int right, int answered) => (right * 100 / answered).round();
+
 /// Answers of each rating over the [days] days up to today, Again first.
 /// [rightWrongOf] splits them into right and wrong.
 Map<SrsRating, int> recentRatings(
@@ -176,4 +181,48 @@ int newCardsLeft(Iterable<Lesson> lessons) {
 int? daysToFinishNewCards(int left, int? limit) {
   if (left <= 0 || limit == null || limit <= 0) return null;
   return (left + limit - 1) ~/ limit;
+}
+
+/// The answers of one calendar week, for the accuracy line (#508).
+typedef WeekAccuracy = ({DateTime week, int right, int rated});
+
+/// Right and rated answers ([rightWrongOf]) of each week, Monday to Sunday,
+/// from the week of the first day on or after [from] with ratings, through
+/// the week of [now]. Weeks without ratings are kept, with none rated, so a
+/// line drawn through them breaks there. Empty when no day has ratings.
+List<WeekAccuracy> weeklyAccuracy(
+  Map<DateTime, Map<SrsRating, int>> dailyRatingCounts,
+  DateTime from,
+  DateTime now,
+) {
+  DateTime monday(DateTime day) =>
+      DateTime(day.year, day.month, day.day - (day.weekday - DateTime.monday));
+  final today = _day(now);
+  final start = _day(from);
+  final byWeek = <DateTime, ({int right, int rated})>{};
+  DateTime? first;
+  for (final MapEntry(key: day, value: ratings) in dailyRatingCounts.entries) {
+    if (day.isBefore(start) || day.isAfter(today)) continue;
+    final (:right, :wrong) = rightWrongOf(ratings);
+    if (right + wrong == 0) continue;
+    final week = monday(day);
+    final sum = byWeek[week] ?? (right: 0, rated: 0);
+    byWeek[week] = (right: sum.right + right, rated: sum.rated + right + wrong);
+    if (first == null || week.isBefore(first)) first = week;
+  }
+  if (first == null) return const [];
+  final last = monday(today);
+  return [
+    // Built from the day number, so a clock change can't skip a week.
+    for (
+      var week = first;
+      !week.isAfter(last);
+      week = DateTime(week.year, week.month, week.day + 7)
+    )
+      (
+        week: week,
+        right: byWeek[week]?.right ?? 0,
+        rated: byWeek[week]?.rated ?? 0,
+      ),
+  ];
 }
