@@ -19,7 +19,7 @@ void main() {
   final current = vg('cur', '아름답다', 'beautiful');
   final pool = [
     current,
-    vg('same', '아름답다', 'to be beautiful'), // same Korean and same meaning
+    vg('same', '아름답다', 'to be beautiful'), // same word and same meaning
     vg('variant', '아름답고', 'pretty'), // variant Korean only
     vg('meaning', '예쁘다', 'beautiful'), // same meaning, other Korean
     vg('related', '귀엽다', 'cute and beautiful'), // shares a whole word
@@ -27,7 +27,7 @@ void main() {
   ];
 
   group('VocabPickerSearch.suggest', () {
-    test('ranks same Korean, variants, same meaning, related meaning', () {
+    test('ranks same word, variants, same meaning, related meaning', () {
       final hits = VocabPickerSearch.suggest(current, pool);
       expect(hits.map((h) => h.group.id), [
         'same',
@@ -42,10 +42,10 @@ void main() {
         for (final h in VocabPickerSearch.suggest(current, pool)) h.group.id: h,
       };
       expect(byId['same']!.matches, {
-        PickerMatch.sameKorean,
+        PickerMatch.sameWord,
         PickerMatch.sameMeaning,
       });
-      expect(byId['variant']!.matches, {PickerMatch.similarKorean});
+      expect(byId['variant']!.matches, {PickerMatch.similarWord});
       expect(byId['meaning']!.matches, {PickerMatch.sameMeaning});
       expect(byId['related']!.matches, {PickerMatch.similarMeaning});
     });
@@ -131,7 +131,7 @@ void main() {
       for (final p in pairs) key(p.a.id, p.b.id),
     };
 
-    test('pairs same Korean, Korean variants and same meanings', () {
+    test('pairs same words, Korean variants and same meanings', () {
       final pairs = pairIds(VocabPickerSearch.likelyDuplicates(pool));
       expect(pairs, contains(key('cur', 'same')));
       expect(pairs, contains(key('cur', 'variant')));
@@ -142,7 +142,7 @@ void main() {
     test('best pairs first, each pair once, with its matches', () {
       final pairs = VocabPickerSearch.likelyDuplicates(pool);
       expect({pairs.first.a.id, pairs.first.b.id}, {'cur', 'same'});
-      expect(pairs.first.matches, contains(PickerMatch.sameKorean));
+      expect(pairs.first.matches, contains(PickerMatch.sameWord));
       expect(pairIds(pairs), hasLength(pairs.length));
     });
 

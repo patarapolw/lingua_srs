@@ -18,6 +18,8 @@ import 'package:lingua_srs/views/vocab/vocab_merge_dialogs.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+export 'lesson_yaml.dart';
+import 'lesson_yaml.dart';
 import 'library_files.dart';
 import 'secret_storage_mock.dart';
 
@@ -43,16 +45,19 @@ class FakeAudioService extends ChangeNotifier implements AudioService {
   dynamic noSuchMethod(Invocation invocation) => Future<void>.value();
 }
 
-String vocabYaml(String title, String pos, String ko, String en) =>
-    '''
----
-vocabulary:
-  $pos:
-    - ko: $ko
-      en: $en
----
-# $title
-''';
+/// A lesson of [language] (Japanese unless the test is about another one,
+/// see AGENTS.md) named [title], with one word under [pos]: [word], read
+/// [reading] when given, meaning [meaning] in English.
+String vocabYaml(
+  String title,
+  String pos,
+  String word,
+  String meaning, {
+  String language = 'ja',
+  String reading = '',
+}) => lessonOfWords(title, language, {
+  pos: [(word, reading, meaning)],
+});
 
 http.Response aiOk(Object content) => http.Response(
   jsonEncode({
@@ -172,10 +177,15 @@ Future<Lesson> seed(
   AppProvider p,
   String title,
   String pos,
-  String ko,
-  String en,
-) async =>
-    (await tester.runAsync(() => p.importYaml(vocabYaml(title, pos, ko, en))))!;
+  String word,
+  String meaning, {
+  String language = 'ja',
+  String reading = '',
+}) async => (await tester.runAsync(
+  () => p.importYaml(
+    vocabYaml(title, pos, word, meaning, language: language, reading: reading),
+  ),
+))!;
 
 VocabItem only(Lesson l) => l.vocabularies.single;
 
@@ -219,9 +229,23 @@ Future<void> waitFor(WidgetTester tester, bool Function() done) async {
   expect(done(), isTrue, reason: 'condition never became true');
 }
 
-VocabGroup vg(String id, String ko, String en, {int reviews = 0}) => VocabGroup(
+/// One word, with every lesson that uses it, for the merge and duplicate
+/// views: [word], read [reading], meaning [meaning].
+VocabGroup vg(
+  String id,
+  String word,
+  String meaning, {
+  String reading = '',
+  int reviews = 0,
+}) => VocabGroup(
   id: id,
-  entry: VocabItem(id: id, targetWord: ko, translation: en, pos: 'adjectives'),
+  entry: VocabItem(
+    id: id,
+    targetWord: word,
+    reading: reading,
+    translation: meaning,
+    pos: 'adjectives',
+  ),
   reviews: reviews,
 )..lessonTitles.add('L');
 

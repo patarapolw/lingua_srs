@@ -46,7 +46,7 @@ void main() {
 
   testWidgets('every rail tab fits large screens', (tester) async {
     final provider = await loadedProvider(tester);
-    await seed(tester, provider, 'Fruit', 'nouns', '사과', 'apple');
+    await seed(tester, provider, 'Fruit', 'nouns', 'りんご', 'apple');
     await pumpWith(tester, provider, const AdaptiveScaffold());
 
     // The rail's tabs by their icon when not selected: an unextended rail
@@ -88,7 +88,7 @@ void main() {
       provider,
       'Fruit',
       'nouns',
-      '사과',
+      'りんご',
       'apple',
     );
     await pumpWith(tester, provider, StudyView(lessonId: lesson.id));
@@ -141,10 +141,8 @@ void main() {
     await pumpWith(
       tester,
       provider,
-      const YamlImportView(
-        initialYaml:
-            '---\nvocabulary:\n  nouns:\n    - ko: 사과\n'
-            '      en: apple\n---\n# Fruit\n',
+      YamlImportView(
+        initialYaml: vocabYaml('Fruit', 'nouns', 'りんご', 'apple'),
         previewInitialYaml: true,
       ),
     );

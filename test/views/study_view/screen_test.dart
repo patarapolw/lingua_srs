@@ -25,6 +25,7 @@ void main() {
         'nouns',
         '배',
         'pear',
+        language: 'ko',
       );
       final vocab = only(lesson);
       vocab.cardNativeToTarget.isEnabled = false;
@@ -358,7 +359,15 @@ void main() {
       void Function(VocabItem)? configure,
     }) async {
       final provider = await loadedProvider(tester);
-      final lesson = await seed(tester, provider, 'Study hints', pos, ko, en);
+      final lesson = await seed(
+        tester,
+        provider,
+        'Study hints',
+        pos,
+        ko,
+        en,
+        language: 'ko',
+      );
       final vocab = only(lesson);
       vocab.cardTargetToNative.isEnabled =
           direction == CardDirection.targetToNative;
@@ -501,7 +510,7 @@ vocabulary:
       final provider = await loadedProvider(tester, prefs);
       final lesson = (await tester.runAsync(
         () => provider.importYaml(
-          yaml ?? vocabYaml('Pron', 'nouns', '배', 'pear'),
+          yaml ?? vocabYaml('Pron', 'nouns', '배', 'pear', language: 'ko'),
         ),
       ))!;
       lesson.targetLanguage = targetLanguage;

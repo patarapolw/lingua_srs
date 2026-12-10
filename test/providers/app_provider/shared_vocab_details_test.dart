@@ -449,17 +449,12 @@ vocabulary:
       await provider.importYaml(
         lessonYaml('Lesson 1', audio: 'https://a/1.mp3'),
       );
-      final other = await provider.importYaml('''
----
-vocabulary:
-  nouns:
-    - ko: 사과
-      en: apple
----
-# Lesson 2
-''');
+      final other = await provider.importYaml(
+        vocabYamlFor('Lesson 2', 'りんご', 'apple'),
+      );
       final added = VocabItem(
-        targetWord: '배',
+        targetWord: '梨',
+        reading: 'なし',
         translation: 'pear',
         pos: 'nouns',
       );

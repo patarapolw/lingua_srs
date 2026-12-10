@@ -17,13 +17,11 @@ void main() {
 
       setUp(() async {
         provider = await newProvider();
-        l1 = await provider.importYaml(
-          adjYaml('Lesson 1', '아름답다', 'beautiful'),
-        );
+        l1 = await provider.importYaml(adjYaml('Lesson 1', '美しい', 'beautiful'));
         l2 = await provider.importYaml(
           adjYaml(
             'Lesson 2',
-            '아름답다',
+            '美しい',
             'to be beautiful',
             audio: 'https://a/2.mp3',
           ),
@@ -96,7 +94,7 @@ void main() {
         );
 
         final again = await reloaded.importYaml(
-          adjYaml('Lesson 2', '아름답다', 'to be beautiful'),
+          adjYaml('Lesson 2', '美しい', 'to be beautiful'),
         );
         expect(only(again).id, only(reloaded.lessons[0]).id);
         reloaded.dispose();
@@ -110,7 +108,7 @@ void main() {
             absorbedIds: [only(l2).id],
           );
           final l3 = await provider.importYaml(
-            adjYaml('Lesson 3', '아름답다', 'to be beautiful'),
+            adjYaml('Lesson 3', '美しい', 'to be beautiful'),
           );
           expect(only(l3).id, only(l1).id);
           expect(identical(only(l3).shared, only(l1).shared), isTrue);
@@ -153,7 +151,7 @@ void main() {
 
       test('undo is last-in-first-out', () async {
         final l3 = await provider.importYaml(
-          adjYaml('Lesson 3', '아름답다', 'lovely'),
+          adjYaml('Lesson 3', '美しい', 'lovely'),
         );
         final first = (await provider.mergeVocab(
           survivorId: only(l1).id,
@@ -211,7 +209,7 @@ void main() {
         'merges several vocabularies at once and undoes them together',
         () async {
           final l3 = await provider.importYaml(
-            adjYaml('Lesson 3', '아름답다', 'lovely'),
+            adjYaml('Lesson 3', '美しい', 'lovely'),
           );
           final record = (await provider.mergeVocab(
             survivorId: only(l1).id,
@@ -232,10 +230,10 @@ void main() {
         );
         final results = await provider.importParsedLessons([
           YamlParserService.parseLessonYaml(
-            adjYaml('Lesson 3', '아름답다', 'to be beautiful'),
+            adjYaml('Lesson 3', '美しい', 'to be beautiful'),
           ),
           YamlParserService.parseLessonYaml(
-            adjYaml('Lesson 4', '아름답다', 'to be beautiful'),
+            adjYaml('Lesson 4', '美しい', 'to be beautiful'),
           ),
         ]);
         expect(only(results[0]).id, only(l1).id);
@@ -246,10 +244,10 @@ void main() {
         'rebindVocabId adopts the shared record of an existing id',
         () async {
           final big = await provider.importYaml(
-            adjYaml('Lesson 5', '크다', 'big'),
+            adjYaml('Lesson 5', '大きい', 'big'),
           );
           final large = await provider.importYaml(
-            adjYaml('Lesson 6', '큰', 'large'),
+            adjYaml('Lesson 6', '大きな', 'large'),
           );
           only(big).cardTargetToNative.repetitions = 4;
           final previousId = only(large).id;

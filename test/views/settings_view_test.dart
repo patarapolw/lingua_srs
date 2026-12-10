@@ -289,7 +289,15 @@ vocabulary:
 
     testWidgets('set the limits of the language shown', (tester) async {
       final provider = await pumpApp(tester);
-      await seed(tester, provider, 'Korean 1', 'nouns', '학생', 'student');
+      await seed(
+        tester,
+        provider,
+        'Korean 1',
+        'nouns',
+        '학생',
+        'student',
+        language: 'ko',
+      );
       await tester.pumpAndSettle();
 
       // One language: no language is named, and the size is the default.
@@ -367,7 +375,15 @@ vocabulary:
 
     testWidgets('edit the instructions of the language shown', (tester) async {
       final provider = await pumpApp(tester);
-      await seed(tester, provider, 'Korean 1', 'nouns', '학생', 'student');
+      await seed(
+        tester,
+        provider,
+        'Korean 1',
+        'nouns',
+        '학생',
+        'student',
+        language: 'ko',
+      );
       await tester.pumpAndSettle();
 
       // One language: the field is that language's.
@@ -413,7 +429,15 @@ vocabulary:
     /// Korean and Taiwanese Mandarin, with Settings open on Mandarin.
     Future<AppProvider> openSettings(WidgetTester tester) async {
       final provider = await pumpApp(tester);
-      await seed(tester, provider, 'Korean 1', 'nouns', '학생', 'student');
+      await seed(
+        tester,
+        provider,
+        'Korean 1',
+        'nouns',
+        '학생',
+        'student',
+        language: 'ko',
+      );
       await tester.runAsync(() => provider.importYaml(taiwan));
       await tester.pumpAndSettle();
       expect(provider.activeLanguage, 'zh-tw');
@@ -597,7 +621,15 @@ vocabulary:
 
     Future<AppProvider> openSettings(WidgetTester tester) async {
       final provider = await pumpApp(tester);
-      await seed(tester, provider, 'Korean 1', 'nouns', '학생', 'student');
+      await seed(
+        tester,
+        provider,
+        'Korean 1',
+        'nouns',
+        '학생',
+        'student',
+        language: 'ko',
+      );
       await tester.pumpAndSettle();
       await tester.tap(find.byTooltip('Settings'));
       await tester.pumpAndSettle();

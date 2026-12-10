@@ -65,8 +65,12 @@ ${[for (var i = 0; i < count; i++) '    - ko: 단어$i\n      en: $prefix$i'].jo
         // no candidate groups yet, so no request was made and the key stays valid
         expect(provider.canUseAi, isTrue);
 
-        await provider.importYaml(adjYaml('L1', '아름답다', 'beautiful'));
-        await provider.importYaml(adjYaml('L2', '아름답다', 'to be beautiful'));
+        await provider.importYaml(
+          adjYaml('L1', '美しい', 'beautiful', reading: 'うつくしい'),
+        );
+        await provider.importYaml(
+          adjYaml('L2', '美しい', 'to be beautiful', reading: 'うつくしい'),
+        );
         await expectLater(
           provider.suggestVocabMerges(client: client),
           throwsA(isA<DeepSeekException>()),
@@ -84,26 +88,20 @@ ${[for (var i = 0; i < count; i++) '    - ko: 단어$i\n      en: $prefix$i'].jo
           final provider = await newProvider();
           await provider.setDeepSeekApiKey('k');
           final a = await provider.importYaml(
-            adjYaml('L1', '아름답다', 'beautiful'),
+            adjYaml('L1', '美しい', 'beautiful', reading: 'うつくしい'),
           );
           final b = await provider.importYaml(
-            adjYaml('L2', '아름답다', 'to be beautiful'),
+            adjYaml('L2', '美しい', 'to be beautiful', reading: 'うつくしい'),
           );
-          await provider.importYaml('''
----
-vocabulary:
-  nouns:
-    - ko: 배
-      en: pear
----
-# L3
-''');
+          await provider.importYaml(
+            vocabYamlFor('L3', '梨', 'pear', reading: 'なし'),
+          );
           only(b).cardTargetToNative.repetitions = 5;
 
           final client = MockClient((request) async {
             final body = jsonDecode(request.body) as Map<String, dynamic>;
             final user = (body['messages'] as List)[1]['content'] as String;
-            expect(user, contains('아름답다'));
+            expect(user, contains('美しい'));
             expect(user, isNot(contains('pear')));
             expect(user, isNot(contains('auto-')));
             return ok({
@@ -127,9 +125,11 @@ vocabulary:
       test('merge suggestions leave out words split apart (#478)', () async {
         final provider = await newProvider();
         await provider.setDeepSeekApiKey('k');
-        final a = await provider.importYaml(adjYaml('L1', '아름답다', 'beautiful'));
+        final a = await provider.importYaml(
+          adjYaml('L1', '美しい', 'beautiful', reading: 'うつくしい'),
+        );
         final b = await provider.importYaml(
-          adjYaml('L2', '아름답다', 'to be beautiful'),
+          adjYaml('L2', '美しい', 'to be beautiful', reading: 'うつくしい'),
         );
         await provider.recordSplit(
           original: only(a),
@@ -161,21 +161,21 @@ vocabulary:
         () async {
           final provider = await newProvider();
           await provider.setDeepSeekApiKey('k');
-          final big = await provider.importYaml(adjYaml('L1', '크다', 'big'));
-          final wide = await provider.importYaml(adjYaml('L2', '넓다', 'wide'));
-          await provider.importYaml(adjYaml('L3', '작다', 'small'));
+          final big = await provider.importYaml(
+            adjYaml('L1', '大きい', 'big', reading: 'おおきい'),
+          );
+          final wide = await provider.importYaml(
+            adjYaml('L2', '広い', 'wide', reading: 'ひろい'),
+          );
           await provider.importYaml(
-            adjYaml('L4', '크다', 'to be big'),
+            adjYaml('L3', '小さい', 'small', reading: 'ちいさい'),
+          );
+          await provider.importYaml(
+            adjYaml('L4', '大きい', 'to be big', reading: 'おおきい'),
           ); // same form
-          await provider.importYaml('''
----
-vocabulary:
-  nouns:
-    - ko: 배
-      en: pear
----
-# L5
-''');
+          await provider.importYaml(
+            vocabYamlFor('L5', '梨', 'pear', reading: 'なし'),
+          );
 
           final client = MockClient((request) async {
             final body = jsonDecode(request.body) as Map<String, dynamic>;
@@ -183,8 +183,8 @@ vocabulary:
               (body['messages'] as List)[1]['content'] as String,
             ) as Map<String, dynamic>;
             final pool = user['pool'] as String;
-            expect(pool, contains('1|넓다|wide'));
-            expect(pool, contains('2|작다|small'));
+            expect(pool, contains('1|広い|wide'));
+            expect(pool, contains('2|小さい|small'));
             expect(pool, isNot(contains('pear')));
             expect(pool, isNot(contains('to be big')));
             expect(pool, isNot(contains('auto-')));
@@ -210,8 +210,12 @@ vocabulary:
           'only (#466)', () async {
         final provider = await newProvider();
         await provider.setDeepSeekApiKey('k');
-        final big = await provider.importYaml(adjYaml('L1', '크다', 'big'));
-        final large = await provider.importYaml(adjYaml('L2', '거대하다', 'big'));
+        final big = await provider.importYaml(
+          adjYaml('L1', '크다', 'big', language: 'ko'),
+        );
+        final large = await provider.importYaml(
+          adjYaml('L2', '거대하다', 'big', language: 'ko'),
+        );
         final japanese = await provider.importYaml('''
 ---
 target: ja
@@ -247,7 +251,7 @@ vocabulary:
           'language is shown (#466)', () async {
         final provider = await newProvider();
         await provider.setDeepSeekApiKey('k');
-        await provider.importYaml(adjYaml('L1', '작다', 'small'));
+        await provider.importYaml(adjYaml('L1', '작다', 'small', language: 'ko'));
         final japanese = await provider.importYaml('''
 ---
 target: ja
@@ -306,17 +310,14 @@ vocabulary:
       test('suggestKoEnHint sends only same-spelling entries', () async {
         final provider = await newProvider();
         await provider.setDeepSeekApiKey('k');
-        final pear = await provider.importYaml(lessonYaml('L1')); // 배 / pear
-        await provider.importYaml('''
----
-vocabulary:
-  nouns:
-    - ko: 배
-      en: stomach
----
-# L2
-''');
-        await provider.importYaml(adjYaml('L3', '크다', 'big'));
+        // Korean, where 배 is both a pear and a stomach.
+        final pear = await provider.importYaml(
+          vocabYamlFor('L1', '배', 'pear', language: 'ko'),
+        );
+        await provider.importYaml(
+          vocabYamlFor('L2', '배', 'stomach', language: 'ko'),
+        );
+        await provider.importYaml(adjYaml('L3', '크다', 'big', language: 'ko'));
 
         final client = MockClient((request) async {
           final body = jsonDecode(request.body) as Map<String, dynamic>;
@@ -347,7 +348,9 @@ vocabulary:
         () async {
           final provider = await newProvider();
           await provider.setDeepSeekApiKey('k');
-          final big = await provider.importYaml(adjYaml('L1', '크다', 'big'));
+          final big = await provider.importYaml(
+            adjYaml('L1', '크다', 'big', language: 'ko'),
+          );
           final client = MockClient((_) async {
             fail('no request expected');
           });
@@ -364,8 +367,10 @@ vocabulary:
       test('both hint suggestions report an auth failure', () async {
         final provider = await newProvider();
         await provider.setDeepSeekApiKey('k');
-        final big = await provider.importYaml(adjYaml('L1', '크다', 'big'));
-        await provider.importYaml(adjYaml('L2', '넓다', 'wide'));
+        final big = await provider.importYaml(
+          adjYaml('L1', '大きい', 'big', reading: 'おおきい'),
+        );
+        await provider.importYaml(adjYaml('L2', '広い', 'wide', reading: 'ひろい'));
         final client = MockClient((_) async => http.Response('bad', 401));
         await expectLater(
           provider.suggestEnKoHint(only(big), client: client),
@@ -379,9 +384,15 @@ vocabulary:
         'applyFrontHints is per direction, fills only blanks, and persists',
         () async {
           final provider = await newProvider();
-          final a = await provider.importYaml(adjYaml('L1', '크다', 'big'));
-          final b = await provider.importYaml(adjYaml('L2', '넓다', 'wide'));
-          final aAgain = await provider.importYaml(adjYaml('L3', '크다', 'big'));
+          final a = await provider.importYaml(
+            adjYaml('L1', '大きい', 'big', reading: 'おおきい'),
+          );
+          final b = await provider.importYaml(
+            adjYaml('L2', '広い', 'wide', reading: 'ひろい'),
+          );
+          final aAgain = await provider.importYaml(
+            adjYaml('L3', '大きい', 'big', reading: 'おおきい'),
+          );
           only(b).cardNativeToTarget.frontHint = 'existing';
 
           final changed = await provider.applyFrontHints({
@@ -510,21 +521,23 @@ vocabulary:
           final provider = await newProvider();
           await provider.setDeepSeekApiKey('k');
           final l1 = await provider.importYaml(
-            adjYaml('L1', '아름답다', 'beautiful'),
+            adjYaml('L1', '美しい', 'beautiful', reading: 'うつくしい'),
           );
           final l2 = await provider.importYaml(
-            adjYaml('L2', '아름답다', 'to be beautiful'),
+            adjYaml('L2', '美しい', 'to be beautiful', reading: 'うつくしい'),
           );
-          await provider.importYaml(vocabYamlFor('L3', '배', 'pear'));
-          await provider.importYaml(vocabYamlFor('L4', '배', 'stomach'));
+          // Another word spelled the same twice: はし, a bridge and
+          // chopsticks, not this word's group.
+          await provider.importYaml(vocabYamlFor('L3', 'はし', 'bridge'));
+          await provider.importYaml(vocabYamlFor('L4', 'はし', 'chopsticks'));
 
           var requests = 0;
           final client = MockClient((request) async {
             requests++;
             final body = jsonDecode(request.body) as Map<String, dynamic>;
             final user = (body['messages'] as List)[1]['content'] as String;
-            expect(user, contains('아름답다'));
-            expect(user, isNot(contains('pear')));
+            expect(user, contains('美しい'));
+            expect(user, isNot(contains('bridge')));
             expect(user, isNot(contains('auto-')));
             return ok({
               'merges': [
@@ -554,10 +567,14 @@ vocabulary:
           final provider = await newProvider();
           await provider.setDeepSeekApiKey('k');
           final l1 = await provider.importYaml(
-            adjYaml('L1', '아름답다', 'beautiful'),
+            adjYaml('L1', '美しい', 'beautiful', reading: 'うつくしい'),
           );
-          await provider.importYaml(adjYaml('L2', '아름답다', 'to be beautiful'));
-          await provider.importYaml(adjYaml('L3', '아름답다', 'lovely'));
+          await provider.importYaml(
+            adjYaml('L2', '美しい', 'to be beautiful', reading: 'うつくしい'),
+          );
+          await provider.importYaml(
+            adjYaml('L3', '美しい', 'lovely', reading: 'うつくしい'),
+          );
           // entries: 1 = this vocab, 2 and 3 = the others; the AI merges 2 and 3 only
           final client = MockClient(
             (_) async => ok({
@@ -584,7 +601,7 @@ vocabulary:
           final provider = await newProvider();
           await provider.setDeepSeekApiKey('k');
           final l1 = await provider.importYaml(
-            adjYaml('L1', '아름답다', 'beautiful'),
+            adjYaml('L1', '美しい', 'beautiful', reading: 'うつくしい'),
           );
           final client = MockClient((_) async {
             fail('no request expected');
@@ -601,9 +618,11 @@ vocabulary:
         final provider = await newProvider();
         await provider.setDeepSeekApiKey('k');
         final l1 = await provider.importYaml(
-          adjYaml('L1', '아름답다', 'beautiful'),
+          adjYaml('L1', '美しい', 'beautiful', reading: 'うつくしい'),
         );
-        await provider.importYaml(adjYaml('L2', '아름답다', 'to be beautiful'));
+        await provider.importYaml(
+          adjYaml('L2', '美しい', 'to be beautiful', reading: 'うつくしい'),
+        );
         final client = MockClient((_) async => http.Response('bad', 401));
         await expectLater(
           provider.suggestMergesForVocab(only(l1), client: client),

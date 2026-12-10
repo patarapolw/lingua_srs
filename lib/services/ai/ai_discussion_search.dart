@@ -317,8 +317,8 @@ class AiDiscussionSuggestion {
   /// Why this discussion is shown; null for a plain search hit.
   String? get label {
     if (sameWord) return 'Same word';
-    if (matches.contains(PickerMatch.sameKorean)) return 'Same spelling';
-    if (matches.contains(PickerMatch.similarKorean)) return 'Similar word';
+    if (matches.contains(PickerMatch.sameWord)) return 'Same spelling';
+    if (matches.contains(PickerMatch.similarWord)) return 'Similar word';
     if (matches.contains(PickerMatch.sameMeaning)) return 'Same meaning';
     if (matches.contains(PickerMatch.similarMeaning)) return 'Similar meaning';
     return null;

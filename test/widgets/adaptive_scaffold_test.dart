@@ -27,7 +27,7 @@ void main() {
 
   Future<void> openTab(WidgetTester tester, String label) async {
     final provider = await loadedProvider(tester);
-    await seed(tester, provider, 'Fruit', 'nouns', '사과', 'apple');
+    await seed(tester, provider, 'Fruit', 'nouns', 'りんご', 'apple');
     await pumpWith(tester, provider, const AdaptiveScaffold());
     await resize(tester, _folded);
     await tester.tap(
@@ -73,7 +73,7 @@ void main() {
   testWidgets('a vocab search is kept through folding and unfolding upright '
       '(#255)', (tester) async {
     await openTab(tester, 'Vocab');
-    await tester.enterText(find.byType(TextField), '사과');
+    await tester.enterText(find.byType(TextField), 'りんご');
     await tester.pump();
 
     // Unfolded on its side, past 800 dp, the page moves into the rail's
@@ -82,7 +82,7 @@ void main() {
       await resize(tester, size);
       expect(
         tester.widget<TextField>(find.byType(TextField)).controller?.text,
-        '사과',
+        'りんご',
         reason: 'at $size',
       );
     }

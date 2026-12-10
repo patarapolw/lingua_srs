@@ -15,7 +15,15 @@ void main() {
   /// A lesson with one noun whose two directions are both studied, both new.
   Future<(AppProvider, Lesson)> openBothDirections(WidgetTester tester) async {
     final provider = await loadedProvider(tester);
-    final lesson = await seed(tester, provider, 'L', 'nouns', '단어', 'word');
+    final lesson = await seed(
+      tester,
+      provider,
+      'L',
+      'nouns',
+      '単語',
+      'word',
+      reading: 'たんご',
+    );
     only(lesson).cardNativeToTarget.isEnabled = true;
     await pumpWith(tester, provider, StudyView(lessonId: lesson.id));
     await tester.pumpAndSettle();
@@ -38,7 +46,7 @@ void main() {
       final (_, lesson) = await openBothDirections(tester);
       final word = only(lesson);
       final onScreenToNative = find
-          .textContaining('KO ➔ EN')
+          .textContaining('JA ➔ EN')
           .evaluate()
           .isNotEmpty;
       final other = onScreenToNative
@@ -68,7 +76,7 @@ void main() {
       final (_, lesson) = await openBothDirections(tester);
       final word = only(lesson);
       final onScreenToNative = find
-          .textContaining('KO ➔ EN')
+          .textContaining('JA ➔ EN')
           .evaluate()
           .isNotEmpty;
       final onScreen = onScreenToNative
@@ -114,7 +122,7 @@ void main() {
       final (_, lesson) = await openBothDirections(tester);
       final word = only(lesson);
       final onScreenToNative = find
-          .textContaining('KO ➔ EN')
+          .textContaining('JA ➔ EN')
           .evaluate()
           .isNotEmpty;
       final onScreen = onScreenToNative
@@ -162,13 +170,18 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text('Copy as new word'));
       await tester.pumpAndSettle();
-      expect(find.text('Copy of 단어'), findsOneWidget);
+      expect(find.text('Copy of 単語'), findsOneWidget);
       // The copy opens over the word's own editor.
       Finder inCopy(Type type, String text) => find.descendant(
         of: find.byType(VocabEditDialog).last,
         matching: find.widgetWithText(type, text),
       );
-      expect(inCopy(TextField, 'Korean *'), findsOneWidget);
+      expect(inCopy(TextField, 'Japanese *'), findsOneWidget);
+      expect(
+        inCopy(TextField, 'たんご'),
+        findsOneWidget,
+        reason: 'the reading is filled in',
+      );
       expect(
         inCopy(TextField, 'word'),
         findsOneWidget,
@@ -194,10 +207,10 @@ void main() {
 
       // Back in the editor of the word copied.
       expect(find.byType(VocabEditDialog), findsOneWidget);
-      expect(find.text('Copy of 단어'), findsNothing);
+      expect(find.text('Copy of 単語'), findsNothing);
       expect(lesson.vocabularies, hasLength(2));
       final copy = lesson.vocabularies.last;
-      expect(copy.targetWord, '단어');
+      expect(copy.targetWord, '単語');
       expect(copy.translation, 'vocabulary item');
       expect(copy.id, isNot(word.id));
       expect(copy.cardTargetToNative.status, SrsStatus.isNew);

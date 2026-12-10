@@ -787,6 +787,34 @@ const checks = {
     await app.shot('imported');
   },
 
+  /// #512: Find duplicates badges a Korean word's other form as a similar
+  /// word, not "similar Korean". Korean, as only a Korean stem has forms
+  /// the picker counts as the same word's.
+  async 'phone-merge-badges'(app) {
+    await app.importLessons([
+      {
+        name: 'web-check-badges.md',
+        text:
+          '---\ntarget: ko\nmeaning: en\nvocabulary:\n  adjectives:\n' +
+          '    - target: 아름답다\n      meaning: quorbly\n' +
+          '    - target: 아름답고\n      meaning: frindly\n' +
+          '---\n\n# Web check badges\n',
+      },
+    ]);
+    await app.button('Web check badges').waitFor();
+    await app.tap('More options');
+    await app.tap('Find duplicates', { role: 'menuitem', settle: 1500 });
+    // The pair's row is a checkbox named by its text.
+    const pair = app.page.getByRole('checkbox', { name: /아름답고/ });
+    await pair.waitFor();
+    const name = await pair.evaluate(
+      (e) => e.getAttribute('aria-label') ?? e.textContent,
+    );
+    expect(/similar word/.test(name), `the pair reads "${name}"`);
+    expect(!/Korean/.test(name), `the pair reads "${name}"`);
+    await app.shot('badges');
+  },
+
   /// #285: a backup made on a phone restores into a browser with no data.
   async 'phone-backup-restore'(app, { newApp }) {
     await app.importLessons([
