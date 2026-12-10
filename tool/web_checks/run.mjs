@@ -464,6 +464,21 @@ async function splitUndo(app) {
 /// #478: the offer to update the word split from, for a Chinese word: its
 /// pinyin and TTS text are offered with its meaning, and a ticked example
 /// leaves it. Fails if anything reaches past the window's edge.
+/// Types [text] into the last textbox named [name], replacing what it has.
+/// Keys pressed before the field takes focus are lost (#491), so this
+/// retries until the field holds the text.
+async function fill(app, name, text) {
+  const box = app.page.getByRole('textbox', { name }).last();
+  for (let attempt = 0; attempt < 3; attempt++) {
+    await box.click();
+    await app.page.waitForTimeout(300);
+    await app.page.keyboard.press('Control+A');
+    await app.page.keyboard.type(text);
+    if ((await box.inputValue()) === text) return;
+  }
+  expect(false, `could not type "${text}" in ${name}`);
+}
+
 async function splitUpdateChinese(app) {
   await app.tap('Language:');
   await app.tap(/Chinese/, { role: 'menuitem', settle: 1500 });
@@ -476,20 +491,13 @@ async function splitUpdateChinese(app) {
   }
   await app.tap('More word actions');
   await app.tap('Copy as new word', { role: 'menuitem', settle: 1200 });
-  // Keys pressed before the field takes focus are lost (#491).
-  const meaning = app.page.getByRole('textbox', { name: 'English *' }).last();
-  for (let attempt = 0; attempt < 3; attempt++) {
-    await meaning.click();
-    for (let i = 0; i < 20 && (await meaning.inputValue()) === ''; i++) {
-      await app.page.waitForTimeout(100);
-    }
-    await app.page.keyboard.press('Control+A');
-    await app.page.keyboard.type('thanks a lot');
-    if ((await meaning.inputValue()) === 'thanks a lot') break;
-  }
+  // 不客气 read bù kèqi is "impolite", a sense of its own.
+  await fill(app, 'English *', 'impolite');
+  await fill(app, 'Pinyin', 'bù kèqi');
   await app.tap('Save', { settle: 1000 });
   await app.button('Skip', { exact: true }).waitFor();
-  await app.page.getByRole('textbox', { name: 'TTS text' }).waitFor();
+  // Every field of the dialog has text in the screenshots.
+  await fill(app, 'TTS text', '不客气');
   await app.shot('update-original');
   const cut = await app.overflowing();
   await app.page.getByRole('checkbox').last().click();
