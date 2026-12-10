@@ -353,4 +353,46 @@ void main() {
       expect(daysToFinishNewCards(50, 0), isNull);
     });
   });
+
+  group('weeklyAccuracy', () {
+    // Thursday 10 December 2026.
+    final now = DateTime(2026, 12, 10, 15);
+
+    test('sums each week from Monday, through this week', () {
+      final weeks = weeklyAccuracy(
+        {
+          // Sunday: the week of Monday 23 November.
+          DateTime(2026, 11, 29): {SrsRating.good: 6, SrsRating.again: 4},
+          DateTime(2026, 11, 24): {SrsRating.easy: 2, SrsRating.hard: 2},
+          // Monday: a week of its own.
+          DateTime(2026, 11, 30): {SrsRating.good: 3, SrsRating.again: 1},
+        },
+        DateTime(2026, 1, 1),
+        now,
+      );
+      expect(weeks, [
+        (week: DateTime(2026, 11, 23), right: 8, rated: 14),
+        (week: DateTime(2026, 11, 30), right: 3, rated: 4),
+        // Nothing rated in the last two weeks: kept, so the line breaks.
+        (week: DateTime(2026, 12, 7), right: 0, rated: 0),
+      ]);
+    });
+
+    test('leaves out days before from and after today', () {
+      final weeks = weeklyAccuracy(
+        {
+          DateTime(2026, 11, 2): {SrsRating.good: 9},
+          DateTime(2026, 12, 9): {SrsRating.good: 1},
+          DateTime(2026, 12, 11): {SrsRating.again: 5},
+        },
+        DateTime(2026, 12, 1),
+        now,
+      );
+      expect(weeks, [(week: DateTime(2026, 12, 7), right: 1, rated: 1)]);
+    });
+
+    test('is empty without ratings', () {
+      expect(weeklyAccuracy({}, DateTime(2026, 1, 1), now), isEmpty);
+    });
+  });
 }

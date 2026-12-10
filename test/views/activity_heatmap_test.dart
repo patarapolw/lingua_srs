@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lingua_srs/models/lesson.dart';
 import 'package:lingua_srs/models/srs_card.dart';
@@ -168,7 +169,7 @@ void main() {
 
     // A new card answered Good: right, and a new card started.
     expect(
-      find.byTooltip('${dayLabel(today)}: 1 review, 1 right, 1 new'),
+      find.byTooltip('${dayLabel(today)}: 1 review, 1 right (100%), 1 new'),
       findsOneWidget,
     );
     expect(find.text('1 review in the past year'), findsOneWidget);
@@ -193,7 +194,7 @@ void main() {
     // (weekday - 1) rows above today's cell. The labels sat one row too low,
     // which put Saturday on the "Fri" row.
     final cell = tester.getTopLeft(
-      find.byTooltip('${dayLabel(today)}: 1 review, 1 right, 1 new'),
+      find.byTooltip('${dayLabel(today)}: 1 review, 1 right (100%), 1 new'),
     );
     final mondayTop = cell.dy - (today.weekday - DateTime.monday) * 16;
     Offset labelTopLeft(String label) {
@@ -1558,5 +1559,269 @@ void main() {
       // Only the rail's label.
       expect(find.text('Study activity'), findsOneWidget);
     });
+  });
+
+  group('accuracy (#508)', () {
+    test('accuracyLevel steps by tens from 60% to 90%', () {
+      expect(accuracyLevel(0, 0), 0);
+      expect(accuracyLevel(0, 5), 1);
+      expect(accuracyLevel(59, 100), 1);
+      expect(accuracyLevel(60, 100), 2);
+      expect(accuracyLevel(79, 100), 3);
+      expect(accuracyLevel(80, 100), 4);
+      // Rounded as the Last 30 days ring rounds: 89.6% is 90%.
+      expect(accuracyLevel(896, 1000), 5);
+      expect(accuracyLevel(10, 10), 5);
+      expect(accuracyLevelLabel(1), 'Under 60% right');
+      expect(accuracyLevelLabel(3), '70–79% right');
+      expect(accuracyLevelLabel(5), '90% or more right');
+    });
+
+    test('a day says its share right, of the rated reviews only', () {
+      final day = DateTime(2026, 12, 9);
+      expect(
+        dayCellLabel(day, 77, {
+          SrsRating.good: 55,
+          SrsRating.easy: 5,
+          SrsRating.again: 12,
+          SrsRating.hard: 5,
+        }, 3),
+        '2026-12-09: 77 reviews, 60 right (78%), 3 new',
+      );
+      // Some reviews counted by an older app, before ratings were.
+      expect(
+        dayCellLabel(day, 139, {SrsRating.good: 54, SrsRating.again: 15}, 0),
+        '2026-12-09: 139 reviews, 54 right of 69 rated (78%)',
+      );
+      expect(dayCellLabel(day, 12, null, 0), '2026-12-09: 12 reviews');
+    });
+
+    final today = DateTime.now();
+    DateTime daysAgo(int days) =>
+        DateTime(today.year, today.month, today.day - days);
+
+    // What this week's point says, from the days below in this week: which
+    // they are depends on today's weekday.
+    String thisWeekShare() {
+      const rightAndRated = {0: (27, 30), 1: (10, 20), 2: (5, 5), 10: (7, 10)};
+      final monday = DateTime(
+        today.year,
+        today.month,
+        today.day - (today.weekday - DateTime.monday),
+      );
+      var right = 0;
+      var rated = 0;
+      for (final MapEntry(key: days, value: (r, n)) in rightAndRated.entries) {
+        if (daysAgo(days).isBefore(monday)) continue;
+        right += r;
+        rated += n;
+      }
+      return '${(right * 100 / rated).round()}% right, of $rated answers';
+    }
+
+    // 90%, 50%, 5 of 5 (few answers) and a day without ratings, and 70% in
+    // an earlier week, for the accuracy line.
+    Future<AppProvider> loadDays(WidgetTester tester) async {
+      late AppProvider fresh;
+      await tester.runAsync(() async {
+        await StorageService.saveDailyReviewCounts({
+          daysAgo(0): 30,
+          daysAgo(1): 20,
+          daysAgo(2): 5,
+          daysAgo(3): 12,
+          daysAgo(10): 10,
+        });
+        await StorageService.saveDailyRatingCounts({
+          daysAgo(0): {
+            SrsRating.good: 25,
+            SrsRating.easy: 2,
+            SrsRating.again: 3,
+          },
+          daysAgo(1): {
+            SrsRating.good: 10,
+            SrsRating.hard: 4,
+            SrsRating.again: 6,
+          },
+          daysAgo(2): {SrsRating.good: 5},
+          daysAgo(10): {SrsRating.good: 7, SrsRating.again: 3},
+        });
+        fresh = AppProvider();
+        for (var attempt = 0; attempt < 100 && fresh.isLoading; attempt++) {
+          await Future<void>.delayed(const Duration(milliseconds: 10));
+        }
+      });
+      addTearDown(fresh.dispose);
+      return fresh;
+    }
+
+    Future<void> pumpView(WidgetTester tester, AppProvider value) =>
+        tester.pumpWidget(
+          ChangeNotifierProvider<AppProvider>.value(
+            value: value,
+            child: const MaterialApp(home: ActivityHeatmapView()),
+          ),
+        );
+
+    // The square a tooltip draws: the innermost Container.
+    Container square(WidgetTester tester, String message) =>
+        tester.widget<Container>(
+          find
+              .descendant(
+                of: find.byTooltip(message),
+                matching: find.byType(Container),
+              )
+              .last,
+        );
+
+    String title(WidgetTester tester) =>
+        tester.widget<Text>(find.byKey(const ValueKey('heatmap-title'))).data!;
+
+    testWidgets('the switch shades days by the share right', (tester) async {
+      useTallView(tester);
+      await pumpView(tester, await loadDays(tester));
+
+      final high = '${dayLabel(daysAgo(0))}: 30 reviews, 27 right (90%)';
+      final low = '${dayLabel(daysAgo(1))}: 20 reviews, 10 right (50%)';
+      final few = '${dayLabel(daysAgo(2))}: 5 reviews, 5 right (100%)';
+      final unrated = '${dayLabel(daysAgo(3))}: 12 reviews';
+      Color? colorOf(String message) =>
+          (square(tester, message).decoration as BoxDecoration).color;
+
+      // Reviews first: the busier day is the darker one.
+      expect(title(tester), '77 reviews in the past year');
+      expect(find.text('Accuracy by week'), findsOneWidget);
+      final busyInReviews = colorOf(high);
+      expect(colorOf(low), isNot(busyInReviews));
+      expect(colorOf(unrated), isNotNull);
+
+      await tester.tap(find.text('Accuracy'));
+      await tester.pump();
+
+      // 49 of 65 rated answers right.
+      expect(title(tester), '75% right in the past year, of 65 rated answers');
+      expect(colorOf(high), isNot(colorOf(low)));
+      expect(colorOf(high), isNot(busyInReviews));
+      // The day of 5 answers at 100% has the 90% day's shade, drawn
+      // smaller.
+      expect(colorOf(few), colorOf(high));
+      expect(square(tester, few).constraints?.maxWidth, 8);
+      expect(square(tester, high).constraints?.maxWidth, 12);
+      // A day without ratings is hollow, not a shade of 0%.
+      final hollow = square(tester, unrated).decoration as BoxDecoration;
+      expect(hollow.color, isNull);
+      expect(hollow.border, isNotNull);
+      // The legend's shades match the days'.
+      expect(colorOf('90% or more right'), colorOf(high));
+      expect(colorOf('Under 60% right'), colorOf(low));
+      expect(find.text('Under 10 answers'), findsOneWidget);
+      expect(find.text('No ratings'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+
+      // The accuracy line, a week each, with a tooltip each. It shows with
+      // either shading.
+      expect(find.text('Accuracy by week'), findsOneWidget);
+      final weekTips = find.descendant(
+        of: find.byKey(const ValueKey('accuracy-trend')),
+        matching: find.byType(Tooltip),
+      );
+      expect(weekTips, findsAtLeastNWidgets(2));
+      expect(
+        find.byTooltip('This week so far: ${thisWeekShare()}'),
+        findsOneWidget,
+      );
+
+      await tester.tap(find.text('Reviews'));
+      await tester.pump();
+      expect(colorOf(high), busyInReviews);
+      expect(find.text('No ratings'), findsNothing);
+      expect(find.text('Accuracy by week'), findsOneWidget);
+    });
+
+    testWidgets('no switch until a day has ratings', (tester) async {
+      late AppProvider fresh;
+      await tester.runAsync(() async {
+        await StorageService.saveDailyReviewCounts({daysAgo(0): 8});
+        fresh = AppProvider();
+        for (var attempt = 0; attempt < 100 && fresh.isLoading; attempt++) {
+          await Future<void>.delayed(const Duration(milliseconds: 10));
+        }
+      });
+      addTearDown(fresh.dispose);
+      await pumpView(tester, fresh);
+
+      expect(find.text('8 reviews in the past year'), findsOneWidget);
+      expect(find.byKey(const ValueKey('heatmap-mode')), findsNothing);
+      // Nor an accuracy line.
+      expect(find.text('Accuracy by week'), findsNothing);
+    });
+
+    for (final (name, size, textScale) in [
+      // Text scale 1.0: at 1.3 the test font, about 2.6 times as wide as a
+      // phone's, overflows the Today tile's "reviews" beside it.
+      ('a phone', const Size(360, 640), 1.0),
+      ('the foldable unfolded', const Size(750, 832), 1.0),
+      ('the foldable on its side', const Size(832, 750), 1.0),
+      ('a desktop window', const Size(1440, 900), 1.0),
+    ]) {
+      testWidgets('the switch and legend fit $name', (tester) async {
+        tester.view.physicalSize = size;
+        tester.view.devicePixelRatio = 1;
+        tester.platformDispatcher.textScaleFactorTestValue = textScale;
+        addTearDown(tester.view.resetPhysicalSize);
+        addTearDown(tester.view.resetDevicePixelRatio);
+        addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+        await pumpView(tester, await loadDays(tester));
+
+        final toggle = find.byKey(const ValueKey('heatmap-mode'));
+        // Inside the window, so it can be tapped without scrolling sideways.
+        final rect = tester.getRect(toggle);
+        expect(rect.left, greaterThanOrEqualTo(0));
+        expect(rect.right, lessThanOrEqualTo(size.width));
+        expect(tester.takeException(), isNull);
+        await tester.ensureVisible(toggle);
+        // Read together, after scrolling, in Reviews: the test font draws
+        // each letter as a square, about twice as wide as a real font, so
+        // the longer Accuracy title would push the switch under it here
+        // even where a phone's font leaves room.
+        final switchRect = tester.getRect(toggle);
+        final titleRect = tester.getRect(
+          find.byKey(const ValueKey('heatmap-title')),
+        );
+        // On a wide window the switch sits beside the title; on a phone, the
+        // title can need the whole line, so it goes under.
+        if (size.width >= 750) {
+          expect(switchRect.center.dy, closeTo(titleRect.center.dy, 24));
+        } else {
+          expect(switchRect.top, greaterThanOrEqualTo(titleRect.bottom));
+        }
+        await tester.tap(find.text('Accuracy'));
+        await tester.pump();
+        expect(tester.takeException(), isNull);
+        final legendHigh = find.byKey(const ValueKey('legend-high'));
+        expect(tester.widget<Text>(legendHigh).data, '90%+');
+        for (final legend in [
+          find.text('No ratings'),
+          find.text('Under 10 answers'),
+          legendHigh,
+        ]) {
+          await tester.ensureVisible(legend);
+          expect(tester.getRect(legend).right, lessThanOrEqualTo(size.width));
+        }
+        final chart = find.byKey(const ValueKey('accuracy-trend'));
+        await tester.ensureVisible(chart);
+        expect(tester.getRect(chart).left, greaterThanOrEqualTo(0));
+        expect(tester.getRect(chart).right, lessThanOrEqualTo(size.width));
+        expect(tester.takeException(), isNull);
+        // The legend is one line where there is room, and wraps on a phone.
+        final onOneLine =
+            tester.getCenter(find.text('No ratings')).dy ==
+            tester.getCenter(legendHigh).dy;
+        expect(onOneLine, size.width >= 750);
+        final heading = tester.renderObject<RenderParagraph>(
+          find.byKey(const ValueKey('heatmap-title')),
+        );
+        expect(heading.didExceedMaxLines, isFalse);
+      });
+    }
   });
 }

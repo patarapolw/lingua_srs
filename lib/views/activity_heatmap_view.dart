@@ -10,6 +10,7 @@ import '../models/srs_card.dart';
 import '../models/vocab_item.dart';
 import '../providers/app_provider.dart';
 import '../services/study/study_stats.dart';
+import 'accuracy_trend_chart.dart';
 
 const _leechLapseThreshold = 8;
 
@@ -74,6 +75,68 @@ int activityLevel(int count, int busiest) {
 @visibleForTesting
 int activityScaleTop({required int limit, required int busiest}) =>
     limit > 0 ? limit : busiest;
+
+/// What the calendar's squares are shaded by.
+enum HeatmapMode {
+  /// How many reviews a day had.
+  reviews,
+
+  /// The share of a day's answers that were right (#508).
+  accuracy,
+}
+
+/// Under this many rated answers, a day's square is drawn smaller in
+/// [HeatmapMode.accuracy], so a day of 2 answers at 100% doesn't look as
+/// sure as one of 130 at 76%. Smaller rather than fainter, since a fainter
+/// square would read as a lower share.
+const fewAnswers = 10;
+
+/// The shade, 0 to 5, of a day with [right] of [answered] answers right in
+/// [HeatmapMode.accuracy]: 0 when nothing was rated, then under 60%, the
+/// 60s, the 70s, the 80s, and 90% or more. Fixed steps rather than the
+/// person's own range, so a shade means the same from one month to the next.
+@visibleForTesting
+int accuracyLevel(int right, int answered) {
+  if (answered <= 0) return 0;
+  final percent = percentRight(right, answered);
+  if (percent < 60) return 1;
+  if (percent >= 90) return 5;
+  return percent ~/ 10 - 4;
+}
+
+/// What accuracy shade [level] (1 to 5) stands for, e.g. "70–79% right".
+@visibleForTesting
+String accuracyLevelLabel(int level) => switch (level) {
+  1 => 'Under 60% right',
+  5 => '90% or more right',
+  _ => '${(level + 4) * 10}–${(level + 4) * 10 + 9}% right',
+};
+
+/// A day's tooltip: its date, reviews, right answers with their share, and
+/// new cards, e.g. "2026-12-09: 77 reviews, 60 right (78%), 3 new". When
+/// only some reviews have ratings (counted before ratings were, or on a
+/// device with an older app), the share is of those: "54 right of 69 rated
+/// (78%)". A day without ratings gives only its total.
+@visibleForTesting
+String dayCellLabel(
+  DateTime date,
+  int count,
+  Map<SrsRating, int>? ratings,
+  int newCards,
+) {
+  final (:right, :wrong) = rightWrongOf(ratings ?? const {});
+  final rated = right + wrong;
+  return [
+    '${date.year}-${date.month.toString().padLeft(2, '0')}-'
+        '${date.day.toString().padLeft(2, '0')}: '
+        '${formatCount(count)} ${count == 1 ? 'review' : 'reviews'}',
+    if (rated > 0)
+      '${formatCount(right)} right'
+          '${rated < count ? ' of ${formatCount(rated)} rated' : ''}'
+          ' (${percentRight(right, rated)}%)',
+    if (newCards > 0) '${formatCount(newCards)} new',
+  ].join(', ');
+}
 
 /// The Monday of [day]'s week, at midnight. Built from the day number rather
 /// than by subtracting days, so a clock change in between can't land it on
@@ -163,6 +226,10 @@ class ActivityHeatmapView extends StatefulWidget {
 class _ActivityHeatmapViewState extends State<ActivityHeatmapView> {
   final _scrollController = ScrollController();
   bool _scrolledToEnd = false;
+
+  /// What the calendar is shaded by. Kept while the screen is open; it
+  /// opens on reviews.
+  HeatmapMode _mode = HeatmapMode.reviews;
 
   @override
   void dispose() {
@@ -260,6 +327,23 @@ class _ActivityHeatmapViewState extends State<ActivityHeatmapView> {
             busiest: busiest,
           );
           final ratingCounts = provider.dailyRatingCounts;
+          // Right and wrong over the days shown, for the title in accuracy.
+          var shownRight = 0;
+          var shownRated = 0;
+          for (final MapEntry(key: day, value: ratings)
+              in ratingCounts.entries) {
+            if (day.isBefore(firstDay) || day.isAfter(todayDate)) continue;
+            final (:right, :wrong) = rightWrongOf(ratings);
+            shownRight += right;
+            shownRated += right + wrong;
+          }
+          // Accuracy is offered once a day shown has ratings.
+          final mode = shownRated > 0 ? _mode : HeatmapMode.reviews;
+          final accuracyWeeks = weeklyAccuracy(ratingCounts, firstDay, today);
+          // The share right over the days shown, for the title.
+          final average = shownRated > 0
+              ? percentRight(shownRight, shownRated)
+              : 0;
           final newCardCounts = provider.dailyNewCardCounts;
           final forecast = dueForecast(lessons, today);
           final times = dueTimes(lessons);
@@ -377,10 +461,55 @@ class _ActivityHeatmapViewState extends State<ActivityHeatmapView> {
                       recent: recentRatings(ratingCounts, today),
                     ),
                     const SizedBox(height: 20),
-                    Text(
-                      '${formatCount(total)} ${total == 1 ? 'review' : 'reviews'} '
-                      'in the past year',
-                      style: theme.textTheme.titleSmall,
+                    // The switch goes to the right of the title when there
+                    // is room, and under it on a phone.
+                    Wrap(
+                      alignment: WrapAlignment.spaceBetween,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      spacing: 16,
+                      runSpacing: 8,
+                      children: [
+                        Text(
+                          mode == HeatmapMode.accuracy
+                              ? '$average% '
+                                    'right in the past year, of '
+                                    '${formatCount(shownRated)} rated '
+                                    '${shownRated == 1 ? 'answer' : 'answers'}'
+                              : '${formatCount(total)} '
+                                    '${total == 1 ? 'review' : 'reviews'} '
+                                    'in the past year',
+                          key: const ValueKey('heatmap-title'),
+                          style: theme.textTheme.titleSmall,
+                        ),
+                        if (shownRated > 0)
+                          // Shrinks rather than overflowing a phone with
+                          // large text.
+                          FittedBox(
+                            key: const ValueKey('heatmap-mode'),
+                            fit: BoxFit.scaleDown,
+                            child: SegmentedButton<HeatmapMode>(
+                              showSelectedIcon: false,
+                              style: const ButtonStyle(
+                                visualDensity: VisualDensity.compact,
+                              ),
+                              segments: const [
+                                ButtonSegment(
+                                  value: HeatmapMode.reviews,
+                                  label: Text('Reviews'),
+                                  tooltip: 'Shade days by how many reviews',
+                                ),
+                                ButtonSegment(
+                                  value: HeatmapMode.accuracy,
+                                  label: Text('Accuracy'),
+                                  tooltip: 'Shade days by the share right',
+                                ),
+                              ],
+                              selected: {mode},
+                              onSelectionChanged: (selected) =>
+                                  setState(() => _mode = selected.first),
+                            ),
+                          ),
+                      ],
                     ),
                     const SizedBox(height: 16),
                     // As wide as the calendar, up to the screen, so the legend
@@ -480,6 +609,7 @@ class _ActivityHeatmapViewState extends State<ActivityHeatmapView> {
                                                   ratingCounts,
                                                   newCardCounts,
                                                   scaleTop,
+                                                  mode,
                                                 ),
                                             ],
                                           ),
@@ -490,64 +620,87 @@ class _ActivityHeatmapViewState extends State<ActivityHeatmapView> {
                               ),
                             ),
                             const SizedBox(height: 16),
-                            Row(
-                              mainAxisAlignment: MainAxisAlignment.end,
-                              children: [
-                                // The scale's two ends in numbers, since the
-                                // squares' tooltips need a hover or a long
-                                // press to find. A day can go over the limit
-                                // (first reviews and same-day repeats don't
-                                // count towards it), hence the plus.
-                                Text(
-                                  scaleTop > 0 ? '0' : 'Less',
-                                  key: const ValueKey('legend-low'),
-                                  style: theme.textTheme.labelSmall,
-                                ),
-                                const SizedBox(width: 6),
-                                for (var level = 0; level <= 4; level++)
-                                  Tooltip(
-                                    message: _legendLabel(
-                                      level,
-                                      scaleTop,
-                                      isLimit: hasReviewLimit,
-                                    ),
-                                    child: Container(
-                                      width: 12,
-                                      height: 12,
-                                      margin: const EdgeInsets.only(right: 4),
-                                      decoration: BoxDecoration(
-                                        color: _activityColor(
-                                          theme.colorScheme,
-                                          level,
-                                        ),
-                                        borderRadius: BorderRadius.circular(2),
-                                      ),
-                                    ),
-                                  ),
-                                // Flexible, so the label wraps under a large
-                                // text size instead of overflowing a phone.
-                                Flexible(
-                                  child: Text(
-                                    scaleTop > 0
-                                        ? '${formatCount(scaleTop)}'
-                                              '${hasReviewLimit ? '+' : ''} '
-                                              '${scaleTop == 1 ? 'review' : 'reviews'} '
-                                              // Says where the number comes
-                                              // from, so 100 isn't taken for
-                                              // a day's count.
-                                              '${hasReviewLimit ? '(daily limit)' : '(busiest day)'}'
-                                        : 'More',
-                                    key: const ValueKey('legend-high'),
+                            if (mode == HeatmapMode.accuracy)
+                              _accuracyLegend(theme)
+                            else
+                              Row(
+                                mainAxisAlignment: MainAxisAlignment.end,
+                                children: [
+                                  // The scale's two ends in numbers, since the
+                                  // squares' tooltips need a hover or a long
+                                  // press to find. A day can go over the limit
+                                  // (first reviews and same-day repeats don't
+                                  // count towards it), hence the plus.
+                                  Text(
+                                    scaleTop > 0 ? '0' : 'Less',
+                                    key: const ValueKey('legend-low'),
                                     style: theme.textTheme.labelSmall,
                                   ),
-                                ),
-                              ],
-                            ),
+                                  const SizedBox(width: 6),
+                                  for (var level = 0; level <= 4; level++)
+                                    Tooltip(
+                                      message: _legendLabel(
+                                        level,
+                                        scaleTop,
+                                        isLimit: hasReviewLimit,
+                                      ),
+                                      child: Container(
+                                        width: 12,
+                                        height: 12,
+                                        margin: const EdgeInsets.only(right: 4),
+                                        decoration: BoxDecoration(
+                                          color: _activityColor(
+                                            theme.colorScheme,
+                                            level,
+                                          ),
+                                          borderRadius: BorderRadius.circular(
+                                            2,
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                  // Flexible, so the label wraps under a large
+                                  // text size instead of overflowing a phone.
+                                  Flexible(
+                                    child: Text(
+                                      scaleTop > 0
+                                          ? '${formatCount(scaleTop)}'
+                                                '${hasReviewLimit ? '+' : ''} '
+                                                '${scaleTop == 1 ? 'review' : 'reviews'} '
+                                                // Says where the number comes
+                                                // from, so 100 isn't taken for
+                                                // a day's count.
+                                                '${hasReviewLimit ? '(daily limit)' : '(busiest day)'}'
+                                          : 'More',
+                                      key: const ValueKey('legend-high'),
+                                      style: theme.textTheme.labelSmall,
+                                    ),
+                                  ),
+                                ],
+                              ),
                           ],
                         ),
                       ),
                     ),
                     const SizedBox(height: 24),
+                    // Its own section rather than part of the heatmap's
+                    // Accuracy view: the trend is worth seeing whichever
+                    // way the days are shaded.
+                    if (accuracyWeeks.where((week) => week.rated > 0).length >=
+                        2) ...[
+                      Text(
+                        'Accuracy by week',
+                        style: theme.textTheme.titleMedium,
+                      ),
+                      const SizedBox(height: 8),
+                      AccuracyTrendChart(
+                        key: const ValueKey('accuracy-trend'),
+                        weeks: accuracyWeeks,
+                        today: today,
+                        color: _rightColor,
+                      ),
+                      const SizedBox(height: 24),
+                    ],
                   ],
                   Text('Cards by stage', style: theme.textTheme.titleMedium),
                   const SizedBox(height: 8),
@@ -953,6 +1106,7 @@ class _ActivityHeatmapViewState extends State<ActivityHeatmapView> {
     Map<DateTime, Map<SrsRating, int>> ratingCounts,
     Map<DateTime, int> newCardCounts,
     int busiest,
+    HeatmapMode mode,
   ) {
     final isInRange =
         !date.isBefore(firstDay) &&
@@ -962,34 +1116,99 @@ class _ActivityHeatmapViewState extends State<ActivityHeatmapView> {
     if (!isInRange) return const SizedBox(width: 12, height: 16);
     final count = counts[date] ?? 0;
     final ratings = ratingCounts[date];
-    final newCards = newCardCounts[date] ?? 0;
-    final label = [
-      '${date.year}-${date.month.toString().padLeft(2, '0')}-'
-          '${date.day.toString().padLeft(2, '0')}: '
-          '${formatCount(count)} ${count == 1 ? 'review' : 'reviews'}',
-      // Days counted before ratings were have only the total.
-      if (ratings != null) '${formatCount(rightWrongOf(ratings).right)} right',
-      if (newCards > 0) '${formatCount(newCards)} new',
-    ].join(', ');
+    final label = dayCellLabel(date, count, ratings, newCardCounts[date] ?? 0);
+    final colors = Theme.of(context).colorScheme;
+    final Widget square;
+    if (mode == HeatmapMode.reviews) {
+      square = _square(_activityColor(colors, activityLevel(count, busiest)));
+    } else {
+      final (:right, :wrong) = rightWrongOf(ratings ?? const {});
+      final rated = right + wrong;
+      square = count > 0 && rated == 0
+          ? _square(null, outline: colors.outline)
+          : _square(
+              _accuracyColor(colors, accuracyLevel(right, rated)),
+              small: rated > 0 && rated < fewAnswers,
+            );
+    }
     return SizedBox(
       width: 12,
       height: 16,
       child: Semantics(
         label: label,
-        child: Tooltip(
-          message: label,
-          child: Container(
-            margin: const EdgeInsets.only(bottom: 4),
-            decoration: BoxDecoration(
-              color: _activityColor(
-                Theme.of(context).colorScheme,
-                activityLevel(count, busiest),
-              ),
-              borderRadius: BorderRadius.circular(2),
-            ),
+        child: Tooltip(message: label, child: square),
+      ),
+    );
+  }
+
+  /// A 12-pixel square of the calendar or its legend, 4 pixels above the
+  /// next. [small] draws it 8 pixels wide, for a day of few answers, and
+  /// [outline] hollow, for a day with reviews but no ratings.
+  Widget _square(Color? color, {bool small = false, Color? outline}) =>
+      Container(
+        width: 12,
+        height: 12,
+        margin: const EdgeInsets.only(bottom: 4),
+        alignment: Alignment.center,
+        child: Container(
+          width: small ? 8 : 12,
+          height: small ? 8 : 12,
+          decoration: BoxDecoration(
+            color: color,
+            border: outline == null ? null : Border.all(color: outline),
+            borderRadius: BorderRadius.circular(2),
           ),
         ),
+      );
+
+  /// Under the calendar in accuracy: the five shades from "Under 60%" to
+  /// "90%+", then what a small and a hollow square mean, on one line when
+  /// there is room and wrapping onto more on a phone.
+  Widget _accuracyLegend(ThemeData theme) {
+    final colors = theme.colorScheme;
+    final style = theme.textTheme.labelSmall;
+    // The gap before each key is its own padding, not the Wrap's spacing:
+    // a Wrap leaves its spacing out of its intrinsic width, so in the
+    // IntrinsicWidth around the calendar it would wrap even with room.
+    Widget key(Widget square, String text) => Padding(
+      padding: const EdgeInsets.only(left: 12),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          SizedBox(width: 16, height: 12, child: square),
+          Text(text, style: style),
+        ],
       ),
+    );
+    return Wrap(
+      key: const ValueKey('accuracy-legend'),
+      alignment: WrapAlignment.end,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      runSpacing: 4,
+      children: [
+        // The scale stays in one piece.
+        Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text('Under 60%', key: const ValueKey('legend-low'), style: style),
+            const SizedBox(width: 6),
+            for (var level = 1; level <= 5; level++)
+              Tooltip(
+                message: accuracyLevelLabel(level),
+                child: Padding(
+                  padding: const EdgeInsets.only(right: 4),
+                  child: _square(_accuracyColor(colors, level)),
+                ),
+              ),
+            Text('90%+', key: const ValueKey('legend-high'), style: style),
+          ],
+        ),
+        key(
+          _square(_accuracyColor(colors, 3), small: true),
+          'Under $fewAnswers answers',
+        ),
+        key(_square(null, outline: colors.outline), 'No ratings'),
+      ],
     );
   }
 
@@ -1203,7 +1422,7 @@ class _ActivityHeatmapViewState extends State<ActivityHeatmapView> {
     final theme = Theme.of(context);
     final (:right, :wrong) = rightWrongOf(recent);
     final answered = right + wrong;
-    final percent = (right * 100 / answered).round();
+    final percent = percentRight(right, answered);
     final quiet = theme.textTheme.bodySmall?.copyWith(
       color: theme.colorScheme.onSurfaceVariant,
     );
@@ -1607,6 +1826,19 @@ class _ActivityHeatmapViewState extends State<ActivityHeatmapView> {
         ),
       ),
     );
+  }
+
+  /// The shade of accuracy [level] (see [accuracyLevel]): one green, the
+  /// study session's right, from pale to full, so the steps differ in
+  /// lightness and stay apart for colour-blind eyes too. 0 is a day with no
+  /// reviews, as in [_activityColor].
+  Color _accuracyColor(ColorScheme colors, int level) {
+    if (level == 0) return colors.surfaceContainerHighest;
+    return Color.lerp(
+      colors.surfaceContainerHighest,
+      _rightColor,
+      0.2 + level * 0.16,
+    )!;
   }
 
   Color _activityColor(ColorScheme colors, int level) {
