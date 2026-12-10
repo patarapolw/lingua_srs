@@ -28,9 +28,8 @@ void main() {
         provider,
         'L1',
         'nouns',
-        '사과',
-        'apple',
-        language: 'ko',
+        'はし',
+        'bridge',
       );
       for (final sentence in pool) {
         await tester.runAsync(() => provider.addSentenceToPool(sentence));
@@ -53,10 +52,12 @@ void main() {
       return (provider, draft);
     }
 
+    /// Types [word], its [reading], [meaning] and [pos] into the open dialog.
     Future<void> fill(
       WidgetTester tester, {
-      String ko = '',
-      String en = '',
+      String word = '',
+      String reading = '',
+      String meaning = '',
       String pos = '',
     }) async {
       Future<void> type(String label, String text) async {
@@ -64,8 +65,9 @@ void main() {
         await tester.enterText(find.widgetWithText(TextField, label), text);
       }
 
-      await type('Korean *', ko);
-      await type('English *', en);
+      await type('Japanese *', word);
+      await type('Reading', reading);
+      await type('English *', meaning);
       await type('Part of speech *', pos);
       await tester.pump();
     }
@@ -136,10 +138,10 @@ void main() {
       await openAdd(
         tester,
         pool: [
-          Sentence(targetText: '사과가 좋아요', translationText: 'I like apples'),
+          Sentence(targetText: 'りんごが好きです', translationText: 'I like apples'),
         ],
       );
-      await fill(tester, ko: '사과');
+      await fill(tester, word: 'りんご');
 
       await tester.tap(find.byTooltip('Add from pool'));
       await tester.pumpAndSettle();
@@ -165,25 +167,37 @@ void main() {
       await tester.pump(const Duration(seconds: 1));
     });
 
-    testWidgets('has a title and only the schema fields', (tester) async {
+    testWidgets('has a title and the fields of a new word', (tester) async {
       await openAdd(tester);
 
       expect(find.text('Add vocabulary'), findsOneWidget);
-      // ko, ko_text, en, audio, notes, plus the required part of speech.
-      expect(find.widgetWithText(TextField, 'Korean *'), findsOneWidget);
-      // ko_text is collapsed until opened, to keep the dialog short.
+      // The word, its reading, meaning, audio, TTS text and notes, plus the
+      // required part of speech.
+      expect(find.widgetWithText(TextField, 'Japanese *'), findsOneWidget);
+      // The reading shows when adding a word too (#514); the language's other
+      // forms wait, folded, in Other forms.
+      expect(find.widgetWithText(TextField, 'Reading'), findsOneWidget);
+      expect(find.text('Other forms'), findsOneWidget);
+      expect(find.text('Kanji, Also written'), findsOneWidget);
+      expect(find.widgetWithText(TextField, 'Kanji'), findsNothing);
+      // The TTS text is collapsed until opened, to keep the dialog short.
       expect(find.text('Text-to-speech'), findsOneWidget);
       expect(
-        find.widgetWithText(TextField, 'Korean TTS text (optional)'),
+        find.widgetWithText(TextField, 'TTS text (optional)'),
         findsNothing,
       );
+      final tts = find.widgetWithText(
+        TextField,
+        'TTS text (optional)',
+        skipOffstage: false,
+      );
+      expect(tts, findsOneWidget);
+      // An example in the lesson's language, not Korean's (#514).
+      final decoration = tester.widget<TextField>(tts).decoration!;
+      expect(decoration.hintText, 'e.g. みっつ for 3つ');
       expect(
-        find.widgetWithText(
-          TextField,
-          'Korean TTS text (optional)',
-          skipOffstage: false,
-        ),
-        findsOneWidget,
+        decoration.helperText,
+        'Spoken instead of the word when there is no recording.',
       );
       expect(find.widgetWithText(TextField, 'English *'), findsOneWidget);
       expect(find.widgetWithText(TextField, 'Audio URL'), findsOneWidget);
@@ -198,8 +212,8 @@ void main() {
       for (final hidden in [
         'ID',
         'Front hint, both directions',
-        'KO ➔ EN',
-        'EN ➔ KO (cloze)',
+        'JA ➔ EN',
+        'EN ➔ JA (cloze)',
       ]) {
         expect(
           find.text(hidden, skipOffstage: false),
@@ -207,6 +221,100 @@ void main() {
           reason: hidden,
         );
       }
+      for (final korean in ['Korean', '세 개']) {
+        expect(
+          find.textContaining(korean, skipOffstage: false),
+          findsNothing,
+          reason: korean,
+        );
+      }
+    });
+
+    testWidgets('saves the reading and other forms with the new word (#514)', (
+      tester,
+    ) async {
+      final (_, draft) = await openAdd(tester);
+      await fill(
+        tester,
+        word: 'すし',
+        reading: 'すし',
+        meaning: 'sushi',
+        pos: 'nouns',
+      );
+      await tester.tap(find.text('Other forms'));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.widgetWithText(TextField, 'Kanji'), '寿司');
+      await tester.enterText(
+        find.widgetWithText(TextField, 'Also written'),
+        '鮨',
+      );
+      await save(tester);
+
+      expect(find.byType(VocabEditDialog), findsNothing);
+      expect(draft.targetWord, 'すし');
+      expect(draft.reading, 'すし');
+      expect(draft.kanji, '寿司');
+      expect(draft.variants, '鮨');
+    });
+
+    testWidgets('in a Korean lesson, adding offers Hanja and a Korean TTS '
+        'example, and no reading', (tester) async {
+      final provider = await loadedProvider(tester);
+      final lesson = await seed(
+        tester,
+        provider,
+        'L1',
+        'nouns',
+        '사과',
+        'apple',
+        language: 'ko',
+      );
+      final draft = VocabItem(targetWord: '', translation: '', pos: '');
+      await pumpWith(
+        tester,
+        provider,
+        opener(
+          (context) => VocabEditDialog.show(
+            context,
+            draft,
+            lessonId: lesson.id,
+            isNew: true,
+          ),
+        ),
+      );
+      await tester.tap(find.text('open'));
+      await tester.pumpAndSettle();
+
+      expect(find.widgetWithText(TextField, 'Korean *'), findsOneWidget);
+      // Hangul is how a Korean word is read: no reading field.
+      expect(find.widgetWithText(TextField, 'Reading'), findsNothing);
+      expect(find.text('Hanja, Also written'), findsOneWidget);
+      final tts = find.widgetWithText(
+        TextField,
+        'TTS text (optional)',
+        skipOffstage: false,
+      );
+      expect(
+        tester.widget<TextField>(tts).decoration!.hintText,
+        'e.g. 세 개 for 3개',
+      );
+
+      await tester.enterText(find.widgetWithText(TextField, 'Korean *'), '학생');
+      await tester.enterText(
+        find.widgetWithText(TextField, 'English *'),
+        'student',
+      );
+      await tester.enterText(
+        find.widgetWithText(TextField, 'Part of speech *'),
+        'nouns',
+      );
+      await tester.tap(find.text('Other forms'));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.widgetWithText(TextField, 'Hanja'), '學生');
+      await save(tester);
+
+      expect(draft.targetWord, '학생');
+      expect(draft.hanja, '學生');
     });
 
     testWidgets('part of speech starts empty and is required', (tester) async {
@@ -216,7 +324,7 @@ void main() {
       );
       expect(pos.controller!.text, isEmpty);
 
-      await fill(tester, ko: '배', en: 'pear');
+      await fill(tester, word: '梨', reading: 'なし', meaning: 'pear');
       await save(tester);
 
       expect(find.text('Required'), findsOneWidget);
@@ -224,7 +332,7 @@ void main() {
       expect(draft.targetWord, isEmpty);
     });
 
-    testWidgets('Korean and English are required too', (tester) async {
+    testWidgets('the word and its meaning are required too', (tester) async {
       await openAdd(tester);
       await fill(tester, pos: 'nouns');
       await save(tester);
@@ -235,33 +343,44 @@ void main() {
 
     testWidgets('saves a new word without a duplicate warning', (tester) async {
       final (_, draft) = await openAdd(tester);
-      await fill(tester, ko: '배', en: 'pear', pos: 'nouns');
+      await fill(
+        tester,
+        word: '梨',
+        reading: 'なし',
+        meaning: 'pear',
+        pos: 'nouns',
+      );
       await save(tester);
 
       expect(find.byType(VocabEditDialog), findsNothing);
       expect(find.text('Similar vocabulary exists'), findsNothing);
-      expect(draft.targetWord, '배');
+      expect(draft.targetWord, '梨');
+      expect(draft.reading, 'なし');
       expect(draft.pos, 'nouns');
     });
 
-    testWidgets('starts in the Korean field and saves on Ctrl+S', (
-      tester,
-    ) async {
+    testWidgets('starts in the word field and saves on Ctrl+S', (tester) async {
       final (_, draft) = await openAdd(tester);
-      final korean = find.descendant(
-        of: find.widgetWithText(TextField, 'Korean *'),
+      final word = find.descendant(
+        of: find.widgetWithText(TextField, 'Japanese *'),
         matching: find.byType(EditableText),
       );
-      expect(tester.widget<EditableText>(korean).focusNode.hasFocus, isTrue);
+      expect(tester.widget<EditableText>(word).focusNode.hasFocus, isTrue);
 
-      await fill(tester, ko: '배', en: 'pear', pos: 'nouns');
+      await fill(
+        tester,
+        word: '梨',
+        reading: 'なし',
+        meaning: 'pear',
+        pos: 'nouns',
+      );
       await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
       await tester.sendKeyEvent(LogicalKeyboardKey.keyS);
       await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
       await tester.pumpAndSettle();
 
       expect(find.byType(VocabEditDialog), findsNothing);
-      expect(draft.targetWord, '배');
+      expect(draft.targetWord, '梨');
       expect(draft.translation, 'pear');
     });
 
@@ -269,7 +388,7 @@ void main() {
       tester,
     ) async {
       await openAdd(tester);
-      await fill(tester, ko: '배');
+      await fill(tester, word: '梨', reading: 'なし');
       await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
       await tester.sendKeyEvent(LogicalKeyboardKey.enter);
       await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
@@ -279,15 +398,21 @@ void main() {
       expect(find.byType(VocabEditDialog), findsOneWidget);
     });
 
-    testWidgets('saves ko_text, audio and notes with the new word', (
+    testWidgets('saves the TTS text, audio and notes with the new word', (
       tester,
     ) async {
       final (_, draft) = await openAdd(tester);
-      await fill(tester, ko: '3개', en: 'three items', pos: 'numbers');
+      await fill(
+        tester,
+        word: '3つ',
+        reading: 'みっつ',
+        meaning: 'three things',
+        pos: 'numbers',
+      );
       await expandTts(tester);
       await tester.enterText(
-        find.widgetWithText(TextField, 'Korean TTS text (optional)'),
-        '세 개',
+        find.widgetWithText(TextField, 'TTS text (optional)'),
+        'みっつ',
       );
       await tester.enterText(
         find.widgetWithText(TextField, 'Audio URL'),
@@ -302,29 +427,33 @@ void main() {
               widget is TextField &&
               (widget.decoration?.hintText ?? '').startsWith('Markdown notes'),
         ),
-        'Counter for things.',
+        'Counting things, read みっつ.',
       );
       await save(tester);
 
-      expect(draft.ttsText, '세 개');
-      expect(draft.speechText, '세 개');
+      expect(draft.ttsText, 'みっつ');
+      expect(draft.speechText, 'みっつ');
       expect(draft.audioUrl, 'https://example.com/three.mp3');
-      expect(draft.notes, 'Counter for things.');
+      expect(draft.notes, 'Counting things, read みっつ.');
     });
 
-    testWidgets('blank ko_text leaves speech on the Korean word', (
-      tester,
-    ) async {
+    testWidgets('a blank TTS text leaves speech on the word', (tester) async {
       final (_, draft) = await openAdd(tester);
-      await fill(tester, ko: '배', en: 'pear', pos: 'nouns');
+      await fill(
+        tester,
+        word: '梨',
+        reading: 'なし',
+        meaning: 'pear',
+        pos: 'nouns',
+      );
       await save(tester);
 
       expect(draft.ttsText, isNull);
-      expect(draft.speechText, '배');
+      expect(draft.speechText, '梨');
     });
 
     Sentence recordedSentence() => Sentence(
-      targetText: '배와 사과를 먹어요',
+      targetText: '梨とりんごを食べます',
       translationText: 'I eat a pear and an apple',
       audioUrl: 'https://example.com/fruit.mp3',
     );
@@ -332,7 +461,13 @@ void main() {
     testWidgets('each example can use its recording or TTS', (tester) async {
       final pooled = recordedSentence();
       final (provider, _) = await openAdd(tester, pool: [pooled]);
-      await fill(tester, ko: '배', en: 'pear', pos: 'nouns');
+      await fill(
+        tester,
+        word: '梨',
+        reading: 'なし',
+        meaning: 'pear',
+        pos: 'nouns',
+      );
       await tester.tap(find.byType(CheckboxListTile));
       await tester.pump();
 
@@ -346,7 +481,7 @@ void main() {
       await saveAndWait(tester);
 
       final saved = provider.sentences.firstWhere(
-        (s) => s.targetText == '배와 사과를 먹어요',
+        (s) => s.targetText == '梨とりんごを食べます',
       );
       expect(saved.useAudio, isFalse);
       expect(saved.audioUrl, 'https://example.com/fruit.mp3');
@@ -359,7 +494,13 @@ void main() {
     ) async {
       final pooled = recordedSentence();
       await openAdd(tester, pool: [pooled]);
-      await fill(tester, ko: '배', en: 'pear', pos: 'nouns');
+      await fill(
+        tester,
+        word: '梨',
+        reading: 'なし',
+        meaning: 'pear',
+        pos: 'nouns',
+      );
       await tester.tap(find.byType(CheckboxListTile));
       await tester.pump();
 
@@ -378,10 +519,16 @@ void main() {
       await openAdd(
         tester,
         pool: [
-          Sentence(targetText: '배와 사과를 먹어요', translationText: 'I eat fruit'),
+          Sentence(targetText: '梨とりんごを食べます', translationText: 'I eat fruit'),
         ],
       );
-      await fill(tester, ko: '배', en: 'pear', pos: 'nouns');
+      await fill(
+        tester,
+        word: '梨',
+        reading: 'なし',
+        meaning: 'pear',
+        pos: 'nouns',
+      );
       await tester.tap(find.byType(CheckboxListTile));
       await tester.pump();
 
@@ -396,7 +543,7 @@ void main() {
 
       await tester.tap(find.byTooltip('Create new sentence'));
       await tester.pumpAndSettle();
-      await tester.enterText(inSentenceDialog('Sentence'), '**3개** 주세요');
+      await tester.enterText(inSentenceDialog('Sentence'), '**3つ**ください');
       await tester.enterText(
         inSentenceDialog('Audio URL'),
         'https://e.com/3.mp3',
@@ -410,11 +557,17 @@ void main() {
 
       await tester.tap(find.widgetWithText(FilterChip, 'Use recording'));
       await tester.pump();
-      await fill(tester, ko: '3개', en: 'three items', pos: 'numbers');
+      await fill(
+        tester,
+        word: '3つ',
+        reading: 'みっつ',
+        meaning: 'three things',
+        pos: 'numbers',
+      );
       await saveAndWait(tester);
 
       final added = provider.sentences.firstWhere(
-        (s) => s.targetText == '3개 주세요',
+        (s) => s.targetText == '3つください',
       );
       expect(added.useAudio, isFalse);
       expect(added.audioUrl, 'https://e.com/3.mp3');
@@ -433,9 +586,9 @@ void main() {
       expect(pos, lessThan(url));
       expect(url, lessThan(tts));
       expect(
-        top(find.widgetWithText(TextField, 'Korean *')),
+        top(find.widgetWithText(TextField, 'Japanese *')),
         lessThan(pos),
-        reason: 'TTS no longer sits under the Korean field',
+        reason: 'TTS no longer sits under the word field',
       );
     });
 
@@ -443,7 +596,13 @@ void main() {
       tester,
     ) async {
       final (_, draft) = await openAdd(tester);
-      await fill(tester, ko: '배', en: 'pear', pos: 'nouns');
+      await fill(
+        tester,
+        word: '梨',
+        reading: 'なし',
+        meaning: 'pear',
+        pos: 'nouns',
+      );
       expect(find.text('Use this recording'), findsNothing);
 
       await tester.enterText(
@@ -469,13 +628,19 @@ void main() {
         final (provider, draft) = await openAdd(
           tester,
           pool: [
-            Sentence(targetText: '배를 먹어요', translationText: 'I eat a pear'),
+            Sentence(targetText: '梨を食べます', translationText: 'I eat a pear'),
           ],
         );
         final before = provider.sentences.length;
         expect(find.text('Suggested from the pool'), findsNothing);
 
-        await fill(tester, ko: '배', en: 'pear', pos: 'nouns');
+        await fill(
+          tester,
+          word: '梨',
+          reading: 'なし',
+          meaning: 'pear',
+          pos: 'nouns',
+        );
         expect(find.text('Suggested from the pool'), findsOneWidget);
         await tester.tap(find.byType(CheckboxListTile));
         await tester.pump();
@@ -489,7 +654,7 @@ void main() {
           reason: 'nothing new in the pool',
         );
         expect(draft.sentenceIds, [
-          provider.sentences.firstWhere((s) => s.targetText == '배를 먹어요').id,
+          provider.sentences.firstWhere((s) => s.targetText == '梨を食べます').id,
         ]);
       },
     );
@@ -499,13 +664,13 @@ void main() {
     ) async {
       final (provider, _) = await openAdd(
         tester,
-        pool: [Sentence(targetText: '배를 먹어요', translationText: 'I eat a pear')],
+        pool: [Sentence(targetText: '梨を食べます', translationText: 'I eat a pear')],
       );
       final before = provider.sentences.length;
 
       await tester.tap(find.byTooltip('Create new sentence'));
       await tester.pumpAndSettle();
-      await tester.enterText(inSentenceDialog('Sentence'), '**배**를 먹어요');
+      await tester.enterText(inSentenceDialog('Sentence'), '**梨**を食べます');
       await tester.enterText(
         inSentenceDialog('English translation'),
         'I eat a pear',
@@ -531,11 +696,11 @@ void main() {
 
       await tester.tap(find.byTooltip('Create new sentence'));
       await tester.pumpAndSettle();
-      await tester.enterText(inSentenceDialog('Sentence'), '**3개** 주세요');
+      await tester.enterText(inSentenceDialog('Sentence'), '**3つ**ください');
       await expandTts(tester, inDialog: true);
       await tester.enterText(
-        inSentenceDialog('Korean TTS text (optional)'),
-        '세 개 주세요',
+        inSentenceDialog('TTS text (optional)'),
+        'みっつください',
       );
       await tester.enterText(
         inSentenceDialog('English translation'),
@@ -547,14 +712,20 @@ void main() {
       expect(find.text('Examples (1)'), findsOneWidget);
       expect(provider.sentences.length, before, reason: 'still only a draft');
 
-      await fill(tester, ko: '3개', en: 'three items', pos: 'numbers');
+      await fill(
+        tester,
+        word: '3つ',
+        reading: 'みっつ',
+        meaning: 'three things',
+        pos: 'numbers',
+      );
       await saveAndWait(tester);
 
       expect(provider.sentences.length, before + 1);
       final added = provider.sentences.firstWhere(
-        (s) => s.targetText == '3개 주세요',
+        (s) => s.targetText == '3つください',
       );
-      expect(added.ttsText, '세 개 주세요');
+      expect(added.ttsText, 'みっつください');
       expect(draft.sentenceIds, [added.id]);
 
       // _disposeAfterRouteExit keeps a 1s timer for the closed dialog.
@@ -567,7 +738,7 @@ void main() {
 
       await tester.tap(find.byTooltip('Create new sentence'));
       await tester.pumpAndSettle();
-      await tester.enterText(inSentenceDialog('Sentence'), '**3개** 주세요');
+      await tester.enterText(inSentenceDialog('Sentence'), '**3つ**ください');
       await tester.tap(find.widgetWithText(FilledButton, 'Add'));
       await tester.pumpAndSettle();
       await tester.tap(find.byTooltip('Remove example'));
@@ -590,12 +761,18 @@ void main() {
         tester,
         pool: [
           Sentence(
-            targetText: '배와 사과를 먹어요',
+            targetText: '梨とりんごを食べます',
             translationText: 'I eat a pear and an apple',
           ),
         ],
       );
-      await fill(tester, ko: '배', en: 'pear', pos: 'nouns');
+      await fill(
+        tester,
+        word: '梨',
+        reading: 'なし',
+        meaning: 'pear',
+        pos: 'nouns',
+      );
       await tester.tap(find.byType(CheckboxListTile));
       await tester.pump();
 
@@ -607,13 +784,13 @@ void main() {
         tester.widget<TextField>(inSentenceDialog('Sentence')).readOnly,
         isTrue,
       );
-      // 사과 is at 7–9 of the suggested `**배**와 사과를 먹어요`.
-      await toggleEmphasis(tester, 'Sentence', 7, 9);
+      // りんご is at 6–9 of the suggested `**梨**とりんごを食べます`.
+      await toggleEmphasis(tester, 'Sentence', 6, 9);
       expect(
         tester.widget<TextField>(inSentenceDialog('Sentence')).controller!.text,
-        '**배**와 **사과**를 먹어요',
+        '**梨**と**りんご**を食べます',
       );
-      expect(find.textContaining('Cloze: (___)와 (___)를 먹어요'), findsOneWidget);
+      expect(find.textContaining('Cloze: (___)と(___)を食べます'), findsOneWidget);
       await tester.tap(find.widgetWithText(FilledButton, 'Apply'));
       await tester.pumpAndSettle();
 
@@ -625,12 +802,12 @@ void main() {
       await saveAndWait(tester);
       // The pool keeps the plain text; the marking is the word's own. The
       // translation also gets a suggested emphasis for the typed meaning.
-      expect(pooled.targetText, '배와 사과를 먹어요');
+      expect(pooled.targetText, '梨とりんごを食べます');
       expect(pooled.translationText, 'I eat a pear and an apple');
       expect(draft.sentenceIds, [pooled.id]);
-      expect(draft.targetTextFor(pooled), '**배**와 **사과**를 먹어요');
+      expect(draft.targetTextFor(pooled), '**梨**と**りんご**を食べます');
       expect(draft.translationTextFor(pooled), 'I eat a **pear** and an apple');
-      expect(draft.clozeFor(pooled), '(___)와 (___)를 먹어요');
+      expect(draft.clozeFor(pooled), '(___)と(___)を食べます');
 
       // _disposeAfterRouteExit keeps a 1s timer for the closed dialog.
       await tester.pump(const Duration(seconds: 1));
@@ -642,17 +819,23 @@ void main() {
       final (provider, _) = await openAdd(
         tester,
         pool: [
-          Sentence(targetText: '배와 사과를 먹어요', translationText: 'I eat fruit'),
+          Sentence(targetText: '梨とりんごを食べます', translationText: 'I eat fruit'),
         ],
       );
-      await fill(tester, ko: '배', en: 'pear', pos: 'nouns');
+      await fill(
+        tester,
+        word: '梨',
+        reading: 'なし',
+        meaning: 'pear',
+        pos: 'nouns',
+      );
       await tester.tap(find.byType(CheckboxListTile));
       await tester.pump();
 
       await tester.tap(exampleTile());
       await tester.pumpAndSettle();
       await unlockText(tester);
-      await tester.enterText(inSentenceDialog('Sentence'), '**배**와 사과를 먹었어요');
+      await tester.enterText(inSentenceDialog('Sentence'), '**梨**とりんごを食べました');
       await tester.tap(find.widgetWithText(TextButton, 'Cancel'));
       await tester.pumpAndSettle();
       await save(tester);
@@ -660,7 +843,7 @@ void main() {
       final pooled = provider.sentences.firstWhere(
         (s) => s.translationText == 'I eat fruit',
       );
-      expect(pooled.targetText, '배와 사과를 먹어요');
+      expect(pooled.targetText, '梨とりんごを食べます');
 
       // _disposeAfterRouteExit keeps a 1s timer for the closed dialog.
       await tester.pump(const Duration(seconds: 1));
@@ -670,20 +853,26 @@ void main() {
       await openAdd(
         tester,
         pool: [
-          Sentence(targetText: '배와 사과를 먹어요', translationText: 'I eat fruit'),
+          Sentence(targetText: '梨とりんごを食べます', translationText: 'I eat fruit'),
         ],
       );
-      await fill(tester, ko: '배', en: 'pear', pos: 'nouns');
+      await fill(
+        tester,
+        word: '梨',
+        reading: 'なし',
+        meaning: 'pear',
+        pos: 'nouns',
+      );
       await tester.tap(find.byType(CheckboxListTile));
       await tester.pump();
 
       await tester.tap(exampleTile());
       await tester.pumpAndSettle();
-      // 배 is at 2–3 of the suggested `**배**와 사과를 먹어요`.
+      // 梨 is at 2–3 of the suggested `**梨**とりんごを食べます`.
       await toggleEmphasis(tester, 'Sentence', 2, 3, button: 'Remove emphasis');
       expect(
         tester.widget<TextField>(inSentenceDialog('Sentence')).controller!.text,
-        '배와 사과를 먹어요',
+        '梨とりんごを食べます',
       );
 
       expect(
@@ -702,10 +891,16 @@ void main() {
       await openAdd(
         tester,
         pool: [
-          Sentence(targetText: '배와 사과를 먹어요', translationText: 'I eat fruit'),
+          Sentence(targetText: '梨とりんごを食べます', translationText: 'I eat fruit'),
         ],
       );
-      await fill(tester, ko: '배', en: 'pear', pos: 'nouns');
+      await fill(
+        tester,
+        word: '梨',
+        reading: 'なし',
+        meaning: 'pear',
+        pos: 'nouns',
+      );
       await tester.tap(find.byType(CheckboxListTile));
       await tester.pump();
 
@@ -716,7 +911,7 @@ void main() {
         final field = tester.widget<TextField>(inSentenceDialog(label));
         expect(field.minLines, 1, reason: label);
       }
-      expect(find.text('Korean sentence'), findsNothing);
+      expect(find.text('Japanese sentence'), findsNothing);
 
       // _disposeAfterRouteExit keeps a 1s timer for the closed dialog.
       await tester.pump(const Duration(seconds: 1));
@@ -771,7 +966,7 @@ void main() {
 
       await tester.tap(find.byTooltip('Create new sentence'));
       await tester.pumpAndSettle();
-      await tester.enterText(inSentenceDialog('Sentence'), '3개 주세요');
+      await tester.enterText(inSentenceDialog('Sentence'), '3つください');
       await tester.tap(find.widgetWithText(FilledButton, 'Add'));
       await tester.pumpAndSettle();
 
@@ -789,17 +984,23 @@ void main() {
       final (provider, draft) = await openAdd(
         tester,
         pool: [
-          Sentence(targetText: '배와 사과를 먹어요', translationText: 'I eat fruit'),
+          Sentence(targetText: '梨とりんごを食べます', translationText: 'I eat fruit'),
         ],
       );
-      await fill(tester, ko: '배', en: 'pear', pos: 'nouns');
+      await fill(
+        tester,
+        word: '梨',
+        reading: 'なし',
+        meaning: 'pear',
+        pos: 'nouns',
+      );
       await tester.tap(find.byType(CheckboxListTile));
       await tester.pump();
 
       await tester.tap(exampleTile());
       await tester.pumpAndSettle();
       await unlockText(tester);
-      await tester.enterText(inSentenceDialog('Sentence'), '**배**와 사과를 먹었어요');
+      await tester.enterText(inSentenceDialog('Sentence'), '**梨**とりんごを食べました');
       await tester.tap(find.widgetWithText(FilledButton, 'Apply'));
       await tester.pumpAndSettle();
       await saveAndWait(tester);
@@ -807,8 +1008,8 @@ void main() {
       final pooled = provider.sentences.singleWhere(
         (s) => s.translationText == 'I eat fruit',
       );
-      expect(pooled.targetText, '배와 사과를 먹었어요');
-      expect(draft.targetTextFor(pooled), '**배**와 사과를 먹었어요');
+      expect(pooled.targetText, '梨とりんごを食べました');
+      expect(draft.targetTextFor(pooled), '**梨**とりんごを食べました');
 
       // _disposeAfterRouteExit keeps a 1s timer for the closed dialog.
       await tester.pump(const Duration(seconds: 1));
@@ -820,14 +1021,20 @@ void main() {
         final (provider, _) = await openAdd(
           tester,
           pool: [
-            Sentence(targetText: '배와 사과를 먹어요', translationText: 'I eat fruit'),
+            Sentence(targetText: '梨とりんごを食べます', translationText: 'I eat fruit'),
           ],
         );
         final sentence = provider.sentences.singleWhere(
           (s) => s.translationText == 'I eat fruit',
         );
         provider.lessons.first.vocabularies.first.sentenceIds.add(sentence.id);
-        await fill(tester, ko: '배', en: 'pear', pos: 'nouns');
+        await fill(
+          tester,
+          word: '梨',
+          reading: 'なし',
+          meaning: 'pear',
+          pos: 'nouns',
+        );
         await tester.tap(find.byType(CheckboxListTile));
         await tester.pump();
 
@@ -848,9 +1055,15 @@ void main() {
       },
     );
 
-    testWidgets('verbs get the EN ➔ KO card by default', (tester) async {
+    testWidgets('verbs get the EN ➔ JA card by default', (tester) async {
       final (_, draft) = await openAdd(tester);
-      await fill(tester, ko: '만들다', en: 'to make', pos: 'verbs');
+      await fill(
+        tester,
+        word: '作る',
+        reading: 'つくる',
+        meaning: 'to make',
+        pos: 'verbs',
+      );
       await save(tester);
 
       expect(draft.cardTargetToNative.isEnabled, isFalse);
@@ -861,11 +1074,11 @@ void main() {
       tester,
     ) async {
       final (_, draft) = await openAdd(tester);
-      await fill(tester, ko: '사과', en: 'apology', pos: 'nouns');
+      await fill(tester, word: 'はし', meaning: 'chopsticks', pos: 'nouns');
       await save(tester);
 
       expect(find.text('Similar vocabulary exists'), findsOneWidget);
-      expect(find.textContaining('사과 — apple'), findsOneWidget);
+      expect(find.textContaining('はし — bridge'), findsOneWidget);
       expect(draft.targetWord, isEmpty, reason: 'nothing is applied yet');
 
       await tester.tap(find.text('Go back'));
@@ -877,7 +1090,7 @@ void main() {
       await tester.tap(find.text('Add anyway'));
       await tester.pumpAndSettle();
       expect(find.byType(VocabEditDialog), findsNothing);
-      expect(draft.targetWord, '사과');
+      expect(draft.targetWord, 'はし');
     });
 
     testWidgets('editing an existing word still shows every field', (
@@ -889,9 +1102,8 @@ void main() {
         provider,
         'L1',
         'nouns',
-        '사과',
-        'apple',
-        language: 'ko',
+        'はし',
+        'bridge',
       );
       await pumpWith(
         tester,
@@ -904,12 +1116,12 @@ void main() {
       await tester.tap(find.text('open'));
       await tester.pumpAndSettle();
 
-      expect(find.text('사과'), findsWidgets);
+      expect(find.text('はし'), findsWidgets);
       expect(find.text('Add vocabulary'), findsNothing);
       expect(find.text('Audio URL', skipOffstage: false), findsOneWidget);
-      expect(find.text('Korean TTS text', skipOffstage: false), findsOneWidget);
+      expect(find.text('TTS text', skipOffstage: false), findsOneWidget);
       expect(find.text('ID', skipOffstage: false), findsOneWidget);
-      expect(find.text('KO ➔ EN', skipOffstage: false), findsWidgets);
+      expect(find.text('JA ➔ EN', skipOffstage: false), findsWidgets);
     });
 
     Future<void> openEdit(
@@ -939,13 +1151,12 @@ void main() {
         provider,
         'L1',
         'nouns',
-        '사과',
-        'apple',
-        language: 'ko',
+        'はし',
+        'bridge',
       );
       final sentence = Sentence(
-        targetText: '사과를 먹어요',
-        translationText: 'I eat an apple',
+        targetText: 'はしを渡ります',
+        translationText: 'I cross the bridge',
         notes: 'Suggested by AI',
       );
       await tester.runAsync(() => provider.addSentenceToPool(sentence));
@@ -1002,9 +1213,8 @@ void main() {
         provider,
         'L1',
         'nouns',
-        '사과',
-        'apple',
-        language: 'ko',
+        'はし',
+        'bridge',
       );
       await openEdit(tester, provider, lesson);
 
@@ -1017,7 +1227,7 @@ void main() {
         find.text('Hints'),
         find.widgetWithText(TextField, 'ID'),
         find.widgetWithText(TextField, 'Part of speech'),
-        find.widgetWithText(TextField, 'Korean *'),
+        find.widgetWithText(TextField, 'Japanese *'),
       ]) {
         final y = top(other);
         expect(y < url || y > tts, isTrue, reason: 'between the audio panels');
@@ -1033,9 +1243,8 @@ void main() {
         provider,
         'L1',
         'nouns',
-        '사과',
-        'apple',
-        language: 'ko',
+        'はし',
+        'bridge',
       );
       await openEdit(tester, provider, lesson);
 
@@ -1062,7 +1271,7 @@ void main() {
       await tester.tap(
         find.descendant(
           of: koEn,
-          matching: find.text('Add KO ➔ EN review note'),
+          matching: find.text('Add JA ➔ EN review note'),
         ),
       );
       await tester.pumpAndSettle();
@@ -1086,7 +1295,7 @@ void main() {
       expect(
         find.descendant(
           of: enKo,
-          matching: find.text('Add EN ➔ KO review note'),
+          matching: find.text('Add EN ➔ JA review note'),
         ),
         findsOneWidget,
       );
@@ -1118,9 +1327,8 @@ void main() {
         provider,
         'L1',
         'nouns',
-        '사과',
-        'apple',
-        language: 'ko',
+        'はし',
+        'bridge',
       );
       await openEdit(tester, provider, lesson);
 
@@ -1132,31 +1340,22 @@ void main() {
       await tester.tap(find.text('Hints'));
       await tester.pumpAndSettle();
       expect(find.widgetWithText(TextField, label), findsOneWidget);
-      expect(find.text('KO ➔ EN front hint'), findsOneWidget);
-      expect(find.text('EN ➔ KO front hint'), findsOneWidget);
+      expect(find.text('JA ➔ EN front hint'), findsOneWidget);
+      expect(find.text('EN ➔ JA front hint'), findsOneWidget);
     });
 
     testWidgets('hints start expanded when another card has the same front', (
       tester,
     ) async {
       final provider = await loadedProvider(tester);
-      await seed(
-        tester,
-        provider,
-        'L1',
-        'nouns',
-        '사과',
-        'apple',
-        language: 'ko',
-      );
+      await seed(tester, provider, 'L1', 'nouns', 'はし', 'bridge');
       final second = await seed(
         tester,
         provider,
         'L2',
         'nouns',
-        '사과',
-        'apology',
-        language: 'ko',
+        'はし',
+        'chopsticks',
       );
       await openEdit(tester, provider, second);
 
@@ -1171,28 +1370,19 @@ void main() {
       tester,
     ) async {
       final provider = await loadedProvider(tester);
-      await seed(
-        tester,
-        provider,
-        'L1',
-        'nouns',
-        '사과',
-        'apple',
-        language: 'ko',
-      );
+      await seed(tester, provider, 'L1', 'nouns', 'はし', 'bridge');
       final second = await seed(
         tester,
         provider,
         'L2',
         'nouns',
-        '사과',
-        'apology',
-        language: 'ko',
+        'はし',
+        'chopsticks',
       );
       await pumpWith(tester, provider, LessonDetailView(lessonId: second.id));
 
       expect(
-        find.textContaining('KO ➔ EN card has the same front as 사과 — apple'),
+        find.textContaining('JA ➔ EN card has the same front as はし — bridge'),
         findsOneWidget,
       );
 
@@ -1214,9 +1404,8 @@ void main() {
         provider,
         'L1',
         'nouns',
-        '사과',
-        'apple',
-        language: 'ko',
+        'はし',
+        'bridge',
       );
       await pumpWith(tester, provider, LessonDetailView(lessonId: lesson.id));
 
@@ -1232,9 +1421,8 @@ void main() {
           provider,
           'L1',
           'nouns',
-          '사과',
-          'apple',
-          language: 'ko',
+          'はし',
+          'bridge',
         );
         await pumpWith(tester, provider, LessonDetailView(lessonId: lesson.id));
 
