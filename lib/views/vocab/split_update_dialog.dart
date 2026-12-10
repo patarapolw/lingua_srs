@@ -252,11 +252,12 @@ class _SplitUpdateDialogState extends State<SplitUpdateDialog> {
             ],
             if (widget.examples.isNotEmpty) ...[
               const SizedBox(height: 16),
-              Text('Examples', style: theme.textTheme.titleSmall),
+              Text('Examples to remove', style: theme.textTheme.titleSmall),
               const SizedBox(height: 4),
               Text(
-                'Both words have these. Ticked sentences will be removed '
-                'from "$word"; the new word keeps them all.',
+                'Both words have these. Tick those that are only about the '
+                'new word: they are removed from "$word", and the new word '
+                'keeps them all.',
                 style: theme.textTheme.bodySmall,
               ),
               for (final sentence in widget.examples)

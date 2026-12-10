@@ -311,7 +311,7 @@ void main() {
       expect(find.byKey(const ValueKey('split-update-reading')), findsNothing);
       expect(find.byKey(const ValueKey('split-update-hanja')), findsNothing);
       expect(find.byKey(const ValueKey('split-update-tts')), findsNothing);
-      expect(find.text('Examples'), findsNothing);
+      expect(find.text('Examples to remove'), findsNothing);
     });
 
     testWidgets('the forms either word has, with the new word\'s', (
