@@ -2168,14 +2168,15 @@ class _SettingsViewState extends State<SettingsView> {
     AiQuestionSuggestions.learnerKey(_limitsLanguage!),
   );
 
-  /// The installed version, and the switch for the update check (#355).
+  /// The installed version, with the commit it was built from between
+  /// releases, and the switch for the update check (#355).
   List<Widget> _aboutSection(ThemeData theme, AppProvider provider) => [
     Text('About', style: theme.textTheme.titleSmall),
     const SizedBox(height: 8),
-    Text(
-      UpdateCheck.current == null
-          ? 'LinguaSRS'
-          : 'LinguaSRS ${UpdateCheck.current}',
+    // Selectable, so the version and commit can be copied into a report.
+    SelectableText(
+      UpdateCheck.versionLabel(UpdateCheck.current),
+      key: const ValueKey('app-version'),
     ),
     if (provider.updateCheckSupported)
       SwitchListTile(

@@ -28,6 +28,9 @@ jobs:
       url: https://lingua-srs.polv.cc/
     steps:
       - uses: actions/checkout@v7
+        with:
+          # The tags too, for About's commit (tool/git_describe.dart).
+          fetch-depth: 0
       - uses: subosito/flutter-action@v2
         with:
           channel: stable
@@ -35,7 +38,10 @@ jobs:
       - run: flutter pub get
       # CanvasKit is bundled rather than loaded from Google's CDN, so the
       # demo's own files all come from its own address, at its root.
-      - run: flutter build web --release --no-web-resources-cdn --base-href /
+      - run: dart tool/git_describe.dart
+      - run: >-
+          flutter build web --release --no-web-resources-cdn --base-href /
+          --dart-define-from-file=build/git_describe.json
       # The token is made from the "Edit Cloudflare Workers" template. It and
       # the account ID are repository secrets; neither is committed. The first
       # deploy creates the Worker and its custom domain.

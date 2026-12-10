@@ -34,10 +34,14 @@ A device that has a build signed with the debug key can't install one signed wit
 ## Building
 
 ```sh
-flutter build apk --release
+flutter build apk --release --dart-define=GIT_DESCRIBE=$(git describe --tags --always --dirty)
 ```
 
 Release builds don't include sync, so leave out `--dart-define-from-file=env.json` (see [using sync](sync-guide.md)).
+
+`GIT_DESCRIBE` says which commit a build is from. *About* in Settings shows it after the version, as in `LinguaSRS 1.0.0 (v1.0.0-45-gb3cdd30)`, unless it is that version's own tag, as on a release built from its tag. A build from the wrong commit, or with uncommitted changes (`-dirty`), shows it there.
+
+Pass it to builds you install yourself too. The `$(…)` works in Git Bash and PowerShell, not in `cmd`. Editors pass it from a file: the `lingua_srs (sync server …)` and `(logging …)` configurations for VS Code, Android Studio and IntelliJ, and the VS Code build tasks, first run `dart tool/git_describe.dart`, which writes `build/git_describe.json`, then build with `--dart-define-from-file=build/git_describe.json`. The plain `lingua_srs` configurations don't, so their builds show the version alone. CI's web demo builds pass it too, so the live demo's About shows the commit it was deployed from.
 
 Before uploading, check the signature with `apksigner` from the Android SDK's `build-tools`:
 

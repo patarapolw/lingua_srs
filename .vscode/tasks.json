@@ -2,6 +2,13 @@
     "version": "2.0.0",
     "tasks": [
         {
+            "label": "Flutter: write git describe",
+            "detail": "build/git_describe.json, for About to show the commit a build is from",
+            "type": "shell",
+            "command": "dart tool/git_describe.dart",
+            "problemMatcher": []
+        },
+        {
             "label": "Flutter: build debug apk",
             "type": "shell",
             "command": "flutter build apk --debug",
@@ -22,7 +29,8 @@
         {
             "label": "Flutter: build debug apk (sync server)",
             "type": "shell",
-            "command": "flutter build apk --debug --dart-define-from-file=env.json",
+            "command": "flutter build apk --debug --dart-define-from-file=env.json --dart-define-from-file=build/git_describe.json",
+            "dependsOn": ["Flutter: write git describe"],
             "problemMatcher": []
         },
         {
@@ -34,7 +42,15 @@
         {
             "label": "Flutter: build release apk (sync server, logging)",
             "type": "shell",
-            "command": "flutter build apk --release --dart-define-from-file=env.json --dart-define=REVIEW_LOG=true --dart-define=PERF_LOG=true",
+            "command": "flutter build apk --release --dart-define-from-file=env.json --dart-define=REVIEW_LOG=true --dart-define=PERF_LOG=true --dart-define-from-file=build/git_describe.json",
+            "dependsOn": ["Flutter: write git describe"],
+            "problemMatcher": []
+        },
+        {
+            "label": "Flutter: build windows release (sync server, logging)",
+            "type": "shell",
+            "command": "flutter build windows --release --no-tree-shake-icons --dart-define-from-file=env.json --dart-define=REVIEW_LOG=true --dart-define=PERF_LOG=true --dart-define-from-file=build/git_describe.json",
+            "dependsOn": ["Flutter: write git describe"],
             "problemMatcher": []
         },
         {
