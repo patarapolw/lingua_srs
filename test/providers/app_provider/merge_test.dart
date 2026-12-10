@@ -39,6 +39,7 @@ void main() {
         'merge shares progress and details, survivor progress wins',
         () async {
           only(l1).cardTargetToNative.repetitions = 3;
+          final absorbedId = only(l2).id;
           final record = await provider.mergeVocab(
             survivorId: only(l1).id,
             absorbedIds: [only(l2).id],
@@ -46,6 +47,9 @@ void main() {
           expect(record, isNotNull);
           expect(only(l2).id, only(l1).id);
           expect(only(l2).idIsExplicit, isTrue);
+          // So that importing its file again finds it (#501).
+          expect(only(l2).mergedFromIds, [absorbedId]);
+          expect(only(l1).mergedFromIds, isEmpty);
           expect(identical(only(l1).shared, only(l2).shared), isTrue);
           expect(only(l2).cardTargetToNative.repetitions, 3);
           expect(only(l1).audioUrl, 'https://a/2.mp3'); // blank survivor filled
@@ -129,6 +133,7 @@ void main() {
           expect(result.missing, 0);
           expect(only(l2).id, absorbedId);
           expect(only(l2).idIsExplicit, isFalse);
+          expect(only(l2).mergedFromIds, isEmpty);
           expect(identical(only(l1).shared, only(l2).shared), isFalse);
           expect(only(l2).cardTargetToNative.repetitions, 2);
           expect(only(l1).audioUrl, isNull);
@@ -179,6 +184,12 @@ void main() {
         );
         final reloaded = await reload();
         expect(reloaded.mergeHistory, hasLength(1));
+        expect(
+          reloaded.lessons
+              .expand((lesson) => lesson.vocabularies)
+              .expand((word) => word.mergedFromIds),
+          hasLength(1),
+        );
         final result = await reloaded.undoMerge(
           reloaded.mergeHistory.single.id,
         );

@@ -35,6 +35,22 @@ void main() {
     });
   });
 
+  test('the ids a word had before a merge are saved, only when it has '
+      'any (#501)', () {
+    final word = VocabItem(
+      id: 'pleco-PACE-0',
+      targetWord: '学生',
+      translation: 'student',
+      pos: 'noun',
+    );
+    expect(word.toJson().containsKey('mergedFromIds'), isFalse);
+    expect(VocabItem.fromJson(word.toJson()).mergedFromIds, isEmpty);
+
+    word.mergedFromIds.add('pleco-PCED-1');
+    expect(VocabItem.fromJson(word.toJson()).mergedFromIds, ['pleco-PCED-1']);
+    expect(word.copyAsNewWord().mergedFromIds, isEmpty);
+  });
+
   test('setForm sets each reading and form formOf reads', () {
     final word = VocabItem(
       id: 'hashi',

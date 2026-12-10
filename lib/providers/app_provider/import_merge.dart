@@ -120,6 +120,7 @@ mixin _ImportMergeArea on _AppProviderState {
       }
       if (lessonMatch == null) {
         if (previousVocab != null) {
+          _takeMergedId(importedVocab, previousVocab);
           _reuseProgress(importedVocab, previousVocab, lessonId: lesson.id);
         }
         newVocabularies.add(importedVocab);
@@ -328,6 +329,10 @@ mixin _ImportMergeArea on _AppProviderState {
       }
       return matchingId.first;
     }
+    final merged = vocabularies
+        .where((vocab) => vocab.mergedFromIds.contains(imported.id))
+        .firstOrNull;
+    if (merged != null) return merged;
     if (imported.idIsExplicit) return null;
 
     for (final vocab in vocabularies) {
@@ -346,6 +351,9 @@ mixin _ImportMergeArea on _AppProviderState {
     final index = <String, VocabItem>{};
     for (final vocab in _lessons.expand((lesson) => lesson.vocabularies)) {
       index.putIfAbsent(_progressIdentity(vocab), () => vocab);
+      for (final id in vocab.mergedFromIds) {
+        index.putIfAbsent('id:$id', () => vocab);
+      }
       index.putIfAbsent('text:${_vocabMeaningIdentity(vocab)}', () => vocab);
     }
     return index;
@@ -363,7 +371,10 @@ mixin _ImportMergeArea on _AppProviderState {
           (vocab.idIsExplicit
               ? null
               : index['text:${_vocabMeaningIdentity(vocab)}']);
-      if (previous != null) _reuseProgress(vocab, previous, lessonId: lessonId);
+      if (previous != null) {
+        _takeMergedId(vocab, previous);
+        _reuseProgress(vocab, previous, lessonId: lessonId);
+      }
       index.putIfAbsent(_progressIdentity(vocab), () => vocab);
       index.putIfAbsent('text:${_vocabMeaningIdentity(vocab)}', () => vocab);
     }
@@ -425,6 +436,10 @@ void _addVocabToIndexes(
   Map<String, List<VocabItem>> byMeaning,
 ) {
   byId.putIfAbsent(vocab.id, () => []).add(vocab);
+  // Found by the ids it had before a merge too, as its file still has them.
+  for (final id in vocab.mergedFromIds) {
+    byId.putIfAbsent(id, () => []).add(vocab);
+  }
   byMeaning.putIfAbsent(_vocabMeaningIdentity(vocab), () => []).add(vocab);
 }
 
@@ -433,9 +448,12 @@ void _removeVocabFromIndexes(
   Map<String, List<VocabItem>> byId,
   Map<String, List<VocabItem>> byMeaning,
 ) {
-  final idMatches = byId[vocab.id]!;
-  idMatches.removeWhere((candidate) => identical(candidate, vocab));
-  if (idMatches.isEmpty) byId.remove(vocab.id);
+  for (final id in {vocab.id, ...vocab.mergedFromIds}) {
+    final idMatches = byId[id];
+    if (idMatches == null) continue;
+    idMatches.removeWhere((candidate) => identical(candidate, vocab));
+    if (idMatches.isEmpty) byId.remove(id);
+  }
 
   final meaningIdentity = _vocabMeaningIdentity(vocab);
   final meaningMatches = byMeaning[meaningIdentity]!;
@@ -492,6 +510,18 @@ final _whitespace = RegExp(r'\s+');
 
 String _progressIdentity(VocabItem vocab) =>
     vocab.idIsExplicit ? 'id:${vocab.id}' : _vocabMeaningIdentity(vocab);
+
+/// Gives [imported] the id of [saved], the word it was merged into before,
+/// when [saved] was found by the id [imported] had then: it stays merged.
+void _takeMergedId(VocabItem imported, VocabItem saved) {
+  if (imported.id == saved.id || !saved.mergedFromIds.contains(imported.id)) {
+    return;
+  }
+  imported.mergedFromIds.add(imported.id);
+  imported
+    ..id = saved.id
+    ..idIsExplicit = true;
+}
 
 void _reuseProgress(VocabItem target, VocabItem source, {String? lessonId}) {
   if (!identical(target.shared, source.shared)) {

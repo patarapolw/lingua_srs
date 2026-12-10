@@ -4,16 +4,21 @@ import 'package:crypto/crypto.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lingua_srs/languages/chinese/pleco_flashcards.dart';
 import 'package:lingua_srs/providers/app_provider.dart';
+import 'package:lingua_srs/services/lesson/import_duplicates.dart';
 import 'package:lingua_srs/views/yaml_import_view.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../support/unit_test_storage.dart';
 
 /// A Pleco export of [cards], each `(headword, pinyin, definition,
-/// category, last reviewed in seconds or null)`.
+/// category, last reviewed in seconds or null)`, from the Pleco dictionary
+/// [dictionaries] gives at the card's index (PACE where it gives none), as
+/// the entry [entryIds] gives there (the index where it gives none).
 PickedMarkdownSource _export(
   List<(String, String, String, String, int?)> cards, {
   String name = 'flash-2612031019.xml',
+  List<String> dictionaries = const [],
+  List<int> entryIds = const [],
 }) {
   final xml = StringBuffer(
     '<?xml version="1.0" encoding="UTF-8"?><plecoflash formatversion="2">'
@@ -27,7 +32,8 @@ PickedMarkdownSource _export(
       '<headword charset="tc">$word</headword>'
       '<pron type="hypy" tones="numbers">$pinyin</pron>'
       '<defn>$defn</defn></entry>'
-      '<dictref dictid="PACE" entryid="$index"/>'
+      '<dictref dictid="${index < dictionaries.length ? dictionaries[index] : 'PACE'}" '
+      'entryid="${index < entryIds.length ? entryIds[index] : index}"/>'
       '<catassign category="$category"/>',
     );
     if (reviewed != null) {
@@ -284,6 +290,267 @@ void main() {
       await import(provider);
 
       expect(directions(provider), before);
+    });
+
+    group('duplicate words, before an import (#501)', () {
+      // The same headword from two Pleco dictionaries, in two categories.
+      PickedMarkdownSource twoDictionaries() => _export(
+        [
+          ('学生', 'xue2sheng5', 'noun student', 'A', reviewed),
+          ('学生', 'xue2sheng5', 'noun student; pupil', 'B', null),
+          ('学', 'xue2', 'verb study', 'B', null),
+        ],
+        dictionaries: ['PACE', 'PCED', 'PCED'],
+      );
+
+      Future<List<ImportDuplicate>> duplicates(
+        AppProvider provider,
+        PickedMarkdownSource source,
+      ) {
+        final files = parsePickedMarkdownSources([source], const {}).imports;
+        return provider.duplicatesBeforeImport(
+          [for (final file in files) file.preview],
+          reviews: [for (final file in files) ...file.reviews],
+        );
+      }
+
+      Future<void> importSource(
+        AppProvider provider,
+        PickedMarkdownSource source,
+      ) {
+        final files = parsePickedMarkdownSources([source], const {}).imports;
+        return provider.importLessonFiles(
+          [for (final file in files) file.preview],
+          reviews: [for (final file in files) ...file.reviews],
+          exported: exportedWordIds(files),
+        );
+      }
+
+      test('the same headword from two dictionaries is listed, once', () async {
+        final provider = await loaded();
+
+        final found = await duplicates(provider, twoDictionaries());
+
+        expect(found, hasLength(1));
+        expect(
+          {found.single.incoming.id, found.single.other.id},
+          {'pleco-PACE-0', 'pleco-PCED-1'},
+        );
+        // The reviewed card counts as studied, so its progress is kept.
+        final reviewedWord = found.single.incoming.id == 'pleco-PACE-0'
+            ? found.single.incoming
+            : found.single.other;
+        expect(reviewedWord.reviews, greaterThan(0));
+      });
+
+      test(
+        'merged as imported, the reviewed card keeps its progress',
+        () async {
+          final provider = await loaded();
+          final found = await duplicates(provider, twoDictionaries());
+          await importSource(provider, twoDictionaries());
+
+          final merged = await provider.mergeAfterImport([
+            (survivorId: 'pleco-PACE-0', absorbedIds: ['pleco-PCED-1']),
+          ]);
+
+          expect(found, hasLength(1));
+          expect(merged, 1);
+          final words = [
+            for (final lesson in provider.lessons)
+              for (final word in lesson.vocabularies) word.id,
+          ];
+          expect(words.where((id) => id == 'pleco-PACE-0'), isNotEmpty);
+          expect(words, isNot(contains('pleco-PCED-1')));
+        },
+      );
+
+      test('once merged, importing the export again neither lists nor '
+          'brings back the merged card', () async {
+        final provider = await loaded();
+        await importSource(provider, twoDictionaries());
+        await provider.mergeAfterImport([
+          (survivorId: 'pleco-PACE-0', absorbedIds: ['pleco-PCED-1']),
+        ]);
+
+        expect(await duplicates(provider, twoDictionaries()), isEmpty);
+        await importSource(provider, twoDictionaries());
+        final words = [
+          for (final lesson in provider.lessons)
+            for (final word in lesson.vocabularies) (word.id, word.targetWord),
+        ];
+        expect(
+          words.where((word) => word.$2 == '学生').map((w) => w.$1).toSet(),
+          {'pleco-PACE-0'},
+        );
+      });
+
+      test(
+        'importing the export, or a later one, again lists nothing',
+        () async {
+          final provider = await loaded();
+          await importSource(provider, twoDictionaries());
+
+          expect(await duplicates(provider, twoDictionaries()), isEmpty);
+          // A later export with the same cards and one more.
+          final later = _export(
+            [
+              ('学生', 'xue2sheng5', 'noun student', 'A', reviewed),
+              ('学生', 'xue2sheng5', 'noun student; pupil', 'B', null),
+              ('学', 'xue2', 'verb study', 'B', null),
+              ('老师', 'lao3shi1', 'noun teacher', 'B', null),
+            ],
+            name: 'flash-2612101019.xml',
+            dictionaries: ['PACE', 'PCED', 'PCED', 'PACE'],
+          );
+          expect(await duplicates(provider, later), isEmpty);
+        },
+      );
+
+      test('a headword read two ways is two words, though the meanings '
+          'overlap', () async {
+        final provider = await loaded();
+        // As 拧 níng and nǐng in a real HSK export: both "twist".
+        final heteronyms = _export([
+          ('拧', 'ning2', 'verb twist; wring', 'A', reviewed),
+          ('拧', 'ning3', 'verb twist; screw', 'A', null),
+        ]);
+
+        expect(await duplicates(provider, heteronyms), isEmpty);
+      });
+
+      test('an old deck, then Pleco over it, then the old deck deleted: '
+          'the progress stays, and a later export lists nothing', () async {
+        final provider = await loaded();
+        // The app's own lesson, studied before Pleco came in.
+        final old = await provider.importYaml(
+          '---\ntarget: zh-CN\nmeaning: en\nvocabulary:\n  words:\n'
+          '    - target: 学生\n      reading: xuésheng\n      meaning: student\n'
+          '    - target: 认真\n      reading: rènzhēn\n'
+          '      meaning: serious; earnest\n'
+          '---\n# Old deck\n',
+        );
+        final studied = old.vocabularies.first;
+        studied.cardTargetToNative.repetitions = 5;
+        final oldIds = {for (final word in old.vocabularies) word.id};
+        final pleco = _export([
+          ('学生', 'xue2sheng5', 'noun student; pupil', 'A', null),
+          ('认真', 'ren4zhen1', 'adjective conscientious; earnest', 'A', null),
+          ('老师', 'lao3shi1', 'noun teacher', 'A', null),
+        ]);
+
+        final found = await duplicates(provider, pleco);
+        expect(
+          {for (final pair in found) (pair.incoming.id, pair.other.id)},
+          {
+            ('pleco-PACE-0', studied.id),
+            ('pleco-PACE-1', old.vocabularies.last.id),
+          },
+        );
+        await importSource(provider, pleco);
+        // As the dialog picks: the studied word keeps its progress.
+        await provider.mergeAfterImport([
+          for (final pair in found)
+            (survivorId: pair.other.id, absorbedIds: [pair.incoming.id]),
+        ]);
+        await provider.deleteLesson(old.id);
+
+        final words = {
+          for (final lesson in provider.lessons)
+            for (final word in lesson.vocabularies) word.targetWord: word,
+        };
+        expect(words.keys, unorderedEquals(['学生', '认真', '老师']));
+        expect(words['学生']!.id, studied.id);
+        expect(words['学生']!.cardTargetToNative.repetitions, 5);
+
+        expect(await duplicates(provider, pleco), isEmpty);
+        await importSource(provider, pleco);
+        final after = [
+          for (final lesson in provider.lessons)
+            for (final word in lesson.vocabularies) word,
+        ];
+        expect(
+          after.map((word) => word.targetWord).toList()..sort(),
+          ['学生', '老师', '认真']..sort(),
+        );
+        expect(
+          after
+              .firstWhere((word) => word.targetWord == '学生')
+              .cardTargetToNative
+              .repetitions,
+          5,
+        );
+        expect(after.where((word) => oldIds.contains(word.id)), hasLength(2));
+      });
+
+      test('a merged card in a category new to a later export is the word '
+          'it was merged into there too', () async {
+        final provider = await loaded();
+        await importSource(provider, twoDictionaries());
+        await provider.mergeAfterImport([
+          (survivorId: 'pleco-PACE-0', absorbedIds: ['pleco-PCED-1']),
+        ]);
+        final survivor = provider.lessons
+            .expand((lesson) => lesson.vocabularies)
+            .firstWhere((word) => word.id == 'pleco-PACE-0');
+
+        await importSource(
+          provider,
+          _export(
+            [
+              ('学生', 'xue2sheng5', 'noun student', 'A', reviewed),
+              ('学生', 'xue2sheng5', 'noun student; pupil', 'B', null),
+              ('学', 'xue2', 'verb study', 'B', null),
+              ('学生', 'xue2sheng5', 'noun student; pupil', 'C', null),
+            ],
+            dictionaries: ['PACE', 'PCED', 'PCED', 'PCED'],
+            // The card of category B, in C too.
+            entryIds: [0, 1, 2, 1],
+          ),
+        );
+
+        final inC = provider.lessons
+            .firstWhere((lesson) => lesson.title == 'C')
+            .vocabularies
+            .single;
+        expect(inC.id, 'pleco-PACE-0');
+        expect(identical(inC.shared, survivor.shared), isTrue);
+      });
+
+      test('reviews a later export has for a merged card go to the word it '
+          'was merged into, where the newer progress wins', () async {
+        final provider = await loaded();
+        final old = await provider.importYaml(
+          '---\ntarget: zh-CN\nmeaning: en\nvocabulary:\n  words:\n'
+          '    - target: 学生\n      reading: xuésheng\n      meaning: student\n'
+          '---\n# Old deck\n',
+        );
+        final kept = old.vocabularies.single.id;
+        PickedMarkdownSource pleco(int? reviewedAt) => _export([
+          ('学生', 'xue2sheng5', 'noun student; pupil', 'A', reviewedAt),
+        ]);
+        await importSource(provider, pleco(null));
+        await provider.mergeAfterImport([
+          (survivorId: kept, absorbedIds: ['pleco-PACE-0']),
+        ]);
+        await provider.deleteLesson(old.id);
+
+        await importSource(provider, pleco(reviewed));
+
+        final word = provider.lessons.single.vocabularies.single;
+        expect(word.id, kept);
+        expect(
+          word.cardTargetToNative.lastReviewed,
+          DateTime.fromMillisecondsSinceEpoch(reviewed * 1000),
+        );
+      });
+
+      test('the saved lessons of an export made before do not count', () async {
+        final provider = await loaded();
+        await importSource(provider, export());
+
+        expect(await duplicates(provider, export()), isEmpty);
+      });
     });
   });
 

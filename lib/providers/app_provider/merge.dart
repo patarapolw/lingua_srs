@@ -125,6 +125,9 @@ mixin _MergeArea on _AppProviderState {
           shared.mergeImport(field, entry.shared.valueOf(field));
         }
       }
+      if (!entry.mergedFromIds.contains(entry.id)) {
+        entry.mergedFromIds.add(entry.id);
+      }
       entry
         ..id = survivor.id
         ..idIsExplicit = true
@@ -175,6 +178,7 @@ mixin _MergeArea on _AppProviderState {
         final i = unmatched.indexWhere((s) => s.matches(lesson.id, entry));
         if (i < 0) continue;
         final snapshot = unmatched.removeAt(i);
+        entry.mergedFromIds.remove(snapshot.previousId);
         entry
           ..id = snapshot.previousId
           ..idIsExplicit = snapshot.previousIdIsExplicit

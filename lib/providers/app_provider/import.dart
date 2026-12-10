@@ -144,7 +144,9 @@ mixin _ImportArea on _AppProviderState {
     final savedIds = <String>{};
     final savedMeanings = <String>{};
     for (final vocab in _lessons.expand((lesson) => lesson.vocabularies)) {
-      savedIds.add(vocab.id);
+      savedIds
+        ..add(vocab.id)
+        ..addAll(vocab.mergedFromIds);
       savedMeanings.add(_vocabMeaningIdentity(vocab));
     }
     final reviewed = <String, int>{};
@@ -313,6 +315,14 @@ mixin _ImportArea on _AppProviderState {
         languageOf.putIfAbsent(vocab.id, () => lesson.languageKey);
       }
     }
+    // A word merged into another (#501) is still in the export under its
+    // own id: its reviews go to the word it was merged into, where the
+    // newer progress wins ([ImportedReview.applyTo]).
+    for (final vocab in _lessons.expand((lesson) => lesson.vocabularies)) {
+      for (final id in vocab.mergedFromIds) {
+        byId.putIfAbsent(id, () => vocab);
+      }
+    }
     final logged = {
       for (final (index, entry) in _reviewLog.indexed)
         if (entry.isImported) entry.cardId: index,
@@ -368,7 +378,7 @@ mixin _ImportArea on _AppProviderState {
       if (vocab == null) continue;
       final card = vocab.cardNativeToTarget;
       final forward = vocab.cardTargetToNative;
-      final isNewWord = !known.contains(id);
+      final isNewWord = !known.contains(vocab.id);
       // A word imported before keeps a card when it is its last: the import
       // turns no card on for it.
       if (card.isEnabled &&
