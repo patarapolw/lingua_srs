@@ -815,6 +815,64 @@ const checks = {
     await app.shot('badges');
   },
 
+  /// #514: adding a word by hand to a Japanese lesson on a phone offers its
+  /// reading, and a TTS example in Japanese, not Korean; the word is saved
+  /// with its reading.
+  async 'phone-add-word-japanese'(app) {
+    await app.tap('Language:');
+    await app.tap(/Japanese/, { role: 'menuitem', settle: 1500 });
+    await app.tap('Eating out', { settle: 1500 });
+    if (await app.button('View Vocabulary').count()) {
+      await app.tap('View Vocabulary', { settle: 1500 });
+    }
+    const studyCount = async () =>
+      Number(
+        /Study \((\d+)\)/.exec(
+          await app.button(/^Study \(/).evaluate((e) => e.getAttribute('aria-label') ?? e.textContent),
+        )?.[1],
+      );
+    const before = await studyCount();
+    await app.tap('Add vocabulary');
+    await app.tap('Add manually', { role: 'menuitem', settle: 1200 });
+    // A word the samples don't have, so no duplicate is asked about.
+    await fill(app, 'Japanese *', '海苔');
+    await fill(app, 'Reading', 'のり');
+    await fill(app, 'English *', 'quorble');
+    await fill(app, 'Part of speech *', 'nouns');
+    // Opened by its title, at the left: its play button is at the right.
+    await app.page
+      .getByRole('group', { name: /^Text-to-speech/ })
+      .first()
+      .click({ position: { x: 24, y: 24 } });
+    await app.page.waitForTimeout(800);
+    // The example is the field's hint, shown while it has focus (in the
+    // screenshot; widget tests check its text).
+    await app.page
+      .getByRole('textbox', { name: 'TTS text (optional)' })
+      .locator('visible=true')
+      .last()
+      .click();
+    await app.page.waitForTimeout(500);
+    const korean = await app.page
+      .locator('[aria-label]')
+      .evaluateAll((all) =>
+        all
+          .map((e) => e.getAttribute('aria-label'))
+          .filter((label) => /Korean|세 개/.test(label)),
+      );
+    expect(korean.length === 0, `the dialog still speaks of Korean: ${korean}`);
+    await app.shot('add');
+    const cut = await app.overflowing();
+    await app.tap('Save', { exact: true, settle: 1500 });
+    // Saved, as one more card to study: the list puts it past the fold.
+    expect(
+      (await studyCount()) === before + 1,
+      `Study shows ${await studyCount()} cards, not ${before + 1}`,
+    );
+    await app.shot('added');
+    expect(cut.length === 0, `past the screen's edge:\n  ${[...new Set(cut)].join('\n  ')}`);
+  },
+
   /// #285: a backup made on a phone restores into a browser with no data.
   async 'phone-backup-restore'(app, { newApp }) {
     await app.importLessons([

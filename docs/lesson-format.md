@@ -453,4 +453,4 @@ vocabulary:
       meaning: "new word"
 ```
 
-For a single word, choose **Add → Add manually** instead; it asks only for the word, its meaning and part of speech. Everything else can be filled in later by editing the word.
+For a single word, choose **Add → Add manually** instead; it asks for the word, its meaning and part of speech, and offers its reading (*Reading*, or *Pinyin* for Chinese) and, folded under *Other forms*, the language's other forms (kanji, Hanja, simplified and traditional) (#514). Everything else can be filled in later by editing the word. Its *TTS text* field gives an example in the lesson's language: `みっつ` for `3つ`, `세 개` for `3개`, `三个` for `3个`.
