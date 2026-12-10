@@ -400,8 +400,9 @@ function duplicateLessons(count, duplicates) {
 
 // ---------------------------------------------------------------- checks
 
-/// #478: a word copied as a new word is a split that can be undone. The
-/// snack bar's Undo shows over the word editor, not under its barrier; the
+/// #478: a word copied as a new word is a split that can be undone. Saving
+/// it offers to update the word copied from; the snack bar's Undo shows
+/// over the word editor, not under its barrier; the
 /// ⋮ menu's *Undo split…* asks first, then removes the copy. Fails if
 /// anything reaches past the window's edge.
 async function splitUndo(app) {
@@ -431,11 +432,16 @@ async function splitUndo(app) {
     (await meaning.inputValue()) === 'hi',
     `the meaning field shows "${await meaning.inputValue()}", not "hi"`,
   );
-  await app.tap('Save', { settle: 600 });
+  await app.tap('Save', { settle: 1000 });
+  // The offer to update the word copied from (#478), skipped here.
+  await app.button('Skip', { exact: true }).waitFor();
+  await app.shot('update-original');
+  const cut = await app.overflowing();
+  await app.tap('Skip', { exact: true, settle: 600 });
   // The snack bar, over the editor: its Undo can be tapped.
   await app.button('Undo', { exact: true }).waitFor();
   await app.shot('undo-snack-bar');
-  const cut = await app.overflowing();
+  cut.push(...(await app.overflowing()));
   await app.tap('More word actions');
   await app.shot('menu');
   cut.push(...(await app.overflowing()));

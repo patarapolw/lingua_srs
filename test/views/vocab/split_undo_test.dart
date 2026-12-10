@@ -223,6 +223,35 @@ void main() {
       );
     });
 
+    test('examples moved off the original go back to it', () {
+      final updated = record.withOriginalUpdate(
+        const SplitOriginalUpdate(
+          before: SplitSense(word: '行', meaning: 'to walk; row'),
+          after: SplitSense(word: '行', meaning: 'to walk'),
+          movedSentenceIds: ['a', 'b'],
+        ),
+      );
+      expect(
+        SplitUndoDialog.consequences(
+          updated,
+          const VocabSplitUndoPreview(
+            found: true,
+            reviews: 0,
+            edited: false,
+            examplesRemoved: 0,
+            examplesKept: 0,
+            examplesReturned: 2,
+          ),
+        ),
+        [
+          'It has no reviews yet.',
+          '2 examples moved to it go back to "行".',
+          '"行" gets back its meaning and reading from before the split, '
+              'unless edited since.',
+        ],
+      );
+    });
+
     test('a word just split: no reviews, nothing more', () {
       expect(
         SplitUndoDialog.consequences(

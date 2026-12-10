@@ -243,4 +243,100 @@ void main() {
       expect(provider.withoutSplitPairs(suggestion), same(suggestion));
     });
   });
+
+  group('updating the original after the split', () {
+    test(
+      'offers the examples both words have, and only on the original',
+      () async {
+        final (hang, record, added) = await splitHang();
+        final shared = provider.examplesSharedBy(record);
+        expect([for (final s in shared) s.id], [xing.sentenceIds[1]]);
+        expect(provider.updatableSplitsOf(xing.id), [record]);
+        expect(provider.updatableSplitsOf(hang.id), isEmpty);
+      },
+    );
+
+    test('changes the meaning, reading and text-to-speech, and moves the '
+        'examples ticked', () async {
+      final (hang, record, _) = await splitHang();
+      final moved = xing.sentenceIds[1];
+      await provider.updateOriginalAfterSplit(
+        record.id,
+        meaning: 'to walk',
+        reading: 'xing2',
+        ttsText: '行走',
+        move: [moved],
+      );
+
+      expect(xing.translation, 'to walk');
+      expect(xing.ttsText, '行走');
+      expect(xing.sentenceIds, hasLength(1));
+      expect(xing.sentenceIds, isNot(contains(moved)));
+      expect(hang.sentenceIds, contains(moved));
+      expect(provider.getSentenceById(moved), isNotNull);
+      final update = provider.splitHistory.single.originalUpdate!;
+      expect(update.before.meaning, 'to walk; to go');
+      expect(update.after.meaning, 'to walk');
+      expect(update.ttsBefore, isNull);
+      expect(update.ttsAfter, '行走');
+      expect(update.movedSentenceIds, [moved]);
+
+      final again = await reload();
+      addTearDown(again.dispose);
+      final reloaded = again.lessons.single.vocabularies.first;
+      expect(reloaded.translation, 'to walk');
+      expect(reloaded.sentenceIds, isNot(contains(moved)));
+      expect(
+        again.splitHistory.single.originalUpdate?.after.meaning,
+        'to walk',
+      );
+    });
+
+    test('a second update keeps the first one\'s before', () async {
+      final (_, record, _) = await splitHang();
+      final moved = xing.sentenceIds[1];
+      await provider.updateOriginalAfterSplit(
+        record.id,
+        meaning: 'to walk',
+        reading: 'xing2',
+        move: [moved],
+      );
+      await provider.updateOriginalAfterSplit(
+        record.id,
+        meaning: 'to walk; to travel',
+        reading: 'xing2',
+      );
+      final update = provider.splitHistory.single.originalUpdate!;
+      expect(update.before.meaning, 'to walk; to go');
+      expect(update.after.meaning, 'to walk; to travel');
+      expect(update.movedSentenceIds, [moved]);
+    });
+
+    test('undo gives the moved examples back, and the fields not edited '
+        'since', () async {
+      final (_, record, _) = await splitHang();
+      final examples = List.of(xing.sentenceIds);
+      await provider.updateOriginalAfterSplit(
+        record.id,
+        meaning: 'to walk',
+        reading: 'xing',
+        ttsText: '行走',
+        move: [examples[1]],
+      );
+      // Edited since: kept.
+      xing.reading = 'xíng';
+
+      final preview = provider.splitUndoPreview(provider.splitHistory.single);
+      expect(preview.examplesReturned, 1);
+      expect(preview.examplesKept, 0);
+
+      await provider.undoSplit(record.id);
+      expect(lesson.vocabularies, [xing]);
+      expect(xing.sentenceIds, unorderedEquals(examples));
+      expect(xing.translation, 'to walk; to go');
+      expect(xing.reading, 'xíng');
+      expect(xing.ttsText, isNull);
+      expect(provider.getSentenceById(examples[1]), isNotNull);
+    });
+  });
 }

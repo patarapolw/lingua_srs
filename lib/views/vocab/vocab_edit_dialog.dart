@@ -13,6 +13,7 @@ import '../../models/lesson.dart';
 import '../../models/sentence.dart';
 import '../../models/srs_card.dart';
 import '../../models/vocab_item.dart';
+import '../../models/vocab_split_record.dart';
 import '../../providers/app_provider.dart';
 import '../../services/audio/tts_text.dart';
 import '../../widgets/audio/audio_button.dart';
@@ -29,6 +30,7 @@ import 'similar_meanings_dialog.dart';
 import 'similar_search_dialog.dart';
 import 'split_sense_dialog.dart';
 import 'split_undo.dart';
+import 'split_update_dialog.dart';
 import 'vocab_merge_dialogs.dart';
 import '../../services/search/text_search.dart';
 import '../../services/yaml_parser_service.dart';
@@ -165,7 +167,7 @@ class _VocabEditDialogState extends State<VocabEditDialog>
   String? _posError;
 
   /// [_formState] as the dialog opened, to tell whether anything was edited.
-  late final List<Object?> _openedState;
+  late List<Object?> _openedState;
 
   /// The form's text fields, so the leave question follows typing.
   late final Listenable _fields;
@@ -811,12 +813,14 @@ class _VocabEditDialogState extends State<VocabEditDialog>
   Widget _moreMenu() {
     final provider = context.watch<AppProvider>();
     final splits = provider.undoableSplitsOf(widget.vocab.id);
+    final updatable = provider.updatableSplitsOf(widget.vocab.id);
     return PopupMenuButton<String>(
       tooltip: 'More word actions',
       onSelected: (action) => switch (action) {
         'copy' => _copyAsNewWord(),
         'split' => _splitOffSense(),
         'undo-split' => _undoSplit(),
+        'update-split' => _updateAfterSplit(),
         _ => null,
       },
       itemBuilder: (_) => [
@@ -838,6 +842,15 @@ class _VocabEditDialogState extends State<VocabEditDialog>
               contentPadding: EdgeInsets.zero,
             ),
           ),
+        if (updatable.isNotEmpty)
+          const PopupMenuItem(
+            value: 'update-split',
+            child: ListTile(
+              leading: Icon(Icons.edit_note),
+              title: Text('Update after split…'),
+              contentPadding: EdgeInsets.zero,
+            ),
+          ),
         if (splits.isNotEmpty)
           PopupMenuItem(
             value: 'undo-split',
@@ -849,6 +862,60 @@ class _VocabEditDialogState extends State<VocabEditDialog>
             ),
           ),
       ],
+    );
+  }
+
+  /// *Update after split…*: picks one of the splits off this word when there
+  /// are several, then offers [SplitUpdateDialog] for it.
+  Future<void> _updateAfterSplit() async {
+    final splits = context.read<AppProvider>().updatableSplitsOf(
+      widget.vocab.id,
+    );
+    if (splits.isEmpty) return;
+    final record = splits.length == 1
+        ? splits.single
+        : await showDialog<VocabSplitRecord>(
+            context: context,
+            builder: (_) => SplitPickerDialog(
+              splits: splits,
+              title: 'Update after which split?',
+            ),
+          );
+    if (record == null || !mounted) return;
+    await _offerUpdate(record.newId);
+  }
+
+  /// Offers to change this word after the word [newId] was split off it
+  /// ([offerSplitUpdate]), and keeps this form in step with what is saved.
+  /// When nothing else was edited here, the form stays unchanged.
+  Future<void> _offerUpdate(String newId) async {
+    final provider = context.read<AppProvider>();
+    final record = provider.splitInto(newId);
+    if (record == null || record.originalId != widget.vocab.id) return;
+    await offerSplitUpdate(
+      context,
+      record,
+      apply: (change) async {
+        final unedited = !_hasChanges;
+        await provider.updateOriginalAfterSplit(
+          record.id,
+          meaning: change.meaning,
+          reading: change.reading,
+          ttsText: change.ttsText,
+          move: change.move,
+        );
+        if (!mounted) return;
+        setState(() {
+          _translationCtrl.text = widget.vocab.translation;
+          _readingCtrl.text = widget.vocab.reading;
+          _ttsCtrl.text = widget.vocab.ttsText ?? '';
+          _sentenceIds = [
+            for (final id in _sentenceIds)
+              if (!change.move.contains(id)) id,
+          ];
+          if (unedited) _openedState = _formState();
+        });
+      },
     );
   }
 
@@ -873,6 +940,7 @@ class _VocabEditDialogState extends State<VocabEditDialog>
       widget.vocab,
       lessonId: lessonId,
       targetLanguage: lesson?.targetLanguage ?? '',
+      afterSave: (word) => _offerUpdate(word.id),
     );
     if (added.isEmpty || !mounted) return;
     final message = added.length == 1
@@ -892,6 +960,8 @@ class _VocabEditDialogState extends State<VocabEditDialog>
       copyOf: widget.vocab,
     );
     if (saved != true || !mounted) return;
+    await _offerUpdate(copy.id);
+    if (!mounted) return;
     showSplitUndoSnackBar(
       ScaffoldMessenger.of(context),
       context.read<AppProvider>(),

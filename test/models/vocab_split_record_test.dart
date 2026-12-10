@@ -66,4 +66,30 @@ void main() {
     expect(record.links('xing', 'other'), isFalse);
     expect(record.label, '行 (xing2) — to walk; to go → 行 (hang2) — row');
   });
+
+  test('an update of the original round-trips, and is kept apart', () {
+    final updated = record.withOriginalUpdate(
+      const SplitOriginalUpdate(
+        before: SplitSense(
+          word: '行',
+          meaning: 'to walk; row',
+          reading: 'xing2',
+        ),
+        after: SplitSense(word: '行', meaning: 'to walk', reading: 'xing2'),
+        ttsBefore: null,
+        ttsAfter: '行走',
+        movedSentenceIds: ['s2'],
+      ),
+    );
+    expect(record.originalUpdate, isNull);
+    final back = VocabSplitRecord.fromJson(updated.toJson());
+    final update = back.originalUpdate!;
+    expect(update.before.meaning, 'to walk; row');
+    expect(update.after.meaning, 'to walk');
+    expect(update.ttsBefore, isNull);
+    expect(update.ttsAfter, '行走');
+    expect(update.movedSentenceIds, ['s2']);
+    expect(back.saved, record.saved);
+    expect(back.addedSentenceIds, ['s1']);
+  });
 }

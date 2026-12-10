@@ -45,6 +45,57 @@ class SplitSense {
   int get hashCode => Object.hash(word, meaning, reading);
 }
 
+/// What the learner changed on the word split from, after the split
+/// (`SplitUpdateDialog`): its meaning, reading and text-to-speech before and
+/// after, and the examples moved to the new word, which it no longer has.
+/// Undoing the split puts back the fields not edited since, and the
+/// examples.
+class SplitOriginalUpdate {
+  const SplitOriginalUpdate({
+    required this.before,
+    required this.after,
+    this.ttsBefore,
+    this.ttsAfter,
+    this.movedSentenceIds = const [],
+  });
+
+  /// The original's word, meaning and reading before the first update and
+  /// after the last.
+  final SplitSense before;
+  final SplitSense after;
+
+  /// Its text-to-speech text before and after; null for none.
+  final String? ttsBefore;
+  final String? ttsAfter;
+
+  /// The examples removed from the original, kept on the new word.
+  final List<String> movedSentenceIds;
+
+  Map<String, dynamic> toJson() => {
+    'before': before.toJson(),
+    'after': after.toJson(),
+    'ttsBefore': ?ttsBefore,
+    'ttsAfter': ?ttsAfter,
+    if (movedSentenceIds.isNotEmpty) 'movedSentenceIds': movedSentenceIds,
+  };
+
+  factory SplitOriginalUpdate.fromJson(Map<String, dynamic> json) =>
+      SplitOriginalUpdate(
+        before: SplitSense.fromJson(
+          Map<String, dynamic>.from(json['before'] as Map),
+        ),
+        after: SplitSense.fromJson(
+          Map<String, dynamic>.from(json['after'] as Map),
+        ),
+        ttsBefore: json['ttsBefore'] as String?,
+        ttsAfter: json['ttsAfter'] as String?,
+        movedSentenceIds: [
+          for (final id in json['movedSentenceIds'] as List? ?? const [])
+            id as String,
+        ],
+      );
+}
+
 /// One split: the word it was split from, the new word saved, and how.
 /// Its scope is the pair of words, and through their lessons a language;
 /// it syncs as one record per split.
@@ -60,6 +111,7 @@ class VocabSplitRecord {
     required this.saved,
     this.suggested,
     this.addedSentenceIds = const [],
+    this.originalUpdate,
   });
 
   /// [source] of a sense an AI suggested.
@@ -94,6 +146,25 @@ class VocabSplitRecord {
   /// still has them.
   final List<String> addedSentenceIds;
 
+  /// What the learner changed on the original after the split, if anything.
+  final SplitOriginalUpdate? originalUpdate;
+
+  /// This record with [update] in place of [originalUpdate].
+  VocabSplitRecord withOriginalUpdate(SplitOriginalUpdate update) =>
+      VocabSplitRecord(
+        id: id,
+        createdAt: createdAt,
+        source: source,
+        originalId: originalId,
+        original: original,
+        newId: newId,
+        lessonId: lessonId,
+        saved: saved,
+        suggested: suggested,
+        addedSentenceIds: addedSentenceIds,
+        originalUpdate: update,
+      );
+
   bool get isAi => source == sourceAi;
 
   /// Whether this split is between the words [a] and [b], either way round.
@@ -119,10 +190,12 @@ class VocabSplitRecord {
     'saved': saved.toJson(),
     if (suggested case final suggested?) 'suggested': suggested.toJson(),
     if (addedSentenceIds.isNotEmpty) 'addedSentenceIds': addedSentenceIds,
+    if (originalUpdate case final update?) 'originalUpdate': update.toJson(),
   };
 
   factory VocabSplitRecord.fromJson(Map<String, dynamic> json) {
     final suggested = json['suggested'];
+    final update = json['originalUpdate'];
     return VocabSplitRecord(
       id: json['id'] as String,
       createdAt: loadedTime(json['createdAt'] as String),
@@ -143,6 +216,9 @@ class VocabSplitRecord {
         for (final id in json['addedSentenceIds'] as List? ?? const [])
           id as String,
       ],
+      originalUpdate: update is Map
+          ? SplitOriginalUpdate.fromJson(Map<String, dynamic>.from(update))
+          : null,
     );
   }
 }
@@ -156,6 +232,7 @@ class VocabSplitUndoPreview {
     required this.edited,
     required this.examplesRemoved,
     required this.examplesKept,
+    this.examplesReturned = 0,
   });
 
   /// Whether the new word is still saved; when not (deleted, or merged into
@@ -175,4 +252,7 @@ class VocabSplitUndoPreview {
   /// Examples the new word has that the split didn't add (linked or made
   /// since) and no other word uses: kept in the Sentence Pool.
   final int examplesKept;
+
+  /// Examples moved off the original after the split, given back to it.
+  final int examplesReturned;
 }

@@ -113,10 +113,12 @@ mixin _SplitArea on _AppProviderState {
     final examples = {for (final vocab in words) ...vocab.sentenceIds};
     final usedElsewhere = _sentencesUsedOutside(record.newId);
     final added = record.addedSentenceIds.toSet();
+    final returned = _examplesToReturn(record);
     var removed = 0;
     var kept = 0;
     for (final id in {...examples, ...added}) {
       if (usedElsewhere.contains(id) || getSentenceById(id) == null) continue;
+      if (returned.contains(id)) continue;
       if (added.contains(id)) {
         removed++;
       } else {
@@ -131,7 +133,137 @@ mixin _SplitArea on _AppProviderState {
       edited: _senseOf(word) != record.saved,
       examplesRemoved: removed,
       examplesKept: kept,
+      examplesReturned: returned.length,
     );
+  }
+
+  /// The entries of the word split from in [record], in every lesson.
+  List<VocabItem> _originalsOf(VocabSplitRecord record) => [
+    for (final lesson in _lessons)
+      for (final vocab in lesson.vocabularies)
+        if (vocab.id == record.originalId) vocab,
+  ];
+
+  /// The word split from in [record] and its lesson, when it and the new
+  /// word are both still saved: what [SplitUpdateDialog] changes.
+  ({VocabItem vocab, Lesson lesson})? splitOriginal(VocabSplitRecord record) {
+    if (splitInto(record.newId) == null) return null;
+    for (final lesson in _lessons) {
+      for (final vocab in lesson.vocabularies) {
+        if (vocab.id == record.originalId) {
+          return (vocab: vocab, lesson: lesson);
+        }
+      }
+    }
+    return null;
+  }
+
+  /// The examples moved off the original after [record]'s split that undo
+  /// gives back: still in the pool, and the original still saved.
+  Set<String> _examplesToReturn(VocabSplitRecord record) {
+    final moved = record.originalUpdate?.movedSentenceIds ?? const [];
+    if (moved.isEmpty || _originalsOf(record).isEmpty) return const {};
+    return {
+      for (final id in moved)
+        if (getSentenceById(id) != null) id,
+    };
+  }
+
+  /// The examples [SplitUpdateDialog] offers to move from the original of
+  /// [record] to its new word: those both have, in the original's order.
+  List<Sentence> examplesSharedBy(VocabSplitRecord record) {
+    final originals = _originalsOf(record);
+    final newWords = [
+      for (final lesson in _lessons)
+        for (final vocab in lesson.vocabularies)
+          if (vocab.id == record.newId) vocab,
+    ];
+    if (originals.isEmpty || newWords.isEmpty) return const [];
+    final onNew = {for (final vocab in newWords) ...vocab.sentenceIds};
+    return [
+      for (final id in {for (final vocab in originals) ...vocab.sentenceIds})
+        if (onNew.contains(id)) ?getSentenceById(id),
+    ];
+  }
+
+  /// The splits whose original is [vocabId] and whose new word is still
+  /// saved, newest first: those *Update after split…* offers.
+  List<VocabSplitRecord> updatableSplitsOf(String vocabId) => [
+    for (final record in undoableSplitsOf(vocabId))
+      if (record.originalId == vocabId) record,
+  ];
+
+  /// Changes the word split from in [record] after the split, as the
+  /// learner chose in [SplitUpdateDialog] (#478): its [meaning] and
+  /// [reading], in each entry that still has the ones shown, its
+  /// text-to-speech text [ttsText], and the examples [move] removed from it
+  /// (the new word keeps them). The record keeps what changed, for undo.
+  Future<void> updateOriginalAfterSplit(
+    String recordId, {
+    required String meaning,
+    required String reading,
+    String? ttsText,
+    List<String> move = const [],
+  }) async {
+    final index = _splitHistory.indexWhere((r) => r.id == recordId);
+    if (index < 0) return;
+    final record = _splitHistory[index];
+    final originals = _originalsOf(record);
+    if (originals.isEmpty) return;
+    final shown = originals.first;
+    final before = _senseOf(shown);
+    final ttsBefore = shown.ttsText;
+    final moving = move.toSet();
+    for (final vocab in originals) {
+      if (vocab.translation == before.meaning) vocab.translation = meaning;
+      if (vocab.reading == before.reading) vocab.reading = reading;
+      // Its marking of them stays, unused, for undo to find.
+      vocab.sentenceIds = [
+        for (final id in vocab.sentenceIds)
+          if (!moving.contains(id)) id,
+      ];
+    }
+    // Shared by every entry of the word.
+    if (shown.ttsText != ttsText) shown.ttsText = ttsText;
+    final previous = record.originalUpdate;
+    final update = SplitOriginalUpdate(
+      before: previous?.before ?? before,
+      after: _senseOf(shown),
+      ttsBefore: previous == null ? ttsBefore : previous.ttsBefore,
+      ttsAfter: shown.ttsText,
+      movedSentenceIds: {...?previous?.movedSentenceIds, ...moving}.toList(),
+    );
+    _splitHistory = [..._splitHistory]
+      ..[index] = record.withOriginalUpdate(update);
+    await StorageService.saveSplitHistory(_splitHistory);
+    await saveState();
+  }
+
+  /// Puts back on the original what [record]'s update changed: the examples
+  /// moved off it, and its meaning, reading and text-to-speech where they
+  /// are still as the update left them.
+  void _revertOriginalUpdate(VocabSplitRecord record) {
+    final update = record.originalUpdate;
+    if (update == null) return;
+    final returned = _examplesToReturn(record);
+    final originals = _originalsOf(record);
+    for (final vocab in originals) {
+      if (vocab.translation == update.after.meaning) {
+        vocab.translation = update.before.meaning;
+      }
+      if (vocab.reading == update.after.reading) {
+        vocab.reading = update.before.reading;
+      }
+      for (final id in update.movedSentenceIds) {
+        if (returned.contains(id) && !vocab.sentenceIds.contains(id)) {
+          vocab.sentenceIds = [...vocab.sentenceIds, id];
+        }
+      }
+    }
+    final shown = originals.firstOrNull;
+    if (shown != null && shown.ttsText == update.ttsAfter) {
+      shown.ttsText = update.ttsBefore;
+    }
   }
 
   /// The ids of the sentences words other than [vocabId] use as examples.
@@ -144,7 +276,9 @@ mixin _SplitArea on _AppProviderState {
   /// Undoes the split [recordId]: the new word is removed from every lesson
   /// that has it, with its progress, and the examples the split added to
   /// the Sentence Pool go too unless another word uses them. The word split
-  /// from is left as it is: it kept the examples copied to the new word.
+  /// from kept the examples copied to the new word; those moved off it since
+  /// ([updateOriginalAfterSplit]) come back, as do its meaning, reading and
+  /// text-to-speech where they are as that update left them.
   /// Examples the new word got since the split stay in the pool. The record
   /// is deleted, and is gone on other devices once they sync.
   ///
@@ -162,6 +296,7 @@ mixin _SplitArea on _AppProviderState {
       );
     }
     final preview = splitUndoPreview(record);
+    _revertOriginalUpdate(record);
     for (final lesson in _lessons) {
       lesson.vocabularies.removeWhere((vocab) => vocab.id == record.newId);
     }
