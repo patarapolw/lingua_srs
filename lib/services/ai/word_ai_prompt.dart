@@ -15,11 +15,19 @@ class WordAiPrompt {
   /// saved example sentences as written, the AI may also suggest another
   /// sense of the word as a new word ([NewWordSuggestions]); it is left
   /// null when the chat cannot add one, as when the word is not known.
+  ///
+  /// [reading] is the word's saved reading (pinyin, kana), so the AI knows
+  /// which reading the meaning is for (#479). With [firstAnswer], the answer
+  /// is the chat's first, and it also mentions the word's other common
+  /// meanings and readings ([otherSensesInstructions]); later answers only
+  /// do when asked, so a long chat doesn't repeat them.
   static String systemPrompt({
     required String targetLanguage,
     required String meaningLanguage,
     required String targetWord,
     required String translation,
+    String reading = '',
+    bool firstAnswer = false,
     String? sentenceTarget,
     String? sentenceTranslation,
     int? sentenceCount,
@@ -30,7 +38,7 @@ class WordAiPrompt {
     return [
       'You are a helpful language-learning tutor.',
       'The learner is studying $targetLanguage with $meaningLanguage support.',
-      'Vocabulary: "$targetWord" means "$translation".',
+      'Vocabulary: "$targetWord"${_reading(reading)} means "$translation".',
       if (sentence != null)
         'Example sentence: "$sentence"${_translation(sentenceMeaning)}.',
       if (sentence != null) ...[
@@ -38,6 +46,11 @@ class WordAiPrompt {
         'The latest question starts with a "$contextLabel" note. If it differs from earlier messages, the learner has moved on to that sentence: answer about it, not about an earlier one.',
       ],
       'Answer questions about this vocabulary and example sentence clearly. Explain nuances and usage when useful.',
+      otherSensesInstructions(
+        targetWord: targetWord,
+        translation: translation,
+        firstAnswer: firstAnswer,
+      ),
       'Format your answer using Markdown.',
       examplesYamlInstructions(
         targetLanguage: targetLanguage,
@@ -53,10 +66,31 @@ class WordAiPrompt {
           meaningLanguage: meaningLanguage,
           targetWord: targetWord,
           translation: translation,
+          otherSenses: firstAnswer,
         ),
       ],
     ].join('\n');
   }
+
+  /// When the AI mentions the meanings and readings of [targetWord] that its
+  /// saved meaning, [translation], doesn't cover (#479): in the
+  /// [firstAnswer] of a chat, in one short line, only the common ones; in
+  /// later answers, only when the learner asks.
+  static String otherSensesInstructions({
+    required String targetWord,
+    required String translation,
+    required bool firstAnswer,
+  }) => firstAnswer
+      ? 'This is the first answer about "$targetWord" in this conversation. '
+            'At its end, in one short line, also mention the other meanings '
+            'and readings of "$targetWord" that "$translation" does not '
+            'cover, if they are common enough: in everyday use, or in '
+            'standard learner dictionaries. For example, for Chinese 行 '
+            'saved as "to walk": "行 is also háng, *row; profession*, as in '
+            '银行". Leave out rare, literary and dialect senses, and leave the '
+            'line out when there are none.'
+      : 'Mention other meanings or readings of "$targetWord" only when the '
+            'learner asks about them: the first answer already did.';
 
   /// A word with this many example sentences or fewer gets new ones in every
   /// answer, so the learner has more to practise with.
@@ -163,6 +197,11 @@ class WordAiPrompt {
     1 => 'one example sentence',
     _ => '$count example sentences',
   };
+
+  static String _reading(String reading) {
+    final trimmed = reading.trim();
+    return trimmed.isEmpty ? '' : ' (reading: "$trimmed")';
+  }
 
   static String _translation(String? text) =>
       text == null ? '' : ' (translation: "$text")';
