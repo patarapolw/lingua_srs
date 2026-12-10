@@ -369,9 +369,8 @@ void main() {
       expect(xing.traditional, '行走');
     });
 
-    test('changes its part of speech, notes and hints, and undo puts back '
+    test('changes its part of speech and hints, and undo puts back '
         'those not edited since', () async {
-      xing.notes = 'Two senses.';
       final (_, record, _) = await splitHang();
       await provider.updateOriginalAfterSplit(
         record.id,
@@ -379,17 +378,15 @@ void main() {
         reading: 'xing2',
         details: {
           'pos': 'motion verbs',
-          'notes': '',
           'hint': 'to walk',
           'targetToNativeHint': 'xíng',
         },
       );
       expect(xing.pos, 'motion verbs');
-      expect(xing.notes, isEmpty);
       expect(xing.disambiguation, 'to walk');
       expect(xing.cardTargetToNative.frontHint, 'xíng');
       final update = provider.splitHistory.single.originalUpdate!;
-      expect(update.detailsBefore, {'pos': 'verbs', 'notes': 'Two senses.'});
+      expect(update.detailsBefore, {'pos': 'verbs'});
       expect(update.detailsAfter, {
         'pos': 'motion verbs',
         'hint': 'to walk',
@@ -407,7 +404,6 @@ void main() {
       xing.disambiguation = 'to walk, on foot';
       await provider.undoSplit(record.id);
       expect(xing.pos, 'verbs');
-      expect(xing.notes, 'Two senses.');
       expect(xing.cardTargetToNative.frontHint, isEmpty);
       expect(xing.disambiguation, 'to walk, on foot');
     });

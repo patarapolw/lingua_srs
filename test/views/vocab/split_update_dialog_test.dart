@@ -402,7 +402,9 @@ vocabulary:
         expect(find.byKey(ValueKey('split-update-$key')), findsOneWidget);
       }
       expect(find.text('The new word: vehicle'), findsOneWidget);
-      expect(find.text('Also a belly.'), findsOneWidget);
+      expect(find.text('The new word: ship'), findsOneWidget);
+      // Not a field to compare with the new word's: left to the editor.
+      expect(find.text('Also a belly.'), findsNothing);
       // Empty on both: left to the editor.
       for (final key in [
         'reading',
@@ -424,11 +426,7 @@ vocabulary:
       await tester.tap(find.widgetWithText(FilledButton, 'Save'));
       await tester.pumpAndSettle();
       expect(change!.forms, isEmpty);
-      expect(change!.details, {
-        'pos': 'nouns',
-        'notes': 'Also a belly.',
-        'hint': 'fruit',
-      });
+      expect(change!.details, {'pos': 'nouns', 'hint': 'fruit'});
       expect(change!.reading, '');
       expect(change!.ttsText, isNull);
     });

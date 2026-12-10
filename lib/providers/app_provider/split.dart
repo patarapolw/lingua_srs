@@ -57,7 +57,6 @@ mixin _SplitArea on _AppProviderState {
   /// The detail [field] of [vocab] ([SplitOriginalUpdate.detailFields]).
   static String _detailOf(VocabItem vocab, String field) => switch (field) {
     'pos' => vocab.pos,
-    'notes' => vocab.notes,
     'hint' => vocab.disambiguation,
     'targetToNativeHint' => vocab.cardTargetToNative.frontHint,
     'nativeToTargetHint' => vocab.cardNativeToTarget.frontHint,
@@ -68,8 +67,6 @@ mixin _SplitArea on _AppProviderState {
     switch (field) {
       case 'pos':
         vocab.pos = value;
-      case 'notes':
-        vocab.notes = value;
       case 'hint':
         vocab.disambiguation = value;
       case 'targetToNativeHint':

@@ -99,11 +99,10 @@ class SplitOriginalUpdate {
   });
 
   /// The names of the other details of the original the update can change,
-  /// in [detailsBefore] and [detailsAfter]: its part of speech, notes, the
+  /// in [detailsBefore] and [detailsAfter]: its part of speech, the
   /// front hint of both directions, and each direction's own front hint.
   static const detailFields = [
     'pos',
-    'notes',
     'hint',
     'targetToNativeHint',
     'nativeToTargetHint',

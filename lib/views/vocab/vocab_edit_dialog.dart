@@ -918,7 +918,6 @@ class _VocabEditDialogState extends State<VocabEditDialog>
           _onyomiCtrl.text = widget.vocab.onyomi;
           _kunyomiCtrl.text = widget.vocab.kunyomi;
           _posCtrl.text = widget.vocab.pos;
-          _notesCtrl.text = widget.vocab.notes;
           _disambiguationCtrl.text = widget.vocab.disambiguation;
           _targetToNativeHintCtrl.text =
               widget.vocab.cardTargetToNative.frontHint;

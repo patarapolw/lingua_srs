@@ -1,6 +1,6 @@
 /// *Update the original word* after a split (#478): once a sense is saved as
 /// a word of its own, the word it was split from still has that sense's
-/// meaning, maybe its readings and other forms, its hints and notes, and its
+/// meaning, maybe its readings and other forms, its hints, and its
 /// examples, copied to the new word. This dialog offers to change them, by
 /// hand, before anything is saved: the fields of the word editor that either
 /// word has text in, and which of the examples both words have can be
@@ -17,7 +17,6 @@ import '../../models/vocab_item.dart';
 import '../../models/vocab_split_record.dart';
 import '../../providers/app_provider.dart';
 import '../../services/audio/tts_text.dart';
-import '../../widgets/markdown/markdown_notes_field.dart';
 
 /// What the learner chose in [SplitUpdateDialog]: the original's meaning,
 /// reading, the other forms offered (by [SplitSense.formFields] name), its
@@ -158,7 +157,6 @@ class _SplitUpdateDialogState extends State<SplitUpdateDialog> {
 
   static String _detailOf(VocabItem vocab, String field) => switch (field) {
     'pos' => vocab.pos,
-    'notes' => vocab.notes,
     'hint' => vocab.disambiguation,
     'targetToNativeHint' => vocab.cardTargetToNative.frontHint,
     'nativeToTargetHint' => vocab.cardNativeToTarget.frontHint,
@@ -260,7 +258,6 @@ class _SplitUpdateDialogState extends State<SplitUpdateDialog> {
     final word = widget.original.targetWord;
     final saved = widget.record.saved;
     final entry = _isKanji ? 'kanji card' : 'word';
-    final notes = _detailCtrls['notes'];
     return AlertDialog(
       title: Text('Update "$word" too?'),
       scrollable: true,
@@ -279,6 +276,7 @@ class _SplitUpdateDialogState extends State<SplitUpdateDialog> {
               'meaning',
               _meaningCtrl,
               'Meaning',
+              helper: _newWordHas(widget.newWord.translation),
               errorText: _meaningError,
             ),
             if (_hasReading)
@@ -313,15 +311,6 @@ class _SplitUpdateDialogState extends State<SplitUpdateDialog> {
                 'TTS text',
                 helper: _newWordHas(widget.newWord.ttsText ?? ''),
               ),
-            if (notes != null) ...[
-              const SizedBox(height: 16),
-              MarkdownNotesField(
-                key: const ValueKey('split-update-notes'),
-                label: 'Vocab notes',
-                addLabel: 'Add vocab note',
-                controller: notes,
-              ),
-            ],
             if (widget.examples.isNotEmpty) ...[
               const SizedBox(height: 16),
               Text('Examples to remove', style: theme.textTheme.titleSmall),

@@ -480,8 +480,8 @@ async function fill(app, name, text) {
 }
 
 /// #478: the offer to update the word split from, for a Chinese word: the
-/// fields either word has text in (pinyin, traditional, part of speech,
-/// notes) are offered with its meaning, and a ticked example leaves it.
+/// fields either word has text in (pinyin, traditional, part of speech)
+/// are offered with its meaning, and a ticked example leaves it.
 /// Fails if anything reaches past the window's edge.
 async function splitUpdateChinese(app) {
   await app.tap('Language:');
