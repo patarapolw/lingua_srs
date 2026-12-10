@@ -15,7 +15,13 @@ void main() {
     final parsed = [
       for (var index = 0; index < 120; index++)
         YamlParserService.parseLessonYaml(
-          vocabYaml('Lesson $index', 'nouns', '단어$index', 'word $index'),
+          vocabYaml(
+            'Lesson $index',
+            'nouns',
+            '単語$index',
+            'word $index',
+            reading: 'たんご$index',
+          ),
           defaultUnitTitle: 'Unit ${index ~/ 20}',
         ),
     ];

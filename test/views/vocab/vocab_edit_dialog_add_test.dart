@@ -23,7 +23,15 @@ void main() {
       List<Sentence> pool = const [],
     }) async {
       final provider = await loadedProvider(tester);
-      final lesson = await seed(tester, provider, 'L1', 'nouns', '사과', 'apple');
+      final lesson = await seed(
+        tester,
+        provider,
+        'L1',
+        'nouns',
+        '사과',
+        'apple',
+        language: 'ko',
+      );
       for (final sentence in pool) {
         await tester.runAsync(() => provider.addSentenceToPool(sentence));
       }
@@ -876,7 +884,15 @@ void main() {
       tester,
     ) async {
       final provider = await loadedProvider(tester);
-      final lesson = await seed(tester, provider, 'L1', 'nouns', '사과', 'apple');
+      final lesson = await seed(
+        tester,
+        provider,
+        'L1',
+        'nouns',
+        '사과',
+        'apple',
+        language: 'ko',
+      );
       await pumpWith(
         tester,
         provider,
@@ -918,7 +934,15 @@ void main() {
       WidgetTester tester,
     ) async {
       final provider = await loadedProvider(tester);
-      final lesson = await seed(tester, provider, 'L1', 'nouns', '사과', 'apple');
+      final lesson = await seed(
+        tester,
+        provider,
+        'L1',
+        'nouns',
+        '사과',
+        'apple',
+        language: 'ko',
+      );
       final sentence = Sentence(
         targetText: '사과를 먹어요',
         translationText: 'I eat an apple',
@@ -973,7 +997,15 @@ void main() {
       tester,
     ) async {
       final provider = await loadedProvider(tester);
-      final lesson = await seed(tester, provider, 'L1', 'nouns', '사과', 'apple');
+      final lesson = await seed(
+        tester,
+        provider,
+        'L1',
+        'nouns',
+        '사과',
+        'apple',
+        language: 'ko',
+      );
       await openEdit(tester, provider, lesson);
 
       double top(Finder finder) => tester.getTopLeft(finder).dy;
@@ -996,7 +1028,15 @@ void main() {
       tester,
     ) async {
       final provider = await loadedProvider(tester);
-      final lesson = await seed(tester, provider, 'L1', 'nouns', '사과', 'apple');
+      final lesson = await seed(
+        tester,
+        provider,
+        'L1',
+        'nouns',
+        '사과',
+        'apple',
+        language: 'ko',
+      );
       await openEdit(tester, provider, lesson);
 
       final koEn = find.byKey(const ValueKey('review-notes-ko-en'));
@@ -1073,7 +1113,15 @@ void main() {
       tester,
     ) async {
       final provider = await loadedProvider(tester);
-      final lesson = await seed(tester, provider, 'L1', 'nouns', '사과', 'apple');
+      final lesson = await seed(
+        tester,
+        provider,
+        'L1',
+        'nouns',
+        '사과',
+        'apple',
+        language: 'ko',
+      );
       await openEdit(tester, provider, lesson);
 
       const label = 'Front hint, both directions';
@@ -1092,7 +1140,15 @@ void main() {
       tester,
     ) async {
       final provider = await loadedProvider(tester);
-      await seed(tester, provider, 'L1', 'nouns', '사과', 'apple');
+      await seed(
+        tester,
+        provider,
+        'L1',
+        'nouns',
+        '사과',
+        'apple',
+        language: 'ko',
+      );
       final second = await seed(
         tester,
         provider,
@@ -1100,6 +1156,7 @@ void main() {
         'nouns',
         '사과',
         'apology',
+        language: 'ko',
       );
       await openEdit(tester, provider, second);
 
@@ -1114,7 +1171,15 @@ void main() {
       tester,
     ) async {
       final provider = await loadedProvider(tester);
-      await seed(tester, provider, 'L1', 'nouns', '사과', 'apple');
+      await seed(
+        tester,
+        provider,
+        'L1',
+        'nouns',
+        '사과',
+        'apple',
+        language: 'ko',
+      );
       final second = await seed(
         tester,
         provider,
@@ -1122,6 +1187,7 @@ void main() {
         'nouns',
         '사과',
         'apology',
+        language: 'ko',
       );
       await pumpWith(tester, provider, LessonDetailView(lessonId: second.id));
 
@@ -1143,7 +1209,15 @@ void main() {
       tester,
     ) async {
       final provider = await loadedProvider(tester);
-      final lesson = await seed(tester, provider, 'L1', 'nouns', '사과', 'apple');
+      final lesson = await seed(
+        tester,
+        provider,
+        'L1',
+        'nouns',
+        '사과',
+        'apple',
+        language: 'ko',
+      );
       await pumpWith(tester, provider, LessonDetailView(lessonId: lesson.id));
 
       expect(find.textContaining('has the same front as'), findsNothing);
@@ -1160,6 +1234,7 @@ void main() {
           'nouns',
           '사과',
           'apple',
+          language: 'ko',
         );
         await pumpWith(tester, provider, LessonDetailView(lessonId: lesson.id));
 

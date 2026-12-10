@@ -28,8 +28,8 @@ void main() {
       await openDialog(
         tester,
         () => ConfirmMergeDialog.pair(
-          a: vg('a', '아름답다', 'beautiful', reviews: 1),
-          b: vg('b', '아름답다', 'to be beautiful', reviews: 5),
+          a: vg('a', '美しい', 'beautiful', reviews: 1),
+          b: vg('b', '美しい', 'to be beautiful', reviews: 5),
         ),
         (r) => result = r,
       );
@@ -51,12 +51,12 @@ void main() {
       await openDialog(
         tester,
         () => ConfirmMergeDialog.pair(
-          a: vg('a', '아름답다', 'beautiful', reviews: 1),
-          b: vg('b', '아름답다', 'to be beautiful', reviews: 5),
+          a: vg('a', '美しい', 'beautiful', reviews: 1),
+          b: vg('b', '美しい', 'to be beautiful', reviews: 5),
         ),
         (r) => result = r,
       );
-      await tester.tap(find.text('Keep progress of 아름답다 — beautiful'));
+      await tester.tap(find.text('Keep progress of 美しい — beautiful'));
       await tester.tap(find.byType(CheckboxListTile));
       await tester.pump();
       await tester.tap(find.widgetWithText(FilledButton, 'Merge'));
@@ -80,24 +80,25 @@ void main() {
     'Merge picker lists same-spelling words first and filters by search',
     (tester) async {
       Object? result;
-      final current = vg('c', '크다', 'big');
+      final current = vg('c', '大きい', 'big');
       await openDialog(
         tester,
         () => MergePickerDialog(
           current: current,
           groups: [
             current,
-            vg('z', '작다', 'small'),
-            vg('s', '크다', 'to be big'),
-            vg('t', '큰', 'large'),
+            vg('z', '小さい', 'small'),
+            vg('s', '大きい', 'to be big'),
+            vg('t', 'でかい', 'large'),
           ],
         ),
         (r) => result = r,
       );
+      // The same spelling first, then the others by their labels.
       expect(pickerTitles(tester), [
-        '크다 — to be big',
-        '작다 — small',
-        '큰 — large',
+        '大きい — to be big',
+        'でかい — large',
+        '小さい — small',
       ]);
 
       await tester.enterText(find.byType(TextField), 'small');
@@ -142,16 +143,18 @@ void main() {
         provider,
         'L1',
         'adjectives',
-        '아름답다',
+        '美しい',
         'beautiful',
+        reading: 'うつくしい',
       );
       final b = await seed(
         tester,
         provider,
         'L2',
         'adjectives',
-        '아름답다',
+        '美しい',
         'to be beautiful',
+        reading: 'うつくしい',
       );
       provider.aiClient = client;
       await pumpWith(
@@ -315,16 +318,18 @@ void main() {
         provider,
         'L1',
         'adjectives',
-        '아름답다',
+        '美しい',
         'beautiful',
+        reading: 'うつくしい',
       );
       final b = await seed(
         tester,
         provider,
         'L2',
         'adjectives',
-        '아름답다',
+        '美しい',
         'to be beautiful',
+        reading: 'うつくしい',
       );
       provider.aiClient = client;
       await pumpWith(
@@ -375,7 +380,7 @@ void main() {
         opener(
           (context) => VocabEditDialog.show(
             context,
-            VocabItem(targetWord: '배', translation: 'pear', pos: 'nouns'),
+            VocabItem(targetWord: '梨', translation: 'pear', pos: 'nouns'),
           ),
         ),
       );
@@ -392,7 +397,7 @@ void main() {
         await tester.tap(find.text('Merge with another word…'));
         await tester.pumpAndSettle();
 
-        await tester.tap(find.text('아름답다 — to be beautiful'));
+        await tester.tap(find.text('美しい — to be beautiful'));
         await tester.pump();
         await tester.tap(find.text('Merge selected (1)'));
         await tester.pumpAndSettle();
@@ -454,7 +459,7 @@ void main() {
             ((jsonDecode(request.body) as Map<String, dynamic>)['messages']
                     as List)[1]['content']
                 as String;
-        expect(user, contains('아름답다'));
+        expect(user, contains('美しい'));
         return aiOk({
           'merges': [
             {
@@ -474,7 +479,7 @@ void main() {
       await tester.tap(find.text('Suggest merge with AI'));
       await tester.pumpAndSettle();
 
-      expect(find.text('AI merge suggestions for 아름답다'), findsOneWidget);
+      expect(find.text('AI merge suggestions for 美しい'), findsOneWidget);
       expect(requests, 1);
       await tester.tap(
         find.descendant(
@@ -500,8 +505,24 @@ void main() {
     tester,
   ) async {
     final provider = await loadedProvider(tester);
-    final l1 = await seed(tester, provider, 'L1', 'nouns', '배', 'pear');
-    final l2 = await seed(tester, provider, 'L2', 'nouns', '배', 'a pear');
+    final l1 = await seed(
+      tester,
+      provider,
+      'L1',
+      'nouns',
+      '梨',
+      'pear',
+      reading: 'なし',
+    );
+    final l2 = await seed(
+      tester,
+      provider,
+      'L2',
+      'nouns',
+      '梨',
+      'a pear',
+      reading: 'なし',
+    );
     final record = (await tester.runAsync(
       () => provider.mergeVocab(
         survivorId: only(l1).id,
@@ -531,18 +552,20 @@ void main() {
       provider,
       'L1',
       'adjectives',
-      '아름답다',
+      '美しい',
       'beautiful',
+      reading: 'うつくしい',
     );
     final l2 = await seed(
       tester,
       provider,
       'L2',
       'adjectives',
-      '아름답다',
+      '美しい',
       'to be beautiful',
+      reading: 'うつくしい',
     );
-    await seed(tester, provider, 'L3', 'nouns', '물', 'water');
+    await seed(tester, provider, 'L3', 'nouns', '水', 'water', reading: 'みず');
     await pumpWith(tester, provider, opener(showSuggestMerges));
     await tester.tap(find.text('open'));
     await tester.pump();
@@ -586,16 +609,18 @@ void main() {
       provider,
       'L1',
       'adjectives',
-      '아름답다',
+      '美しい',
       'beautiful',
+      reading: 'うつくしい',
     );
     final l2 = await seed(
       tester,
       provider,
       'L2',
       'adjectives',
-      '아름답다',
+      '美しい',
       'to be beautiful',
+      reading: 'うつくしい',
     );
     await tester.runAsync(
       () => provider.recordSplit(
@@ -630,8 +655,24 @@ void main() {
       'lingua_srs_show_ai': false,
     });
     expect(provider.showAi, isFalse);
-    final l1 = await seed(tester, provider, 'L1', 'nouns', '배', 'pear');
-    final l2 = await seed(tester, provider, 'L2', 'nouns', '배', 'a pear');
+    final l1 = await seed(
+      tester,
+      provider,
+      'L1',
+      'nouns',
+      '梨',
+      'pear',
+      reading: 'なし',
+    );
+    final l2 = await seed(
+      tester,
+      provider,
+      'L2',
+      'nouns',
+      '梨',
+      'a pear',
+      reading: 'なし',
+    );
     await pumpWith(tester, provider, opener(showSuggestMerges));
     await tester.tap(find.text('open'));
     await tester.pump();
@@ -693,8 +734,8 @@ void main() {
     tester,
   ) async {
     final provider = await loadedProvider(tester);
-    await seed(tester, provider, 'L1', 'nouns', '물', 'water');
-    await seed(tester, provider, 'L2', 'nouns', '불', 'fire');
+    await seed(tester, provider, 'L1', 'nouns', '水', 'water', reading: 'みず');
+    await seed(tester, provider, 'L2', 'nouns', '火', 'fire', reading: 'ひ');
     await pumpWith(tester, provider, opener(showSuggestMerges));
     await tester.tap(find.text('open'));
     await tester.pump();
@@ -706,10 +747,10 @@ void main() {
 
     await tester.enterText(find.byType(TextField), 'water');
     await tester.pumpAndSettle();
-    await tester.tap(find.text('물 — water'));
+    await tester.tap(find.text('水 — water'));
     await tester.pumpAndSettle();
     expect(find.byType(MergePickerDialog), findsOneWidget);
-    expect(find.text('Merge "물 — water" with…'), findsOneWidget);
+    expect(find.text('Merge "水 — water" with…'), findsOneWidget);
   });
 
   testWidgets('Undo on the lesson list takes back the newest merge first', (
@@ -721,24 +762,27 @@ void main() {
       provider,
       'L1',
       'adjectives',
-      '아름답다',
+      '美しい',
       'beautiful',
+      reading: 'うつくしい',
     );
     final l2 = await seed(
       tester,
       provider,
       'L2',
       'adjectives',
-      '아름답다',
+      '美しい',
       'to be beautiful',
+      reading: 'うつくしい',
     );
     final l3 = await seed(
       tester,
       provider,
       'L3',
       'adjectives',
-      '아름답다',
+      '美しい',
       'lovely',
+      reading: 'うつくしい',
     );
     late VocabMergeRecord newest;
     await tester.runAsync(() async {
@@ -792,7 +836,7 @@ void main() {
       '예쁘다 — beautiful',
     ]);
     expect(find.textContaining('same word'), findsOneWidget);
-    expect(find.textContaining('similar Korean'), findsOneWidget);
+    expect(find.textContaining('similar word'), findsOneWidget);
     expect(find.textContaining('same meaning'), findsNWidgets(2));
 
     // ...then scroll to the "All other words" section.
@@ -862,14 +906,14 @@ void main() {
       await openDialog(
         tester,
         () => ConfirmMergeDialog.pair(
-          a: vg('a', '아름답다', 'beautiful'),
-          b: vg('b', '아름답다', 'to be beautiful', reviews: 3),
+          a: vg('a', '美しい', 'beautiful'),
+          b: vg('b', '美しい', 'to be beautiful', reviews: 3),
         ),
         (r) => result = r,
       );
       expect(find.byType(RadioListTile<String>), findsNothing);
       expect(
-        find.text('Keep progress of 아름답다 — to be beautiful'),
+        find.text('Keep progress of 美しい — to be beautiful'),
         findsOneWidget,
       );
       expect(find.byKey(const ValueKey('merge-auto-resolve')), findsNothing);
@@ -888,17 +932,17 @@ void main() {
         () => ConfirmMergeDialog(
           sets: [
             VocabMergeSet([
-              vg('a', '크다', 'big', reviews: 2),
-              vg('b', '크다', 'large', reviews: 4),
-              vg('c', '크다', 'huge'),
+              vg('a', '大きい', 'big', reviews: 2),
+              vg('b', '大きい', 'large', reviews: 4),
+              vg('c', '大きい', 'huge'),
             ]),
           ],
         ),
         (r) => result = r,
       );
       expect(find.byType(RadioListTile<String>), findsNWidgets(2));
-      expect(find.text('Also merged, no reviews: 크다 — huge'), findsOneWidget);
-      await tester.tap(find.text('Keep progress of 크다 — big'));
+      expect(find.text('Also merged, no reviews: 大きい — huge'), findsOneWidget);
+      await tester.tap(find.text('Keep progress of 大きい — big'));
       await tickUnderstood(tester);
       await tester.tap(find.widgetWithText(FilledButton, 'Merge'));
       await tester.pumpAndSettle();
@@ -949,23 +993,27 @@ void main() {
       tester,
     ) async {
       Object? result;
-      final current = vg('c', '크다', 'big');
+      final current = vg('c', '大きい', 'big');
       await openDialog(
         tester,
         () => MergePickerDialog(
           current: current,
-          groups: [current, vg('s', '크다', 'to be big'), vg('t', '큰', 'large')],
+          groups: [
+            current,
+            vg('s', '大きい', 'to be big'),
+            vg('t', 'でかい', 'large'),
+          ],
         ),
         (r) => result = r,
       );
       final merge = find.widgetWithText(FilledButton, 'Merge selected (0)');
       expect(tester.widget<FilledButton>(merge).onPressed, isNull);
-      await tester.tap(find.text('큰 — large'));
+      await tester.tap(find.text('でかい — large'));
       await tester.pump();
       // A search keeps what was ticked.
       await tester.enterText(find.byType(TextField), 'to be');
       await tester.pump();
-      await tester.tap(find.text('크다 — to be big'));
+      await tester.tap(find.text('大きい — to be big'));
       await tester.pump();
       await tester.enterText(find.byType(TextField), '');
       await tester.pump();
@@ -978,9 +1026,33 @@ void main() {
       tester,
     ) async {
       final provider = await loadedProvider(tester);
-      final a = await seed(tester, provider, 'L1', 'nouns', '배', 'pear');
-      final b = await seed(tester, provider, 'L2', 'nouns', '배', 'a pear');
-      final c = await seed(tester, provider, 'L3', 'nouns', '배', 'the pear');
+      final a = await seed(
+        tester,
+        provider,
+        'L1',
+        'nouns',
+        '梨',
+        'pear',
+        reading: 'なし',
+      );
+      final b = await seed(
+        tester,
+        provider,
+        'L2',
+        'nouns',
+        '梨',
+        'a pear',
+        reading: 'なし',
+      );
+      final c = await seed(
+        tester,
+        provider,
+        'L3',
+        'nouns',
+        '梨',
+        'the pear',
+        reading: 'なし',
+      );
       await pumpWith(
         tester,
         provider,
@@ -993,8 +1065,8 @@ void main() {
       await tester.ensureVisible(find.text('Merge with another word…'));
       await tester.tap(find.text('Merge with another word…'));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('배 — a pear'));
-      await tester.tap(find.text('배 — the pear'));
+      await tester.tap(find.text('梨 — a pear'));
+      await tester.tap(find.text('梨 — the pear'));
       await tester.pump();
       await tester.tap(find.text('Merge selected (2)'));
       await tester.pumpAndSettle();
@@ -1043,19 +1115,19 @@ void main() {
       tester,
     ) async {
       narrowPhone(tester);
-      final current = vg('c', '배', 'pear');
+      final current = vg('c', '梨', 'pear');
       await openDialog(
         tester,
         () => MergePickerDialog(
           current: current,
-          groups: [current, vg('s', '배', 'a pear'), vg('t', '배', 'the pear')],
+          groups: [current, vg('s', '梨', 'a pear'), vg('t', '梨', 'the pear')],
         ),
         (_) {},
       );
       // The picker starts with likely duplicates; a search lists both.
-      await tester.enterText(find.byType(TextField), '배');
+      await tester.enterText(find.byType(TextField), '梨');
       await tester.pump();
-      for (final word in ['배 — a pear', '배 — the pear']) {
+      for (final word in ['梨 — a pear', '梨 — the pear']) {
         await tester.scrollUntilVisible(
           find.text(word),
           40,
@@ -1083,13 +1155,21 @@ void main() {
       'on a narrow phone, Find duplicates and its confirm fit, and scroll',
       (tester) async {
         final provider = await loadedProvider(tester);
-        for (final (title, ko, en) in [
-          ('L1', '물', 'water'),
-          ('L2', '물', 'the water'),
-          ('L3', '크다', 'big'),
-          ('L4', '크다', 'to be big'),
+        for (final (title, word, reading, meaning) in [
+          ('L1', '水', 'みず', 'water'),
+          ('L2', '水', 'みず', 'the water'),
+          ('L3', '大きい', 'おおきい', 'big'),
+          ('L4', '大きい', 'おおきい', 'to be big'),
         ]) {
-          await seed(tester, provider, title, 'nouns', ko, en);
+          await seed(
+            tester,
+            provider,
+            title,
+            'nouns',
+            word,
+            meaning,
+            reading: reading,
+          );
         }
         await pumpWith(tester, provider, opener(showSuggestMerges));
         narrowPhone(tester);
@@ -1145,10 +1225,42 @@ void main() {
       tester,
     ) async {
       final provider = await loadedProvider(tester);
-      final p1 = await seed(tester, provider, 'L1', 'nouns', '배', 'pear');
-      final p2 = await seed(tester, provider, 'L2', 'nouns', '배', 'a pear');
-      final w1 = await seed(tester, provider, 'L3', 'nouns', '물', 'water');
-      final w2 = await seed(tester, provider, 'L4', 'nouns', '물', 'the water');
+      final p1 = await seed(
+        tester,
+        provider,
+        'L1',
+        'nouns',
+        '梨',
+        'pear',
+        reading: 'なし',
+      );
+      final p2 = await seed(
+        tester,
+        provider,
+        'L2',
+        'nouns',
+        '梨',
+        'a pear',
+        reading: 'なし',
+      );
+      final w1 = await seed(
+        tester,
+        provider,
+        'L3',
+        'nouns',
+        '水',
+        'water',
+        reading: 'みず',
+      );
+      final w2 = await seed(
+        tester,
+        provider,
+        'L4',
+        'nouns',
+        '水',
+        'the water',
+        reading: 'みず',
+      );
       await pumpWith(tester, provider, opener(showSuggestMerges));
       await tester.tap(find.text('open'));
       await tester.pump();
@@ -1182,10 +1294,42 @@ void main() {
       tester,
     ) async {
       final provider = await loadedProvider(tester);
-      final p1 = await seed(tester, provider, 'L1', 'nouns', '배', 'pear');
-      final p2 = await seed(tester, provider, 'L2', 'nouns', '배', 'a pear');
-      final w1 = await seed(tester, provider, 'L3', 'nouns', '물', 'water');
-      final w2 = await seed(tester, provider, 'L4', 'nouns', '물', 'the water');
+      final p1 = await seed(
+        tester,
+        provider,
+        'L1',
+        'nouns',
+        '梨',
+        'pear',
+        reading: 'なし',
+      );
+      final p2 = await seed(
+        tester,
+        provider,
+        'L2',
+        'nouns',
+        '梨',
+        'a pear',
+        reading: 'なし',
+      );
+      final w1 = await seed(
+        tester,
+        provider,
+        'L3',
+        'nouns',
+        '水',
+        'water',
+        reading: 'みず',
+      );
+      final w2 = await seed(
+        tester,
+        provider,
+        'L4',
+        'nouns',
+        '水',
+        'the water',
+        reading: 'みず',
+      );
       await pumpWith(tester, provider, opener(showSuggestMerges));
       await tester.tap(find.text('open'));
       await tester.pump();

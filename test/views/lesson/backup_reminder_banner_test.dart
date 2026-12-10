@@ -25,7 +25,7 @@ void main() {
     });
     // Disables automatic backups whatever the test platform offers.
     provider.backupFolderAccess = null;
-    await seed(tester, provider, 'Fruit', 'nouns', '사과', 'apple');
+    await seed(tester, provider, 'Fruit', 'nouns', 'りんご', 'apple');
     await tester.pumpAndSettle();
   }
 

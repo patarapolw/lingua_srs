@@ -15,8 +15,24 @@ void main() {
       WidgetTester tester,
     ) async {
       final provider = await loadedProvider(tester);
-      final big = await seed(tester, provider, 'L1', 'adjectives', '크다', 'big');
-      await seed(tester, provider, 'L2', 'adjectives', '넓다', 'wide');
+      final big = await seed(
+        tester,
+        provider,
+        'L1',
+        'adjectives',
+        '크다',
+        'big',
+        language: 'ko',
+      );
+      await seed(
+        tester,
+        provider,
+        'L2',
+        'adjectives',
+        '넓다',
+        'wide',
+        language: 'ko',
+      );
       await seed(
         tester,
         provider,
@@ -24,8 +40,9 @@ void main() {
         'adjectives',
         '거대하다',
         'to be huge or big',
+        language: 'ko',
       );
-      await seed(tester, provider, 'L4', 'nouns', '배', 'pear');
+      await seed(tester, provider, 'L4', 'nouns', '배', 'pear', language: 'ko');
       final results = <Object?>[];
       final draft = VocabItem(
         id: only(big).id,
@@ -105,7 +122,15 @@ void main() {
     tester,
   ) async {
     final provider = await loadedProvider(tester);
-    final big = await seed(tester, provider, 'L1', 'adjectives', '크다', 'big');
+    final big = await seed(
+      tester,
+      provider,
+      'L1',
+      'adjectives',
+      '크다',
+      'big',
+      language: 'ko',
+    );
     final huge = await seed(
       tester,
       provider,
@@ -113,6 +138,7 @@ void main() {
       'adjectives',
       '거대하다',
       'huge, big',
+      language: 'ko',
     );
     only(huge).cardNativeToTarget.frontHint = 'existing';
     final draft = VocabItem(
