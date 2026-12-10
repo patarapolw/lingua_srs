@@ -113,21 +113,78 @@ vocabulary:
 
       expect(calm.cardTargetToNative.isEnabled, isTrue);
       expect(calm.cardTargetToNative.lastReviewed, last);
-      // A verb's or adjective's cloze card stays as its part of speech
-      // gives it, and so does an unreviewed word's.
-      expect(calm.cardNativeToTarget.isEnabled, isTrue);
-      expect(lesson.vocabularies.last.cardTargetToNative.isEnabled, isFalse);
+      // One direction: the cloze card its part of speech gave it goes off.
+      // An unreviewed word keeps what its part of speech gives it.
+      expect(calm.cardNativeToTarget.isEnabled, isFalse);
+      final conscientious = lesson.vocabularies.last;
+      expect(conscientious.cardTargetToNative.isEnabled, isFalse);
+      expect(conscientious.cardNativeToTarget.isEnabled, isTrue);
       final saved = await StorageService.loadLessons();
-      expect(
-        saved.single.vocabularies.first.cardTargetToNative.isEnabled,
-        isTrue,
-      );
+      final savedCalm = saved.single.vocabularies.first;
+      expect(savedCalm.cardTargetToNative.isEnabled, isTrue);
+      expect(savedCalm.cardNativeToTarget.isEnabled, isFalse);
 
       // Imported before #412, with the progress on a card that was off.
       calm.cardTargetToNative.isEnabled = false;
       expect(await provider.applyImportedReviews([review('pleco-PACE-1')]), 1);
       expect(calm.cardTargetToNative.isEnabled, isTrue);
       expect(await provider.applyImportedReviews([review('pleco-PACE-1')]), 0);
+    });
+
+    test('importing again turns off the new cloze card a reviewed word was '
+        'left with, and keeps one reviewed in the app', () async {
+      final provider = await loaded();
+      final lesson = await provider.importYaml('''
+---
+target: zh-CN
+vocabulary:
+  verbs:
+    - id: pleco-PACE-1
+      zh: 采取
+      en: to adopt
+    - id: pleco-PACE-2
+      zh: 忽视
+      en: to ignore
+---
+# Level 1
+''');
+      final adopt = lesson.vocabularies.first;
+      final ignore = lesson.vocabularies.last;
+      // Imported by a version that left both directions on.
+      for (final word in [adopt, ignore]) {
+        word.cardTargetToNative.isEnabled = true;
+        review(word.id).applyTo(word.cardTargetToNative);
+      }
+      // Studied in the app since: the person's.
+      ignore.cardNativeToTarget
+        ..status = SrsStatus.review
+        ..lastReviewed = last;
+
+      expect(
+        await provider.applyImportedReviews([
+          review('pleco-PACE-1'),
+          review('pleco-PACE-2'),
+        ]),
+        1,
+      );
+
+      expect(adopt.cardTargetToNative.isEnabled, isTrue);
+      expect(adopt.cardNativeToTarget.isEnabled, isFalse);
+      expect(ignore.cardTargetToNative.isEnabled, isTrue);
+      expect(ignore.cardNativeToTarget.isEnabled, isTrue);
+      final saved = await StorageService.loadLessons();
+      expect(
+        saved.single.vocabularies.first.cardNativeToTarget.isEnabled,
+        isFalse,
+      );
+      // Nothing more to change.
+      expect(
+        await provider.applyImportedReviews([
+          review('pleco-PACE-1'),
+          review('pleco-PACE-2'),
+        ]),
+        0,
+      );
     });
 
     test('turns off the new cloze card of an exported word without a '

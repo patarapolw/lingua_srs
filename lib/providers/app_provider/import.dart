@@ -131,7 +131,9 @@ mixin _ImportArea on _AppProviderState {
   /// - [reviews], the progress the export brings, goes on its words'
   ///   target-to-native cards ([ImportedReview.applyTo]), and those cards
   ///   are turned on: a word reviewed there is reviewed here the same way,
-  ///   whatever its part of speech gives it.
+  ///   whatever its part of speech gives it. Their native-to-target cards
+  ///   are turned off unless reviewed here, so each such word is studied in
+  ///   one direction, as an imported word with no progress is.
   /// - Of the words [exported], those whose native-to-target card was never
   ///   reviewed have it turned off when the word has no meaning or no
   ///   sentence a review could show ([hasSentenceForVocab]): the card's
@@ -181,7 +183,12 @@ mixin _ImportArea on _AppProviderState {
       final card = vocab.cardTargetToNative;
       final wasOff = !card.isEnabled;
       card.isEnabled = true;
-      if (review.applyTo(card) || wasOff) changed++;
+      // One direction per word: the cloze card a verb's or adjective's part
+      // of speech turned on goes off, unless it was reviewed in the app.
+      final cloze = vocab.cardNativeToTarget;
+      final clozeOn = cloze.isEnabled && cloze.status == SrsStatus.isNew;
+      if (clozeOn) cloze.isEnabled = false;
+      if (review.applyTo(card) || wasOff || clozeOn) changed++;
       if (ReviewLog.enabled) {
         final entry = _importedLogEntry(
           review,
