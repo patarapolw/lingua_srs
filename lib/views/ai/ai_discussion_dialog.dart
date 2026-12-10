@@ -29,6 +29,7 @@ import '../../widgets/unsaved_changes_scope.dart';
 import 'ai_settings_dialog.dart';
 import 'all_questions_sheet.dart';
 import 'related_ai_discussions_sheet.dart';
+import '../vocab/split_update_dialog.dart';
 import '../vocab/vocab_edit_dialog.dart';
 import '../yaml_import_view.dart';
 
@@ -534,6 +535,9 @@ class _AiDiscussionDialogState extends State<AiDiscussionDialog> {
     );
     if (saved != true || !mounted) return;
     setState(() => _addedNewWords.add(content));
+    // Offer to narrow the word of the chat, now that the sense is its own.
+    final record = context.read<AppProvider>().splitInto(word.id);
+    if (record != null) await offerSplitUpdate(context, record);
   }
 
   /// Asks which of [examples] to add to [vocab], then adds those. Nothing is

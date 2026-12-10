@@ -19,12 +19,14 @@ import 'vocab_edit_dialog.dart';
 ///
 /// When the editor closes, saved or not, the same senses are listed again,
 /// with those saved marked as added, until the learner closes the list or
-/// every sense is added. Returns the new words saved, in order.
+/// every sense is added. [afterSave] runs on each new word saved, before
+/// the list opens again. Returns the new words saved, in order.
 Future<List<VocabItem>> showSplitOffSense(
   BuildContext context,
   VocabItem vocab, {
   required String lessonId,
   required String targetLanguage,
+  Future<void> Function(VocabItem word)? afterSave,
 }) async {
   final provider = context.read<AppProvider>();
   final savedExamples = NewWordSuggestions.savedExampleIds(
@@ -68,6 +70,7 @@ Future<List<VocabItem>> showSplitOffSense(
     if (saved == true) {
       added.add(pick.index);
       addedWords.add(word);
+      await afterSave?.call(word);
     }
     if (added.length == senses.length) break;
   }

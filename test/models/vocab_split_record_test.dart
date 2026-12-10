@@ -60,10 +60,67 @@ void main() {
     expect(back.original.reading, '');
   });
 
+  test('a sense keeps its other forms, and compares by them', () {
+    const chopsticks = SplitSense(
+      word: 'はし',
+      meaning: 'chopsticks',
+      forms: {'kanji': '箸'},
+    );
+    final back = SplitSense.fromJson(chopsticks.toJson());
+    expect(back, chopsticks);
+    expect(back.formOf('kanji'), '箸');
+    expect(back.formOf('hanja'), '');
+    const bridge = SplitSense(
+      word: 'はし',
+      meaning: 'chopsticks',
+      forms: {'kanji': '橋'},
+    );
+    expect(bridge == chopsticks, isFalse);
+    expect(bridge.sameWordAs(chopsticks), isTrue);
+    // No forms: none saved.
+    expect(
+      const SplitSense(
+        word: '배',
+        meaning: 'ship',
+      ).toJson().containsKey('forms'),
+      isFalse,
+    );
+  });
+
   test('links the pair either way round, and labels it', () {
     expect(record.links('xing', 'hang'), isTrue);
     expect(record.links('hang', 'xing'), isTrue);
     expect(record.links('xing', 'other'), isFalse);
     expect(record.label, '行 (xing2) — to walk; to go → 行 (hang2) — row');
+  });
+
+  test('an update of the original round-trips, and is kept apart', () {
+    final updated = record.withOriginalUpdate(
+      const SplitOriginalUpdate(
+        before: SplitSense(
+          word: '行',
+          meaning: 'to walk; row',
+          reading: 'xing2',
+        ),
+        after: SplitSense(word: '行', meaning: 'to walk', reading: 'xing2'),
+        ttsBefore: null,
+        ttsAfter: '行走',
+        detailsBefore: {'pos': 'verbs'},
+        detailsAfter: {'pos': 'verbs', 'hint': 'to walk'},
+        movedSentenceIds: ['s2'],
+      ),
+    );
+    expect(record.originalUpdate, isNull);
+    final back = VocabSplitRecord.fromJson(updated.toJson());
+    final update = back.originalUpdate!;
+    expect(update.before.meaning, 'to walk; row');
+    expect(update.after.meaning, 'to walk');
+    expect(update.ttsBefore, isNull);
+    expect(update.ttsAfter, '行走');
+    expect(update.movedSentenceIds, ['s2']);
+    expect(update.detailsBefore, {'pos': 'verbs'});
+    expect(update.detailsAfter, {'pos': 'verbs', 'hint': 'to walk'});
+    expect(back.saved, record.saved);
+    expect(back.addedSentenceIds, ['s1']);
   });
 }

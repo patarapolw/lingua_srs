@@ -8,6 +8,7 @@ import 'package:lingua_srs/models/srs_card.dart';
 import 'package:lingua_srs/models/vocab_item.dart';
 import 'package:lingua_srs/providers/app_provider.dart';
 import 'package:lingua_srs/views/vocab/split_sense_dialog.dart';
+import 'package:lingua_srs/views/vocab/split_update_dialog.dart';
 import 'package:lingua_srs/views/vocab/vocab_edit_dialog.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -80,6 +81,19 @@ void main() {
     await tester.tap(find.byTooltip('More word actions'));
     await tester.pumpAndSettle();
     return (provider, xing);
+  }
+
+  /// Skips the offer to update the word split from, which opens after a
+  /// split-off sense is saved.
+  Future<void> skipUpdate(WidgetTester tester) async {
+    expect(find.byType(SplitUpdateDialog), findsOneWidget);
+    await tester.tap(
+      find.descendant(
+        of: find.byType(SplitUpdateDialog),
+        matching: find.widgetWithText(TextButton, 'Skip'),
+      ),
+    );
+    await tester.pumpAndSettle();
   }
 
   Finder splitItem() =>
@@ -171,6 +185,7 @@ void main() {
       () => Future<void>.delayed(const Duration(milliseconds: 100)),
     );
     await tester.pumpAndSettle();
+    await skipUpdate(tester);
 
     final words = provider.lessons.single.vocabularies;
     expect(words, hasLength(2));
@@ -213,6 +228,7 @@ void main() {
       () => Future<void>.delayed(const Duration(milliseconds: 100)),
     );
     await tester.pumpAndSettle();
+    await skipUpdate(tester);
     return (provider, xing);
   }
 
@@ -324,6 +340,7 @@ void main() {
         () => Future<void>.delayed(const Duration(milliseconds: 100)),
       );
       await tester.pumpAndSettle();
+      await skipUpdate(tester);
     }
 
     RadioListTile<int> tile(WidgetTester tester, String label) =>

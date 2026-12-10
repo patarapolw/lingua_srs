@@ -87,14 +87,19 @@ Future<VocabSplitRecord?> pickAndUndoSplit(
 /// Lists the splits of a word, to pick the one to undo.
 @visibleForTesting
 class SplitPickerDialog extends StatelessWidget {
-  const SplitPickerDialog({super.key, required this.splits});
+  const SplitPickerDialog({
+    super.key,
+    required this.splits,
+    this.title = 'Undo which split?',
+  });
 
   final List<VocabSplitRecord> splits;
+  final String title;
 
   @override
   Widget build(BuildContext context) {
     return SimpleDialog(
-      title: const Text('Undo which split?'),
+      title: Text(title),
       children: [
         for (final record in splits)
           SimpleDialogOption(
@@ -139,7 +144,14 @@ class SplitUndoDialog extends StatelessWidget {
         '${examples(preview.examplesKept)} it got since '
             '${preview.examplesKept == 1 ? 'stays' : 'stay'} in the Sentence '
             'Pool.',
-      '"${record.original.word}" keeps its meaning and examples.',
+      if (preview.examplesReturned > 0)
+        '${examples(preview.examplesReturned)} moved to it '
+            '${preview.examplesReturned == 1 ? 'goes' : 'go'} back to '
+            '"${record.original.word}".',
+      record.originalUpdate == null
+          ? '"${record.original.word}" keeps its meaning and examples.'
+          : '"${record.original.word}" gets back what the update after '
+                'the split changed, unless edited since.',
     ];
   }
 

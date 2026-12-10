@@ -4,6 +4,7 @@ import 'package:lingua_srs/models/lesson.dart';
 import 'package:lingua_srs/models/srs_card.dart';
 import 'package:lingua_srs/providers/app_provider.dart';
 import 'package:lingua_srs/views/study_view.dart';
+import 'package:lingua_srs/views/vocab/split_update_dialog.dart';
 import 'package:lingua_srs/views/vocab/vocab_edit_dialog.dart';
 
 import '../../support/app_harness.dart';
@@ -182,6 +183,14 @@ void main() {
       await tester.enterText(inCopy(TextField, 'word'), 'vocabulary item');
       await tester.tap(inCopy(FilledButton, 'Save'));
       await settleSave(tester);
+      // The offer to update the word copied from (#478), skipped.
+      await tester.tap(
+        find.descendant(
+          of: find.byType(SplitUpdateDialog),
+          matching: find.widgetWithText(TextButton, 'Skip'),
+        ),
+      );
+      await tester.pumpAndSettle();
 
       // Back in the editor of the word copied.
       expect(find.byType(VocabEditDialog), findsOneWidget);

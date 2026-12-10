@@ -19,6 +19,7 @@ import 'package:lingua_srs/services/ai/new_word_suggestions.dart';
 import 'package:lingua_srs/views/ai/ai_discussion_dialog.dart';
 import 'package:lingua_srs/views/ai/all_questions_sheet.dart';
 import 'package:lingua_srs/widgets/ai/ai_question_chip.dart';
+import 'package:lingua_srs/views/vocab/split_update_dialog.dart';
 import 'package:lingua_srs/views/vocab/vocab_edit_dialog.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -636,6 +637,22 @@ vocabulary:
         ['我在银**行**工作。', '这家银**行**很大。'],
       );
       expect(find.text('Added "行" as a new word.'), findsOneWidget);
+
+      // The offer to update 行 "to walk" (#478): the 银行 example the AI
+      // gave háng starts ticked. Skipped here.
+      final offer = find.byType(SplitUpdateDialog);
+      expect(offer, findsOneWidget);
+      final ticks = tester.widgetList<CheckboxListTile>(
+        find.descendant(of: offer, matching: find.byType(CheckboxListTile)),
+      );
+      expect([for (final tile in ticks) tile.value], [true]);
+      await tester.tap(
+        find.descendant(
+          of: offer,
+          matching: find.widgetWithText(TextButton, 'Skip'),
+        ),
+      );
+      await tester.pumpAndSettle();
 
       // 行 "to walk" keeps its meaning and its three examples.
       expect(xing.translation, 'to walk; to go');
