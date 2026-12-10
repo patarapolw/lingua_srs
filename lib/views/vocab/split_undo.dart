@@ -150,8 +150,8 @@ class SplitUndoDialog extends StatelessWidget {
             '"${record.original.word}".',
       record.originalUpdate == null
           ? '"${record.original.word}" keeps its meaning and examples.'
-          : '"${record.original.word}" gets back its meaning and reading '
-                'from before the split, unless edited since.',
+          : '"${record.original.word}" gets back what the update after '
+                'the split changed, unless edited since.',
     ];
   }
 

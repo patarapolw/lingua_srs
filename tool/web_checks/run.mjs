@@ -461,9 +461,6 @@ async function splitUndo(app) {
   expect(cut.length === 0, `past the screen's edge:\n  ${[...new Set(cut)].join('\n  ')}`);
 }
 
-/// #478: the offer to update the word split from, for a Chinese word: its
-/// pinyin and TTS text are offered with its meaning, and a ticked example
-/// leaves it. Fails if anything reaches past the window's edge.
 /// Types [text] into the last textbox named [name], replacing what it has.
 /// Keys pressed before the field takes focus are lost (#491), so this
 /// retries until the field holds the text.
@@ -482,6 +479,10 @@ async function fill(app, name, text) {
   expect(false, `could not type "${text}" in ${name}`);
 }
 
+/// #478: the offer to update the word split from, for a Chinese word: the
+/// fields either word has text in (pinyin, traditional, part of speech,
+/// notes) are offered with its meaning, and a ticked example leaves it.
+/// Fails if anything reaches past the window's edge.
 async function splitUpdateChinese(app) {
   await app.tap('Language:');
   await app.tap(/Chinese/, { role: 'menuitem', settle: 1500 });
@@ -499,8 +500,6 @@ async function splitUpdateChinese(app) {
   await fill(app, 'Pinyin', 'bù kèqi');
   await app.tap('Save', { settle: 1000 });
   await app.button('Skip', { exact: true }).waitFor();
-  // Every field of the dialog has text in the screenshots.
-  await fill(app, 'TTS text', '不客气');
   await app.shot('update-original');
   const cut = await app.overflowing();
   await app.page.getByRole('checkbox').last().click();
@@ -576,7 +575,6 @@ async function splitUpdateKanji(app) {
   await fill(app, 'Meaning', 'go');
   await fill(app, "On'yomi", 'コウ');
   await fill(app, "Kun'yomi", 'い.く');
-  await fill(app, 'TTS text', '行く');
   await app.shot('update-original');
   const cut = await app.overflowing();
   await app.page.getByRole('checkbox').last().click();

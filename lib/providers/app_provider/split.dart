@@ -54,6 +54,40 @@ mixin _SplitArea on _AppProviderState {
     },
   );
 
+  /// The detail [field] of [vocab] ([SplitOriginalUpdate.detailFields]).
+  static String _detailOf(VocabItem vocab, String field) => switch (field) {
+    'pos' => vocab.pos,
+    'notes' => vocab.notes,
+    'hint' => vocab.disambiguation,
+    'targetToNativeHint' => vocab.cardTargetToNative.frontHint,
+    'nativeToTargetHint' => vocab.cardNativeToTarget.frontHint,
+    _ => throw ArgumentError.value(field, 'field'),
+  };
+
+  static void _setDetail(VocabItem vocab, String field, String value) {
+    switch (field) {
+      case 'pos':
+        vocab.pos = value;
+      case 'notes':
+        vocab.notes = value;
+      case 'hint':
+        vocab.disambiguation = value;
+      case 'targetToNativeHint':
+        vocab.cardTargetToNative.frontHint = value;
+      case 'nativeToTargetHint':
+        vocab.cardNativeToTarget.frontHint = value;
+      default:
+        throw ArgumentError.value(field, 'field');
+    }
+  }
+
+  /// The details of [vocab] with text, by [SplitOriginalUpdate.detailFields].
+  static Map<String, String> _detailsOf(VocabItem vocab) => {
+    for (final field in SplitOriginalUpdate.detailFields)
+      if (_detailOf(vocab, field) case final text when text.isNotEmpty)
+        field: text,
+  };
+
   /// Whether a split is between the words [a] and [b], either way round:
   /// merge suggestions leave such a pair apart.
   @override
@@ -210,7 +244,8 @@ mixin _SplitArea on _AppProviderState {
   /// Changes the word split from in [record] after the split, as the
   /// learner chose in [SplitUpdateDialog] (#478): its [meaning], [reading]
   /// and other [forms] (by [SplitSense.formFields] name; a form left out
-  /// stays), in each entry that still has the ones shown, its
+  /// stays), its other [details] (by [SplitOriginalUpdate.detailFields]
+  /// name, the same way), in each entry that still has the ones shown, its
   /// text-to-speech text [ttsText], and the examples [move] removed from it
   /// (the new word keeps them). The record keeps what changed, for undo.
   Future<void> updateOriginalAfterSplit(
@@ -218,6 +253,7 @@ mixin _SplitArea on _AppProviderState {
     required String meaning,
     required String reading,
     Map<String, String> forms = const {},
+    Map<String, String> details = const {},
     String? ttsText,
     List<String> move = const [],
   }) async {
@@ -229,6 +265,7 @@ mixin _SplitArea on _AppProviderState {
     final shown = originals.first;
     final before = _senseOf(shown);
     final ttsBefore = shown.ttsText;
+    final detailsBefore = _detailsOf(shown);
     final moving = move.toSet();
     for (final vocab in originals) {
       if (vocab.translation == before.meaning) vocab.translation = meaning;
@@ -244,6 +281,17 @@ mixin _SplitArea on _AppProviderState {
           if (!moving.contains(id)) id,
       ];
     }
+    for (final MapEntry(key: field, :value) in details.entries) {
+      if (field == 'pos') {
+        // Each entry has its own.
+        for (final vocab in originals) {
+          if (vocab.pos == (detailsBefore[field] ?? '')) vocab.pos = value;
+        }
+      } else if (_detailOf(shown, field) != value) {
+        // Shared by every entry of the word.
+        _setDetail(shown, field, value);
+      }
+    }
     // Shared by every entry of the word.
     if (shown.ttsText != ttsText) shown.ttsText = ttsText;
     final previous = record.originalUpdate;
@@ -252,6 +300,8 @@ mixin _SplitArea on _AppProviderState {
       after: _senseOf(shown),
       ttsBefore: previous == null ? ttsBefore : previous.ttsBefore,
       ttsAfter: shown.ttsText,
+      detailsBefore: previous == null ? detailsBefore : previous.detailsBefore,
+      detailsAfter: _detailsOf(shown),
       movedSentenceIds: {...?previous?.movedSentenceIds, ...moving}.toList(),
     );
     _splitHistory = [..._splitHistory]
@@ -261,8 +311,8 @@ mixin _SplitArea on _AppProviderState {
   }
 
   /// Puts back on the original what [record]'s update changed: the examples
-  /// moved off it, and its meaning, reading, other forms and text-to-speech
-  /// where they
+  /// moved off it, and its meaning, reading, other forms, text-to-speech and
+  /// other details where they
   /// are still as the update left them.
   void _revertOriginalUpdate(VocabSplitRecord record) {
     final update = record.originalUpdate;
@@ -292,6 +342,16 @@ mixin _SplitArea on _AppProviderState {
     final shown = originals.firstOrNull;
     if (shown != null && shown.ttsText == update.ttsAfter) {
       shown.ttsText = update.ttsBefore;
+    }
+    for (final field in SplitOriginalUpdate.detailFields) {
+      final after = update.detailsAfter[field] ?? '';
+      final before = update.detailsBefore[field] ?? '';
+      if (after == before) continue;
+      for (final vocab in field == 'pos' ? originals : [?shown]) {
+        if (_detailOf(vocab, field) == after) {
+          _setDetail(vocab, field, before);
+        }
+      }
     }
   }
 

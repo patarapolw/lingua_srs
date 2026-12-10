@@ -61,11 +61,7 @@ class SplitSense {
     word: json['word'] as String? ?? '',
     meaning: json['meaning'] as String? ?? '',
     reading: json['reading'] as String? ?? '',
-    forms: {
-      for (final MapEntry(:key, :value)
-          in (json['forms'] as Map? ?? const {}).entries)
-        if (value is String && value.isNotEmpty) key as String: value,
-    },
+    forms: _textsOf(json['forms']),
   );
 
   @override
@@ -97,8 +93,21 @@ class SplitOriginalUpdate {
     required this.after,
     this.ttsBefore,
     this.ttsAfter,
+    this.detailsBefore = const {},
+    this.detailsAfter = const {},
     this.movedSentenceIds = const [],
   });
+
+  /// The names of the other details of the original the update can change,
+  /// in [detailsBefore] and [detailsAfter]: its part of speech, notes, the
+  /// front hint of both directions, and each direction's own front hint.
+  static const detailFields = [
+    'pos',
+    'notes',
+    'hint',
+    'targetToNativeHint',
+    'nativeToTargetHint',
+  ];
 
   /// The original's word, meaning, reading and other forms before the first
   /// update and after the last.
@@ -109,6 +118,11 @@ class SplitOriginalUpdate {
   final String? ttsBefore;
   final String? ttsAfter;
 
+  /// Its other details ([detailFields]) before and after, those with text
+  /// only.
+  final Map<String, String> detailsBefore;
+  final Map<String, String> detailsAfter;
+
   /// The examples removed from the original, kept on the new word.
   final List<String> movedSentenceIds;
 
@@ -117,6 +131,8 @@ class SplitOriginalUpdate {
     'after': after.toJson(),
     'ttsBefore': ?ttsBefore,
     'ttsAfter': ?ttsAfter,
+    if (detailsBefore.isNotEmpty) 'detailsBefore': detailsBefore,
+    if (detailsAfter.isNotEmpty) 'detailsAfter': detailsAfter,
     if (movedSentenceIds.isNotEmpty) 'movedSentenceIds': movedSentenceIds,
   };
 
@@ -130,12 +146,20 @@ class SplitOriginalUpdate {
         ),
         ttsBefore: json['ttsBefore'] as String?,
         ttsAfter: json['ttsAfter'] as String?,
+        detailsBefore: _textsOf(json['detailsBefore']),
+        detailsAfter: _textsOf(json['detailsAfter']),
         movedSentenceIds: [
           for (final id in json['movedSentenceIds'] as List? ?? const [])
             id as String,
         ],
       );
 }
+
+/// The non-empty texts of [json], a map of names to texts, or none.
+Map<String, String> _textsOf(Object? json) => {
+  for (final MapEntry(:key, :value) in (json is Map ? json : const {}).entries)
+    if (value is String && value.isNotEmpty) key as String: value,
+};
 
 /// One split: the word it was split from, the new word saved, and how.
 /// Its scope is the pair of words, and through their lessons a language;

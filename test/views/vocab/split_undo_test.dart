@@ -246,8 +246,8 @@ void main() {
         [
           'It has no reviews yet.',
           '2 examples moved to it go back to "行".',
-          '"行" gets back its meaning and reading from before the split, '
-              'unless edited since.',
+          '"行" gets back what the update after the split changed, unless '
+              'edited since.',
         ],
       );
     });

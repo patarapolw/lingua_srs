@@ -902,6 +902,7 @@ class _VocabEditDialogState extends State<VocabEditDialog>
           meaning: change.meaning,
           reading: change.reading,
           forms: change.forms,
+          details: change.details,
           ttsText: change.ttsText,
           move: change.move,
         );
@@ -916,6 +917,13 @@ class _VocabEditDialogState extends State<VocabEditDialog>
           _variantsCtrl.text = widget.vocab.variants;
           _onyomiCtrl.text = widget.vocab.onyomi;
           _kunyomiCtrl.text = widget.vocab.kunyomi;
+          _posCtrl.text = widget.vocab.pos;
+          _notesCtrl.text = widget.vocab.notes;
+          _disambiguationCtrl.text = widget.vocab.disambiguation;
+          _targetToNativeHintCtrl.text =
+              widget.vocab.cardTargetToNative.frontHint;
+          _nativeToTargetHintCtrl.text =
+              widget.vocab.cardNativeToTarget.frontHint;
           _ttsCtrl.text = widget.vocab.ttsText ?? '';
           _sentenceIds = [
             for (final id in _sentenceIds)

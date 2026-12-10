@@ -19,6 +19,7 @@ vocabulary:
     - zh: 行
       pinyin: xing2
       en: to walk; row
+      tts: 行走
       examples:
         - zh: 我们**行**走了很久。
           en: We **walked** for a long time.
@@ -370,9 +371,14 @@ vocabulary:
       expect(find.text('The new word: hang2'), findsOneWidget);
     });
 
-    testWidgets('no reading on either word: no reading or speech fields', (
-      tester,
-    ) async {
+    testWidgets('only the fields either word has text in', (tester) async {
+      SplitOriginalChange? change;
+      final ship = VocabItem(
+        id: 'ship',
+        targetWord: '배',
+        translation: 'ship',
+        pos: 'nouns',
+      )..disambiguation = 'vehicle';
       await openDialog(
         tester,
         () => SplitUpdateDialog(
@@ -385,21 +391,46 @@ vocabulary:
             targetWord: '배',
             translation: 'pear; ship',
             pos: 'nouns',
+            notes: 'Also a belly.',
           ),
-          newWord: VocabItem(
-            id: 'ship',
-            targetWord: '배',
-            translation: 'ship',
-            pos: 'nouns',
-          ),
+          newWord: ship,
           examples: const [],
         ),
-        (_) {},
+        (result) => change = result as SplitOriginalChange?,
       );
-      expect(find.byKey(const ValueKey('split-update-reading')), findsNothing);
-      expect(find.byKey(const ValueKey('split-update-hanja')), findsNothing);
-      expect(find.byKey(const ValueKey('split-update-tts')), findsNothing);
+      for (final key in ['meaning', 'hint', 'pos']) {
+        expect(find.byKey(ValueKey('split-update-$key')), findsOneWidget);
+      }
+      expect(find.text('The new word: vehicle'), findsOneWidget);
+      expect(find.text('Also a belly.'), findsOneWidget);
+      // Empty on both: left to the editor.
+      for (final key in [
+        'reading',
+        'tts',
+        'hanja',
+        'variants',
+        'targetToNativeHint',
+        'nativeToTargetHint',
+      ]) {
+        expect(find.byKey(ValueKey('split-update-$key')), findsNothing);
+      }
+      expect(find.byType(ExpansionTile), findsNothing);
       expect(find.text('Examples to remove'), findsNothing);
+
+      await tester.enterText(
+        find.byKey(const ValueKey('split-update-hint')),
+        'fruit',
+      );
+      await tester.tap(find.widgetWithText(FilledButton, 'Save'));
+      await tester.pumpAndSettle();
+      expect(change!.forms, isEmpty);
+      expect(change!.details, {
+        'pos': 'nouns',
+        'notes': 'Also a belly.',
+        'hint': 'fruit',
+      });
+      expect(change!.reading, '');
+      expect(change!.ttsText, isNull);
     });
 
     testWidgets('the forms either word has, with the new word\'s', (
@@ -438,9 +469,7 @@ vocabulary:
       });
     });
 
-    testWidgets('a kanji card: its on\'yomi, kun\'yomi and speech', (
-      tester,
-    ) async {
+    testWidgets('a kanji card: its on\'yomi and kun\'yomi', (tester) async {
       VocabItem kanji(String id, String meaning, String on, String kun) =>
           VocabItem(
             id: id,
@@ -472,8 +501,7 @@ vocabulary:
       expect(find.widgetWithText(TextField, "On'yomi"), findsOneWidget);
       expect(find.widgetWithText(TextField, "Kun'yomi"), findsOneWidget);
       expect(find.text('The new card: ギョウ'), findsOneWidget);
-      expect(find.byKey(const ValueKey('split-update-reading')), findsNothing);
-      expect(find.byKey(const ValueKey('split-update-tts')), findsOneWidget);
+      expect(find.byKey(const ValueKey('split-update-tts')), findsNothing);
 
       await tester.enterText(
         find.byKey(const ValueKey('split-update-onyomi')),
@@ -512,12 +540,25 @@ vocabulary:
         );
 
         expect(tester.takeException(), isNull);
+        // The test font draws each letter as a square, so it can't tell
+        // whether a field's label fits on one line (AGENTS.md): the web
+        // checks do, in a real font. The rest wraps.
+        final labels = {
+          for (final field in tester.widgetList<TextField>(
+            find.descendant(
+              of: find.byType(SplitUpdateDialog),
+              matching: find.byType(TextField),
+            ),
+          ))
+            field.decoration?.labelText,
+        };
         for (final paragraph in tester.renderObjectList<RenderParagraph>(
           find.descendant(
             of: find.byType(SplitUpdateDialog),
             matching: find.byType(RichText),
           ),
         )) {
+          if (labels.contains(paragraph.text.toPlainText())) continue;
           expect(
             paragraph.didExceedMaxLines,
             isFalse,

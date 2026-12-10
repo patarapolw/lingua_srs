@@ -105,6 +105,8 @@ void main() {
         after: SplitSense(word: '行', meaning: 'to walk', reading: 'xing2'),
         ttsBefore: null,
         ttsAfter: '行走',
+        detailsBefore: {'pos': 'verbs'},
+        detailsAfter: {'pos': 'verbs', 'hint': 'to walk'},
         movedSentenceIds: ['s2'],
       ),
     );
@@ -116,6 +118,8 @@ void main() {
     expect(update.ttsBefore, isNull);
     expect(update.ttsAfter, '行走');
     expect(update.movedSentenceIds, ['s2']);
+    expect(update.detailsBefore, {'pos': 'verbs'});
+    expect(update.detailsAfter, {'pos': 'verbs', 'hint': 'to walk'});
     expect(back.saved, record.saved);
     expect(back.addedSentenceIds, ['s1']);
   });
