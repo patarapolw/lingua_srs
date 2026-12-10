@@ -10,6 +10,7 @@ import '../../models/lesson.dart';
 import '../../models/sentence.dart';
 import '../../models/shared_vocab.dart';
 import '../../models/vocab_merge_record.dart';
+import '../../models/vocab_split_record.dart';
 import '../lesson/lesson_markdown_store.dart';
 import '../perf_log.dart';
 import '../study/review_log_store.dart';
@@ -53,6 +54,7 @@ class BackupService {
     'lingua_srs_sentences',
     'lingua_srs_shared_vocab',
     'lingua_srs_vocab_merge_history',
+    'lingua_srs_vocab_split_history',
     'lingua_srs_ai_discussions',
     'lingua_srs_typed_questions',
     _keyReviewLog,
@@ -287,6 +289,17 @@ class BackupService {
         if (mergeHistory is! List) throw const FormatException();
         for (final record in mergeHistory) {
           VocabMergeRecord.fromJson(Map<String, dynamic>.from(record as Map));
+        }
+      }
+
+      final splitHistory = _decodePreference(
+        preferences,
+        'lingua_srs_vocab_split_history',
+      );
+      if (splitHistory != null) {
+        if (splitHistory is! List) throw const FormatException();
+        for (final record in splitHistory) {
+          VocabSplitRecord.fromJson(Map<String, dynamic>.from(record as Map));
         }
       }
 

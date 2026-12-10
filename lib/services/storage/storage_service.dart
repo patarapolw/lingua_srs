@@ -23,6 +23,7 @@ import '../../models/suggested_question_tap.dart';
 import '../../models/typed_question.dart';
 import '../../models/vocab_item.dart';
 import '../../models/vocab_merge_record.dart';
+import '../../models/vocab_split_record.dart';
 import 'backup_schedule.dart';
 import 'json_slices.dart';
 import 'library_store.dart';
@@ -49,6 +50,7 @@ class StorageService {
   static const String _keySyncRemoteActivity =
       'lingua_srs_sync_remote_activity';
   static const String _keyVocabMergeHistory = 'lingua_srs_vocab_merge_history';
+  static const String _keyVocabSplitHistory = 'lingua_srs_vocab_split_history';
   static const String _keyLastReviewLeftAt = 'lingua_srs_last_review_left_at';
   static const String _keyAiDiscussions = LibraryStore.aiDiscussionsKey;
   static const String _keyTypedQuestions = 'lingua_srs_typed_questions';
@@ -468,6 +470,31 @@ class StorageService {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString(
       _keyVocabMergeHistory,
+      jsonEncode(records.map((r) => r.toJson()).toList()),
+    );
+  }
+
+  /// The senses split off words as new words, newest first (#478).
+  static Future<List<VocabSplitRecord>> loadSplitHistory() async {
+    final prefs = await SharedPreferences.getInstance();
+    final raw = prefs.getString(_keyVocabSplitHistory);
+    if (raw == null || raw.isEmpty) return [];
+    try {
+      return (jsonDecode(raw) as List)
+          .map(
+            (e) =>
+                VocabSplitRecord.fromJson(Map<String, dynamic>.from(e as Map)),
+          )
+          .toList();
+    } catch (_) {
+      return [];
+    }
+  }
+
+  static Future<void> saveSplitHistory(List<VocabSplitRecord> records) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(
+      _keyVocabSplitHistory,
       jsonEncode(records.map((r) => r.toJson()).toList()),
     );
   }

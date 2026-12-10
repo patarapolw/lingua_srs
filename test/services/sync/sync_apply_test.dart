@@ -4,6 +4,7 @@ import 'package:lingua_srs/models/lesson.dart';
 import 'package:lingua_srs/models/sentence.dart';
 import 'package:lingua_srs/models/srs_card.dart';
 import 'package:lingua_srs/models/vocab_item.dart';
+import 'package:lingua_srs/models/vocab_split_record.dart';
 import 'package:lingua_srs/services/study/new_card_lesson.dart';
 import 'package:lingua_srs/services/sync/sync_apply.dart';
 import 'package:lingua_srs/services/sync/sync_change_tracker.dart';
@@ -35,6 +36,7 @@ Map<SyncRecordKey, Map<String, dynamic>> _snapshot(
   lessons: data.lessons,
   sentences: data.sentences,
   mergeHistory: data.mergeHistory,
+  splitHistory: data.splitHistory,
   aiDiscussions: data.aiDiscussions,
   lessonOrder: data.lessonOrder,
   settings: SyncSettings(
@@ -593,6 +595,54 @@ void main() {
         SyncAppPart.aiDiscussions,
       ]),
     );
+  });
+
+  group('split records (#478)', () {
+    VocabSplitRecord split(String id, DateTime at) => VocabSplitRecord(
+      id: id,
+      createdAt: at,
+      source: VocabSplitRecord.sourceAi,
+      originalId: 'xing',
+      original: const SplitSense(word: '行', meaning: 'to walk'),
+      newId: 'hang-$id',
+      lessonId: 'l1',
+      saved: const SplitSense(word: '行', meaning: 'row', reading: 'hang2'),
+      suggested: const SplitSense(word: '行', meaning: 'row; firm'),
+    );
+
+    test('a split syncs as a record of its own, newest first', () {
+      final source = _empty('device-a')
+        ..splitHistory = [
+          split('new', DateTime.utc(2026, 12, 2)),
+          split('old', DateTime.utc(2026, 12, 1)),
+        ];
+      final records = _snapshot(source);
+      expect(records.keys.where((key) => key.kind == SyncKinds.split), {
+        const SyncRecordKey(SyncKinds.split, 'new'),
+        const SyncRecordKey(SyncKinds.split, 'old'),
+      });
+
+      final target = _empty('device-b');
+      final changed = SyncApplier.apply(target, {
+        for (final entry in records.entries.toList().reversed)
+          entry.key: entry.value,
+      });
+
+      expect(changed, contains(SyncAppPart.splitHistory));
+      expect([for (final r in target.splitHistory) r.id], ['new', 'old']);
+      expect(target.splitHistory.first.suggested?.meaning, 'row; firm');
+      expect(target.splitHistory.first.saved.reading, 'hang2');
+    });
+
+    test('an undone split, deleted on another device, is removed', () {
+      final data = _empty('device-b')
+        ..splitHistory = [split('s', DateTime.utc(2026, 12, 1))];
+      final changed = SyncApplier.apply(data, {
+        const SyncRecordKey(SyncKinds.split, 's'): null,
+      });
+      expect(changed, contains(SyncAppPart.splitHistory));
+      expect(data.splitHistory, isEmpty);
+    });
   });
 
   test('removing Markdown keeps the lesson', () {

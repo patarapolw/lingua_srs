@@ -190,6 +190,75 @@ void main() {
     expect(find.text('Added "行" as a new word.'), findsOneWidget);
   });
 
+  /// Splits off 行 háng and saves it as it comes, with the AI's [_hang].
+  Future<(AppProvider, VocabItem)> splitOffHang(WidgetTester tester) async {
+    final (provider, xing) = await openEditor(
+      tester,
+      ai: MockClient(
+        (_) async => _aiOk({
+          'new_words': [_hang],
+        }),
+      ),
+    );
+    await splitAndWait(tester);
+    await tester.tap(find.widgetWithText(FilledButton, 'Copy as new word'));
+    await tester.pumpAndSettle();
+    await tester.tap(
+      find.descendant(
+        of: find.byType(VocabEditDialog).last,
+        matching: find.widgetWithText(FilledButton, 'Save'),
+      ),
+    );
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 100)),
+    );
+    await tester.pumpAndSettle();
+    return (provider, xing);
+  }
+
+  testWidgets('the split is recorded, with the sense the AI suggested (#478)', (
+    tester,
+  ) async {
+    final (provider, xing) = await splitOffHang(tester);
+    final hang = provider.lessons.single.vocabularies.last;
+    final record = provider.splitHistory.single;
+    expect(record.isAi, isTrue);
+    expect(record.originalId, xing.id);
+    expect(record.newId, hang.id);
+    expect(record.lessonId, provider.lessons.single.id);
+    expect(record.original.reading, 'xing2');
+    expect(record.suggested?.meaning, 'row; firm');
+    expect(record.saved.reading, 'hang2');
+    // The new example, not the one copied from 行 xíng.
+    expect(
+      [
+        for (final id in record.addedSentenceIds)
+          provider.getSentenceById(id)!.targetText,
+      ],
+      ['这家银行很大。'],
+    );
+    expect(provider.isSplitPair(xing.id, hang.id), isTrue);
+  });
+
+  testWidgets("the snack bar's Undo takes the split back (#478)", (
+    tester,
+  ) async {
+    final (provider, xing) = await splitOffHang(tester);
+    final added = provider.splitHistory.single.addedSentenceIds.single;
+    expect(find.text('Added "行" as a new word.'), findsOneWidget);
+
+    await tester.tap(find.widgetWithText(SnackBarAction, 'Undo'));
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 100)),
+    );
+    await tester.pumpAndSettle();
+
+    expect(provider.lessons.single.vocabularies, [xing]);
+    expect(provider.splitHistory, isEmpty);
+    expect(provider.getSentenceById(added), isNull);
+    expect(xing.sentenceIds, hasLength(2));
+  });
+
   testWidgets('several senses: Copy is off until one is picked', (
     tester,
   ) async {

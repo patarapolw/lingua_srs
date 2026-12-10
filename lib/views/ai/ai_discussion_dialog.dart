@@ -530,6 +530,7 @@ class _AiDiscussionDialogState extends State<AiDiscussionDialog> {
         targetLanguage: lesson.targetLanguage,
         lessonId: lesson.id,
       ),
+      splitSuggestion: suggestion,
     );
     if (saved != true || !mounted) return;
     setState(() => _addedNewWords.add(content));

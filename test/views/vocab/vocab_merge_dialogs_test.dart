@@ -576,6 +576,51 @@ void main() {
     expect(find.textContaining('Merged'), findsOneWidget);
   });
 
+  testWidgets('Find duplicates leaves out words split apart (#478)', (
+    tester,
+  ) async {
+    final provider = await loadedProvider(tester);
+    final l1 = await seed(
+      tester,
+      provider,
+      'L1',
+      'adjectives',
+      '아름답다',
+      'beautiful',
+    );
+    final l2 = await seed(
+      tester,
+      provider,
+      'L2',
+      'adjectives',
+      '아름답다',
+      'to be beautiful',
+    );
+    await tester.runAsync(
+      () => provider.recordSplit(
+        original: only(l1),
+        word: only(l2),
+        lessonId: l2.id,
+      ),
+    );
+    await pumpWith(tester, provider, opener(showSuggestMerges));
+    await tester.tap(find.text('open'));
+    await tester.pump();
+    await waitForDuplicates(tester);
+
+    expect(
+      find.descendant(
+        of: find.byType(DuplicateMergesDialog),
+        matching: find.byType(CheckboxListTile),
+      ),
+      findsNothing,
+    );
+    expect(
+      find.text('No likely duplicates. Search for a word instead.'),
+      findsOneWidget,
+    );
+  });
+
   testWidgets('Find duplicates merges with AI features turned off', (
     tester,
   ) async {

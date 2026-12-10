@@ -10,6 +10,7 @@ import '../../models/vocab_merge_set.dart';
 import '../../providers/app_provider.dart';
 import '../../services/ai/vocab_ai_service.dart';
 import '../../services/search/vocab_picker_search.dart';
+import '../../widgets/dialog_messenger.dart';
 
 void showMergeUndoSnackBar(
   ScaffoldMessengerState messenger,
@@ -67,7 +68,9 @@ Future<bool> confirmAndMerge(
 }) async {
   if (sets.isEmpty) return false;
   final provider = context.read<AppProvider>();
-  final messenger = ScaffoldMessenger.of(context);
+  // Opened from the word editor, which closes after a merge: the Undo goes
+  // where the editor was opened.
+  final messenger = DialogMessenger.parentOf(context);
   final survivors = await showDialog<List<String>>(
     context: context,
     builder: (_) => ConfirmMergeDialog(sets: sets, note: note),
@@ -681,7 +684,15 @@ class _DuplicateMergesDialogState extends State<DuplicateMergesDialog> {
       final pairs = await VocabPickerSearch.likelyDuplicatesInBackground(
         widget.groups,
       );
-      if (mounted) setState(() => _pairs = pairs);
+      if (!mounted) return;
+      // Words split apart (#478) are not offered to merge back.
+      final provider = context.read<AppProvider>();
+      setState(
+        () => _pairs = [
+          for (final pair in pairs)
+            if (!provider.isSplitPair(pair.a.id, pair.b.id)) pair,
+        ],
+      );
     } catch (error) {
       // Never leave the spinner turning: say so, and offer to try again.
       if (mounted) setState(() => _error = error);

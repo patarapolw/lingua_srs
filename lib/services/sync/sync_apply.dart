@@ -6,6 +6,7 @@ import '../../models/shared_vocab.dart';
 import '../../models/srs_card.dart';
 import '../../models/typed_question.dart';
 import '../../models/vocab_merge_record.dart';
+import '../../models/vocab_split_record.dart';
 import '../study/new_card_lesson.dart';
 import 'sync_records.dart';
 
@@ -17,6 +18,7 @@ class SyncAppData {
     required this.lessons,
     required this.sentences,
     required this.mergeHistory,
+    List<VocabSplitRecord>? splitHistory,
     required this.aiDiscussions,
     this.typedQuestions = const {},
     required this.lessonOrder,
@@ -31,7 +33,8 @@ class SyncAppData {
     this.aiInstructions = '',
     Map<String, String>? languageAiInstructions,
     Map<String, NewCardLesson>? newCardLessons,
-  }) : languageAiInstructions = languageAiInstructions ?? {},
+  }) : splitHistory = splitHistory ?? [],
+       languageAiInstructions = languageAiInstructions ?? {},
        newCardLessons = newCardLessons ?? {},
        languageMaxReviews24h = languageMaxReviews24h ?? {},
        languageMaxNewCards24h = languageMaxNewCards24h ?? {};
@@ -40,6 +43,9 @@ class SyncAppData {
   List<Lesson> lessons;
   List<Sentence> sentences;
   List<VocabMergeRecord> mergeHistory;
+
+  /// The senses split off words, newest first (#478).
+  List<VocabSplitRecord> splitHistory;
   Map<String, List<AiDiscussionMessage>> aiDiscussions;
 
   /// Questions typed in AI chats, by id. See `TypedQuestions`.
@@ -76,6 +82,7 @@ enum SyncAppPart {
   lessons,
   sentences,
   mergeHistory,
+  splitHistory,
   aiDiscussions,
   typedQuestions,
   lessonOrder,
@@ -329,6 +336,17 @@ abstract final class SyncApplier {
         parse: (id, json) => VocabMergeRecord.fromJson(json),
       )..sort((a, b) => b.createdAt.compareTo(a.createdAt));
       data.mergeHistory = records.take(maxMergeHistory).toList();
+    }
+
+    final splits = ofKind(SyncKinds.split);
+    if (splits.isNotEmpty) {
+      changed.add(SyncAppPart.splitHistory);
+      data.splitHistory = _upsert(
+        data.splitHistory,
+        splits,
+        id: (record) => record.id,
+        parse: (id, json) => VocabSplitRecord.fromJson(json),
+      )..sort((a, b) => b.createdAt.compareTo(a.createdAt));
     }
 
     final discussions = ofKind(SyncKinds.discussion);
