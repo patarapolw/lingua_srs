@@ -329,8 +329,12 @@ class App {
 
   /// Imports [files] (name and contents) through Add Lessons' file button,
   /// and saves them. A phone has an icon button and Save; a wide window
-  /// has Files and Import.
-  async importLessons(files) {
+  /// has Files and Import. Words to import that are words already saved
+  /// (the same word, reading and meaning) are listed before anything is
+  /// saved (#501): [duplicates], when given, is how many words to import
+  /// the list should have. They are merged as imported, as ticked, or kept
+  /// apart with [merge] false.
+  async importLessons(files, { duplicates, merge = true } = {}) {
     const phone = this.kind === 'phone';
     await this.tap('Add Lessons');
     const [chooser] = await Promise.all([
@@ -347,6 +351,31 @@ class App {
     await this.page.waitForTimeout(1500);
     await this.tap('Check all');
     await this.tap(phone ? 'Save' : /^Import (?!Markdown, YAML)/, { settle: 2500 });
+    const asked = this.page.getByText('Duplicate words');
+    await asked
+      .or(this.button('Add Lessons'))
+      .first()
+      .waitFor({ timeout: 120000 });
+    if (duplicates === undefined) {
+      expect(!(await asked.count()), 'the import asked about duplicates');
+      return;
+    }
+    expect(await asked.count(), 'the import did not ask about duplicates');
+    await this.text(
+      duplicates === 1
+        ? 'A word to import has the same word, reading and meaning'
+        : `${duplicates} words to import have the same word, reading and meaning`,
+    );
+    await this.shot('import-duplicates');
+    const cut = await this.overflowing();
+    expect(cut.length === 0, `past the screen's edge:\n  ${cut.join('\n  ')}`);
+    if (merge) {
+      await this.tap(/^Import and merge/, { settle: 2500 });
+    } else {
+      for (const box of await this.page.getByRole('checkbox').all()) await box.click();
+      await this.tap('Import', { exact: true, settle: 2500 });
+    }
+    await this.button('Add Lessons').waitFor({ timeout: 120000 });
   }
 }
 
@@ -735,6 +764,29 @@ const checks = {
     await app.screens();
   },
 
+  /// #501: on a phone, a lesson with a saved word (the same word, reading
+  /// and meaning) lists it before anything is saved; the list fits the
+  /// screen, and the pair, ticked, is one word once imported.
+  async 'phone-import-duplicates'(app) {
+    const lesson = (title, meaning) => ({
+      name: `web-check-${title.toLowerCase()}.md`,
+      text:
+        '---\ntarget: ja\nmeaning: en\nvocabulary:\n  verbs:\n' +
+        '    - target: 召し上がる\n      reading: めしあがる\n' +
+        `      meaning: ${meaning}\n---\n\n# Web check ${title}\n`,
+    });
+    // Meanings no sample word has, so only these two are alike.
+    await app.importLessons([lesson('Polite', 'quorble (honorific)')]);
+    await app.button('Web check Polite').waitFor();
+    await app.importLessons([lesson('Honorific', 'quorble; frindle (honorific)')], {
+      duplicates: 1,
+    });
+    // The new lesson is past the end of the list built so far: the snack
+    // bar says it was imported, and merged.
+    await app.text(/Imported 1 lessons.*Merged 1 word with its duplicate/);
+    await app.shot('imported');
+  },
+
   /// #285: a backup made on a phone restores into a browser with no data.
   async 'phone-backup-restore'(app, { newApp }) {
     await app.importLessons([
@@ -816,6 +868,7 @@ const checks = {
     const lessons = duplicateLessons(duplicateWords, 20);
     await app.importLessons(lessons.slice(0, 1));
     await app.shot('imported-big');
+    // The same words with other meanings: not listed by the import (#501).
     await app.importLessons(lessons.slice(1));
     await app.button('Web check again').waitFor();
 

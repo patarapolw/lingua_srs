@@ -72,6 +72,7 @@ mixin _MergeArea on _AppProviderState {
 
   /// Makes every vocab in [absorbedIds] part of [survivorId]. Returns null when
   /// there was nothing to merge.
+  @override
   Future<VocabMergeRecord?> mergeVocab({
     required String survivorId,
     required Iterable<String> absorbedIds,

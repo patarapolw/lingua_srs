@@ -125,6 +125,118 @@ mixin _ImportArea on _AppProviderState {
     return importedLessons;
   }
 
+  /// Words of [parsedLessons] that are words already saved, or each other,
+  /// found before they are imported, so that the person can say which to
+  /// merge (#501): a merge after the import would be harder to take back.
+  /// The same word, reading and meaning, as [ImportDuplicates.sameWord]
+  /// says, compared only within a language.
+  ///
+  /// Left out: words to import that the import itself links to a saved word
+  /// (the same id, or the same word and meaning), words split apart (#478),
+  /// and the saved words of a lesson the same file updates, whose changed
+  /// words are edits of them. [reviews], from another app's export, count
+  /// as the imported words' reviews, so that a merge keeps the progress of
+  /// the word with more.
+  Future<List<ImportDuplicate>> duplicatesBeforeImport(
+    List<YamlParseResult> parsedLessons, {
+    Iterable<ImportedReview> reviews = const [],
+  }) async {
+    final savedIds = <String>{};
+    final savedMeanings = <String>{};
+    for (final vocab in _lessons.expand((lesson) => lesson.vocabularies)) {
+      savedIds.add(vocab.id);
+      savedMeanings.add(_vocabMeaningIdentity(vocab));
+    }
+    final reviewed = <String, int>{};
+    for (final review in reviews) {
+      reviewed[review.vocabId] = max(
+        reviewed[review.vocabId] ?? 0,
+        max(1, review.repetitions + review.lapses),
+      );
+    }
+    final incoming = <String, List<Lesson>>{};
+    final edited = <Lesson>{};
+    for (final parsed in parsedLessons) {
+      final lesson = parsed.lesson;
+      final (target, _) = _importTarget(lesson);
+      if (target != null &&
+          (_sameVirtualPath(target, lesson) ||
+              _sameSourcePath(target, lesson))) {
+        edited.add(target);
+      }
+      (incoming[lesson.languageKey] ??= []).add(lesson);
+    }
+
+    final pairs = <ImportDuplicate>[];
+    for (final MapEntry(key: language, value: lessons) in incoming.entries) {
+      final meaningLanguage = <String, String>{};
+      for (final lesson in lessons) {
+        for (final vocab in lesson.vocabularies) {
+          if (savedIds.contains(vocab.id) ||
+              (!vocab.idIsExplicit &&
+                  savedMeanings.contains(_vocabMeaningIdentity(vocab)))) {
+            continue;
+          }
+          meaningLanguage.putIfAbsent(vocab.id, () => lesson.meaningLanguage);
+        }
+      }
+      if (meaningLanguage.isEmpty) continue;
+      final found = ImportDuplicates.find(
+        saved: _vocabGroupsIn(
+          _lessons.where(
+            (lesson) =>
+                lesson.languageKey == language && !edited.contains(lesson),
+          ),
+          null,
+        ),
+        incoming: [
+          for (final group in _vocabGroupsIn(
+            lessons,
+            meaningLanguage.keys.toSet(),
+          ))
+            VocabGroup(
+              id: group.id,
+              entry: group.entry,
+              reviews: max(group.reviews, reviewed[group.id] ?? 0),
+            )..lessonTitles.addAll(group.lessonTitles),
+        ],
+        language: lessons.first.targetLanguage,
+        meaningLanguage: meaningLanguage,
+      );
+      for (final pair in found) {
+        if (!isSplitPair(pair.incoming.id, pair.other.id)) pairs.add(pair);
+      }
+      // Lets the screen draw between languages of a large import.
+      await Future<void>.delayed(Duration.zero);
+    }
+    return pairs;
+  }
+
+  /// Merges the words the person said were the same word before an import
+  /// ([duplicatesBeforeImport]), each set into the word picked to keep its
+  /// progress, as Find duplicates does, so each merge can be undone there.
+  /// Skips a word the import did not bring after all, as when a lesson
+  /// clash kept the saved lesson. Returns how many merges were made.
+  Future<int> mergeAfterImport(
+    List<({String survivorId, List<String> absorbedIds})> merges,
+  ) async {
+    var made = 0;
+    for (final merge in merges) {
+      final ids = {
+        for (final vocab in _lessons.expand((lesson) => lesson.vocabularies))
+          vocab.id,
+      };
+      if (!ids.contains(merge.survivorId)) continue;
+      final record = await mergeVocab(
+        survivorId: merge.survivorId,
+        absorbedIds: merge.absorbedIds.where(ids.contains),
+        source: 'import',
+      );
+      if (record != null) made++;
+    }
+    return made;
+  }
+
   /// Sets up the cards of words imported from another app's export, such as
   /// Pleco's (#412), and returns how many cards changed:
   ///

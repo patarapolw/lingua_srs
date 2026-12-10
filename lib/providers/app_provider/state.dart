@@ -160,6 +160,12 @@ abstract class _AppProviderState extends ChangeNotifier
   List<VocabGroup> get vocabGroups;
   List<VocabGroup> vocabGroupsOf([Set<String>? ids]);
   List<VocabGroup> _vocabGroupsIn(Iterable<Lesson> lessons, Set<String>? ids);
+  Future<VocabMergeRecord?> mergeVocab({
+    required String survivorId,
+    required Iterable<String> absorbedIds,
+    String source,
+    String reason,
+  });
   Sentence _upsertSentence(
     Sentence incoming, {
     Map<String, List<Sentence>>? bySignature,

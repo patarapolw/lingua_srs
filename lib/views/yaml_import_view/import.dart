@@ -37,6 +37,11 @@ mixin _ImportArea on _YamlImportViewStateBase {
           vocab.source = null;
         }
       }
+      final merges = await _askAboutDuplicates([preview]);
+      if (merges == null) {
+        if (mounted) setState(() => _isParsing = false);
+        return;
+      }
       final importedLesson = (await provider.importParsedLessons(
         [preview],
         // Adding vocabulary names the lesson to add to, so a lesson with that
@@ -46,13 +51,15 @@ mixin _ImportArea on _YamlImportViewStateBase {
             ? (_) async => LessonClashChoice.keepIncoming
             : _askAboutClash(1),
       )).single;
+      final merged = await provider.mergeAfterImport(merges);
 
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(
               'Imported "${importedLesson.displayTitle}" '
-              '(${importedLesson.vocabularies.length} items) successfully!',
+              '(${importedLesson.vocabularies.length} items) successfully!'
+              '${_mergedText(merged)}',
             ),
             backgroundColor: Colors.green.shade700,
           ),
@@ -75,6 +82,24 @@ mixin _ImportArea on _YamlImportViewStateBase {
         .toList();
     setState(() {
       _isParsing = true;
+      _progressMessage = 'Looking for duplicates...';
+      _progressCurrent = 0;
+      _progressTotal = 0;
+    });
+    final merges = await _askAboutDuplicates(
+      [for (final file in selectedFiles) file.preview],
+      reviews: [for (final file in selectedFiles) ...file.reviews],
+    );
+    if (!mounted) return;
+    if (merges == null) {
+      setState(() {
+        _isParsing = false;
+        _progressMessage = null;
+      });
+      return;
+    }
+    setState(() {
+      _isParsing = true;
       _progressMessage = 'Importing lessons...';
       _progressCurrent = 0;
       _progressTotal = selectedFiles.length;
@@ -95,6 +120,7 @@ mixin _ImportArea on _YamlImportViewStateBase {
         },
       );
       final importedCount = importedLessons.length;
+      final merged = await provider.mergeAfterImport(merges);
       final importedSources =
           await StorageService.loadImportedMarkdownSources();
       for (final file in selectedFiles) {
@@ -148,6 +174,7 @@ mixin _ImportArea on _YamlImportViewStateBase {
             'unchanged Markdown files; '
             '${_directoryErrors.length} invalid files excluded. '
             'Existing SRS progress was preserved.'
+            '${_mergedText(merged)}'
             '${written == null ? '' : ' Wrote ${written.words} words to '
                       '${written.files} files.'}',
           ),
@@ -164,4 +191,28 @@ mixin _ImportArea on _YamlImportViewStateBase {
       });
     }
   }
+
+  /// Asks which words to import are the same word as one saved, or as
+  /// another imported, before anything is saved (#501). The merges to make
+  /// once [parsed] is imported: none when nothing looks alike, or null to
+  /// go back without importing.
+  Future<List<({String survivorId, List<String> absorbedIds})>?>
+  _askAboutDuplicates(
+    List<YamlParseResult> parsed, {
+    Iterable<ImportedReview> reviews = const [],
+  }) async {
+    final pairs = await context.read<AppProvider>().duplicatesBeforeImport(
+      parsed,
+      reviews: reviews,
+    );
+    if (!mounted) return null;
+    return askImportDuplicates(context, pairs);
+  }
 }
+
+/// What the import's snack bar adds for [merged] merges.
+String _mergedText(int merged) => switch (merged) {
+  0 => '',
+  1 => ' Merged 1 word with its duplicate.',
+  _ => ' Merged $merged words with their duplicates.',
+};

@@ -14,6 +14,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:lingua_srs/models/vocab_merge_record.dart';
 import 'package:lingua_srs/models/vocab_merge_set.dart';
 import 'package:lingua_srs/providers/app_provider.dart';
+import 'package:lingua_srs/services/lesson/import_duplicates.dart';
 
 import '../../support/app_harness.dart';
 
@@ -1211,6 +1212,215 @@ void main() {
       expect(only(p2).id, only(p1).id);
       expect(only(w2).id, only(w1).id);
       expect(find.text('Merged 2 groups.'), findsOneWidget);
+    });
+  });
+
+  group('Duplicate words, before an import (#501)', () {
+    VocabGroup jaWord(String id, String meaning, {int reviews = 0}) =>
+        VocabGroup(
+          id: id,
+          entry: VocabItem(
+            id: id,
+            targetWord: '食べる',
+            reading: 'たべる',
+            translation: meaning,
+            pos: 'verbs',
+          ),
+          reviews: reviews,
+        )..lessonTitles.add(id == 'old' ? 'Food' : 'More food');
+
+    ImportDuplicate pairOf({int newReviews = 0, int oldReviews = 0}) => (
+      incoming: jaWord('new', 'eat; consume', reviews: newReviews),
+      other: jaWord('old', 'to eat', reviews: oldReviews),
+    );
+
+    /// Opens [askImportDuplicates] for [pairs]; its answer goes in [answer].
+    Future<void> ask(
+      WidgetTester tester,
+      List<ImportDuplicate> pairs,
+      void Function(Object?) answer,
+    ) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Builder(
+            builder: (context) => TextButton(
+              onPressed: () async =>
+                  answer(await askImportDuplicates(context, pairs)),
+              child: const Text('open'),
+            ),
+          ),
+        ),
+      );
+      await tester.tap(find.text('open'));
+      await tester.pumpAndSettle();
+    }
+
+    List<({String survivorId, List<String> absorbedIds})> merges(
+      Object? answer,
+    ) => answer! as List<({String survivorId, List<String> absorbedIds})>;
+
+    testWidgets('lists each pair ticked; one tap merges them, keeping the '
+        'saved word when neither has reviews', (tester) async {
+      Object? answer = 'unset';
+      await ask(tester, [pairOf()], (a) => answer = a);
+
+      expect(find.text('Duplicate words'), findsOneWidget);
+      expect(find.text('食べる (たべる) — eat; consume'), findsOneWidget);
+      expect(find.text('Same as 食べる (たべる) — to eat\nin Food'), findsOneWidget);
+      expect(
+        tester.widget<CheckboxListTile>(find.byType(CheckboxListTile)).value,
+        isTrue,
+      );
+      await tester.tap(find.text('Import and merge (1)'));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(ConfirmMergeDialog), findsNothing);
+      expect(merges(answer).single.survivorId, 'old');
+      expect(merges(answer).single.absorbedIds, ['new']);
+    });
+
+    testWidgets('the word with reviews keeps its progress, unasked', (
+      tester,
+    ) async {
+      Object? answer = 'unset';
+      await ask(tester, [pairOf(newReviews: 4)], (a) => answer = a);
+      await tester.tap(find.text('Import and merge (1)'));
+      await tester.pumpAndSettle();
+      expect(merges(answer).single.survivorId, 'new');
+    });
+
+    testWidgets('asks whose progress to keep when both have reviews; Cancel '
+        'goes back to the list', (tester) async {
+      Object? answer = 'unset';
+      await ask(tester, [
+        pairOf(newReviews: 4, oldReviews: 2),
+      ], (a) => answer = a);
+      await tester.tap(find.text('Import and merge (1)'));
+      await tester.pumpAndSettle();
+      expect(find.byType(ConfirmMergeDialog), findsOneWidget);
+      expect(find.textContaining('Nothing is saved yet'), findsOneWidget);
+
+      await tester.tap(find.text('Cancel'));
+      await tester.pumpAndSettle();
+      expect(find.byType(ImportDuplicatesDialog), findsOneWidget);
+      expect(answer, 'unset');
+
+      await tester.tap(find.text('Import and merge (1)'));
+      await tester.pumpAndSettle();
+      final confirm = find.byType(ConfirmMergeDialog);
+      await tester.tap(find.text('Keep progress of 食べる — to eat'));
+      await tester.tap(
+        find
+            .descendant(of: confirm, matching: find.byType(CheckboxListTile))
+            .last,
+      );
+      await tester.pump();
+      await tester.tap(
+        find.descendant(
+          of: confirm,
+          matching: find.widgetWithText(FilledButton, 'Merge'),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(merges(answer).single.survivorId, 'old');
+    });
+
+    testWidgets('unticked, Import keeps both; Back imports nothing', (
+      tester,
+    ) async {
+      Object? answer = 'unset';
+      await ask(tester, [pairOf()], (a) => answer = a);
+      await tester.tap(find.byType(CheckboxListTile));
+      await tester.pump();
+      await tester.tap(find.widgetWithText(FilledButton, 'Import'));
+      await tester.pumpAndSettle();
+      expect(answer, isEmpty);
+
+      await ask(tester, [pairOf()], (a) => answer = a);
+      await tester.tap(find.text('Back'));
+      await tester.pumpAndSettle();
+      expect(answer, isNull);
+    });
+
+    testWidgets('asks nothing when there is no pair', (tester) async {
+      Object? answer = 'unset';
+      await ask(tester, const [], (a) => answer = a);
+      expect(find.byType(ImportDuplicatesDialog), findsNothing);
+      expect(answer, isEmpty);
+    });
+
+    // Pairs enough to scroll.
+    final many = <ImportDuplicate>[
+      for (var i = 0; i < 8; i++)
+        (
+          incoming: vg('new$i', '食べる$i', 'eat; consume; have a meal ($i)'),
+          other: vg('old$i', '食べる$i', 'to eat ($i)'),
+        ),
+    ];
+
+    Future<void> openMany(WidgetTester tester) =>
+        openDialog(tester, () => ImportDuplicatesDialog(pairs: many), (_) {});
+
+    testWidgets('on a narrow phone, the rows and buttons fit, and scroll', (
+      tester,
+    ) async {
+      tester.view.physicalSize = const Size(360, 640);
+      tester.view.devicePixelRatio = 1.0;
+      tester.platformDispatcher.textScaleFactorTestValue = 1.3;
+      addTearDown(tester.view.reset);
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      await openMany(tester);
+
+      expect(tester.takeException(), isNull);
+      final dialog = find.byType(ImportDuplicatesDialog);
+      final list = find
+          .descendant(of: dialog, matching: find.byType(Scrollable))
+          .last;
+      // At this text size the text above the pairs may fill the list: the
+      // pairs are below it.
+      await tester.scrollUntilVisible(
+        find.text('食べる0 — eat; consume; have a meal (0)'),
+        80,
+        scrollable: list,
+      );
+      await tester.pumpAndSettle();
+      for (final finder in [
+        find.descendant(of: dialog, matching: find.byType(CheckboxListTile)),
+        find.widgetWithText(TextButton, 'Back'),
+        find.widgetWithText(FilledButton, 'Import and merge (8)'),
+      ]) {
+        expect(finder, findsWidgets);
+        for (final element in finder.evaluate()) {
+          final rect = tester.getRect(find.byWidget(element.widget));
+          expect(rect.left, greaterThanOrEqualTo(0), reason: '$element');
+          expect(rect.right, lessThanOrEqualTo(360), reason: '$element');
+        }
+      }
+      // The last pair can be scrolled to and unticked.
+      final last = find.text('食べる7 — eat; consume; have a meal (7)');
+      await tester.scrollUntilVisible(last, 80, scrollable: list);
+      await tester.ensureVisible(last);
+      await tester.pumpAndSettle();
+      await tester.tap(last);
+      await tester.pump();
+      expect(find.text('Import and merge (7)'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('in a desktop window, the list keeps to a readable width', (
+      tester,
+    ) async {
+      tester.view.physicalSize = const Size(1440, 900);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.reset);
+      await openMany(tester);
+
+      expect(tester.takeException(), isNull);
+      final rows = find.descendant(
+        of: find.byType(ImportDuplicatesDialog),
+        matching: find.byType(CheckboxListTile),
+      );
+      expect(tester.getSize(rows.first).width, lessThanOrEqualTo(520));
     });
   });
 }

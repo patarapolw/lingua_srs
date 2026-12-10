@@ -9,6 +9,7 @@ import '../../models/vocab_merge_record.dart';
 import '../../models/vocab_merge_set.dart';
 import '../../providers/app_provider.dart';
 import '../../services/ai/vocab_ai_service.dart';
+import '../../services/lesson/import_duplicates.dart';
 import '../../services/search/vocab_picker_search.dart';
 import '../../widgets/dialog_messenger.dart';
 
@@ -647,6 +648,156 @@ Future<bool> showSuggestMerges(BuildContext context) async {
     context,
     VocabMergeSet.fromPairs([for (final pair in picked) (pair.a, pair.b)]),
   );
+}
+
+/// Before an import, shows the words to import that are words already
+/// there ([AppProvider.duplicatesBeforeImport], #501), every pair ticked:
+/// the ticked pairs are merged once imported. Each set keeps the progress
+/// of its word with reviews, or of the word there before when neither has
+/// any; only when two words have reviews does [ConfirmMergeDialog] ask
+/// whose to keep, as Find duplicates does, and Cancel there goes back to
+/// the list, ticks kept. Returns the merges to make once imported: none
+/// when [pairs] is empty or nothing is ticked, or null to go back without
+/// importing.
+Future<List<({String survivorId, List<String> absorbedIds})>?>
+askImportDuplicates(BuildContext context, List<ImportDuplicate> pairs) async {
+  if (pairs.isEmpty) return const [];
+  Set<int>? ticked;
+  while (true) {
+    final picked = await showDialog<Set<int>>(
+      context: context,
+      builder: (_) => ImportDuplicatesDialog(pairs: pairs, ticked: ticked),
+    );
+    if (picked == null || !context.mounted) return null;
+    if (picked.isEmpty) return const [];
+    ticked = picked;
+    // The word there before first: when neither has reviews, the first is
+    // kept, and a saved word keeps its id, its links and its chats.
+    final sets = VocabMergeSet.fromPairs([
+      for (final i in picked.toList()..sort())
+        (pairs[i].other, pairs[i].incoming),
+    ]);
+    final List<String> survivors;
+    if (sets.any((set) => set.needsChoice)) {
+      final chosen = await showDialog<List<String>>(
+        context: context,
+        builder: (_) => ConfirmMergeDialog(
+          sets: sets,
+          note: 'Nothing is saved yet: the words are merged once imported.',
+        ),
+      );
+      if (!context.mounted) return null;
+      if (chosen == null) continue;
+      survivors = chosen;
+    } else {
+      survivors = [for (final set in sets) set.defaultSurvivor.id];
+    }
+    return [
+      for (var i = 0; i < sets.length; i++)
+        (
+          survivorId: survivors[i],
+          absorbedIds: sets[i].absorbedIds(survivors[i]),
+        ),
+    ];
+  }
+}
+
+/// The words about to be imported that are words already there, or each
+/// other: the same word, reading and meaning. Each is listed over the word
+/// it is, ticked to merge them as they are imported. Pops with the indexes
+/// of the ticked pairs (empty to import every word as a word of its own),
+/// or null to go back without importing.
+@visibleForTesting
+class ImportDuplicatesDialog extends StatefulWidget {
+  const ImportDuplicatesDialog({super.key, required this.pairs, this.ticked});
+
+  final List<ImportDuplicate> pairs;
+
+  /// The pairs ticked when it opens: all of them when null.
+  final Set<int>? ticked;
+
+  @override
+  State<ImportDuplicatesDialog> createState() => _ImportDuplicatesDialogState();
+}
+
+class _ImportDuplicatesDialogState extends State<ImportDuplicatesDialog> {
+  late final _selected = {
+    ...widget.ticked ?? {for (var i = 0; i < widget.pairs.length; i++) i},
+  };
+
+  @override
+  Widget build(BuildContext context) {
+    final pairs = widget.pairs;
+    final words = {for (final pair in pairs) pair.incoming.id}.length;
+    final compact = MediaQuery.sizeOf(context).width < 600;
+    return AlertDialog(
+      insetPadding: compact
+          ? const EdgeInsets.symmetric(horizontal: 12, vertical: 24)
+          : null,
+      contentPadding: compact ? const EdgeInsets.fromLTRB(16, 12, 16, 0) : null,
+      title: const Text('Duplicate words'),
+      content: SizedBox(
+        width: compact ? double.maxFinite : 520,
+        height: compact ? double.maxFinite : 440,
+        // The text scrolls with the pairs, so a phone's large text still
+        // leaves room for them.
+        child: ListView.builder(
+          itemCount: pairs.length + 1,
+          itemBuilder: (_, index) {
+            if (index == 0) {
+              return Padding(
+                padding: const EdgeInsets.only(bottom: 8),
+                child: Text(
+                  '${words == 1 ? 'A word to import has' : '$words words to '
+                            'import have'} the same word, reading and meaning '
+                  'as a word you have, or as another word to import. Each '
+                  'ticked pair becomes one word, with one card, as it is '
+                  'imported. Untick a pair to keep both.',
+                ),
+              );
+            }
+            final i = index - 1;
+            final pair = pairs[i];
+            return CheckboxListTile(
+              controlAffinity: ListTileControlAffinity.leading,
+              value: _selected.contains(i),
+              onChanged: (on) => setState(
+                () => on ?? false ? _selected.add(i) : _selected.remove(i),
+              ),
+              title: Text(_wordLabel(pair.incoming)),
+              subtitle: Text(
+                'Same as ${_wordLabel(pair.other)}\n'
+                'in ${pair.other.lessonTitles.join(', ')}',
+              ),
+              isThreeLine: true,
+            );
+          },
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: const Text('Back'),
+        ),
+        FilledButton(
+          onPressed: () => Navigator.pop(context, {..._selected}),
+          child: Text(
+            _selected.isEmpty
+                ? 'Import'
+                : 'Import and merge (${_selected.length})',
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// [group]'s word, with its reading when it has one, and its meaning.
+String _wordLabel(VocabGroup group) {
+  final entry = group.entry;
+  final reading = entry.reading.trim();
+  return '${entry.targetWord}${reading.isEmpty ? '' : ' ($reading)'}'
+      ' — ${entry.translation}';
 }
 
 /// Likely duplicate pairs across the collection; typing searches every word
