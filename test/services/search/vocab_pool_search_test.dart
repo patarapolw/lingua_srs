@@ -99,6 +99,42 @@ void main() {
     });
   });
 
+  group(
+    'VocabPoolSearch.search by the rules of the word\'s language (#517)',
+    () {
+      VocabGroup word(String id, String target, String reading, String lang) =>
+          VocabGroup(
+            id: id,
+            entry: VocabItem(
+              id: id,
+              targetWord: target,
+              reading: reading,
+              translation: id,
+              pos: 'verbs',
+            ),
+            reviews: 0,
+            language: lang,
+          );
+      final words = [
+        word('eat', '食べる', 'たべる', 'ja'),
+        word('drink', '飲む', 'のむ', 'ja'),
+        word('look', '看', 'kàn', 'zh-CN'),
+      ];
+      List<String> ids(String q) => [
+        for (final g in VocabPoolSearch.search(q, words)) g.id,
+      ];
+
+      test('a Japanese conjugated form, in kanji or kana', () {
+        expect(ids('食べました'), ['eat']);
+        expect(ids('のみます'), ['drink']);
+      });
+
+      test('a Chinese reduplication', () {
+        expect(ids('看看'), ['look']);
+      });
+    },
+  );
+
   group('VocabPoolSearch.search with English', () {
     test('finds a word by its meaning', () {
       expect(ids(VocabPoolSearch.search('eat', pool)), ['eat']);
