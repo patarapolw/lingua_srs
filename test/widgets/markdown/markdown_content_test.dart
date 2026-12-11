@@ -6,7 +6,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
 import 'package:provider/provider.dart';
 import 'package:lingua_srs/services/audio/audio_service.dart';
+import 'package:lingua_srs/languages/han_locale.dart';
 import 'package:lingua_srs/widgets/audio/audio_button.dart';
+import 'package:lingua_srs/widgets/han_language_scope.dart';
 import 'package:lingua_srs/widgets/markdown/markdown_content.dart';
 
 /// The text on screen with the box it is laid out in: selectable text is a
@@ -186,6 +188,90 @@ void main() {
       );
     }
   });
+
+  testWidgets('Han characters in code take the language\'s shapes (#474)', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        builder: (context, child) =>
+            HanLanguageScope(language: 'ko', child: child!),
+        home: const Scaffold(
+          body: MarkdownContent(
+            selectable: false,
+            content:
+                '漢字 `學校`\n\n- `學生`\n\n| `先生` |\n|---|\n| `大學` |\n\n'
+                '```\n韓國\n```',
+          ),
+        ),
+      ),
+    );
+
+    final locales = <String, Locale?>{};
+    void collect(InlineSpan span, TextStyle inherited) {
+      final style = inherited.merge(span.style);
+      if (span is TextSpan) {
+        if (span.text?.trim().isNotEmpty ?? false) {
+          locales[span.text!.trim()] = style.locale;
+        }
+        for (final child in span.children ?? const <InlineSpan>[]) {
+          collect(child, style);
+        }
+      }
+    }
+
+    for (final (span, _) in shownText(tester)) {
+      collect(span, const TextStyle());
+    }
+    for (final code in ['學校', '學生', '先生', '大學', '韓國']) {
+      expect(locales[code], HanLocale.of('ko'), reason: code);
+    }
+  });
+
+  for (final selectable in [true, false]) {
+    testWidgets('code is in the theme\'s text color in dark mode '
+        '(selectable: $selectable)', (tester) async {
+      final theme = ThemeData(
+        colorScheme: ColorScheme.fromSeed(
+          seedColor: Colors.indigo,
+          brightness: Brightness.dark,
+        ),
+      );
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: theme,
+          home: Scaffold(
+            body: MarkdownContent(
+              selectable: selectable,
+              content:
+                  '`(으)로부터` is common:\n\n- a `~에게서` b\n\n'
+                  '```\n저는 친구로부터\n```',
+            ),
+          ),
+        ),
+      );
+
+      final colors = <String, Color?>{};
+      void collect(InlineSpan span, TextStyle inherited) {
+        final style = inherited.merge(span.style);
+        if (span is TextSpan) {
+          if (span.text?.trim().isNotEmpty ?? false) {
+            colors[span.text!.trim()] = style.color;
+          }
+          for (final child in span.children ?? const <InlineSpan>[]) {
+            collect(child, style);
+          }
+        }
+      }
+
+      for (final (span, _) in shownText(tester)) {
+        collect(span, const TextStyle());
+      }
+      for (final code in ['(으)로부터', '~에게서', '저는 친구로부터']) {
+        expect(colors[code], theme.colorScheme.onSurface, reason: code);
+      }
+    });
+  }
 
   for (final selectable in [true, false]) {
     testWidgets('follows links in headings (selectable: $selectable)', (
