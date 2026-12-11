@@ -25,12 +25,15 @@ import '../../widgets/emphasis_field.dart';
 import '../../widgets/emphasis_text.dart';
 import '../../widgets/markdown/markdown_content.dart';
 import '../../widgets/markdown/markdown_notes_field.dart';
+import '../../widgets/card_direction_chip.dart';
 import '../../widgets/unsaved_changes_scope.dart';
+import '../../widgets/vocab_forms.dart';
 import 'similar_meanings_dialog.dart';
 import 'similar_search_dialog.dart';
 import 'split_sense_dialog.dart';
 import 'split_undo.dart';
 import 'split_update_dialog.dart';
+import 'vocab_actions.dart';
 import 'vocab_merge_dialogs.dart';
 import '../../services/search/text_search.dart';
 import '../../services/yaml_parser_service.dart';
@@ -67,6 +70,10 @@ class VocabEditDialog extends StatefulWidget {
   /// a copy typed in by hand.
   final NewWordSuggestion? splitSuggestion;
 
+  /// Whether the ⋮ menu offers *Reset SRS…* and *Delete…*, as a lesson's
+  /// word list does. Off in a study session, whose queue holds the word.
+  final bool offerResetAndDelete;
+
   const VocabEditDialog({
     super.key,
     required this.vocab,
@@ -75,6 +82,7 @@ class VocabEditDialog extends StatefulWidget {
     this.copyOf,
     this.draftExamples = const [],
     this.splitSuggestion,
+    this.offerResetAndDelete = true,
   });
 
   @override
@@ -89,6 +97,7 @@ class VocabEditDialog extends StatefulWidget {
     VocabItem? copyOf,
     List<Sentence> draftExamples = const [],
     NewWordSuggestion? splitSuggestion,
+    bool offerResetAndDelete = true,
   }) {
     return showDialog<bool>(
       context: context,
@@ -103,6 +112,7 @@ class VocabEditDialog extends StatefulWidget {
           copyOf: copyOf,
           draftExamples: draftExamples,
           splitSuggestion: splitSuggestion,
+          offerResetAndDelete: offerResetAndDelete,
         ),
       ),
     );
@@ -212,19 +222,7 @@ class _VocabEditDialogState extends State<VocabEditDialog>
                       size: 28,
                     ),
                     const SizedBox(width: 12),
-                    Expanded(
-                      child: Text(
-                        widget.isNew
-                            ? 'Add vocabulary'
-                            : widget.copyOf != null
-                            ? 'Copy of ${widget.copyOf!.targetWord}'
-                            : widget.vocab.targetWord,
-                        style: theme.textTheme.titleLarge?.copyWith(
-                          fontWeight: FontWeight.bold,
-                        ),
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                    ),
+                    Expanded(child: _title(theme)),
                     if (_isSaved &&
                         widget.copyOf == null &&
                         widget.lessonId != null)
@@ -429,25 +427,23 @@ class _VocabEditDialogState extends State<VocabEditDialog>
                                   ),
                                 ),
                                 const SizedBox(height: 8),
-                                SwitchListTile(
-                                  title: Text(
-                                    _direction(context, toNative: true),
-                                  ),
-                                  subtitle: const Text(
-                                    'Off by default for verbs, adjectives',
-                                  ),
+                                _cardSwitch(
+                                  theme,
+                                  direction: CardDirection.targetToNative,
+                                  title: _direction(context, toNative: true),
+                                  defaultNote:
+                                      'Off by default for verbs, adjectives',
                                   value: _enableTargetToNative,
                                   onChanged: (val) => setState(
                                     () => _enableTargetToNative = val,
                                   ),
                                 ),
-                                SwitchListTile(
-                                  title: Text(
-                                    '${_direction(context, toNative: false)} (cloze)',
-                                  ),
-                                  subtitle: const Text(
-                                    'Off by default for other cards',
-                                  ),
+                                _cardSwitch(
+                                  theme,
+                                  direction: CardDirection.nativeToTarget,
+                                  title:
+                                      '${_direction(context, toNative: false)} (cloze)',
+                                  defaultNote: 'Off by default for other cards',
                                   value: _enableNativeToTarget,
                                   onChanged: (val) => setState(
                                     () => _enableNativeToTarget = val,
@@ -807,6 +803,98 @@ class _VocabEditDialogState extends State<VocabEditDialog>
     _fields = Listenable.merge(_controllers);
   }
 
+  /// The word in the title bar. A saved word's opens the character zoom on
+  /// a tap, as in a lesson's word list.
+  Widget _title(ThemeData theme) {
+    final text = Text(
+      widget.isNew
+          ? 'Add vocabulary'
+          : widget.copyOf != null
+          ? 'Copy of ${widget.copyOf!.targetWord}'
+          : widget.vocab.targetWord,
+      style: theme.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.bold),
+      overflow: TextOverflow.ellipsis,
+    );
+    if (widget.isNew || widget.copyOf != null) return text;
+    return Align(
+      alignment: Alignment.centerLeft,
+      child: CharacterZoom.tappable(
+        context: context,
+        vocab: widget.vocab,
+        language: _lesson(context)?.targetLanguage,
+        child: text,
+      ),
+    );
+  }
+
+  /// One card's switch, with its saved state (New, Due, its interval) and
+  /// lapses, and an Unsuspend button that applies at once when it is
+  /// suspended, as tapping its chip in a lesson's word list does.
+  Widget _cardSwitch(
+    ThemeData theme, {
+    required CardDirection direction,
+    required String title,
+    required String defaultNote,
+    required bool value,
+    required ValueChanged<bool> onChanged,
+  }) {
+    final card = direction == CardDirection.targetToNative
+        ? widget.vocab.cardTargetToNative
+        : widget.vocab.cardNativeToTarget;
+    final status = [
+      // A hidden card says so by its switch.
+      if (_isSaved && card.isEnabled) cardStatusLabel(card),
+      if (_isSaved && card.lapses > 0)
+        '${card.lapses} ${card.lapses == 1 ? 'lapse' : 'lapses'}',
+    ].join(' · ');
+    return SwitchListTile(
+      key: ValueKey('card-switch-${direction.name}'),
+      title: Text(title),
+      subtitle: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(defaultNote),
+          if (status.isNotEmpty)
+            Text(
+              status,
+              key: ValueKey('card-status-${direction.name}'),
+              style: TextStyle(color: theme.colorScheme.primary),
+            ),
+          if (_isSaved && card.isEnabled && card.isSuspended)
+            Align(
+              alignment: Alignment.centerLeft,
+              child: TextButton.icon(
+                key: ValueKey('unsuspend-${direction.name}'),
+                icon: const Icon(Icons.play_circle_outline),
+                label: const Text('Unsuspend'),
+                style: TextButton.styleFrom(padding: EdgeInsets.zero),
+                onPressed: () =>
+                    context.read<AppProvider>().setCardSuspended(card, false),
+              ),
+            ),
+        ],
+      ),
+      value: value,
+      onChanged: onChanged,
+    );
+  }
+
+  /// *Reset SRS…* from the ⋮ menu.
+  Future<void> _resetSrs() async {
+    await confirmResetVocabSrs(context, widget.vocab);
+  }
+
+  /// *Delete…* from the ⋮ menu: closes the editor once the word is gone,
+  /// dropping unsaved edits with it.
+  Future<void> _delete() async {
+    final deleted = await confirmDeleteVocab(
+      context,
+      widget.lessonId!,
+      widget.vocab,
+    );
+    if (deleted && mounted) Navigator.of(context).pop();
+  }
+
   /// Opens the editor again over this one, on a copy of the word as it is
   /// saved ([VocabItem.copyAsNewWord]), to be saved as a new word in the
   /// same lesson. Edits not yet saved here are not in the copy, and stay
@@ -825,6 +913,8 @@ class _VocabEditDialogState extends State<VocabEditDialog>
         'split' => _splitOffSense(),
         'undo-split' => _undoSplit(),
         'update-split' => _updateAfterSplit(),
+        'reset' => _resetSrs(),
+        'delete' => _delete(),
         _ => null,
       },
       itemBuilder: (_) => [
@@ -865,6 +955,25 @@ class _VocabEditDialogState extends State<VocabEditDialog>
               contentPadding: EdgeInsets.zero,
             ),
           ),
+        if (widget.offerResetAndDelete) ...[
+          const PopupMenuDivider(),
+          const PopupMenuItem(
+            value: 'reset',
+            child: ListTile(
+              leading: Icon(Icons.restart_alt),
+              title: Text('Reset SRS…'),
+              contentPadding: EdgeInsets.zero,
+            ),
+          ),
+          const PopupMenuItem(
+            value: 'delete',
+            child: ListTile(
+              leading: Icon(Icons.delete_outline, color: Colors.red),
+              title: Text('Delete…'),
+              contentPadding: EdgeInsets.zero,
+            ),
+          ),
+        ],
       ],
     );
   }
