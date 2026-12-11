@@ -261,7 +261,11 @@ class MarkdownContent extends StatelessWidget {
       ),
       em: const TextStyle(fontStyle: FontStyle.italic),
       del: const TextStyle(decoration: TextDecoration.lineThrough),
+      // A color of its own: the renderer merges this sheet over one from the
+      // light theme of flutter/material.dart, whose code text is near-black,
+      // and inline code otherwise keeps that color in dark mode.
       code: TextStyle(
+        color: theme.colorScheme.onSurface,
         backgroundColor: theme.colorScheme.surfaceContainerHighest,
         fontFamily: 'monospace',
         fontSize: (style?.fontSize ?? 14) * 0.9,

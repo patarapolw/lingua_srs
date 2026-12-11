@@ -188,6 +188,51 @@ void main() {
   });
 
   for (final selectable in [true, false]) {
+    testWidgets('code is in the theme\'s text color in dark mode '
+        '(selectable: $selectable)', (tester) async {
+      final theme = ThemeData(
+        colorScheme: ColorScheme.fromSeed(
+          seedColor: Colors.indigo,
+          brightness: Brightness.dark,
+        ),
+      );
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: theme,
+          home: Scaffold(
+            body: MarkdownContent(
+              selectable: selectable,
+              content:
+                  '`(으)로부터` is common:\n\n- a `~에게서` b\n\n'
+                  '```\n저는 친구로부터\n```',
+            ),
+          ),
+        ),
+      );
+
+      final colors = <String, Color?>{};
+      void collect(InlineSpan span, TextStyle inherited) {
+        final style = inherited.merge(span.style);
+        if (span is TextSpan) {
+          if (span.text?.trim().isNotEmpty ?? false) {
+            colors[span.text!.trim()] = style.color;
+          }
+          for (final child in span.children ?? const <InlineSpan>[]) {
+            collect(child, style);
+          }
+        }
+      }
+
+      for (final (span, _) in shownText(tester)) {
+        collect(span, const TextStyle());
+      }
+      for (final code in ['(으)로부터', '~에게서', '저는 친구로부터']) {
+        expect(colors[code], theme.colorScheme.onSurface, reason: code);
+      }
+    });
+  }
+
+  for (final selectable in [true, false]) {
     testWidgets('follows links in headings (selectable: $selectable)', (
       tester,
     ) async {
