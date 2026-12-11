@@ -90,6 +90,69 @@ class ChineseSupport extends LanguageSupport {
   @override
   LanguageAiQuestions get aiQuestions => const ChineseAiQuestions();
 
+  /// A word and its reduplication ([reduplicates]), written in characters
+  /// or in pinyin without tones: 看 and 看看, kàn and kànkan.
+  @override
+  bool areWordForms(String a, String b) {
+    final x = _plain(a), y = _plain(b);
+    return x.isNotEmpty &&
+        y.isNotEmpty &&
+        x != y &&
+        (reduplicates(x, y) || reduplicates(y, x));
+  }
+
+  /// Besides the first two characters, a reduplicated word is grouped by
+  /// the word it repeats: 看看, 看一看 and 看了看 with 看, 高高兴兴 with 高兴,
+  /// 研究研究 with 研究.
+  @override
+  Iterable<String> wordFormKeys(String text) => {
+    ...super.wordFormKeys(text),
+    ..._bases(text.replaceAll(RegExp(r'\s+'), '')),
+  };
+
+  /// Whether [form] is [word] reduplicated: AA (看看), ABAB (研究研究), AABB
+  /// (高高兴兴), A一A (看一看) and A了A (看了看); in pinyin, with `yi` and
+  /// `le` between. A particle alone after the word (看了, 看过, 看着) is
+  /// not: too many other words end in the same character.
+  static bool reduplicates(String word, String form) {
+    if (word.isEmpty || form.length <= word.length) return false;
+    if (form == word + word) return true;
+    final middles = isWrittenIn(word) ? const ['一', '了'] : const ['yi', 'le'];
+    for (final middle in middles) {
+      if (form == '$word$middle$word') return true;
+    }
+    final chars = word.runes.toList();
+    for (var i = 1; i < chars.length; i++) {
+      final a = String.fromCharCodes(chars.take(i));
+      final b = String.fromCharCodes(chars.skip(i));
+      if (form == '$a$a$b$b') return true;
+    }
+    return false;
+  }
+
+  /// The words [form], in characters, may repeat ([reduplicates]).
+  static Iterable<String> _bases(String form) sync* {
+    final chars = form.runes.map(String.fromCharCode).toList();
+    final n = chars.length;
+    if (n >= 2 && n.isEven) {
+      final half = chars.sublist(0, n ~/ 2).join();
+      if (half == chars.sublist(n ~/ 2).join()) yield half;
+    }
+    if (n >= 3 && n.isOdd && const {'一', '了'}.contains(chars[n ~/ 2])) {
+      final side = chars.sublist(0, n ~/ 2).join();
+      if (side == chars.sublist(n ~/ 2 + 1).join()) yield side;
+    }
+    if (n == 4 && chars[0] == chars[1] && chars[2] == chars[3]) {
+      yield '${chars[0]}${chars[2]}';
+    }
+  }
+
+  /// [text] as [areWordForms] compares it: characters without spaces, or
+  /// pinyin without tones ([Pinyin.toneless]).
+  static String _plain(String text) => isWrittenIn(text)
+      ? text.replaceAll(RegExp(r'\s+'), '')
+      : Pinyin.toneless(text);
+
   /// Han characters alone are the word's other form: Traditional in a
   /// Simplified lesson, Simplified in a Traditional one ([isTraditional]).
   /// Latin letters with tone marks or tone numbers are its pinyin.

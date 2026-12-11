@@ -63,6 +63,12 @@ abstract final class Pinyin {
     return fewest[plain.length];
   }
 
+  /// [text], pinyin with tone marks or tone numbers, without its tones:
+  /// lowercase, with no marks, numbers, spaces or apostrophes (`Xī'ān` and
+  /// `xi1 an1` are `xian`).
+  static String toneless(String text) =>
+      _withoutMarks(text.toLowerCase()).replaceAll(RegExp(r"[0-5\s'’]"), '');
+
   /// [text], lowercase, with tone marks taken off its vowels (and any
   /// combining mark), and `v` and `u:` as `ü`.
   static String _withoutMarks(String text) {

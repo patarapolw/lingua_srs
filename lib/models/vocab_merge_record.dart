@@ -3,12 +3,21 @@ import 'saved_time.dart';
 
 /// One distinct vocabulary (shared id) with every lesson that uses it.
 class VocabGroup {
-  VocabGroup({required this.id, required this.entry, required this.reviews})
-    : lessonTitles = [];
+  VocabGroup({
+    required this.id,
+    required this.entry,
+    required this.reviews,
+    this.language = '',
+  }) : lessonTitles = [];
 
   final String id;
   final VocabItem entry; // representative entry
   final int reviews;
+
+  /// The language of the word's lesson (`ja`, `zh-TW`), whose rules tell
+  /// what other words are forms of it (#517). Empty when not known: then
+  /// only words spelled the same are the same word.
+  final String language;
   final List<String> lessonTitles;
 
   String get label => '${entry.targetWord} — ${entry.translation}';

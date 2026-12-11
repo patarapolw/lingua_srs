@@ -60,6 +60,7 @@ mixin _MergeArea on _AppProviderState {
             reviews:
                 vocab.cardTargetToNative.repetitions +
                 vocab.cardNativeToTarget.repetitions,
+            language: lesson.targetLanguage,
           ),
         );
         if (!group.lessonTitles.contains(lesson.displayTitle)) {

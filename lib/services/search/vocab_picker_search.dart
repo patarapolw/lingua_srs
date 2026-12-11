@@ -9,13 +9,13 @@ import 'package:flutter/foundation.dart' show compute;
 import '../../models/vocab_item.dart';
 import '../../models/vocab_merge_record.dart';
 import '../../languages/english/english_text_search.dart';
-import '../../languages/korean/korean_text_search.dart';
 import '../ai/vocab_ai_service.dart';
 import 'text_search.dart';
+import 'word_forms.dart';
 
-/// How a word relates to another: the same word (spelled the same), a
-/// similar word (another form of it: a Korean stem's conjugations), the
-/// same meaning, or a similar meaning.
+/// How a word relates to another: the same word (written and read the
+/// same), a similar word (another form of it, by its language's rules:
+/// [WordForms.relation]), the same meaning, or a similar meaning.
 enum PickerMatch { sameWord, similarWord, sameMeaning, similarMeaning }
 
 class PickerHit {
@@ -26,8 +26,8 @@ class PickerHit {
 }
 
 /// Ranks vocabulary for the "Merge with another word" picker, by the word
-/// (its spelling, and a Korean word's other forms) and by its English
-/// meaning.
+/// (how it is written and read, and its other forms, by the rules of its
+/// language: [WordForms]) and by its English meaning.
 class VocabPickerSearch {
   /// Below this, a word is not shown as a suggestion before typing.
   static const int suggestionThreshold = 250;
@@ -45,27 +45,50 @@ class VocabPickerSearch {
   static bool hasTargetScript(String s) =>
       hasHangul(s) || TextSearch.hasKanaOrHan(s);
 
-  /// How [other] relates to [current]; null when it doesn't.
-  static PickerHit? _relation(VocabGroup current, VocabGroup other) {
+  /// How [group] is written and read, by the rules of [language], or of
+  /// its own language when [language] is null.
+  static WordForms formsOf(VocabGroup group, [String? language]) =>
+      WordForms(group.entry, language ?? group.language);
+
+  /// The language two words are compared in: [current]'s, or [other]'s
+  /// when [current]'s isn't known.
+  static String _languageOf(VocabGroup current, VocabGroup other) =>
+      current.language.isNotEmpty ? current.language : other.language;
+
+  /// How [other] relates to [current]; null when it doesn't. [currentForms]
+  /// and [otherForms] are theirs ([formsOf]), when already worked out.
+  static PickerHit? _relation(
+    VocabGroup current,
+    VocabGroup other, {
+    WordForms? currentForms,
+    WordForms? otherForms,
+  }) {
     var score = 0;
     final matches = <PickerMatch>{};
-    final ko = VocabSimilarity.normalizeTarget(current.entry.targetWord);
-    final otherKo = VocabSimilarity.normalizeTarget(other.entry.targetWord);
-    if (ko.isNotEmpty && ko == otherKo) {
-      score += 1000;
-      matches.add(PickerMatch.sameWord);
-    } else if (KoreanTextSearch.areVariants(
-      current.entry.targetWord,
-      other.entry.targetWord,
-    )) {
-      score += 700;
-      matches.add(PickerMatch.similarWord);
-    }
     final en = EnglishTextSearch.score(
       current.entry.translation,
       translation: other.entry.translation,
       notes: other.entry.notes,
     );
+    final language = _languageOf(current, other);
+    switch (WordForms.relation(
+      currentForms ?? formsOf(current, language),
+      otherForms ?? formsOf(other, language),
+    )) {
+      case WordRelation.same:
+        score += 1000;
+        matches.add(PickerMatch.sameWord);
+      case WordRelation.similar:
+        score += 700;
+        matches.add(PickerMatch.similarWord);
+      // Only alike in sound: similar when the meanings overlap too (はし
+      // "bridge" is not 箸 "chopsticks").
+      case WordRelation.similarByReading when en >= 40:
+        score += 700;
+        matches.add(PickerMatch.similarWord);
+      case WordRelation.similarByReading || null:
+        break;
+    }
     if (en == 100) {
       score += 500;
       matches.add(PickerMatch.sameMeaning);
@@ -73,7 +96,7 @@ class VocabPickerSearch {
       score += 300;
       matches.add(PickerMatch.similarMeaning);
     } else if (en >= 40) {
-      score += 200; // a prefix-level match only helps next to a Korean match
+      score += 200; // a prefix-level match only helps next to a word match
       matches.add(PickerMatch.similarMeaning);
     }
     if (score == 0) return null;
@@ -96,9 +119,14 @@ class VocabPickerSearch {
     int limit = 30,
   }) {
     final hits = <PickerHit>[];
+    final forms = formsOf(current);
     for (final g in groups) {
       if (g.id == current.id) continue;
-      final hit = _relation(current, g);
+      final hit = _relation(
+        current,
+        g,
+        currentForms: current.language.isEmpty ? null : forms,
+      );
       if (hit != null && hit.score >= suggestionThreshold) hits.add(hit);
     }
     _sort(hits);
@@ -110,35 +138,16 @@ class VocabPickerSearch {
 
   /// How well [g] matches a typed [query] by its own text, ignoring any
   /// relation to another word; 0 means no match. Hangul, kana or Han
-  /// characters in the query ([hasTargetScript]) search the words; anything
-  /// else searches meanings. The old label-substring match stays as a last
-  /// resort.
+  /// characters in the query ([hasTargetScript]) search the words
+  /// ([wordScore]); anything else searches meanings. The old label-substring
+  /// match stays as a last resort.
   static int textScore(String query, VocabGroup g) {
     final q = query.trim();
     if (q.isEmpty) return 0;
-    final nq = VocabSimilarity.normalizeTarget(q);
-    final korean = hasTargetScript(q);
+    final targetScript = hasTargetScript(q);
     final latin = _latinLetter.hasMatch(q);
-    var score = 0;
-    if (korean) {
-      final target = VocabSimilarity.normalizeTarget(g.entry.targetWord);
-      if (target == nq) {
-        score = 1000;
-      } else if (target.startsWith(nq)) {
-        score = 800;
-      } else if (target.contains(nq)) {
-        score = 600;
-      } else if (KoreanTextSearch.areVariants(q, g.entry.targetWord)) {
-        score = 500;
-      } else if (TextSearch.matches(
-        query: q,
-        targetText: g.entry.targetWord,
-        translationText: g.entry.translation,
-      )) {
-        score = 300;
-      }
-    }
-    if (latin || !korean) {
+    var score = targetScript ? wordScore(q, g.entry, formsOf(g)) : 0;
+    if (latin || !targetScript) {
       final en = EnglishTextSearch.score(
         q,
         translation: g.entry.translation,
@@ -163,7 +172,42 @@ class VocabPickerSearch {
     return score;
   }
 
-  /// Korean and English at once, for the "Merge with another word" picker.
+  /// How well [entry], written and read as [forms] says, matches [query],
+  /// a word typed in the script of the words being learned; 0 means no
+  /// match. Any way the word is written counts ([WordForms.writings]: its
+  /// other forms, and its reading where that is a way to write it, as kana
+  /// is): the whole of it best, then its start, then any part. Then another
+  /// form of it ([LanguageSupport.areWordForms]), then any word of its
+  /// text or meaning ([TextSearch.matches]).
+  static int wordScore(String query, VocabItem entry, WordForms forms) {
+    final q = VocabSimilarity.normalizeTarget(query);
+    if (q.isEmpty) return 0;
+    var score = 0;
+    for (final writing in forms.writings) {
+      final value = writing == q
+          ? 1000
+          : writing.startsWith(q)
+          ? 800
+          : writing.contains(q)
+          ? 600
+          : forms.support.areWordForms(q, writing)
+          ? 500
+          : 0;
+      if (value > score) score = value;
+    }
+    if (score == 0 &&
+        TextSearch.matches(
+          query: query.trim(),
+          targetText: entry.targetWord,
+          translationText: entry.translation,
+        )) {
+      score = 300;
+    }
+    return score;
+  }
+
+  /// The word and its meaning at once, for the "Merge with another word"
+  /// picker.
   static List<PickerHit> search(
     String query,
     VocabGroup current,
@@ -218,44 +262,70 @@ class VocabPickerSearch {
   /// first within each ([reviewRank]).
   ///
   /// Comparing every pair is too slow for a large collection, so only words
-  /// that share a key are compared: the same word, the same meaning, or the
-  /// same start ([_wordStart]). Words alike only in meaning, with different
+  /// that share a key are compared: a way they are written, the same
+  /// meaning, or a key of their language for forms of one word
+  /// ([WordForms.keys]: for Korean, the same start; for Chinese, the word a
+  /// reduplication repeats). Words alike only in meaning, with different
   /// words and different meanings as written, are not found here; the
-  /// per-word picker still finds them. A start shared by more than
-  /// [maxStartGroup] words is too common to tell anything, so it is not
-  /// compared.
+  /// per-word picker still finds them. A key of the language, or a reading,
+  /// shared by more than [maxStartGroup] words is too common to tell
+  /// anything, so it is not compared.
   static List<DuplicatePair> likelyDuplicates(
     List<VocabGroup> groups, {
     int limit = 200,
   }) {
     final buckets = <String, List<int>>{};
-    // A word with no value for a key (no meaning, no Hangul start) is not
-    // grouped by it: otherwise all of them would be compared with each other.
+    // A word with no value for a key (no meaning, no start) is not grouped
+    // by it: otherwise all of them would be compared with each other. A word
+    // is added to a bucket once, however many of its forms share the key.
     void add(String kind, String value, int i) {
-      if (value.isNotEmpty) (buckets['$kind:$value'] ??= []).add(i);
+      if (value.isEmpty) return;
+      final members = buckets['$kind:$value'] ??= [];
+      if (members.isEmpty || members.last != i) members.add(i);
     }
 
+    final forms = [for (final g in groups) formsOf(g)];
     for (var i = 0; i < groups.length; i++) {
       final entry = groups[i].entry;
-      add('word', VocabSimilarity.normalizeTarget(entry.targetWord), i);
+      for (final spelling in forms[i].spellings) {
+        add('word', spelling, i);
+      }
+      // A word written in its reading (すし) with words read that way (寿司).
+      if (forms[i].support.readingIsWritten) {
+        for (final reading in forms[i].readings) {
+          add('reading', reading, i);
+        }
+      }
       add(
         'meaning',
         VocabSimilarity.normalizeTranslation(entry.translation),
         i,
       );
-      add('start', _wordStart(entry.targetWord), i);
+      for (final key in forms[i].keys) {
+        add('start', key, i);
+      }
     }
 
     final seen = <(int, int)>{};
     final pairs = <DuplicatePair>[];
     for (final MapEntry(:key, value: members) in buckets.entries) {
-      if (key.startsWith('start:') && members.length > maxStartGroup) continue;
+      if ((key.startsWith('start:') || key.startsWith('reading:')) &&
+          members.length > maxStartGroup) {
+        continue;
+      }
       for (var x = 0; x < members.length; x++) {
         for (var y = x + 1; y < members.length; y++) {
           final i = min(members[x], members[y]);
           final j = max(members[x], members[y]);
           if (!seen.add((i, j))) continue;
-          final hit = _relation(groups[i], groups[j]);
+          // Each word as the language of the first sees it.
+          final language = _languageOf(groups[i], groups[j]);
+          final hit = _relation(
+            groups[i],
+            groups[j],
+            currentForms: groups[i].language == language ? forms[i] : null,
+            otherForms: groups[j].language == language ? forms[j] : null,
+          );
           if (hit == null || hit.score < suggestionThreshold) continue;
           pairs.add(
             DuplicatePair(groups[i], groups[j], hit.score, hit.matches),
@@ -288,10 +358,21 @@ class VocabPickerSearch {
     final words = [
       for (final g in groups)
         (
-          g.entry.targetWord,
-          g.entry.translation,
-          g.entry.notes,
-          g.entry.pos,
+          [
+            g.entry.targetWord,
+            g.entry.translation,
+            g.entry.notes,
+            g.entry.pos,
+            g.entry.reading,
+            g.entry.simplified,
+            g.entry.traditional,
+            g.entry.hanja,
+            g.entry.kanji,
+            g.entry.variants,
+            g.language,
+          ],
+          // Tells a kanji entry ([VocabItem.isKanjiEntry]).
+          List<String>.of(g.entry.sectionPath),
           g.reviews,
         ),
     ];
@@ -307,22 +388,31 @@ class VocabPickerSearch {
   /// The isolate side of [likelyDuplicatesInBackground]: plain words in,
   /// indexes and match kinds out.
   static List<(int, int, int, List<int>)> _duplicatesOfWords(
-    List<(String, String, String, String, int)> words,
+    List<(List<String>, List<String>, int)> words,
   ) {
     final groups = [
       for (var i = 0; i < words.length; i++)
-        VocabGroup(
-          id: '$i',
-          entry: VocabItem(
+        if (words[i] case (final f, final sectionPath, final reviews))
+          VocabGroup(
             id: '$i',
-            targetWord: words[i].$1,
-            translation: words[i].$2,
-            notes: words[i].$3,
-            pos: words[i].$4,
+            entry: VocabItem(
+              id: '$i',
+              targetWord: f[0],
+              translation: f[1],
+              notes: f[2],
+              pos: f[3],
+              reading: f[4],
+              simplified: f[5],
+              traditional: f[6],
+              hanja: f[7],
+              kanji: f[8],
+              variants: f[9],
+              sectionPath: sectionPath,
+            ),
+            // Orders the pairs ([reviewRank]).
+            reviews: reviews,
+            language: f[10],
           ),
-          // Orders the pairs ([reviewRank]).
-          reviews: words[i].$5,
-        ),
     ];
     return [
       for (final pair in likelyDuplicates(groups))
@@ -333,21 +423,6 @@ class VocabPickerSearch {
           [for (final m in pair.matches) m.index],
         ),
     ];
-  }
-
-  /// How [word] starts, to group words worth comparing: for Korean, its
-  /// first syllable without a final consonant (which keeps 듣다 with 들어);
-  /// for any other script, its first two characters, as written in
-  /// lowercase. '' for an empty word.
-  static String _wordStart(String word) {
-    final normalized = VocabSimilarity.normalizeTarget(word);
-    if (normalized.isEmpty) return '';
-    final first = normalized.runes.first;
-    if (first >= 0xAC00 && first <= 0xD7A3) {
-      final offset = first - 0xAC00;
-      return String.fromCharCode(0xAC00 + offset - offset % 28);
-    }
-    return String.fromCharCodes(normalized.runes.take(2));
   }
 }
 

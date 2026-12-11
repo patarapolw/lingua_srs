@@ -57,6 +57,30 @@ class JapaneseSupport extends LanguageSupport {
   @override
   RegExp? inflectedForms(String word) => JapaneseConjugation.patternOf(word);
 
+  /// A verb or い-adjective and one of its conjugated forms ([JapaneseConjugation]),
+  /// written alike: 食べる and 食べました, たべる and たべました.
+  @override
+  bool areWordForms(String a, String b) =>
+      JapaneseConjugation.isFormOf(a, b) || JapaneseConjugation.isFormOf(b, a);
+
+  /// Kana is how a word is read and also a way to write it.
+  @override
+  bool get readingIsWritten => true;
+
+  /// Besides the first two characters, a word that starts with kanji and
+  /// goes on in kana is grouped by those kanji, the part its conjugated forms
+  /// keep: 食べる and 食べました by 食, 見る and 見ました by 見.
+  @override
+  Iterable<String> wordFormKeys(String text) => {
+    ...super.wordFormKeys(text),
+    if (_leadingKanji.firstMatch(text) case final match?) match.group(1)!,
+  };
+
+  static final _leadingKanji = RegExp(
+    r'^([\p{Script=Han}々]+)\p{Script=Hiragana}',
+    unicode: true,
+  );
+
   /// Kana alone is the reading of a word (`寿司 (すし)`); kanji after a word
   /// written in kana are its kanji (`すし (寿司)`).
   @override

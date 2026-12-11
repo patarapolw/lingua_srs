@@ -230,13 +230,15 @@ Future<void> waitFor(WidgetTester tester, bool Function() done) async {
 }
 
 /// One word, with every lesson that uses it, for the merge and duplicate
-/// views: [word], read [reading], meaning [meaning].
+/// views: [word], read [reading], meaning [meaning], a word of [language]
+/// (Japanese by default), whose rules tell its other forms (#517).
 VocabGroup vg(
   String id,
   String word,
   String meaning, {
   String reading = '',
   int reviews = 0,
+  String language = 'ja',
 }) => VocabGroup(
   id: id,
   entry: VocabItem(
@@ -247,6 +249,7 @@ VocabGroup vg(
     pos: 'adjectives',
   ),
   reviews: reviews,
+  language: language,
 )..lessonTitles.add('L');
 
 Future<void> openDialog(

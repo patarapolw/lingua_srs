@@ -4,9 +4,8 @@ import '../../models/sentence.dart';
 import '../../models/vocab_item.dart';
 import '../../models/vocab_merge_record.dart';
 import '../../languages/english/english_text_search.dart';
-import '../../languages/korean/korean_text_search.dart';
+import '../search/word_forms.dart';
 import 'lesson_ai_prompt.dart';
-import 'vocab_ai_service.dart';
 import '../search/vocab_picker_search.dart';
 import '../search/text_search.dart';
 
@@ -217,29 +216,19 @@ class AiDiscussionSearch {
     }
 
     // Hangul, kana or Han: the query is a word, not a meaning (#293).
-    final hasHangul = VocabPickerSearch.hasTargetScript(q);
-    final normalized = VocabSimilarity.normalizeTarget(q);
+    final targetScript = VocabPickerSearch.hasTargetScript(q);
 
     if (discussion.vocab case final vocab?) {
-      if (hasHangul) {
-        final target = VocabSimilarity.normalizeTarget(vocab.targetWord);
-        if (target == normalized) {
-          take(1000);
-        } else if (target.startsWith(normalized)) {
-          take(800);
-        } else if (target.contains(normalized)) {
-          take(600);
-        } else if (KoreanTextSearch.areVariants(q, vocab.targetWord)) {
-          take(500);
-        } else if (TextSearch.matches(
-          query: q,
-          targetText: vocab.targetWord,
-          translationText: vocab.translation,
-        )) {
-          take(300);
-        }
+      if (targetScript) {
+        take(
+          VocabPickerSearch.wordScore(
+            q,
+            vocab,
+            WordForms(vocab, discussion.lesson?.targetLanguage ?? ''),
+          ),
+        );
       }
-      if (!hasHangul || RegExp(r'[A-Za-z]').hasMatch(q)) {
+      if (!targetScript || RegExp(r'[A-Za-z]').hasMatch(q)) {
         final english = EnglishTextSearch.score(
           q,
           translation: vocab.translation,
@@ -269,7 +258,7 @@ class AiDiscussionSearch {
       if (_contains(sentence.targetText, q) ||
           _contains(sentence.translationText, q)) {
         take(250);
-      } else if (hasHangul &&
+      } else if (targetScript &&
           TextSearch.matches(
             query: q,
             targetText: sentence.targetText,

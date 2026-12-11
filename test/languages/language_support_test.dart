@@ -368,4 +368,59 @@ void main() {
       }
     });
   });
+
+  group('word forms (#517)', () {
+    const japanese = JapaneseSupport();
+    const chinese = ChineseSupport();
+    const korean = KoreanSupport();
+
+    test('a language without rules has none', () {
+      for (final support in [LanguageSupport.neutral, const EnglishSupport()]) {
+        expect(support.areWordForms('run', 'running'), isFalse);
+        expect(support.readingIsWritten, isFalse);
+        expect(support.wordFormKeys('running'), ['ru']);
+        expect(support.wordFormKeys(''), isEmpty);
+      }
+    });
+
+    test('Korean: a stem and its conjugations, by first syllable', () {
+      expect(korean.areWordForms('아름답다', '아름답고'), isTrue);
+      expect(korean.areWordForms('아이', '아'), isFalse);
+      // 듣다 and 들어 share 드, the first syllable without its final ㄷ/ㄹ.
+      expect(korean.wordFormKeys('듣다'), korean.wordFormKeys('들어'));
+      expect(korean.wordFormKeys('water'), ['wa']);
+    });
+
+    test('Japanese: conjugations both ways, in kanji or kana', () {
+      expect(japanese.areWordForms('食べる', '食べました'), isTrue);
+      expect(japanese.areWordForms('食べました', '食べる'), isTrue);
+      expect(japanese.areWordForms('たべる', 'たべなかった'), isTrue);
+      expect(japanese.areWordForms('飲む', '飲ら'), isFalse);
+      expect(japanese.areWordForms('食べる', '食べる'), isFalse);
+      expect(japanese.areWordForms('寿司', 'すし'), isFalse);
+      expect(japanese.readingIsWritten, isTrue);
+      expect(japanese.wordFormKeys('食べる'), containsAll(['食べ', '食']));
+      expect(japanese.wordFormKeys('勉強する'), containsAll(['勉強']));
+      expect(japanese.wordFormKeys('寿司'), ['寿司']);
+    });
+
+    test('Chinese: reduplication, in characters or toneless pinyin', () {
+      expect(ChineseSupport.reduplicates('看', '看看'), isTrue);
+      expect(ChineseSupport.reduplicates('高兴', '高高兴兴'), isTrue);
+      expect(ChineseSupport.reduplicates('研究', '研究研究'), isTrue);
+      expect(ChineseSupport.reduplicates('看', '看一看'), isTrue);
+      expect(ChineseSupport.reduplicates('看', '看了看'), isTrue);
+      expect(ChineseSupport.reduplicates('看', '看了'), isFalse);
+      expect(ChineseSupport.reduplicates('看看', '看'), isFalse);
+      expect(chinese.areWordForms('kàn', 'kàn kan'), isTrue);
+      expect(chinese.areWordForms('kan4', 'kan4 yi5 kan4'), isTrue);
+      // Toneless alike is not a form: 拧 níng and nǐng are two words.
+      expect(chinese.areWordForms('níng', 'nǐng'), isFalse);
+      expect(chinese.wordFormKeys('看看'), contains('看'));
+      expect(chinese.wordFormKeys('看一看'), contains('看'));
+      expect(chinese.wordFormKeys('高高兴兴'), contains('高兴'));
+      expect(chinese.wordFormKeys('研究研究'), contains('研究'));
+      expect(chinese.readingIsWritten, isFalse);
+    });
+  });
 }

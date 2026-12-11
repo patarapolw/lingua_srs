@@ -16,6 +16,23 @@ abstract final class JapaneseConjugation {
     return RegExp(alternatives.map((a) => '(?:$a)').join('|'));
   }
 
+  /// Whether [form], a whole word, is [word] conjugated: `食べました` is
+  /// `食べる`, `高かった` is `高い`. A word is not a form of itself.
+  static bool isFormOf(String word, String form) {
+    if (word == form) return false;
+    final pattern = _whole.putIfAbsent(word, () {
+      if (_whole.length >= 4096) _whole.clear();
+      final alternatives = _alternatives(word.trim());
+      if (alternatives.isEmpty) return null;
+      return RegExp('^(?:${alternatives.join('|')})\$');
+    });
+    return pattern?.hasMatch(form.trim()) ?? false;
+  }
+
+  /// [isFormOf]'s patterns by word: Find duplicates asks for one word many
+  /// times.
+  static final _whole = <String, RegExp?>{};
+
   static List<String> _alternatives(String word) {
     if (word.length < 2) return const [];
 
