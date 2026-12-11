@@ -1,5 +1,4 @@
 import 'package:flutter/foundation.dart';
-import 'package:flutter/gestures.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lingua_srs/services/audio/audio_service.dart';
@@ -336,34 +335,6 @@ void main() {
       expect(web.html, contains('<h1 id="lesson">Lesson</h1>'));
       expect(web.html, contains('<h2 id="past-tense">Past tense</h2>'));
       expect(web.html, contains('linguaStart(0.0, null)'));
-    });
-
-    testWidgets('takes every touch, so a long press can select text', (
-      tester,
-    ) async {
-      // Inside a TabBarView, as the Add Lessons Preview tab is on a phone.
-      await tester.pumpWidget(
-        ChangeNotifierProvider<AudioService>.value(
-          value: audio,
-          child: MaterialApp(
-            home: DefaultTabController(
-              length: 1,
-              child: Scaffold(
-                body: TabBarView(
-                  children: [LessonContentView(markdown: lesson)],
-                ),
-              ),
-            ),
-          ),
-        ),
-      );
-      await tester.pump();
-
-      final recognizers = platform.widgets.last.gestureRecognizers;
-      expect(
-        recognizers.map((factory) => factory.constructor()),
-        contains(isA<EagerGestureRecognizer>()),
-      );
     });
 
     testWidgets('Windows loads a packaged HTTPS host asset', (tester) async {

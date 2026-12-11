@@ -2,7 +2,6 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
-import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
@@ -816,14 +815,5 @@ class _LessonContentViewState extends State<LessonContentView> {
   }
 
   @override
-  Widget build(BuildContext context) => WebViewWidget(
-    controller: _web,
-    // Every touch goes to the page, as in MarkdownWebEditor. Otherwise a
-    // parent that also takes drags (the Add Lessons Editor / Preview tabs
-    // on a phone) holds the touch in the gesture arena, and the long press
-    // that selects text never reaches the WebView.
-    gestureRecognizers: {
-      Factory<OneSequenceGestureRecognizer>(EagerGestureRecognizer.new),
-    },
-  );
+  Widget build(BuildContext context) => WebViewWidget(controller: _web);
 }
