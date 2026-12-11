@@ -11,6 +11,7 @@ import '../models/vocab_item.dart';
 import '../providers/app_provider.dart';
 import '../services/study/study_stats.dart';
 import 'accuracy_trend_chart.dart';
+import 'vocab/vocab_edit_dialog.dart';
 
 const _leechLapseThreshold = 8;
 
@@ -766,8 +767,16 @@ class _ActivityHeatmapViewState extends State<ActivityHeatmapView> {
                     const SizedBox(height: 8),
                     for (final leech in leeches)
                       ListTile(
+                        key: ValueKey('leech-${leech.card.id}'),
                         contentPadding: EdgeInsets.zero,
                         leading: const Icon(Icons.warning_amber_rounded),
+                        // Opens the word to rework it: hints, notes,
+                        // examples, Reset SRS.
+                        onTap: () => VocabEditDialog.show(
+                          context,
+                          leech.vocab,
+                          lessonId: leech.lesson.id,
+                        ),
                         title: Text(
                           leech.card.direction == CardDirection.targetToNative
                               ? leech.vocab.targetWord
@@ -1876,13 +1885,18 @@ class _ActivityHeatmapViewState extends State<ActivityHeatmapView> {
 
   List<_LeechCard> _findLeeches(List<Lesson> lessons) {
     final cardsById = <String, _LeechCard>{};
-    for (final vocab in lessons.expand((lesson) => lesson.vocabularies)) {
-      for (final card in [vocab.cardTargetToNative, vocab.cardNativeToTarget]) {
-        if (card.isActive && card.lapses >= _leechLapseThreshold) {
-          cardsById.putIfAbsent(
-            card.id,
-            () => _LeechCard(vocab: vocab, card: card),
-          );
+    for (final lesson in lessons) {
+      for (final vocab in lesson.vocabularies) {
+        for (final card in [
+          vocab.cardTargetToNative,
+          vocab.cardNativeToTarget,
+        ]) {
+          if (card.isActive && card.lapses >= _leechLapseThreshold) {
+            cardsById.putIfAbsent(
+              card.id,
+              () => _LeechCard(lesson: lesson, vocab: vocab, card: card),
+            );
+          }
         }
       }
     }
@@ -1895,8 +1909,14 @@ class _ActivityHeatmapViewState extends State<ActivityHeatmapView> {
 }
 
 class _LeechCard {
-  const _LeechCard({required this.vocab, required this.card});
+  const _LeechCard({
+    required this.lesson,
+    required this.vocab,
+    required this.card,
+  });
 
+  /// The first lesson with [vocab], whose editor the leech opens.
+  final Lesson lesson;
   final VocabItem vocab;
   final SrsCard card;
 }

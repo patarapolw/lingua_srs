@@ -169,9 +169,12 @@ mixin _ActionsArea on _StudyViewStateBase {
   void _openEditCurrentCard() {
     if (_currentIndex >= _queue.length) return;
     final item = _queue[_currentIndex];
-    VocabEditDialog.show(context, item.vocab, lessonId: item.lesson.id).then((
-      _,
-    ) {
+    VocabEditDialog.show(
+      context,
+      item.vocab,
+      lessonId: item.lesson.id,
+      offerResetAndDelete: false,
+    ).then((_) {
       if (!mounted) return;
       _skipIfTurnedOff(item);
       _leaveOutInactiveCards(item.vocab);

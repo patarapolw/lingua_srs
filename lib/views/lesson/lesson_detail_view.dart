@@ -14,6 +14,7 @@ import '../../widgets/lesson/delete_with_leftovers_dialog.dart';
 import '../../widgets/markdown/markdown_content.dart';
 import '../../widgets/vocab_forms.dart';
 import '../../widgets/watch_while_shown.dart';
+import '../vocab/vocab_actions.dart';
 import '../vocab/vocab_edit_dialog.dart';
 import '../study_view.dart';
 import '../yaml_import_view.dart';
@@ -135,63 +136,6 @@ class _LessonDetailViewState extends State<LessonDetailView> {
         content: Text('Reset SRS progress for "${lesson.displayTitle}".'),
       ),
     );
-  }
-
-  Future<void> _confirmResetVocab(VocabItem vocab) async {
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text('Reset SRS for "${vocab.targetWord}"?'),
-        content: const Text(
-          'Both card directions will return to New. Review history and intervals will be cleared.',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('Cancel'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('Reset vocabulary'),
-          ),
-        ],
-      ),
-    );
-
-    if (confirmed != true || !mounted) return;
-    await context.read<AppProvider>().resetVocabSrs(vocab);
-    if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text('Reset SRS progress for "${vocab.targetWord}".')),
-    );
-  }
-
-  Future<void> _confirmDeleteVocab(Lesson lesson, VocabItem vocab) async {
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text('Delete "${vocab.targetWord}"?'),
-        content: const Text(
-          'This vocabulary entry will be removed. Its SRS progress will be '
-          'reset for any other entries sharing the same vocabulary ID.',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('Cancel'),
-          ),
-          FilledButton(
-            style: FilledButton.styleFrom(
-              backgroundColor: Theme.of(ctx).colorScheme.error,
-            ),
-            onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('Delete vocabulary'),
-          ),
-        ],
-      ),
-    );
-    if (confirmed != true || !mounted) return;
-    await context.read<AppProvider>().deleteVocab(lesson.id, vocab);
   }
 
   Future<void> _confirmDeleteSection(Lesson lesson, _SectionRow section) async {
@@ -919,9 +863,16 @@ class _LessonDetailViewState extends State<LessonDetailView> {
                                               lessonId: lesson.id,
                                             );
                                           case 'reset':
-                                            _confirmResetVocab(vocab);
+                                            confirmResetVocabSrs(
+                                              context,
+                                              vocab,
+                                            );
                                           case 'delete':
-                                            _confirmDeleteVocab(lesson, vocab);
+                                            confirmDeleteVocab(
+                                              context,
+                                              lesson.id,
+                                              vocab,
+                                            );
                                         }
                                       },
                                       itemBuilder: (_) => const [

@@ -5,13 +5,16 @@ import 'package:lingua_srs/models/lesson.dart';
 import 'package:lingua_srs/models/srs_card.dart';
 import 'package:lingua_srs/models/vocab_item.dart';
 import 'package:lingua_srs/providers/app_provider.dart';
+import 'package:lingua_srs/services/audio/audio_service.dart';
 import 'package:lingua_srs/services/storage/storage_service.dart';
 import 'package:lingua_srs/views/activity_heatmap_view.dart';
 import 'package:lingua_srs/views/sentence_pool_view.dart';
+import 'package:lingua_srs/views/vocab/vocab_edit_dialog.dart';
 import 'package:lingua_srs/widgets/adaptive_scaffold.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../support/app_harness.dart' show FakeAudioService;
 import '../support/library_files.dart';
 import '../support/secret_storage_mock.dart';
 
@@ -850,6 +853,49 @@ void main() {
     await tester.pumpAndSettle();
     expect(card.isSuspended, isFalse);
     expect(find.text('Leeches (1)'), findsOneWidget);
+  });
+
+  testWidgets('tapping a leech opens its word in the editor', (tester) async {
+    useTallView(tester);
+    final card = SrsCard(
+      direction: CardDirection.targetToNative,
+      lapses: 8,
+      status: SrsStatus.review,
+    );
+    final vocab = VocabItem(
+      targetWord: '寿司',
+      reading: 'すし',
+      translation: 'sushi',
+      pos: 'nouns',
+      cardTargetToNative: card,
+    );
+    final lesson = Lesson(
+      targetLanguage: 'ja',
+      title: 'Japanese',
+      vocabularies: [vocab],
+    );
+    provider.lessons.add(lesson);
+
+    await tester.pumpWidget(
+      MultiProvider(
+        providers: [
+          ChangeNotifierProvider<AppProvider>.value(value: provider),
+          ChangeNotifierProvider<AudioService>(
+            create: (_) => FakeAudioService(),
+          ),
+        ],
+        child: const MaterialApp(home: ActivityHeatmapView()),
+      ),
+    );
+    await tester.tap(find.byKey(ValueKey('leech-${card.id}')));
+    await tester.pumpAndSettle();
+
+    final dialog = tester.widget<VocabEditDialog>(find.byType(VocabEditDialog));
+    expect(dialog.vocab, same(vocab));
+    expect(dialog.lessonId, lesson.id);
+    // With what a lesson's word list offers.
+    expect(find.byTooltip('More word actions'), findsOneWidget);
+    expect(dialog.offerResetAndDelete, isTrue);
   });
 
   testWidgets('the suspension snackbar goes away on its own', (tester) async {
