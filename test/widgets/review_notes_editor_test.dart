@@ -111,6 +111,28 @@ void main() {
       expect(card.backNotes, 'old');
     });
 
+    testWidgets('the note and its Preview are selectable', (tester) async {
+      final card = SrsCard(direction: CardDirection.targetToNative)
+        ..backNotes = 'Saved note';
+      await pumpEditor(tester, card, (_) {});
+
+      await tester.longPress(find.text('Saved note'));
+      await tester.pumpAndSettle();
+      expect(find.text('Copy'), findsOneWidget);
+      await tester.tapAt(Offset.zero);
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byTooltip('Edit review note'));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(TextField), 'Previewed note');
+      await tester.tap(find.text('Preview'));
+      await tester.pumpAndSettle();
+      await tester.longPress(find.text('Previewed note'));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      expect(find.text('Copy'), findsOneWidget);
+    });
+
     testWidgets('cancel keeps the existing note', (tester) async {
       final card = SrsCard(direction: CardDirection.targetToNative)
         ..backNotes = 'keep me';

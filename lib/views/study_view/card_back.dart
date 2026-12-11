@@ -242,7 +242,7 @@ mixin _CardBackArea on _StudyViewStateBase {
         children: [
           Text(title, style: theme.textTheme.labelMedium),
           const SizedBox(height: 6),
-          MarkdownContent(content: content),
+          MarkdownContent(content: content, selectable: true),
         ],
       ),
     );

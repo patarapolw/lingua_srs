@@ -71,6 +71,16 @@ void main() {
     expect(find.text('Preview'), findsOneWidget);
   });
 
+  testWidgets('rendered notes are selectable', (tester) async {
+    await _pump(tester, 'Select these notes');
+
+    await tester.longPress(find.text('Select these notes'));
+    await tester.pumpAndSettle();
+
+    expect(tester.takeException(), isNull);
+    expect(find.text('Copy'), findsOneWidget);
+  });
+
   testWidgets('clearing the notes and previewing goes back to the button', (
     tester,
   ) async {
