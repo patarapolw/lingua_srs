@@ -304,7 +304,7 @@ class _AiDiscussionDialogState extends State<AiDiscussionDialog> {
   /// and the words that are another form of one the learner has or that is
   /// listed earlier ([SuggestedVocabularyHints]).
   Widget _answer(String content) {
-    final markdown = MarkdownContent(content: content, selectable: true);
+    final markdown = MarkdownContent(content: content);
     if (widget.orphaned) return markdown;
     if (widget.vocab case final vocab?) {
       return _withNewWord(
@@ -1261,7 +1261,6 @@ class _AiDiscussionDialogState extends State<AiDiscussionDialog> {
                                   ),
                                   child: StreamingMarkdown(
                                     content: _streamingAnswer,
-                                    selectable: true,
                                   ),
                                 ),
                               );

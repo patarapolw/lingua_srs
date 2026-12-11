@@ -33,7 +33,7 @@ class MarkdownContent extends StatelessWidget {
     super.key,
     required this.content,
     this.style,
-    this.selectable = false,
+    this.selectable = true,
     this.onLink,
     this.language,
   });
@@ -153,6 +153,7 @@ class MarkdownContent extends StatelessWidget {
               summary: MarkdownContent(
                 content: part.summary!,
                 style: style,
+                selectable: false,
                 onLink: onLink,
               ),
               child: markdown(part.text),

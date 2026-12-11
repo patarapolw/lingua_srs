@@ -1,3 +1,4 @@
+import 'package:flutter/rendering.dart';
 import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lingua_srs/widgets/markdown/markdown_content.dart';
@@ -71,10 +72,12 @@ void main() {
     );
 
     expect(find.byType(MarkdownContent), findsNWidgets(3));
-    final text = tester
-        .widgetList<RichText>(find.byType(RichText))
-        .map((widget) => widget.text.toPlainText())
-        .join('\n');
+    // Selectable text, as the answer is, is a RenderEditable.
+    final text = [
+      for (final editable
+          in tester.allRenderObjects.whereType<RenderEditable>())
+        editable.text?.toPlainText() ?? '',
+    ].join('\n');
     expect(text, contains('First part.'));
     expect(text, contains('a list'));
     expect(text, contains('code'));
@@ -91,7 +94,7 @@ void main() {
     final firstChild = tester.widget(
       find.descendant(
         of: find.byType(MarkdownBody).first,
-        matching: find.byType(RichText),
+        matching: find.byType(EditableText),
       ),
     );
 
@@ -103,7 +106,7 @@ void main() {
       tester.widget(
         find.descendant(
           of: find.byType(MarkdownBody).first,
-          matching: find.byType(RichText),
+          matching: find.byType(EditableText),
         ),
       ),
       same(firstChild),

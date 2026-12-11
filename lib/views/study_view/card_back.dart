@@ -219,7 +219,7 @@ mixin _CardBackArea on _StudyViewStateBase {
             ],
           ),
           const SizedBox(height: 6),
-          MarkdownContent(content: item.vocab.notes, selectable: true),
+          MarkdownContent(content: item.vocab.notes),
         ],
       ),
     );
@@ -242,7 +242,7 @@ mixin _CardBackArea on _StudyViewStateBase {
         children: [
           Text(title, style: theme.textTheme.labelMedium),
           const SizedBox(height: 6),
-          MarkdownContent(content: content, selectable: true),
+          MarkdownContent(content: content),
         ],
       ),
     );

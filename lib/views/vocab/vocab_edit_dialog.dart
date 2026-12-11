@@ -1058,7 +1058,9 @@ class _VocabEditDialogState extends State<VocabEditDialog>
         color: theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.5),
         borderRadius: BorderRadius.circular(8),
       ),
-      child: MarkdownContent(content: notes),
+      // A tap on the example card selects or edits it; selectable text
+      // would take it.
+      child: MarkdownContent(content: notes, selectable: false),
     );
   }
 

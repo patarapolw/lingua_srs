@@ -94,7 +94,7 @@ class _MarkdownNotesFieldState extends State<MarkdownNotesField> {
                 borderRadius: BorderRadius.circular(8),
                 border: Border.all(color: theme.colorScheme.outlineVariant),
               ),
-              child: MarkdownContent(content: notes, selectable: true),
+              child: MarkdownContent(content: notes),
             ),
         ],
       ),

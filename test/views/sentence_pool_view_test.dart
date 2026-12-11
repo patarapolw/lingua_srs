@@ -70,24 +70,23 @@ void main() {
     }
   });
 
-  testWidgets('reads the sentences shown once per build', (tester) async {
+  /// Shows the pool with [sentences] in it, for [provider].
+  Future<void> showPool(
+    WidgetTester tester,
+    AppProvider provider,
+    List<Sentence> sentences,
+  ) async {
     SharedPreferences.setMockInitialValues({
       'lingua_srs_windows_legacy_migration_complete': true,
     });
-    final provider = _CountingProvider();
-    addTearDown(provider.dispose);
     for (var i = 0; i < 100 && provider.isLoading; i++) {
       await tester.runAsync(
         () => Future<void>.delayed(const Duration(milliseconds: 20)),
       );
       await tester.pump(const Duration(milliseconds: 20));
     }
-    for (final text in ['사과를 먹어요', '배를 먹어요']) {
-      await tester.runAsync(
-        () => provider.addSentenceToPool(
-          Sentence(targetText: text, translationText: text),
-        ),
-      );
+    for (final sentence in sentences) {
+      await tester.runAsync(() => provider.addSentenceToPool(sentence));
     }
     tester.view.physicalSize = const Size(1200, 2400);
     tester.view.devicePixelRatio = 1.0;
@@ -105,6 +104,15 @@ void main() {
       ),
     );
     await tester.pump();
+  }
+
+  testWidgets('reads the sentences shown once per build', (tester) async {
+    final provider = _CountingProvider();
+    addTearDown(provider.dispose);
+    await showPool(tester, provider, [
+      for (final text in ['りんごを食べます', 'なしを食べます'])
+        Sentence(targetText: text, translationText: text),
+    ]);
     expect(find.text('2 sentences'), findsOneWidget);
 
     provider.activeSentenceReads = 0;
@@ -112,5 +120,23 @@ void main() {
     await tester.pump();
 
     expect(provider.activeSentenceReads, 1);
+  });
+
+  testWidgets('a tap on a sentence\'s notes opens it, as on the card', (
+    tester,
+  ) async {
+    final provider = AppProvider();
+    addTearDown(provider.dispose);
+    await showPool(tester, provider, [
+      Sentence(
+        targetText: 'はしを渡ります',
+        translationText: 'I cross the bridge',
+        notes: 'Suggested by AI',
+      ),
+    ]);
+
+    await tester.tap(find.text('Suggested by AI'));
+    await tester.pumpAndSettle();
+    expect(find.text('Edit Sentence'), findsOneWidget);
   });
 }

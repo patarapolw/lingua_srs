@@ -17,7 +17,7 @@ class StreamingMarkdown extends StatelessWidget {
   const StreamingMarkdown({
     super.key,
     required this.content,
-    this.selectable = false,
+    this.selectable = true,
   });
 
   /// The space [MarkdownContent] puts between blocks.

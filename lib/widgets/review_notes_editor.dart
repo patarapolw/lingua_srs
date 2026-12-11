@@ -130,7 +130,7 @@ class _ReviewNotesEditorState extends State<ReviewNotesEditor> {
             ),
           ],
         ),
-        body: MarkdownContent(content: notes, selectable: true),
+        body: MarkdownContent(content: notes),
       );
     }
 
@@ -172,10 +172,7 @@ class _ReviewNotesEditorState extends State<ReviewNotesEditor> {
                       'No notes entered yet.',
                       style: TextStyle(color: Colors.grey),
                     )
-                  : MarkdownContent(
-                      content: _controller.text,
-                      selectable: true,
-                    ),
+                  : MarkdownContent(content: _controller.text),
             )
           else
             MarkdownTextField(

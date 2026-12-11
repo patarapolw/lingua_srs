@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/gestures.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
@@ -7,6 +8,15 @@ import 'package:provider/provider.dart';
 import 'package:lingua_srs/services/audio/audio_service.dart';
 import 'package:lingua_srs/widgets/audio/audio_button.dart';
 import 'package:lingua_srs/widgets/markdown/markdown_content.dart';
+
+/// The text on screen with the box it is laid out in: selectable text is a
+/// RenderEditable, the rest a RenderParagraph.
+List<(InlineSpan, RenderBox)> shownText(WidgetTester tester) => [
+  for (final paragraph in tester.allRenderObjects.whereType<RenderParagraph>())
+    (paragraph.text, paragraph),
+  for (final editable in tester.allRenderObjects.whereType<RenderEditable>())
+    if (editable.text case final text?) (text, editable),
+];
 
 void main() {
   test('converts spoiler spans into interactive Markdown markers', () {
@@ -56,9 +66,8 @@ void main() {
       ),
     );
 
-    final text = tester
-        .widgetList<RichText>(find.byType(RichText))
-        .map((widget) => widget.text.toPlainText())
+    final text = shownText(tester)
+        .map((shown) => shown.$1.toPlainText())
         .join('\n');
     expect(text, contains('student'));
     expect(text, contains('pupil'));
@@ -148,11 +157,12 @@ void main() {
       ('Mnemonics', styles.h1!),
       ('as if', styles.h3!),
     ]) {
-      final finder = find.byWidgetPredicate(
-        (widget) =>
-            widget is RichText && widget.text.toPlainText().contains(text),
-      );
-      expect(finder, findsOneWidget);
+      final found = [
+        for (final shown in shownText(tester))
+          if (shown.$1.toPlainText().contains(text)) shown,
+      ];
+      expect(found, hasLength(1));
+      final (span, box) = found.single;
       final sizes = <double?>[];
       void collect(InlineSpan span, TextStyle? inherited) {
         final style = inherited?.merge(span.style) ?? span.style;
@@ -164,38 +174,46 @@ void main() {
         }
       }
 
-      collect(tester.widget<RichText>(finder).text, null);
+      collect(span, null);
       expect(sizes, isNotEmpty);
       expect(sizes, everyElement(heading.fontSize), reason: text);
       // Lines are at least as tall as the heading text, so wrapped lines
       // don't overlap.
       expect(
-        tester.getSize(finder).height,
+        box.size.height,
         greaterThanOrEqualTo(heading.fontSize!),
         reason: text,
       );
     }
   });
 
-  testWidgets('follows links in headings', (tester) async {
-    final tapped = <String>[];
-    await tester.pumpWidget(
-      MaterialApp(
-        home: Scaffold(
-          body: MarkdownContent(
-            content: '## See [the lesson](lesson-target) **now**',
-            onLink: (href) {
-              tapped.add(href);
-              return true;
-            },
+  for (final selectable in [true, false]) {
+    testWidgets('follows links in headings (selectable: $selectable)', (
+      tester,
+    ) async {
+      final tapped = <String>[];
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: MarkdownContent(
+              content: '## [the lesson](lesson-target) **now**',
+              selectable: selectable,
+              onLink: (href) {
+                tapped.add(href);
+                return true;
+              },
+            ),
           ),
         ),
-      ),
-    );
+      );
 
-    await tester.tapOnText(find.textRange.ofSubstring('the lesson'));
-    expect(tapped, ['lesson-target']);
-  });
+      // On "the" at the start of the heading: selectable text is no
+      // RichText for tapOnText to find.
+      final heading = find.textContaining('the lesson', findRichText: true);
+      await tester.tapAt(tester.getTopLeft(heading.first) + const Offset(8, 8));
+      expect(tapped, ['lesson-target']);
+    });
+  }
 
   testWidgets('renders HTML del tags with strikethrough styling', (
     tester,
@@ -207,7 +225,7 @@ void main() {
     );
 
     expect(find.text('removed'), findsOneWidget);
-    final richTextWidgets = tester.widgetList<RichText>(find.byType(RichText));
+
     bool hasStrikethrough(InlineSpan span) {
       if (span is! TextSpan) return false;
       if (span.style?.decoration == TextDecoration.lineThrough) return true;
@@ -215,7 +233,7 @@ void main() {
     }
 
     expect(
-      richTextWidgets.any((richText) => hasStrikethrough(richText.text)),
+      shownText(tester).any((shown) => hasStrikethrough(shown.$1)),
       isTrue,
     );
   });
@@ -249,8 +267,11 @@ void main() {
     ]) {
       final button = find.byTooltip(label);
       final cellText = find.byWidgetPredicate(
-        (widget) =>
-            widget is RichText && widget.text.toPlainText().contains(text),
+        (widget) => switch (widget) {
+          RichText() => widget.text.toPlainText().contains(text),
+          EditableText() => widget.controller.text.contains(text),
+          _ => false,
+        },
       );
       expect(button, findsOneWidget);
       expect(cellText, findsOneWidget);
@@ -466,15 +487,12 @@ void main() {
             (span.children?.any((child) => visit(child, style)) ?? false);
       }
 
-      return tester
-          .widgetList<RichText>(find.byType(RichText))
-          .any((richText) => visit(richText.text, const TextStyle()));
+      return shownText(tester)
+          .any((shown) => visit(shown.$1, const TextStyle()));
     }
 
-    String shown(WidgetTester tester) => tester
-        .widgetList<RichText>(find.byType(RichText))
-        .map((richText) => richText.text.toPlainText())
-        .join('\n');
+    String shown(WidgetTester tester) =>
+        shownText(tester).map((shown) => shown.$1.toPlainText()).join('\n');
 
     Future<void> pump(WidgetTester tester, String content) => tester.pumpWidget(
       MaterialApp(
