@@ -1179,6 +1179,17 @@ void main() {
       expect(notes.width, greaterThan(card.width * 0.8));
     });
 
+    testWidgets('a tap on an example\'s notes opens it, as on the card', (
+      tester,
+    ) async {
+      final (provider, lesson, _) = await seedLinked(tester);
+      await openEdit(tester, provider, lesson);
+
+      await tester.tap(find.text('Suggested by AI'));
+      await tester.pumpAndSettle();
+      expect(find.text('Edit Example'), findsOneWidget);
+    });
+
     testWidgets('example audio and notes are edited from the word editor and '
         'saved with the word', (tester) async {
       final (provider, lesson, sentence) = await seedLinked(tester);

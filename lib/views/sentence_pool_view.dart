@@ -418,6 +418,9 @@ class _SentencePoolViewState extends State<SentencePoolView> {
                                               padding: const EdgeInsets.all(10),
                                               child: MarkdownContent(
                                                 content: item.notes,
+                                                // A tap on the card opens
+                                                // the sentence to edit.
+                                                selectable: false,
                                                 style:
                                                     theme.textTheme.bodySmall,
                                               ),

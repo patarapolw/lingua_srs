@@ -271,6 +271,9 @@ mixin _CardArea on _StudyViewStateBase {
           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
           child: MarkdownContent(
             content: cue,
+            // A tap on the front flips the card; selectable text would take
+            // it.
+            selectable: false,
             style: theme.textTheme.bodySmall?.copyWith(
               color: theme.colorScheme.onTertiaryContainer,
               fontWeight: FontWeight.w600,

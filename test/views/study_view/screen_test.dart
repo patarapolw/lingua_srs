@@ -470,6 +470,24 @@ void main() {
       expect(rich('fruit'), findsNothing);
       expect(rich('pear'), findsWidgets);
     });
+
+    testWidgets('a tap on the cue flips the card, as on the rest of it', (
+      tester,
+    ) async {
+      await openStudy(
+        tester,
+        pos: 'nouns',
+        ko: '배',
+        en: 'pear',
+        direction: CardDirection.targetToNative,
+        configure: (v) => v.cardTargetToNative.frontHint = 'fruit',
+      );
+      await tester.tap(rich('fruit'));
+      await tester.pump();
+      await tester.pump();
+      expect(rich('fruit'), findsNothing);
+      expect(find.textContaining('Flip back to Front'), findsOneWidget);
+    });
   });
 
   group('Study card pronunciation', () {
