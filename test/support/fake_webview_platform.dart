@@ -9,6 +9,9 @@ import 'package:webview_platform_interface/webview_platform_interface.dart';
 /// the page would (`controller.send`) or finish loading (`controller.finish`).
 class FakeWebViewPlatform extends WebViewPlatform {
   final controllers = <FakeWebViewController>[];
+
+  /// What each WebView widget was built with, the latest last.
+  final widgets = <PlatformWebViewWidgetCreationParams>[];
   bool android = false;
 
   /// The controller of the most recently created WebView.
@@ -33,7 +36,10 @@ class FakeWebViewPlatform extends WebViewPlatform {
   @override
   PlatformWebViewWidget createPlatformWebViewWidget(
     PlatformWebViewWidgetCreationParams params,
-  ) => _FakeWebViewWidget(params);
+  ) {
+    widgets.add(params);
+    return _FakeWebViewWidget(params);
+  }
 }
 
 class FakeAndroidWebViewController extends FakeWebViewController
