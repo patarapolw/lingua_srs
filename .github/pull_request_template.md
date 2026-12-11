@@ -27,7 +27,8 @@ The web demo is live, built from main: for a change it shows, add or update chec
 ## Manual checks
 
 <!--
-Only checks that tests can't cover, such as how something looks on a phone, and that are ticked before merging. Write "None" and why if there are none.
+Automate first (AGENTS.md, Rules): behaviour, such as what a tap does or what is saved, goes in a test in test/ or a check in tool/web_checks/run.mjs, named under ## Tests, not here.
+A box only for what neither can show, such as how something looks on a phone, ticked before merging. With none, write "None" and which test covers what a person would have checked.
 - Unticked boxes, for Android and the web version only. The person reviewing ticks them.
 - Say what to do and what it should show. Put sample lessons in a collapsed <details> block, title starting with the PR number.
 - If the change could also affect desktop or iOS, say so in one line, without a checkbox.
