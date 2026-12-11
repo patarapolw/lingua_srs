@@ -84,6 +84,23 @@ class KoreanSupport extends LanguageSupport {
   Set<String> searchVariants(String word, {bool expandIrregular = false}) =>
       KoreanTextSearch.variants(word, expandIrregular: expandIrregular);
 
+  /// Forms of one stem, with endings, particles and irregular conjugation
+  /// taken off ([KoreanTextSearch.areVariants]).
+  @override
+  bool areWordForms(String a, String b) => KoreanTextSearch.areVariants(a, b);
+
+  /// A word starting in Hangul is grouped by its first syllable without a
+  /// final consonant, which keeps 듣다 with 들어; any other by its first two
+  /// characters.
+  @override
+  Iterable<String> wordFormKeys(String text) {
+    if (text.isEmpty) return const [];
+    final first = text.runes.first;
+    if (first < 0xAC00 || first > 0xD7A3) return super.wordFormKeys(text);
+    final offset = first - 0xAC00;
+    return [String.fromCharCode(0xAC00 + offset - offset % 28)];
+  }
+
   @override
   bool get hasPronunciationLine => true;
 

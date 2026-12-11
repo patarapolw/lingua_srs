@@ -815,6 +815,68 @@ const checks = {
     await app.shot('badges');
   },
 
+  /// #517: Find duplicates on a phone pairs a Japanese verb with its
+  /// conjugated form and a Chinese word with its reduplication, as similar
+  /// words; words that only sound alike (橋, 箸) or are only written alike
+  /// (行 xíng, 行 háng) are not offered.
+  async 'phone-find-duplicates-ja-zh'(app) {
+    await app.importLessons([
+      {
+        name: 'web-check-ja.md',
+        text:
+          '---\ntarget: ja\nmeaning: en\nvocabulary:\n  verbs:\n' +
+          '    - target: 食べる\n      reading: たべる\n      meaning: to quorble\n' +
+          '    - target: 食べました\n      reading: たべました\n      meaning: frindled\n' +
+          '  nouns:\n' +
+          '    - target: 橋\n      reading: はし\n      meaning: a blorp\n' +
+          '    - target: 箸\n      reading: はし\n      meaning: a snerk\n' +
+          '---\n\n# Web check ja\n',
+      },
+      {
+        name: 'web-check-zh.md',
+        text:
+          '---\ntarget: zh-CN\nmeaning: en\nvocabulary:\n  verbs:\n' +
+          '    - target: 看\n      pinyin: kan4\n      meaning: to quorble\n' +
+          '    - target: 看看\n      pinyin: kan4kan5\n      meaning: to frindle\n' +
+          '    - target: 行\n      pinyin: xing2\n      meaning: to blorp\n' +
+          '    - target: 行\n      pinyin: hang2\n      meaning: a snerk\n' +
+          '---\n\n# Web check zh\n',
+      },
+    ]);
+    const pairNames = async () => {
+      await app.page.getByRole('checkbox').first().waitFor();
+      return app.page
+        .getByRole('checkbox')
+        .evaluateAll((all) =>
+          all.map((e) => e.getAttribute('aria-label') ?? e.textContent),
+        );
+    };
+    for (const [language, lesson, pair, notPairs, shot] of [
+      [/Japanese/, 'Web check ja', /食べました.*similar word/s, [/橋[^\n]*\n[^\n]*箸|箸[^\n]*\n[^\n]*橋/], 'ja'],
+      [/Chinese|Mandarin/, 'Web check zh', /看看.*similar word/s, [/blorp[\s\S]*snerk|snerk[\s\S]*blorp/], 'zh'],
+    ]) {
+      await app.tap('Language:');
+      await app.tap(language, { role: 'menuitem', settle: 1500 });
+      await app.button(lesson).waitFor();
+      await app.tap('More options');
+      await app.tap('Find duplicates', { role: 'menuitem', settle: 1500 });
+      const names = await pairNames();
+      expect(
+        names.some((name) => pair.test(name)),
+        `${shot}: no similar-word pair in ${JSON.stringify(names)}`,
+      );
+      for (const notPair of notPairs) {
+        expect(
+          !names.some((name) => notPair.test(name)),
+          `${shot}: an unrelated pair in ${JSON.stringify(names)}`,
+        );
+      }
+      await app.shot(shot);
+      await app.page.keyboard.press('Escape');
+      await app.page.waitForTimeout(800);
+    }
+  },
+
   /// #514: adding a word by hand to a Japanese lesson on a phone offers its
   /// reading, and a TTS example in Japanese, not Korean; the word is saved
   /// with its reading.

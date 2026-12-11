@@ -47,8 +47,9 @@ AiDiscussionSummary _talk(
   lesson: lesson,
 );
 
+/// [vocab] as a word of a Korean lesson, as this file's words are.
 VocabGroup _group(VocabItem vocab) =>
-    VocabGroup(id: vocab.id, entry: vocab, reviews: 0);
+    VocabGroup(id: vocab.id, entry: vocab, reviews: 0, language: 'ko');
 
 List<String> _ids(Iterable<AiDiscussionSummary> talks) => [
   for (final talk in talks) talk.id,
@@ -349,6 +350,39 @@ void main() {
       final found = AiDiscussionSearch.search('먹었습니다', [appleTalk, eatTalk]);
 
       expect(_ids(found), [eatTalk.id]);
+    });
+
+    group('a word of another language, by its lesson\'s rules (#517)', () {
+      final eatJa = VocabItem(
+        id: 'v-taberu',
+        targetWord: '食べる',
+        reading: 'たべる',
+        translation: 'to eat',
+        pos: 'verbs',
+      );
+      final japanese = Lesson(
+        targetLanguage: 'ja',
+        title: 'Food',
+        vocabularies: [eatJa],
+      );
+      final taberuTalk = _talk(
+        'v-taberu:no-sentence',
+        [_msg('user', 'Is it ichidan?', minutes: 5)],
+        vocab: eatJa,
+        lesson: japanese,
+      );
+
+      test('finds a Japanese word by a conjugated form', () {
+        expect(
+          _ids(AiDiscussionSearch.search('食べました', [appleTalk, taberuTalk])),
+          [taberuTalk.id],
+        );
+        expect(AiDiscussionSearch.score('食べました', taberuTalk), 500);
+      });
+
+      test('finds a Japanese word by its reading in kana', () {
+        expect(AiDiscussionSearch.score('たべる', taberuTalk), 1000);
+      });
     });
 
     test('finds a discussion by the meaning in English', () {

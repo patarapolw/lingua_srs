@@ -66,8 +66,10 @@ void main() {
       result = 'unset';
       await openDialog(
         tester,
-        () =>
-            ConfirmMergeDialog.pair(a: vg('a', '가', 'x'), b: vg('b', '나', 'y')),
+        () => ConfirmMergeDialog.pair(
+          a: vg('a', '가', 'x', language: 'ko'),
+          b: vg('b', '나', 'y', language: 'ko'),
+        ),
         (r) => result = r,
       );
       await tester.tap(find.text('Cancel'));
@@ -600,6 +602,79 @@ void main() {
     expect(find.textContaining('Merged'), findsOneWidget);
   });
 
+  /// The pairs Find duplicates lists, as their two titles and badge.
+  List<String> duplicateRows(WidgetTester tester) => [
+    for (final tile in tester.widgetList<CheckboxListTile>(
+      find.descendant(
+        of: find.byType(DuplicateMergesDialog),
+        matching: find.byType(CheckboxListTile),
+      ),
+    ))
+      '${(tile.title! as Text).data} / ${(tile.subtitle! as Text).data}',
+  ];
+
+  testWidgets('Find duplicates: a Japanese conjugated form is similar (#517)', (
+    tester,
+  ) async {
+    final provider = await loadedProvider(tester);
+    for (final (title, word, meaning, reading) in [
+      ('L1', '食べる', 'to eat', 'たべる'),
+      ('L2', '食べました', 'ate', 'たべました'),
+      ('L3', '橋', 'bridge', 'はし'),
+      ('L4', '箸', 'chopsticks', 'はし'),
+    ]) {
+      await seed(
+        tester,
+        provider,
+        title,
+        'verbs',
+        word,
+        meaning,
+        reading: reading,
+      );
+    }
+    await pumpWith(tester, provider, opener(showSuggestMerges));
+    await tester.tap(find.text('open'));
+    await tester.pump();
+    await waitForDuplicates(tester);
+
+    // 橋 and 箸 only sound alike.
+    expect(duplicateRows(tester), ['食べる — to eat / 食べました — ate\nsimilar word']);
+  });
+
+  testWidgets('Find duplicates: Chinese reduplication, not heteronyms (#517)', (
+    tester,
+  ) async {
+    final provider = await loadedProvider(tester);
+    for (final (title, word, meaning, reading) in [
+      ('L1', '看', 'to look', 'kan4'),
+      ('L2', '看看', 'to have a look', 'kan4kan5'),
+      ('L3', '行', 'to walk', 'xing2'),
+      ('L4', '行', 'a row', 'hang2'),
+    ]) {
+      await seed(
+        tester,
+        provider,
+        title,
+        'verbs',
+        word,
+        meaning,
+        language: 'zh-CN',
+        reading: reading,
+      );
+    }
+    await pumpWith(tester, provider, opener(showSuggestMerges));
+    await tester.tap(find.text('open'));
+    await tester.pump();
+    await waitForDuplicates(tester);
+
+    // 行 xíng and 行 háng are two words written alike.
+    expect(duplicateRows(tester), [
+      '看 — to look / 看看 — to have a look\n'
+          'similar word, similar meaning',
+    ]);
+  });
+
   testWidgets('Find duplicates leaves out words split apart (#478)', (
     tester,
   ) async {
@@ -812,17 +887,17 @@ void main() {
   testWidgets('Merge picker suggests likely duplicates before typing', (
     tester,
   ) async {
-    final current = vg('cur', '아름답다', 'beautiful');
+    final current = vg('cur', '아름답다', 'beautiful', language: 'ko');
     await openDialog(
       tester,
       () => MergePickerDialog(
         current: current,
         groups: [
           current,
-          vg('zzz', '크다', 'big'),
-          vg('same', '아름답다', 'to be beautiful'),
-          vg('variant', '아름답고', 'pretty'),
-          vg('meaning', '예쁘다', 'beautiful'),
+          vg('zzz', '크다', 'big', language: 'ko'),
+          vg('same', '아름답다', 'to be beautiful', language: 'ko'),
+          vg('variant', '아름답고', 'pretty', language: 'ko'),
+          vg('meaning', '예쁘다', 'beautiful', language: 'ko'),
         ],
       ),
       (_) {},
@@ -855,16 +930,16 @@ void main() {
   testWidgets('Merge picker searches Korean variants and English', (
     tester,
   ) async {
-    final current = vg('cur', '아름답다', 'beautiful');
+    final current = vg('cur', '아름답다', 'beautiful', language: 'ko');
     await openDialog(
       tester,
       () => MergePickerDialog(
         current: current,
         groups: [
           current,
-          vg('same', '아름답다', 'to be beautiful'),
-          vg('variant', '아름답고', 'pretty'),
-          vg('meaning', '예쁘다', 'beautiful'),
+          vg('same', '아름답다', 'to be beautiful', language: 'ko'),
+          vg('variant', '아름답고', 'pretty', language: 'ko'),
+          vg('meaning', '예쁘다', 'beautiful', language: 'ko'),
         ],
       ),
       (_) {},
@@ -958,14 +1033,17 @@ void main() {
           () => ConfirmMergeDialog(
             sets: [
               VocabMergeSet([
-                vg('a1', '가', 'x', reviews: 5),
-                vg('a2', '가', 'y', reviews: 1),
+                vg('a1', '가', 'x', reviews: 5, language: 'ko'),
+                vg('a2', '가', 'y', reviews: 1, language: 'ko'),
               ]),
               VocabMergeSet([
-                vg('b1', '나', 'x', reviews: 1),
-                vg('b2', '나', 'y', reviews: 5),
+                vg('b1', '나', 'x', reviews: 1, language: 'ko'),
+                vg('b2', '나', 'y', reviews: 5, language: 'ko'),
               ]),
-              VocabMergeSet([vg('c1', '다', 'x'), vg('c2', '다', 'y')]),
+              VocabMergeSet([
+                vg('c1', '다', 'x', language: 'ko'),
+                vg('c2', '다', 'y', language: 'ko'),
+              ]),
             ],
           ),
           (r) => result = r,

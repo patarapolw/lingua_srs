@@ -200,6 +200,7 @@ mixin _ImportArea on _AppProviderState {
               id: group.id,
               entry: group.entry,
               reviews: max(group.reviews, reviewed[group.id] ?? 0),
+              language: group.language,
             )..lessonTitles.addAll(group.lessonTitles),
         ],
         language: lessons.first.targetLanguage,

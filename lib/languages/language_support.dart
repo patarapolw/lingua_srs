@@ -182,6 +182,27 @@ class LanguageSupport {
     word,
   };
 
+  /// Whether [a] and [b], two different ways of writing words of this
+  /// language (or two of their readings), are forms of one word: a Korean
+  /// stem's conjugations (아름답다, 아름답고), a Japanese verb's (食べる,
+  /// 食べました), a Chinese word and its reduplication (看, 看看). The merge
+  /// picker, Find duplicates and the search of words call such a word a
+  /// *similar word* (#517). False by default: a language without such rules
+  /// only has words spelled the same.
+  bool areWordForms(String a, String b) => false;
+
+  /// Whether a word's reading is also a way of writing it, as kana is for
+  /// Japanese: then a word written in its reading (すし) is matched with a
+  /// word read that way (寿司, read すし), and a typed reading finds it.
+  bool get readingIsWritten => false;
+
+  /// Keys that group [text], a way a word is written, with its other forms
+  /// ([areWordForms]) when looking for likely duplicates: two words are only
+  /// compared there when they share a key, so forms of one word must share
+  /// one. [text] is in lowercase. By default, its first two characters.
+  Iterable<String> wordFormKeys(String text) =>
+      text.isEmpty ? const [] : [String.fromCharCodes(text.runes.take(2))];
+
   /// Whether cards show the optional romanization and IPA lines.
   bool get hasPronunciationLine => false;
 

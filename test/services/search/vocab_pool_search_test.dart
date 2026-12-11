@@ -19,6 +19,7 @@ VocabGroup vg(
     notes: notes,
   ),
   reviews: 0,
+  language: 'ko',
 )..lessonTitles.add('L');
 
 List<String> ids(List<VocabGroup> groups) => [for (final g in groups) g.id];
