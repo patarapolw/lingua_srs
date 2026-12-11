@@ -371,12 +371,12 @@ void main() {
         );
       });
 
-      test('a word in kana matches a word read that way', () {
+      test('a word in kana matches a word read that way, meaning alike', () {
         // Conjugated, in kana only: matched by 食べる's reading.
         expect(
           wordRelation(
             ja('a', '食べる', 'to eat', reading: 'たべる'),
-            ja('b', 'たべました', 'ate'),
+            ja('b', 'たべました', 'ate, eat'),
           ),
           'similar',
         );
@@ -386,6 +386,23 @@ void main() {
             ja('b', '寿司', 'sushi', reading: 'すし', pos: 'nouns'),
           ),
           'similar',
+        );
+      });
+
+      test('a word in kana with another meaning only sounds alike', () {
+        expect(
+          wordRelation(
+            ja('a', 'はし', 'bridge', pos: 'nouns'),
+            ja('b', '箸', 'chopsticks', reading: 'はし', pos: 'nouns'),
+          ),
+          isNull,
+        );
+        expect(
+          wordRelation(
+            ja('a', '食べる', 'to eat', reading: 'たべる'),
+            ja('b', 'たべました', 'had a meal'),
+          ),
+          isNull,
         );
       });
 
@@ -553,11 +570,12 @@ void main() {
       final words = [
         ja('eat', '食べる', 'to eat', reading: 'たべる'),
         ja('ate', '食べました', 'ate', reading: 'たべました'),
-        ja('ate-kana', 'たべました', 'had a meal'),
+        ja('ate-kana', 'たべました', 'ate, eat'),
+        ja('bridge-kana', 'はし', 'a span', pos: 'nouns'),
         ja('see', '見る', 'to see', reading: 'みる'),
         ja('saw', '見ました', 'saw', reading: 'みました'),
         ja('sushi', 'すし', 'sushi', pos: 'nouns'),
-        ja('sushi-kanji', '寿司', 'raw fish rice', reading: 'すし', pos: 'nouns'),
+        ja('sushi-kanji', '寿司', 'sushi', reading: 'すし', pos: 'nouns'),
         ja('bridge', '橋', 'bridge', reading: 'はし', pos: 'nouns'),
         ja('chopsticks', '箸', 'chopsticks', reading: 'はし', pos: 'nouns'),
         zh('look', '看', 'to look', reading: 'kàn'),
@@ -592,6 +610,8 @@ void main() {
         expect(pairs, containsAll(expected));
         expect(pairs, isNot(contains(key('walk', 'row'))));
         expect(pairs, isNot(contains(key('bridge', 'chopsticks'))));
+        expect(pairs, isNot(contains(key('bridge-kana', 'chopsticks'))));
+        expect(pairs, isNot(contains(key('bridge-kana', 'bridge'))));
       });
 
       test('off the UI thread too', () async {

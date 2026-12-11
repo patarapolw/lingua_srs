@@ -65,6 +65,11 @@ class VocabPickerSearch {
   }) {
     var score = 0;
     final matches = <PickerMatch>{};
+    final en = EnglishTextSearch.score(
+      current.entry.translation,
+      translation: other.entry.translation,
+      notes: other.entry.notes,
+    );
     final language = _languageOf(current, other);
     switch (WordForms.relation(
       currentForms ?? formsOf(current, language),
@@ -76,14 +81,14 @@ class VocabPickerSearch {
       case WordRelation.similar:
         score += 700;
         matches.add(PickerMatch.similarWord);
-      case null:
+      // Only alike in sound: similar when the meanings overlap too (はし
+      // "bridge" is not 箸 "chopsticks").
+      case WordRelation.similarByReading when en >= 40:
+        score += 700;
+        matches.add(PickerMatch.similarWord);
+      case WordRelation.similarByReading || null:
         break;
     }
-    final en = EnglishTextSearch.score(
-      current.entry.translation,
-      translation: other.entry.translation,
-      notes: other.entry.notes,
-    );
     if (en == 100) {
       score += 500;
       matches.add(PickerMatch.sameMeaning);

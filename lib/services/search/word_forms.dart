@@ -85,9 +85,13 @@ class WordForms {
   ///   háng are not the same word, as on import (#501).
   /// - [WordRelation.similar]: one is another form of the other
   ///   ([LanguageSupport.areWordForms]: 아름답다 and 아름답고, 食べる and
-  ///   食べました, 看 and 看看), or a word written in its reading is the
-  ///   other word read that way (すし and 寿司 read すし), and their readings
-  ///   don't tell them apart.
+  ///   食べました, 看 and 看看), and their readings don't tell them apart.
+  /// - [WordRelation.similarByReading]: the same, but only through a reading
+  ///   that is a way to write the word ([LanguageSupport.readingIsWritten]):
+  ///   a word in kana is the other word read that way (すし and 寿司 read
+  ///   すし), or a form of it (たべました and 食べる read たべる). Sounding
+  ///   alike is weak evidence (はし is 橋 or 箸), so callers only count it
+  ///   when the meanings overlap too.
   ///
   /// A kanji entry is only ever related to a kanji entry.
   static WordRelation? relation(WordForms a, WordForms b) {
@@ -106,15 +110,20 @@ class WordForms {
           (x) => b.readings.any((y) => support.areWordForms(x, y)),
         );
     if (!readingsAreForms) return null;
-    final writingsA = a.writings, writingsB = b.writings;
-    for (final x in writingsA) {
-      for (final y in writingsB) {
+    WordRelation? found;
+    for (final x in a.writings) {
+      final xSpelled = a.spellings.contains(x);
+      for (final y in b.writings) {
+        final ySpelled = b.spellings.contains(y);
         // Two readings alike are only words that sound alike (橋, 箸).
-        if (!a.spellings.contains(x) && !b.spellings.contains(y)) continue;
-        if (x == y || support.areWordForms(x, y)) return WordRelation.similar;
+        if (!xSpelled && !ySpelled) continue;
+        if (x == y || support.areWordForms(x, y)) {
+          if (xSpelled && ySpelled) return WordRelation.similar;
+          found = WordRelation.similarByReading;
+        }
       }
     }
-    return null;
+    return found;
   }
 
   /// Keys that group this word with words it may relate to ([relation]),
@@ -126,4 +135,4 @@ class WordForms {
 }
 
 /// See [WordForms.relation].
-enum WordRelation { same, similar }
+enum WordRelation { same, similar, similarByReading }
