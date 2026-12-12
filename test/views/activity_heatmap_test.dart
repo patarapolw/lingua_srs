@@ -895,7 +895,7 @@ void main() {
     expect(dialog.lessonId, lesson.id);
     // With what a lesson's word list offers.
     expect(find.byTooltip('More word actions'), findsOneWidget);
-    expect(dialog.offerResetAndDelete, isTrue);
+    expect(dialog.inStudySession, isFalse);
   });
 
   testWidgets('the suspension snackbar goes away on its own', (tester) async {

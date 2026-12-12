@@ -72,9 +72,11 @@ class VocabEditDialog extends StatefulWidget {
   /// a copy typed in by hand.
   final NewWordSuggestion? splitSuggestion;
 
-  /// Whether the ⋮ menu offers *Reset SRS…* and *Delete…*, as a lesson's
-  /// word list does. Off in a study session, whose queue holds the word.
-  final bool offerResetAndDelete;
+  /// Opened from a study session (*Edit card*): the ⋮ menu leaves out
+  /// *Reset SRS…* and *Delete…*, since the session's queue holds the word,
+  /// and *Ask AI*, since the session's own *Ask AI* opens the same chat with
+  /// the card's sentence.
+  final bool inStudySession;
 
   const VocabEditDialog({
     super.key,
@@ -84,7 +86,7 @@ class VocabEditDialog extends StatefulWidget {
     this.copyOf,
     this.draftExamples = const [],
     this.splitSuggestion,
-    this.offerResetAndDelete = true,
+    this.inStudySession = false,
   });
 
   @override
@@ -99,7 +101,7 @@ class VocabEditDialog extends StatefulWidget {
     VocabItem? copyOf,
     List<Sentence> draftExamples = const [],
     NewWordSuggestion? splitSuggestion,
-    bool offerResetAndDelete = true,
+    bool inStudySession = false,
   }) {
     return showDialog<bool>(
       context: context,
@@ -114,7 +116,7 @@ class VocabEditDialog extends StatefulWidget {
           copyOf: copyOf,
           draftExamples: draftExamples,
           splitSuggestion: splitSuggestion,
-          offerResetAndDelete: offerResetAndDelete,
+          inStudySession: inStudySession,
         ),
       ),
     );
@@ -972,7 +974,7 @@ class _VocabEditDialogState extends State<VocabEditDialog>
         _ => null,
       },
       itemBuilder: (_) => [
-        if (provider.showAi)
+        if (provider.showAi && !widget.inStudySession)
           PopupMenuItem(
             value: 'ai',
             child: ListTile(
@@ -1026,7 +1028,7 @@ class _VocabEditDialogState extends State<VocabEditDialog>
               contentPadding: EdgeInsets.zero,
             ),
           ),
-        if (widget.offerResetAndDelete) ...[
+        if (!widget.inStudySession) ...[
           const PopupMenuDivider(),
           const PopupMenuItem(
             value: 'reset',
