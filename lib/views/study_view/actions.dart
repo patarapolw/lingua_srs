@@ -173,7 +173,7 @@ mixin _ActionsArea on _StudyViewStateBase {
       context,
       item.vocab,
       lessonId: item.lesson.id,
-      offerResetAndDelete: false,
+      inStudySession: true,
     ).then((_) {
       if (!mounted) return;
       _skipIfTurnedOff(item);

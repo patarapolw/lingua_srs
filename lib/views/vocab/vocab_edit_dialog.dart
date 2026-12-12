@@ -15,6 +15,7 @@ import '../../models/srs_card.dart';
 import '../../models/vocab_item.dart';
 import '../../models/vocab_split_record.dart';
 import '../../providers/app_provider.dart';
+import '../../services/ai/ai_discussion_search.dart';
 import '../../services/audio/tts_text.dart';
 import '../../widgets/audio/audio_button.dart';
 import '../../widgets/audio/audio_edit_fields.dart';
@@ -28,6 +29,7 @@ import '../../widgets/markdown/markdown_notes_field.dart';
 import '../../widgets/card_direction_chip.dart';
 import '../../widgets/unsaved_changes_scope.dart';
 import '../../widgets/vocab_forms.dart';
+import '../ai/ai_discussion_dialog.dart';
 import 'similar_meanings_dialog.dart';
 import 'similar_search_dialog.dart';
 import 'split_sense_dialog.dart';
@@ -70,9 +72,11 @@ class VocabEditDialog extends StatefulWidget {
   /// a copy typed in by hand.
   final NewWordSuggestion? splitSuggestion;
 
-  /// Whether the ⋮ menu offers *Reset SRS…* and *Delete…*, as a lesson's
-  /// word list does. Off in a study session, whose queue holds the word.
-  final bool offerResetAndDelete;
+  /// Opened from a study session (*Edit card*): the ⋮ menu leaves out
+  /// *Reset SRS…* and *Delete…*, since the session's queue holds the word,
+  /// and *Ask AI*, since the session's own *Ask AI* opens the same chat with
+  /// the card's sentence.
+  final bool inStudySession;
 
   const VocabEditDialog({
     super.key,
@@ -82,7 +86,7 @@ class VocabEditDialog extends StatefulWidget {
     this.copyOf,
     this.draftExamples = const [],
     this.splitSuggestion,
-    this.offerResetAndDelete = true,
+    this.inStudySession = false,
   });
 
   @override
@@ -97,7 +101,7 @@ class VocabEditDialog extends StatefulWidget {
     VocabItem? copyOf,
     List<Sentence> draftExamples = const [],
     NewWordSuggestion? splitSuggestion,
-    bool offerResetAndDelete = true,
+    bool inStudySession = false,
   }) {
     return showDialog<bool>(
       context: context,
@@ -112,7 +116,7 @@ class VocabEditDialog extends StatefulWidget {
           copyOf: copyOf,
           draftExamples: draftExamples,
           splitSuggestion: splitSuggestion,
-          offerResetAndDelete: offerResetAndDelete,
+          inStudySession: inStudySession,
         ),
       ),
     );
@@ -759,48 +763,61 @@ class _VocabEditDialogState extends State<VocabEditDialog>
   @override
   void initState() {
     super.initState();
-    _targetWordCtrl = TextEditingController(text: widget.vocab.targetWord);
-    _translationCtrl = TextEditingController(text: widget.vocab.translation);
-    _readingCtrl = TextEditingController(text: widget.vocab.reading);
-    _simplifiedCtrl = TextEditingController(text: widget.vocab.simplified);
-    _traditionalCtrl = TextEditingController(text: widget.vocab.traditional);
-    _hanjaCtrl = TextEditingController(text: widget.vocab.hanja);
-    _kanjiCtrl = TextEditingController(text: widget.vocab.kanji);
-    _onyomiCtrl = TextEditingController(text: widget.vocab.onyomi);
-    _kunyomiCtrl = TextEditingController(text: widget.vocab.kunyomi);
-    _variantsCtrl = TextEditingController(text: widget.vocab.variants);
-    _posCtrl = TextEditingController(text: widget.vocab.pos);
-    _audioCtrl = TextEditingController(text: widget.vocab.audioUrl ?? '');
-    _useAudio = widget.vocab.useAudio;
-    _ttsCtrl = TextEditingController(text: widget.vocab.ttsText ?? '');
-    _notesCtrl = TextEditingController(text: widget.vocab.notes);
-    _disambiguationCtrl = TextEditingController(
-      text: widget.vocab.disambiguation,
-    );
-    _targetToNativeHintCtrl = TextEditingController(
-      text: widget.vocab.cardTargetToNative.frontHint,
-    );
-    _nativeToTargetHintCtrl = TextEditingController(
-      text: widget.vocab.cardNativeToTarget.frontHint,
-    );
-    // dispose(): _targetToNativeHintCtrl.dispose(); _nativeToTargetHintCtrl.dispose();
-    _targetToNativeBackNotesCtrl = TextEditingController(
-      text: widget.vocab.cardTargetToNative.backNotes,
-    );
-    _nativeToTargetBackNotesCtrl = TextEditingController(
-      text: widget.vocab.cardNativeToTarget.backNotes,
-    );
+    _targetWordCtrl = TextEditingController();
+    _translationCtrl = TextEditingController();
+    _readingCtrl = TextEditingController();
+    _simplifiedCtrl = TextEditingController();
+    _traditionalCtrl = TextEditingController();
+    _hanjaCtrl = TextEditingController();
+    _kanjiCtrl = TextEditingController();
+    _onyomiCtrl = TextEditingController();
+    _kunyomiCtrl = TextEditingController();
+    _variantsCtrl = TextEditingController();
+    _posCtrl = TextEditingController();
+    _audioCtrl = TextEditingController();
+    _ttsCtrl = TextEditingController();
+    _notesCtrl = TextEditingController();
+    _disambiguationCtrl = TextEditingController();
+    _targetToNativeHintCtrl = TextEditingController();
+    _nativeToTargetHintCtrl = TextEditingController();
+    _targetToNativeBackNotesCtrl = TextEditingController();
+    _nativeToTargetBackNotesCtrl = TextEditingController();
+    _idCtrl = TextEditingController();
     _originalId = widget.vocab.id;
-    _idCtrl = TextEditingController(
-      text: widget.vocab.idIsExplicit ? widget.vocab.id : '',
-    );
-
-    _enableTargetToNative = widget.vocab.cardTargetToNative.isEnabled;
-    _enableNativeToTarget = widget.vocab.cardNativeToTarget.isEnabled;
-    _sentenceIds = List<String>.from(widget.vocab.sentenceIds);
+    _loadFromVocab();
     _draftSentences.addAll(widget.draftExamples);
     _openedState = _formState();
     _fields = Listenable.merge(_controllers);
+  }
+
+  /// Fills the form with the word as saved: on opening, and again when a
+  /// chat opened from here changed the word while the form had no edits.
+  void _loadFromVocab() {
+    final vocab = widget.vocab;
+    _targetWordCtrl.text = vocab.targetWord;
+    _translationCtrl.text = vocab.translation;
+    _readingCtrl.text = vocab.reading;
+    _simplifiedCtrl.text = vocab.simplified;
+    _traditionalCtrl.text = vocab.traditional;
+    _hanjaCtrl.text = vocab.hanja;
+    _kanjiCtrl.text = vocab.kanji;
+    _onyomiCtrl.text = vocab.onyomi;
+    _kunyomiCtrl.text = vocab.kunyomi;
+    _variantsCtrl.text = vocab.variants;
+    _posCtrl.text = vocab.pos;
+    _audioCtrl.text = vocab.audioUrl ?? '';
+    _useAudio = vocab.useAudio;
+    _ttsCtrl.text = vocab.ttsText ?? '';
+    _notesCtrl.text = vocab.notes;
+    _disambiguationCtrl.text = vocab.disambiguation;
+    _targetToNativeHintCtrl.text = vocab.cardTargetToNative.frontHint;
+    _nativeToTargetHintCtrl.text = vocab.cardNativeToTarget.frontHint;
+    _targetToNativeBackNotesCtrl.text = vocab.cardTargetToNative.backNotes;
+    _nativeToTargetBackNotesCtrl.text = vocab.cardNativeToTarget.backNotes;
+    _idCtrl.text = vocab.idIsExplicit ? vocab.id : '';
+    _enableTargetToNative = vocab.cardTargetToNative.isEnabled;
+    _enableNativeToTarget = vocab.cardNativeToTarget.isEnabled;
+    _sentenceIds = List<String>.from(vocab.sentenceIds);
   }
 
   /// The word in the title bar. A saved word's opens the character zoom on
@@ -879,6 +896,44 @@ class _VocabEditDialogState extends State<VocabEditDialog>
     );
   }
 
+  /// *Ask AI* from the ⋮ menu: the word's chat, as *Ask AI* opens it in a
+  /// study session, without a sentence. The chat saves to the word itself
+  /// (examples it adds, an update after a split it offers), so afterwards a
+  /// form without edits is filled in again from the word, and one with
+  /// edits takes only the examples added, which Save would otherwise drop.
+  Future<void> _askAi() async {
+    final lesson = _lesson(context);
+    if (lesson == null) return;
+    final vocab = widget.vocab;
+    final unedited = !_hasChanges;
+    final examplesBefore = vocab.sentenceIds.toSet();
+    await showDialog<void>(
+      context: context,
+      builder: (_) => AiDiscussionDialog(
+        discussionId: AiDiscussionIds.forVocab(vocab.id),
+        targetWord: vocab.targetWord,
+        translation: vocab.translation,
+        targetLanguage: lesson.targetLanguage,
+        meaningLanguage: lesson.aiMeaningLanguage,
+        categories: vocab.categoryLabels,
+        vocab: vocab,
+      ),
+    );
+    if (!mounted) return;
+    setState(() {
+      if (unedited) {
+        _loadFromVocab();
+        _openedState = _formState();
+        return;
+      }
+      for (final id in vocab.sentenceIds) {
+        if (!examplesBefore.contains(id) && !_sentenceIds.contains(id)) {
+          _sentenceIds.add(id);
+        }
+      }
+    });
+  }
+
   /// *Reset SRS…* from the ⋮ menu.
   Future<void> _resetSrs() async {
     await confirmResetVocabSrs(context, widget.vocab);
@@ -913,11 +968,29 @@ class _VocabEditDialogState extends State<VocabEditDialog>
         'split' => _splitOffSense(),
         'undo-split' => _undoSplit(),
         'update-split' => _updateAfterSplit(),
+        'ai' => _askAi(),
         'reset' => _resetSrs(),
         'delete' => _delete(),
         _ => null,
       },
       itemBuilder: (_) => [
+        if (provider.showAi && !widget.inStudySession)
+          PopupMenuItem(
+            value: 'ai',
+            child: ListTile(
+              leading: const Icon(Icons.forum_outlined),
+              title: const Text('Ask AI'),
+              subtitle:
+                  provider
+                      .getAiDiscussion(
+                        AiDiscussionIds.forVocab(widget.vocab.id),
+                      )
+                      .isEmpty
+                  ? null
+                  : const Text('Continue the saved chat'),
+              contentPadding: EdgeInsets.zero,
+            ),
+          ),
         const PopupMenuItem(
           value: 'copy',
           child: ListTile(
@@ -955,7 +1028,7 @@ class _VocabEditDialogState extends State<VocabEditDialog>
               contentPadding: EdgeInsets.zero,
             ),
           ),
-        if (widget.offerResetAndDelete) ...[
+        if (!widget.inStudySession) ...[
           const PopupMenuDivider(),
           const PopupMenuItem(
             value: 'reset',

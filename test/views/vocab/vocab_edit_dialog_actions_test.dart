@@ -46,14 +46,14 @@ void main() {
     WidgetTester tester,
     VocabItem vocab,
     String lessonId, {
-    bool offerResetAndDelete = true,
+    bool inStudySession = false,
   }) async {
     unawaited(
       VocabEditDialog.show(
         tester.element(find.byType(Scaffold).first),
         vocab,
         lessonId: lessonId,
-        offerResetAndDelete: offerResetAndDelete,
+        inStudySession: inStudySession,
       ),
     );
     await tester.pumpAndSettle();
@@ -117,15 +117,19 @@ void main() {
     expect(vocab.translation, 'sushi');
   });
 
-  testWidgets('a study session gets no Reset SRS or Delete', (tester) async {
+  testWidgets('a study session gets no Reset SRS, Delete or Ask AI', (
+    tester,
+  ) async {
     final provider = await pumpApp(tester);
     final (:lesson, :vocab) = addSushi(provider);
-    await open(tester, vocab, lesson.id, offerResetAndDelete: false);
+    await open(tester, vocab, lesson.id, inStudySession: true);
 
     await openMenu(tester);
     expect(find.text('Copy as new word'), findsOneWidget);
     expect(find.text('Reset SRS…'), findsNothing);
     expect(find.text('Delete…'), findsNothing);
+    // The session's own Ask AI opens the chat, with the card's sentence.
+    expect(find.text('Ask AI'), findsNothing);
   });
 
   testWidgets('each card shows its state, and a suspended one unsuspends', (
