@@ -165,6 +165,17 @@ class SharedVocab {
     }
   }
 
+  /// Gives the values [from], a lesson, wrote to [to]: the lesson that
+  /// now holds the word in its place (*Regroup words*), so a later import of
+  /// [from]'s file into [to] still updates them.
+  void moveLessonOwner(String from, String to) {
+    for (final entry in [...meta.entries]) {
+      if (entry.value.lessonId == from) {
+        meta[entry.key] = DetailMeta(entry.value.origin, to);
+      }
+    }
+  }
+
   /// Copies one field, its provenance and its alternates from [from] (undo).
   void restoreField(String field, SharedVocab from) {
     _write(field, from.valueOf(field));

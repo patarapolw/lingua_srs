@@ -37,6 +37,43 @@ List<T> interleaveByGroup<T>(
   return result;
 }
 
+/// The first [count] of [items], new cards, in the order a review takes
+/// them: those with the largest share of their pieces ([piecesOf], such as
+/// Chinese characters) in [known] first. Cards with the same share are
+/// shuffled and interleaved by group ([interleaveByGroup]). With nothing
+/// known, or no pieces, as in a language without them, all have the same
+/// share, so this is [interleaveByGroup] of them all.
+List<T> pickNewCards<T>(
+  Iterable<T> items, {
+  required int count,
+  required Set<String> Function(T item) piecesOf,
+  required Set<String> known,
+  required String Function(T item) groupOf,
+  required Random rand,
+}) {
+  final byShare = <double, List<T>>{};
+  for (final item in items) {
+    final pieces = known.isEmpty ? const <String>{} : piecesOf(item);
+    final share = pieces.isEmpty
+        ? 0.0
+        : pieces.where(known.contains).length / pieces.length;
+    byShare.putIfAbsent(share, () => []).add(item);
+  }
+  final shares = byShare.keys.toList()..sort((a, b) => b.compareTo(a));
+  final picked = <T>[];
+  for (final share in shares) {
+    if (picked.length >= count) break;
+    picked.addAll(
+      interleaveByGroup(
+        byShare[share]!,
+        groupOf,
+        rand,
+      ).take(count - picked.length),
+    );
+  }
+  return picked;
+}
+
 /// How many cards a session must have rated before its accuracy moves new
 /// cards; before that, new cards keep the even spacing.
 const int ratingsBeforeAccuracyCounts = 3;

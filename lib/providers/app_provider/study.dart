@@ -236,7 +236,8 @@ mixin _StudyArea on _AppProviderState {
 
     // Continue from the lesson whose new cards the user last started
     // directly, not necessarily the topmost one. Each lesson's new cards are
-    // shuffled, interleaved across parts of speech.
+    // shuffled, interleaved across parts of speech, with words of known
+    // pieces (Chinese characters) first ([pickNewCards]).
     final newCardLimit = remainingNewCards24hOf(language);
     yield null;
     final orderedLessons = _orderedLessons();
@@ -249,20 +250,26 @@ mixin _StudyArea on _AppProviderState {
       (lesson) => lesson.id == lastStudiedId,
     );
     yield null;
+    final known = newCardLimit > 0
+        ? _knownPiecesOf(language)
+        : const <String>{};
+    yield null;
     final newCards = <StudyCardItem>[];
     for (final lesson in prioritizedLessons) {
       if (newCards.length >= newCardLimit) break;
       final cards = newCardsByLesson.remove(lesson.id);
       if (cards == null) continue;
       newCards.addAll(
-        interleaveByGroup(
+        _pickNewCards(
           [
             for (final (vocab, card) in cards)
               _studyCardItem(vocab, card, lesson),
           ],
-          AppProvider.posKeyOf,
-          rand,
-        ).take(newCardLimit - newCards.length),
+          count: newCardLimit - newCards.length,
+          language: lesson.languageKey,
+          known: known,
+          rand: rand,
+        ),
       );
       yield null;
     }
@@ -323,6 +330,56 @@ mixin _StudyArea on _AppProviderState {
     return limit == null ? count : min(count, limit);
   }
 
+  /// The pieces of the words of [language] that have a reviewed card, in
+  /// any of its lessons, as its [LanguageSupport.knownPieces] says: for
+  /// Chinese, the characters the learner has met. Worked out from the cards
+  /// each time, so a word learned today counts for the next new cards, and
+  /// progress imported from another app (Pleco) counts too. Empty for a
+  /// language without pieces.
+  @override
+  Set<String> _knownPiecesOf(String? language) {
+    final support = LanguageSupport.of(language);
+    if (!support.hasKnownPieces) return const {};
+    final known = <String>{};
+    for (final lesson in _lessonsOf(language)) {
+      for (final vocab in lesson.vocabularies) {
+        // Reviewed, even if the card was turned off since.
+        if (vocab.cardTargetToNative.status == SrsStatus.isNew &&
+            vocab.cardNativeToTarget.status == SrsStatus.isNew) {
+          continue;
+        }
+        known.addAll(support.knownPieces(_writtenForms(vocab)));
+      }
+    }
+    return known;
+  }
+
+  static List<String> _writtenForms(VocabItem vocab) => [
+    vocab.targetWord,
+    vocab.simplified,
+    vocab.traditional,
+  ];
+
+  /// The first [count] of [items], new cards of a lesson of [language], as
+  /// [pickNewCards] orders them with [known] ([_knownPiecesOf]).
+  List<StudyCardItem> _pickNewCards(
+    Iterable<StudyCardItem> items, {
+    required int count,
+    required String language,
+    required Set<String> known,
+    required Random rand,
+  }) {
+    final support = LanguageSupport.of(language);
+    return pickNewCards(
+      items,
+      count: count,
+      piecesOf: (item) => support.knownPieces(_writtenForms(item.vocab)),
+      known: known,
+      groupOf: AppProvider.posKeyOf,
+      rand: rand,
+    );
+  }
+
   /// Learn New Words queue for [lessonId]: a batch of its new cards (see
   /// [learnableNewCardCount]), spread evenly among up to
   /// [oldCardsPerNewCard] of the lesson's seen cards each, a seen card first
@@ -335,10 +392,17 @@ mixin _StudyArea on _AppProviderState {
     int oldCardsPerNewCard = 2,
   }) {
     final all = getStudyQueue(lessonId: lessonId, dueOnly: false);
-    final newCards = all
-        .where((item) => item.card.isNewCard)
-        .take(learnableNewCardCount(lessonId))
-        .toList();
+    final count = learnableNewCardCount(lessonId);
+    final language = all.firstOrNull?.lesson.languageKey;
+    final newCards = count == 0 || language == null
+        ? const <StudyCardItem>[]
+        : _pickNewCards(
+            all.where((item) => item.card.isNewCard),
+            count: count,
+            language: language,
+            known: _knownPiecesOf(language),
+            rand: Random(),
+          );
     if (newCards.isEmpty) return const [];
     final seen = [
       for (final item in all)

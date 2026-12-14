@@ -16,6 +16,7 @@ import '../../widgets/lesson/folder_picker_dialog.dart';
 import '../../widgets/lesson/lesson_clash_dialog.dart';
 import '../../widgets/language_selector.dart';
 import '../../widgets/lesson/lesson_hierarchy_view.dart';
+import '../../widgets/lesson/regroup_dialog.dart';
 import '../../widgets/review_notes_editor.dart' show isEditingText;
 import '../../widgets/watch_while_shown.dart';
 import '../activity_heatmap_view.dart';
@@ -31,32 +32,55 @@ import '../yaml_import_view.dart';
 /// The size of a lesson, shown beside its Due and New badges.
 String lessonWordsLabel(int words) => '$words ${words == 1 ? 'word' : 'words'}';
 
-/// What Undo on the lesson list takes back: the newer of the review last
+/// What Undo on the lesson list takes back: the newest of the review last
 /// left ([review], reopened as it was; the label names its kind, such as
-/// Recent Mistakes) and the newest merge ([merge]).
+/// Recent Mistakes), the newest merge ([merge]) and the newest regroup
+/// ([regroup]).
 typedef LessonListUndo = ({
   String label,
   LeftReview? review,
   VocabMergeRecord? merge,
+  RegroupUndo? regroup,
 });
 
 /// The newest action Undo on the lesson list can take back, or null when
 /// there is none.
 LessonListUndo? lessonListUndo(AppProvider provider) {
   final review = provider.leftReview;
-  // Both are of the language shown: another language's are its own.
+  // All are of the language shown: another language's are its own.
   final merge = provider.lastMerge;
+  final regroup = provider.lastRegroup;
+  final reviewLeftAt = provider.lastReviewLeftAt;
+  if (regroup != null &&
+      (reviewLeftAt == null || regroup.at.isAfter(reviewLeftAt)) &&
+      (merge == null || regroup.at.isAfter(merge.createdAt))) {
+    return (
+      label: 'Undo regroup: ${regroup.folder}',
+      review: null,
+      merge: null,
+      regroup: regroup,
+    );
+  }
   if (review != null &&
       (merge == null || !merge.createdAt.isAfter(review.leftAt))) {
-    return (label: 'Undo: back to ${review.kind}', review: review, merge: null);
+    return (
+      label: 'Undo: back to ${review.kind}',
+      review: review,
+      merge: null,
+      regroup: null,
+    );
   }
   // A review left after the merge, even one that can no longer be reopened
   // (the app restarted, or its cards changed), was the last action, so the
   // merge is not offered.
-  final reviewLeftAt = provider.lastReviewLeftAt;
   if (merge != null &&
       (reviewLeftAt == null || merge.createdAt.isAfter(reviewLeftAt))) {
-    return (label: 'Undo merge: ${merge.label}', review: null, merge: merge);
+    return (
+      label: 'Undo merge: ${merge.label}',
+      review: null,
+      merge: merge,
+      regroup: null,
+    );
   }
   return null;
 }
@@ -74,6 +98,15 @@ Future<void> undoOnLessonList(BuildContext context) async {
       context,
       MaterialPageRoute<void>(builder: (_) => StudyView.reopen(review)),
     );
+    return;
+  }
+  if (undo.regroup case final regroup?) {
+    final messenger = ScaffoldMessenger.of(context);
+    if (await provider.undoRegroup()) {
+      messenger.showSnackBar(
+        SnackBar(content: Text('Regroup of "${regroup.folder}" undone.')),
+      );
+    }
     return;
   }
   final merge = undo.merge;
@@ -191,6 +224,67 @@ class LessonListView extends StatelessWidget {
         SnackBar(content: Text('Could not reset SRS progress: $error')),
       );
     }
+  }
+
+  Future<void> _regroupLessonGroup(
+    BuildContext context,
+    AppProvider provider,
+    List<String> folderPath,
+  ) async {
+    final plan = provider.regroupPlan(folderPath);
+    if (plan == null) return;
+    final confirmed = await showRegroupDialog(
+      context,
+      folderPath: folderPath,
+      plan: plan,
+      lessonCount: provider.lessonsInFolderCount(folderPath),
+      lessonsWithText: provider.lessonsWithTextIn(folderPath).length,
+      piecesName: provider.regroupPiecesName(folderPath),
+    );
+    if (!confirmed || !context.mounted) return;
+    // Saving a big folder's new lessons takes a moment.
+    final navigator = Navigator.of(context);
+    unawaited(
+      showDialog<void>(
+        context: context,
+        barrierDismissible: false,
+        builder: (_) => const PopScope(
+          canPop: false,
+          child: AlertDialog(
+            content: Row(
+              children: [
+                SizedBox.square(
+                  dimension: 24,
+                  child: CircularProgressIndicator(strokeWidth: 3),
+                ),
+                SizedBox(width: 16),
+                Text('Regrouping...'),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+    final List<Lesson> created;
+    try {
+      created = await provider.regroupFolder(folderPath);
+    } finally {
+      navigator.pop();
+    }
+    if (!context.mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          'Regrouped "${folderPath.last}" into ${created.length} '
+          '${created.length == 1 ? 'lesson' : 'lessons'}.',
+        ),
+        // Also in the ⋮ menu's Undo, while the app is open.
+        action: SnackBarAction(
+          label: 'Undo',
+          onPressed: () => unawaited(undoOnLessonList(context)),
+        ),
+      ),
+    );
   }
 
   static String _limitText(int? limit) =>
@@ -1209,6 +1303,9 @@ class LessonListView extends StatelessWidget {
                             ),
                         onExportFolder: (path) =>
                             _exportLessonGroup(context, provider, path),
+                        canRegroupFolder: provider.canRegroup,
+                        onRegroupFolder: (path) =>
+                            _regroupLessonGroup(context, provider, path),
                       ),
                     ),
                   ],

@@ -163,6 +163,20 @@ class LanguageSupport {
     String language,
   ) => null;
 
+  /// The pieces of a word's written [forms] that a learner comes to know
+  /// word by word, such as the Chinese characters of 安心. New cards come
+  /// first when their pieces are in words already reviewed (the study
+  /// queue's `pickNewCards`), so that 安心 comes after 安静 and 小心. Empty by
+  /// default: new cards are shuffled.
+  Set<String> knownPieces(Iterable<String> forms) => const {};
+
+  /// Whether words of this language have [knownPieces].
+  bool get hasKnownPieces => false;
+
+  /// What [knownPieces] are called, as *Regroup words* names its lessons
+  /// (`New characters`).
+  String get knownPiecesName => 'pieces';
+
   /// Other forms of [word] to look for when marking it in an example
   /// sentence, such as the stem of a Korean `-다` word.
   Iterable<String> wordStems(String word) => const [];

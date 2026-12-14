@@ -147,6 +147,10 @@ abstract class _AppProviderState extends ChangeNotifier
   // the first's, so ids handed out earlier have to be followed.
   Map<String, String>? _mergedInto;
 
+  /// The newest regroup, to undo (`AppProvider.lastRegroup`). Per device,
+  /// in memory only: gone when the app closes.
+  RegroupUndo? _lastRegroup;
+
   // Members one area calls on another, implemented in their areas.
   Future<void> saveState();
   Future<void> saveCards(Iterable<SrsCard> cards);
@@ -207,6 +211,7 @@ abstract class _AppProviderState extends ChangeNotifier
   );
   void _reuseExistingVocabProgress(List<VocabItem> imported, String lessonId);
   List<Lesson> _orderedLessons();
+  Set<String> _knownPiecesOf(String? language);
   Map<String, VocabItem> _newVocabProgressIndex();
   bool _moveAiDiscussions(Set<String> absorbedIds, String survivorId);
   void _mergeImportedLesson(

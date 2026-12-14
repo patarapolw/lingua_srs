@@ -423,4 +423,22 @@ void main() {
       expect(chinese.readingIsWritten, isFalse);
     });
   });
+
+  group('known pieces', () {
+    test('a Chinese word\'s pieces are the characters of its forms', () {
+      final chinese = LanguageSupport.of('zh-TW');
+      expect(chinese.hasKnownPieces, isTrue);
+      expect(chinese.knownPieces(['学生', '学生', '學生']), {'学', '生', '學'});
+      // Letters, digits and punctuation are not pieces.
+      expect(chinese.knownPieces(['卡拉OK', '3D', '']), {'卡', '拉'});
+    });
+
+    test('other languages have none: their new cards are shuffled', () {
+      for (final language in ['ja', 'ko', 'en', null]) {
+        final support = LanguageSupport.of(language);
+        expect(support.hasKnownPieces, isFalse, reason: '$language');
+        expect(support.knownPieces(['学生']), isEmpty, reason: '$language');
+      }
+    });
+  });
 }
