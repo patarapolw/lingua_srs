@@ -88,9 +88,11 @@ jobs:
             flutter test -j "$(nproc)" test/views
           else
             # Everything in test/ but views/, so a new folder is tested
-            # without being listed here.
+            # without being listed here; flutter_test_config.dart is the
+            # setup of every test file, not a test.
             flutter test -j "$(nproc)" \
-              $(find test -mindepth 1 -maxdepth 1 ! -name views | sort)
+              $(find test -mindepth 1 -maxdepth 1 ! -name views \
+                ! -name flutter_test_config.dart | sort)
           fi
       # The web demo (#277): code that compiles for the VM can still fail to
       # build for the web, or throw there (`Platform` checks), which the VM
