@@ -77,16 +77,12 @@ abstract final class PlecoFlashcards {
         if (part.trim().isNotEmpty) part.trim(),
     ];
     final name = parts.isEmpty ? 'Uncategorized' : parts.last;
-    final category = parts.join('/');
     if (cards.length <= partSize) {
       return [
         _lessonFile(
           folders: [folder, ...parts.take(parts.length - 1)],
           fileName: name,
           title: name,
-          note:
-              'Words from the Pleco flashcard category *$category*, '
-              '${cards.length} cards.',
           cards: cards,
         ),
       ];
@@ -103,29 +99,27 @@ abstract final class PlecoFlashcards {
             fileName:
                 '${first.padLeft(width, '0')}-${last.padLeft(width, '0')}',
             title: '$name ($first–$last)',
-            note:
-                'Words from the Pleco flashcard category *$category*, '
-                'cards $first–$last of ${cards.length}.',
             cards: cards.sublist(start, end),
-            firstNumber: start + 1,
           );
         }(),
     ];
   }
 
+  /// A lesson of [cards], titled [title]. It has no text: the words are
+  /// all it brings (View Vocabulary lists them), and a lesson *Regroup
+  /// words* makes has none either.
   static PlecoLessonFile _lessonFile({
     required List<String> folders,
     required String fileName,
     required String title,
-    required String note,
     required List<PlecoCard> cards,
-    int? firstNumber,
   }) {
     final vocabulary = <String, List<Map<String, Object>>>{};
     for (final card in cards) {
       vocabulary.putIfAbsent(card.section, () => []).add(card.toYaml());
     }
     final frontMatter = const JsonEncoder.withIndent('  ').convert({
+      'title': title,
       'target': 'zh-CN',
       // Pleco's definitions are in English.
       'meaning': 'en',
@@ -138,45 +132,9 @@ abstract final class PlecoFlashcards {
         '${_safeSegment(fileName)}.md',
       ].join('/'),
       folders: folders,
-      contents: [
-        '---\n$frontMatter\n---\n\n# $title\n\n$note\n',
-        if (firstNumber != null) '\n${wordTable(cards, firstNumber)}',
-      ].join(),
+      contents: '---\n$frontMatter\n---\n',
       reviews: reviews,
     );
-  }
-
-  /// The words of a lesson that is part of a category, as a table for its
-  /// text, to read at a glance: each card's place in the category, from
-  /// [firstNumber], its word and meaning, in Pleco's order. The word cell
-  /// has the word, its traditional form when that differs, and its pinyin,
-  /// a line each, so the table has three columns and fits a phone's width.
-  /// Headed `## Words`, not `## Vocabulary`, which an import would take
-  /// out of the text.
-  static String wordTable(List<PlecoCard> cards, int firstNumber) {
-    String cell(String text) => text
-        .replaceAll(RegExp(r'\s+'), ' ')
-        .replaceAllMapped(RegExp(r'[\\|*_`<>]'), (m) => '\\${m[0]}');
-    final rows = [
-      for (final (index, card) in cards.indexed)
-        [
-          '${firstNumber + index}',
-          [
-            card.simplified,
-            if (card.traditional != card.simplified) card.traditional,
-            if (card.pinyin.isNotEmpty) cell(card.pinyin),
-          ].join('<br>'),
-          cell(card.definition.meaning),
-        ],
-    ];
-    return [
-      '## Words',
-      '',
-      '| # | Word | Meaning |',
-      '| ---: | --- | --- |',
-      for (final row in rows) '| ${row.join(' | ')} |',
-      '',
-    ].join('\n');
   }
 
   /// [value] as a file or folder name: characters no file name can hold

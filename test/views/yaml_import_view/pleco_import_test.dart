@@ -273,6 +273,31 @@ void main() {
       },
     );
 
+    test('a fresh import makes lessons with no text, so Regroup words loses '
+        'none; a lesson that has text keeps it', () async {
+      final provider = await loaded();
+
+      await import(provider);
+
+      final lesson = provider.lessons.single;
+      expect(lesson.title, 'A');
+      expect(lesson.markdownContent, isEmpty);
+      expect(provider.lessonsWithTextIn(const ['Pleco']), isEmpty);
+
+      // A lesson an earlier app imported with text keeps it.
+      lesson.markdownContent = '# A\n\nWords from the Pleco category *A*.';
+      await provider.importLessonFiles([
+        for (final file in parsePickedMarkdownSources([
+          export(),
+        ], const {}).imports)
+          file.preview,
+      ]);
+      expect(
+        provider.lessons.single.markdownContent,
+        '# A\n\nWords from the Pleco category *A*.',
+      );
+    });
+
     test('importing it again keeps the directions the person set', () async {
       final provider = await loaded();
       await import(provider);
