@@ -397,4 +397,54 @@ void main() {
       expect(order('x'), ['a', 'b', 'c', 'd']);
     });
   });
+
+  group('pickNewCards', () {
+    // Each word's pieces are its characters; its group, its length.
+    List<String> pick(
+      List<String> words, {
+      required int count,
+      Set<String> known = const {},
+      int seed = 1,
+    }) => pickNewCards(
+      words,
+      count: count,
+      piecesOf: (word) => word.split('').toSet(),
+      known: known,
+      groupOf: (word) => '${word.length}',
+      rand: Random(seed),
+    );
+
+    const words = ['猫', '安静', '心安', '小狗', '安'];
+
+    test('words with the largest share of known pieces come first', () {
+      for (var seed = 0; seed < 20; seed++) {
+        // 心安 and 安: all known; 安静: half; 猫 and 小狗: none.
+        final picked = pick(words, count: 3, known: {'安', '心'}, seed: seed);
+        expect(picked.take(2), unorderedEquals(['心安', '安']));
+        expect(picked.last, '安静');
+      }
+    });
+
+    test('words of the same share are shuffled', () {
+      final firsts = {
+        for (var seed = 0; seed < 40; seed++)
+          pick(words, count: 1, known: {'安', '心'}, seed: seed).single,
+      };
+      expect(firsts, {'心安', '安'});
+    });
+
+    test('with nothing known, the cards are those interleaveByGroup takes '
+        'first, as before', () {
+      for (var seed = 0; seed < 10; seed++) {
+        expect(
+          pick(words, count: 3, seed: seed),
+          interleaveByGroup(
+            words,
+            (word) => '${word.length}',
+            Random(seed),
+          ).take(3).toList(),
+        );
+      }
+    });
+  });
 }

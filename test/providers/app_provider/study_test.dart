@@ -480,4 +480,88 @@ void main() {
       expect(newCardLessons(provider), ['K2', 'K3', 'K1']);
     });
   });
+
+  group('new Chinese words of known characters first', () {
+    late AppProvider provider;
+    late Lesson lesson;
+
+    setUp(() async {
+      SharedPreferences.setMockInitialValues({
+        'lingua_srs_windows_legacy_migration_complete': true,
+        'lingua_srs_max_new_cards_24h': 1,
+      });
+      provider = AppProvider();
+      while (provider.isLoading) {
+        await Future<void>.delayed(const Duration(milliseconds: 10));
+      }
+      VocabItem noun(String word) =>
+          VocabItem(targetWord: word, translation: word, pos: 'noun');
+      // Reviewed in another lesson, as by a Pleco import: 安 and 心 known.
+      final reviewed = noun('安心');
+      reviewed.cardTargetToNative
+        ..status = SrsStatus.review
+        ..interval = 30
+        ..lastReviewed = DateTime.now()
+        ..dueDate = DateTime.now().add(const Duration(days: 30));
+      lesson = Lesson(
+        targetLanguage: 'zh-CN',
+        title: 'Level 7-9',
+        vocabularies: [
+          for (final word in ['猫', '小狗', '安静', '心安']) noun(word),
+        ],
+      );
+      provider.lessons.addAll([
+        Lesson(
+          targetLanguage: 'zh-CN',
+          title: 'Pleco',
+          vocabularies: [reviewed],
+        ),
+        lesson,
+      ]);
+      await provider.saveState();
+      await provider.setActiveLanguage(lesson.languageKey);
+    });
+
+    tearDown(() => provider.dispose());
+
+    List<String> newWords(List<StudyCardItem> queue) => [
+      for (final item in queue)
+        if (item.card.isNewCard) item.vocab.targetWord,
+    ];
+
+    test('the review takes the word whose characters are all known', () {
+      for (var i = 0; i < 10; i++) {
+        expect(newWords(provider.getStudyQueue()), ['心安']);
+      }
+    });
+
+    test('Learn New Words does too, then the half-known word', () async {
+      await provider.setMaxNewCards24h(2);
+      for (var i = 0; i < 10; i++) {
+        expect(newWords(provider.getLearnNewQueue(lesson.id)), ['心安', '安静']);
+      }
+    });
+
+    test('a word learned now makes its characters known', () async {
+      final quiet = lesson.vocabularies.firstWhere(
+        (word) => word.targetWord == '安静',
+      );
+      await provider.recordCardReview(
+        quiet.cardTargetToNative,
+        SrsRating.good,
+        language: lesson.languageKey,
+      );
+      final heart = lesson.vocabularies.firstWhere(
+        (word) => word.targetWord == '心安',
+      );
+      await provider.recordCardReview(
+        heart.cardTargetToNative,
+        SrsRating.good,
+        language: lesson.languageKey,
+      );
+      await provider.setMaxNewCards24h(null);
+      // 静 is known now, but no word left has it; 小狗 and 猫 tie.
+      expect(newWords(provider.getStudyQueue()), unorderedEquals(['猫', '小狗']));
+    });
+  });
 }

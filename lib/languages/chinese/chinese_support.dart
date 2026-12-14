@@ -196,6 +196,18 @@ class ChineseSupport extends LanguageSupport {
         yaml: '      pinyin: "..."\n',
       );
 
+  /// The Han characters of [forms], a word's simplified and traditional
+  /// forms among them: a learner knows a character once a word with it was
+  /// reviewed, so new words of known characters come first.
+  @override
+  bool get hasKnownPieces => true;
+
+  @override
+  Set<String> knownPieces(Iterable<String> forms) => {
+    for (final form in forms)
+      for (final match in Scripts.han.allMatches(form)) match[0]!,
+  };
+
   /// Which characters a Chinese lesson is written in, from any subtag of
   /// its language tag: traditional for Taiwan, Hong Kong, Macau and `Hant`,
   /// else simplified.
