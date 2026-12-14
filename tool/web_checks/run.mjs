@@ -431,9 +431,9 @@ function duplicateLessons(count, duplicates) {
 
 /// *Regroup words…* in a folder's ⋮ menu: two chunks of a Chinese category,
 /// as Pleco import makes them, are regrouped by the characters known from
-/// words studied in another lesson. Screenshots the menu, the dialog and
-/// the lessons it made, and fails if anything reaches past the window's
-/// edge.
+/// words studied in another lesson, then the snack bar's Undo puts them
+/// back. Screenshots the menu, the dialog, the lessons it made and the
+/// undo, and fails if anything reaches past the window's edge.
 async function regroup(app) {
   const known = ['学生', '老师', '中国', '朋友'];
   const knownChars = [...known.join('')];
@@ -486,11 +486,20 @@ async function regroup(app) {
   await app.shot('dialog');
   cut.push(...(await app.overflowing()));
   await app.tap('Regroup into 2 lessons', { settle: 2500 });
-  await app.text('Regrouped "Level 7-9" into 2 lessons.');
+  // With its Undo button, the snack bar is a group labelled with its text.
+  await app
+    .button('Regrouped "Level 7-9" into 2 lessons.', { role: 'group' })
+    .waitFor();
   await app.button('Ready').waitFor();
   await app.button('New characters').waitFor();
   await app.shot('regrouped');
   cut.push(...(await app.overflowing()));
+  // Undo, once: the parts come back.
+  await app.tap('Undo', { exact: true, settle: 1500 });
+  await app.text('Regroup of "Level 7-9" undone.');
+  await app.button('Level 7-9 (1–25)').waitFor();
+  await app.button('Level 7-9 (26–50)').waitFor();
+  await app.shot('undone');
   expect(cut.length === 0, `past the screen's edge:\n  ${[...new Set(cut)].join('\n  ')}`);
 }
 
