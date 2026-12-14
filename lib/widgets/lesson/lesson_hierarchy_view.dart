@@ -197,6 +197,10 @@ class LessonHierarchyView extends StatelessWidget {
   final void Function(List<String> folderPath, int lessonCount) onDeleteFolder;
   final void Function(List<String> folderPath)? onExportFolder;
 
+  /// Offers *Regroup words…* for a folder it says yes to.
+  final bool Function(List<String> folderPath)? canRegroupFolder;
+  final void Function(List<String> folderPath)? onRegroupFolder;
+
   static const double _indentPerLevel = 24;
 
   const LessonHierarchyView({
@@ -212,6 +216,8 @@ class LessonHierarchyView extends StatelessWidget {
     required this.onResetFolder,
     required this.onDeleteFolder,
     this.onExportFolder,
+    this.canRegroupFolder,
+    this.onRegroupFolder,
   });
 
   @override
@@ -366,6 +372,8 @@ class LessonHierarchyView extends StatelessWidget {
                     onResetFolder(row.folderPath!, row.lessonCount);
                   } else if (action == 'export') {
                     onExportFolder?.call(row.folderPath!);
+                  } else if (action == 'regroup') {
+                    onRegroupFolder?.call(row.folderPath!);
                   } else if (action == 'delete') {
                     onDeleteFolder(row.folderPath!, row.lessonCount);
                   }
@@ -406,6 +414,18 @@ class LessonHierarchyView extends StatelessWidget {
                       ),
                     ),
                   if (onExportFolder != null) const PopupMenuDivider(),
+                  if (onRegroupFolder != null &&
+                      (canRegroupFolder?.call(row.folderPath!) ?? false))
+                    const PopupMenuItem(
+                      value: 'regroup',
+                      child: Row(
+                        children: [
+                          Icon(Icons.auto_awesome_mosaic_outlined, size: 18),
+                          SizedBox(width: 8),
+                          Text('Regroup words...'),
+                        ],
+                      ),
+                    ),
                   if (onRenameFolder != null)
                     const PopupMenuItem(
                       value: 'rename',

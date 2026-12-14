@@ -33,6 +33,7 @@ import '../services/ai/lesson_ai_prompt.dart';
 import '../services/ai/new_word_suggestions.dart';
 import '../services/lesson/import_duplicates.dart';
 import '../services/lesson/lesson_file_update.dart';
+import '../services/lesson/lesson_regroup.dart';
 import '../services/lesson/lesson_word_match.dart';
 import '../services/study/imported_review.dart';
 import '../services/study/new_card_lesson.dart';
@@ -79,6 +80,7 @@ part 'app_provider/import_merge.dart';
 part 'app_provider/vocab.dart';
 part 'app_provider/ai.dart';
 part 'app_provider/lessons.dart';
+part 'app_provider/regroup.dart';
 part 'app_provider/cleanup.dart';
 part 'app_provider/backup.dart';
 part 'app_provider/update.dart';
@@ -162,6 +164,7 @@ class AppProvider extends _AppProviderState
         _VocabArea,
         _AiArea,
         _LessonsArea,
+        _RegroupArea,
         _CleanupArea,
         _BackupArea,
         _UpdateArea {

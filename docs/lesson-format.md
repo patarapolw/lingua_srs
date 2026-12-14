@@ -440,6 +440,7 @@ Pleco's flashcards come in as Mandarin lessons, with their review progress: a ca
 
   Importing an export again keeps the cards you turned on and off: it turns no card on, and turns an English → Chinese card off only while it is new and the word keeps another card on. A word without any card on stays in its lesson, to read.
 - **Missing meanings.** A card the export has no definition for (a user dictionary's card when *Card definitions* was off, say) is imported with its pinyin and an empty meaning, to fill in later. The import screen counts these words and names them, and each lesson's line says how many it has.
+- **Regrouping.** A category's parts can be replaced by lessons sorted by the characters you know, with *Regroup words…* in the folder's menu (see [features.md](features.md), *Regroup words*). A later export then updates each word where it is, and its new cards go into the folder's lesson *Added*, whatever the parts' boundaries have become.
 - **Importing again.** The lessons are matched by their path, as for a ZIP. A lesson whose words and progress have not changed since the last import is skipped, unless a newer version of the app imports it differently: the lessons of an export imported before the cards were set up as above are offered once again.
 
 ### Adding vocabulary to an existing lesson

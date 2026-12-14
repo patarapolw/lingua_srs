@@ -16,6 +16,7 @@ import '../../widgets/lesson/folder_picker_dialog.dart';
 import '../../widgets/lesson/lesson_clash_dialog.dart';
 import '../../widgets/language_selector.dart';
 import '../../widgets/lesson/lesson_hierarchy_view.dart';
+import '../../widgets/lesson/regroup_dialog.dart';
 import '../../widgets/review_notes_editor.dart' show isEditingText;
 import '../../widgets/watch_while_shown.dart';
 import '../activity_heatmap_view.dart';
@@ -191,6 +192,62 @@ class LessonListView extends StatelessWidget {
         SnackBar(content: Text('Could not reset SRS progress: $error')),
       );
     }
+  }
+
+  Future<void> _regroupLessonGroup(
+    BuildContext context,
+    AppProvider provider,
+    List<String> folderPath,
+  ) async {
+    final plan = provider.regroupPlan(folderPath);
+    if (plan == null) return;
+    final confirmed = await showRegroupDialog(
+      context,
+      folderPath: folderPath,
+      plan: plan,
+      lessonCount: provider.lessonsInFolderCount(folderPath),
+      lessonsWithText: provider.lessonsWithTextIn(folderPath).length,
+      piecesName: provider.regroupPiecesName(folderPath),
+    );
+    if (!confirmed || !context.mounted) return;
+    // Saving a big folder's new lessons takes a moment.
+    final navigator = Navigator.of(context);
+    unawaited(
+      showDialog<void>(
+        context: context,
+        barrierDismissible: false,
+        builder: (_) => const PopScope(
+          canPop: false,
+          child: AlertDialog(
+            content: Row(
+              children: [
+                SizedBox.square(
+                  dimension: 24,
+                  child: CircularProgressIndicator(strokeWidth: 3),
+                ),
+                SizedBox(width: 16),
+                Text('Regrouping...'),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+    final List<Lesson> created;
+    try {
+      created = await provider.regroupFolder(folderPath);
+    } finally {
+      navigator.pop();
+    }
+    if (!context.mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          'Regrouped "${folderPath.last}" into ${created.length} '
+          '${created.length == 1 ? 'lesson' : 'lessons'}.',
+        ),
+      ),
+    );
   }
 
   static String _limitText(int? limit) =>
@@ -1209,6 +1266,9 @@ class LessonListView extends StatelessWidget {
                             ),
                         onExportFolder: (path) =>
                             _exportLessonGroup(context, provider, path),
+                        canRegroupFolder: provider.canRegroup,
+                        onRegroupFolder: (path) =>
+                            _regroupLessonGroup(context, provider, path),
                       ),
                     ),
                   ],

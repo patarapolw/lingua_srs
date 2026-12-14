@@ -173,6 +173,10 @@ class LanguageSupport {
   /// Whether words of this language have [knownPieces].
   bool get hasKnownPieces => false;
 
+  /// What [knownPieces] are called, as *Regroup words* names its lessons
+  /// (`New characters`).
+  String get knownPiecesName => 'pieces';
+
   /// Other forms of [word] to look for when marking it in an example
   /// sentence, such as the stem of a Korean `-다` word.
   Iterable<String> wordStems(String word) => const [];

@@ -102,13 +102,18 @@ mixin _ImportArea on _AppProviderState {
             target = null;
           }
         }
+        final regrouped = target == null
+            ? _regroupedLessonsFor(parsed.lesson)
+            : const <Lesson>[];
         importedLessons.add(
-          _applyParsedLesson(
-            parsed,
-            existing: target,
-            sentenceIndex: sentenceIndex,
-            vocabIndex: vocabIndex,
-          ),
+          regrouped.isNotEmpty
+              ? _importIntoRegrouped(parsed, regrouped, sentenceIndex)
+              : _applyParsedLesson(
+                  parsed,
+                  existing: target,
+                  sentenceIndex: sentenceIndex,
+                  vocabIndex: vocabIndex,
+                ),
         );
         onProgress?.call(index + 1, parsedLessons.length);
         await Future<void>.delayed(Duration.zero);
@@ -606,7 +611,104 @@ mixin _ImportArea on _AppProviderState {
   /// (a lesson file without its vocabulary, from
   /// [YamlParserService.lessonFileInfo]). A file whose lesson was deleted
   /// has none, and is to be imported again even if it has not changed.
-  bool hasLessonForFile(Lesson file) => _importTarget(file).$1 != null;
+  bool hasLessonForFile(Lesson file) =>
+      _importTarget(file).$1 != null || _regroupedLessonsFor(file).isNotEmpty;
+
+  /// The lessons *Regroup words* made from the folder [incoming] goes in,
+  /// of its language when it says one ([Lesson.regroup]): those whose files were in its
+  /// file folder, or with no file folder, those in its app folder. Empty
+  /// when that folder wasn't regrouped.
+  List<Lesson> _regroupedLessonsFor(Lesson incoming) {
+    // A file read only for its title and path doesn't say its language.
+    final language =
+        incoming.targetLanguage == YamlParserService.unknownLanguage
+        ? null
+        : incoming.languageKey;
+    final fileFolder = incoming.fileFolder?.toLowerCase();
+    return [
+      for (final lesson in _lessons)
+        if (lesson.regroup != null &&
+            (language == null || lesson.languageKey == language) &&
+            (fileFolder != null && lesson.fileFolder != null
+                ? lesson.fileFolder!.toLowerCase() == fileFolder
+                : isSameHierarchyPath(lesson.folderPath, incoming.folderPath)))
+          lesson,
+    ];
+  }
+
+  /// Imports [parsed], a file of a folder regrouped into [regrouped], into
+  /// those lessons instead of a lesson of its own: each word updates the
+  /// word with its id where it is now, and the others go into the folder's
+  /// lesson of words added since ([RegroupTier.imported]), made when there
+  /// is none. Returns that lesson, or else the first lesson it updated.
+  Lesson _importIntoRegrouped(
+    YamlParseResult parsed,
+    List<Lesson> regrouped,
+    Map<String, List<Sentence>>? sentenceIndex,
+  ) {
+    final holder = <String, Lesson>{
+      for (final lesson in regrouped)
+        for (final word in lesson.vocabularies) word.id: lesson,
+    };
+    final byLesson = <Lesson, List<VocabItem>>{};
+    final added = <VocabItem>[];
+    for (final word in parsed.lesson.vocabularies) {
+      final lesson = holder[word.id];
+      if (lesson == null) {
+        added.add(word);
+      } else {
+        byLesson.putIfAbsent(lesson, () => []).add(word);
+      }
+    }
+    Lesson? addedLesson;
+    if (added.isNotEmpty) {
+      final template = regrouped.first;
+      addedLesson = regrouped
+          .where((lesson) => lesson.regroup == RegroupTier.imported.key)
+          .firstOrNull;
+      if (addedLesson == null) {
+        addedLesson = Lesson(
+          title: RegroupTier.imported.label,
+          unitTitle: template.unitTitle,
+          targetLanguage: template.targetLanguage,
+          meaningLanguage: template.meaningLanguage,
+          fileFolder: template.fileFolder,
+          regroup: RegroupTier.imported.key,
+        );
+        final at = _lessons.lastIndexWhere(regrouped.contains);
+        _lessons.insert(at + 1, addedLesson);
+      }
+      byLesson[addedLesson] = [...?byLesson[addedLesson], ...added];
+    }
+    _mergedInto = {};
+    try {
+      for (final MapEntry(key: lesson, value: words) in byLesson.entries) {
+        final sentenceIds = {for (final word in words) ...word.sentenceIds};
+        _mergeImportedLesson(
+          lesson,
+          YamlParseResult(
+            lesson: Lesson(
+              id: parsed.lesson.id,
+              title: parsed.lesson.title,
+              unitTitle: parsed.lesson.unitTitle,
+              targetLanguage: parsed.lesson.targetLanguage,
+              meaningLanguage: parsed.lesson.meaningLanguage,
+              vocabularies: words,
+            ),
+            sentences: [
+              for (final sentence in parsed.sentences)
+                if (sentenceIds.contains(sentence.id)) sentence,
+            ],
+          ),
+          sentenceIndex,
+          edits: false,
+        );
+      }
+    } finally {
+      _mergedInto = null;
+    }
+    return addedLesson ?? byLesson.keys.firstOrNull ?? regrouped.first;
+  }
 
   /// The language of the lesson saved from [file] (a lesson without its
   /// vocabulary, [YamlParserService.lessonFileInfo]), matched by its path,

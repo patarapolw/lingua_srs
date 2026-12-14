@@ -32,6 +32,13 @@ class Lesson {
   /// for lessons made in the app.
   String? fileFolder;
 
+  /// The tier of a lesson that *Regroup words* made (`ready`, `some`, …;
+  /// `RegroupTier.key`), null for any other. Per lesson, saved and synced
+  /// with it. A folder with such lessons is regrouped: importing a file into
+  /// it updates each word in the lesson that holds it now, and puts the
+  /// file's other words in the folder's `added` lesson.
+  String? regroup;
+
   /// [targetLanguage] as a lowercase code without a region or script: `zh`
   /// for `zh-TW`, `ko` for `ko-KR`.
   String get targetLanguageCode => languageCodeOf(targetLanguage);
@@ -148,6 +155,7 @@ class Lesson {
     this.markdownContent = '',
     String? fileName,
     String? fileFolder,
+    this.regroup,
   }) : id = id ?? const Uuid().v4(),
        title = composeHangul(title),
        unitTitle = unitTitle == null ? null : composeHangul(unitTitle),
@@ -282,6 +290,7 @@ class Lesson {
     'meaningLanguage': meaningLanguage,
     'fileName': ?fileName,
     'fileFolder': ?fileFolder,
+    'regroup': ?regroup,
     'vocabularies': words.map((v) => v.toJson()).toList(),
   };
 
@@ -301,6 +310,7 @@ class Lesson {
     markdownContent: json['markdownContent'] as String? ?? '',
     fileName: json['fileName'] as String?,
     fileFolder: json['fileFolder'] as String?,
+    regroup: json['regroup'] as String?,
     vocabularies:
         (json['vocabularies'] as List<dynamic>?)
             ?.map(

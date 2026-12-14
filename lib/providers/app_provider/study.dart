@@ -336,6 +336,7 @@ mixin _StudyArea on _AppProviderState {
   /// each time, so a word learned today counts for the next new cards, and
   /// progress imported from another app (Pleco) counts too. Empty for a
   /// language without pieces.
+  @override
   Set<String> _knownPiecesOf(String? language) {
     final support = LanguageSupport.of(language);
     if (!support.hasKnownPieces) return const {};

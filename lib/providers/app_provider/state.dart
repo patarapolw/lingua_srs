@@ -207,6 +207,7 @@ abstract class _AppProviderState extends ChangeNotifier
   );
   void _reuseExistingVocabProgress(List<VocabItem> imported, String lessonId);
   List<Lesson> _orderedLessons();
+  Set<String> _knownPiecesOf(String? language);
   Map<String, VocabItem> _newVocabProgressIndex();
   bool _moveAiDiscussions(Set<String> absorbedIds, String survivorId);
   void _mergeImportedLesson(

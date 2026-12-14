@@ -203,6 +203,9 @@ class ChineseSupport extends LanguageSupport {
   bool get hasKnownPieces => true;
 
   @override
+  String get knownPiecesName => 'characters';
+
+  @override
   Set<String> knownPieces(Iterable<String> forms) => {
     for (final form in forms)
       for (final match in Scripts.han.allMatches(form)) match[0]!,
