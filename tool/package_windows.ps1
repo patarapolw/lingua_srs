@@ -65,6 +65,11 @@ if (-not $NoBuild) {
   if ($LASTEXITCODE -ne 0) {
     throw 'git describe failed.'
   }
+  if ($describe.EndsWith('-dirty')) {
+    # About would show "-dirty": say which files differ from the commit.
+    Write-Warning 'Uncommitted changes; About will show -dirty:'
+    & git status --short
+  }
   Invoke-Checked 'flutter' @(
     'build', 'windows', '--release', "--dart-define=GIT_DESCRIBE=$describe"
   )
