@@ -1,9 +1,9 @@
 /// Tells the learner when GitHub Releases has a newer version than the one
-/// installed (#355). APKs on GitHub Releases are v1's only channel, and
-/// nothing else says a newer one exists. At most once a day, on Android
-/// only, the app asks GitHub's API for the latest release; the request
-/// carries nothing but the usual IP address and user agent
-/// (docs/privacy-policy.md). The web demo never asks.
+/// installed (#355). GitHub Releases is the only channel, for the Android APK
+/// and the Windows zip (#483), and nothing else says a newer one exists. At
+/// most once a day, on Android and Windows, the app asks GitHub's API for the
+/// latest release; the request carries nothing but the usual IP address and
+/// user agent (docs/privacy-policy.md). The web demo never asks.
 library;
 
 import 'dart:async';
@@ -63,6 +63,23 @@ class AppVersion implements Comparable<AppVersion> {
   String toString() => '$major.$minor.$patch';
 }
 
+/// The platforms released on GitHub, each with the file a release has for
+/// it (docs/release.md).
+enum ReleasePlatform {
+  android,
+  windows;
+
+  /// Whether [assetName], a file of a release, is this platform's download:
+  /// an APK for Android, `LinguaSRS-<version>-windows-x64.zip` for Windows.
+  bool isAsset(String assetName) {
+    final name = assetName.toLowerCase();
+    return switch (this) {
+      ReleasePlatform.android => name.endsWith('.apk'),
+      ReleasePlatform.windows => name.endsWith('-windows-x64.zip'),
+    };
+  }
+}
+
 /// A newer release than the installed one.
 @immutable
 class AvailableUpdate {
@@ -70,7 +87,8 @@ class AvailableUpdate {
 
   final AppVersion version;
 
-  /// The release's page on GitHub, where the APK is downloaded.
+  /// The release's page on GitHub, where this platform's file is
+  /// downloaded.
   final String url;
 }
 
@@ -172,17 +190,37 @@ class UpdateCheck {
   static AppVersion? _current;
   static bool _currentRead = false;
   static bool? _supportedOverride;
+  static ReleasePlatform? _platformOverride;
+  static bool _platformOverridden = false;
   static DateTime Function() _clock = DateTime.now;
   static http.Client Function()? _clientFactory;
 
-  /// Whether this build checks: Android only, since releases are APKs, and
-  /// never the web demo.
-  static bool get supported =>
-      _supportedOverride ?? (!kIsWeb && !WebDemo.enabled && Platform.isAndroid);
+  /// The released platform this build runs on: Android or Windows, never
+  /// the web demo. Null elsewhere (Linux, macOS, iOS), where nothing is
+  /// released.
+  static ReleasePlatform? get platform {
+    if (_platformOverridden) return _platformOverride;
+    if (kIsWeb || WebDemo.enabled) return null;
+    if (Platform.isAndroid) return ReleasePlatform.android;
+    if (Platform.isWindows) return ReleasePlatform.windows;
+    return null;
+  }
+
+  /// Whether this build checks: only on a platform that is released.
+  static bool get supported => _supportedOverride ?? platform != null;
 
   /// Test hooks.
   @visibleForTesting
   static set debugSupported(bool? value) => _supportedOverride = value;
+
+  /// The platform a test runs as. A release is then offered only when it
+  /// has that platform's file; with none set, as in tests that only set
+  /// [debugSupported], any release is.
+  @visibleForTesting
+  static set debugPlatform(ReleasePlatform? value) {
+    _platformOverride = value;
+    _platformOverridden = true;
+  }
 
   @visibleForTesting
   static set debugCurrentVersion(AppVersion? value) {
@@ -205,6 +243,8 @@ class UpdateCheck {
     _current = null;
     _currentRead = false;
     _supportedOverride = null;
+    _platformOverride = null;
+    _platformOverridden = false;
     _clock = DateTime.now;
     _clientFactory = null;
   }
@@ -324,7 +364,9 @@ class UpdateCheck {
   }
 
   /// The version and page of a release GitHub sent, or null when it isn't
-  /// one to offer: a draft, a pre-release, or a tag that isn't a version.
+  /// one to offer: a draft, a pre-release, a tag that isn't a version, or a
+  /// release without this platform's file (an Android-only release, on
+  /// Windows).
   static AvailableUpdate? _release(String body) {
     try {
       final json = jsonDecode(body);
@@ -337,11 +379,24 @@ class UpdateCheck {
       if (version == null || !url.startsWith('https://github.com/')) {
         return null;
       }
+      final platform = UpdateCheck.platform;
+      if (platform != null && !_hasAsset(json['assets'], platform)) {
+        return null;
+      }
       return AvailableUpdate(version: version, url: url);
     } on FormatException {
       return null;
     }
   }
+
+  static bool _hasAsset(Object? assets, ReleasePlatform platform) =>
+      assets is List &&
+      assets.any(
+        (asset) =>
+            asset is Map &&
+            asset['name'] is String &&
+            platform.isAsset(asset['name'] as String),
+      );
 
   /// Notes that Settings showed [version], which hides the dot on the gear.
   static Future<void> markSeen(AppVersion version) async {

@@ -57,6 +57,15 @@ add_subdirectory("runner")
 # them to the application.
 include(flutter/generated_plugins.cmake)
 
+# webview_all_windows includes <experimental/coroutine>, which Visual Studio
+# 2026 (MSVC 14.52) refuses with error STL1011 unless this is defined. Its
+# coroutines still build; drop this once the plugin moves to C++20
+# <coroutine>.
+if(TARGET webview_all_windows_plugin)
+  target_compile_definitions(webview_all_windows_plugin PRIVATE
+    _SILENCE_EXPERIMENTAL_COROUTINE_DEPRECATION_WARNINGS)
+endif()
+
 
 # === Installation ===
 # Support files are copied into place next to the executable, so that it can

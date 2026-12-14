@@ -44,7 +44,7 @@ lingua_srs/
 │   ├── migrations/                    # D1 schema migrations, applied in order
 │   ├── scripts/                       # Repair scripts for the database; see admin.md
 │   └── test/                          # Vitest tests of the Worker
-├── tool/                              # Scripts that install the Dart or Flutter SDK, for sessions without one (AGENTS.md)
+├── tool/                              # Scripts that install the Dart or Flutter SDK, for sessions without one (AGENTS.md), and package the Windows release (docs/release.md)
 │   ├── app_icon/                      # Generates the app icon for every platform from one design (generate.py)
 │   ├── device_checks/                 # Automated checks on the real app and data, with backup and restore (AGENTS.md)
 │   ├── web_checks/                    # The web demo's checks in a real browser, phone-sized or desktop; see web-demo.md

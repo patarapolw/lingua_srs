@@ -99,9 +99,9 @@ The AI features only work after you enter your own DeepSeek API key, and they ca
 
 DeepSeek's use of this data is governed by its own terms and your agreement with it. [DeepSeek privacy policy](https://cdn.deepseek.com/policies/en-US/deepseek-privacy-policy.html)
 
-### GitHub (update check, Android)
+### GitHub (update check, Android and Windows)
 
-Once a day, the Android app asks GitHub for the latest release of LinguaSRS, to tell you in Settings when a newer version is available. The request carries nothing about you or your lessons: GitHub receives only your IP address and the usual request details, such as the app's user agent. Turn it off with *Check for new versions* under *About* in Settings. [GitHub privacy statement](https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement)
+Once a day, the Android and Windows apps ask GitHub for the latest release of LinguaSRS, to tell you in Settings when a newer version is available. The request carries nothing about you or your lessons: GitHub receives only your IP address and the usual request details, such as the app's user agent. Turn it off with *Check for new versions* under *About* in Settings. [GitHub privacy statement](https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement)
 
 ### Text-to-speech
 

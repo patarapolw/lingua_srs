@@ -1,10 +1,11 @@
 name: Desktop
 
-# Builds the macOS and Linux apps and runs integration_test/ on them, to check
-# the OS keychain and the macOS sandbox entitlements on real builds. Unit tests
-# in ci.yml cannot reach either. Free on a public repository; runs only when
-# platform code changes, to keep it cheap if the repository becomes private
-# (macOS minutes count ten times).
+# Builds the macOS, Linux and Windows apps and runs integration_test/ on them,
+# to check the OS keychain and the macOS sandbox entitlements on real builds.
+# Unit tests in ci.yml cannot reach either. On Windows it also builds and
+# packages the release zip as docs/release.md does (#483). Free on a public
+# repository; runs only when platform code changes, to keep it cheap if the
+# repository becomes private (macOS minutes count ten times, Windows twice).
 
 on:
   push:
@@ -15,6 +16,8 @@ on:
       - lib/services/storage/secret_storage.dart
       - linux/**
       - macos/**
+      - windows/**
+      - tool/package_windows.ps1
       - pubspec.yaml
       - pubspec.lock
   pull_request:
@@ -24,6 +27,8 @@ on:
       - lib/services/storage/secret_storage.dart
       - linux/**
       - macos/**
+      - windows/**
+      - tool/package_windows.ps1
       - pubspec.yaml
       - pubspec.lock
   workflow_dispatch:
@@ -119,3 +124,34 @@ jobs:
           restore-keys: hooks-macos-${{ runner.os }}-
       - run: flutter build macos --debug
       - run: flutter test integration_test -d macos
+
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+      - run: flutter pub get
+      - name: Cache Rust toolchain and build hook output
+        uses: actions/cache@v6
+        with:
+          path: |
+            ~/.rustup/toolchains/*
+            !~/.rustup/toolchains/stable-*
+            ~/.rustup/update-hashes
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            ~/.cargo/git/db
+            .dart_tool/hooks_runner
+          key: hooks-windows-${{ runner.os }}-${{ hashFiles('pubspec.lock') }}
+          restore-keys: hooks-windows-${{ runner.os }}-
+      # Only checks that the Windows build and its packaging still work: the
+      # release zip is made on the maintainer's machine, as the APK is
+      # (docs/release.md). A fresh checkout needs no `flutter clean`.
+      - name: Build and package the release zip
+        shell: pwsh
+        run: ./tool/package_windows.ps1 -NoClean
+      - run: flutter test integration_test -d windows
