@@ -139,7 +139,7 @@ abstract final class LessonRegroup {
           final name = tierName(tier, piecesName);
           final count = (tierWords.length / maxSize).ceil();
           return RegroupLesson(
-            name: count == 1 ? name : '$name ${index + 1}',
+            name: count == 1 ? name : '$name ${index + 1}/$count',
             tier: tier,
             words: partWords,
           );

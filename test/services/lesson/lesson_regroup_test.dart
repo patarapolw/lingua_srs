@@ -79,9 +79,9 @@ void main() {
     final lessons = plan(many(250, '猫'), const {});
 
     expect(lessons.map((lesson) => lesson.name), [
-      'New characters 1',
-      'New characters 2',
-      'New characters 3',
+      'New characters 1/3',
+      'New characters 2/3',
+      'New characters 3/3',
     ]);
     expect(lessons.map((lesson) => lesson.words.length), [84, 83, 83]);
   });
