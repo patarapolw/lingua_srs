@@ -78,7 +78,12 @@ void setUpAppHarness() {
   setUp(setUpSecretStorage);
   // The backup state is read once and kept; each test starts without it.
   setUp(BackupSchedule.resetForTesting);
-  setUp(UpdateCheck.resetForTesting);
+  // Each test starts with no update state, as on no released platform
+  // (test/flutter_test_config.dart), whatever the machine.
+  setUp(() {
+    UpdateCheck.resetForTesting();
+    UpdateCheck.debugPlatform = null;
+  });
   keepLibraryInPreferences();
   const pathProviderChannel = MethodChannel('plugins.flutter.io/path_provider');
   const appLinksChannel = MethodChannel('com.llfbandit.app_links/events');
