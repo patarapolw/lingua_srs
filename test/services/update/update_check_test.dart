@@ -98,6 +98,26 @@ void main() {
     });
   });
 
+  group('ReleasePlatform.isAsset', () {
+    test('knows each platform\'s file', () {
+      expect(ReleasePlatform.android.isAsset('LinguaSRS-1.0.0.apk'), isTrue);
+      expect(
+        ReleasePlatform.android.isAsset('LinguaSRS-1.1.0-windows-x64.zip'),
+        isFalse,
+      );
+      expect(
+        ReleasePlatform.windows.isAsset('LinguaSRS-1.1.0-windows-x64.zip'),
+        isTrue,
+      );
+      expect(
+        ReleasePlatform.windows.isAsset('LinguaSRS-1.1.0-Windows-x64.ZIP'),
+        isTrue,
+      );
+      expect(ReleasePlatform.windows.isAsset('LinguaSRS-1.0.0.apk'), isFalse);
+      expect(ReleasePlatform.windows.isAsset('source.zip'), isFalse);
+    });
+  });
+
   group('UpdateCheck.check', () {
     var now = DateTime.utc(2026, 12, 7, 10);
     late List<http.Request> requests;
@@ -107,17 +127,27 @@ void main() {
       String tag = 'v1.0.1',
       bool prerelease = false,
       bool draft = false,
+      List<String>? assets,
     }) => jsonEncode({
       'tag_name': tag,
       'html_url': 'https://github.com/patarapolw/lingua_srs/releases/tag/$tag',
       'prerelease': prerelease,
       'draft': draft,
+      'assets': [
+        for (final name
+            in assets ??
+                [
+                  'LinguaSRS-${tag.substring(1)}.apk',
+                  'LinguaSRS-${tag.substring(1)}-windows-x64.zip',
+                ])
+          {'name': name},
+      ],
     });
 
     setUp(() {
       SharedPreferences.setMockInitialValues({});
       UpdateCheck.resetForTesting();
-      UpdateCheck.debugSupported = true;
+      UpdateCheck.debugPlatform = ReleasePlatform.android;
       now = DateTime.utc(2026, 12, 7, 10);
       UpdateCheck.clockForTesting = () => now;
       requests = [];
@@ -179,6 +209,44 @@ void main() {
       expect((await UpdateCheck.check()).latestVersion, isNull);
     });
 
+    test('offers a release only with this platform\'s file', () async {
+      // v1.0.0 has only the APK: nothing for Windows to download.
+      UpdateCheck.debugPlatform = ReleasePlatform.windows;
+      reply = () => http.Response(
+        release(tag: 'v1.0.0', assets: ['LinguaSRS-1.0.0.apk']),
+        200,
+      );
+      expect((await UpdateCheck.check()).latestVersion, isNull);
+
+      now = now.add(UpdateCheck.interval);
+      reply = () => http.Response(
+        release(
+          tag: 'v1.1.0',
+          assets: ['LinguaSRS-1.1.0.apk', 'LinguaSRS-1.1.0-windows-x64.zip'],
+        ),
+        200,
+      );
+      expect((await UpdateCheck.check()).latestVersion, '1.1.0');
+
+      // A Windows-only release isn't offered on Android.
+      UpdateCheck.resetForTesting();
+      SharedPreferences.setMockInitialValues({});
+      UpdateCheck.debugPlatform = ReleasePlatform.android;
+      UpdateCheck.clockForTesting = () => now;
+      UpdateCheck.clientFactoryForTesting = () =>
+          MockClient((request) async => reply());
+      reply = () => http.Response(
+        release(tag: 'v1.1.1', assets: ['LinguaSRS-1.1.1-windows-x64.zip']),
+        200,
+      );
+      expect((await UpdateCheck.check()).latestVersion, isNull);
+    });
+
+    test('a release with no files is not offered', () async {
+      reply = () => http.Response(release(assets: []), 200);
+      expect((await UpdateCheck.check()).latestVersion, isNull);
+    });
+
     test('with no release yet, forgets the last one and waits a day', () async {
       await UpdateCheck.check();
       now = now.add(UpdateCheck.interval);
@@ -207,6 +275,13 @@ void main() {
 
       await UpdateCheck.setCheckOn(true);
       UpdateCheck.debugSupported = false;
+      await UpdateCheck.check();
+      expect(requests, isEmpty);
+    });
+
+    test('a platform that isn\'t released never asks', () async {
+      UpdateCheck.debugPlatform = null;
+      expect(UpdateCheck.supported, isFalse);
       await UpdateCheck.check();
       expect(requests, isEmpty);
     });

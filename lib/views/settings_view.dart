@@ -2222,7 +2222,8 @@ class _SettingsViewState extends State<SettingsView> {
 }
 
 /// A newer version on GitHub (#355), at the top of Settings until it is
-/// installed. Tapping it opens the release's page, where the APK is.
+/// installed. Tapping it opens the release's page, where the APK or the
+/// Windows zip is.
 class _UpdateAvailableCard extends StatelessWidget {
   const _UpdateAvailableCard({required this.update});
 

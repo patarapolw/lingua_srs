@@ -3,6 +3,7 @@
 //
 //   flutter test integration_test -d macos
 //   flutter test integration_test -d linux   # needs an unlocked keyring
+//   flutter test integration_test -d windows
 //
 // CI runs it in .github/workflows/desktop.yml.
 import 'package:flutter_test/flutter_test.dart';

@@ -1,6 +1,6 @@
 # Building a release
 
-v1 is released as Android APKs on GitHub Releases, built and signed on the maintainer's machine. No workflow builds Android yet, so the signing key never leaves that machine (#268).
+Releases go on GitHub Releases: an Android APK and, from the next release, a Windows zip (#483). Both are built on the maintainer's machine. No workflow builds Android yet, so the signing key never leaves that machine (#268).
 
 ## The release key
 
@@ -53,6 +53,35 @@ Its SHA-256 digest must match the fingerprint recorded with the key backup.
 
 Each release raises the version in `pubspec.yaml` (`1.0.1+2`: the number after `+` is the Android `versionCode`). Android won't install a lower `versionCode` over a higher one.
 
+## Windows
+
+The Windows build is an unsigned zip: no installer and no code-signing certificate. SmartScreen warns about it, much as Play Protect warns about the APK.
+
+### Building the zip
+
+On Windows, with Flutter and Visual Studio's *Desktop development with C++* workload, from the repository root in 64-bit PowerShell:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File tool\package_windows.ps1
+```
+
+[`tool/package_windows.ps1`](../tool/package_windows.ps1):
+
+- runs `flutter clean` first, since icons added since the last build otherwise ship blank (#124);
+- builds with `flutter build windows --release` and `GIT_DESCRIBE`, and never with `env.json`, since release builds leave sync out;
+- copies `build\windows\x64\runner\Release` into a folder named `LinguaSRS`, with the Visual C++ runtime DLLs (`msvcp140.dll`, `vcruntime140.dll`, `vcruntime140_1.dll`), so the app starts on a PC that doesn't have the Visual C++ Redistributable;
+- zips that folder as `build\windows\LinguaSRS-<version>-windows-x64.zip`, with the version from `pubspec.yaml`, and prints the zip's SHA-256.
+
+Keep the name's `-windows-x64.zip` ending: the update check (#355) finds the Windows download on a release by it, and doesn't tell Windows users about a release without one. An Android-only release, v1.0.0 for one, is never offered on Windows.
+
+Before uploading, unzip it into a new folder and start `lingua_srs.exe` from there. *About* in Settings should show the version alone, as a build from the release's tag does.
+
+CI's `windows` job in `desktop.yml` runs the same script with `-NoClean` on PRs that change `windows/`, plugins or the script, only to check that the build and the packaging still work. The release's zip is the one built here, as the APK is.
+
+### Publishing
+
+Create the release as a draft, attach both the APK and the zip, then publish it. A release published before its files are attached is seen without them, and the update check then waits a day before asking again.
+
 ## Installing from GitHub Releases
 
 What someone installing the app goes through, for the release notes to say.
@@ -76,3 +105,19 @@ Some devices, Samsung's among them, refuse an APK sent over adb (`INSTALL_FAILED
 ### Updating
 
 Download the new APK and open it: Android offers *Update*, without the Play Protect warning, and lessons and progress are kept. Don't uninstall first; that deletes them. An APK that isn't signed with the release key (any build made without `key.properties`) can't update a released app.
+
+### On Windows
+
+Windows 10 or 11, 64-bit. The lesson reader uses the WebView2 runtime, which Windows 11 and an up-to-date Windows 10 have.
+
+1. Download `LinguaSRS-<version>-windows-x64.zip` from the release's page.
+2. Unzip it: right-click, *Extract All*. The app doesn't run from inside the zip. Put the `LinguaSRS` folder where you keep apps, such as `%LOCALAPPDATA%\Programs`.
+3. Start `lingua_srs.exe` in it. The first time, SmartScreen says *Windows protected your PC*: click *More info*, then *Run anyway*. Pin it to the Start menu or taskbar from its right-click menu, if you like.
+
+### Updating on Windows
+
+Close the app, then replace the `LinguaSRS` folder with the new zip's. Lessons and progress are kept: they aren't in that folder, but in `%APPDATA%\cc.polv\lingua.srs`, with caches such as downloaded speech under `%LOCALAPPDATA%`. SmartScreen may warn once more for the new version.
+
+### Removing it from Windows
+
+Delete the `LinguaSRS` folder. That leaves lessons and progress in `%APPDATA%\cc.polv\lingua.srs`, so a later copy finds them again; delete that folder too to remove everything, after a backup if you may want them back.
