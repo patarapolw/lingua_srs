@@ -349,4 +349,142 @@ vocabulary:
       );
     });
   });
+
+  group('undoing a regroup', () {
+    test('puts back the old lessons, with progress made since, their text, '
+        'sentences, detail owners, places and where new cards went on '
+        'from', () async {
+      final (first, second) = await importChunks();
+      await provider.saveLessonHierarchyOrder([
+        'lesson:${first.id}',
+        'lesson:${second.id}',
+      ]);
+      final studied = second.vocabularies.firstWhere(
+        (word) => word.targetWord == '心安',
+      );
+      await provider.recordCardReview(
+        studied.cardTargetToNative,
+        SrsRating.good,
+        language: second.languageKey,
+        fromLessonId: second.id,
+      );
+      List<Object?> shape(Lesson lesson) => [
+        lesson.id,
+        lesson.title,
+        lesson.fileName,
+        lesson.markdownContent,
+        ...[for (final word in lesson.vocabularies) word.id],
+      ];
+      final before = [shape(first), shape(second)];
+      final withExample = first.vocabularies.first;
+      final sentenceId = withExample.sentenceIds.single;
+      final created = await provider.regroupFolder(folder);
+      expect(provider.lastRegroup?.folder, 'Level 7-9');
+      // Studied after the regroup.
+      final later = created.last.vocabularies.first;
+      await provider.recordCardReview(
+        later.cardTargetToNative,
+        SrsRating.good,
+        language: created.last.languageKey,
+        fromLessonId: created.last.id,
+      );
+
+      expect(await provider.undoRegroup(), isTrue);
+
+      final restored = [
+        for (final lesson in provider.lessons)
+          if (isSameHierarchyPath(lesson.folderPath, folder)) lesson,
+      ];
+      expect([for (final lesson in restored) shape(lesson)], before);
+      expect(restored.every((lesson) => lesson.regroup == null), isTrue);
+      final word = restored
+          .expand((lesson) => lesson.vocabularies)
+          .firstWhere((word) => word.id == later.id);
+      expect(word.cardTargetToNative.isNewCard, isFalse);
+      expect(
+        provider.sentences.firstWhere((s) => s.id == sentenceId).lessonId,
+        first.id,
+      );
+      expect(
+        withExample.shared.meta[SharedVocab.notesField]?.lessonId,
+        first.id,
+      );
+      expect(provider.lessonHierarchyOrder['lesson:${first.id}'], 0);
+      expect(provider.lessonHierarchyOrder['lesson:${second.id}'], 1);
+      expect(
+        provider.lessonHierarchyOrder.containsKey('lesson:${created.first.id}'),
+        isFalse,
+      );
+      final newCards = [
+        for (final item in provider.getStudyQueue())
+          if (item.card.isNewCard) item.lesson.id,
+      ];
+      expect(newCards.first, second.id);
+      // Once.
+      expect(provider.lastRegroup, isNull);
+      expect(await provider.undoRegroup(), isFalse);
+      final saved = await StorageService.loadLessons();
+      expect(
+        [
+          for (final lesson in saved)
+            if (isSameHierarchyPath(lesson.folderPath, folder))
+              lesson.displayTitle,
+        ],
+        ['Level 7-9 (01-21)', 'Level 7-9 (22-42)'],
+      );
+    });
+
+    test('only the newest regroup', () async {
+      await importChunks();
+      final firstRegroup = await provider.regroupFolder(folder);
+      await provider.regroupFolder(folder);
+
+      expect(await provider.undoRegroup(), isTrue);
+
+      expect(
+        [
+          for (final lesson in provider.lessons)
+            if (isSameHierarchyPath(lesson.folderPath, folder)) lesson.id,
+        ],
+        [for (final lesson in firstRegroup) lesson.id],
+      );
+      expect(provider.lastRegroup, isNull);
+    });
+
+    test(
+      'is not offered once an import has added words to the folder',
+      () async {
+        await importChunks();
+        await provider.regroupFolder(folder);
+        await provider.importParsedLessons([
+          chunk('43-43', [('pleco-PACE-43', '新闻')]),
+        ]);
+
+        expect(provider.lastRegroup, isNull);
+        expect(await provider.undoRegroup(), isFalse);
+      },
+    );
+
+    test('is not offered while another language is shown', () async {
+      final (first, _) = await importChunks();
+      await provider.regroupFolder(folder);
+      await provider.importParsedLessons([
+        YamlParserService.parseLessonYaml('''
+---
+target: ko
+vocabulary:
+  nouns:
+    - ko: 학생
+      en: student
+---
+# One
+'''),
+      ]);
+      await provider.setActiveLanguage('ko');
+
+      expect(provider.lastRegroup, isNull);
+      await provider.setActiveLanguage(first.languageKey);
+      expect(provider.lastRegroup, isNotNull);
+    });
+  });
 }

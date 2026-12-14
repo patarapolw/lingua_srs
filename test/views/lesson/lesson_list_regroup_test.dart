@@ -68,6 +68,18 @@ vocabulary:
     return provider;
   }
 
+  /// Pumps, letting real I/O run, until [text] shows.
+  Future<void> waitForText(WidgetTester tester, String text) async {
+    final found = find.text(text);
+    for (var i = 0; i < 100 && found.evaluate().isEmpty; i++) {
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 20)),
+      );
+      await tester.pump(const Duration(milliseconds: 20));
+    }
+    expect(found, findsOneWidget);
+  }
+
   Future<void> show(
     WidgetTester tester,
     AppProvider provider,
@@ -154,6 +166,54 @@ vocabulary:
       expect(tester.takeException(), isNull);
     });
   }
+
+  /// Regroups Level 7-9 from its menu, and waits for the snack bar.
+  Future<void> regroup(WidgetTester tester) async {
+    await openMenu(tester, 'Level 7-9');
+    await tester.tap(find.text('Regroup words...'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Regroup into 2 lessons'));
+    await waitForText(tester, 'Regrouped "Level 7-9" into 2 lessons.');
+    // The Regrouping... dialog has gone.
+    await tester.pumpAndSettle();
+  }
+
+  List<String> folderLessons(AppProvider provider) => [
+    for (final lesson in provider.lessons)
+      if (isSameHierarchyPath(lesson.folderPath, folder)) lesson.displayTitle,
+  ];
+
+  testWidgets('the snack bar\'s Undo puts the old lessons back, once', (
+    tester,
+  ) async {
+    final provider = await library(tester);
+    await show(tester, provider, const Size(360, 640));
+    await regroup(tester);
+
+    await tester.tap(find.widgetWithText(SnackBarAction, 'Undo'));
+    await waitForText(tester, 'Regroup of "Level 7-9" undone.');
+
+    expect(folderLessons(provider), ['Level 7-9 (1–60)', 'Level 7-9 (61–120)']);
+    expect(provider.lastRegroup, isNull);
+  });
+
+  testWidgets('the ⋮ menu\'s Undo names the regroup and undoes it', (
+    tester,
+  ) async {
+    final provider = await library(tester);
+    await show(tester, provider, const Size(1440, 900));
+    await regroup(tester);
+    ScaffoldMessenger.of(tester.element(find.byType(LessonListView)))
+        .removeCurrentSnackBar();
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byTooltip('More options'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Undo regroup: Level 7-9'));
+    await waitForText(tester, 'Regroup of "Level 7-9" undone.');
+
+    expect(folderLessons(provider), ['Level 7-9 (1–60)', 'Level 7-9 (61–120)']);
+  });
 
   testWidgets('Cancel changes nothing', (tester) async {
     final provider = await library(tester);

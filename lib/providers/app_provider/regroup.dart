@@ -84,6 +84,26 @@ mixin _RegroupArea on _AppProviderState {
     final old = _lessonsInFolder(folderPath);
     final oldIds = {for (final lesson in old) lesson.id};
     final template = old.first;
+    final before = (
+      lessons: [
+        for (final lesson in old)
+          (
+            json: lesson.toJsonWithWords(const []),
+            markdown: lesson.markdownContent,
+            words: [for (final word in lesson.vocabularies) word.id],
+          ),
+      ],
+      sentences: {
+        for (final sentence in _sentences)
+          if (oldIds.contains(sentence.lessonId))
+            sentence.id: sentence.lessonId!,
+      },
+      order: {
+        for (final id in oldIds)
+          'lesson:$id': ?_lessonHierarchyOrder['lesson:$id'],
+      },
+      newCardLesson: _newCardLessons[template.languageKey],
+    );
     final fileFolders = {for (final lesson in old) lesson.fileFolder};
     final created = [
       for (final part in plan)
@@ -155,9 +175,182 @@ mixin _RegroupArea on _AppProviderState {
         language: NewCardLesson(next.id, DateTime.now()),
       };
     }
+    _lastRegroup = RegroupUndo._(
+      folder: folderPath.last,
+      language: language,
+      at: DateTime.now(),
+      created: [for (final lesson in created) lesson.id],
+      lessons: before.lessons,
+      sentences: before.sentences,
+      order: before.order,
+      newCardLesson: before.newCardLesson,
+    );
     await StorageService.saveLessonHierarchyOrder(_lessonHierarchyOrder);
     await StorageService.saveNewCardLessons(_newCardLessons);
     await saveState();
     return created;
   }
+
+  /// The newest regroup of the language shown, while it can still be
+  /// undone ([undoRegroup]): its lessons are all there, with the words the
+  /// folder had, and no other regrouped lesson (*Added*, by an import) was
+  /// made beside them. Kept until the app closes, and only the newest one.
+  RegroupUndo? get lastRegroup {
+    final undo = _lastRegroup;
+    if (undo == null || undo.language != activeLanguage) return null;
+    return _regroupedLessons(undo) == null ? null : undo;
+  }
+
+  /// [undo]'s lessons as they are now, or null when it can't be undone.
+  List<Lesson>? _regroupedLessons(RegroupUndo undo) {
+    final byId = {for (final lesson in _lessons) lesson.id: lesson};
+    final created = [for (final id in undo.created) ?byId[id]];
+    if (created.length != undo.created.length) return null;
+    final now = [
+      for (final lesson in created)
+        for (final word in lesson.vocabularies) word.id,
+    ];
+    final before = {for (final lesson in undo.lessons) ...lesson.words};
+    if (now.length != before.length || !before.containsAll(now)) return null;
+    final folder = created.first.folderPath;
+    final createdIds = undo.created.toSet();
+    final others = _lessons.any(
+      (lesson) =>
+          lesson.regroup != null &&
+          !createdIds.contains(lesson.id) &&
+          lesson.languageKey == undo.language &&
+          isSameHierarchyPath(lesson.folderPath, folder),
+    );
+    return others ? null : created;
+  }
+
+  /// Puts back the lessons [lastRegroup] replaced, with the words as they
+  /// are now (their progress since included), their text, their place in
+  /// the list, their sentences, the details they gave their words and
+  /// where new cards went on from. Returns false when there is nothing to
+  /// undo. Only once: the regroup is then forgotten.
+  Future<bool> undoRegroup() async {
+    final undo = lastRegroup;
+    if (undo == null) return false;
+    final created = _regroupedLessons(undo)!;
+    final createdIds = undo.created.toSet();
+    final current = {
+      for (final lesson in created)
+        for (final word in lesson.vocabularies) word.id: word,
+    };
+    final placed = <String>{};
+    final restored = [
+      for (final before in undo.lessons)
+        Lesson.fromJson(before.json)
+          ..markdownContent = before.markdown
+          ..vocabularies = [
+            for (final id in before.words)
+              if (placed.add(id))
+                current[id]!
+              else
+                // A word in two of the old lessons: an entry of its own in
+                // each, sharing its details and progress.
+                VocabItem.fromJson(current[id]!.toJson())
+                  ..shared = current[id]!.shared,
+          ],
+    ];
+    final newLessonOf = <String, String>{
+      for (final lesson in created)
+        for (final word in lesson.vocabularies) word.id: lesson.id,
+    };
+    for (final lesson in restored) {
+      for (final word in lesson.vocabularies) {
+        final from = newLessonOf[word.id];
+        if (from != null) word.shared.moveLessonOwner(from, lesson.id);
+      }
+    }
+    final lessonOfSentence = <String, String>{};
+    for (final lesson in restored) {
+      for (final word in lesson.vocabularies) {
+        for (final id in word.sentenceIds) {
+          lessonOfSentence.putIfAbsent(id, () => lesson.id);
+        }
+      }
+    }
+    for (final sentence in _sentences) {
+      if (createdIds.contains(sentence.lessonId)) {
+        sentence.lessonId =
+            undo.sentences[sentence.id] ??
+            lessonOfSentence[sentence.id] ??
+            restored.first.id;
+      }
+    }
+    final at = _lessons.indexWhere((lesson) => createdIds.contains(lesson.id));
+    _lessons
+      ..removeWhere((lesson) => createdIds.contains(lesson.id))
+      ..insertAll(at, restored);
+    _lessonHierarchyOrder = {
+      for (final entry in _lessonHierarchyOrder.entries)
+        if (!createdIds.any((id) => entry.key == 'lesson:$id'))
+          entry.key: entry.value,
+      ...undo.order,
+    };
+    if (_selectedLessonId != null && createdIds.contains(_selectedLessonId)) {
+      _selectedLessonId = restored.first.id;
+    }
+    if (createdIds.contains(_newCardLessons[undo.language]?.lessonId)) {
+      final before = undo.newCardLesson;
+      _newCardLessons = {
+        ..._newCardLessons,
+        undo.language: NewCardLesson(
+          before?.lessonId ?? restored.first.id,
+          // Now: of two devices, the later record wins.
+          DateTime.now(),
+        ),
+      };
+    }
+    _lastRegroup = null;
+    await StorageService.saveLessonHierarchyOrder(_lessonHierarchyOrder);
+    await StorageService.saveNewCardLessons(_newCardLessons);
+    await saveState();
+    return true;
+  }
+}
+
+/// What [AppProvider.undoRegroup] needs to put a folder back as it was
+/// before its newest regroup: the old lessons, without their words' data
+/// (the words are taken as they are when undone), their sentences, their
+/// places in the list and where new cards went on from. Per device, kept
+/// in memory only.
+class RegroupUndo {
+  /// The name of the folder regrouped, and its language (`Lesson.languageKey`).
+  final String folder;
+  final String language;
+
+  /// When it was regrouped: Undo on the lesson list takes back the newest
+  /// of this, a review left and a merge.
+  final DateTime at;
+
+  /// The ids of the lessons the regroup made.
+  final List<String> created;
+
+  /// Each old lesson: its saved form without words, its text, and its
+  /// words' ids in order.
+  final List<({Map<String, dynamic> json, String markdown, List<String> words})>
+  lessons;
+
+  /// The old lesson of each sentence that had one.
+  final Map<String, String> sentences;
+
+  /// The old lessons' places in the list (`lesson:<id>` ranks).
+  final Map<String, int> order;
+
+  /// Where new cards of the language went on from before.
+  final NewCardLesson? newCardLesson;
+
+  const RegroupUndo._({
+    required this.folder,
+    required this.language,
+    required this.at,
+    required this.created,
+    required this.lessons,
+    required this.sentences,
+    required this.order,
+    required this.newCardLesson,
+  });
 }
