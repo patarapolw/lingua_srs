@@ -69,9 +69,13 @@ void main() {
         'Pleco/Uncategorized.md',
       ]);
       expect(files.first.folders, ['Pleco', 'HSK']);
-      expect(files.first.contents, contains('\n# Level 1\n'));
-      // A lesson of a whole category has no table: View Vocabulary is it.
-      expect(files.first.contents, isNot(contains('## Words')));
+      // A title and words, no text: the words are all a lesson brings.
+      final parsed = YamlParserService.parseLessonYaml(
+        files.first.contents,
+        sourcePath: files.first.path,
+      );
+      expect(parsed.lesson.title, 'Level 1');
+      expect(parsed.lesson.markdownContent, isEmpty);
     });
 
     test('a card in two categories is in both lessons, with one id', () {
@@ -115,20 +119,21 @@ void main() {
         'Pleco/HSK/Level 7-9/201-205.md',
       ]);
       expect(files.first.folders, ['Pleco', 'HSK', 'Level 7-9']);
-      expect(files.last.contents, contains('# Level 7-9 (201–205)'));
-      // Each part lists its words in its text, numbered in the category.
-      expect(
-        files.last.contents,
-        contains(
-          '## Words\n\n| # | Word | Meaning |\n| ---: | --- | --- |\n'
-          '| 201 | 字200<br>zì | character 200 |\n',
-        ),
-      );
       final parsed = YamlParserService.parseLessonYaml(
         files.last.contents,
         sourcePath: files.last.path,
       );
-      expect(parsed.lesson.markdownContent, contains('| 205 | 字204<br>zì |'));
+      // A part has no text either, as a lesson Regroup words makes.
+      expect(parsed.lesson.title, 'Level 7-9 (201–205)');
+      expect(parsed.lesson.markdownContent, isEmpty);
+      // Read for its title alone, as an unchanged file is.
+      expect(
+        YamlParserService.lessonFileInfo(
+          files.last.contents,
+          sourcePath: files.last.path,
+        )?.title,
+        'Level 7-9 (201–205)',
+      );
       // Pleco's definitions are in English (#352).
       expect(parsed.lesson.meaningLanguage, 'en');
       final last = _vocabulary(files.last)['nouns'] as List;
