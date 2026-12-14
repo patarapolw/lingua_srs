@@ -101,7 +101,21 @@ $zip = Join-Path $root "build\windows\LinguaSRS-$version-windows-x64.zip"
 if (Test-Path $zip) {
   Remove-Item $zip -Force
 }
-Compress-Archive -Path $app -DestinationPath $zip
+# Not Compress-Archive: in Windows PowerShell 5.1 it names entries with
+# backslashes (LinguaSRS\data\app.so), which the zip format doesn't allow and
+# some unzip tools extract as flat file names. Name them with '/'.
+Add-Type -AssemblyName System.IO.Compression, System.IO.Compression.FileSystem
+$archive = [System.IO.Compression.ZipFile]::Open($zip, 'Create')
+try {
+  foreach ($file in Get-ChildItem $app -Recurse -File -Force) {
+    $name = 'LinguaSRS/' +
+      $file.FullName.Substring($app.Length + 1).Replace('\', '/')
+    [void][System.IO.Compression.ZipFileExtensions]::CreateEntryFromFile(
+      $archive, $file.FullName, $name, 'Optimal')
+  }
+} finally {
+  $archive.Dispose()
+}
 
 Write-Output $zip
 Write-Output "SHA-256: $((Get-FileHash $zip -Algorithm SHA256).Hash.ToLower())"

@@ -36,6 +36,13 @@ void main() {
     }
   });
 
+  test('names zip entries with slashes, in any PowerShell', () {
+    // Compress-Archive in Windows PowerShell 5.1, which docs/release.md runs,
+    // writes backslashes into entry names.
+    expect(script, isNot(contains('Compress-Archive -')));
+    expect(script, contains(r"Replace('\', '/')"));
+  });
+
   test('CI runs the script on Windows', () {
     final workflow = File('.github/workflows/desktop.yml').readAsStringSync();
     expect(workflow, contains('runs-on: windows-latest'));
