@@ -20,6 +20,7 @@ import '../vocab/vocab_actions.dart';
 import '../vocab/vocab_edit_dialog.dart';
 import '../study_view.dart';
 import '../yaml_import_view.dart';
+import 'lesson_reader_view.dart';
 
 /// Label of a lesson's Study button: how many cards the session will hold.
 /// Only as many new cards as the daily limit still allows are counted.
@@ -67,10 +68,16 @@ class LessonDetailView extends StatefulWidget {
   /// list at its top.
   final String? focusVocabId;
 
+  /// Whether the list was opened from the lesson's reader (its *View
+  /// Vocabulary*). Tapping the title to read the lesson (#539) then goes
+  /// back to that reader instead of opening another on top.
+  final bool openedFromReader;
+
   const LessonDetailView({
     super.key,
     required this.lessonId,
     this.focusVocabId,
+    this.openedFromReader = false,
   });
 
   /// Opens the lesson [lessonId] scrolled to the word [vocabId], which is
@@ -377,6 +384,22 @@ class _LessonDetailViewState extends State<LessonDetailView> {
     );
   }
 
+  /// Opens [lesson]'s text in the reader on top of this list, or goes back
+  /// to the reader this list was opened from (#539).
+  void _openReader(Lesson lesson) {
+    if (widget.openedFromReader) {
+      Navigator.pop(context);
+      return;
+    }
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) =>
+            LessonReaderView(lessonId: lesson.id, openedFromWordList: true),
+      ),
+    );
+  }
+
   // Kept as it is while a study session or another screen covers it (#392).
   @override
   Widget build(BuildContext context) =>
@@ -557,19 +580,10 @@ class _LessonDetailViewState extends State<LessonDetailView> {
 
     return Scaffold(
       appBar: AppBar(
-        title: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            if (lesson.effectiveUnitTitle != null)
-              Text(
-                lesson.effectiveUnitTitle!,
-                style: theme.textTheme.labelSmall,
-              ),
-            Text(
-              lesson.displayTitle,
-              style: compact ? theme.textTheme.titleMedium : null,
-            ),
-          ],
+        title: _LessonTitle(
+          lesson: lesson,
+          compact: compact,
+          onRead: () => _openReader(lesson),
         ),
         actions: [
           if (!compact)
@@ -1165,6 +1179,85 @@ class _LessonDetailViewState extends State<LessonDetailView> {
                   ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+/// The word list's app bar title: the lesson's unit, if any, over its name.
+/// A lesson with text is a button that opens it in the reader (#539), with
+/// a book icon after the name on a wide screen to show it can be tapped; a
+/// lesson with no text (such as an imported word list) is plain text.
+class _LessonTitle extends StatelessWidget {
+  final Lesson lesson;
+  final bool compact;
+  final VoidCallback onRead;
+
+  /// The width under which the book icon is left out: its size, the gap
+  /// before it and the padding, with a few pixels of the name.
+  static const _minWidthWithIcon = 48.0;
+
+  const _LessonTitle({
+    required this.lesson,
+    required this.compact,
+    required this.onRead,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final unit = lesson.effectiveUnitTitle;
+    final names = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        if (unit != null) Text(unit, style: theme.textTheme.labelSmall),
+        Text(
+          lesson.displayTitle,
+          style: compact ? theme.textTheme.titleMedium : null,
+        ),
+      ],
+    );
+    if (lesson.markdownContent.trim().isEmpty) return names;
+    // A button to screen readers too, named for what it does, in a node of
+    // its own: the app bar's title is otherwise one header.
+    return Semantics(
+      container: true,
+      button: true,
+      label: 'Read lesson',
+      child: Tooltip(
+        message: 'Read lesson',
+        excludeFromSemantics: true,
+        child: InkWell(
+          borderRadius: BorderRadius.circular(8),
+          onTap: onRead,
+          // A phone's app bar is crowded already (Add, Study, Mistakes), so
+          // there the name keeps all the room and has no icon; the same when
+          // large text leaves the title less room than the icon needs. The
+          // title can still be tapped.
+          child: LayoutBuilder(
+            builder: (context, constraints) {
+              if (compact || constraints.maxWidth < _minWidthWithIcon) {
+                return names;
+              }
+              return Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Flexible(child: names),
+                    const SizedBox(width: 6),
+                    Icon(
+                      Icons.menu_book_outlined,
+                      size: 20,
+                      color: theme.colorScheme.primary,
+                    ),
+                  ],
+                ),
+              );
+            },
+          ),
+        ),
       ),
     );
   }
