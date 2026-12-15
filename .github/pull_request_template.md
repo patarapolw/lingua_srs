@@ -32,7 +32,7 @@ A box only for what neither can show, such as how something looks on a phone, ti
 - Unticked boxes, for Android and the web version only. The person reviewing ticks them.
 - Say what state to set up, what to do and what it should show, so the reviewer can use their own data or another way to get there.
 - Sample lessons go in a PR comment, not here (this becomes the merge commit): each in a collapsed <details> block, title starting with the PR number.
-- If the change could also affect desktop or iOS, say so in one line, without a checkbox.
+- If the change could also affect Windows, say so in one line, without a checkbox. Leave out iOS, macOS and Linux: they aren't release targets.
 - A sync check gets no checkbox here either: say in one line that it is in #330, and add it there as an unticked box linking this PR.
 - A web check goes in tool/web_checks/run.mjs; a box here only for what it can't check, saying it's for the web.
 -->
