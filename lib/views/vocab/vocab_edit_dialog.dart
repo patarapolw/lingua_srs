@@ -904,6 +904,51 @@ class _VocabEditDialogState extends State<VocabEditDialog>
     return lessons;
   }
 
+  /// The ⋮ menu's button, where *Open lesson ›* opens its second menu.
+  final GlobalKey _moreMenuKey = GlobalKey();
+
+  /// *Open lesson ›* in the ⋮ menu of a word in several lessons: a second
+  /// menu, where the first opened, lists them; picking one opens it.
+  Future<void> _pickLessonToOpen() async {
+    final lessons = _lessonsOfWord(context.read<AppProvider>());
+    final button = _moreMenuKey.currentContext?.findRenderObject();
+    final overlay = Navigator.of(context).overlay?.context.findRenderObject();
+    if (button is! RenderBox || overlay is! RenderBox || lessons.isEmpty) {
+      return;
+    }
+    final position = RelativeRect.fromRect(
+      Rect.fromPoints(
+        button.localToGlobal(Offset.zero, ancestor: overlay),
+        button.localToGlobal(
+          button.size.bottomRight(Offset.zero),
+          ancestor: overlay,
+        ),
+      ),
+      Offset.zero & overlay.size,
+    );
+    final lessonId = await showMenu<String>(
+      context: context,
+      position: position,
+      items: [
+        for (final lesson in lessons)
+          PopupMenuItem(
+            key: ValueKey('open-lesson-${lesson.id}'),
+            value: lesson.id,
+            child: ListTile(
+              leading: const Icon(Icons.menu_book_outlined),
+              title: Text(
+                lesson.displayTitle,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+              ),
+              contentPadding: EdgeInsets.zero,
+            ),
+          ),
+      ],
+    );
+    if (lessonId != null && mounted) _openLesson(lessonId);
+  }
+
   /// *Open lesson* in the ⋮ menu (#527): closes the editor, asking first
   /// about edits not saved as Close does, then opens the lesson [lessonId]
   /// at this word in its vocabulary list.
@@ -1021,8 +1066,8 @@ class _VocabEditDialogState extends State<VocabEditDialog>
   /// saved ([VocabItem.copyAsNewWord]), to be saved as a new word in the
   /// same lesson. Edits not yet saved here are not in the copy, and stay
   /// here to be saved or dropped.
-  /// The title bar's ⋮ menu of a saved word: *Open lesson* for each lesson
-  /// the word is in (#527), *Copy as new word*, with
+  /// The title bar's ⋮ menu of a saved word: *Open lesson* (#527), with a
+  /// second menu of lessons for a word in several, *Copy as new word*, with
   /// AI features on, *Split off another sense…* (#377), off without a key,
   /// and *Undo split…* when the word was split from or into another (#478).
   Widget _moreMenu() {
@@ -1031,11 +1076,13 @@ class _VocabEditDialogState extends State<VocabEditDialog>
     final updatable = provider.updatableSplitsOf(widget.vocab.id);
     final lessons = _lessonsOfWord(provider);
     return PopupMenuButton<String>(
+      key: _moreMenuKey,
       tooltip: 'More word actions',
       onSelected: (action) => switch (action) {
         _ when action.startsWith(_openLessonAction) => _openLesson(
           action.substring(_openLessonAction.length),
         ),
+        'open-lessons' => _pickLessonToOpen(),
         'copy' => _copyAsNewWord(),
         'split' => _splitOffSense(),
         'undo-split' => _undoSplit(),
@@ -1046,19 +1093,31 @@ class _VocabEditDialogState extends State<VocabEditDialog>
         _ => null,
       },
       itemBuilder: (_) => [
-        // One for each lesson of a word shared by several, named under it.
-        for (final lesson in lessons)
+        // A word in one lesson names it under the item; a word shared by
+        // several opens a second menu of them.
+        if (lessons.length == 1)
           PopupMenuItem(
-            key: ValueKey('open-lesson-${lesson.id}'),
-            value: '$_openLessonAction${lesson.id}',
+            key: ValueKey('open-lesson-${lessons.single.id}'),
+            value: '$_openLessonAction${lessons.single.id}',
             child: ListTile(
               leading: const Icon(Icons.menu_book_outlined),
               title: const Text('Open lesson'),
               subtitle: Text(
-                lesson.displayTitle,
+                lessons.single.displayTitle,
                 maxLines: 2,
                 overflow: TextOverflow.ellipsis,
               ),
+              contentPadding: EdgeInsets.zero,
+            ),
+          )
+        else if (lessons.length > 1)
+          const PopupMenuItem(
+            key: ValueKey('open-lessons'),
+            value: 'open-lessons',
+            child: ListTile(
+              leading: Icon(Icons.menu_book_outlined),
+              title: Text('Open lesson'),
+              trailing: Icon(Icons.chevron_right),
               contentPadding: EdgeInsets.zero,
             ),
           ),

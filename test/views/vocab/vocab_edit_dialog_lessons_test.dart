@@ -65,9 +65,17 @@ Future<void> _openMenu(WidgetTester tester) async {
 /// The ⋮ menu's *Open lesson* of [lesson].
 Finder _item(Lesson lesson) => find.byKey(ValueKey('open-lesson-${lesson.id}'));
 
-/// Picks *Open lesson* of [lesson] from the ⋮ menu.
+/// *Open lesson ›*, of a word in several lessons.
+final _openLessons = find.byKey(const ValueKey('open-lessons'));
+
+/// Picks *Open lesson* of [lesson] from the ⋮ menu, through its second
+/// menu when the word is in several lessons.
 Future<void> _openLesson(WidgetTester tester, Lesson lesson) async {
   await _openMenu(tester);
+  if (_openLessons.evaluate().isNotEmpty) {
+    await tester.tap(_openLessons);
+    await tester.pumpAndSettle();
+  }
   await tester.tap(_item(lesson));
   await tester.pumpAndSettle();
 }
@@ -101,7 +109,24 @@ void main() {
     expect(find.text('Open lesson'), findsNothing, reason: 'only in the menu');
     await _openMenu(tester);
 
-    expect(find.text('Open lesson'), findsNWidgets(2));
+    // One item, at the top, with a second menu of the lessons.
+    expect(find.text('Open lesson'), findsOneWidget);
+    expect(_item(first), findsNothing);
+    expect(
+      find.descendant(
+        of: _openLessons,
+        matching: find.byIcon(Icons.chevron_right),
+      ),
+      findsOneWidget,
+    );
+    expect(
+      tester.getTopLeft(_openLessons).dy,
+      lessThan(tester.getTopLeft(find.text('Copy as new word')).dy),
+    );
+    await tester.tap(_openLessons);
+    await tester.pumpAndSettle();
+
+    expect(find.text('Copy as new word'), findsNothing, reason: 'replaced');
     expect(
       find.descendant(of: _item(first), matching: find.text('PR527 A')),
       findsOneWidget,
@@ -115,10 +140,30 @@ void main() {
       lessThan(tester.getTopLeft(_item(food)).dy),
       reason: 'the lesson the editor was opened from comes first',
     );
+
+    // Dismissing it leaves the editor open.
+    await tester.tapAt(const Offset(5, 5));
+    await tester.pumpAndSettle();
+    expect(find.byType(VocabEditDialog), findsOneWidget);
+    expect(find.byType(LessonDetailView), findsNothing);
+  });
+
+  testWidgets('a word in one lesson names it in the menu itself', (
+    tester,
+  ) async {
+    final provider = await loadedProvider(tester);
+    final lesson = await _import(tester, provider, _sushiLesson('PR527 A'));
+    await _openEditor(tester, provider, lesson, _sushi(lesson));
+    await _openMenu(tester);
+
+    expect(_openLessons, findsNothing);
     expect(
-      tester.getTopLeft(_item(food)).dy,
-      lessThan(tester.getTopLeft(find.text('Copy as new word')).dy),
-      reason: 'the lessons come first in the menu',
+      find.descendant(of: _item(lesson), matching: find.text('Open lesson')),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(of: _item(lesson), matching: find.text('PR527 A')),
+      findsOneWidget,
     );
   });
 
@@ -278,6 +323,10 @@ void main() {
         addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
         await tester.pumpAndSettle();
         await _openMenu(tester);
+        expect(tester.takeException(), isNull);
+        expect(_onScreen(tester, _openLessons), isTrue);
+        await tester.tap(_openLessons);
+        await tester.pumpAndSettle();
 
         expect(tester.takeException(), isNull);
         for (final lesson in [a, b]) {
