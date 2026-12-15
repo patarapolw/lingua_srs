@@ -180,34 +180,44 @@ void main() {
     expect(find.text('open'), findsOneWidget);
   });
 
-  testWidgets('with no room for the book icon, the icon is left out '
-      'instead of overflowing', (tester) async {
-    final (provider, lesson) = await withLesson(tester);
-    // The Study button's label leaves the title next to no room here.
-    await pumpOpened(
-      tester,
-      provider,
-      LessonDetailView(lessonId: lesson.id),
-      size: const Size(360, 640),
-      textScale: 1.3,
-    );
-    expect(tester.takeException(), isNull);
-    expect(
-      find.descendant(
-        of: find.byType(AppBar),
-        matching: find.byIcon(Icons.menu_book_outlined),
-      ),
-      findsNothing,
-    );
-    // The title is still the button that opens the reader.
-    expect(readLesson, findsOneWidget);
-  });
-
   // At text scale 1.3 the test font is about 2.6 times as wide as a phone's,
-  // so on a phone the Study button leaves the title no room at all; a
-  // phone's normal text size is checked at 0.5 (see AGENTS.md).
+  // so 0.5 stands for a phone's normal text size (see AGENTS.md).
+  for (final textScale in [0.5, 1.3]) {
+    testWidgets('on a phone at text scale $textScale, the title has no book '
+        'icon, keeps its room, and still opens the reader', (tester) async {
+      final (provider, lesson) = await withLesson(tester);
+      await pumpOpened(
+        tester,
+        provider,
+        LessonDetailView(lessonId: lesson.id),
+        size: const Size(360, 640),
+        textScale: textScale,
+      );
+      expect(tester.takeException(), isNull);
+      expect(
+        find.descendant(
+          of: find.byType(AppBar),
+          matching: find.byIcon(Icons.menu_book_outlined),
+        ),
+        findsNothing,
+      );
+      expect(readLesson, findsOneWidget);
+      if (textScale == 0.5) {
+        // A short name is shown whole, as it was before the title opened
+        // the reader.
+        final name = tester.renderObject<RenderParagraph>(
+          find.text('Eating out'),
+        );
+        expect(name.didExceedMaxLines, isFalse);
+        expect(name.size.width, greaterThan(0));
+        await tester.tap(readLesson);
+        await tester.pumpAndSettle();
+        expect(find.byType(LessonReaderView), findsOneWidget);
+      }
+    });
+  }
+
   for (final (name, size, textScale) in [
-    ('a phone', const Size(360, 640), 0.5),
     ('the foldable unfolded', const Size(750, 832), 1.3),
     ('the foldable on its side', const Size(832, 750), 1.3),
     ('a desktop window', const Size(1440, 900), 1.3),

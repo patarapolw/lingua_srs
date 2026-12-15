@@ -1186,8 +1186,8 @@ class _LessonDetailViewState extends State<LessonDetailView> {
 
 /// The word list's app bar title: the lesson's unit, if any, over its name.
 /// A lesson with text is a button that opens it in the reader (#539), with
-/// a book icon after the name to show it can be tapped; a lesson with no
-/// text (such as an imported word list) is plain text.
+/// a book icon after the name on a wide screen to show it can be tapped; a
+/// lesson with no text (such as an imported word list) is plain text.
 class _LessonTitle extends StatelessWidget {
   final Lesson lesson;
   final bool compact;
@@ -1231,12 +1231,15 @@ class _LessonTitle extends StatelessWidget {
         child: InkWell(
           borderRadius: BorderRadius.circular(8),
           onTap: onRead,
-          // With large text on a phone, the app bar's buttons can leave the
-          // title less room than the icon needs: the title alone is shown,
-          // and can still be tapped.
+          // A phone's app bar is crowded already (Add, Study, Mistakes), so
+          // there the name keeps all the room and has no icon; the same when
+          // large text leaves the title less room than the icon needs. The
+          // title can still be tapped.
           child: LayoutBuilder(
             builder: (context, constraints) {
-              if (constraints.maxWidth < _minWidthWithIcon) return names;
+              if (compact || constraints.maxWidth < _minWidthWithIcon) {
+                return names;
+              }
               return Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
                 child: Row(
