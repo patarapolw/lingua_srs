@@ -647,7 +647,8 @@ async function wordLessons(app) {
 /// #526: the Sentence Pool's sentence editor lists the words that use the
 /// sentence in its More ⋮ menu, each with its lesson, and one opens the
 /// word in the word editor on top of it; closing that returns to the
-/// sentence. Two lessons' words, not in the demo, share 刺身に醤油をつけます. Fails if anything
+/// sentence. Two lessons' words, not in the demo, share 刺身に醤油をつけます,
+/// and so do 30 words of a third, so the menu must scroll in the window. Fails if anything
 /// reaches past the window's edge.
 async function sentenceWords(app) {
   await app.tap('Language:');
@@ -663,6 +664,21 @@ async function sentenceWords(app) {
   await app.importLessons([
     lesson('Web check fish', 'nouns', '刺身', 'さしみ', 'sashimi', '**刺身**に醤油をつけます'),
     lesson('Web check sauces', 'nouns', '醤油', 'しょうゆ', 'soy sauce', '刺身に**醤油**をつけます'),
+    {
+      // 30 more words with the sentence, so that the menu is taller than
+      // the window and must scroll inside it.
+      name: 'web-check-many.md',
+      text:
+        '---\ntarget: ja\nmeaning: en\nvocabulary:\n  nouns:\n' +
+        Array.from(
+          { length: 30 },
+          (_, i) =>
+            `    - target: い${String(i).padStart(2, '0')}\n      meaning: blorp ${i}\n` +
+            '      examples:\n        - target: "刺身に醤油を**つけ**ます"\n' +
+            '          meaning: I put soy sauce on sashimi\n',
+        ).join('') +
+        '---\n\n# Web check many\n',
+    },
   ]);
   await app.tap(/^Sentence/, { role: 'tab', settle: 700 });
   await app.page.getByRole('textbox', { name: 'Search sentences' }).focus();

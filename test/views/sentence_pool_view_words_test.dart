@@ -302,6 +302,78 @@ vocabulary:
     await closed(tester);
   });
 
+  /// A provider with one Japanese lesson, *Many*, of [count] words, each
+  /// with the example 寿司を食べます.
+  Future<AppProvider> withManyWords(WidgetTester tester, int count) async {
+    final provider = await loadedProvider(tester);
+    final words = StringBuffer();
+    for (var i = 0; i < count; i++) {
+      final n = i.toString().padLeft(2, '0');
+      words.write(
+        '    - target: 語$n\n'
+        '      meaning: word $n\n'
+        '      examples:\n'
+        '        - target: "**寿司**を食べます"\n'
+        '          meaning: I eat sushi\n',
+      );
+    }
+    final lesson = await tester.runAsync(
+      () => provider.importYaml(
+        '---\ntarget: ja\nmeaning: en\nvocabulary:\n  nouns:\n'
+        '$words---\n# Many\n',
+      ),
+    );
+    expect(lesson!.vocabularies, hasLength(count));
+    expect(provider.sentences, hasLength(1));
+    return provider;
+  }
+
+  for (final (name, size) in [
+    ('a phone', const Size(360, 640)),
+    ('a desktop window', const Size(1440, 900)),
+  ]) {
+    testWidgets('on $name, a sentence used by 40 words has a menu that fits '
+        'the screen and scrolls to the last word', (tester) async {
+      final provider = await withManyWords(tester, 40);
+      await pumpPool(tester, provider, size: size, textScale: 1.3);
+      await openEditor(tester);
+      await openMore(tester);
+      expect(tester.takeException(), isNull);
+
+      // The menu stays inside the window, starting at the first word.
+      final menu = find.byWidgetPredicate((w) => w is PopupMenuItem<int>);
+      final screen = Offset.zero & size;
+      for (final element in menu.evaluate()) {
+        final box = element.renderObject! as RenderBox;
+        if (!box.hasSize) continue;
+        final rect = box.localToGlobal(Offset.zero) & box.size;
+        // Items laid out off screen are scrolled out of the menu's view.
+        if (rect.top >= size.height || rect.bottom <= 0) continue;
+        expect(rect.left, greaterThanOrEqualTo(0));
+        expect(rect.right, lessThanOrEqualTo(size.width));
+      }
+      expect(screen.contains(tester.getCenter(find.text('語00'))), isTrue);
+      expect(find.text('語39').hitTestable(), findsNothing);
+
+      final scrollable = find
+          .ancestor(of: find.text('語00'), matching: find.byType(Scrollable))
+          .first;
+      await tester.scrollUntilVisible(
+        find.text('語39'),
+        200,
+        scrollable: scrollable,
+      );
+      await tester.pumpAndSettle();
+      expect(screen.contains(tester.getCenter(find.text('語39'))), isTrue);
+      await tester.tap(find.text('語39'));
+      await tester.pumpAndSettle();
+      final editor = tester.widget<VocabEditDialog>(
+        find.byType(VocabEditDialog),
+      );
+      expect(editor.vocab.targetWord, '語39');
+    });
+  }
+
   for (final (name, size) in [
     ('a phone', const Size(360, 640)),
     ('the foldable unfolded', const Size(750, 832)),
