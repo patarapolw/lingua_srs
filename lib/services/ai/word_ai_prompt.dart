@@ -21,6 +21,9 @@ class WordAiPrompt {
   /// is the chat's first, and it also mentions the word's other common
   /// meanings and readings ([otherSensesInstructions]); later answers only
   /// do when asked, so a long chat doesn't repeat them.
+  ///
+  /// [translation] is given as the saved meaning, which may be the wrong
+  /// sense: the example sentence decides ([savedMeaningInstructions]).
   static String systemPrompt({
     required String targetLanguage,
     required String meaningLanguage,
@@ -35,17 +38,30 @@ class WordAiPrompt {
   }) {
     final sentence = _clean(sentenceTarget);
     final sentenceMeaning = _clean(sentenceTranslation);
+    final hasSavedExamples = savedExamples?.isNotEmpty == true;
     return [
       'You are a helpful language-learning tutor.',
       'The learner is studying $targetLanguage with $meaningLanguage support.',
-      'Vocabulary: "$targetWord"${_reading(reading)} means "$translation".',
+      'Vocabulary: "$targetWord"${_reading(reading)} is saved with the '
+          'meaning "$translation".',
       if (sentence != null)
         'Example sentence: "$sentence"${_translation(sentenceMeaning)}.',
+      savedMeaningInstructions(
+        targetWord: targetWord,
+        hasSentence: sentence != null,
+        hasSavedExamples: hasSavedExamples,
+      ),
       if (sentence != null) ...[
         'Earlier messages in this conversation may be about other example sentences of this vocabulary. "This sentence" means the one above.',
         'The latest question starts with a "$contextLabel" note. If it differs from earlier messages, the learner has moved on to that sentence: answer about it, not about an earlier one.',
+        'Answer questions about this vocabulary and example sentence clearly. Explain nuances and usage when useful.',
+      ] else ...[
+        'Answer questions about this vocabulary clearly. Explain nuances and usage when useful.',
+        if (hasSavedExamples)
+          'The learner is not looking at an example sentence. The saved '
+              'example sentences listed below are for reference: none of '
+              'them is "this sentence".',
       ],
-      'Answer questions about this vocabulary and example sentence clearly. Explain nuances and usage when useful.',
       otherSensesInstructions(
         targetWord: targetWord,
         translation: translation,
@@ -71,6 +87,32 @@ class WordAiPrompt {
       ],
     ].join('\n');
   }
+
+  /// How far the AI trusts the word's saved meaning (#340). A meaning
+  /// imported from a dictionary may be the wrong sense: a Pleco import keeps
+  /// the senses of the entry's first part of speech, while its example
+  /// sentences can come from any sense. So the example sentence the learner
+  /// is looking at, or else the saved ones, decide which sense an answer is
+  /// about, and the AI says so in one line when it isn't the saved meaning.
+  static String savedMeaningInstructions({
+    required String targetWord,
+    required bool hasSentence,
+    bool hasSavedExamples = false,
+  }) => [
+    'The saved meaning may be the wrong sense of "$targetWord": it is often '
+        'imported from a dictionary entry with several senses, and the import '
+        'may have kept one that the example sentences do not use.',
+    if (hasSentence)
+      'Trust the example sentence over the saved meaning: answer about the '
+          'sense "$targetWord" has in that sentence. When that sense is not '
+          'the saved meaning, say so in one short line near the start, with a '
+          'short gloss of the sense the sentence uses.'
+    else if (hasSavedExamples)
+      'When most saved example sentences below use "$targetWord" in a sense '
+          'that is not the saved meaning, trust them over the saved meaning, '
+          'and say so in one short line near the start, with a short gloss of '
+          'the sense they use.',
+  ].join(' ');
 
   /// When the AI mentions the meanings and readings of [targetWord] that its
   /// saved meaning, [translation], doesn't cover (#479): in the

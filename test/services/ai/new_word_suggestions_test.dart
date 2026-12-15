@@ -111,6 +111,19 @@ void main() {
       expect(text(otherSenses: true), contains('at most one new word'));
     });
 
+    test('a wrong saved meaning is corrected, not split off (#340)', () {
+      final text = NewWordSuggestions.instructions(
+        targetLanguage: 'zh-CN',
+        meaningLanguage: 'en',
+        targetWord: '虚拟',
+        translation: 'make up; fabricate',
+      );
+
+      expect(text, contains('looks like a wrong sense for the example'));
+      expect(text, contains('suggest no new word for the sense they use'));
+      expect(text, contains('the saved meaning may need correcting'));
+    });
+
     test('are told about other senses in the first answer only', () {
       String prompt({required bool first}) => WordAiPrompt.systemPrompt(
         targetLanguage: 'zh-CN',

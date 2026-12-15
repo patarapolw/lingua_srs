@@ -722,7 +722,10 @@ vocabulary:
       await ask(tester, provider);
 
       expect(prompts, hasLength(1));
-      expect(prompts.single, contains('"사과" (reading: "sagwa") means'));
+      expect(
+        prompts.single,
+        contains('"사과" (reading: "sagwa") is saved with the meaning'),
+      );
       expect(prompts.single, contains(firstLine));
       expect(prompts.single, isNot(contains(laterLine)));
     });
