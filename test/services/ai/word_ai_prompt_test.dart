@@ -115,6 +115,8 @@ void main() {
       );
       expect(prompt, contains('the sense "虚拟" has in that sentence'));
       expect(prompt, contains('in one short line near the start'));
+      // A meaning that fits gets no "matches" line (seen on the phone).
+      expect(prompt, contains('When the saved meaning fits, say nothing'));
       expect(prompt, isNot(contains('saved example sentences below')));
     });
 
@@ -185,6 +187,10 @@ void main() {
       expect(withSaved, isNot(contains('example sentence clearly')));
       expect(withSaved, contains('none of them is "this sentence"'));
       expect(withSaved, contains('trust them over the saved meaning'));
+      expect(
+        withSaved,
+        contains('When the saved meaning fits them, say nothing'),
+      );
       expect(withSaved, isNot(contains('Trust the example sentence')));
 
       for (final none in [null, <String>[]]) {

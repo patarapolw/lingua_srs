@@ -109,12 +109,14 @@ class WordAiPrompt {
       'Trust the example sentence over the saved meaning: answer about the '
           'sense "$targetWord" has in that sentence. When that sense is not '
           'the saved meaning, say so in one short line near the start, with a '
-          'short gloss of the sense the sentence uses.'
+          'short gloss of the sense the sentence uses. When the saved meaning '
+          'fits, say nothing about it: no line that it matches.'
     else if (hasSavedExamples)
       'When most saved example sentences below use "$targetWord" in a sense '
           'that is not the saved meaning, trust them over the saved meaning, '
           'and say so in one short line near the start, with a short gloss of '
-          'the sense they use.',
+          'the sense they use. When the saved meaning fits them, say nothing '
+          'about it: no line that it matches.',
   ].join(' ');
 
   /// When the AI mentions the meanings and readings of [targetWord] that its
