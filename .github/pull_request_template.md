@@ -30,7 +30,8 @@ The web demo is live, built from main: for a change it shows, add or update chec
 Automate first (AGENTS.md, Rules): behaviour, such as what a tap does or what is saved, goes in a test in test/ or a check in tool/web_checks/run.mjs, named under ## Tests, not here.
 A box only for what neither can show, such as how something looks on a phone, ticked before merging. With none, write "None" and which test covers what a person would have checked.
 - Unticked boxes, for Android and the web version only. The person reviewing ticks them.
-- Say what to do and what it should show. Put sample lessons in a collapsed <details> block, title starting with the PR number.
+- Say what state to set up, what to do and what it should show, so the reviewer can use their own data or another way to get there.
+- Sample lessons go in a PR comment, not here (this becomes the merge commit): each in a collapsed <details> block, title starting with the PR number.
 - If the change could also affect desktop or iOS, say so in one line, without a checkbox.
 - A sync check gets no checkbox here either: say in one line that it is in #330, and add it there as an unticked box linking this PR.
 - A web check goes in tool/web_checks/run.mjs; a box here only for what it can't check, saying it's for the web.
