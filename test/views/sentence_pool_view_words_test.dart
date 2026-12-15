@@ -111,15 +111,19 @@ vocabulary:
     await tester.pump(const Duration(seconds: 1));
   }
 
-  /// Opens the sentence editor's More menu.
-  Future<void> openMore(WidgetTester tester) async {
-    await tester.tap(inEditor(find.byTooltip('More')));
+  /// The sentence editor's *Used by N words* button, which opens the menu
+  /// of the words that use it.
+  final usersButton = find.byKey(const ValueKey('sentence-users-button'));
+
+  /// Opens the menu of the words that use the sentence.
+  Future<void> openWords(WidgetTester tester) async {
+    await tester.tap(usersButton);
     await tester.pumpAndSettle();
   }
 
-  /// Opens the word [word] from the sentence editor's More menu.
+  /// Opens the word [word] from the menu of the words that use the sentence.
   Future<void> openWord(WidgetTester tester, String word) async {
-    await openMore(tester);
+    await openWords(tester);
     await tester.tap(find.text(word));
     await tester.pumpAndSettle();
     expect(find.byType(VocabEditDialog), findsOneWidget);
@@ -132,15 +136,24 @@ vocabulary:
     expect(find.byType(VocabEditDialog), findsNothing);
   }
 
-  testWidgets('the More menu lists each word that uses the sentence, with '
+  testWidgets('the Used by button lists each word that uses the sentence, with '
       'its lesson', (tester) async {
     final provider = await withSharedSentence(tester);
     await pumpPool(tester, provider);
     await openEditor(tester);
 
-    await openMore(tester);
+    expect(
+      inEditor(find.text('Changing the text changes it for all of them.')),
+      findsOneWidget,
+    );
+    await openWords(tester);
     expect(find.text('寿司'), findsOneWidget);
     expect(find.text('Food'), findsOneWidget);
+    // The menu opens under the button.
+    expect(
+      tester.getTopLeft(find.text('寿司')).dy,
+      greaterThan(tester.getBottomLeft(usersButton).dy),
+    );
     expect(find.text('食べる'), findsOneWidget);
     expect(find.text('Verbs'), findsOneWidget);
     // In the order of the lessons, each word above its lesson.
@@ -172,7 +185,7 @@ vocabulary:
     expect(find.text('Edit Sentence'), findsOneWidget);
   });
 
-  testWidgets('a sentence no word uses has no More menu, nor does adding '
+  testWidgets('a sentence no word uses has no Used by button, nor does adding '
       'one', (tester) async {
     final provider = await loadedProvider(tester);
     await tester.runAsync(
@@ -182,7 +195,7 @@ vocabulary:
     );
     await pumpPool(tester, provider);
     await openEditor(tester);
-    expect(inEditor(find.byTooltip('More')), findsNothing);
+    expect(usersButton, findsNothing);
     await tester.tap(find.text('Cancel'));
     await tester.pumpAndSettle();
 
@@ -192,7 +205,7 @@ vocabulary:
     expect(
       find.descendant(
         of: find.byType(AlertDialog),
-        matching: find.byTooltip('More'),
+        matching: find.textContaining('Used by'),
       ),
       findsNothing,
     );
@@ -205,7 +218,7 @@ vocabulary:
     final provider = await withSharedSentence(tester);
     await pumpPool(tester, provider);
     await openEditor(tester);
-    expect(inEditor(find.textContaining('Used by 2 words.')), findsOneWidget);
+    expect(inEditor(find.text('Used by 2 words')), findsOneWidget);
 
     /// Opens [word] from the menu, unlinks it as its editor would, and
     /// closes the editor.
@@ -220,8 +233,8 @@ vocabulary:
     }
 
     await unlink('食べる');
-    expect(inEditor(find.textContaining('Used by 1 word.')), findsOneWidget);
-    await openMore(tester);
+    expect(inEditor(find.text('Used by 1 word')), findsOneWidget);
+    await openWords(tester);
     expect(find.text('寿司'), findsOneWidget);
     expect(find.text('食べる'), findsNothing);
 
@@ -235,7 +248,7 @@ vocabulary:
     await closeWord(tester);
     expect(find.text('Edit Sentence'), findsOneWidget);
     expect(inEditor(find.textContaining('Used by')), findsNothing);
-    expect(inEditor(find.byTooltip('More')), findsNothing);
+    expect(usersButton, findsNothing);
   });
 
   testWidgets('a change the word editor made to the sentence shows in the '
@@ -346,6 +359,29 @@ vocabulary:
     return provider;
   }
 
+  testWidgets('at a short line of text, the warning starts at the edge of '
+      'the Used by button, not centred', (tester) async {
+    final provider = await withSharedSentence(tester);
+    // Text scale 0.5: the warning fits on one line with room to spare.
+    await pumpPool(
+      tester,
+      provider,
+      size: const Size(1440, 900),
+      textScale: 0.5,
+    );
+    await openEditor(tester);
+    expect(
+      tester
+          .getTopLeft(
+            inEditor(
+              find.text('Changing the text changes it for all of them.'),
+            ),
+          )
+          .dx,
+      tester.getTopLeft(usersButton).dx,
+    );
+  });
+
   for (final (name, size) in [
     ('a phone', const Size(360, 640)),
     ('a desktop window', const Size(1440, 900)),
@@ -355,7 +391,7 @@ vocabulary:
       final provider = await withManyWords(tester, 40);
       await pumpPool(tester, provider, size: size, textScale: 1.3);
       await openEditor(tester);
-      await openMore(tester);
+      await openWords(tester);
       expect(tester.takeException(), isNull);
 
       // The menu stays inside the window, starting at the first word.
@@ -398,7 +434,7 @@ vocabulary:
     ('the foldable on its side', const Size(832, 750)),
     ('a desktop window', const Size(1440, 900)),
   ]) {
-    testWidgets('on $name at text scale 1.3, the More menu and its words '
+    testWidgets('on $name at text scale 1.3, the Used by button and its words '
         'are on screen', (tester) async {
       final provider = await withSharedSentence(tester);
       await pumpPool(tester, provider, size: size, textScale: 1.3);
@@ -406,12 +442,22 @@ vocabulary:
       expect(tester.takeException(), isNull);
 
       final screen = Offset.zero & size;
-      final more = inEditor(find.byTooltip('More'));
-      expect(screen.contains(tester.getCenter(more)), isTrue);
+      expect(screen.contains(tester.getCenter(usersButton)), isTrue);
+      // The warning under the button starts at the same edge.
+      expect(
+        tester
+            .getTopLeft(
+              inEditor(
+                find.text('Changing the text changes it for all of them.'),
+              ),
+            )
+            .dx,
+        tester.getTopLeft(usersButton).dx,
+      );
       // The dialog's title is still there beside it.
       expect(tester.getRect(find.text('Edit Sentence')).width, greaterThan(0));
 
-      await openMore(tester);
+      await openWords(tester);
       expect(tester.takeException(), isNull);
       for (final word in ['寿司', '食べる']) {
         expect(screen.contains(tester.getCenter(find.text(word))), isTrue);

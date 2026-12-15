@@ -54,38 +54,62 @@ class _SentencePoolViewState extends State<SentencePoolView> {
   int _usageCount(AppProvider provider, Sentence sentence) =>
       _usersOf(provider, sentence).length;
 
-  /// The sentence editor's More ⋮ menu: an item for each word that uses
-  /// [sentence], opening it in the word editor on top of this one (#526).
-  /// Its items are worked out when it opens, so a word unlinked from the
-  /// sentence in its editor is gone from the menu the next time.
-  /// [afterEdit] runs when a word editor opened from it closes.
-  Widget _usersMenu(Sentence sentence, {required VoidCallback afterEdit}) =>
-      PopupMenuButton<int>(
-        key: const ValueKey('sentence-users-menu'),
-        tooltip: 'More',
-        icon: const Icon(Icons.more_vert),
-        itemBuilder: (menuContext) {
-          final users = _usersOf(context.read<AppProvider>(), sentence);
-          return [
-            for (final (index, user) in users.indexed)
-              PopupMenuItem<int>(
-                value: index,
-                onTap: () async {
-                  await VocabEditDialog.show(
-                    context,
-                    user.vocab,
-                    lessonId: user.lesson.id,
-                  );
-                  afterEdit();
-                },
-                child: _WordMenuLabel(
-                  word: user.vocab.targetWord,
-                  lessonTitle: user.lesson.displayTitle,
-                ),
+  /// The sentence editor's *Used by N words* button: it opens a menu under
+  /// it with an item for each word that uses [sentence], opening the word in
+  /// the word editor on top of this one (#526). The items are worked out
+  /// when it opens, so a word unlinked from the sentence in its editor is
+  /// gone from the menu the next time. [afterEdit] runs when a word editor
+  /// opened from it closes.
+  Widget _usersButton(
+    BuildContext context,
+    Sentence sentence,
+    int usage, {
+    required VoidCallback afterEdit,
+  }) {
+    final theme = Theme.of(context);
+    final color = theme.colorScheme.primary;
+    return PopupMenuButton<int>(
+      key: const ValueKey('sentence-users-button'),
+      tooltip: 'Open a word that uses this sentence',
+      position: PopupMenuPosition.under,
+      itemBuilder: (_) {
+        final users = _usersOf(this.context.read<AppProvider>(), sentence);
+        return [
+          for (final (index, user) in users.indexed)
+            PopupMenuItem<int>(
+              value: index,
+              onTap: () async {
+                await VocabEditDialog.show(
+                  this.context,
+                  user.vocab,
+                  lessonId: user.lesson.id,
+                );
+                afterEdit();
+              },
+              child: _WordMenuLabel(
+                word: user.vocab.targetWord,
+                lessonTitle: user.lesson.displayTitle,
               ),
-          ];
-        },
-      );
+            ),
+        ];
+      },
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 8),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Flexible(
+              child: Text(
+                'Used by $usage ${usage == 1 ? 'word' : 'words'}',
+                style: theme.textTheme.labelLarge?.copyWith(color: color),
+              ),
+            ),
+            Icon(Icons.arrow_drop_down, color: color),
+          ],
+        ),
+      ),
+    );
+  }
 
   Future<void> _confirmDelete(AppProvider provider, Sentence sentence) async {
     final usage = _usageCount(provider, sentence);
@@ -131,7 +155,6 @@ class _SentencePoolViewState extends State<SentencePoolView> {
     var useAudio = sentence?.useAudio ?? true;
     final notesCtrl = TextEditingController(text: sentence?.notes ?? '');
     StateSetter? setFieldsState;
-    StateSetter? setTitleState;
 
     // The fields as last loaded from the pool, to tell which ones were
     // edited here.
@@ -176,7 +199,6 @@ class _SentencePoolViewState extends State<SentencePoolView> {
       loaded = now;
       usage = _usageCount(context.read<AppProvider>(), saved);
       setFieldsState?.call(() {});
-      setTitleState?.call(() {});
     }
 
     showDialog(
@@ -221,24 +243,9 @@ class _SentencePoolViewState extends State<SentencePoolView> {
           // Adding a sentence starts in its first field instead.
           autofocus: sentence != null,
           child: AlertDialog(
-            title: sentence == null
-                ? const Text('Add Sentence to Pool')
-                : StatefulBuilder(
-                    builder: (_, setState) {
-                      setTitleState = setState;
-                      return Row(
-                        children: [
-                          const Expanded(child: Text('Edit Sentence')),
-                          // The words that use it, to open (#526).
-                          if (usage > 0)
-                            _usersMenu(
-                              sentence,
-                              afterEdit: () => reloadFromPool(ctx),
-                            ),
-                        ],
-                      );
-                    },
-                  ),
+            title: Text(
+              sentence == null ? 'Add Sentence to Pool' : 'Edit Sentence',
+            ),
             content: StatefulBuilder(
               builder: (ctx, setDialogState) {
                 setFieldsState = setDialogState;
@@ -273,12 +280,25 @@ class _SentencePoolViewState extends State<SentencePoolView> {
                         ),
                       ),
                       if (usage > 0) ...[
-                        const SizedBox(height: 8),
-                        Text(
-                          'Used by $usage ${usage == 1 ? 'word' : 'words'}. '
-                          'Changing the text changes it for all of them.',
-                          style: Theme.of(ctx).textTheme.bodySmall?.copyWith(
-                            color: Theme.of(ctx).colorScheme.error,
+                        const SizedBox(height: 4),
+                        // The words that use it, to open (#526).
+                        Align(
+                          alignment: AlignmentDirectional.centerStart,
+                          child: _usersButton(
+                            ctx,
+                            sentence!,
+                            usage,
+                            afterEdit: () => reloadFromPool(ctx),
+                          ),
+                        ),
+                        // Starts at the edge, like the button above it.
+                        SizedBox(
+                          width: double.infinity,
+                          child: Text(
+                            'Changing the text changes it for all of them.',
+                            style: Theme.of(ctx).textTheme.bodySmall?.copyWith(
+                              color: Theme.of(ctx).colorScheme.error,
+                            ),
                           ),
                         ),
                       ],
@@ -585,7 +605,7 @@ class _SentencePoolViewState extends State<SentencePoolView> {
   }
 }
 
-/// A word in the sentence editor's More menu: the word, with the lesson it
+/// A word in the sentence editor's *Used by N words* menu: the word, with the lesson it
 /// is in under it, since the same word can be in several lessons.
 class _WordMenuLabel extends StatelessWidget {
   final String word;

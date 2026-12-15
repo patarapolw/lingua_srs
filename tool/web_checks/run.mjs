@@ -645,12 +645,14 @@ async function wordLessons(app) {
 }
 
 /// #526: the Sentence Pool's sentence editor lists the words that use the
-/// sentence in its More ⋮ menu, each with its lesson, and one opens the
+/// sentence in a menu under its *Used by N words* button, each with its lesson, and one opens the
 /// word in the word editor on top of it; closing that returns to the
 /// sentence. Two lessons' words, not in the demo, share 刺身に醤油をつけます,
 /// and so do 30 words of a third, so the menu must scroll in the window. Fails if anything
 /// reaches past the window's edge.
 async function sentenceWords(app) {
+  // The editor's *Used by N words* button, which opens the menu.
+  const usedBy = /Used by \d+ words|Open a word that uses this sentence/;
   await app.tap('Language:');
   await app.tap(/Japanese/, { role: 'menuitem', settle: 1500 });
   const lesson = (title, pos, word, reading, meaning, sentence) => ({
@@ -695,10 +697,10 @@ async function sentenceWords(app) {
   if (app.touch) await card.tap();
   else await card.click();
   await app.page.waitForTimeout(1000);
-  await app.button('More').waitFor();
+  await app.button(usedBy).waitFor();
   await app.shot('editor');
   const cut = await app.overflowing();
-  await app.tap('More');
+  await app.tap(usedBy);
   await app.button(/醤油/, { role: 'menuitem' }).waitFor();
   await app.shot('words');
   cut.push(...(await app.overflowing()));
@@ -712,7 +714,7 @@ async function sentenceWords(app) {
   cut.push(...(await app.overflowing()));
   await app.tap('Close', { settle: 1000 });
   // Back in the sentence editor, whose menu still lists the word.
-  await app.tap('More');
+  await app.tap(usedBy);
   await app.button(/醤油/, { role: 'menuitem' }).waitFor();
   expect(cut.length === 0, `past the screen's edge:\n  ${[...new Set(cut)].join('\n  ')}`);
 }
