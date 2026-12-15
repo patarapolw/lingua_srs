@@ -29,6 +29,7 @@ import '../../widgets/unsaved_changes_scope.dart';
 import 'ai_settings_dialog.dart';
 import 'all_questions_sheet.dart';
 import 'related_ai_discussions_sheet.dart';
+import '../lesson/lesson_detail_view.dart';
 import '../vocab/split_update_dialog.dart';
 import '../vocab/vocab_edit_dialog.dart';
 import '../yaml_import_view.dart';
@@ -65,6 +66,14 @@ class AiDiscussionDialog extends StatefulWidget {
   /// read-only, and can be continued without it.
   final bool orphaned;
 
+  /// Whether the header offers to open the word this chat is about in the
+  /// word editor, or the lesson a lesson chat is about (#528). True for a
+  /// chat opened from a list of saved chats (Recent Discussions, Related
+  /// discussions); false where the chat was opened from its own word's
+  /// editor, its own lesson or a study session, which opening would leave
+  /// or open again on top of itself.
+  final bool canOpenSource;
+
   const AiDiscussionDialog({
     super.key,
     required this.discussionId,
@@ -78,6 +87,7 @@ class AiDiscussionDialog extends StatefulWidget {
     this.lesson,
     this.vocab,
     this.orphaned = false,
+    this.canOpenSource = false,
   });
 
   /// The label of the chip after the suggested questions that opens the list
@@ -164,7 +174,12 @@ class _AiDiscussionDialogState extends State<AiDiscussionDialog> {
   }
 
   void _openEarlier(AiDiscussionSuggestion suggestion) {
-    final dialog = aiDiscussionDialogFor(suggestion.discussion);
+    // It takes this chat's place, so it opens its word or lesson only
+    // where this chat could.
+    final dialog = aiDiscussionDialogFor(
+      suggestion.discussion,
+      canOpenSource: widget.canOpenSource,
+    );
     Navigator.of(context).pushReplacement(
       DialogRoute<void>(context: context, builder: (_) => dialog),
     );
@@ -180,6 +195,50 @@ class _AiDiscussionDialogState extends State<AiDiscussionDialog> {
     );
     if (chosen == null || !mounted) return;
     await showAiDiscussion(context, chosen);
+  }
+
+  /// The button that opens the word or lesson this chat is about, on top
+  /// of the chat (#528), or null when [AiDiscussionDialog.canOpenSource] is
+  /// false or the word or lesson is gone. Both are looked up by id in
+  /// [lessons], every language's, as they are saved now: the word may have
+  /// been edited, moved or deleted since the chat opened.
+  Widget? _openSourceButton(List<Lesson> lessons) {
+    if (!widget.canOpenSource || widget.orphaned) return null;
+    if (_isLessonChat) {
+      final lessonId = widget.lesson?.id;
+      if (lessonId == null || !lessons.any((l) => l.id == lessonId)) {
+        return null;
+      }
+      return IconButton(
+        tooltip: 'Open lesson',
+        onPressed: _sending ? null : () => _openLesson(lessonId),
+        icon: const Icon(Icons.menu_book_outlined),
+      );
+    }
+    final vocabId = widget.vocab?.id;
+    if (vocabId == null) return null;
+    for (final lesson in lessons) {
+      for (final vocab in lesson.vocabularies) {
+        if (vocab.id != vocabId) continue;
+        return IconButton(
+          tooltip: 'Edit word',
+          onPressed: _sending
+              ? null
+              : () => VocabEditDialog.show(context, vocab, lessonId: lesson.id),
+          icon: const Icon(Icons.edit_outlined),
+        );
+      }
+    }
+    return null;
+  }
+
+  /// Opens the lesson [lessonId] on top of this chat; Back returns to it.
+  void _openLesson(String lessonId) {
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => LessonDetailView(lessonId: lessonId),
+      ),
+    );
   }
 
   /// What the confirmation says is about to be deleted.
@@ -1048,7 +1107,10 @@ class _AiDiscussionDialogState extends State<AiDiscussionDialog> {
   @override
   Widget build(BuildContext context) {
     final provider = context.watch<AppProvider>();
-    if (widget.lesson != null) _forgetStaleVocabularyOffers(provider.lessons);
+    // Every language's lessons: to find this chat's lesson or word by id.
+    final lessons = provider.lessons;
+    if (widget.lesson != null) _forgetStaleVocabularyOffers(lessons);
+    final openSource = _openSourceButton(lessons);
     final messages = provider.getAiDiscussion(widget.discussionId);
     final typedQuestions = _typedQuestions(provider, messages);
     final firstQuestions = _firstQuestions(typedQuestions.keys);
@@ -1104,6 +1166,7 @@ class _AiDiscussionDialogState extends State<AiDiscussionDialog> {
                         ],
                       ),
                     ),
+                    ?openSource,
                     // A lesson chat is about no single word to relate, and a word
                     // that is gone has nothing to relate by.
                     if (!_isLessonChat && !widget.orphaned)
@@ -1421,8 +1484,12 @@ class _AiDiscussionDialogState extends State<AiDiscussionDialog> {
 }
 
 /// The Ask AI dialog for a saved discussion. When its word or lesson is gone
-/// it opens read-only.
-AiDiscussionDialog aiDiscussionDialogFor(AiDiscussionSummary discussion) {
+/// it opens read-only. [canOpenSource] is
+/// [AiDiscussionDialog.canOpenSource].
+AiDiscussionDialog aiDiscussionDialogFor(
+  AiDiscussionSummary discussion, {
+  bool canOpenSource = false,
+}) {
   return AiDiscussionDialog(
     discussionId: discussion.id,
     targetWord: discussion.title,
@@ -1440,15 +1507,17 @@ AiDiscussionDialog aiDiscussionDialogFor(AiDiscussionSummary discussion) {
     lesson: discussion.isLesson ? discussion.lesson : null,
     vocab: discussion.isLesson ? null : discussion.vocab,
     orphaned: discussion.isOrphaned,
+    canOpenSource: canOpenSource,
   );
 }
 
-/// Opens a saved discussion.
+/// Opens a saved discussion picked from a list of them (Recent Discussions,
+/// Related discussions), so it offers to open its word or lesson (#528).
 Future<void> showAiDiscussion(
   BuildContext context,
   AiDiscussionSummary discussion,
 ) async {
-  final dialog = aiDiscussionDialogFor(discussion);
+  final dialog = aiDiscussionDialogFor(discussion, canOpenSource: true);
   await showDialog<void>(context: context, builder: (_) => dialog);
 }
 
