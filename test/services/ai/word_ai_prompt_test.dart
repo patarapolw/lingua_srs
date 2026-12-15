@@ -22,7 +22,7 @@ void main() {
       );
 
       expect(prompt, contains('studying ko with en support'));
-      expect(prompt, contains('"사과" means "apple"'));
+      expect(prompt, contains('"사과" is saved with the meaning "apple"'));
       expect(
         prompt,
         contains(
@@ -45,7 +45,7 @@ void main() {
         expect(prompt, isNot(contains('Example sentence')));
         expect(prompt, isNot(contains(WordAiPrompt.contextLabel)));
         expect(prompt, isNot(contains('This sentence')));
-        expect(prompt, contains('"사과" means "apple"'));
+        expect(prompt, contains('"사과" is saved with the meaning "apple"'));
       }
     });
 
@@ -60,10 +60,15 @@ void main() {
 
       expect(
         prompt('なま'),
-        contains('Vocabulary: "生" (reading: "なま") means "raw".'),
+        contains(
+          'Vocabulary: "生" (reading: "なま") is saved with the meaning "raw".',
+        ),
       );
       for (final blank in ['', '  ']) {
-        expect(prompt(blank), contains('Vocabulary: "生" means "raw".'));
+        expect(
+          prompt(blank),
+          contains('Vocabulary: "生" is saved with the meaning "raw".'),
+        );
         expect(prompt(blank), isNot(contains('reading:')));
       }
     });
@@ -89,6 +94,112 @@ void main() {
       final later = prompt(first: false);
       expect(later, contains('only when the learner asks about them'));
       expect(later, isNot(contains('in one short line')));
+    });
+
+    test('trusts the example sentence over the saved meaning (#340)', () {
+      // 虚拟 imported from Pleco keeps the verb senses, while its sentences
+      // use the adjective, "virtual; fictitious".
+      final prompt = WordAiPrompt.systemPrompt(
+        targetLanguage: 'zh-CN',
+        meaningLanguage: 'en',
+        targetWord: '虚拟',
+        translation: 'make up; fabricate; imitate; simulate',
+        sentenceTarget: '这个故事是**虚拟**的。',
+        sentenceTranslation: 'This is a fictitious story.',
+      );
+
+      expect(prompt, contains('The saved meaning may be the wrong sense'));
+      expect(
+        prompt,
+        contains('Trust the example sentence over the saved meaning'),
+      );
+      expect(prompt, contains('the sense "虚拟" has in that sentence'));
+      expect(prompt, contains('in one short line near the start'));
+      // A meaning that fits gets no "matches" line (seen on the phone).
+      expect(prompt, contains('When the saved meaning fits, say nothing'));
+      expect(prompt, isNot(contains('saved example sentences below')));
+    });
+
+    test('trusts the sentence over the saved meaning in every language, '
+        'however the meaning was saved', () {
+      // A meaning typed in or picked from a dictionary can miss the
+      // sentence's sense as well as a Pleco import: 掛ける saved as "to
+      // hang", 타다 as "to ride", and a language the app has no support for.
+      final cases = [
+        ('ja', '掛ける', 'to hang', '電話を**掛ける**。', 'Make a phone call.'),
+        ('ko', '타다', 'to ride', '커피를 **타다**', 'make coffee'),
+        ('xx', 'foo', 'bar', 'a **foo** sentence', 'a baz sentence'),
+      ];
+      for (final (language, word, meaning, sentence, translation) in cases) {
+        final prompt = WordAiPrompt.systemPrompt(
+          targetLanguage: language,
+          meaningLanguage: 'en',
+          targetWord: word,
+          translation: meaning,
+          sentenceTarget: sentence,
+          sentenceTranslation: translation,
+        );
+        expect(
+          prompt,
+          contains('The saved meaning may be the wrong sense of "$word"'),
+          reason: language,
+        );
+        expect(prompt, contains('typed by the learner'), reason: language);
+        expect(
+          prompt,
+          contains('the sense "$word" has in that sentence'),
+          reason: language,
+        );
+
+        final noSentence = WordAiPrompt.systemPrompt(
+          targetLanguage: language,
+          meaningLanguage: 'en',
+          targetWord: word,
+          translation: meaning,
+          savedExamples: [sentence],
+        );
+        expect(
+          noSentence,
+          contains('trust them over the saved meaning'),
+          reason: language,
+        );
+      }
+    });
+
+    test('without a sentence, the saved examples decide the sense and are '
+        'not "this sentence"', () {
+      String prompt(List<String>? saved) => WordAiPrompt.systemPrompt(
+        targetLanguage: 'zh-CN',
+        meaningLanguage: 'en',
+        targetWord: '供',
+        translation: 'supply; feed',
+        savedExamples: saved,
+      );
+
+      final withSaved = prompt(['**供**不起']);
+      expect(
+        withSaved,
+        contains(
+          'Answer questions about this vocabulary '
+          'clearly.',
+        ),
+      );
+      expect(withSaved, isNot(contains('example sentence clearly')));
+      expect(withSaved, contains('none of them is "this sentence"'));
+      expect(withSaved, contains('trust them over the saved meaning'));
+      expect(
+        withSaved,
+        contains('When the saved meaning fits them, say nothing'),
+      );
+      expect(withSaved, isNot(contains('Trust the example sentence')));
+
+      for (final none in [null, <String>[]]) {
+        final bare = prompt(none);
+        expect(bare, contains('The saved meaning may be the wrong sense'));
+        expect(bare, isNot(contains('"this sentence"')));
+        expect(bare, isNot(contains('trust them over')));
+        expect(bare, isNot(contains('Trust the example sentence')));
+      }
     });
 
     test('leaves out a blank sentence translation', () {

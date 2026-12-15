@@ -55,7 +55,14 @@ class NewWordSuggestions {
           'meaning), you may suggest adding it as a new word. Say so in the '
           'answer, in one sentence. Suggest at most one new word per answer, '
           'and none when the saved meaning already covers the sense; most '
-          'answers suggest none.',
+          'answers suggest none. When the saved meaning looks like a wrong '
+          'sense for the example sentences, not a second sense of the word, '
+          'suggest no new word for the sense they use: say in the answer that '
+          'the saved meaning may need correcting, and to what. An answer that '
+          'says the saved meaning needs correcting has no new word block for '
+          'the sense it should be corrected to; when the saved meaning is a '
+          'real sense that some example sentences use and others use another, '
+          'a new word for the other sense is still allowed.',
       'To suggest one, put at the very end of the answer, after any other '
           'block, this collapsed block in exactly this format, with the blank '
           'lines. `$target` is the new word as written (often the same as '
