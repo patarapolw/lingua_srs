@@ -14,7 +14,7 @@ const _allowed = {
   'lib/views/lesson/lesson_list_view.dart': 1,
   'lib/views/lesson/lesson_reader_view.dart': 3,
   'lib/views/sentence_pool_view.dart': 1,
-  'lib/views/vocab/vocab_edit_dialog.dart': 6,
+  'lib/views/vocab/vocab_edit_dialog.dart': 7,
   'lib/views/vocab/vocab_pool_view.dart': 1,
 };
 

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
@@ -60,7 +62,31 @@ bool _addsToSelection() {
 class LessonDetailView extends StatefulWidget {
   final String lessonId;
 
-  const LessonDetailView({super.key, required this.lessonId});
+  /// The id of a word to scroll to and highlight once the list is shown,
+  /// as when it is opened from the word's editor (#527). Null opens the
+  /// list at its top.
+  final String? focusVocabId;
+
+  const LessonDetailView({
+    super.key,
+    required this.lessonId,
+    this.focusVocabId,
+  });
+
+  /// Opens the lesson [lessonId] scrolled to the word [vocabId], which is
+  /// highlighted for a moment: what a lesson chip in the word editor does.
+  static void openAt(BuildContext context, String lessonId, String vocabId) {
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) =>
+            LessonDetailView(lessonId: lessonId, focusVocabId: vocabId),
+      ),
+    );
+  }
+
+  /// How long the word scrolled to stays highlighted.
+  static const focusHighlight = Duration(seconds: 3);
 
   @override
   State<LessonDetailView> createState() => _LessonDetailViewState();
@@ -100,11 +126,105 @@ class _LessonDetailViewState extends State<LessonDetailView> {
   bool _searchOpen = false;
   final TextEditingController _searchCtrl = TextEditingController();
   final Set<String> _collapsedSections = {};
+  final ScrollController _listController = ScrollController();
+
+  /// The word to scroll to after the next build.
+  String? _pendingFocusId;
+
+  /// The row of the word being scrolled to, which gets [_focusKey].
+  int? _focusRow;
+  final GlobalKey _focusKey = GlobalKey();
+
+  /// The word drawn highlighted, until [_highlightTimer] ends.
+  String? _highlightedId;
+  Timer? _highlightTimer;
+
+  /// The first and last rows built since the list last jumped, which tell
+  /// the scroll to a row not yet built which way to go.
+  int? _firstBuiltRow;
+  int? _lastBuiltRow;
+
+  @override
+  void initState() {
+    super.initState();
+    _pendingFocusId = widget.focusVocabId;
+    _highlightedId = widget.focusVocabId;
+  }
 
   @override
   void dispose() {
     _searchCtrl.dispose();
+    _listController.dispose();
+    _highlightTimer?.cancel();
     super.dispose();
+  }
+
+  /// Scrolls to the word [vocabId] in this list, if it isn't on screen,
+  /// and highlights it: a chip of this lesson in the editor of a word
+  /// opened from here (#527).
+  void _focusWord(String vocabId) {
+    if (!mounted) return;
+    setState(() {
+      _pendingFocusId = vocabId;
+      _highlightedId = vocabId;
+      _highlightTimer?.cancel();
+    });
+  }
+
+  /// Opens the word editor on [vocab]. Its chip of this lesson shows the
+  /// word here instead of opening the lesson again over this screen.
+  Future<bool?> _editVocab(Lesson lesson, VocabItem vocab) {
+    return VocabEditDialog.show(
+      context,
+      vocab,
+      lessonId: lesson.id,
+      openLesson: (context, lessonId, vocabId) => lessonId == lesson.id
+          ? _focusWord(vocabId)
+          : LessonDetailView.openAt(context, lessonId, vocabId),
+    );
+  }
+
+  /// Scrolls the list to [row] of [rowCount], then highlights its word for
+  /// [LessonDetailView.focusHighlight]. Rows are built only near the
+  /// screen, so it jumps to where the row should be, then a screen at a
+  /// time toward it until it is built, then shows it whole.
+  Future<void> _scrollToRow(int row, int rowCount) async {
+    var down = true;
+    for (var attempt = 0; attempt < 60; attempt++) {
+      if (!mounted || !_listController.hasClients) break;
+      final target = _focusKey.currentContext;
+      if (target != null && target.mounted) {
+        await Scrollable.ensureVisible(
+          target,
+          alignment: 0.1,
+          duration: const Duration(milliseconds: 300),
+        );
+        break;
+      }
+      final position = _listController.position;
+      final double offset;
+      if (attempt == 0) {
+        offset = position.maxScrollExtent * row / rowCount;
+      } else {
+        if (_lastBuiltRow != null && row > _lastBuiltRow!) down = true;
+        if (_firstBuiltRow != null && row < _firstBuiltRow!) down = false;
+        offset =
+            position.pixels +
+            (down ? position.viewportDimension : -position.viewportDimension);
+      }
+      _firstBuiltRow = null;
+      _lastBuiltRow = null;
+      position.jumpTo(
+        offset.clamp(position.minScrollExtent, position.maxScrollExtent),
+      );
+      await WidgetsBinding.instance.endOfFrame;
+    }
+    if (!mounted) return;
+    _focusRow = null;
+    _highlightTimer?.cancel();
+    _highlightTimer = Timer(LessonDetailView.focusHighlight, () {
+      if (mounted) setState(() => _highlightedId = null);
+    });
   }
 
   Future<void> _confirmResetLesson(Lesson lesson) async {
@@ -216,8 +336,7 @@ class _LessonDetailViewState extends State<LessonDetailView> {
           child: InkWell(
             key: ValueKey('duplicate-front-${vocab.id}-${direction.name}'),
             borderRadius: BorderRadius.circular(6),
-            onTap: () =>
-                VocabEditDialog.show(context, vocab, lessonId: lesson.id),
+            onTap: () => _editVocab(lesson, vocab),
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -386,6 +505,24 @@ class _LessonDetailViewState extends State<LessonDetailView> {
     }
 
     flattenSections(rootSection, const [], 0);
+
+    // The word to scroll to, once this frame has laid out the list. A
+    // freshly opened lesson has no filter or collapsed section to hide it.
+    if (_pendingFocusId != null) {
+      final row = displayRows.indexWhere(
+        (row) => row is VocabItem && row.id == _pendingFocusId,
+      );
+      _pendingFocusId = null;
+      if (row >= 0) {
+        _focusRow = row;
+        final rowCount = displayRows.length;
+        WidgetsBinding.instance.addPostFrameCallback(
+          (_) => _scrollToRow(row, rowCount),
+        );
+      } else {
+        _highlightedId = null;
+      }
+    }
 
     final compact = MediaQuery.sizeOf(context).width < 700;
     // Each count builds the lesson's mistakes queue, so count once.
@@ -704,9 +841,16 @@ class _LessonDetailViewState extends State<LessonDetailView> {
                     ),
                   )
                 : ListView.builder(
+                    controller: _listController,
                     padding: const EdgeInsets.all(16),
                     itemCount: displayRows.length,
                     itemBuilder: (context, idx) {
+                      if (_firstBuiltRow == null || idx < _firstBuiltRow!) {
+                        _firstBuiltRow = idx;
+                      }
+                      if (_lastBuiltRow == null || idx > _lastBuiltRow!) {
+                        _lastBuiltRow = idx;
+                      }
                       final row = displayRows[idx];
                       if (row is _SectionRow) {
                         final isCollapsed = _collapsedSections.contains(
@@ -764,8 +908,10 @@ class _LessonDetailViewState extends State<LessonDetailView> {
                       }
                       final vocab = row as VocabItem;
                       final sentences = provider.getSentencesForVocab(vocab);
+                      final highlighted = vocab.id == _highlightedId;
 
                       return Padding(
+                        key: idx == _focusRow ? _focusKey : null,
                         padding: EdgeInsets.fromLTRB(
                           vocab.effectiveSectionPath.length * 20.0,
                           4,
@@ -773,9 +919,20 @@ class _LessonDetailViewState extends State<LessonDetailView> {
                           4,
                         ),
                         child: Card(
+                          key: highlighted
+                              ? ValueKey('focused-word-${vocab.id}')
+                              : null,
                           elevation: 1,
+                          // The word opened from its editor stands out for
+                          // a moment (#527).
                           shape: RoundedRectangleBorder(
                             borderRadius: BorderRadius.circular(12),
+                            side: highlighted
+                                ? BorderSide(
+                                    color: theme.colorScheme.primary,
+                                    width: 3,
+                                  )
+                                : BorderSide.none,
                           ),
                           child: Padding(
                             padding: const EdgeInsets.all(16),
@@ -857,11 +1014,7 @@ class _LessonDetailViewState extends State<LessonDetailView> {
                                       onSelected: (action) {
                                         switch (action) {
                                           case 'edit':
-                                            VocabEditDialog.show(
-                                              context,
-                                              vocab,
-                                              lessonId: lesson.id,
-                                            );
+                                            _editVocab(lesson, vocab);
                                           case 'reset':
                                             confirmResetVocabSrs(
                                               context,

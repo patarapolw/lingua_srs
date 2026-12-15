@@ -565,6 +565,68 @@ async function splitUndo(app) {
   expect(cut.length === 0, `past the screen's edge:\n  ${[...new Set(cut)].join('\n  ')}`);
 }
 
+/// #527: the word editor names the lessons of its word, from the Vocab
+/// Pool, and a lesson's chip opens it scrolled to the word. すし is shared
+/// by the demo's Eating Out and a lesson where it comes after 40 other
+/// nouns, so that the lesson opens far down its list. Fails if the word
+/// isn't on screen there, or anything reaches past the window's edge.
+async function wordLessons(app) {
+  await app.tap('Language:');
+  await app.tap(/Japanese/, { role: 'menuitem', settle: 1500 });
+  const fillers = Array.from(
+    { length: 40 },
+    (_, i) => `    - target: あ${String(i).padStart(2, '0')}\n      meaning: blorp ${i}\n`,
+  ).join('');
+  await app.importLessons([
+    {
+      name: 'web-check-food.md',
+      text:
+        `---\ntarget: ja\nmeaning: en\nvocabulary:\n  nouns:\n${fillers}` +
+        '    - target: すし\n      kanji: [寿司, 鮨]\n      meaning: sushi\n' +
+        '---\n\n# Web check food\n',
+    },
+  ]);
+  await app.tap(/^Vocab/, { role: 'tab', settle: 700 });
+  await app.page.getByRole('textbox', { name: 'Search words or meanings' }).focus();
+  await app.page.waitForTimeout(300);
+  await app.page.keyboard.type('sushi');
+  await app.page.waitForTimeout(700);
+  // The word's card: a button on a phone, a labelled group otherwise.
+  const row = app.page.getByRole('button', { name: /すし/ });
+  if (app.touch && (await row.count())) {
+    await row.first().tap();
+  } else {
+    await app.page.getByLabel(/すし/).first().click();
+  }
+  await app.page.waitForTimeout(1200);
+  // Flutter's web semantics give a chip the role of a checkbox, named by
+  // its tooltip.
+  const chip = { role: 'checkbox' };
+  await app.button('Open Eating out at this word', chip).waitFor();
+  await app.button('Open Web check food at this word', chip).waitFor();
+  await app.shot('editor');
+  const cut = await app.overflowing();
+  await app.tap('Open Web check food at this word', { ...chip, settle: 2500 });
+  // The lesson, scrolled down to the word: its card is on screen, and the
+  // first of the nouns before it is not. A card's texts are one label.
+  await app.text('Web check food');
+  const onScreen = async (pattern) =>
+    app.page.evaluate((source) => {
+      const pattern = new RegExp(source);
+      const height = window.innerHeight;
+      return [...document.querySelectorAll('flt-semantics')].some((e) => {
+        const r = e.getBoundingClientRect();
+        const label = e.getAttribute('aria-label') ?? e.textContent;
+        return pattern.test(label) && r.height > 0 && r.top >= 0 && r.bottom <= height;
+      });
+    }, pattern.source);
+  expect(await onScreen(/\bsushi\b/), 'the lesson did not open at すし');
+  expect(!(await onScreen(/\bblorp 0\b/)), 'the lesson opened at its top');
+  await app.shot('lesson-at-word');
+  cut.push(...(await app.overflowing()));
+  expect(cut.length === 0, `past the screen's edge:\n  ${[...new Set(cut)].join('\n  ')}`);
+}
+
 /// Types [text] into the last textbox named [name], replacing what it has.
 /// Keys pressed before the field takes focus are lost (#491), so this
 /// retries until the field holds the text.
@@ -1456,6 +1518,10 @@ const checks = {
   'fold-split-update-kanji': splitUpdateKanji,
   'desktop-split-update-kanji': splitUpdateKanji,
   'desktop-split-update-chinese': splitUpdateChinese,
+  'phone-word-lessons': wordLessons,
+  'fold-word-lessons': wordLessons,
+  'fold-side-word-lessons': wordLessons,
+  'desktop-word-lessons': wordLessons,
 
   async 'desktop-icons'(app) {
     const page = app.page;
