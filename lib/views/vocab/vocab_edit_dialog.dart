@@ -26,10 +26,12 @@ import '../../widgets/emphasis_field.dart';
 import '../../widgets/emphasis_text.dart';
 import '../../widgets/markdown/markdown_content.dart';
 import '../../widgets/markdown/markdown_notes_field.dart';
+import '../../widgets/one_line_chips.dart';
 import '../../widgets/card_direction_chip.dart';
 import '../../widgets/unsaved_changes_scope.dart';
 import '../../widgets/vocab_forms.dart';
 import '../ai/ai_discussion_dialog.dart';
+import '../lesson/lesson_detail_view.dart';
 import 'similar_meanings_dialog.dart';
 import 'similar_search_dialog.dart';
 import 'split_sense_dialog.dart';
@@ -46,6 +48,23 @@ const _needsEmphasis =
 /// The fields of a pool sentence that belong to the sentence itself, not to
 /// the word linking it. Edited from the word editor and applied on Save.
 typedef _SentenceFields = ({String? audioUrl, String? ttsText, String notes});
+
+/// Opens the lesson [lessonId] at the word [vocabId], from a lesson chip in
+/// the word editor's title bar (#527).
+typedef OpenLessonAtWord = void Function(
+  BuildContext context,
+  String lessonId,
+  String vocabId,
+);
+
+/// What the editor closes with when a lesson chip is tapped: it closes
+/// first, asking about unsaved edits as Close does, and the lesson opens
+/// once it has.
+class _OpenLessonRequest {
+  const _OpenLessonRequest(this.lessonId);
+
+  final String lessonId;
+}
 
 class VocabEditDialog extends StatefulWidget {
   final VocabItem vocab;
@@ -78,6 +97,12 @@ class VocabEditDialog extends StatefulWidget {
   /// the card's sentence.
   final bool inStudySession;
 
+  /// Opens a lesson the word is in, from its chip under the title (#527).
+  /// Null opens it as a screen of its own ([LessonDetailView.openAt]); a
+  /// lesson's own list passes one that scrolls to the word in place when
+  /// the chip is of that lesson.
+  final OpenLessonAtWord? openLesson;
+
   const VocabEditDialog({
     super.key,
     required this.vocab,
@@ -87,12 +112,16 @@ class VocabEditDialog extends StatefulWidget {
     this.draftExamples = const [],
     this.splitSuggestion,
     this.inStudySession = false,
+    this.openLesson,
   });
 
   @override
   State<VocabEditDialog> createState() => _VocabEditDialogState();
 
-  /// Shows the dialog. Completes with true when it was saved.
+  /// Shows the dialog. Completes with true when it was saved. When it was
+  /// closed by a lesson chip, opens that lesson at the word with
+  /// [openLesson] (by default [LessonDetailView.openAt]) and completes with
+  /// null.
   static Future<bool?> show(
     BuildContext context,
     VocabItem vocab, {
@@ -102,8 +131,9 @@ class VocabEditDialog extends StatefulWidget {
     List<Sentence> draftExamples = const [],
     NewWordSuggestion? splitSuggestion,
     bool inStudySession = false,
-  }) {
-    return showDialog<bool>(
+    OpenLessonAtWord? openLesson,
+  }) async {
+    final result = await showDialog<Object?>(
       context: context,
       barrierDismissible: false,
       // Its snack bars, such as Undo after a split (#478), show above it.
@@ -120,6 +150,17 @@ class VocabEditDialog extends StatefulWidget {
         ),
       ),
     );
+    if (result is _OpenLessonRequest) {
+      if (context.mounted) {
+        (openLesson ?? LessonDetailView.openAt)(
+          context,
+          result.lessonId,
+          vocab.id,
+        );
+      }
+      return null;
+    }
+    return result is bool ? result : null;
   }
 }
 
@@ -195,6 +236,7 @@ class _VocabEditDialogState extends State<VocabEditDialog>
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final provider = context.watch<AppProvider>();
+    final lessonsOfWord = _lessonsOfWord(provider);
 
     // Edits are lost on leaving without Save: ask first (#280). Cancel and
     // Close go through maybePop so they ask too.
@@ -214,7 +256,12 @@ class _VocabEditDialogState extends State<VocabEditDialog>
             children: [
               // Header
               Padding(
-                padding: const EdgeInsets.fromLTRB(24, 20, 20, 12),
+                padding: EdgeInsets.fromLTRB(
+                  24,
+                  20,
+                  20,
+                  lessonsOfWord.isEmpty ? 12 : 4,
+                ),
                 child: Row(
                   children: [
                     Icon(
@@ -239,6 +286,7 @@ class _VocabEditDialogState extends State<VocabEditDialog>
                   ],
                 ),
               ),
+              if (lessonsOfWord.isNotEmpty) _lessonChips(lessonsOfWord, theme),
               const Divider(height: 1),
 
               // Form Content
@@ -842,6 +890,110 @@ class _VocabEditDialogState extends State<VocabEditDialog>
         child: text,
       ),
     );
+  }
+
+  /// The lessons a saved word is in, to open from its chips: the lesson it
+  /// was opened from first, then the others that share the word (its id),
+  /// in library order. None for a word being added or copied, and none in
+  /// a study session, which opening a lesson would leave.
+  List<Lesson> _lessonsOfWord(AppProvider provider) {
+    if (!_isSaved ||
+        widget.isNew ||
+        widget.copyOf != null ||
+        widget.inStudySession) {
+      return const [];
+    }
+    final id = widget.vocab.id;
+    // A lookup by the word's id: a shared word's lessons are found in
+    // every language's, as [_isSaved] finds the word.
+    final lessons = provider.lessons
+        .where((lesson) => lesson.vocabularies.any((v) => v.id == id))
+        .toList();
+    final opened = lessons.indexWhere((l) => l.id == widget.lessonId);
+    if (opened > 0) lessons.insert(0, lessons.removeAt(opened));
+    return lessons;
+  }
+
+  /// The lessons of the word under the title (#527), on one line: a book
+  /// icon, then a chip for each lesson, as many as fit, then a *+N* chip
+  /// with a menu of the rest. A chip closes the editor, asking first about
+  /// edits not saved as Close does, then opens its lesson at this word in
+  /// its vocabulary list.
+  Widget _lessonChips(List<Lesson> lessons, ThemeData theme) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(24, 0, 20, 12),
+      child: Row(
+        key: const ValueKey('word-lessons'),
+        children: [
+          Icon(
+            Icons.menu_book_outlined,
+            size: 18,
+            color: theme.colorScheme.onSurfaceVariant,
+            semanticLabel: 'In',
+          ),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: OneLineChips(
+                chips: [
+                  for (final lesson in lessons)
+                    ActionChip(
+                      key: ValueKey('open-lesson-${lesson.id}'),
+                      label: Text(
+                        lesson.displayTitle,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                      tooltip: 'Open ${lesson.displayTitle} at this word',
+                      visualDensity: VisualDensity.compact,
+                      onPressed: () => _openLesson(lesson.id),
+                    ),
+                ],
+                overflow: (hidden) =>
+                    _moreLessonsChip(lessons.sublist(lessons.length - hidden)),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// The *+N* chip ending the line of lessons when [hidden] don't fit: a
+  /// menu of them.
+  Widget _moreLessonsChip(List<Lesson> hidden) {
+    return PopupMenuButton<String>(
+      key: ValueKey('more-lessons-${hidden.length}'),
+      tooltip: 'More lessons',
+      onSelected: _openLesson,
+      itemBuilder: (_) => [
+        for (final lesson in hidden)
+          PopupMenuItem(
+            key: ValueKey('open-lesson-item-${lesson.id}'),
+            value: lesson.id,
+            child: ListTile(
+              leading: const Icon(Icons.menu_book_outlined),
+              title: Text(
+                lesson.displayTitle,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+              ),
+              contentPadding: EdgeInsets.zero,
+            ),
+          ),
+      ],
+      child: Chip(
+        label: Text('+${hidden.length}'),
+        visualDensity: VisualDensity.compact,
+      ),
+    );
+  }
+
+  /// Closes the editor, asking first about edits not saved as Close does,
+  /// then opens the lesson [lessonId] at this word.
+  void _openLesson(String lessonId) {
+    Navigator.of(context).maybePop(_OpenLessonRequest(lessonId));
   }
 
   /// One card's switch, with its saved state (New, Due, its interval) and
