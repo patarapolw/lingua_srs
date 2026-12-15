@@ -644,6 +644,30 @@ async function wordLessons(app) {
   expect(cut.length === 0, `past the screen's edge:\n  ${[...new Set(cut)].join('\n  ')}`);
 }
 
+/// #539: a lesson's word list opens its text from its title. The word list
+/// is opened from the reader's View Vocabulary, so its title goes back to
+/// that reader, and Back from the reader returns to the lesson list rather
+/// than to another word list. Fails if anything reaches past the window's
+/// edge.
+async function lessonText(app) {
+  await app.tap('Greetings', { settle: 1500 });
+  await app.tap('View Vocabulary', { settle: 1500 });
+  await app.button(/Read lesson/).waitFor();
+  await app.shot('word-list');
+  const cut = await app.overflowing();
+  await app.tap(/Read lesson/, { settle: 1500 });
+  await app.button('View Vocabulary').waitFor();
+  expect(
+    (await app.page.getByRole('button', { name: /Read lesson/ }).count()) === 0,
+    'the word list is still open under the reader',
+  );
+  await app.shot('reader');
+  cut.push(...(await app.overflowing()));
+  await app.tap('Back', { settle: 1500 });
+  await app.button('Study (').waitFor();
+  expect(cut.length === 0, `past the screen's edge:\n  ${[...new Set(cut)].join('\n  ')}`);
+}
+
 /// Types [text] into the last textbox named [name], replacing what it has.
 /// Keys pressed before the field takes focus are lost (#491), so this
 /// retries until the field holds the text.
@@ -1539,6 +1563,10 @@ const checks = {
   'fold-word-lessons': wordLessons,
   'fold-side-word-lessons': wordLessons,
   'desktop-word-lessons': wordLessons,
+  'phone-lesson-text': lessonText,
+  'fold-lesson-text': lessonText,
+  'fold-side-lesson-text': lessonText,
+  'desktop-lesson-text': lessonText,
 
   async 'desktop-icons'(app) {
     const page = app.page;

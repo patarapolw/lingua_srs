@@ -24,10 +24,16 @@ class LessonReaderView extends StatefulWidget {
   /// `[[Lesson 1#Past tense]]`.
   final String? initialHeading;
 
+  /// Whether the reader was opened from the lesson's own word list (#539).
+  /// *View Vocabulary* then goes back to that list instead of opening
+  /// another on top, so the two screens don't stack up.
+  final bool openedFromWordList;
+
   const LessonReaderView({
     super.key,
     required this.lessonId,
     this.initialHeading,
+    this.openedFromWordList = false,
   });
 
   @override
@@ -72,12 +78,7 @@ class _LessonReaderViewState extends State<LessonReaderView> {
     final headings = content.headings;
     // On a phone, a labelled button leaves no room for the title.
     final compact = MediaQuery.sizeOf(context).width < 700;
-    void openVocabulary() => Navigator.push(
-      context,
-      MaterialPageRoute(
-        builder: (_) => LessonDetailView(lessonId: selectedLesson.id),
-      ),
-    );
+    void openVocabulary() => _openVocabulary(context, selectedLesson);
 
     return PopScope(
       canPop: !_videoFullscreen,
@@ -251,6 +252,22 @@ class _LessonReaderViewState extends State<LessonReaderView> {
     );
   }
 
+  /// Opens [lesson]'s word list, or goes back to it when the reader was
+  /// opened from it ([LessonReaderView.openedFromWordList]).
+  void _openVocabulary(BuildContext context, Lesson lesson) {
+    if (widget.openedFromWordList) {
+      Navigator.pop(context);
+      return;
+    }
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) =>
+            LessonDetailView(lessonId: lesson.id, openedFromReader: true),
+      ),
+    );
+  }
+
   Widget _emptyLessonContent(BuildContext context, Lesson lesson) {
     return Center(
       child: Padding(
@@ -269,14 +286,7 @@ class _LessonReaderViewState extends State<LessonReaderView> {
             FilledButton.icon(
               icon: const Icon(Icons.translate_outlined),
               label: const Text('View Vocabulary'),
-              onPressed: () {
-                Navigator.push(
-                  context,
-                  MaterialPageRoute(
-                    builder: (_) => LessonDetailView(lessonId: lesson.id),
-                  ),
-                );
-              },
+              onPressed: () => _openVocabulary(context, lesson),
             ),
           ],
         ),
