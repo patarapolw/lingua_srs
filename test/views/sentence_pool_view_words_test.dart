@@ -200,24 +200,42 @@ vocabulary:
     await closed(tester);
   });
 
-  testWidgets('a word unlinked from the sentence leaves the menu', (
-    tester,
-  ) async {
+  testWidgets('a word unlinked from the sentence leaves the menu and the '
+      'count, and the menu goes with the last one', (tester) async {
     final provider = await withSharedSentence(tester);
     await pumpPool(tester, provider);
     await openEditor(tester);
+    expect(inEditor(find.textContaining('Used by 2 words.')), findsOneWidget);
 
-    await openWord(tester, '食べる');
-    final verb = provider.lessons
-        .singleWhere((l) => l.title == 'Verbs')
-        .vocabularies
-        .single;
-    verb.sentenceIds.clear();
-    await closeWord(tester);
+    /// Opens [word] from the menu, unlinks it as its editor would, and
+    /// closes the editor.
+    Future<void> unlink(String word) async {
+      await openWord(tester, word);
+      provider.lessons
+          .expand((l) => l.vocabularies)
+          .singleWhere((v) => v.targetWord == word)
+          .sentenceIds
+          .clear();
+      await closeWord(tester);
+    }
 
+    await unlink('食べる');
+    expect(inEditor(find.textContaining('Used by 1 word.')), findsOneWidget);
     await openMore(tester);
     expect(find.text('寿司'), findsOneWidget);
     expect(find.text('食べる'), findsNothing);
+
+    await tester.tap(find.text('寿司'));
+    await tester.pumpAndSettle();
+    provider.lessons
+        .expand((l) => l.vocabularies)
+        .singleWhere((v) => v.targetWord == '寿司')
+        .sentenceIds
+        .clear();
+    await closeWord(tester);
+    expect(find.text('Edit Sentence'), findsOneWidget);
+    expect(inEditor(find.textContaining('Used by')), findsNothing);
+    expect(inEditor(find.byTooltip('More')), findsNothing);
   });
 
   testWidgets('a change the word editor made to the sentence shows in the '

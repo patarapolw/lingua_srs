@@ -115,7 +115,9 @@ class _SentencePoolViewState extends State<SentencePoolView> {
   }
 
   void _showAddEditDialog({Sentence? sentence}) {
-    final usage = sentence == null
+    // How many words use it: updated when a word editor opened from the
+    // More menu closes, since that word may no longer use it.
+    var usage = sentence == null
         ? 0
         : _usageCount(context.read<AppProvider>(), sentence);
     final targetCtrl = TextEditingController(
@@ -129,6 +131,7 @@ class _SentencePoolViewState extends State<SentencePoolView> {
     var useAudio = sentence?.useAudio ?? true;
     final notesCtrl = TextEditingController(text: sentence?.notes ?? '');
     StateSetter? setFieldsState;
+    StateSetter? setTitleState;
 
     // The fields as last loaded from the pool, to tell which ones were
     // edited here.
@@ -171,7 +174,9 @@ class _SentencePoolViewState extends State<SentencePoolView> {
       reload(notesCtrl, loaded.notes, now.notes);
       if (useAudio == loaded.useAudio) useAudio = now.useAudio;
       loaded = now;
+      usage = _usageCount(context.read<AppProvider>(), saved);
       setFieldsState?.call(() {});
+      setTitleState?.call(() {});
     }
 
     showDialog(
@@ -218,16 +223,21 @@ class _SentencePoolViewState extends State<SentencePoolView> {
           child: AlertDialog(
             title: sentence == null
                 ? const Text('Add Sentence to Pool')
-                : Row(
-                    children: [
-                      const Expanded(child: Text('Edit Sentence')),
-                      // The words that use it, to open (#526).
-                      if (usage > 0)
-                        _usersMenu(
-                          sentence,
-                          afterEdit: () => reloadFromPool(ctx),
-                        ),
-                    ],
+                : StatefulBuilder(
+                    builder: (_, setState) {
+                      setTitleState = setState;
+                      return Row(
+                        children: [
+                          const Expanded(child: Text('Edit Sentence')),
+                          // The words that use it, to open (#526).
+                          if (usage > 0)
+                            _usersMenu(
+                              sentence,
+                              afterEdit: () => reloadFromPool(ctx),
+                            ),
+                        ],
+                      );
+                    },
                   ),
             content: StatefulBuilder(
               builder: (ctx, setDialogState) {
