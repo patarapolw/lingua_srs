@@ -1,0 +1,335 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:lingua_srs/models/sentence.dart';
+import 'package:lingua_srs/providers/app_provider.dart';
+import 'package:lingua_srs/services/audio/audio_service.dart';
+import 'package:lingua_srs/views/sentence_pool_view.dart';
+import 'package:lingua_srs/views/vocab/vocab_edit_dialog.dart';
+import 'package:lingua_srs/widgets/emphasis_text.dart';
+import 'package:lingua_srs/widgets/markdown/markdown_notes_field.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:provider/provider.dart';
+
+import '../support/app_harness.dart';
+
+/// Opening the words that use a sentence from its editor in the Sentence
+/// Pool (#526).
+void main() {
+  setUpAppHarness();
+
+  /// The text both words share as an example.
+  const sentenceText = '寿司を食べます';
+
+  /// A provider with two Japanese lessons: *Food* with 寿司 (すし, sushi)
+  /// and *Verbs* with 食べる (たべる, to eat), both with the example
+  /// 寿司を食べます, each stressing its own word.
+  Future<AppProvider> withSharedSentence(WidgetTester tester) async {
+    final provider = await loadedProvider(tester);
+    await tester.runAsync(() async {
+      await provider.importYaml('''
+---
+target: ja
+meaning: en
+vocabulary:
+  nouns:
+    - target: 寿司
+      reading: すし
+      meaning: sushi
+      examples:
+        - target: "**寿司**を食べます"
+          meaning: I eat sushi
+---
+# Food
+''');
+      await provider.importYaml('''
+---
+target: ja
+meaning: en
+vocabulary:
+  verbs:
+    - target: 食べる
+      reading: たべる
+      meaning: to eat
+      examples:
+        - target: "寿司を**食べ**ます"
+          meaning: I eat sushi
+---
+# Verbs
+''');
+    });
+    expect(provider.sentences, hasLength(1));
+    return provider;
+  }
+
+  Sentence shared(AppProvider provider) => provider.sentences.single;
+
+  /// Mounts the Sentence Pool in a window of [size] at [textScale].
+  Future<void> pumpPool(
+    WidgetTester tester,
+    AppProvider provider, {
+    Size size = const Size(1200, 2400),
+    double textScale = 1.0,
+  }) async {
+    tester.view.physicalSize = size;
+    tester.view.devicePixelRatio = 1.0;
+    tester.platformDispatcher.textScaleFactorTestValue = textScale;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    await tester.pumpWidget(
+      MultiProvider(
+        providers: [
+          ChangeNotifierProvider<AppProvider>.value(value: provider),
+          ChangeNotifierProvider<AudioService>(
+            create: (_) => FakeAudioService(),
+          ),
+        ],
+        child: const MaterialApp(home: SentencePoolView()),
+      ),
+    );
+    await tester.pumpAndSettle();
+  }
+
+  Finder inEditor(Finder finder) => find.descendant(
+    of: find.ancestor(
+      of: find.text('Edit Sentence'),
+      matching: find.byType(AlertDialog),
+    ),
+    matching: finder,
+  );
+
+  /// Opens the first sentence of the pool in its editor.
+  Future<void> openEditor(WidgetTester tester) async {
+    await tester.tap(find.byType(EmphasisText).first);
+    await tester.pumpAndSettle();
+    expect(find.text('Edit Sentence'), findsOneWidget);
+  }
+
+  /// Lets a closed sentence editor dispose of its fields, which it does a
+  /// second after closing.
+  Future<void> closed(WidgetTester tester) async {
+    await tester.pumpAndSettle();
+    await tester.pump(const Duration(seconds: 1));
+  }
+
+  /// Opens the sentence editor's More menu.
+  Future<void> openMore(WidgetTester tester) async {
+    await tester.tap(inEditor(find.byTooltip('More')));
+    await tester.pumpAndSettle();
+  }
+
+  /// Opens the word [word] from the sentence editor's More menu.
+  Future<void> openWord(WidgetTester tester, String word) async {
+    await openMore(tester);
+    await tester.tap(find.text(word));
+    await tester.pumpAndSettle();
+    expect(find.byType(VocabEditDialog), findsOneWidget);
+  }
+
+  /// Closes the word editor with Android's system Back.
+  Future<void> closeWord(WidgetTester tester) async {
+    await tester.runAsync(() => tester.binding.handlePopRoute());
+    await tester.pumpAndSettle();
+    expect(find.byType(VocabEditDialog), findsNothing);
+  }
+
+  testWidgets('the More menu lists each word that uses the sentence, with '
+      'its lesson', (tester) async {
+    final provider = await withSharedSentence(tester);
+    await pumpPool(tester, provider);
+    await openEditor(tester);
+
+    await openMore(tester);
+    expect(find.text('寿司'), findsOneWidget);
+    expect(find.text('Food'), findsOneWidget);
+    expect(find.text('食べる'), findsOneWidget);
+    expect(find.text('Verbs'), findsOneWidget);
+    // In the order of the lessons, each word above its lesson.
+    expect(
+      tester.getTopLeft(find.text('寿司')).dy,
+      lessThan(tester.getTopLeft(find.text('Food')).dy),
+    );
+    expect(
+      tester.getTopLeft(find.text('Food')).dy,
+      lessThan(tester.getTopLeft(find.text('食べる')).dy),
+    );
+  });
+
+  testWidgets('a word in the menu opens in the word editor on top of the '
+      'sentence editor, and Back returns to it', (tester) async {
+    final provider = await withSharedSentence(tester);
+    await pumpPool(tester, provider);
+    await openEditor(tester);
+
+    await openWord(tester, '食べる');
+    final editor = tester.widget<VocabEditDialog>(find.byType(VocabEditDialog));
+    expect(editor.vocab.targetWord, '食べる');
+    expect(editor.vocab.reading, 'たべる');
+    final verbs = provider.lessons.singleWhere((l) => l.title == 'Verbs');
+    expect(editor.lessonId, verbs.id);
+    expect(find.text('Edit Sentence'), findsOneWidget);
+
+    await closeWord(tester);
+    expect(find.text('Edit Sentence'), findsOneWidget);
+  });
+
+  testWidgets('a sentence no word uses has no More menu, nor does adding '
+      'one', (tester) async {
+    final provider = await loadedProvider(tester);
+    await tester.runAsync(
+      () => provider.addSentenceToPool(
+        Sentence(targetText: sentenceText, translationText: 'I eat sushi'),
+      ),
+    );
+    await pumpPool(tester, provider);
+    await openEditor(tester);
+    expect(inEditor(find.byTooltip('More')), findsNothing);
+    await tester.tap(find.text('Cancel'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Add Sentence'));
+    await tester.pumpAndSettle();
+    expect(find.text('Add Sentence to Pool'), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byType(AlertDialog),
+        matching: find.byTooltip('More'),
+      ),
+      findsNothing,
+    );
+    await tester.tap(find.text('Cancel'));
+    await closed(tester);
+  });
+
+  testWidgets('a word unlinked from the sentence leaves the menu', (
+    tester,
+  ) async {
+    final provider = await withSharedSentence(tester);
+    await pumpPool(tester, provider);
+    await openEditor(tester);
+
+    await openWord(tester, '食べる');
+    final verb = provider.lessons
+        .singleWhere((l) => l.title == 'Verbs')
+        .vocabularies
+        .single;
+    verb.sentenceIds.clear();
+    await closeWord(tester);
+
+    await openMore(tester);
+    expect(find.text('寿司'), findsOneWidget);
+    expect(find.text('食べる'), findsNothing);
+  });
+
+  testWidgets('a change the word editor made to the sentence shows in the '
+      'fields not edited here, and Save keeps it', (tester) async {
+    final provider = await withSharedSentence(tester);
+    await pumpPool(tester, provider);
+    await openEditor(tester);
+
+    // A note typed here before the word is opened.
+    await tester.tap(inEditor(find.text('Add sentence note')));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      inEditor(
+        find.descendant(
+          of: find.byType(MarkdownNotesField),
+          matching: find.byType(EditableText),
+        ),
+      ),
+      'Polite form.',
+    );
+
+    await openWord(tester, '寿司');
+    // What the word editor saves to the pool sentence, which every word
+    // that uses it shares.
+    await tester.runAsync(() async {
+      final sentence = provider.getSentenceById(shared(provider).id)!
+        ..translationText = 'I am eating sushi';
+      await provider.updateSentenceInPool(sentence);
+    });
+    await closeWord(tester);
+
+    expect(
+      inEditor(find.widgetWithText(TextField, 'I am eating sushi')),
+      findsOneWidget,
+    );
+    expect(inEditor(find.text('Polite form.')), findsOneWidget);
+
+    await tester.tap(find.text('Save'));
+    await tester.pumpAndSettle();
+    expect(shared(provider).translationText, 'I am eating sushi');
+    expect(shared(provider).notes, 'Polite form.');
+    await closed(tester);
+  });
+
+  testWidgets('a field edited here keeps the edit when the word editor '
+      'changed it too', (tester) async {
+    final provider = await withSharedSentence(tester);
+    await pumpPool(tester, provider);
+    await openEditor(tester);
+
+    await tester.enterText(
+      inEditor(find.widgetWithText(TextField, 'I eat sushi')),
+      'I eat some sushi',
+    );
+    await openWord(tester, '寿司');
+    await tester.runAsync(() async {
+      final sentence = provider.getSentenceById(shared(provider).id)!
+        ..translationText = 'I am eating sushi';
+      await provider.updateSentenceInPool(sentence);
+    });
+    await closeWord(tester);
+
+    expect(
+      inEditor(find.widgetWithText(TextField, 'I eat some sushi')),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('the sentence editor closes when the sentence is gone after '
+      'the word editor', (tester) async {
+    final provider = await withSharedSentence(tester);
+    await pumpPool(tester, provider);
+    await openEditor(tester);
+
+    await openWord(tester, '寿司');
+    await tester.runAsync(
+      () => provider.deleteSentenceFromPool(shared(provider)),
+    );
+    await closeWord(tester);
+
+    expect(find.text('Edit Sentence'), findsNothing);
+    await closed(tester);
+  });
+
+  for (final (name, size) in [
+    ('a phone', const Size(360, 640)),
+    ('the foldable unfolded', const Size(750, 832)),
+    ('the foldable on its side', const Size(832, 750)),
+    ('a desktop window', const Size(1440, 900)),
+  ]) {
+    testWidgets('on $name at text scale 1.3, the More menu and its words '
+        'are on screen', (tester) async {
+      final provider = await withSharedSentence(tester);
+      await pumpPool(tester, provider, size: size, textScale: 1.3);
+      await openEditor(tester);
+      expect(tester.takeException(), isNull);
+
+      final screen = Offset.zero & size;
+      final more = inEditor(find.byTooltip('More'));
+      expect(screen.contains(tester.getCenter(more)), isTrue);
+      // The dialog's title is still there beside it.
+      expect(tester.getRect(find.text('Edit Sentence')).width, greaterThan(0));
+
+      await openMore(tester);
+      expect(tester.takeException(), isNull);
+      for (final word in ['寿司', '食べる']) {
+        expect(screen.contains(tester.getCenter(find.text(word))), isTrue);
+      }
+
+      await tester.tap(find.text('食べる'));
+      await tester.pumpAndSettle();
+      expect(find.byType(VocabEditDialog), findsOneWidget);
+    });
+  }
+}
