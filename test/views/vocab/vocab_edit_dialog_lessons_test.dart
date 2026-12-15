@@ -9,8 +9,8 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../support/app_harness.dart';
 
-/// The word editor names the lessons of its word and opens them at the
-/// word (#527).
+/// *Open lesson* in the word editor's ⋮ menu opens a lesson of the word at
+/// the word (#527).
 
 /// A lesson of a single word, 寿司 *sushi*.
 String _sushiLesson(String title) => lessonOfWords(title, 'ja', {
@@ -57,7 +57,20 @@ Future<void> _openEditor(
   await tester.pumpAndSettle();
 }
 
-Finder _chip(Lesson lesson) => find.byKey(ValueKey('open-lesson-${lesson.id}'));
+Future<void> _openMenu(WidgetTester tester) async {
+  await tester.tap(find.byTooltip('More word actions'));
+  await tester.pumpAndSettle();
+}
+
+/// The ⋮ menu's *Open lesson* of [lesson].
+Finder _item(Lesson lesson) => find.byKey(ValueKey('open-lesson-${lesson.id}'));
+
+/// Picks *Open lesson* of [lesson] from the ⋮ menu.
+Future<void> _openLesson(WidgetTester tester, Lesson lesson) async {
+  await _openMenu(tester);
+  await tester.tap(_item(lesson));
+  await tester.pumpAndSettle();
+}
 
 Finder _focused(VocabItem vocab) =>
     find.byKey(ValueKey('focused-word-${vocab.id}'));
@@ -66,13 +79,16 @@ Finder _focused(VocabItem vocab) =>
 bool _onScreen(WidgetTester tester, Finder finder) {
   final rect = tester.getRect(finder);
   final size = tester.view.physicalSize / tester.view.devicePixelRatio;
-  return rect.top >= 0 && rect.bottom <= size.height;
+  return rect.top >= 0 &&
+      rect.bottom <= size.height &&
+      rect.left >= 0 &&
+      rect.right <= size.width;
 }
 
 void main() {
   setUpAppHarness();
 
-  testWidgets('names every lesson of a shared word, the opened one first', (
+  testWidgets('lists every lesson of a shared word, the opened one first', (
     tester,
   ) async {
     final provider = await loadedProvider(tester);
@@ -82,20 +98,31 @@ void main() {
     expect(_sushi(food).id, _sushi(first).id);
 
     await _openEditor(tester, provider, first, _sushi(first));
+    expect(find.text('Open lesson'), findsNothing, reason: 'only in the menu');
+    await _openMenu(tester);
 
-    expect(find.text('In:'), findsOneWidget);
-    expect(_chip(first), findsOneWidget);
-    expect(_chip(food), findsOneWidget);
+    expect(find.text('Open lesson'), findsNWidgets(2));
     expect(
-      tester.getTopLeft(_chip(first)).dx,
-      lessThan(tester.getTopLeft(_chip(food)).dx),
+      find.descendant(of: _item(first), matching: find.text('PR527 A')),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(of: _item(food), matching: find.text('Food')),
+      findsOneWidget,
+    );
+    expect(
+      tester.getTopLeft(_item(first)).dy,
+      lessThan(tester.getTopLeft(_item(food)).dy),
       reason: 'the lesson the editor was opened from comes first',
     );
-    expect(find.text('PR527 A'), findsOneWidget);
-    expect(find.text('Food'), findsOneWidget);
+    expect(
+      tester.getTopLeft(_item(food)).dy,
+      lessThan(tester.getTopLeft(find.text('Copy as new word')).dy),
+      reason: 'the lessons come first in the menu',
+    );
   });
 
-  testWidgets('a chip closes the editor and opens its lesson at the word', (
+  testWidgets('Open lesson closes the editor and opens it at the word', (
     tester,
   ) async {
     final provider = await loadedProvider(tester);
@@ -103,8 +130,7 @@ void main() {
     final sushi = _sushi(food);
     await _openEditor(tester, provider, food, sushi);
 
-    await tester.tap(_chip(food));
-    await tester.pumpAndSettle();
+    await _openLesson(tester, food);
 
     expect(find.byType(VocabEditDialog), findsNothing);
     expect(find.byType(LessonDetailView), findsOneWidget);
@@ -130,8 +156,7 @@ void main() {
       'sushi roll',
     );
     await tester.pump();
-    await tester.tap(_chip(lesson));
-    await tester.pumpAndSettle();
+    await _openLesson(tester, lesson);
     expect(find.text('Discard changes?'), findsOneWidget);
 
     await tester.tap(find.text('Keep editing'));
@@ -139,8 +164,7 @@ void main() {
     expect(find.byType(VocabEditDialog), findsOneWidget);
     expect(find.byType(LessonDetailView), findsNothing);
 
-    await tester.tap(_chip(lesson));
-    await tester.pumpAndSettle();
+    await _openLesson(tester, lesson);
     await tester.tap(find.text('Discard'));
     await tester.pumpAndSettle();
     expect(find.byType(VocabEditDialog), findsNothing);
@@ -150,7 +174,7 @@ void main() {
     await tester.pump(LessonDetailView.focusHighlight);
   });
 
-  testWidgets('no lesson chips in a study session', (tester) async {
+  testWidgets('no Open lesson in a study session', (tester) async {
     final provider = await loadedProvider(tester);
     final lesson = await _import(tester, provider, _sushiLesson('PR527 A'));
     await _openEditor(
@@ -160,31 +184,10 @@ void main() {
       _sushi(lesson),
       inStudySession: true,
     );
+    await _openMenu(tester);
 
-    expect(find.byType(VocabEditDialog), findsOneWidget);
-    expect(find.byKey(const ValueKey('word-lessons')), findsNothing);
-  });
-
-  testWidgets('no lesson chips for a word being added', (tester) async {
-    final provider = await loadedProvider(tester);
-    final lesson = await _import(tester, provider, _sushiLesson('PR527 A'));
-    await pumpWith(
-      tester,
-      provider,
-      opener(
-        (context) => VocabEditDialog.show(
-          context,
-          VocabItem(targetWord: '', translation: '', pos: ''),
-          lessonId: lesson.id,
-          isNew: true,
-        ),
-      ),
-    );
-    await tester.tap(find.text('open'));
-    await tester.pumpAndSettle();
-
-    expect(find.text('Add vocabulary'), findsOneWidget);
-    expect(find.byKey(const ValueKey('word-lessons')), findsNothing);
+    expect(find.text('Copy as new word'), findsOneWidget);
+    expect(find.text('Open lesson'), findsNothing);
   });
 
   group('from the lesson itself', () {
@@ -211,7 +214,9 @@ void main() {
       await tester.pumpAndSettle();
     }
 
-    testWidgets('its own chip highlights the word there', (tester) async {
+    testWidgets('its own Open lesson highlights the word there', (
+      tester,
+    ) async {
       final provider = await loadedProvider(tester);
       final food = await _import(tester, provider, _longLesson('Food'));
       final sushi = _sushi(food);
@@ -219,8 +224,7 @@ void main() {
       await tester.pumpAndSettle();
       await editSushi(tester);
 
-      await tester.tap(_chip(food));
-      await tester.pumpAndSettle();
+      await _openLesson(tester, food);
 
       // The same screen, not a second one over it.
       expect(find.byType(VocabEditDialog), findsNothing);
@@ -231,9 +235,7 @@ void main() {
       expect(_focused(sushi), findsNothing);
     });
 
-    testWidgets('another lesson\'s chip opens that lesson over it', (
-      tester,
-    ) async {
+    testWidgets('another lesson\'s opens that lesson over it', (tester) async {
       final provider = await loadedProvider(tester);
       final first = await _import(tester, provider, _sushiLesson('PR527 A'));
       final food = await _import(tester, provider, _longLesson('Food'));
@@ -241,8 +243,7 @@ void main() {
       await tester.pumpAndSettle();
       await editSushi(tester);
 
-      await tester.tap(_chip(food));
-      await tester.pumpAndSettle();
+      await _openLesson(tester, food);
 
       expect(find.byType(LessonDetailView), findsOneWidget);
       expect(find.text('Food'), findsOneWidget);
@@ -257,36 +258,9 @@ void main() {
     });
   });
 
-  testWidgets('short lesson chips line up with the title, not centred', (
-    tester,
-  ) async {
-    final provider = await loadedProvider(tester);
-    final a = await _import(tester, provider, _sushiLesson('PR527 A'));
-    await _import(tester, provider, _sushiLesson('PR527 B'));
-    await _openEditor(tester, provider, a, _sushi(a));
-    tester.view.physicalSize = const Size(1440, 900);
-    await tester.pumpAndSettle();
-
-    expect(
-      tester.getTopLeft(find.text('In:')).dx,
-      tester.getTopLeft(find.byIcon(Icons.edit_note_rounded)).dx,
-    );
-  });
-
-  group('lesson chips fit', () {
+  group('the menu fits', () {
     const longTitle =
         'PR527 A lesson with a very long title that cannot fit on one line';
-
-    Future<void> openAt(WidgetTester tester, Size size, double scale) async {
-      final provider = await loadedProvider(tester);
-      final a = await _import(tester, provider, _sushiLesson(longTitle));
-      await _import(tester, provider, _sushiLesson('PR527 B'));
-      await _openEditor(tester, provider, a, _sushi(a));
-      tester.view.physicalSize = size;
-      tester.platformDispatcher.textScaleFactorTestValue = scale;
-      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
-      await tester.pumpAndSettle();
-    }
 
     for (final (name, size, scale) in [
       ('a phone with large text', const Size(360, 640), 1.3),
@@ -295,26 +269,27 @@ void main() {
       ('a desktop window', const Size(1440, 900), 1.0),
     ]) {
       testWidgets('on $name', (tester) async {
-        await openAt(tester, size, scale);
+        final provider = await loadedProvider(tester);
+        final a = await _import(tester, provider, _sushiLesson(longTitle));
+        final b = await _import(tester, provider, _sushiLesson('PR527 B'));
+        await _openEditor(tester, provider, a, _sushi(a));
+        tester.view.physicalSize = size;
+        tester.platformDispatcher.textScaleFactorTestValue = scale;
+        addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+        await tester.pumpAndSettle();
+        await _openMenu(tester);
 
         expect(tester.takeException(), isNull);
-        final chips = find.byKey(const ValueKey('word-lessons'));
-        expect(chips, findsOneWidget);
-        final dialog = tester.getRect(find.byType(Dialog));
-        // Lined up with the title, at the start, not centred.
-        for (final chip
-            in find
-                .descendant(of: chips, matching: find.byType(ActionChip))
-                .evaluate()) {
-          final rect = tester.getRect(find.byWidget(chip.widget));
-          expect(rect.left, greaterThanOrEqualTo(dialog.left));
-          expect(rect.right, lessThanOrEqualTo(dialog.right));
+        for (final lesson in [a, b]) {
+          expect(_onScreen(tester, _item(lesson)), isTrue);
         }
-        // The long title is cut short, on one line, rather than overflowing.
+        // The long title is cut short, on two lines at most, rather than
+        // overflowing.
         final title = tester.renderObject<RenderParagraph>(
           find.text(longTitle),
         );
-        expect(title.size.width, lessThanOrEqualTo(dialog.width));
+        expect(_onScreen(tester, find.text(longTitle)), isTrue);
+        expect(title.size.width, lessThanOrEqualTo(size.width));
       });
     }
   });
