@@ -106,7 +106,8 @@ void main() {
     // It opens on top of the chat, which stays open under it.
     expect(find.byType(AiDiscussionDialog), findsOneWidget);
 
-    Navigator.of(tester.element(find.byType(VocabEditDialog))).pop();
+    // Android's system Back closes the editor.
+    await tester.runAsync(() => tester.binding.handlePopRoute());
     await tester.pumpAndSettle();
     expect(find.byType(VocabEditDialog), findsNothing);
     expect(find.byType(AiDiscussionDialog), findsOneWidget);
@@ -128,7 +129,8 @@ void main() {
     expect(detail.lessonId, lesson.id);
     expect(find.text('寿司'), findsWidgets);
 
-    await tester.pageBack();
+    // Android's system Back leaves the lesson.
+    await tester.runAsync(() => tester.binding.handlePopRoute());
     await tester.pumpAndSettle();
     expect(find.byType(LessonDetailView), findsNothing);
     expect(find.byType(AiDiscussionDialog), findsOneWidget);

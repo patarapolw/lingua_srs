@@ -225,7 +225,7 @@ class _AiDiscussionDialogState extends State<AiDiscussionDialog> {
           onPressed: _sending
               ? null
               : () => VocabEditDialog.show(context, vocab, lessonId: lesson.id),
-          icon: const Icon(Icons.edit_outlined),
+          icon: const Icon(Icons.translate_outlined),
         );
       }
     }
