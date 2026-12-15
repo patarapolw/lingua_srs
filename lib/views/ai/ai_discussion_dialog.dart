@@ -42,7 +42,7 @@ typedef _VocabularyOffer = ({
 });
 
 /// What the dialog header's More menu offers.
-enum _DialogMenuAction { aiSettings, delete }
+enum _DialogMenuAction { openSource, aiSettings, delete }
 
 class AiDiscussionDialog extends StatefulWidget {
   final String discussionId;
@@ -197,22 +197,25 @@ class _AiDiscussionDialogState extends State<AiDiscussionDialog> {
     await showAiDiscussion(context, chosen);
   }
 
-  /// The button that opens the word or lesson this chat is about, on top
-  /// of the chat (#528), or null when [AiDiscussionDialog.canOpenSource] is
-  /// false or the word or lesson is gone. Both are looked up by id in
-  /// [lessons], every language's, as they are saved now: the word may have
-  /// been edited, moved or deleted since the chat opened.
-  Widget? _openSourceButton(List<Lesson> lessons) {
+  /// The More menu's item that opens the word or lesson this chat is
+  /// about, on top of the chat (#528): its icon, its label and what it
+  /// does. Null when [AiDiscussionDialog.canOpenSource] is false or the
+  /// word or lesson is gone. Both are looked up by id in [lessons], every
+  /// language's, as they are saved now: the word may have been edited,
+  /// moved or deleted since the chat opened.
+  ({IconData icon, String text, VoidCallback open})? _openSource(
+    List<Lesson> lessons,
+  ) {
     if (!widget.canOpenSource || widget.orphaned) return null;
     if (_isLessonChat) {
       final lessonId = widget.lesson?.id;
       if (lessonId == null || !lessons.any((l) => l.id == lessonId)) {
         return null;
       }
-      return IconButton(
-        tooltip: 'Open lesson',
-        onPressed: _sending ? null : () => _openLesson(lessonId),
-        icon: const Icon(Icons.menu_book_outlined),
+      return (
+        icon: Icons.menu_book_outlined,
+        text: 'Edit lesson',
+        open: () => _openLesson(lessonId),
       );
     }
     final vocabId = widget.vocab?.id;
@@ -220,12 +223,10 @@ class _AiDiscussionDialogState extends State<AiDiscussionDialog> {
     for (final lesson in lessons) {
       for (final vocab in lesson.vocabularies) {
         if (vocab.id != vocabId) continue;
-        return IconButton(
-          tooltip: 'Edit word',
-          onPressed: _sending
-              ? null
-              : () => VocabEditDialog.show(context, vocab, lessonId: lesson.id),
-          icon: const Icon(Icons.translate_outlined),
+        return (
+          icon: Icons.translate_outlined,
+          text: 'Edit vocab',
+          open: () => VocabEditDialog.show(context, vocab, lessonId: lesson.id),
         );
       }
     }
@@ -1110,7 +1111,7 @@ class _AiDiscussionDialogState extends State<AiDiscussionDialog> {
     // Every language's lessons: to find this chat's lesson or word by id.
     final lessons = provider.lessons;
     if (widget.lesson != null) _forgetStaleVocabularyOffers(lessons);
-    final openSource = _openSourceButton(lessons);
+    final openSource = _openSource(lessons);
     final messages = provider.getAiDiscussion(widget.discussionId);
     final typedQuestions = _typedQuestions(provider, messages);
     final firstQuestions = _firstQuestions(typedQuestions.keys);
@@ -1166,7 +1167,6 @@ class _AiDiscussionDialogState extends State<AiDiscussionDialog> {
                         ],
                       ),
                     ),
-                    ?openSource,
                     // A lesson chat is about no single word to relate, and a word
                     // that is gone has nothing to relate by.
                     if (!_isLessonChat && !widget.orphaned)
@@ -1175,8 +1175,10 @@ class _AiDiscussionDialogState extends State<AiDiscussionDialog> {
                         onPressed: _sending ? null : _openRelated,
                         icon: const Icon(Icons.manage_search),
                       ),
-                    // AI settings are here so a chat opened during a review
-                    // can change them without leaving it. Deleting is rare and
+                    // Opening the chat's word or lesson (#528) comes first.
+                    // AI settings are here so a chat
+                    // opened during a review can change them without
+                    // leaving it. Deleting is rare and
                     // permanent, so it lives in the menu too, and only once
                     // there is something to delete.
                     PopupMenuButton<_DialogMenuAction>(
@@ -1184,6 +1186,8 @@ class _AiDiscussionDialogState extends State<AiDiscussionDialog> {
                       enabled: !_sending,
                       onSelected: (action) {
                         switch (action) {
+                          case _DialogMenuAction.openSource:
+                            openSource?.open();
                           case _DialogMenuAction.aiSettings:
                             AiSettingsDialog.show(
                               context,
@@ -1194,6 +1198,14 @@ class _AiDiscussionDialogState extends State<AiDiscussionDialog> {
                         }
                       },
                       itemBuilder: (_) => [
+                        if (openSource != null)
+                          PopupMenuItem(
+                            value: _DialogMenuAction.openSource,
+                            child: _MenuItemLabel(
+                              icon: openSource.icon,
+                              text: openSource.text,
+                            ),
+                          ),
                         const PopupMenuItem(
                           value: _DialogMenuAction.aiSettings,
                           child: _MenuItemLabel(

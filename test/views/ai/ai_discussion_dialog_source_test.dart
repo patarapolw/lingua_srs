@@ -89,14 +89,44 @@ void main() {
   Finder inChat(Finder finder) =>
       find.descendant(of: find.byType(AiDiscussionDialog), matching: finder);
 
+  /// Opens the chat's More menu.
+  Future<void> openMore(WidgetTester tester) async {
+    await tester.tap(inChat(find.byTooltip('More')));
+    await tester.pumpAndSettle();
+    expect(find.text('AI settings'), findsOneWidget);
+  }
+
+  /// Closes the open More menu without picking an item.
+  Future<void> closeMore(WidgetTester tester) async {
+    await tester.tapAt(Offset.zero);
+    await tester.pumpAndSettle();
+  }
+
+  /// Whether the chat's More menu offers to open its word and its lesson.
+  Future<(bool, bool)> offers(WidgetTester tester) async {
+    await openMore(tester);
+    final offered = (
+      find.text('Edit vocab').evaluate().isNotEmpty,
+      find.text('Edit lesson').evaluate().isNotEmpty,
+    );
+    await closeMore(tester);
+    return offered;
+  }
+
   testWidgets('a word chat from Recent Discussions opens its word in the '
       'editor, and closing the editor returns to the chat', (tester) async {
     final (provider, lesson) = await withChats(tester);
     await pumpAt(tester, provider, const RecentAiDiscussionsView());
     await openFromRecent(tester, '寿司');
 
-    expect(inChat(find.byTooltip('Open lesson')), findsNothing);
-    await tester.tap(inChat(find.byTooltip('Edit word')));
+    await openMore(tester);
+    expect(find.text('Edit lesson'), findsNothing);
+    // It comes first in the menu.
+    expect(
+      tester.getTopLeft(find.text('Edit vocab')).dy,
+      lessThan(tester.getTopLeft(find.text('AI settings')).dy),
+    );
+    await tester.tap(find.text('Edit vocab'));
     await tester.pumpAndSettle();
 
     final editor = tester.widget<VocabEditDialog>(find.byType(VocabEditDialog));
@@ -119,8 +149,9 @@ void main() {
     await pumpAt(tester, provider, const RecentAiDiscussionsView());
     await openFromRecent(tester, lesson.displayTitle);
 
-    expect(inChat(find.byTooltip('Edit word')), findsNothing);
-    await tester.tap(inChat(find.byTooltip('Open lesson')));
+    await openMore(tester);
+    expect(find.text('Edit vocab'), findsNothing);
+    await tester.tap(find.text('Edit lesson'));
     await tester.pumpAndSettle();
 
     final detail = tester.widget<LessonDetailView>(
@@ -149,7 +180,7 @@ void main() {
     await tester.tap(find.text('open'));
     await tester.pumpAndSettle();
 
-    expect(inChat(find.byTooltip('Edit word')), findsOneWidget);
+    expect(await offers(tester), (true, false));
   });
 
   testWidgets('a chat opened from its word, lesson or a study session '
@@ -179,8 +210,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.byType(AiDiscussionDialog), findsOneWidget);
-    expect(find.byTooltip('Edit word'), findsNothing);
-    expect(find.byTooltip('Open lesson'), findsNothing);
+    expect(await offers(tester), (false, false));
   });
 
   testWidgets('a chat whose word or lesson is gone has nothing to open', (
@@ -204,27 +234,25 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.byType(AiDiscussionDialog), findsOneWidget);
-      expect(find.byTooltip('Edit word'), findsNothing);
-      expect(find.byTooltip('Open lesson'), findsNothing);
+      expect(await offers(tester), (false, false));
 
       Navigator.of(tester.element(find.byType(AiDiscussionDialog))).pop();
       await tester.pumpAndSettle();
     }
   });
 
-  testWidgets('the button goes once the word is deleted with the chat open', (
-    tester,
-  ) async {
+  testWidgets('the menu item goes once the word is deleted with the chat '
+      'open', (tester) async {
     final (provider, lesson) = await withChats(tester);
     await pumpAt(tester, provider, const RecentAiDiscussionsView());
     await openFromRecent(tester, '寿司');
-    expect(inChat(find.byTooltip('Edit word')), findsOneWidget);
+    expect(await offers(tester), (true, false));
 
     await tester.runAsync(() => provider.deleteVocab(lesson.id, only(lesson)));
     await tester.pumpAndSettle();
 
     expect(find.byType(AiDiscussionDialog), findsOneWidget);
-    expect(find.byTooltip('Edit word'), findsNothing);
+    expect(await offers(tester), (false, false));
   });
 
   for (final (name, size) in [
@@ -233,7 +261,9 @@ void main() {
     ('the foldable on its side', const Size(832, 750)),
     ('a desktop window', const Size(1440, 900)),
   ]) {
-    testWidgets('the header fits on $name at large text', (tester) async {
+    testWidgets('the menu item is on screen on $name at large text', (
+      tester,
+    ) async {
       final (provider, lesson) = await withChats(tester);
       await pumpAt(
         tester,
@@ -243,21 +273,19 @@ void main() {
         textScale: 1.3,
       );
 
-      for (final (title, tooltip) in [
-        ('寿司', 'Edit word'),
-        (lesson.displayTitle, 'Open lesson'),
+      for (final (title, item) in [
+        ('寿司', 'Edit vocab'),
+        (lesson.displayTitle, 'Edit lesson'),
       ]) {
         await openFromRecent(tester, title);
+        await openMore(tester);
         expect(tester.takeException(), isNull);
-        final button = inChat(find.byTooltip(tooltip));
-        expect(button, findsOneWidget);
-        final rect = tester.getRect(button);
+        final rect = tester.getRect(find.text(item));
         expect(rect.left, greaterThanOrEqualTo(0));
         expect(rect.right, lessThanOrEqualTo(size.width));
         expect(rect.top, greaterThanOrEqualTo(0));
-        // The other header buttons are still there beside it.
-        expect(inChat(find.byTooltip('More')), findsOneWidget);
-        expect(inChat(find.byTooltip('Close')), findsOneWidget);
+        expect(rect.bottom, lessThanOrEqualTo(size.height));
+        await closeMore(tester);
 
         Navigator.of(tester.element(find.byType(AiDiscussionDialog))).pop();
         await tester.pumpAndSettle();
