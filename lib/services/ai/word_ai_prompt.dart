@@ -88,10 +88,12 @@ class WordAiPrompt {
     ].join('\n');
   }
 
-  /// How far the AI trusts the word's saved meaning (#340). A meaning
-  /// imported from a dictionary may be the wrong sense: a Pleco import keeps
-  /// the senses of the entry's first part of speech, while its example
-  /// sentences can come from any sense. So the example sentence the learner
+  /// How far the AI trusts the word's saved meaning (#340), in every
+  /// language. A meaning may be the wrong sense, however it was saved: a
+  /// Pleco import, for one, keeps the senses of the entry's first part of
+  /// speech, while its example sentences can come from any sense, and a
+  /// meaning typed in or picked from a dictionary can miss the sense of the
+  /// sentences just as well. So the example sentence the learner
   /// is looking at, or else the saved ones, decide which sense an answer is
   /// about, and the AI says so in one line when it isn't the saved meaning.
   static String savedMeaningInstructions({
@@ -99,9 +101,10 @@ class WordAiPrompt {
     required bool hasSentence,
     bool hasSavedExamples = false,
   }) => [
-    'The saved meaning may be the wrong sense of "$targetWord": it is often '
-        'imported from a dictionary entry with several senses, and the import '
-        'may have kept one that the example sentences do not use.',
+    'The saved meaning may be the wrong sense of "$targetWord": whether '
+        'imported, picked from a dictionary entry with several senses or '
+        'typed by the learner, it may be a sense that the example sentences '
+        'do not use.',
     if (hasSentence)
       'Trust the example sentence over the saved meaning: answer about the '
           'sense "$targetWord" has in that sentence. When that sense is not '

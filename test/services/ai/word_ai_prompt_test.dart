@@ -118,6 +118,52 @@ void main() {
       expect(prompt, isNot(contains('saved example sentences below')));
     });
 
+    test('trusts the sentence over the saved meaning in every language, '
+        'however the meaning was saved', () {
+      // A meaning typed in or picked from a dictionary can miss the
+      // sentence's sense as well as a Pleco import: 掛ける saved as "to
+      // hang", 타다 as "to ride", and a language the app has no support for.
+      final cases = [
+        ('ja', '掛ける', 'to hang', '電話を**掛ける**。', 'Make a phone call.'),
+        ('ko', '타다', 'to ride', '커피를 **타다**', 'make coffee'),
+        ('xx', 'foo', 'bar', 'a **foo** sentence', 'a baz sentence'),
+      ];
+      for (final (language, word, meaning, sentence, translation) in cases) {
+        final prompt = WordAiPrompt.systemPrompt(
+          targetLanguage: language,
+          meaningLanguage: 'en',
+          targetWord: word,
+          translation: meaning,
+          sentenceTarget: sentence,
+          sentenceTranslation: translation,
+        );
+        expect(
+          prompt,
+          contains('The saved meaning may be the wrong sense of "$word"'),
+          reason: language,
+        );
+        expect(prompt, contains('typed by the learner'), reason: language);
+        expect(
+          prompt,
+          contains('the sense "$word" has in that sentence'),
+          reason: language,
+        );
+
+        final noSentence = WordAiPrompt.systemPrompt(
+          targetLanguage: language,
+          meaningLanguage: 'en',
+          targetWord: word,
+          translation: meaning,
+          savedExamples: [sentence],
+        );
+        expect(
+          noSentence,
+          contains('trust them over the saved meaning'),
+          reason: language,
+        );
+      }
+    });
+
     test('without a sentence, the saved examples decide the sense and are '
         'not "this sentence"', () {
       String prompt(List<String>? saved) => WordAiPrompt.systemPrompt(
