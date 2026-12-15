@@ -565,11 +565,11 @@ async function splitUndo(app) {
   expect(cut.length === 0, `past the screen's edge:\n  ${[...new Set(cut)].join('\n  ')}`);
 }
 
-/// #527: *Open lesson ›* in the ⋮ menu of the word editor, from the Vocab
-/// Pool, opens a second menu of the word's lessons; picking one opens it
-/// scrolled to the word. すし is shared
-/// by the demo's Eating Out and a lesson where it comes after 40 other
-/// nouns, so that the lesson opens far down its list. Fails if the word
+/// #527: the word editor, from the Vocab Pool, names the lessons of its
+/// word on one line under its title (a +N chip with a menu of those that
+/// don't fit), and a lesson's chip opens it scrolled to the word. すし is
+/// shared by the demo's Eating Out, a lesson where it comes after 40 other
+/// nouns, so that the lesson opens far down its list, and a third lesson. Fails if the word
 /// isn't on screen there, or anything reaches past the window's edge.
 async function wordLessons(app) {
   await app.tap('Language:');
@@ -586,6 +586,14 @@ async function wordLessons(app) {
         '    - target: すし\n      kanji: [寿司, 鮨]\n      meaning: sushi\n' +
         '---\n\n# Web check food\n',
     },
+    {
+      // A third lesson of すし, so that a phone's line can't hold them all.
+      name: 'web-check-sushi-bar.md',
+      text:
+        '---\ntarget: ja\nmeaning: en\nvocabulary:\n  nouns:\n' +
+        '    - target: すし\n      kanji: [寿司, 鮨]\n      meaning: sushi\n' +
+        '---\n\n# Web check sushi bar\n',
+    },
   ]);
   await app.tap(/^Vocab/, { role: 'tab', settle: 700 });
   await app.page.getByRole('textbox', { name: 'Search words or meanings' }).focus();
@@ -600,17 +608,22 @@ async function wordLessons(app) {
     await app.page.getByLabel(/すし/).first().click();
   }
   await app.page.waitForTimeout(1200);
-  await app.tap('More word actions');
-  const item = { role: 'menuitem' };
-  await app.button(/Open lesson/, item).waitFor();
-  await app.shot('menu');
+  // Flutter's web semantics give a chip the role of a checkbox, named by
+  // its tooltip.
+  const chip = { role: 'checkbox' };
+  await app.button('Open Eating out at this word', chip).waitFor();
+  await app.shot('editor');
   const cut = await app.overflowing();
-  await app.tap(/Open lesson/, { ...item, settle: 1000 });
-  await app.button(/Eating out/, item).waitFor();
-  await app.button(/Web check food/, item).waitFor();
-  await app.shot('lessons');
-  cut.push(...(await app.overflowing()));
-  await app.tap(/Web check food/, { ...item, settle: 2500 });
+  const food = app.button('Open Web check food at this word', chip);
+  if (await food.isVisible()) {
+    await app.tap('Open Web check food at this word', { ...chip, settle: 2500 });
+  } else {
+    // It didn't fit on the line: the +1 chip's menu has it.
+    await app.tap('More lessons');
+    await app.shot('more-lessons');
+    cut.push(...(await app.overflowing()));
+    await app.tap(/Web check food/, { role: 'menuitem', settle: 2500 });
+  }
   // The lesson, scrolled down to the word: its card is on screen, and the
   // first of the nouns before it is not. A card's texts are one label.
   await app.text('Web check food');

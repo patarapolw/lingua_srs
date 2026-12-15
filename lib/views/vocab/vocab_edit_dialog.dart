@@ -26,6 +26,7 @@ import '../../widgets/emphasis_field.dart';
 import '../../widgets/emphasis_text.dart';
 import '../../widgets/markdown/markdown_content.dart';
 import '../../widgets/markdown/markdown_notes_field.dart';
+import '../../widgets/one_line_chips.dart';
 import '../../widgets/card_direction_chip.dart';
 import '../../widgets/unsaved_changes_scope.dart';
 import '../../widgets/vocab_forms.dart';
@@ -48,20 +49,17 @@ const _needsEmphasis =
 /// the word linking it. Edited from the word editor and applied on Save.
 typedef _SentenceFields = ({String? audioUrl, String? ttsText, String notes});
 
-/// Opens the lesson [lessonId] at the word [vocabId], from *Open lesson* in
-/// the word editor's ⋮ menu (#527).
+/// Opens the lesson [lessonId] at the word [vocabId], from a lesson chip in
+/// the word editor's title bar (#527).
 typedef OpenLessonAtWord = void Function(
   BuildContext context,
   String lessonId,
   String vocabId,
 );
 
-/// What the editor closes with when *Open lesson* is picked: it closes
+/// What the editor closes with when a lesson chip is tapped: it closes
 /// first, asking about unsaved edits as Close does, and the lesson opens
 /// once it has.
-/// The ⋮ menu's value for *Open lesson*, before the lesson's id.
-const _openLessonAction = 'open-lesson:';
-
 class _OpenLessonRequest {
   const _OpenLessonRequest(this.lessonId);
 
@@ -99,10 +97,10 @@ class VocabEditDialog extends StatefulWidget {
   /// the card's sentence.
   final bool inStudySession;
 
-  /// Opens a lesson the word is in, from *Open lesson* in the ⋮ menu
-  /// (#527). Null opens it as a screen of its own
-  /// ([LessonDetailView.openAt]); a lesson's own list passes one that
-  /// scrolls to the word in place when the lesson is that one.
+  /// Opens a lesson the word is in, from its chip under the title (#527).
+  /// Null opens it as a screen of its own ([LessonDetailView.openAt]); a
+  /// lesson's own list passes one that scrolls to the word in place when
+  /// the chip is of that lesson.
   final OpenLessonAtWord? openLesson;
 
   const VocabEditDialog({
@@ -121,7 +119,7 @@ class VocabEditDialog extends StatefulWidget {
   State<VocabEditDialog> createState() => _VocabEditDialogState();
 
   /// Shows the dialog. Completes with true when it was saved. When it was
-  /// closed by *Open lesson*, opens that lesson at the word with
+  /// closed by a lesson chip, opens that lesson at the word with
   /// [openLesson] (by default [LessonDetailView.openAt]) and completes with
   /// null.
   static Future<bool?> show(
@@ -238,6 +236,7 @@ class _VocabEditDialogState extends State<VocabEditDialog>
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final provider = context.watch<AppProvider>();
+    final lessonsOfWord = _lessonsOfWord(provider);
 
     // Edits are lost on leaving without Save: ask first (#280). Cancel and
     // Close go through maybePop so they ask too.
@@ -257,7 +256,12 @@ class _VocabEditDialogState extends State<VocabEditDialog>
             children: [
               // Header
               Padding(
-                padding: const EdgeInsets.fromLTRB(24, 20, 20, 12),
+                padding: EdgeInsets.fromLTRB(
+                  24,
+                  20,
+                  20,
+                  lessonsOfWord.isEmpty ? 12 : 4,
+                ),
                 child: Row(
                   children: [
                     Icon(
@@ -282,6 +286,7 @@ class _VocabEditDialogState extends State<VocabEditDialog>
                   ],
                 ),
               ),
+              if (lessonsOfWord.isNotEmpty) _lessonChips(lessonsOfWord, theme),
               const Divider(height: 1),
 
               // Form Content
@@ -887,12 +892,17 @@ class _VocabEditDialogState extends State<VocabEditDialog>
     );
   }
 
-  /// The lessons a saved word is in, for *Open lesson* in the ⋮ menu: the
-  /// lesson it was opened from first, then the others that share the word
-  /// (its id), in library order. None in a study session, which opening a
-  /// lesson would leave.
+  /// The lessons a saved word is in, to open from its chips: the lesson it
+  /// was opened from first, then the others that share the word (its id),
+  /// in library order. None for a word being added or copied, and none in
+  /// a study session, which opening a lesson would leave.
   List<Lesson> _lessonsOfWord(AppProvider provider) {
-    if (widget.inStudySession) return const [];
+    if (!_isSaved ||
+        widget.isNew ||
+        widget.copyOf != null ||
+        widget.inStudySession) {
+      return const [];
+    }
     final id = widget.vocab.id;
     // A lookup by the word's id: a shared word's lessons are found in
     // every language's, as [_isSaved] finds the word.
@@ -904,35 +914,63 @@ class _VocabEditDialogState extends State<VocabEditDialog>
     return lessons;
   }
 
-  /// The ⋮ menu's button, where *Open lesson ›* opens its second menu.
-  final GlobalKey _moreMenuKey = GlobalKey();
-
-  /// *Open lesson ›* in the ⋮ menu of a word in several lessons: a second
-  /// menu, where the first opened, lists them; picking one opens it.
-  Future<void> _pickLessonToOpen() async {
-    final lessons = _lessonsOfWord(context.read<AppProvider>());
-    final button = _moreMenuKey.currentContext?.findRenderObject();
-    final overlay = Navigator.of(context).overlay?.context.findRenderObject();
-    if (button is! RenderBox || overlay is! RenderBox || lessons.isEmpty) {
-      return;
-    }
-    final position = RelativeRect.fromRect(
-      Rect.fromPoints(
-        button.localToGlobal(Offset.zero, ancestor: overlay),
-        button.localToGlobal(
-          button.size.bottomRight(Offset.zero),
-          ancestor: overlay,
-        ),
+  /// The lessons of the word under the title (#527), on one line: a book
+  /// icon, then a chip for each lesson, as many as fit, then a *+N* chip
+  /// with a menu of the rest. A chip closes the editor, asking first about
+  /// edits not saved as Close does, then opens its lesson at this word in
+  /// its vocabulary list.
+  Widget _lessonChips(List<Lesson> lessons, ThemeData theme) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(24, 0, 20, 12),
+      child: Row(
+        key: const ValueKey('word-lessons'),
+        children: [
+          Icon(
+            Icons.menu_book_outlined,
+            size: 18,
+            color: theme.colorScheme.onSurfaceVariant,
+            semanticLabel: 'In',
+          ),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: OneLineChips(
+                chips: [
+                  for (final lesson in lessons)
+                    ActionChip(
+                      key: ValueKey('open-lesson-${lesson.id}'),
+                      label: Text(
+                        lesson.displayTitle,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                      tooltip: 'Open ${lesson.displayTitle} at this word',
+                      visualDensity: VisualDensity.compact,
+                      onPressed: () => _openLesson(lesson.id),
+                    ),
+                ],
+                overflow: (hidden) =>
+                    _moreLessonsChip(lessons.sublist(lessons.length - hidden)),
+              ),
+            ),
+          ),
+        ],
       ),
-      Offset.zero & overlay.size,
     );
-    final lessonId = await showMenu<String>(
-      context: context,
-      position: position,
-      items: [
-        for (final lesson in lessons)
+  }
+
+  /// The *+N* chip ending the line of lessons when [hidden] don't fit: a
+  /// menu of them.
+  Widget _moreLessonsChip(List<Lesson> hidden) {
+    return PopupMenuButton<String>(
+      key: ValueKey('more-lessons-${hidden.length}'),
+      tooltip: 'More lessons',
+      onSelected: _openLesson,
+      itemBuilder: (_) => [
+        for (final lesson in hidden)
           PopupMenuItem(
-            key: ValueKey('open-lesson-${lesson.id}'),
+            key: ValueKey('open-lesson-item-${lesson.id}'),
             value: lesson.id,
             child: ListTile(
               leading: const Icon(Icons.menu_book_outlined),
@@ -945,13 +983,15 @@ class _VocabEditDialogState extends State<VocabEditDialog>
             ),
           ),
       ],
+      child: Chip(
+        label: Text('+${hidden.length}'),
+        visualDensity: VisualDensity.compact,
+      ),
     );
-    if (lessonId != null && mounted) _openLesson(lessonId);
   }
 
-  /// *Open lesson* in the ⋮ menu (#527): closes the editor, asking first
-  /// about edits not saved as Close does, then opens the lesson [lessonId]
-  /// at this word in its vocabulary list.
+  /// Closes the editor, asking first about edits not saved as Close does,
+  /// then opens the lesson [lessonId] at this word.
   void _openLesson(String lessonId) {
     Navigator.of(context).maybePop(_OpenLessonRequest(lessonId));
   }
@@ -1066,23 +1106,16 @@ class _VocabEditDialogState extends State<VocabEditDialog>
   /// saved ([VocabItem.copyAsNewWord]), to be saved as a new word in the
   /// same lesson. Edits not yet saved here are not in the copy, and stay
   /// here to be saved or dropped.
-  /// The title bar's ⋮ menu of a saved word: *Open lesson* (#527), with a
-  /// second menu of lessons for a word in several, *Copy as new word*, with
+  /// The title bar's ⋮ menu of a saved word: *Copy as new word*, with
   /// AI features on, *Split off another sense…* (#377), off without a key,
   /// and *Undo split…* when the word was split from or into another (#478).
   Widget _moreMenu() {
     final provider = context.watch<AppProvider>();
     final splits = provider.undoableSplitsOf(widget.vocab.id);
     final updatable = provider.updatableSplitsOf(widget.vocab.id);
-    final lessons = _lessonsOfWord(provider);
     return PopupMenuButton<String>(
-      key: _moreMenuKey,
       tooltip: 'More word actions',
       onSelected: (action) => switch (action) {
-        _ when action.startsWith(_openLessonAction) => _openLesson(
-          action.substring(_openLessonAction.length),
-        ),
-        'open-lessons' => _pickLessonToOpen(),
         'copy' => _copyAsNewWord(),
         'split' => _splitOffSense(),
         'undo-split' => _undoSplit(),
@@ -1093,35 +1126,6 @@ class _VocabEditDialogState extends State<VocabEditDialog>
         _ => null,
       },
       itemBuilder: (_) => [
-        // A word in one lesson names it under the item; a word shared by
-        // several opens a second menu of them.
-        if (lessons.length == 1)
-          PopupMenuItem(
-            key: ValueKey('open-lesson-${lessons.single.id}'),
-            value: '$_openLessonAction${lessons.single.id}',
-            child: ListTile(
-              leading: const Icon(Icons.menu_book_outlined),
-              title: const Text('Open lesson'),
-              subtitle: Text(
-                lessons.single.displayTitle,
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-              ),
-              contentPadding: EdgeInsets.zero,
-            ),
-          )
-        else if (lessons.length > 1)
-          const PopupMenuItem(
-            key: ValueKey('open-lessons'),
-            value: 'open-lessons',
-            child: ListTile(
-              leading: Icon(Icons.menu_book_outlined),
-              title: Text('Open lesson'),
-              trailing: Icon(Icons.chevron_right),
-              contentPadding: EdgeInsets.zero,
-            ),
-          ),
-        if (lessons.isNotEmpty) const PopupMenuDivider(),
         if (provider.showAi && !widget.inStudySession)
           PopupMenuItem(
             value: 'ai',
