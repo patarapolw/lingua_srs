@@ -9,6 +9,7 @@ import 'package:provider/provider.dart';
 
 import 'providers/app_provider.dart';
 import 'services/audio/audio_service.dart';
+import 'services/http/app_http_client.dart';
 import 'services/perf_log.dart';
 import 'services/storage/coalescing_preferences_store.dart';
 import 'services/storage/timed_preferences_store.dart';
@@ -21,7 +22,11 @@ import 'widgets/auto_backup_scheduler.dart';
 import 'widgets/han_language_scope.dart';
 import 'widgets/sync_scheduler.dart';
 
-void main() {
+// The whole of main runs in runWithAppHttpClient's zone, so that Flutter's
+// binding and runApp share it.
+void main() => runWithAppHttpClient(_main);
+
+void _main() {
   final started = Stopwatch()..start();
   WidgetsFlutterBinding.ensureInitialized();
   PerfLog.install(started);
