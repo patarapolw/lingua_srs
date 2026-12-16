@@ -1,5 +1,5 @@
-/// The web demo's card on the lesson list that links to the Android app
-/// (#447), until it is closed.
+/// The web demo's card on the lesson list that links to the app for Android
+/// and Windows (#447), until it is closed.
 library;
 
 import 'package:material_ui/material_ui.dart';
@@ -40,10 +40,10 @@ class _WebDemoAppBannerState extends State<WebDemoAppBanner> {
         color: colors.secondaryContainer,
         child: ListTile(
           contentPadding: const EdgeInsets.only(left: 16, right: 4),
-          leading: Icon(Icons.android, color: colors.onSecondaryContainer),
+          leading: Icon(Icons.download, color: colors.onSecondaryContainer),
           title: const Text(WebDemo.appLinkLabel),
           subtitle: const Text(WebDemo.appLinkDetail),
-          onTap: WebDemo.openAndroidApp,
+          onTap: WebDemo.openApp,
           trailing: IconButton(
             icon: const Icon(Icons.close),
             tooltip: 'Close',

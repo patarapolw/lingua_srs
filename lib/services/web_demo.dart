@@ -22,14 +22,14 @@ abstract final class WebDemo {
   static const settingsNote =
       'This is the web version. It has no account and no server: lessons and '
       'study progress are kept in this browser only. Back up keeps a copy, '
-      'which Restore can open in the Android app. The app adds AI chats and '
-      'suggestions, with your own DeepSeek API key. Install it via APK '
-      'from GitHub.';
+      'which Restore can open in the app for Android or Windows. The app '
+      'adds AI chats and suggestions, with your own DeepSeek API key. '
+      'Download the APK or the Windows zip from GitHub.';
 
-  /// Where to get the app (#447): the latest release's APKs on GitHub, the
-  /// only place it is published so far. Add the Play Store here once it is
-  /// there (#269).
-  static final androidAppUrl = Uri.parse(
+  /// Where to get the app (#447): the latest release on GitHub, with the
+  /// Android APK and, from v1.1.0, the Windows zip (#483). It is published
+  /// nowhere else so far. Add the Play Store once it is there (#269).
+  static final appUrl = Uri.parse(
     'https://github.com/patarapolw/lingua_srs/releases/latest',
   );
 
@@ -39,12 +39,11 @@ abstract final class WebDemo {
   /// The label of Settings' button that opens [repoUrl].
   static const repoLinkLabel = 'View on GitHub';
 
-  /// The label of the buttons that open [androidAppUrl].
-  static const appLinkLabel = 'Get the Android app';
+  /// The label of the buttons that open [appUrl].
+  static const appLinkLabel = 'Get the app for Android or Windows';
 
   /// What the lesson list's card says under [appLinkLabel].
-  static const appLinkDetail =
-      'AI chats with your own DeepSeek key. Install via APK from GitHub.';
+  static const appLinkDetail = 'AI chats with your own DeepSeek key.';
 
   /// Set once the lesson list's card was closed, so it stays closed. Like
   /// [_seededKey], a backup leaves it out.
@@ -64,8 +63,8 @@ abstract final class WebDemo {
     await prefs.setBool(_appLinkClosedKey, true);
   }
 
-  /// Opens [androidAppUrl] in a new tab, so the demo stays open.
-  static Future<bool> openAndroidApp() => _openInNewTab(androidAppUrl);
+  /// Opens [appUrl] in a new tab, so the demo stays open.
+  static Future<bool> openApp() => _openInNewTab(appUrl);
 
   /// Opens [repoUrl] in a new tab, so the demo stays open.
   static Future<bool> openRepo() => _openInNewTab(repoUrl);

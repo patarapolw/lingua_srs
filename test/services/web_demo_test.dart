@@ -320,7 +320,7 @@ void main() {
     expect(find.text('Back up'), findsOneWidget);
   });
 
-  testWidgets('Settings in the demo links to the Android app in a new tab', (
+  testWidgets('Settings in the demo links to the app in a new tab', (
     tester,
   ) async {
     WebDemo.debugEnabled = true;
@@ -346,17 +346,20 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    // The note names only what is released: the Android app, without sync.
-    expect(WebDemo.settingsNote, contains('Android app'));
+    // The note names only what is released: the app for Android and, from
+    // v1.1.0, Windows (#483), without sync.
+    expect(WebDemo.settingsNote, contains('Android'));
+    expect(WebDemo.settingsNote, contains('Windows'));
     expect(WebDemo.settingsNote, isNot(contains('sync')));
     expect(WebDemo.settingsNote, isNot(contains('desktop')));
+    expect(find.text('Get the app for Android or Windows'), findsOneWidget);
 
     await tester.tap(find.text(WebDemo.appLinkLabel));
     await tester.pumpAndSettle();
     expect(calls, hasLength(1));
     expect(
       (calls.single.arguments as Map<Object?, Object?>)['url'],
-      WebDemo.androidAppUrl.toString(),
+      WebDemo.appUrl.toString(),
     );
 
     await tester.tap(find.text(WebDemo.repoLinkLabel));
@@ -368,9 +371,7 @@ void main() {
     );
   });
 
-  testWidgets('the apps have no link to the Android app in Settings', (
-    tester,
-  ) async {
+  testWidgets('the apps have no link to the app in Settings', (tester) async {
     final provider = await loadedProvider(tester);
     tester.view.physicalSize = const Size(1200, 2400);
     tester.view.devicePixelRatio = 1.0;
