@@ -34,9 +34,8 @@ mixin _ScreenArea on _StudyViewStateBase {
     final provider = context.watch<AppProvider>();
 
     if (!_queueReady) return Scaffold(appBar: AppBar());
-    if (_queue.isEmpty || _currentIndex >= _queue.length) {
-      return _doneScreen(context, provider);
-    }
+    _focusShortcutsOnNewCard();
+    if (_isOnDoneScreen) return _withShortcuts(_doneScreen(context, provider));
 
     final leftOut = _leftOutCardIds;
     final currentNumber = distinctProgress(
@@ -56,13 +55,8 @@ mixin _ScreenArea on _StudyViewStateBase {
       isNarrow: MediaQuery.sizeOf(context).width < _overflowWidthCutoff,
     );
 
-    _focusShortcutsOnNewCard();
-    return Focus(
-      focusNode: _keyboardFocusNode,
-      autofocus: true,
-      onFocusChange: _reclaimKeyboardFocus,
-      onKeyEvent: (_, event) => _handleKeyEvent(event),
-      child: Scaffold(
+    return _withShortcuts(
+      Scaffold(
         appBar: _studyAppBar(context, card, provider),
         body: SafeArea(
           child: Column(
@@ -83,4 +77,15 @@ mixin _ScreenArea on _StudyViewStateBase {
       ),
     );
   }
+
+  /// Sends the keys pressed on [screen] to [_handleKeyEvent]. The card and
+  /// the done screen both go through it, at the same place in the tree, so
+  /// the done screen keeps its shortcuts too (#548).
+  Widget _withShortcuts(Widget screen) => Focus(
+    focusNode: _keyboardFocusNode,
+    autofocus: true,
+    onFocusChange: _reclaimKeyboardFocus,
+    onKeyEvent: (_, event) => _handleKeyEvent(event),
+    child: screen,
+  );
 }

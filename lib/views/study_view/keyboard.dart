@@ -75,6 +75,17 @@ mixin _KeyboardArea on _StudyViewStateBase {
     if (keyboard.isAltPressed) return null;
     final command = keyboard.isControlPressed || keyboard.isMetaPressed;
 
+    // The done screen has no card: only its buttons' keys work there, Z
+    // (or Ctrl/Cmd+Z) for Undo Last Card and W for Cancel Wrap Up (#548).
+    if (_isOnDoneScreen) {
+      return switch (key) {
+        LogicalKeyboardKey.keyZ => _undo,
+        LogicalKeyboardKey.keyW when !command && _canCancelWrapUp =>
+          _resumeSession,
+        _ => null,
+      };
+    }
+
     void rate(SrsRating rating) {
       if (_isAnswerRevealed) _rateCard(rating);
     }

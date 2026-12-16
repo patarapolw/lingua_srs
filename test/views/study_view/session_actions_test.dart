@@ -1216,5 +1216,82 @@ void main() {
       expect(seeded.due.repetitions, 2);
       expect(find.text('NEW'), findsNothing);
     });
+
+    testWidgets('Z and Ctrl+Z undo the last card from the finish screen '
+        '(#548)', (tester) async {
+      final provider = await loadedProvider(tester);
+      final seeded = await seed(tester, provider);
+      final repetitions = seeded.due.repetitions;
+      await openStudy(tester, provider, seeded.lesson);
+      await chooseFromMenu(tester, 'Wrap up session');
+      await tester.pump(const Duration(seconds: 2));
+      await tester.pumpAndSettle();
+
+      await reveal(tester);
+      await rate(tester, 'Good');
+      expect(find.text('Session Complete!'), findsOneWidget);
+      await tester.sendKeyEvent(LogicalKeyboardKey.keyZ);
+      await tester.pumpAndSettle();
+      expect(find.text('Session Complete!'), findsNothing);
+      expect(seeded.due.repetitions, repetitions);
+      expect(find.textContaining('(1/1)'), findsOneWidget);
+
+      // The card comes back with its answer showing, to be rated again.
+      await rate(tester, 'Good');
+      expect(find.text('Session Complete!'), findsOneWidget);
+      await pressWith(
+        tester,
+        LogicalKeyboardKey.controlLeft,
+        LogicalKeyboardKey.keyZ,
+      );
+      expect(find.text('Session Complete!'), findsNothing);
+      expect(seeded.due.repetitions, repetitions);
+    });
+
+    testWidgets('W cancels wrap up from the finish screen, and the card keys '
+        'do nothing there (#548)', (tester) async {
+      final provider = await loadedProvider(tester);
+      final seeded = await seed(tester, provider);
+      await openStudy(tester, provider, seeded.lesson);
+      await reveal(tester);
+      await rate(tester, 'Good');
+      await chooseFromMenu(tester, 'Wrap up session');
+      expect(find.text('Session Complete!'), findsOneWidget);
+      final repetitions = seeded.due.repetitions;
+
+      // The keys of a card have no card to act on here.
+      for (final key in [
+        LogicalKeyboardKey.enter,
+        LogicalKeyboardKey.space,
+        LogicalKeyboardKey.digit1,
+        LogicalKeyboardKey.digit3,
+        LogicalKeyboardKey.backspace,
+        LogicalKeyboardKey.keyB,
+        LogicalKeyboardKey.keyP,
+        LogicalKeyboardKey.keyN,
+        LogicalKeyboardKey.keyE,
+      ]) {
+        await tester.sendKeyEvent(key);
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull, reason: '$key');
+        expect(find.text('Session Complete!'), findsOneWidget, reason: '$key');
+        expect(find.byType(Dialog), findsNothing, reason: '$key');
+      }
+      expect(seeded.due.repetitions, repetitions);
+      expect(seeded.fresh.status, SrsStatus.isNew);
+
+      // Ctrl+W must not cancel wrap up; W does.
+      await pressWith(
+        tester,
+        LogicalKeyboardKey.controlLeft,
+        LogicalKeyboardKey.keyW,
+      );
+      expect(find.text('Session Complete!'), findsOneWidget);
+      await tester.sendKeyEvent(LogicalKeyboardKey.keyW);
+      await tester.pumpAndSettle();
+      expect(find.text('Session Complete!'), findsNothing);
+      expect(find.text('NEW'), findsOneWidget);
+      expect(seeded.fresh.status, SrsStatus.isNew);
+    });
   });
 }
