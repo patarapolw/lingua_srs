@@ -98,6 +98,32 @@ void main() {
     });
   });
 
+  group('LessonContent.isOnlyTitle (#547)', () {
+    bool onlyTitle(String markdown, String title) =>
+        LessonContent.parse(markdown).isOnlyTitle(title);
+
+    test('is true for no text, or only the title as a level-1 heading', () {
+      expect(onlyTitle('', 'Verbs'), isTrue);
+      expect(onlyTitle('<!-- note -->\n', 'Verbs'), isTrue);
+      expect(onlyTitle('# 動詞の活用\n', '動詞の活用'), isTrue);
+      expect(
+        onlyTitle('<!-- note -->\n\n# Unit 1: *Verbs*', 'unit 1 verbs'),
+        isTrue,
+      );
+      expect(onlyTitle('# Verbs {#verbs}', 'Verbs'), isTrue);
+      expect(onlyTitle('Verbs\n=====\n', 'Verbs'), isTrue);
+    });
+
+    test('is false when there is more, or the heading says something '
+        'else or is not level 1', () {
+      expect(onlyTitle('# Verbs\n\nText.', 'Verbs'), isFalse);
+      expect(onlyTitle('# Verbs\n\n## Past', 'Verbs'), isFalse);
+      expect(onlyTitle('# Verbs', 'Nouns'), isFalse);
+      expect(onlyTitle('## Verbs', 'Verbs'), isFalse);
+      expect(onlyTitle('Verbs', 'Verbs'), isFalse);
+    });
+  });
+
   group('details blocks', () {
     test('stay in one chunk, headings and blank lines included', () {
       final content = LessonContent.parse(

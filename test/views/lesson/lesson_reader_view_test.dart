@@ -236,6 +236,49 @@ Preview text.
     expect(webview.controllers, isEmpty);
   });
 
+  testWidgets('shows text that is only the title as an empty lesson, '
+      'without starting a WebView (#547)', (tester) async {
+    final provider = await loadedProvider(tester);
+    final lesson = (await tester.runAsync(
+      () => provider.importYaml('''
+---
+target: ja
+vocabulary:
+  nouns:
+    - ja: 寿司
+      reading: すし
+      en: sushi
+---
+# 食べ物
+'''),
+    ))!;
+    expect(lesson.markdownContent, '# 食べ物');
+
+    await tester.pumpWidget(
+      MultiProvider(
+        providers: [
+          ChangeNotifierProvider<AppProvider>.value(value: provider),
+          ChangeNotifierProvider<AudioService>(
+            create: (_) => _SilentAudioService(),
+          ),
+        ],
+        child: MaterialApp(home: LessonReaderView(lessonId: lesson.id)),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(
+      find.descendant(of: find.byType(AppBar), matching: find.text('食べ物')),
+      findsOneWidget,
+    );
+    expect(
+      find.text('This lesson has no imported Markdown content.'),
+      findsOneWidget,
+    );
+    expect(find.byTooltip('Table of contents'), findsNothing);
+    expect(webview.controllers, isEmpty);
+  });
+
   testWidgets('shows the virtual path while editing Markdown', (tester) async {
     await openReader(tester, const Size(1200, 800));
 
