@@ -148,6 +148,7 @@ class _LessonReaderViewState extends State<LessonReaderView> {
                 initialHeading: widget.initialHeading,
                 scrollKey: selectedLesson.id,
                 language: selectedLesson.targetLanguage,
+                title: selectedLesson.displayTitle,
                 onLessonLink: (link) =>
                     _openLessonLink(context, provider, selectedLesson, link),
               ),

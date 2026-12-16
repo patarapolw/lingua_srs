@@ -52,6 +52,48 @@ void main() {
       expect(html, contains('<h2 id="mine">Custom</h2>'));
     });
 
+    group('an opening heading that repeats the title (#547)', () {
+      String titled(String markdown, String title) =>
+          LessonHtml.body(LessonContent.parse(markdown), title: title);
+      const hidden = 'class="${LessonHtml.hiddenTitleClass}"';
+
+      test('is hidden but keeps its anchor', () {
+        final html = titled(
+          '<!-- note -->\n# PR350 Other forms\n\nText.',
+          'PR350 Other forms',
+        );
+
+        expect(
+          html,
+          contains('<h1 id="pr350-other-forms" $hidden>PR350 Other forms</h1>'),
+        );
+        expect(html, contains('<p>Text.</p>'));
+      });
+
+      test('matches whatever the case and punctuation', () {
+        expect(titled('# Unit 1: *Verbs*', 'unit 1 verbs'), contains(hidden));
+        expect(titled('Verbs\n=====\n\nText.', 'Verbs'), contains(hidden));
+      });
+
+      test('is drawn when it says something else, comes later or is '
+          'not level 1', () {
+        expect(titled('# Verbs\n\nText.', 'Nouns'), isNot(contains(hidden)));
+        expect(
+          titled('Intro.\n\n# Verbs\n\nText.', 'Verbs'),
+          isNot(contains(hidden)),
+        );
+        expect(titled('## Verbs\n\nText.', 'Verbs'), isNot(contains(hidden)));
+        expect(body('# Verbs\n\nText.'), isNot(contains(hidden)));
+      });
+
+      test('the page styles it out of sight', () {
+        expect(
+          LessonHtml.css(ThemeData()),
+          contains('h1.${LessonHtml.hiddenTitleClass} {'),
+        );
+      });
+    });
+
     test('drops scripts, handlers and chunk markers', () {
       final html = body(
         'a<script>alert(1)</script>\n\n<!-- chunk -->\n\n'

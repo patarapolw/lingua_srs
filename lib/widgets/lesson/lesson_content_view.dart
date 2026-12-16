@@ -385,6 +385,11 @@ class LessonContentView extends StatefulWidget {
   /// of the text shows is used, as [AudioService.speak] does (#296).
   final String? language;
 
+  /// The lesson's title, when the screen shows it above the page: an
+  /// opening `# heading` that says the same is then not drawn again
+  /// (#547). Null, as in the editor's preview, draws the text as it is.
+  final String? title;
+
   const LessonContentView({
     super.key,
     required this.markdown,
@@ -395,6 +400,7 @@ class LessonContentView extends StatefulWidget {
     this.initialHeading,
     this.scrollKey,
     this.language,
+    this.title,
   });
 
   @override
@@ -460,7 +466,7 @@ class _LessonContentViewState extends State<LessonContentView> {
 
   void _parse() {
     _content = widget.content ?? LessonContent.parse(widget.markdown);
-    _body = LessonHtml.body(_content);
+    _body = LessonHtml.body(_content, title: widget.title);
   }
 
   void _attach(LessonContentController? controller) {
@@ -556,7 +562,8 @@ class _LessonContentViewState extends State<LessonContentView> {
       _attach(widget.controller);
     }
     if (oldWidget.markdown != widget.markdown ||
-        oldWidget.content != widget.content) {
+        oldWidget.content != widget.content ||
+        oldWidget.title != widget.title) {
       _videoStarted = false;
       _playingWatch = null;
       if (_orientationFullscreen) {
