@@ -121,6 +121,13 @@ abstract class _StudyViewStateBase extends State<StudyView> {
   void _unskip(SkipRecord record);
   Widget _withChangeSentenceButton(Widget box);
   bool get _wrappedUp;
+
+  /// No card is left to show: the done screen is on screen.
+  bool get _isOnDoneScreen;
+
+  /// Wrap up left out cards that cancelling it would bring back, so the
+  /// done screen offers Cancel Wrap Up.
+  bool get _canCancelWrapUp;
   int get rightCount;
   int get wrongCount;
   ({String label, String tooltip})? get _unscheduledChip;

@@ -104,6 +104,12 @@ class _StudyViewState extends _StudyViewStateBase
   bool get _wrappedUp => _wrapUpRecord != null;
 
   @override
+  bool get _isOnDoneScreen => _queue.isEmpty || _currentIndex >= _queue.length;
+
+  @override
+  bool get _canCancelWrapUp => _wrapUpRecord?.removed.isNotEmpty ?? false;
+
+  @override
   void initState() {
     super.initState();
     _cramMode = widget.recentMistakesOnly || widget.previewCards != null

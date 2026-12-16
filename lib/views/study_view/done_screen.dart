@@ -76,7 +76,7 @@ mixin _DoneScreenArea on _StudyViewStateBase {
                   ),
                   const SizedBox(width: 16),
                 ],
-                if (_wrapUpRecord?.removed.isNotEmpty ?? false) ...[
+                if (_canCancelWrapUp) ...[
                   FilledButton.tonalIcon(
                     icon: const Icon(Icons.redo),
                     label: Text(
