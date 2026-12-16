@@ -1,6 +1,6 @@
 # Building a release
 
-Releases go on GitHub Releases: an Android APK and, from the next release, a Windows zip (#483). Both are built on the maintainer's machine. No workflow builds Android yet, so the signing key never leaves that machine (#268).
+Releases go on GitHub Releases: an Android APK and, from v1.1.0, a Windows zip (#483). Both are built on the maintainer's machine. No workflow builds Android yet, so the signing key never leaves that machine (#268).
 
 ## The release key
 
