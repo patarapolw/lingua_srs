@@ -57,9 +57,29 @@ Each release raises the version in `pubspec.yaml` (`1.0.1+2`: the number after `
 
 The Windows build is an unsigned zip: no installer and no code-signing certificate. SmartScreen warns about it, much as Play Protect warns about the APK.
 
+### What the build needs
+
+GitHub's Windows runners come with all of this, so CI passes without it. A PC set up with only Flutter and Visual Studio doesn't. `flutter test` and `flutter test integration_test -d windows` need it too, not only the zip.
+
+- **Flutter** on the stable channel, at least the version at the end of `pubspec.lock` (`sdks:`).
+- **Visual Studio 2022** with the *Desktop development with C++* workload. Let an update of it finish before building: while it runs, the compiler and linker are missing.
+- **Developer Mode** (Settings, System, For developers): `flutter pub get` links plugins with symlinks, which Windows allows only in it.
+- **rustup** (`winget install Rustlang.Rustup`): super_clipboard's build hook, in super_native_extensions, downloads the Rust version its crate pins through rustup, then links the crate with Visual Studio's linker.
+- **nuget.exe** on the `PATH` (`winget install Microsoft.NuGet`): flutter_tts's CMake stops without it.
+- **nuget.org as a NuGet source**, in `%APPDATA%\NuGet\NuGet.Config`: flutter_tts and audioplayers_windows install packages from it.
+
+### When the build fails
+
+- *Building with plugins requires symlink support*: turn on Developer Mode.
+- *Building native assets failed*, with `RustBuildRunner` in the trace: install rustup. With ``linker `link.exe` not found`` in the log, Visual Studio's C++ tools are missing, or an update of Visual Studio is still running.
+- *nuget.exe not found. Please install it.*: install nuget.exe, then open a new terminal so the `PATH` has it.
+- *Argument cannot be null or empty. Parameter name: primarySources*: NuGet has no package source. Under `<packageSources>` in `%APPDATA%\NuGet\NuGet.Config`, add `<add key="nuget.org" value="https://api.nuget.org/v3/index.json" protocolVersion="3" />`.
+- *No CMAKE_CXX_COMPILER could be found*, with `LNK1104: cannot open file 'ucrtd.lib'` in `build\windows\x64\CMakeFiles\CMakeConfigureLog.yaml`: the registry value `KitsRoot10` in `HKLM\SOFTWARE\Microsoft\Windows Kits\Installed Roots` doesn't point at the Windows SDK, so MSBuild can't find the C runtime's libraries. It should be `C:\Program Files (x86)\Windows Kits\10\`. In PowerShell run as administrator: `Set-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows Kits\Installed Roots' -Name KitsRoot10 -Value 'C:\Program Files (x86)\Windows Kits\10\'`.
+- *Flutter failed to read a file at* a path ending in `AndroidStudio…\.home`: Android Studio is still installing. Flutter looks for it on every build; build again once the install has finished.
+
 ### Building the zip
 
-On Windows, with Flutter and Visual Studio's *Desktop development with C++* workload, from the repository root in 64-bit PowerShell:
+On Windows, set up as in [What the build needs](#what-the-build-needs), from the repository root in 64-bit PowerShell:
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File tool\package_windows.ps1
