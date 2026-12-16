@@ -1634,7 +1634,7 @@ class _SettingsViewState extends State<SettingsView> {
                       runSpacing: 8,
                       children: [
                         OutlinedButton.icon(
-                          onPressed: WebDemo.openAndroidApp,
+                          onPressed: WebDemo.openApp,
                           icon: const Icon(Icons.open_in_new),
                           label: const Text(WebDemo.appLinkLabel),
                         ),

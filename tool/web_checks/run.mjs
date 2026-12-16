@@ -1560,10 +1560,10 @@ const checks = {
     await app.shot('revealed');
   },
 
-  /// #447: on a phone, the lesson list and Settings link to the Android app
-  /// on GitHub Releases, and Settings to the repo, each in a new tab, and the lesson list's card stays
+  /// #447: on a phone, the lesson list and Settings link to the app for
+  /// Android and Windows on GitHub Releases, and Settings to the repo, each in a new tab, and the lesson list's card stays
   /// closed once closed.
-  async 'phone-android-app-link'(app) {
+  async 'phone-app-link'(app) {
     const releases = 'https://github.com/patarapolw/lingua_srs/releases/latest';
     const context = app.page.context();
     // Answers for GitHub, so the check needs no network.
@@ -1582,7 +1582,7 @@ const checks = {
     };
 
     await app.shot('lessons');
-    await opens('Get the Android app');
+    await opens('Get the app for Android or Windows');
     await app.button('Study (').waitFor();
     const cut = await app.overflowing();
 
@@ -1597,18 +1597,18 @@ const checks = {
     expect(await inWindow(), 'Settings never scrolled to its links');
     await app.shot('settings');
     cut.push(...(await app.overflowing()));
-    await opens('Get the Android app');
+    await opens('Get the app for Android or Windows');
     await opens('View on GitHub', 'https://github.com/patarapolw/lingua_srs');
     await app.tap('Back');
 
     await app.tap('Close');
     expect(
-      (await app.button('Get the Android app').count()) === 0,
+      (await app.button('Get the app for Android or Windows').count()) === 0,
       'the card is still there after Close',
     );
     await app.open(app.page.url());
     expect(
-      (await app.button('Get the Android app').count()) === 0,
+      (await app.button('Get the app for Android or Windows').count()) === 0,
       'the card came back after a reload',
     );
     await app.shot('closed');

@@ -32,15 +32,26 @@ void main() {
     expect(card, findsNothing);
   });
 
-  testWidgets('the demo links to the Android app on GitHub Releases', (
-    tester,
-  ) async {
+  testWidgets('the demo links to the app on GitHub Releases', (tester) async {
     WebDemo.debugEnabled = true;
     final launches = recordLaunches();
     await pumpApp(tester, WebDemo.allSamplesAdded);
 
     expect(card, findsOneWidget);
-    expect(find.text(WebDemo.appLinkLabel), findsOneWidget);
+    // Both releases, Android and Windows (#483), on one card.
+    expect(
+      find.descendant(
+        of: card,
+        matching: find.text('Get the app for Android or Windows'),
+      ),
+      findsOneWidget,
+    );
+    expect(WebDemo.appLinkDetail, contains('APK'));
+    expect(WebDemo.appLinkDetail, contains('Windows'));
+    expect(
+      find.descendant(of: card, matching: find.byIcon(Icons.download)),
+      findsOneWidget,
+    );
     await tester.tap(find.text(WebDemo.appLinkLabel));
     await tester.pumpAndSettle();
 
