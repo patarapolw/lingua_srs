@@ -46,8 +46,14 @@ void main() {
       ),
       findsOneWidget,
     );
-    expect(WebDemo.appLinkDetail, contains('APK'));
-    expect(WebDemo.appLinkDetail, contains('Windows'));
+    // Short: the label names the platforms, the release page the files.
+    expect(
+      find.descendant(
+        of: card,
+        matching: find.text('AI chats with your own DeepSeek key.'),
+      ),
+      findsOneWidget,
+    );
     expect(
       find.descendant(of: card, matching: find.byIcon(Icons.download)),
       findsOneWidget,

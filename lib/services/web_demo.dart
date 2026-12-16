@@ -43,9 +43,7 @@ abstract final class WebDemo {
   static const appLinkLabel = 'Get the app for Android or Windows';
 
   /// What the lesson list's card says under [appLinkLabel].
-  static const appLinkDetail =
-      'AI chats with your own DeepSeek key. Download the APK or Windows zip '
-      'from GitHub.';
+  static const appLinkDetail = 'AI chats with your own DeepSeek key.';
 
   /// Set once the lesson list's card was closed, so it stays closed. Like
   /// [_seededKey], a backup leaves it out.
