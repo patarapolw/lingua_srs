@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:yaml/yaml.dart';
 
 /// The editors' configurations that build an app to keep (with the sync
 /// server or the logs) pass `build/git_describe.json`, which
@@ -101,5 +102,53 @@ void main() {
     if (git.exitCode == 0) {
       expect(written['GIT_DESCRIBE'], (git.stdout as String).trim());
     }
+  });
+
+  /// The steps of [job] in the workflow at [path].
+  List<Map> steps(String path, String job) =>
+      ((((loadYaml(File(path).readAsStringSync()) as Map)['jobs'] as Map)[job]
+                  as Map)['steps']
+              as List)
+          .cast<Map>();
+
+  /// That [steps] fetch the tags, write the file and build with it.
+  void expectDescribed(List<Map> steps, String path) {
+    final checkout = steps.firstWhere(
+      (s) => '${s['uses']}'.startsWith('actions/checkout'),
+    );
+    expect((checkout['with'] as Map)['fetch-depth'], 0, reason: path);
+    final runs = [for (final s in steps) '${s['run'] ?? ''}'];
+    final describe = runs.indexWhere((r) => r.contains('tool/git_describe'));
+    final build = runs.indexWhere((r) => r.contains('flutter build web'));
+    expect(describe, isNonNegative, reason: path);
+    expect(build, greaterThan(describe), reason: path);
+    expect(runs[build], contains(fromFile), reason: path);
+  }
+
+  test('the web demo builds show the commit they are from', () {
+    expectDescribed(steps('.github/workflows/ci.yml', 'web'), 'ci.yml');
+    expectDescribed(
+      steps('.github/workflows/web-demo.yml', 'deploy'),
+      'web-demo.yml',
+    );
+  });
+
+  // CI deploys a push to main before the release's tag exists, so the demo
+  // showed `1.1.0 (v1.0.0-73-gbe90eb8)` after v1.1.0 was published.
+  test('publishing a release deploys the demo again, from main', () {
+    const path = '.github/workflows/web-demo.yml';
+    final workflow = loadYaml(File(path).readAsStringSync()) as Map;
+    final on = workflow['on'] as Map;
+    expect((on['release'] as Map)['types'], ['published']);
+    expect(on.containsKey('workflow_dispatch'), isTrue);
+    final checkout = steps(
+      path,
+      'deploy',
+    ).firstWhere((s) => '${s['uses']}'.startsWith('actions/checkout'));
+    // Not the tag: a release of an older commit must not roll the demo back.
+    expect(
+      (checkout['with'] as Map)['ref'],
+      r'${{ github.event.repository.default_branch }}',
+    );
   });
 }
