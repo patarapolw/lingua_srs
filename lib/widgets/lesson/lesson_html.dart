@@ -19,35 +19,11 @@ abstract final class LessonHtml {
   /// so `#anchor` links and the table of contents can find them. Lesson
   /// components become elements the page script brings to life: `.yt`
   /// (YouTube), `button.audio`, `button.tts` and `.spoiler` (from `<Spoiler>`).
-  ///
-  /// When the text opens with a level-1 heading that says [title], the
-  /// lesson's title the screen already shows above the page, that heading
-  /// gets the [hiddenTitleClass] and is not drawn (#547). It stays in the
-  /// page, so the table of contents and `#anchor` links still find it.
-  static String body(LessonContent content, {String? title}) {
+  static String body(LessonContent content) {
     final document = md.Document(extensionSet: md.ExtensionSet.gitHubFlavored);
     final nodes = document.parseLines(content.chunks.join('\n\n').split('\n'));
     _transform(nodes, _HeadingIds(content));
-    if (title != null) _hideTitle(nodes, title);
     return _withoutHandlers(md.renderToHtml(nodes));
-  }
-
-  /// The class of an opening heading that repeats the lesson's title.
-  static const hiddenTitleClass = 'lingua-title';
-
-  static void _hideTitle(List<md.Node> nodes, String title) {
-    final key = looseNameKey(title);
-    if (key.isEmpty) return;
-    for (final node in nodes) {
-      // Blank text between blocks; anything else ends the search.
-      if (node is md.Text && node.text.trim().isEmpty) continue;
-      if (node is md.Element &&
-          node.tag == 'h1' &&
-          looseNameKey(node.textContent) == key) {
-        node.attributes['class'] = hiddenTitleClass;
-      }
-      return;
-    }
   }
 
   static final _tagWithHandler = RegExp(
@@ -179,7 +155,6 @@ html, body { margin: 0; background: ${hex(scheme.surface)}; color: ${hex(scheme.
 body { font: ${fontSize.toStringAsFixed(1)}px/1.6 system-ui, -apple-system, "Segoe UI", "Noto Sans", sans-serif; overflow-wrap: anywhere; -webkit-text-size-adjust: 100%; }
 #content { max-width: 900px; margin: 0 auto; padding: 20px 24px 48px; }
 h1, h2, h3, h4, h5, h6 { line-height: 1.3; scroll-margin-top: 8px; }
-h1.$hiddenTitleClass { position: absolute; width: 1px; height: 1px; margin: 0; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 a { color: ${hex(scheme.primary)}; }
 strong { color: ${hex(scheme.primary)}; }
 hr { border: 0; border-top: 1px solid ${hex(theme.dividerColor)}; margin: 1.5em 0; }

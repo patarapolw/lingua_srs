@@ -11,7 +11,6 @@ import 'package:lingua_srs/services/lesson/lesson_links.dart';
 import 'package:lingua_srs/services/audio/tts_voice.dart';
 import 'package:lingua_srs/views/lesson/lesson_detail_view.dart';
 import 'package:lingua_srs/views/lesson/lesson_reader_view.dart';
-import 'package:lingua_srs/widgets/lesson/lesson_html.dart';
 import 'package:lingua_srs/widgets/markdown/markdown_editor.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -181,19 +180,6 @@ void main() {
     expect(find.byType(LessonReaderView), findsOneWidget);
   });
 
-  testWidgets('does not draw an opening heading that repeats the title '
-      '(#547)', (tester) async {
-    final lesson = await openReader(tester, const Size(360, 800));
-    expect(lesson.displayTitle, 'Greetings');
-
-    final html = webview.controller.html!;
-    expect(
-      html,
-      contains('<h1 id="greetings" class="${LessonHtml.hiddenTitleClass}">'),
-    );
-    expect(html, contains('<h2 id="first-part">First part</h2>'));
-  });
-
   testWidgets('labels View Vocabulary on a wide screen', (tester) async {
     final lesson = await openReader(tester, const Size(1200, 800));
 
@@ -247,6 +233,49 @@ Preview text.
       find.text('This lesson has no imported Markdown content.'),
       findsOneWidget,
     );
+    expect(webview.controllers, isEmpty);
+  });
+
+  testWidgets('shows text that is only the title as an empty lesson, '
+      'without starting a WebView (#547)', (tester) async {
+    final provider = await loadedProvider(tester);
+    final lesson = (await tester.runAsync(
+      () => provider.importYaml('''
+---
+target: ja
+vocabulary:
+  nouns:
+    - ja: 寿司
+      reading: すし
+      en: sushi
+---
+# 食べ物
+'''),
+    ))!;
+    expect(lesson.markdownContent, '# 食べ物');
+
+    await tester.pumpWidget(
+      MultiProvider(
+        providers: [
+          ChangeNotifierProvider<AppProvider>.value(value: provider),
+          ChangeNotifierProvider<AudioService>(
+            create: (_) => _SilentAudioService(),
+          ),
+        ],
+        child: MaterialApp(home: LessonReaderView(lessonId: lesson.id)),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(
+      find.descendant(of: find.byType(AppBar), matching: find.text('食べ物')),
+      findsOneWidget,
+    );
+    expect(
+      find.text('This lesson has no imported Markdown content.'),
+      findsOneWidget,
+    );
+    expect(find.byTooltip('Table of contents'), findsNothing);
     expect(webview.controllers, isEmpty);
   });
 

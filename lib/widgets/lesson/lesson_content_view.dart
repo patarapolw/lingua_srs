@@ -74,6 +74,26 @@ class LessonContent {
     return null;
   }
 
+  /// Whether there is nothing to show beyond [title], the lesson's title
+  /// the screen already shows: the text is empty once preprocessed, or is
+  /// only a level-1 heading that says [title] (case and punctuation
+  /// ignored), as a lesson whose words are all in its frontmatter often is
+  /// (#547). The reader then opens no WebView for it.
+  bool isOnlyTitle(String title) {
+    if (chunks.isEmpty) return true;
+    if (chunks.length != 1 || headings.length != 1) return false;
+    final heading = headings.single;
+    final key = looseNameKey(title);
+    if (heading.level != 1 ||
+        key.isEmpty ||
+        looseNameKey(heading.text) != key) {
+      return false;
+    }
+    final lines = chunks.single.split('\n');
+    return lines.length == 1 ||
+        (lines.length == 2 && _setextUnderline.hasMatch(lines[1]));
+  }
+
   /// A chunk is closed at the next safe blank line once it is this long.
   static const defaultChunkChars = 3000;
 
@@ -385,11 +405,6 @@ class LessonContentView extends StatefulWidget {
   /// of the text shows is used, as [AudioService.speak] does (#296).
   final String? language;
 
-  /// The lesson's title, when the screen shows it above the page: an
-  /// opening `# heading` that says the same is then not drawn again
-  /// (#547). Null, as in the editor's preview, draws the text as it is.
-  final String? title;
-
   const LessonContentView({
     super.key,
     required this.markdown,
@@ -400,7 +415,6 @@ class LessonContentView extends StatefulWidget {
     this.initialHeading,
     this.scrollKey,
     this.language,
-    this.title,
   });
 
   @override
@@ -466,7 +480,7 @@ class _LessonContentViewState extends State<LessonContentView> {
 
   void _parse() {
     _content = widget.content ?? LessonContent.parse(widget.markdown);
-    _body = LessonHtml.body(_content, title: widget.title);
+    _body = LessonHtml.body(_content);
   }
 
   void _attach(LessonContentController? controller) {
@@ -562,8 +576,7 @@ class _LessonContentViewState extends State<LessonContentView> {
       _attach(widget.controller);
     }
     if (oldWidget.markdown != widget.markdown ||
-        oldWidget.content != widget.content ||
-        oldWidget.title != widget.title) {
+        oldWidget.content != widget.content) {
       _videoStarted = false;
       _playingWatch = null;
       if (_orientationFullscreen) {

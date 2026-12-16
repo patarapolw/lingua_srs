@@ -75,7 +75,10 @@ class _LessonReaderViewState extends State<LessonReaderView> {
     }
     final selectedLesson = lesson;
     final content = _contentFor(selectedLesson.markdownContent);
-    final headings = content.headings;
+    // Text that only repeats the title in the app bar shows as empty, with
+    // no WebView (#547).
+    final empty = content.isOnlyTitle(selectedLesson.displayTitle);
+    final headings = empty ? const <LessonHeading>[] : content.headings;
     // On a phone, a labelled button leaves no room for the title.
     final compact = MediaQuery.sizeOf(context).width < 700;
     void openVocabulary() => _openVocabulary(context, selectedLesson);
@@ -134,7 +137,7 @@ class _LessonReaderViewState extends State<LessonReaderView> {
                   SizedBox(width: compact ? 4 : 12),
                 ],
               ),
-        body: selectedLesson.markdownContent.trim().isEmpty
+        body: empty
             ? _emptyLessonContent(context, selectedLesson)
             : LessonContentView(
                 markdown: selectedLesson.markdownContent,
@@ -148,7 +151,6 @@ class _LessonReaderViewState extends State<LessonReaderView> {
                 initialHeading: widget.initialHeading,
                 scrollKey: selectedLesson.id,
                 language: selectedLesson.targetLanguage,
-                title: selectedLesson.displayTitle,
                 onLessonLink: (link) =>
                     _openLessonLink(context, provider, selectedLesson, link),
               ),
