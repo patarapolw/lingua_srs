@@ -168,14 +168,16 @@ mixin _ActionsArea on _StudyViewStateBase {
   @override
   void _openEditCurrentCard() {
     if (_currentIndex >= _queue.length) return;
-    final item = _queue[_currentIndex];
+    final edited = _queue[_currentIndex];
     VocabEditDialog.show(
       context,
-      item.vocab,
-      lessonId: item.lesson.id,
+      edited.vocab,
+      lessonId: edited.lesson.id,
       inStudySession: true,
     ).then((_) {
       if (!mounted) return;
+      final replaced = _followMergedCards();
+      final item = replaced[edited] ?? edited;
       _skipIfTurnedOff(item);
       _leaveOutInactiveCards(item.vocab);
       _requeueActiveAgain(item.vocab);
@@ -183,6 +185,54 @@ mixin _ActionsArea on _StudyViewStateBase {
       // first one to a word that had none.
       _refreshSentencesOf(item.vocab);
     });
+  }
+
+  /// After a merge in the word editor, the merged words share the cards of
+  /// the word kept, so the cards still to come that hold a merged word's
+  /// old card are given the one it shares now: a new word merged into a
+  /// reviewed one is studied as the reviewed card, not as new. When that
+  /// card is then ahead twice, only its first copy stays. Cards already
+  /// answered keep the card they were rated on, for their undo. Returns
+  /// the items replaced, by the item each replaces.
+  Map<StudyCardItem, StudyCardItem> _followMergedCards() {
+    final from = _isReviewingPast ? _answeredCount : _currentIndex;
+    final replaced = Map<StudyCardItem, StudyCardItem>.identity();
+    final followed = <String>{};
+    for (var i = from; i < _queue.length; i++) {
+      final item = _queue[i];
+      final card = item.isTargetToNative
+          ? item.vocab.cardTargetToNative
+          : item.vocab.cardNativeToTarget;
+      if (identical(card, item.card)) continue;
+      final copy = StudyCardItem(
+        vocab: item.vocab,
+        card: card,
+        lesson: item.lesson,
+        sentence: item.sentence,
+      );
+      _queue[i] = copy;
+      replaced[item] = copy;
+      followed.add(card.id);
+      // A mistake of this session still to be answered again stays one.
+      if (_againCardIds.remove(item.card.id)) _againCardIds.add(card.id);
+    }
+    if (replaced.isEmpty) return replaced;
+    final seen = <String>{};
+    for (var i = from; i < _queue.length;) {
+      final id = _queue[i].card.id;
+      if (followed.contains(id) && !seen.add(id)) {
+        _queue.removeAt(i);
+      } else {
+        i++;
+      }
+    }
+    if (_timedItem != null) _timedItem = replaced[_timedItem] ?? _timedItem;
+    if (_revealedItem != null) {
+      _revealedItem = replaced[_revealedItem] ?? _revealedItem;
+    }
+    setState(() {});
+    _triggerPreload(_currentIndex);
+    return replaced;
   }
 
   /// When an edit turned off the direction of [item], the card being
