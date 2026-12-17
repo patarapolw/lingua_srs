@@ -117,7 +117,8 @@ class _StudyViewState extends _StudyViewStateBase
         : widget.cramMode;
     _audio = context.read<AudioService>();
     _provider = context.read<AppProvider>()
-      ..addListener(_forgetSentenceChoices);
+      ..addListener(_forgetSentenceChoices)
+      ..addListener(_followMergedCardsLater);
     final reopened = widget.reopened;
     if (reopened != null) {
       _reopen(reopened);
@@ -148,7 +149,9 @@ class _StudyViewState extends _StudyViewStateBase
       // longer an action to undo.
       _provider.forgetLeftReview(widget.reopened!.language);
     }
-    _provider.removeListener(_forgetSentenceChoices);
+    _provider
+      ..removeListener(_forgetSentenceChoices)
+      ..removeListener(_followMergedCardsLater);
     _keyboardFocusNode.dispose();
     super.dispose();
   }

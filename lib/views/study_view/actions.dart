@@ -168,14 +168,16 @@ mixin _ActionsArea on _StudyViewStateBase {
   @override
   void _openEditCurrentCard() {
     if (_currentIndex >= _queue.length) return;
-    final item = _queue[_currentIndex];
+    final edited = _queue[_currentIndex];
     VocabEditDialog.show(
       context,
-      item.vocab,
-      lessonId: item.lesson.id,
+      edited.vocab,
+      lessonId: edited.lesson.id,
       inStudySession: true,
     ).then((_) {
       if (!mounted) return;
+      _followMergedCards();
+      final item = _followedItemOf(edited);
       _skipIfTurnedOff(item);
       _leaveOutInactiveCards(item.vocab);
       _requeueActiveAgain(item.vocab);
@@ -183,6 +185,102 @@ mixin _ActionsArea on _StudyViewStateBase {
       // first one to a word that had none.
       _refreshSentencesOf(item.vocab);
     });
+  }
+
+  /// The card [item]'s word studies in [item]'s direction now: the card it
+  /// shares since a merge, or its own again after the merge is undone.
+  SrsCard _liveCardOf(StudyCardItem item) => item.isTargetToNative
+      ? item.vocab.cardTargetToNative
+      : item.vocab.cardNativeToTarget;
+
+  /// The item that took [item]'s place in the queue through
+  /// [_followMergedCards], or [item] when none did.
+  StudyCardItem _followedItemOf(StudyCardItem item) {
+    var current = item;
+    for (var next = _followedItems[current]; next != null;) {
+      current = next;
+      next = _followedItems[current];
+    }
+    return current;
+  }
+
+  /// Runs [_followMergedCards] after a change in the provider, such as a
+  /// merge or its Undo from the snack bar, once no frame is being built.
+  void _followMergedCardsLater() {
+    if (_followScheduled) return;
+    _followScheduled = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _followScheduled = false;
+      if (mounted) _followMergedCards();
+    });
+    WidgetsBinding.instance.ensureVisualUpdate();
+  }
+
+  /// A merge gives the merged words the cards of the word kept, so the
+  /// cards still to come that hold a merged word's old card are given the
+  /// one it shares now: a new word merged into a reviewed one is studied as
+  /// the reviewed card, not as new. When that card is then ahead twice,
+  /// only its first copy stays. Undo of the merge gives each word its own
+  /// card back, and brings back at the end of the session the copies
+  /// dropped as duplicates. Cards already answered keep the card they were
+  /// rated on, for their undo.
+  void _followMergedCards() {
+    final from = _isReviewingPast ? _answeredCount : _currentIndex;
+    final replaced = Map<StudyCardItem, StudyCardItem>.identity();
+    final followed = <String>{};
+    for (var i = from; i < _queue.length; i++) {
+      final item = _queue[i];
+      final card = _liveCardOf(item);
+      if (identical(card, item.card)) continue;
+      final copy = StudyCardItem(
+        vocab: item.vocab,
+        card: card,
+        lesson: item.lesson,
+        sentence: item.sentence,
+      );
+      _queue[i] = copy;
+      replaced[item] = copy;
+      followed.add(card.id);
+      // A mistake of this session still to be answered again stays one.
+      if (_againCardIds.remove(item.card.id)) _againCardIds.add(card.id);
+    }
+
+    // Copies dropped as duplicates come back once their card is no longer
+    // ahead: the merge that made them duplicates was undone.
+    var restored = false;
+    for (final dropped in [..._mergeDuplicates]) {
+      final card = _liveCardOf(dropped);
+      if (_queue.skip(from).any((i) => i.card.id == card.id)) continue;
+      _mergeDuplicates.remove(dropped);
+      if (!card.isActive || _wrappedUp) continue;
+      _queue.add(
+        StudyCardItem(
+          vocab: dropped.vocab,
+          card: card,
+          lesson: dropped.lesson,
+          sentence: dropped.sentence,
+        ),
+      );
+      restored = true;
+    }
+    if (replaced.isEmpty && !restored) return;
+
+    final seen = <String>{};
+    for (var i = from; i < _queue.length;) {
+      final id = _queue[i].card.id;
+      if (followed.contains(id) && !seen.add(id)) {
+        _mergeDuplicates.add(_queue.removeAt(i));
+      } else {
+        i++;
+      }
+    }
+    _followedItems.addAll(replaced);
+    if (_timedItem != null) _timedItem = replaced[_timedItem] ?? _timedItem;
+    if (_revealedItem != null) {
+      _revealedItem = replaced[_revealedItem] ?? _revealedItem;
+    }
+    setState(() {});
+    _triggerPreload(_currentIndex);
   }
 
   /// When an edit turned off the direction of [item], the card being

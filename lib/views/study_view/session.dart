@@ -268,6 +268,8 @@ mixin _SessionArea on _StudyViewStateBase {
     _wrapUpRecord = null;
     _newCardLeadIn = 0;
     _learnNewCardIds.clear();
+    _mergeDuplicates.clear();
+    _followedItems.clear();
     if (_cramMode == CramMode.learnNew) {
       _learnNewCardIds.addAll([
         for (final item in queue)
