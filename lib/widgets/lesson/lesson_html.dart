@@ -91,6 +91,9 @@ abstract final class LessonHtml {
             md.Element('div', [md.Text('Loading video title…')])
               ..attributes['class'] = 'yt-title',
           md.Element('span', [])..attributes['class'] = 'play',
+          if (YouTubeEmbed.startLabel(embedUrl) case final start?)
+            md.Element('span', [md.Text('From $start')])
+              ..attributes['class'] = 'yt-start',
         ]);
         if (thumbnail != null && oEmbed != null) {
           player.attributes['data-oembed'] = oEmbed.toString();
@@ -104,7 +107,9 @@ abstract final class LessonHtml {
         if (watch == null) return player;
         // The regular YouTube link, for when the embed cannot play (YouTube
         // forbids the iframe, or the WebView cannot show it).
-        final open = md.Element('a', [md.Text('Open on YouTube')]);
+        final open = md.Element('a', [
+          md.Text(YouTubeEmbed.openLabel(embedUrl)),
+        ]);
         open.attributes['class'] = 'yt-open';
         open.attributes['href'] = watch;
         return md.Element('div', [player, open])
@@ -172,6 +177,7 @@ summary { cursor: pointer; font-weight: bold; }
 .yt .yt-title { position: absolute; left: 0; right: 0; top: 0; padding: 10px 12px 24px; color: #fff; font-weight: 600; font-size: 16px; line-height: 1.3; background: linear-gradient(rgba(0,0,0,.87), transparent); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; pointer-events: none; }
 .yt .play { position: absolute; left: 50%; top: 50%; width: 64px; height: 44px; margin: -22px 0 0 -32px; border-radius: 12px; background: rgba(0,0,0,.7); }
 .yt .play::after { content: ""; position: absolute; left: 25px; top: 12px; border: 10px solid transparent; border-left: 17px solid #fff; }
+.yt .yt-start { position: absolute; left: 8px; bottom: 8px; padding: 2px 6px; border-radius: 4px; background: rgba(0,0,0,.87); color: #fff; font-size: 13px; font-weight: 600; pointer-events: none; }
 .yt-wrap { margin: 8px 0; }
 .yt-wrap .yt { margin: 0 0 4px; }
 .yt-open { font-size: 0.85em; }

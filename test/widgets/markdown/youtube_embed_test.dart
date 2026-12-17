@@ -52,6 +52,88 @@ void main() {
       );
     });
 
+    test('a start attribute starts the player and the watch link there', () {
+      final embed = YouTubeEmbed.embedUrlFromAttributes(
+        'id="abc123" start="1:30"',
+      )!;
+
+      expect(YouTubeEmbed.startFromEmbedUrl(embed), 90);
+      expect(
+        YouTubeEmbed.watchUrl(embed),
+        'https://www.youtube.com/watch?v=abc123&t=90s',
+      );
+      final src = Uri.parse(YouTubeEmbed.playerSrc(embed));
+      expect(src.queryParameters['start'], '90');
+      expect(src.queryParameters['autoplay'], '1');
+      expect(
+        YouTubeEmbed.thumbnailUrl(embed),
+        'https://img.youtube.com/vi/abc123/hqdefault.jpg',
+      );
+    });
+
+    test('a time in the src link is kept', () {
+      String? start(String attributes) =>
+          Uri.parse(YouTubeEmbed.embedUrlFromAttributes(attributes)!)
+              .queryParameters['start'];
+
+      expect(start('src="https://youtu.be/abc123?t=75"'), '75');
+      expect(
+        start('src="https://www.youtube.com/watch?v=abc123&t=1m5s"'),
+        '65',
+      );
+      expect(
+        start('src="https://www.youtube.com/embed/abc123?start=42"'),
+        '42',
+      );
+      expect(start('t=10 src="https://youtu.be/abc123?t=75"'), '10');
+    });
+
+    test('no start, a zero start or an unreadable one starts at 0:00', () {
+      for (final attributes in [
+        'id="abc123"',
+        'id="abc123" start="0"',
+        'id="abc123" start="soon"',
+      ]) {
+        final embed = YouTubeEmbed.embedUrlFromAttributes(attributes)!;
+        expect(
+          YouTubeEmbed.startFromEmbedUrl(embed),
+          isNull,
+          reason: attributes,
+        );
+        expect(
+          YouTubeEmbed.watchUrl(embed),
+          'https://www.youtube.com/watch?v=abc123',
+        );
+      }
+    });
+
+    test('start labels read as a clock, and name the time to open at', () {
+      String embed(int start) =>
+          'https://www.youtube.com/embed/abc123?start=$start';
+      expect(YouTubeEmbed.startLabel(embed(5)), '0:05');
+      expect(YouTubeEmbed.startLabel(embed(90)), '1:30');
+      expect(YouTubeEmbed.startLabel(embed(3723)), '1:02:03');
+      expect(YouTubeEmbed.openLabel(embed(90)), 'Open on YouTube at 1:30');
+      const plain = 'https://www.youtube.com/embed/abc123';
+      expect(YouTubeEmbed.startLabel(plain), isNull);
+      expect(YouTubeEmbed.openLabel(plain), 'Open on YouTube');
+    });
+
+    test('start times are read in the ways YouTube writes them', () {
+      expect(YouTubeEmbed.parseStartTime('90'), 90);
+      expect(YouTubeEmbed.parseStartTime('90s'), 90);
+      expect(YouTubeEmbed.parseStartTime('1:30'), 90);
+      expect(YouTubeEmbed.parseStartTime('1:02:03'), 3723);
+      expect(YouTubeEmbed.parseStartTime('1m30s'), 90);
+      expect(YouTubeEmbed.parseStartTime('2m'), 120);
+      expect(YouTubeEmbed.parseStartTime('1h2m3s'), 3723);
+      expect(YouTubeEmbed.parseStartTime(' 1M30S '), 90);
+      expect(YouTubeEmbed.parseStartTime('1:75'), isNull);
+      expect(YouTubeEmbed.parseStartTime('abc'), isNull);
+      expect(YouTubeEmbed.parseStartTime(''), isNull);
+      expect(YouTubeEmbed.parseStartTime(null), isNull);
+    });
+
     test('invalid embed urls give nothing', () {
       expect(YouTubeEmbed.thumbnailUrl(''), isNull);
       expect(YouTubeEmbed.watchUrl(''), isNull);

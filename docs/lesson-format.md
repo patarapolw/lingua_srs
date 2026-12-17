@@ -170,7 +170,7 @@ Preview words here.
 Footer text here.
 ```
 
-The reader renders `<AudioButton src="...">` and `<TTS>...</TTS>` controls, and `<YouTube id="...">` embeds (also `list` or `src` attributes). `<TTS>` text is spoken in the lesson's language, region included (`zh-TW`), or in the tag's `lang` (`<TTS lang="ja">こんにちは</TTS>`), which VitePress reads too. A locale prefix in the text (`<TTS>ja:こんにちは</TTS>`) speaks it in that locale instead, before either; VitePress would read the prefix aloud, so `lang` suits a lesson written for both. `<Spoiler>...</Spoiler>` is blurred until hovered on desktop or tapped on touch devices. Markdown inside a spoiler is rendered: `<Spoiler>my **brother**</Spoiler>`. Lessons written with the older `<span class="spoiler">...</span>` still work the same. Scripts and event attributes (`onclick="..."`), and capitalised tags the reader does not know (`<VocabQuiz />`), are left out.
+The reader renders `<AudioButton src="...">` and `<TTS>...</TTS>` controls, and `<YouTube id="...">` embeds (also `list`, `src` or `start` attributes). `<TTS>` text is spoken in the lesson's language, region included (`zh-TW`), or in the tag's `lang` (`<TTS lang="ja">こんにちは</TTS>`), which VitePress reads too. A locale prefix in the text (`<TTS>ja:こんにちは</TTS>`) speaks it in that locale instead, before either; VitePress would read the prefix aloud, so `lang` suits a lesson written for both. `<Spoiler>...</Spoiler>` is blurred until hovered on desktop or tapped on touch devices. Markdown inside a spoiler is rendered: `<Spoiler>my **brother**</Spoiler>`. Lessons written with the older `<span class="spoiler">...</span>` still work the same. Scripts and event attributes (`onclick="..."`), and capitalised tags the reader does not know (`<VocabQuiz />`), are left out.
 
 The reader shows the lesson as a web page, so HTML in the Markdown is rendered by the browser engine of the device, not by the app: `<ins>`, `<u>`, `<mark>`, `<sup>`, `<sub>`, `<del>`, `<s>`, `<em>`, `<strong>`, `<br>` (also inside a table cell), `<div>`, `<ul>`, `<table>`, `<img>` and the rest work as they do on the web. Markdown works inside a block once a blank line separates it from the HTML tag, as on GitHub. Styles are the reader's own, and `<style>`, `<script>` and `<iframe>` are removed.
 
@@ -186,7 +186,11 @@ A `<details>` block folds part of a lesson away until its `<summary>` is tapped.
 </details>
 ```
 
-A YouTube video shows its thumbnail and title; tap it to start the embedded player. If the video cannot play,
+A YouTube video shows its thumbnail and title; tap it to start the embedded player.
+
+To start a video partway through, give `start` a time: `<YouTube id="..." start="1:30" />`. It takes seconds (`90`), minutes and seconds (`1:30`, `1:02:03` with hours) or YouTube's own `1m30s`. A `src` link that already has a time (`https://youtu.be/...?t=90`) starts there too; `start` wins when both are given. The thumbnail shows the time (*From 1:30*), and **Open on YouTube at 1:30** opens the video there.
+
+If the video cannot play,
 use **Open on YouTube** to open the video or playlist outside the player. On Android and iOS, rotating an active player
 to landscape opens it fullscreen; rotating back to portrait returns it to the lesson.
 

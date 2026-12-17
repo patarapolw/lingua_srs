@@ -20,7 +20,9 @@ class YouTubeEmbed extends StatefulWidget {
 
   const YouTubeEmbed({super.key, required this.embedUrl});
 
-  /// Builds an embed URL from `<YouTube id="..." list="..." src="...">` attributes.
+  /// Builds an embed URL from `<YouTube id="..." list="..." src="...">`
+  /// attributes. `start` (or `t`), or a `t` or `start` in the `src` link,
+  /// starts the video there (#554).
   static String? embedUrlFromAttributes(String attributes) {
     String? attr(String name) {
       final m = RegExp(
@@ -33,12 +35,16 @@ class YouTubeEmbed extends StatefulWidget {
 
     var videoId = attr('id') ?? attr('video-id') ?? attr('video_id');
     var playlistId = attr('list');
+    var start = parseStartTime(attr('start') ?? attr('t'));
 
     final src = attr('src');
     if (src != null) {
       final uri = Uri.tryParse(src);
       if (uri != null && uri.hasScheme) {
         playlistId ??= uri.queryParameters['list'];
+        start ??= parseStartTime(
+          uri.queryParameters['t'] ?? uri.queryParameters['start'],
+        );
         if (uri.host.contains('youtu.be') && uri.pathSegments.isNotEmpty) {
           videoId ??= uri.pathSegments.first;
         } else if (uri.pathSegments.length >= 2 &&
@@ -56,8 +62,62 @@ class YouTubeEmbed extends StatefulWidget {
     if (videoId == null && playlistId == null) return null;
 
     final base = 'https://www.youtube.com/embed/${videoId ?? 'videoseries'}';
-    final queryParameters = {'enablejsapi': '1', 'list': ?playlistId};
+    final queryParameters = {
+      'enablejsapi': '1',
+      'list': ?playlistId,
+      if (start != null && start > 0) 'start': '$start',
+    };
     return Uri.parse(base).replace(queryParameters: queryParameters).toString();
+  }
+
+  /// Seconds from a start time as lessons and YouTube links write it: `90`,
+  /// `90s`, `1:30`, `1:02:03`, `1m30s` or `1h2m3s`. Null when it is none of
+  /// these.
+  static int? parseStartTime(String? value) {
+    final text = value?.trim().toLowerCase() ?? '';
+    if (text.isEmpty) return null;
+    final clock = RegExp(r'^(?:(\d+):)?(\d+):(\d{1,2})$').firstMatch(text);
+    if (clock != null) {
+      final hours = int.parse(clock.group(1) ?? '0');
+      final minutes = int.parse(clock.group(2)!);
+      final seconds = int.parse(clock.group(3)!);
+      if (seconds >= 60) return null;
+      return hours * 3600 + minutes * 60 + seconds;
+    }
+    final units = RegExp(r'^(?:(\d+)h)?(?:(\d+)m)?(?:(\d+)s?)?$')
+        .firstMatch(text);
+    if (units == null) return null;
+    int part(int group) => int.parse(units.group(group) ?? '0');
+    return part(1) * 3600 + part(2) * 60 + part(3);
+  }
+
+  /// The start time of an embed URL in seconds, or null when it starts at
+  /// the beginning.
+  static int? startFromEmbedUrl(String embedUrl) {
+    final start = int.tryParse(
+      Uri.tryParse(embedUrl)?.queryParameters['start'] ?? '',
+    );
+    return start != null && start > 0 ? start : null;
+  }
+
+  /// The start time of an embed URL as a clock (`1:30`, `1:02:03`), or null
+  /// when it starts at the beginning.
+  static String? startLabel(String embedUrl) {
+    final start = startFromEmbedUrl(embedUrl);
+    if (start == null) return null;
+    final hours = start ~/ 3600;
+    final minutes = start % 3600 ~/ 60;
+    final seconds = (start % 60).toString().padLeft(2, '0');
+    return hours > 0
+        ? '$hours:${minutes.toString().padLeft(2, '0')}:$seconds'
+        : '$minutes:$seconds';
+  }
+
+  /// The label of the link that opens the video outside the player, with
+  /// the time it opens at.
+  static String openLabel(String embedUrl) {
+    final start = startLabel(embedUrl);
+    return start == null ? 'Open on YouTube' : 'Open on YouTube at $start';
   }
 
   /// The video id of an embed URL, or null for a playlist-only embed.
@@ -111,9 +171,11 @@ class YouTubeEmbed extends StatefulWidget {
         'list': list,
       }).toString();
     }
+    final start = startFromEmbedUrl(embedUrl);
     return Uri.https('www.youtube.com', '/watch', {
       'v': id,
       'list': ?list,
+      if (start != null) 't': '${start}s',
     }).toString();
   }
 
@@ -627,6 +689,31 @@ document.body.appendChild(f);
                 ),
               ),
             const Icon(Icons.play_circle_fill, size: 64, color: Colors.white70),
+            if (YouTubeEmbed.startLabel(widget.embedUrl) case final start?)
+              Positioned(
+                left: 8,
+                bottom: 8,
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    color: Colors.black87,
+                    borderRadius: BorderRadius.circular(4),
+                  ),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 6,
+                      vertical: 2,
+                    ),
+                    child: Text(
+                      'From $start',
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 13,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
           ],
         ),
       ),
@@ -651,7 +738,7 @@ document.body.appendChild(f);
             TextButton.icon(
               onPressed: _openOnYouTube,
               icon: const Icon(Icons.open_in_new),
-              label: const Text('Open on YouTube'),
+              label: Text(YouTubeEmbed.openLabel(widget.embedUrl)),
             ),
           ],
         ),
@@ -679,7 +766,9 @@ document.body.appendChild(f);
         if (controller != null && !_failed && !_orientationFullscreen)
           TextButton(
             onPressed: _openOnYouTube,
-            child: const Text('Video not playing? Open on YouTube'),
+            child: Text(
+              'Video not playing? ${YouTubeEmbed.openLabel(widget.embedUrl)}',
+            ),
           ),
       ],
     );
