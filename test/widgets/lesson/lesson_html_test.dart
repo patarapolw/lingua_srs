@@ -89,6 +89,20 @@ void main() {
       );
       expect(html, contains('data-oembed="https://www.youtube.com/oembed?'));
       expect(html, isNot(contains('<p><div')));
+      expect(html, isNot(contains('yt-start')));
+    });
+
+    test('a YouTube tag with a start time plays and links from there', () {
+      final html = body('<YouTube id="dQw4w9WgXcQ" start="1:30" />');
+
+      final src = RegExp(r'data-src="([^"]+)"').firstMatch(html)!.group(1)!;
+      final player = Uri.parse(src.replaceAll('&amp;', '&'));
+      expect(player.host, 'www.youtube-nocookie.com');
+      expect(player.queryParameters['start'], '90');
+      expect(html, contains('data-watch="https://www.youtube.com/watch?v='));
+      expect(html, contains('t=90s'));
+      expect(html, contains('<span class="yt-start">From 1:30</span>'));
+      expect(html, contains('Open on YouTube at 1:30</a>'));
     });
 
     test('a playlist-only YouTube tag has no title to load', () {

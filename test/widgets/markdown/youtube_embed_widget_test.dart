@@ -49,6 +49,48 @@ void main() {
     expect(find.text('Video not playing? Open on YouTube'), findsOneWidget);
   });
 
+  for (final size in const [Size(360, 640), Size(1440, 900)]) {
+    testWidgets('a start time shows on the thumbnail and the link at '
+        '${size.width.toInt()}x${size.height.toInt()}', (tester) async {
+      tester.view.physicalSize = size;
+      tester.view.devicePixelRatio = 1.0;
+      tester.platformDispatcher.textScaleFactorTestValue = 1.3;
+      addTearDown(tester.view.reset);
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      const embed =
+          'https://www.youtube.com/embed/videoseries?list=PL1&start=90';
+      await tester.pumpWidget(
+        const MaterialApp(
+          home: Scaffold(
+            body: SingleChildScrollView(child: YouTubeEmbed(embedUrl: embed)),
+          ),
+        ),
+      );
+
+      expect(find.text('From 1:30'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+
+      await tester.tap(find.byIcon(Icons.play_circle_fill));
+      await tester.pump();
+      expect(platform.html, contains('start=90'));
+      expect(find.text('From 1:30'), findsNothing);
+      expect(
+        find.text('Video not playing? Open on YouTube at 1:30'),
+        findsOneWidget,
+      );
+      expect(tester.takeException(), isNull);
+    });
+  }
+
+  testWidgets('no start time, no badge', (tester) async {
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: Scaffold(body: YouTubeEmbed(embedUrl: playlist)),
+      ),
+    );
+    expect(find.textContaining('From '), findsNothing);
+  });
+
   testWidgets('other platforms load without Android settings', (tester) async {
     await tester.pumpWidget(
       const MaterialApp(
