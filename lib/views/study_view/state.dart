@@ -26,6 +26,17 @@ abstract class _StudyViewStateBase extends State<StudyView> {
 
   final Set<String> _againCardIds = {};
 
+  // Cards still to come dropped by [_followMergedCards] because a merge made
+  // them a second copy of a card ahead; Undo of the merge brings them back.
+  final List<StudyCardItem> _mergeDuplicates = [];
+
+  // The items [_followMergedCards] put in the queue, by the item each
+  // replaced.
+  final Map<StudyCardItem, StudyCardItem> _followedItems = Map.identity();
+
+  // Whether [_followMergedCardsLater] is waiting for the end of a frame.
+  bool _followScheduled = false;
+
   // The session's cram mode; a finished session can start a cram session.
   CramMode? _cramMode;
 
