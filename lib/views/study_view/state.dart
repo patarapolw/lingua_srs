@@ -74,6 +74,14 @@ abstract class _StudyViewStateBase extends State<StudyView> {
 
   bool _confirmingLeave = false;
 
+  // What was typed in the answer box, by [_answerKeyOf], so turning a card
+  // over, or coming back to it, keeps it. For this session only.
+  final Map<String, String> _typedAnswers = {};
+
+  /// Names the answer box of [item] at [_currentIndex], front and back
+  /// alike.
+  String _answerKeyOf(StudyCardItem item) => '$_currentIndex-${item.card.id}';
+
   // Whether the app bar's title, at its last layout, had no room for the
   // ✓/✗ chips; the ⋮ menu then shows the counts (#448).
   bool _countChipsHidden = false;
@@ -142,6 +150,9 @@ abstract class _StudyViewStateBase extends State<StudyView> {
   int get rightCount;
   int get wrongCount;
   ({String label, String tooltip})? get _unscheduledChip;
+
+  // The answer box of a card, the same on its front and back.
+  Widget _answerWorkspace(StudyCardItem item);
 
   // The parts of the screen that _buildScreen puts together.
   List<Widget> _cardBack(BuildContext context, StudyCardItem item);

@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lingua_srs/models/lesson.dart';
 import 'package:lingua_srs/models/sentence.dart';
+import 'package:lingua_srs/models/srs_card.dart';
 import 'package:lingua_srs/models/vocab_item.dart';
 import 'package:lingua_srs/services/lesson/lesson_file_update.dart';
 import 'package:lingua_srs/services/lesson/lesson_word_match.dart';
@@ -501,5 +502,64 @@ vocabulary:
       '---\n---\n# Title\n',
     )!;
     expect(emptyEnd, emptyStart);
+  });
+
+  group('Reading cards (#470)', () {
+    const readingFile = '''---
+target: ja
+meaning: en
+cards: reading
+vocabulary:
+  verbs:
+    - target: 食べる
+      reading: たべる
+      meaning: to eat
+    - target: 飲む
+      reading: のむ
+      meaning: to drink
+---
+# Verbs
+''';
+
+    (Lesson, Map<String, Sentence>) imported(String text) {
+      final parsed = YamlParserService.parseLessonYaml(text);
+      return (
+        parsed.lesson,
+        {for (final sentence in parsed.sentences) sentence.id: sentence},
+      );
+    }
+
+    test('needs nothing while the cards on are what the file turns on', () {
+      final (lesson, sentences) = imported(readingFile);
+      expect(
+        lesson.vocabularies.first
+            .cardOf(CardDirection.wordToReading)!
+            .isEnabled,
+        isTrue,
+      );
+      expect(LessonFileUpdate.plan(readingFile, lesson, sentences), isNull);
+    });
+
+    test('writes a word\'s own cards: when they differ from the file\'s', () {
+      final (lesson, sentences) = imported(readingFile);
+      final taberu = lesson.vocabularies.first;
+      taberu.cardOf(CardDirection.wordToReading)!.isEnabled = false;
+      taberu.shared.ensureCard(CardDirection.meaningToReading).isEnabled = true;
+      lesson.vocabularies.last.cardOf(CardDirection.wordToReading)!.isEnabled =
+          false;
+
+      final update = LessonFileUpdate.plan(readingFile, lesson, sentences)!;
+      final words = YamlParserService.parseLessonYaml(update.text)
+          .lesson
+          .vocabularies;
+      Set<CardDirection> on(VocabItem word) => {
+        for (final card in word.shared.readingCards.values)
+          if (card.isEnabled) card.direction,
+      };
+      expect(on(words.first), {CardDirection.meaningToReading});
+      // `cards: []` keeps the file's `cards: reading` off the word.
+      expect(on(words.last), isEmpty);
+      expect(update.text, contains('cards: reading'));
+    });
   });
 }

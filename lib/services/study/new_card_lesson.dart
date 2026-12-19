@@ -39,10 +39,7 @@ class NewCardLesson {
       DateTime? latest;
       var hasNewCards = false;
       for (final vocab in lesson.vocabularies) {
-        for (final card in [
-          vocab.cardTargetToNative,
-          vocab.cardNativeToTarget,
-        ]) {
+        for (final card in vocab.cards) {
           if (card.isActive && card.status == SrsStatus.isNew) {
             hasNewCards = true;
           }

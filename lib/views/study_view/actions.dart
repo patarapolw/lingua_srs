@@ -3,7 +3,7 @@ part of '../study_view.dart';
 /// Card actions: suspend, reset, edit, AI chat; wrapping up, moving between cards, leaving.
 mixin _ActionsArea on _StudyViewStateBase {
   String _directionLabel(StudyCardItem item) =>
-      item.lesson.directionLabel(toNative: item.isTargetToNative);
+      item.lesson.cardLabel(item.card.direction);
 
   @override
   Future<void> _confirmSuspendCurrentCard() async {
@@ -189,9 +189,8 @@ mixin _ActionsArea on _StudyViewStateBase {
 
   /// The card [item]'s word studies in [item]'s direction now: the card it
   /// shares since a merge, or its own again after the merge is undone.
-  SrsCard _liveCardOf(StudyCardItem item) => item.isTargetToNative
-      ? item.vocab.cardTargetToNative
-      : item.vocab.cardNativeToTarget;
+  SrsCard _liveCardOf(StudyCardItem item) =>
+      item.vocab.cardOf(item.card.direction) ?? item.card;
 
   /// The item that took [item]'s place in the queue through
   /// [_followMergedCards], or [item] when none did.
@@ -326,7 +325,7 @@ mixin _ActionsArea on _StudyViewStateBase {
   void _leaveOutInactiveCards(VocabItem vocab) {
     final from = _isReviewingPast ? _answeredCount : _currentIndex + 1;
     var removed = false;
-    for (final card in [vocab.cardTargetToNative, vocab.cardNativeToTarget]) {
+    for (final card in vocab.cards) {
       if (card.isActive) continue;
       removed |= removeCardFromSession(
         card: card,

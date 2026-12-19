@@ -10,6 +10,7 @@ import '../languages/language_support.dart';
 import '../models/lesson.dart';
 import '../models/vocab_item.dart';
 import '../models/sentence.dart';
+import '../models/srs_card.dart';
 import 'lesson/lesson_links.dart';
 
 part 'yaml_parser_service/results.dart';
@@ -271,6 +272,76 @@ class YamlParserService {
   /// Korean word, or the reading of a word written in characters, such as the
   /// pinyin of a Chinese word.
   static const readingKeys = ['hangul', 'reading', 'pinyin'];
+
+  /// The key of a lesson's, or a word's, reading cards to turn on (#470).
+  static const cardsKey = 'cards';
+
+  /// The names a `cards:` key takes, and the cards each turns on.
+  static const cardNames = <String, Set<CardDirection>>{
+    'reading': _fromWord,
+    'meaning-reading': _fromMeaning,
+    'meaning_reading': _fromMeaning,
+    'onyomi': {CardDirection.wordToOnyomi},
+    'on': {CardDirection.wordToOnyomi},
+    'kunyomi': {CardDirection.wordToKunyomi},
+    'kun': {CardDirection.wordToKunyomi},
+    'meaning-onyomi': {CardDirection.meaningToOnyomi},
+    'meaning-on': {CardDirection.meaningToOnyomi},
+    'meaning-kunyomi': {CardDirection.meaningToKunyomi},
+    'meaning-kun': {CardDirection.meaningToKunyomi},
+  };
+
+  static const _fromWord = {
+    CardDirection.wordToReading,
+    CardDirection.wordToOnyomi,
+    CardDirection.wordToKunyomi,
+  };
+  static const _fromMeaning = {
+    CardDirection.meaningToReading,
+    CardDirection.meaningToOnyomi,
+    CardDirection.meaningToKunyomi,
+  };
+
+  /// What a word's `cards:` says for [word]'s reading cards that are on,
+  /// as export and writing back to a lesson file write it, from the word
+  /// then from the meaning: `reading` (or `meaning-reading`) for a word's
+  /// card, or for a kanji with both its on'yomi and kun'yomi cards on;
+  /// else `onyomi` and `kunyomi` (or `meaning-onyomi`, `meaning-kunyomi`).
+  /// Empty when none is on.
+  static List<String> cardNamesOf(VocabItem word) {
+    final on = {
+      for (final card in word.shared.readingCards.values)
+        if (card.isEnabled) card.direction,
+    };
+    List<String> names(
+      String prefix,
+      CardDirection reading,
+      CardDirection onyomi,
+      CardDirection kunyomi,
+    ) {
+      final both = on.contains(onyomi) && on.contains(kunyomi);
+      return [
+        if (on.contains(reading) || both) '${prefix}reading',
+        if (!both && on.contains(onyomi)) '${prefix}onyomi',
+        if (!both && on.contains(kunyomi)) '${prefix}kunyomi',
+      ];
+    }
+
+    return [
+      ...names(
+        '',
+        CardDirection.wordToReading,
+        CardDirection.wordToOnyomi,
+        CardDirection.wordToKunyomi,
+      ),
+      ...names(
+        'meaning-',
+        CardDirection.meaningToReading,
+        CardDirection.meaningToOnyomi,
+        CardDirection.meaningToKunyomi,
+      ),
+    ];
+  }
 
   /// Keys that hold the simplified and the traditional form of a Chinese
   /// word in vocabulary YAML.

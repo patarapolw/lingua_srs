@@ -46,10 +46,7 @@ class _ReviewNotesEditorState extends State<ReviewNotesEditor> {
   bool _editing = false;
   bool _preview = false;
 
-  String get _label => Lesson.directionLabelOf(
-    widget.lesson,
-    toNative: widget.card.direction == CardDirection.targetToNative,
-  );
+  String get _label => Lesson.cardLabelOf(widget.lesson, widget.card.direction);
 
   void _start() {
     setState(() {

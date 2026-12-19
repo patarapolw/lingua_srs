@@ -11,7 +11,7 @@ Anki-style hotkeys for the study view.
 | `1` `2` `3` `4` | Again, Hard, Good, Easy (`2` and `4` do nothing on a new card's first review and on cards repeated after Again, which only offer Again and Good) |
 | `←` / `→` | Navigate back / forward through answered cards (cannot browse forward beyond unanswered cards) |
 | `Z` / `Ctrl+Z` | **Undo** the last card rating and restore its exact previous SRS state, or the last send to back, suspend, reset to New or card turned off in Edit card (not wrap up) |
-| `R` / `S` | Replay vocabulary / sentence audio |
+| `R` / `S` | Replay vocabulary / sentence audio (not on a reading card's front, where it would say the answer) |
 | `E` | Edit the current card |
 | `N` | **Change sentence**: show the word's next example sentence on the card on screen |
 | `B` | **Send to back**: move the card on screen to the end of the session without rating it |

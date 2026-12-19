@@ -45,6 +45,7 @@ class _LessonKeys {
     'examples_of_this_word',
     'disambiguation',
     'tts',
+    YamlParserService.cardsKey,
     ...YamlParserService.readingKeys,
     ...YamlParserService.simplifiedKeys,
     ...YamlParserService.traditionalKeys,
@@ -322,6 +323,9 @@ YamlParseResult _parseLessonYaml(
   String? statedMeaningLang;
   // The `target:` of the file, if it has one.
   String? statedTargetLang;
+  // The file's `cards:`, the reading cards each word turns on unless it
+  // lists its own (#470); null when it has none.
+  Set<CardDirection>? fileCards;
 
   // 1. Detect lesson title & languages if present at root
   for (final key in doc.keys) {
@@ -346,6 +350,8 @@ YamlParseResult _parseLessonYaml(
       if (value.isNotEmpty) statedMeaningLang ??= value;
     } else if (lowerKey == 'unit' || lowerKey == 'unit_title') {
       unitTitle ??= doc[key].toString().trim();
+    } else if (lowerKey == YamlParserService.cardsKey) {
+      fileCards = _cardsOf(doc[key]);
     }
   }
 
@@ -435,6 +441,7 @@ YamlParseResult _parseLessonYaml(
       String? ttsText;
       String notes = '';
       String disambiguation = '';
+      Set<CardDirection>? itemCards;
       final List<String> itemSentenceIds = [];
       final Map<String, SentenceEmphasis> itemEmphasis = {};
 
@@ -454,6 +461,9 @@ YamlParseResult _parseLessonYaml(
       }
       if (item['disambiguation'] != null) {
         disambiguation = item['disambiguation'].toString().trim();
+      }
+      if (item.containsKey(YamlParserService.cardsKey)) {
+        itemCards = _cardsOf(item[YamlParserService.cardsKey]);
       }
 
       for (final field in item.entries) {
@@ -609,6 +619,13 @@ YamlParseResult _parseLessonYaml(
           sentenceIds: itemSentenceIds,
           sentenceEmphasis: itemEmphasis,
         );
+        // The reading cards asked for that the word has a reading for, on.
+        final offered = vocab.readingPrompts(LanguageSupport.of(targetLang));
+        for (final direction in itemCards ?? fileCards ?? const {}) {
+          if (offered.containsKey(direction)) {
+            vocab.shared.ensureCard(direction).isEnabled = true;
+          }
+        }
         vocab.source = VocabSource(
           targetWord: targetWord,
           translation: translation,
@@ -644,6 +661,11 @@ YamlParseResult _parseLessonYaml(
 
   for (final entry in vocabularyDoc.entries) {
     final sectionName = entry.key.toString().trim();
+    // A plain YAML file's `cards:` sits beside its sections.
+    if (identical(vocabularyDoc, doc) &&
+        sectionName.toLowerCase() == YamlParserService.cardsKey) {
+      continue;
+    }
     if (sectionName.isNotEmpty) {
       parseSection(sectionName, entry.value, const [], [
         ...vocabularyPath,
@@ -701,6 +723,20 @@ YamlParseResult _parseLessonYaml(
 }
 
 /// [language] when it names one.
+/// The reading cards a `cards:` key turns on (#470): a name or a list of
+/// them. `reading` is every card that asks for a reading from the word as
+/// written (a kanji's on'yomi and kun'yomi too), `meaning-reading` the one
+/// that asks for it from the meaning, and `onyomi` and `kunyomi` (or `on`
+/// and `kun`) one of a kanji's. Other names are left out: the two cards
+/// every word has follow their own rules.
+Set<CardDirection> _cardsOf(Object? value) {
+  final names = value is List ? value : [value];
+  return {
+    for (final name in names)
+      ...?YamlParserService.cardNames[name?.toString().trim().toLowerCase()],
+  };
+}
+
 String? _usableLanguage(String? language) {
   final trimmed = language?.trim();
   return trimmed == null || trimmed.isEmpty ? null : trimmed;

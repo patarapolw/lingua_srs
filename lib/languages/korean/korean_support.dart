@@ -15,6 +15,20 @@ class KoreanSupport extends LanguageSupport {
   @override
   Set<WordForm> get formFields => const {WordForm.hanja};
 
+  /// A Korean word's Hanja to the word itself, its Hangul reading (學生 to
+  /// 학생): the reverse of a Japanese word in kanji, since the word is
+  /// written in Hangul and its Hanja is a form. A word written in Hanja
+  /// with a `hangul` reading is asked as other languages ask theirs.
+  @override
+  ({String front, String answer})? readingCardOf({
+    required String word,
+    required String reading,
+    String kanji = '',
+    String hanja = '',
+  }) =>
+      super.readingCardOf(word: hanja, reading: word) ??
+      super.readingCardOf(word: word, reading: reading);
+
   /// A Korean word's Hangul is how it is read, and its Hanja how it is
   /// written. The `hangul` field ([reading]) is always its reading; the word
   /// as written in a lesson ([word]) is its reading too unless it has Hanja

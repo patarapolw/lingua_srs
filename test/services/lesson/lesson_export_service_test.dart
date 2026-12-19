@@ -2,6 +2,7 @@ import 'package:archive/archive.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lingua_srs/models/lesson.dart';
 import 'package:lingua_srs/models/sentence.dart';
+import 'package:lingua_srs/models/srs_card.dart';
 import 'package:lingua_srs/models/vocab_item.dart';
 import 'package:lingua_srs/services/lesson/lesson_export_service.dart';
 import 'package:lingua_srs/services/lesson/markdown_archive_service.dart';
@@ -106,6 +107,48 @@ void main() {
           .lesson
           .meaningLanguage,
       '',
+    );
+  });
+
+  test('exports the reading cards a word has on, and imports them back '
+      '(#470)', () {
+    final word = VocabItem(
+      id: 'taberu',
+      targetWord: '食べる',
+      reading: 'たべる',
+      translation: 'to eat',
+      pos: 'verbs',
+    );
+    word.shared.ensureCard(CardDirection.wordToReading).isEnabled = true;
+    word.shared.ensureCard(CardDirection.meaningToReading).isEnabled = false;
+    final plain = VocabItem(
+      id: 'sushi',
+      targetWord: 'すし',
+      kanji: '寿司',
+      translation: 'sushi',
+      pos: 'nouns',
+    );
+    final lesson = Lesson(
+      id: 'L',
+      title: 'Reading',
+      targetLanguage: 'ja',
+      meaningLanguage: 'en',
+      vocabularies: [word, plain],
+    );
+
+    final files = MarkdownArchiveService.readMarkdownFiles(
+      LessonExportService.createZip([lesson], const []),
+    );
+    expect(files.single.contents, contains('"cards"'));
+    final words = YamlParserService.parseLessonYaml(files.single.contents)
+        .lesson
+        .vocabularies;
+    final taberu = words.firstWhere((w) => w.id == 'taberu');
+    expect(taberu.cardOf(CardDirection.wordToReading)?.isEnabled, isTrue);
+    expect(taberu.cardOf(CardDirection.meaningToReading), isNull);
+    expect(
+      words.firstWhere((w) => w.id == 'sushi').shared.readingCards,
+      isEmpty,
     );
   });
 }

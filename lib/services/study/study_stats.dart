@@ -61,7 +61,7 @@ List<DateTime> dueTimes(Iterable<Lesson> lessons) {
   final times = <DateTime>[];
   final seenCardIds = <String>{};
   for (final vocab in lessons.expand((lesson) => lesson.vocabularies)) {
-    for (final card in [vocab.cardTargetToNative, vocab.cardNativeToTarget]) {
+    for (final card in vocab.cards) {
       if (!card.isActive || card.status == SrsStatus.isNew) continue;
       if (!seenCardIds.add(card.id)) continue;
       times.add(card.dueDate);
@@ -146,7 +146,7 @@ List<int> newCardsPerDay(
   final fromCards = <DateTime, int>{};
   final seenCardIds = <String>{};
   for (final vocab in lessons.expand((lesson) => lesson.vocabularies)) {
-    for (final card in [vocab.cardTargetToNative, vocab.cardNativeToTarget]) {
+    for (final card in vocab.cards) {
       final introducedAt = card.introducedAt;
       if (introducedAt == null || !seenCardIds.add(card.id)) continue;
       final day = _day(introducedAt);
@@ -168,7 +168,7 @@ List<int> newCardsPerDay(
 int newCardsLeft(Iterable<Lesson> lessons) {
   final ids = <String>{};
   for (final vocab in lessons.expand((lesson) => lesson.vocabularies)) {
-    for (final card in [vocab.cardTargetToNative, vocab.cardNativeToTarget]) {
+    for (final card in vocab.cards) {
       if (card.isNewCard) ids.add(card.id);
     }
   }
