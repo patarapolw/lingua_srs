@@ -1821,6 +1821,10 @@ const checks = {
   'fold-reading-cards': readingCards,
   'fold-side-reading-cards': readingCards,
   'desktop-reading-cards': readingCards,
+  'phone-dark-reading-cards': readingCards,
+  'desktop-dark-reading-cards': readingCards,
+  'phone-dark-reading-list': readingList,
+  'phone-dark-reading-editor': readingEditor,
   'phone-reading-list': readingList,
   'fold-reading-list': readingList,
   'desktop-reading-list': readingList,
@@ -1927,7 +1931,12 @@ async function run(name, check) {
   /// [setup] runs on the new context before the page opens: to route its
   /// requests, say.
   const newApp = async (kind, { setup } = {}) => {
-    const context = await browser.newContext(profiles[kind]);
+    // A check named `<size>-dark-…` runs with the system in dark mode, which
+    // the app follows.
+    const context = await browser.newContext({
+      ...profiles[kind],
+      ...(name.includes('-dark-') ? { colorScheme: 'dark' } : {}),
+    });
     contexts.push(context);
     await setup?.(context);
     context.setDefaultTimeout(10000);
