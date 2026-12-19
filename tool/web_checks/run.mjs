@@ -648,17 +648,22 @@ async function wordLessons(app) {
 const readingLesson = {
   name: 'web-check-reading.md',
   text:
-    '---\ntarget: ja\nmeaning: en\ncards: [reading, meaning-reading]\nvocabulary:\n  verbs:\n' +
+    '---\ntarget: ja\nmeaning: en\ncards: [reading, meaning-reading]\nvocabulary:\n' +
+    '  kanji:\n    - target: 飲\n      onyomi: イン\n      kunyomi: の.む\n' +
+    '      meaning: drink\n  verbs:\n' +
     '    - target: 食べる\n      reading: たべる\n      meaning: to eat\n' +
     '      examples:\n        - target: パンを**食べる**。\n          meaning: I eat bread.\n' +
     '---\n\n# Web check reading\n',
 };
 
-/// #470: reading cards in a review. 食べる has its cloze card and two
-/// reading cards, from the word and from the meaning, in an order the
-/// review picks. Screenshots each reading card's front, the word card's
-/// typed answer and its back, and fails if a front shows the reading or
-/// anything reaches past the window's edge.
+/// #470: reading cards in a review, each kind of them. 食べる has its cloze
+/// card and two reading cards, from the word and from the meaning; the
+/// kanji 飲, not in the demo, its meaning card and its on'yomi and kun'yomi
+/// cards, each from the kanji and from its meaning: eight cards, in an
+/// order the review picks. Screenshots each reading
+/// card's front and back (the word card's after typing an answer), and
+/// fails if a front shows its reading or anything reaches past the window's
+/// edge.
 async function readingCards(app) {
   await app.tap('Language:');
   await app.tap(/Japanese/, { role: 'menuitem', settle: 1500 });
@@ -666,7 +671,7 @@ async function readingCards(app) {
   await app.button('Web check reading').waitFor();
   await app.page.getByRole('button', { name: 'Study', exact: true }).last().click();
   // `1 / 3` on a phone, `(1/3)` in a wider title.
-  await app.text(/(^|\D)1 ?\/ ?3(\D|$)/);
+  await app.text(/(^|\D)1 ?\/ ?8(\D|$)/);
   const cut = [];
   // Whether a semantics node on screen is labelled with [pattern]: chips
   // and texts are labels, not DOM text.
@@ -692,7 +697,7 @@ async function readingCards(app) {
     await app.page.waitForTimeout(900);
   };
   const seen = new Set();
-  for (let card = 0; card < 3; card++) {
+  for (let card = 0; card < 8; card++) {
     await waitFor(/FRONT/);
     if (await shows(/JA ➔ Reading/)) {
       seen.add('word');
@@ -711,6 +716,20 @@ async function readingCards(app) {
       await waitFor(/You typed: たへる/);
       await app.shot('word-back');
       cut.push(...(await app.overflowing()));
+    } else if (await shows(/(JA|EN) ➔ (On|Kun)'yomi/)) {
+      const reading = (await shows(/➔ On'yomi/)) ? 'onyomi' : 'kunyomi';
+      const kind = `${(await shows(/JA ➔ /)) ? 'kanji' : 'meaning'}-${reading}`;
+      seen.add(kind);
+      const answer = reading === 'onyomi' ? /イン/ : /の\.む/;
+      expect(!(await shows(answer)), `the ${kind} card front shows the reading`);
+      // The demo's Sentence Pool has 飲 in お茶を飲みます: no sentence on a
+      // kanji's reading card.
+      expect(!(await shows(/お茶/)), `the ${kind} card front shows a sentence`);
+      await app.shot(`${kind}-front`);
+      cut.push(...(await app.overflowing()));
+      await app.tap(/^Show Answer/, { settle: 900 });
+      await app.shot(`${kind}-back`);
+      cut.push(...(await app.overflowing()));
     } else if (await shows(/EN ➔ Reading/)) {
       seen.add('meaning');
       expect(!(await shows(/たべる/)), 'the meaning card front shows the reading');
@@ -724,7 +743,31 @@ async function readingCards(app) {
     }
     await good();
   }
-  expect(seen.size === 2, `reading cards seen: ${[...seen].join(', ')}`);
+  expect(seen.size === 6, `reading cards seen: ${[...seen].join(', ')}`);
+  expect(cut.length === 0, `past the screen's edge:\n  ${[...new Set(cut)].join('\n  ')}`);
+}
+
+/// #470: a lesson's word list turns reading cards on per word, under a
+/// collapsed *Reading cards* in the row of each word that has a reading.
+/// Screenshots the list collapsed, and 食べる's row open, and fails if
+/// anything reaches past the window's edge.
+async function readingList(app) {
+  await app.tap('Language:');
+  await app.tap(/Japanese/, { role: 'menuitem', settle: 1500 });
+  await app.importLessons([readingLesson]);
+  await app.tap('Web check reading', { settle: 1500 });
+  await app.tap('View Vocabulary', { settle: 1500 });
+  const toggle = app.page.getByRole('button', { name: /^Reading cards/ });
+  await toggle.first().waitFor();
+  await app.shot('collapsed');
+  const cut = await app.overflowing();
+  // 食べる comes after 飲: the second row's toggle.
+  const row = toggle.nth(1);
+  if (app.touch) await row.tap();
+  else await row.click();
+  await app.page.waitForTimeout(700);
+  await app.shot('open');
+  cut.push(...(await app.overflowing()));
   expect(cut.length === 0, `past the screen's edge:\n  ${[...new Set(cut)].join('\n  ')}`);
 }
 
@@ -763,6 +806,24 @@ async function readingEditor(app) {
   await app.scroll(120);
   await app.shot('cards');
   const cut = await app.overflowing();
+  // The lesson file turned them on, so they opened; closed, the Cards box
+  // keeps the two cards every word has and the section's line.
+  // Its header, just above its first switch: a window merges the header's
+  // label into the whole Cards box's.
+  const header = await app.page.evaluate(() => {
+    const e = [...document.querySelectorAll('flt-semantics')].find((e) =>
+      /^JA ➔ Reading/.test((e.getAttribute('aria-label') ?? e.textContent ?? '').trim()),
+    );
+    const r = e?.getBoundingClientRect();
+    return r && { x: r.left + r.width / 3, y: r.top - 30 };
+  });
+  expect(header, 'no Reading cards header');
+  if (app.touch) await app.page.touchscreen.tap(header.x, header.y);
+  else await app.page.mouse.click(header.x, header.y);
+  await app.page.waitForTimeout(700);
+  expect(!(await inView(/EN ➔ Reading/)), 'Reading cards did not collapse');
+  await app.shot('cards-collapsed');
+  cut.push(...(await app.overflowing()));
   expect(cut.length === 0, `past the screen's edge:\n  ${[...new Set(cut)].join('\n  ')}`);
 }
 
@@ -1760,6 +1821,9 @@ const checks = {
   'fold-reading-cards': readingCards,
   'fold-side-reading-cards': readingCards,
   'desktop-reading-cards': readingCards,
+  'phone-reading-list': readingList,
+  'fold-reading-list': readingList,
+  'desktop-reading-list': readingList,
   'phone-reading-editor': readingEditor,
   'fold-reading-editor': readingEditor,
   'desktop-reading-editor': readingEditor,

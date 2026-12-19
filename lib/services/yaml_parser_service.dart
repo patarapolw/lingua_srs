@@ -278,37 +278,68 @@ class YamlParserService {
 
   /// The names a `cards:` key takes, and the cards each turns on.
   static const cardNames = <String, Set<CardDirection>>{
-    'reading': {
-      CardDirection.wordToReading,
-      CardDirection.wordToOnyomi,
-      CardDirection.wordToKunyomi,
-    },
-    'meaning-reading': {CardDirection.meaningToReading},
-    'meaning_reading': {CardDirection.meaningToReading},
+    'reading': _fromWord,
+    'meaning-reading': _fromMeaning,
+    'meaning_reading': _fromMeaning,
     'onyomi': {CardDirection.wordToOnyomi},
     'on': {CardDirection.wordToOnyomi},
     'kunyomi': {CardDirection.wordToKunyomi},
     'kun': {CardDirection.wordToKunyomi},
+    'meaning-onyomi': {CardDirection.meaningToOnyomi},
+    'meaning-on': {CardDirection.meaningToOnyomi},
+    'meaning-kunyomi': {CardDirection.meaningToKunyomi},
+    'meaning-kun': {CardDirection.meaningToKunyomi},
+  };
+
+  static const _fromWord = {
+    CardDirection.wordToReading,
+    CardDirection.wordToOnyomi,
+    CardDirection.wordToKunyomi,
+  };
+  static const _fromMeaning = {
+    CardDirection.meaningToReading,
+    CardDirection.meaningToOnyomi,
+    CardDirection.meaningToKunyomi,
   };
 
   /// What a word's `cards:` says for [word]'s reading cards that are on,
-  /// as export and writing back to a lesson file write it: `reading` for
-  /// the card from the word, or for a kanji with both its on'yomi and
-  /// kun'yomi cards on, then `onyomi`, `kunyomi` or `meaning-reading`.
+  /// as export and writing back to a lesson file write it, from the word
+  /// then from the meaning: `reading` (or `meaning-reading`) for a word's
+  /// card, or for a kanji with both its on'yomi and kun'yomi cards on;
+  /// else `onyomi` and `kunyomi` (or `meaning-onyomi`, `meaning-kunyomi`).
   /// Empty when none is on.
   static List<String> cardNamesOf(VocabItem word) {
     final on = {
       for (final card in word.shared.readingCards.values)
         if (card.isEnabled) card.direction,
     };
-    final kanjiBoth =
-        on.contains(CardDirection.wordToOnyomi) &&
-        on.contains(CardDirection.wordToKunyomi);
+    List<String> names(
+      String prefix,
+      CardDirection reading,
+      CardDirection onyomi,
+      CardDirection kunyomi,
+    ) {
+      final both = on.contains(onyomi) && on.contains(kunyomi);
+      return [
+        if (on.contains(reading) || both) '${prefix}reading',
+        if (!both && on.contains(onyomi)) '${prefix}onyomi',
+        if (!both && on.contains(kunyomi)) '${prefix}kunyomi',
+      ];
+    }
+
     return [
-      if (on.contains(CardDirection.wordToReading) || kanjiBoth) 'reading',
-      if (!kanjiBoth && on.contains(CardDirection.wordToOnyomi)) 'onyomi',
-      if (!kanjiBoth && on.contains(CardDirection.wordToKunyomi)) 'kunyomi',
-      if (on.contains(CardDirection.meaningToReading)) 'meaning-reading',
+      ...names(
+        '',
+        CardDirection.wordToReading,
+        CardDirection.wordToOnyomi,
+        CardDirection.wordToKunyomi,
+      ),
+      ...names(
+        'meaning-',
+        CardDirection.meaningToReading,
+        CardDirection.meaningToOnyomi,
+        CardDirection.meaningToKunyomi,
+      ),
     ];
   }
 

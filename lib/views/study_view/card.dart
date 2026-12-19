@@ -7,6 +7,8 @@ mixin _CardArea on _StudyViewStateBase {
   Widget _flashcard(BuildContext context, _CardOnScreen card) {
     final theme = Theme.of(context);
     final item = card.item;
+    final reading = item.card.direction.isReading;
+    final colors = _readingColors(theme);
     return Center(
       child: SingleChildScrollView(
         padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
@@ -16,29 +18,49 @@ mixin _CardArea on _StudyViewStateBase {
             onTap: _isAnswerRevealed ? null : _toggleFlip,
             borderRadius: BorderRadius.circular(20),
             child: Card(
+              key: reading ? const ValueKey('reading-card') : null,
               elevation: 4,
+              clipBehavior: Clip.antiAlias,
+              // A reading card is tinted and outlined in a colour of its
+              // own, front and back, so it is told from the other cards at
+              // a glance (#470).
+              color: reading
+                  ? Color.alphaBlend(
+                      colors.primaryContainer.withValues(alpha: 0.35),
+                      theme.colorScheme.surfaceContainerLow,
+                    )
+                  : null,
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(20),
+                side: reading
+                    ? BorderSide(color: colors.primary, width: 2)
+                    : BorderSide.none,
               ),
               child: Stack(
                 children: [
-                  Padding(
-                    padding: const EdgeInsets.all(28),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        _cardBadges(theme, item),
-                        const SizedBox(height: 24),
-                        if (!_isAnswerRevealed)
-                          ..._cardFront(context, item)
-                        else
-                          ..._cardBack(context, item),
-                        if (!_isAnswerRevealed) ...[
-                          const SizedBox(height: 16),
-                          _showAnswerButton(),
-                        ],
-                      ],
-                    ),
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      if (reading) _readingBand(theme, item),
+                      Padding(
+                        padding: const EdgeInsets.all(28),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            _cardBadges(theme, item),
+                            const SizedBox(height: 24),
+                            if (!_isAnswerRevealed)
+                              ..._cardFront(context, item)
+                            else
+                              ..._cardBack(context, item),
+                            if (!_isAnswerRevealed) ...[
+                              const SizedBox(height: 16),
+                              _showAnswerButton(),
+                            ],
+                          ],
+                        ),
+                      ),
+                    ],
                   ),
                   if (card.canChangeSentence && item.sentence != null)
                     _changeSentenceOverlay(item, theme),
@@ -47,6 +69,50 @@ mixin _CardArea on _StudyViewStateBase {
             ),
           ),
         ),
+      ),
+    );
+  }
+
+  /// The colours of reading cards (#470): a teal scheme of the theme's
+  /// brightness, apart from the primary colour of the other cards and the
+  /// tertiary of the NEW badge.
+  static ColorScheme _readingColors(ThemeData theme) =>
+      theme.brightness == Brightness.dark ? _readingDark : _readingLight;
+
+  static final _readingLight = ColorScheme.fromSeed(seedColor: Colors.teal);
+  static final _readingDark = ColorScheme.fromSeed(
+    seedColor: Colors.teal,
+    brightness: Brightness.dark,
+  );
+
+  /// The band across the top of a reading card, front and back: what it
+  /// asks for, in capitals (READING, PINYIN, ON'YOMI), never the answer.
+  Widget _readingBand(ThemeData theme, StudyCardItem item) {
+    final colors = _readingColors(theme);
+    return Container(
+      key: const ValueKey('reading-band'),
+      color: colors.primary,
+      padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 10),
+      child: Row(
+        children: [
+          Icon(
+            Icons.record_voice_over_outlined,
+            size: 20,
+            color: colors.onPrimary,
+          ),
+          const SizedBox(width: 10),
+          Flexible(
+            child: Text(
+              _answerName(item).toUpperCase(),
+              overflow: TextOverflow.ellipsis,
+              style: theme.textTheme.labelLarge?.copyWith(
+                color: colors.onPrimary,
+                fontWeight: FontWeight.bold,
+                letterSpacing: 1.5,
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -103,8 +169,14 @@ mixin _CardArea on _StudyViewStateBase {
             item.lesson.cardLabel(direction),
             style: const TextStyle(fontWeight: FontWeight.bold),
           ),
-          backgroundColor: theme.colorScheme.primaryContainer,
-          labelStyle: TextStyle(color: theme.colorScheme.onPrimaryContainer),
+          backgroundColor: direction.isReading
+              ? _readingColors(theme).primaryContainer
+              : theme.colorScheme.primaryContainer,
+          labelStyle: TextStyle(
+            color: direction.isReading
+                ? _readingColors(theme).onPrimaryContainer
+                : theme.colorScheme.onPrimaryContainer,
+          ),
         ),
         Chip(
           visualDensity: VisualDensity.compact,
@@ -201,7 +273,9 @@ mixin _CardArea on _StudyViewStateBase {
           item.vocab.translation,
           style: theme.textTheme.headlineMedium?.copyWith(
             fontWeight: FontWeight.bold,
-            color: theme.colorScheme.primary,
+            color: item.card.direction.isReading
+                ? _readingColors(theme).primary
+                : theme.colorScheme.primary,
           ),
           textAlign: TextAlign.center,
         ),
@@ -209,39 +283,50 @@ mixin _CardArea on _StudyViewStateBase {
       _disambiguationCue(context, item.vocab.frontHintFor(item.card.direction)),
       const SizedBox(height: 20),
       // One Random Sentence with Cloze Deletion
-      if (item.sentence != null)
-        _withChangeSentenceButton(
-          Container(
-            padding: const EdgeInsets.all(16),
-            decoration: BoxDecoration(
-              color: theme.colorScheme.surfaceContainerHighest.withValues(
-                alpha: 0.5,
-              ),
-              borderRadius: BorderRadius.circular(12),
-              border: Border.all(
-                color: theme.colorScheme.primary.withValues(alpha: 0.35),
-                width: 1.5,
-              ),
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.center,
-              children: [
-                const SizedBox(height: 10),
-                EmphasisText(
-                  item.vocab.clozeFor(
-                    item.sentence!,
-                    target: LanguageSupport.of(item.lesson.targetLanguage),
-                  ),
-                  style: theme.textTheme.titleLarge?.copyWith(
-                    height: 1.4,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-              ],
-            ),
+      ?_clozeSentence(context, item),
+    ];
+  }
+
+  /// [item]'s sentence with the word blanked out, or null without one: on
+  /// the front of a card asking for the word, or for its reading (#470),
+  /// whose answer it would otherwise give away.
+  Widget? _clozeSentence(BuildContext context, StudyCardItem item) {
+    if (item.sentence == null) return null;
+    // A kanji's reading cards ask for the character's readings, which a
+    // sentence's one word doesn't help with.
+    if (item.card.direction.isReading && item.vocab.isKanjiEntry) return null;
+    final theme = Theme.of(context);
+    return _withChangeSentenceButton(
+      Container(
+        padding: const EdgeInsets.all(16),
+        decoration: BoxDecoration(
+          color: theme.colorScheme.surfaceContainerHighest.withValues(
+            alpha: 0.5,
+          ),
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(
+            color: theme.colorScheme.primary.withValues(alpha: 0.35),
+            width: 1.5,
           ),
         ),
-    ];
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.center,
+          children: [
+            const SizedBox(height: 10),
+            EmphasisText(
+              item.vocab.clozeFor(
+                item.sentence!,
+                target: LanguageSupport.of(item.lesson.targetLanguage),
+              ),
+              style: theme.textTheme.titleLarge?.copyWith(
+                height: 1.4,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
   }
 
   /// The answer box of [item], the same on its front and back. A reading
@@ -284,9 +369,7 @@ mixin _CardArea on _StudyViewStateBase {
   /// The front of a reading card (#470): the word as written, or its
   /// meaning with the cloze sentence, as the other cards with that front
   /// show it, and what it asks for. Nothing on it gives the reading away:
-  /// no reading, no audio, and on a word's front no sentence, which can
-  /// have the word in it as it is read (a Korean sentence has the Hangul
-  /// of a word asked from its Hanja).
+  /// no reading, no audio, and its sentence only with the word blanked out.
   List<Widget> _readingFront(BuildContext context, StudyCardItem item) {
     final theme = Theme.of(context);
     final direction = item.card.direction;
@@ -319,12 +402,18 @@ mixin _CardArea on _StudyViewStateBase {
           key: const ValueKey('reading-front'),
           style: theme.textTheme.displaySmall?.copyWith(
             fontWeight: FontWeight.bold,
-            color: theme.colorScheme.primary,
+            color: _readingColors(theme).primary,
           ),
           textAlign: TextAlign.center,
         ),
       ),
       _disambiguationCue(context, item.vocab.frontHintFor(direction)),
+      // Its sentence with the word blanked out, which may have the word as
+      // it is read (a Korean word's Hangul, asked from its Hanja).
+      if (_clozeSentence(context, item) case final sentence?) ...[
+        const SizedBox(height: 20),
+        sentence,
+      ],
       ask,
       const SizedBox(height: 12),
       _answerWorkspace(item),

@@ -1084,24 +1084,42 @@ class _VocabEditDialogState extends State<VocabEditDialog>
         final offered = _draftForCards().readingPrompts(
           LanguageSupport.of(lesson?.targetLanguage),
         );
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            for (final direction in CardDirection.readingCards)
-              if (offered[direction] case final prompt?)
-                _cardSwitch(
-                  theme,
-                  direction: direction,
-                  title: Lesson.cardLabelOf(lesson, direction),
-                  defaultNote:
-                      '${_promptFront(direction, prompt.front)} ➔ '
-                      '${_promptAnswer(lesson, prompt.answer)} · off by '
-                      'default',
-                  value: _enableReading[direction] ?? false,
-                  onChanged: (val) =>
-                      setState(() => _enableReading[direction] = val),
-                ),
-          ],
+        if (offered.isEmpty) return const SizedBox.shrink();
+        final on = offered.keys
+            .where((direction) => _enableReading[direction] ?? false)
+            .length;
+        // Collapsed, so the two cards every word has stay in view, unless
+        // a reading card was on when the editor opened.
+        return Theme(
+          data: theme.copyWith(dividerColor: Colors.transparent),
+          child: ExpansionTile(
+            key: const ValueKey('reading-cards'),
+            initiallyExpanded: CardDirection.readingCards.any(
+              (direction) => widget.vocab.cardOf(direction)?.isEnabled ?? false,
+            ),
+            maintainState: true,
+            tilePadding: const EdgeInsets.symmetric(horizontal: 16),
+            title: Text('Reading cards', style: theme.textTheme.bodyLarge),
+            subtitle: Text(
+              on == 0 ? 'Off' : '$on on',
+              style: theme.textTheme.bodySmall,
+            ),
+            children: [
+              for (final direction in CardDirection.readingCards)
+                if (offered[direction] case final prompt?)
+                  _cardSwitch(
+                    theme,
+                    direction: direction,
+                    title: Lesson.cardLabelOf(lesson, direction),
+                    defaultNote:
+                        '${_promptFront(direction, prompt.front)} ➔ '
+                        '${_promptAnswer(lesson, prompt.answer)}',
+                    value: _enableReading[direction] ?? false,
+                    onChanged: (val) =>
+                        setState(() => _enableReading[direction] = val),
+                  ),
+            ],
+          ),
         );
       },
     );

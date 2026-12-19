@@ -39,14 +39,25 @@ enum CardDirection {
 
   /// A kanji entry's character on the front, asking for its kun'yomi (食
   /// to た.べる).
-  wordToKunyomi;
+  wordToKunyomi,
 
-  /// The cards that ask for a reading, in the order they are listed.
+  /// A kanji entry's meaning on the front, asking for its on'yomi ("eat,
+  /// food" to ショク).
+  meaningToOnyomi,
+
+  /// A kanji entry's meaning on the front, asking for its kun'yomi ("eat,
+  /// food" to た.べる).
+  meaningToKunyomi;
+
+  /// The cards that ask for a reading, in the order they are listed: a
+  /// kanji's two of each kind side by side.
   static const readingCards = [
     wordToReading,
     meaningToReading,
     wordToOnyomi,
+    meaningToOnyomi,
     wordToKunyomi,
+    meaningToKunyomi,
   ];
 
   /// Asks for a reading, from either front.
@@ -57,7 +68,10 @@ enum CardDirection {
 
   /// What the front of the card shows.
   CardFront get front => switch (this) {
-    nativeToTarget || meaningToReading => CardFront.meaning,
+    nativeToTarget ||
+    meaningToReading ||
+    meaningToOnyomi ||
+    meaningToKunyomi => CardFront.meaning,
     targetToNative ||
     wordToReading ||
     wordToOnyomi ||
@@ -69,8 +83,8 @@ enum CardDirection {
     targetToNative => CardAnswer.meaning,
     nativeToTarget => CardAnswer.word,
     wordToReading || meaningToReading => CardAnswer.reading,
-    wordToOnyomi => CardAnswer.onyomi,
-    wordToKunyomi => CardAnswer.kunyomi,
+    wordToOnyomi || meaningToOnyomi => CardAnswer.onyomi,
+    wordToKunyomi || meaningToKunyomi => CardAnswer.kunyomi,
   };
 }
 

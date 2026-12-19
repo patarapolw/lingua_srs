@@ -266,8 +266,8 @@ class VocabItem {
 
   /// The reading cards [support], the lesson's language, can ask of this
   /// word, each with the text its front shows and the answer it asks for
-  /// (#470). A kanji entry asks for its on'yomi and kun'yomi from the
-  /// character. A word asks for its reading
+  /// (#470). A kanji entry asks for its on'yomi and for its kun'yomi, each
+  /// from the character and from its meaning. A word asks for its reading
   /// ([LanguageSupport.readingCardOf]) from the word as written, and from
   /// its meaning when it has one and the reading is not the word itself (a
   /// Korean word's Hangul is: its meaning card already asks for it). A card
@@ -277,11 +277,21 @@ class VocabItem {
   ) {
     if (isKanjiEntry) {
       final character = targetWord.trim();
+      final meaning = translation.trim();
       return {
-        if (onyomi.trim().isNotEmpty)
-          CardDirection.wordToOnyomi: (front: character, answer: onyomi),
-        if (kunyomi.trim().isNotEmpty)
-          CardDirection.wordToKunyomi: (front: character, answer: kunyomi),
+        for (final (fromWord, fromMeaning, answer) in [
+          (CardDirection.wordToOnyomi, CardDirection.meaningToOnyomi, onyomi),
+          (
+            CardDirection.wordToKunyomi,
+            CardDirection.meaningToKunyomi,
+            kunyomi,
+          ),
+        ])
+          if (answer.trim().isNotEmpty) ...{
+            fromWord: (front: character, answer: answer),
+            if (meaning.isNotEmpty)
+              fromMeaning: (front: meaning, answer: answer),
+          },
       };
     }
     final prompt = support.readingCardOf(

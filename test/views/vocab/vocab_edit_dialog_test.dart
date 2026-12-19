@@ -711,6 +711,14 @@ void main() {
 
     await tester.enterText(find.widgetWithText(TextField, 'Reading'), 'たべる');
     await tester.pumpAndSettle();
+    // Collapsed under Reading cards, off.
+    final section = find.byKey(const ValueKey('reading-cards'));
+    expect(section, findsOneWidget);
+    expect(find.text('Off', skipOffstage: false), findsOneWidget);
+    await tester.ensureVisible(section);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Reading cards'));
+    await tester.pumpAndSettle();
     expect(readingSwitch(CardDirection.wordToReading), findsOneWidget);
     expect(readingSwitch(CardDirection.meaningToReading), findsOneWidget);
     expect(find.text('JA ➔ Reading', skipOffstage: false), findsOneWidget);
@@ -726,6 +734,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(readingSwitch(CardDirection.wordToReading));
     await tester.pumpAndSettle();
+    expect(find.text('1 on', skipOffstage: false), findsOneWidget);
     await tester.tap(find.widgetWithText(FilledButton, 'Save'));
     await tester.runAsync(
       () => Future<void>.delayed(const Duration(milliseconds: 100)),

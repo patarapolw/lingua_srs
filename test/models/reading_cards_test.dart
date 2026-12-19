@@ -24,10 +24,10 @@ void main() {
       expect(CardDirection.meaningToReading.front, CardFront.meaning);
       expect(CardDirection.wordToOnyomi.answer, CardAnswer.onyomi);
       expect(CardDirection.wordToKunyomi.answer, CardAnswer.kunyomi);
-      expect([
+      expect({
         for (final d in CardDirection.values)
           if (d.isReading) d,
-      ], CardDirection.readingCards);
+      }, CardDirection.readingCards.toSet());
     });
   });
 
@@ -59,7 +59,8 @@ void main() {
       });
     });
 
-    test("a kanji entry: its on'yomi and kun'yomi, each from the kanji", () {
+    test("a kanji entry: its on'yomi and its kun'yomi, each from the kanji "
+        'and from its meaning', () {
       final kanji = VocabItem(
         targetWord: '食',
         onyomi: 'ショク',
@@ -69,10 +70,20 @@ void main() {
       );
       expect(prompts(kanji, 'ja'), {
         CardDirection.wordToOnyomi: (front: '食', answer: 'ショク'),
+        CardDirection.meaningToOnyomi: (front: 'eat, food', answer: 'ショク'),
         CardDirection.wordToKunyomi: (front: '食', answer: 'た.べる / く.う'),
+        CardDirection.meaningToKunyomi: (
+          front: 'eat, food',
+          answer: 'た.べる / く.う',
+        ),
       });
       kanji.kunyomi = '';
-      expect(prompts(kanji, 'ja').keys, [CardDirection.wordToOnyomi]);
+      expect(prompts(kanji, 'ja').keys, [
+        CardDirection.wordToOnyomi,
+        CardDirection.meaningToOnyomi,
+      ]);
+      expect(CardDirection.meaningToOnyomi.front, CardFront.meaning);
+      expect(CardDirection.meaningToKunyomi.answer, CardAnswer.kunyomi);
     });
 
     test('a Chinese word: its pinyin', () {
@@ -235,6 +246,8 @@ void main() {
       expect(ja.cardLabel(CardDirection.meaningToReading), 'EN ➔ Reading');
       expect(ja.cardLabel(CardDirection.wordToOnyomi), "JA ➔ On'yomi");
       expect(ja.cardLabel(CardDirection.wordToKunyomi), "JA ➔ Kun'yomi");
+      expect(ja.cardLabel(CardDirection.meaningToOnyomi), "EN ➔ On'yomi");
+      expect(ja.cardLabel(CardDirection.meaningToKunyomi), "EN ➔ Kun'yomi");
 
       final zh = Lesson(title: 'L', targetLanguage: 'zh-CN');
       expect(zh.cardLabel(CardDirection.wordToReading), 'ZH-CN ➔ Pinyin');

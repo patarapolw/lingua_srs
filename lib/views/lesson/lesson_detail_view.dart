@@ -7,6 +7,7 @@ import 'package:provider/provider.dart';
 import '../../models/lesson.dart';
 import '../../models/vocab_item.dart';
 import '../../models/srs_card.dart';
+import '../../languages/language_support.dart';
 import '../../providers/app_provider.dart';
 import '../../services/study/card_preview.dart';
 import '../../widgets/audio/audio_button.dart';
@@ -133,6 +134,10 @@ class _LessonDetailViewState extends State<LessonDetailView> {
   bool _searchOpen = false;
   final TextEditingController _searchCtrl = TextEditingController();
   final Set<String> _collapsedSections = {};
+
+  // Words whose reading cards are open in their row, by id (#470). For as
+  // long as the list is open.
+  final Set<String> _openReadingCards = {};
   final ScrollController _listController = ScrollController();
 
   /// The word to scroll to after the next build.
@@ -310,6 +315,58 @@ class _LessonDetailViewState extends State<LessonDetailView> {
         ),
       ),
     );
+  }
+
+  /// The reading cards [vocab] can have in [lesson]'s language (#470).
+  Map<CardDirection, ({String front, String answer})> _readingPromptsOf(
+    Lesson lesson,
+    VocabItem vocab,
+  ) => vocab.readingPrompts(LanguageSupport.of(lesson.targetLanguage));
+
+  /// Opens and closes [vocab]'s reading cards in its row, saying how many
+  /// are on. Null for a word with no reading to ask, so most rows keep only
+  /// their two chips.
+  Widget? _readingCardsToggle(Lesson lesson, VocabItem vocab) {
+    final offered = _readingPromptsOf(lesson, vocab);
+    if (offered.isEmpty) return null;
+    final open = _openReadingCards.contains(vocab.id);
+    final on = offered.keys
+        .where((direction) => vocab.cardOf(direction)?.isActive ?? false)
+        .length;
+    return TextButton.icon(
+      key: ValueKey('reading-cards-${vocab.id}'),
+      style: TextButton.styleFrom(visualDensity: VisualDensity.compact),
+      icon: Icon(open ? Icons.expand_less : Icons.expand_more, size: 18),
+      label: Text(on == 0 ? 'Reading cards' : 'Reading cards ($on on)'),
+      onPressed: () => setState(() {
+        if (!_openReadingCards.remove(vocab.id)) {
+          _openReadingCards.add(vocab.id);
+        }
+      }),
+    );
+  }
+
+  /// [vocab]'s reading cards' chips, while they are open in its row: one
+  /// for each the word can have, on or off.
+  List<Widget> _readingCardChips(Lesson lesson, VocabItem vocab) {
+    if (!_openReadingCards.contains(vocab.id)) return const [];
+    final offered = _readingPromptsOf(lesson, vocab);
+    if (offered.isEmpty) return const [];
+    return [
+      const SizedBox(height: 8),
+      Wrap(
+        spacing: 16,
+        runSpacing: 8,
+        children: [
+          for (final direction in offered.keys)
+            CardDirectionChip(
+              vocab: vocab,
+              direction: direction,
+              name: lesson.cardLabel(direction),
+            ),
+        ],
+      ),
+    ];
   }
 
   /// Warns when an enabled card has the same front prompt as another card.
@@ -1154,16 +1211,19 @@ class _LessonDetailViewState extends State<LessonDetailView> {
                                   runSpacing: 8,
                                   crossAxisAlignment: WrapCrossAlignment.center,
                                   children: [
-                                    // A reading card's chip shows once
-                                    // the word has one (#470).
-                                    for (final card in vocab.cards)
+                                    for (final direction in const [
+                                      CardDirection.targetToNative,
+                                      CardDirection.nativeToTarget,
+                                    ])
                                       CardDirectionChip(
                                         vocab: vocab,
-                                        direction: card.direction,
-                                        name: lesson.cardLabel(card.direction),
+                                        direction: direction,
+                                        name: lesson.cardLabel(direction),
                                       ),
+                                    ?_readingCardsToggle(lesson, vocab),
                                   ],
                                 ),
+                                ..._readingCardChips(lesson, vocab),
                               ],
                             ),
                           ),

@@ -90,18 +90,27 @@ vocabulary:
     return (provider, lesson);
   }
 
-  testWidgets('the word front shows the word, asks for its reading and '
-      'gives nothing away', (tester) async {
+  testWidgets('the word front shows the word and its cloze sentence, asks '
+      'for its reading and gives nothing away', (tester) async {
     await openReading(tester, CardDirection.wordToReading);
 
     expect(find.text('JA ➔ Reading'), findsOneWidget);
+    // Told from the other cards at a glance: its band and tinted card.
+    expect(find.byKey(const ValueKey('reading-card')), findsOneWidget);
+    final band = find.byKey(const ValueKey('reading-band'));
+    expect(
+      find.descendant(of: band, matching: find.text('READING')),
+      findsOneWidget,
+    );
     expect(find.byKey(const ValueKey('reading-front')), findsOneWidget);
     expect(find.text('食べる'), findsOneWidget);
     expect(find.text('Reading?'), findsOneWidget);
-    // No reading, meaning or sentence on the front.
+    // No reading or meaning on the front, and the sentence with the word
+    // blanked out.
     expect(find.textContaining('たべる'), findsNothing);
     expect(find.textContaining('to eat'), findsNothing);
-    expect(find.textContaining('パン'), findsNothing);
+    expect(find.textContaining('パンを'), findsOneWidget);
+    expect(find.textContaining('食べる'), findsOneWidget);
     // The answer box is open to type in, on one line.
     final field = tester.widget<TextField>(
       find.byKey(const ValueKey('answer-text')),
@@ -118,6 +127,7 @@ vocabulary:
     await tester.pumpAndSettle();
 
     expect(find.text('BACK'), findsOneWidget);
+    expect(find.byKey(const ValueKey('reading-band')), findsOneWidget);
     final typed = find.byKey(const ValueKey('typed-answer'));
     expect(
       tester
@@ -183,4 +193,22 @@ vocabulary:
       expect(find.byKey(const ValueKey('typed-answer')), findsOneWidget);
     });
   }
+
+  testWidgets('the other cards have no reading band', (tester) async {
+    final provider = await loadedProvider(tester);
+    final lesson = await seed(
+      tester,
+      provider,
+      'L',
+      'nouns',
+      '単語',
+      'word',
+      reading: 'たんご',
+    );
+    await pumpWith(tester, provider, StudyView(lessonId: lesson.id));
+    await tester.pumpAndSettle();
+    expect(find.text('JA ➔ EN'), findsOneWidget);
+    expect(find.byKey(const ValueKey('reading-band')), findsNothing);
+    expect(find.byKey(const ValueKey('reading-card')), findsNothing);
+  });
 }
