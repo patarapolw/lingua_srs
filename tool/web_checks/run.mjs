@@ -747,6 +747,58 @@ async function readingCards(app) {
   expect(cut.length === 0, `past the screen's edge:\n  ${[...new Set(cut)].join('\n  ')}`);
 }
 
+/// #470: a Korean word's reading card, from its Hanja to the word (學生 to
+/// 학생), with its example sentence the word is blanked out of. Its
+/// meaning card is turned off by the review: only the reading card is
+/// studied. Screenshots its front and back, and fails if the front shows
+/// the Hangul or anything reaches past the window's edge.
+async function readingKorean(app) {
+  await app.tap('Language:');
+  await app.tap(/Korean/, { role: 'menuitem', settle: 1500 });
+  await app.importLessons([
+    {
+      name: 'web-check-reading-ko.md',
+      text:
+        '---\ntarget: ko\nmeaning: en\ncards: reading\nvocabulary:\n  nouns:\n' +
+        '    - target: 학생\n      hanja: 學生\n      meaning: student\n' +
+        '      examples:\n        - target: 저는 **학생**이에요.\n          meaning: I am a student.\n' +
+        '---\n\n# Web check reading ko\n',
+    },
+  ]);
+  await app.button('Web check reading ko').waitFor();
+  await app.page.getByRole('button', { name: 'Study', exact: true }).last().click();
+  await app.page.waitForTimeout(1500);
+  const shows = async (pattern) =>
+    app.page.evaluate(
+      (source) =>
+        [...document.querySelectorAll('flt-semantics')].some((e) => {
+          const label = e.getAttribute('aria-label') ?? e.textContent ?? '';
+          return new RegExp(source).test(label) && e.getBoundingClientRect().height > 0;
+        }),
+      pattern.source,
+    );
+  const cut = [];
+  // The meaning card (KO ➔ EN) and the reading card, in either order.
+  for (let card = 0; card < 2; card++) {
+    await app.page.waitForTimeout(500);
+    if (await shows(/KO ➔ Reading/)) {
+      expect(!(await shows(/학생/)), 'the front shows the Hangul');
+      await app.shot('front');
+      cut.push(...(await app.overflowing()));
+      await app.tap(/^Show Answer/, { settle: 900 });
+      await app.shot('back');
+      cut.push(...(await app.overflowing()));
+      expect(cut.length === 0, `past the screen's edge:\n  ${[...new Set(cut)].join('\n  ')}`);
+      return;
+    }
+    await app.tap(/^Show Answer/, { settle: 900 });
+    const good = app.page.getByRole('button', { name: /^Good/ }).first();
+    if (app.touch) await good.tap();
+    else await good.click();
+  }
+  throw new Error('the reading card never came up');
+}
+
 /// #470: a lesson's word list turns reading cards on per word, under a
 /// collapsed *Reading cards* in the row of each word that has a reading.
 /// Screenshots the list collapsed, and 食べる's row open, and fails if
@@ -1825,6 +1877,9 @@ const checks = {
   'desktop-dark-reading-cards': readingCards,
   'phone-dark-reading-list': readingList,
   'phone-dark-reading-editor': readingEditor,
+  'phone-reading-korean': readingKorean,
+  'desktop-reading-korean': readingKorean,
+  'phone-dark-reading-korean': readingKorean,
   'phone-reading-list': readingList,
   'fold-reading-list': readingList,
   'desktop-reading-list': readingList,
