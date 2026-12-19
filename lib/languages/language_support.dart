@@ -122,6 +122,23 @@ class LanguageSupport {
   /// The key a word's reading is written under in lesson YAML.
   String get readingKey => 'reading';
 
+  /// What the front of a word's reading card shows and the answer it asks
+  /// for (#470), or null when the word has no reading to ask for. [word] is
+  /// the word as its lesson writes it, [reading] its `reading` field, and
+  /// [kanji] and [hanja] those forms. By default, any language: a word
+  /// with a reading that differs from how it is written, to its reading.
+  ({String front, String answer})? readingCardOf({
+    required String word,
+    required String reading,
+    String kanji = '',
+    String hanja = '',
+  }) {
+    final front = word.trim();
+    if (front.isEmpty || reading.trim().isEmpty) return null;
+    if (reading.trim() == front) return null;
+    return (front: front, answer: reading);
+  }
+
   /// Another app's export that lessons of this language can be imported
   /// from, as the import screen names it (`a Pleco flashcard export
   /// (.xml)` for Chinese), or null when there is none.

@@ -212,6 +212,13 @@ class LessonFileUpdate {
         word.disambiguation,
         fileWord.disambiguation,
       );
+      // The reading cards on (#470), when they are not what the file
+      // turns on for the word, by its own `cards:` or the file's. An empty
+      // list keeps the file's from turning them on again.
+      final cards = YamlParserService.cardNamesOf(word);
+      if (!_sameNames(cards, YamlParserService.cardNamesOf(fileWord))) {
+        set(YamlParserService.cardsKey, cards);
+      }
 
       // Examples: the same sentence is the same example, whatever its
       // marking.
@@ -597,6 +604,9 @@ class LessonFileUpdate {
       ? LessonExportService.readingKey(lesson)
       : field;
 
+  static bool _sameNames(List<String> a, List<String> b) =>
+      a.length == b.length && a.toSet().containsAll(b);
+
   static Map<String, Object> _entry(
     Lesson lesson,
     VocabItem word,
@@ -623,6 +633,9 @@ class LessonFileUpdate {
       'tts': ?text(word.ttsText),
       'notes': ?text(word.notes),
       'disambiguation': ?text(word.disambiguation),
+      if (YamlParserService.cardNamesOf(word) case final cards
+          when cards.isNotEmpty)
+        YamlParserService.cardsKey: cards,
       if (examples.isNotEmpty) 'examples': examples,
     };
   }

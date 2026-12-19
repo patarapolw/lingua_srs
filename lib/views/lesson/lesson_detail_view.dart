@@ -321,12 +321,12 @@ class _LessonDetailViewState extends State<LessonDetailView> {
     ThemeData theme,
   ) {
     final notices = <Widget>[];
-    for (final direction in CardDirection.values) {
-      final toNative = direction == CardDirection.targetToNative;
-      if (!(toNative ? vocab.cardTargetToNative : vocab.cardNativeToTarget)
-          .isActive) {
-        continue;
-      }
+    // One notice per kind of front: a reading card shows the same front
+    // as the card that asks for the meaning or the word.
+    final fronts = <CardFront>{};
+    for (final card in vocab.cards) {
+      final direction = card.direction;
+      if (!card.isActive || !fronts.add(direction.front)) continue;
       final duplicates = provider.getDuplicateFrontVocabularies(
         vocab,
         direction,
@@ -355,7 +355,7 @@ class _LessonDetailViewState extends State<LessonDetailView> {
                 const SizedBox(width: 6),
                 Expanded(
                   child: Text(
-                    '${lesson.directionLabel(toNative: toNative)} card has the same '
+                    '${lesson.cardLabel(direction)} card has the same '
                     'front as $others. Tap to add a front hint.',
                     style: TextStyle(
                       color: theme.colorScheme.error,
@@ -1154,20 +1154,14 @@ class _LessonDetailViewState extends State<LessonDetailView> {
                                   runSpacing: 8,
                                   crossAxisAlignment: WrapCrossAlignment.center,
                                   children: [
-                                    CardDirectionChip(
-                                      vocab: vocab,
-                                      direction: CardDirection.targetToNative,
-                                      name: lesson.directionLabel(
-                                        toNative: true,
+                                    // A reading card's chip shows once
+                                    // the word has one (#470).
+                                    for (final card in vocab.cards)
+                                      CardDirectionChip(
+                                        vocab: vocab,
+                                        direction: card.direction,
+                                        name: lesson.cardLabel(card.direction),
                                       ),
-                                    ),
-                                    CardDirectionChip(
-                                      vocab: vocab,
-                                      direction: CardDirection.nativeToTarget,
-                                      name: lesson.directionLabel(
-                                        toNative: false,
-                                      ),
-                                    ),
                                   ],
                                 ),
                               ],

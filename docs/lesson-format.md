@@ -59,7 +59,7 @@ Each entry needs the word (`target`) and its meaning (`meaning`); in an example,
 
 ## Readings and character forms
 
-A word can say how it is read and how else it is written. These fields are optional, are shown on the answer side of the word's cards (never on the front), and can be edited in the vocabulary editor. They do not get review cards of their own.
+A word can say how it is read and how else it is written. These fields are optional, are shown on the answer side of the word's cards (never on the front), and can be edited in the vocabulary editor. A reading can also be asked for, by [reading cards](#reading-cards), which are off until turned on.
 
 Mandarin Chinese: `pinyin` (or `reading`), `simplified` and `traditional`.
 
@@ -136,10 +136,49 @@ vocabulary:
       meaning: "to eat"
 ```
 
-- A kanji gets one card, from the kanji to its meaning. Cards from a kanji to each of its readings are not made yet (#470).
+- A kanji gets one card, from the kanji to its meaning. Its on'yomi and kun'yomi can be asked too, a card for each, once turned on (see [Reading cards](#reading-cards)).
 - The back of the card shows its readings (*On: ショク*, *Kun: た.べる / く.う*) and the words in your lessons of the same language that are written with it, with their meanings (*食べる to eat*). A word counts when the kanji is in the word, its `kanji` or its `variants`.
 - Zooming into a word's characters draws its kanji alone, each apart (食べる as 食; すし with `kanji: [寿司, 鮨]` as 寿 司 and 鮨), with the word and its reading above them. It needs no `kanji` section: a word's zoom shows nothing from it.
 - The vocabulary editor has *On'yomi* and *Kun'yomi* fields for an entry in a `kanji` section. They are exported, backed up, synced and written back to the lesson file like other readings.
+
+## Reading cards
+
+A card is named by what its front shows and what it asks for; its back always shows the whole word. Every word has a card with the word on the front, asking for its meaning, and one with the meaning on the front (and a sentence with the word blanked out), asking for the word. A word with a reading can also be asked for the reading, from either front (#470):
+
+- **From the word:** 食べる to *たべる*, 学生 to *xuésheng*. In Japanese, a word written in kana with its `kanji` is asked from the kanji (寿司 to *すし*). In Korean, a word with `hanja` is asked from its Hanja, for the word itself (學生 to *학생*).
+- **From the meaning:** *to eat* to *たべる*, *student* to *xuésheng*: the front is the meaning card's, and the card asks how the word is read rather than how it is written. Not offered when the reading is the word itself, as for a Korean word's Hangul or a Japanese word written in kana: its meaning card already asks for it.
+- **A kanji's readings:** an entry in a `kanji` section has a card for its on'yomi and one for its kun'yomi, each asking for every reading of its kind, from the kanji.
+
+Any language's word with a `reading` that differs from how it is written can have them, not only Chinese, Japanese and Korean. They are off for every word until turned on, with `cards:` in the lesson file or with the word's switches under *Cards* in the vocabulary editor. `cards:` at the top of a file is for every word in it, and on a word, for that word alone instead:
+
+```yaml
+target: ja
+meaning: en
+cards: reading
+vocabulary:
+  kanji:
+    - target: "食"
+      onyomi: "ショク"
+      kunyomi: ["た.べる", "く.う"]
+      meaning: "eat, food"
+  verbs:
+    - target: "食べる"
+      reading: "たべる"
+      meaning: "to eat"
+      cards: [reading, meaning-reading]
+  nouns:
+    - target: "すし"
+      kanji: "寿司"
+      meaning: "sushi"
+      cards: []
+```
+
+- **Names.** `reading` is every card asking for a reading from the word (a kanji's on'yomi and kun'yomi too), `meaning-reading` the one asking for it from the meaning, and `onyomi` and `kunyomi` (or `on` and `kun`) one of a kanji's. Write one name or a list; `cards: []` on a word turns none on. A card the word has no reading for is not made. The two cards every word has are not listed: their own rules decide them.
+- **Importing again** turns on a card the file names that the word does not have yet, and leaves the others as they are: a card turned off in the app stays off, with its progress. Taking a name out of the file turns nothing off.
+- **Export and writing back** write a word's `cards:` with the reading cards it has on, when they differ from what the file turns on for it.
+- **The front** gives nothing away: no reading, no audio before the answer, and on a card from the word, no example sentence, which could have the word in it as it is read. A card asked from the meaning shows the sentence with the word blanked out, as the meaning card does. The *Hints* of the card with the same front are shown on it.
+- **Typing the answer.** A reading card's front opens *Your answer* to type in (with the keyboard's focus on a computer and in the web version); Enter shows the answer, and its back, the same as every card's, adds what was typed under the word and its reading, to compare by eye. Nothing checks what was typed: rate the card as any other.
+- A reading card turned on whose reading is later cleared keeps its progress, and is left out of reviews until the word has a reading again.
 
 ## Markdown frontmatter
 

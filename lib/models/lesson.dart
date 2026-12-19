@@ -62,6 +62,39 @@ class Lesson {
     return toNative ? '$target ➔ $meaning' : '$meaning ➔ $target';
   }
 
+  /// The name of [direction]'s card, as the study screen shows it: what its
+  /// front shows, then what it asks for. The two cards that ask for the
+  /// meaning or the word are named by [directionLabel]; a reading card by
+  /// its front (`JA`, or `EN` for the meaning, or `Meaning` without a
+  /// [meaningLanguage]) and the reading it asks for (`JA ➔ Reading`, `EN ➔
+  /// Pinyin`, `JA ➔ On'yomi`; #470).
+  String cardLabel(CardDirection direction) => cardLabelOf(this, direction);
+
+  /// [lesson]'s [cardLabel], or with `Word` and `Meaning` for its front
+  /// when the lesson isn't known.
+  static String cardLabelOf(Lesson? lesson, CardDirection direction) {
+    switch (direction) {
+      case CardDirection.targetToNative:
+        return directionLabelOf(lesson, toNative: true);
+      case CardDirection.nativeToTarget:
+        return directionLabelOf(lesson, toNative: false);
+      default:
+    }
+    final front = switch (direction.front) {
+      CardFront.word => lesson?.targetLanguage.toUpperCase() ?? 'Word',
+      CardFront.meaning =>
+        lesson != null && lesson.hasMeaningLanguage
+            ? lesson.meaningLanguage.toUpperCase()
+            : 'Meaning',
+    };
+    final answer = switch (direction.answer) {
+      CardAnswer.onyomi => "On'yomi",
+      CardAnswer.kunyomi => "Kun'yomi",
+      _ => LanguageSupport.of(lesson?.targetLanguage).readingLabel,
+    };
+    return '$front ➔ $answer';
+  }
+
   /// [lesson]'s [directionLabel], or `Word` and `Meaning` when the lesson
   /// isn't known: no language is assumed.
   static String directionLabelOf(Lesson? lesson, {required bool toNative}) =>

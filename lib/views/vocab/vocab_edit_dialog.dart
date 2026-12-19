@@ -196,6 +196,10 @@ class _VocabEditDialogState extends State<VocabEditDialog>
 
   late bool _enableTargetToNative;
   late bool _enableNativeToTarget;
+
+  /// The reading cards' switches (#470), by direction: on for a card the
+  /// word has on. A card the word has none of is off until switched on.
+  final Map<CardDirection, bool> _enableReading = {};
   late List<String> _sentenceIds;
 
   /// Examples typed while adding a word. Like a YAML import, they join the
@@ -501,6 +505,7 @@ class _VocabEditDialogState extends State<VocabEditDialog>
                                     () => _enableNativeToTarget = val,
                                   ),
                                 ),
+                                _readingSwitches(theme),
                               ],
                             ),
                           ),
@@ -726,6 +731,8 @@ class _VocabEditDialogState extends State<VocabEditDialog>
     _useAudio,
     _enableTargetToNative,
     _enableNativeToTarget,
+    for (final direction in CardDirection.readingCards)
+      _enableReading[direction] ?? false,
     ..._sentenceIds,
     '|',
     for (final draft in _draftSentences) ...[
@@ -865,6 +872,12 @@ class _VocabEditDialogState extends State<VocabEditDialog>
     _idCtrl.text = vocab.idIsExplicit ? vocab.id : '';
     _enableTargetToNative = vocab.cardTargetToNative.isEnabled;
     _enableNativeToTarget = vocab.cardNativeToTarget.isEnabled;
+    _enableReading
+      ..clear()
+      ..addAll({
+        for (final direction in CardDirection.readingCards)
+          direction: vocab.cardOf(direction)?.isEnabled ?? false,
+      });
     _sentenceIds = List<String>.from(vocab.sentenceIds);
   }
 
@@ -1007,13 +1020,13 @@ class _VocabEditDialogState extends State<VocabEditDialog>
     required bool value,
     required ValueChanged<bool> onChanged,
   }) {
-    final card = direction == CardDirection.targetToNative
-        ? widget.vocab.cardTargetToNative
-        : widget.vocab.cardNativeToTarget;
+    // A reading card the word has none of yet has no state to show.
+    final card = widget.vocab.cardOf(direction);
+    final saved = _isSaved && card != null;
     final status = [
       // A hidden card says so by its switch.
-      if (_isSaved && card.isEnabled) cardStatusLabel(card),
-      if (_isSaved && card.lapses > 0)
+      if (saved && card.isEnabled) cardStatusLabel(card),
+      if (saved && card.lapses > 0)
         '${card.lapses} ${card.lapses == 1 ? 'lapse' : 'lapses'}',
     ].join(' · ');
     return SwitchListTile(
@@ -1029,7 +1042,7 @@ class _VocabEditDialogState extends State<VocabEditDialog>
               key: ValueKey('card-status-${direction.name}'),
               style: TextStyle(color: theme.colorScheme.primary),
             ),
-          if (_isSaved && card.isEnabled && card.isSuspended)
+          if (saved && card.isEnabled && card.isSuspended)
             Align(
               alignment: Alignment.centerLeft,
               child: TextButton.icon(
@@ -1046,6 +1059,83 @@ class _VocabEditDialogState extends State<VocabEditDialog>
       value: value,
       onChanged: onChanged,
     );
+  }
+
+  /// The switches of the reading cards the word, as the form has it now,
+  /// can ask (#470): from the word, from its meaning, or a kanji's on'yomi
+  /// and kun'yomi. They follow the fields as they are typed in, so a
+  /// reading typed in offers its cards at once. A card switched on whose
+  /// reading is then cleared keeps its switch, off reviews, until Save.
+  Widget _readingSwitches(ThemeData theme) {
+    final fields = Listenable.merge([
+      _targetWordCtrl,
+      _translationCtrl,
+      _readingCtrl,
+      _hanjaCtrl,
+      _kanjiCtrl,
+      _onyomiCtrl,
+      _kunyomiCtrl,
+      _posCtrl,
+    ]);
+    return ListenableBuilder(
+      listenable: fields,
+      builder: (context, _) {
+        final lesson = _lesson(context);
+        final offered = _draftForCards().readingPrompts(
+          LanguageSupport.of(lesson?.targetLanguage),
+        );
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            for (final direction in CardDirection.readingCards)
+              if (offered[direction] case final prompt?)
+                _cardSwitch(
+                  theme,
+                  direction: direction,
+                  title: Lesson.cardLabelOf(lesson, direction),
+                  defaultNote:
+                      '${_promptFront(direction, prompt.front)} ➔ '
+                      '${_promptAnswer(lesson, prompt.answer)} · off by '
+                      'default',
+                  value: _enableReading[direction] ?? false,
+                  onChanged: (val) =>
+                      setState(() => _enableReading[direction] = val),
+                ),
+          ],
+        );
+      },
+    );
+  }
+
+  /// The word as the form has it now, for the reading cards it can ask.
+  VocabItem _draftForCards() => VocabItem(
+    targetWord: _targetWordCtrl.text.trim(),
+    translation: _translationCtrl.text.trim(),
+    reading: _readingCtrl.text.trim(),
+    hanja: _hanjaCtrl.text.trim(),
+    kanji: _kanjiCtrl.text.trim(),
+    onyomi: _onyomiCtrl.text.trim(),
+    kunyomi: _kunyomiCtrl.text.trim(),
+    pos: _posCtrl.text.trim(),
+    sectionPath: widget.vocab.sectionPath.isEmpty
+        ? null
+        : widget.vocab.sectionPath,
+  );
+
+  /// A reading card's front, as its switch names it: the word, or the
+  /// meaning, cut short.
+  static String _promptFront(CardDirection direction, String front) {
+    final text = direction.front == CardFront.meaning ? '“$front”' : front;
+    return text.length > 24 ? '${text.substring(0, 23)}…' : text;
+  }
+
+  /// A reading card's answer as its switch names it, alternatives joined.
+  static String _promptAnswer(Lesson? lesson, String answer) {
+    final language = lesson?.targetLanguage ?? '';
+    final support = LanguageSupport.of(language);
+    return VocabItem.variantsOf(answer)
+        .map((reading) => support.displayReading(reading, language))
+        .join(' / ');
   }
 
   /// *Ask AI* from the ⋮ menu: the word's chat, as *Ask AI* opens it in a
@@ -2583,6 +2673,14 @@ class _VocabEditDialogState extends State<VocabEditDialog>
 
     widget.vocab.cardTargetToNative.isEnabled = _enableTargetToNative;
     widget.vocab.cardNativeToTarget.isEnabled = _enableNativeToTarget;
+    // A reading card is made the first time it is switched on; one the word
+    // has keeps its progress when switched off.
+    for (final MapEntry(key: direction, value: on) in _enableReading.entries) {
+      final card = on
+          ? widget.vocab.shared.ensureCard(direction)
+          : widget.vocab.cardOf(direction);
+      card?.isEnabled = on;
+    }
     widget.vocab.cardTargetToNative.backNotes = _targetToNativeBackNotesCtrl
         .text
         .trim();

@@ -43,9 +43,7 @@ mixin _RegroupArea on _AppProviderState {
         word.traditional,
       ]),
       known: _knownPiecesOf(language),
-      isReviewed: (word) =>
-          word.cardTargetToNative.status != SrsStatus.isNew ||
-          word.cardNativeToTarget.status != SrsStatus.isNew,
+      isReviewed: (word) => word.isReviewed,
       piecesName: support.knownPiecesName,
     );
   }

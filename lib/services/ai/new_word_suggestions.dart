@@ -264,6 +264,9 @@ class NewWordSuggestions {
       ..disambiguation = ''
       ..cardTargetToNative = plain(word.cardTargetToNative)
       ..cardNativeToTarget = plain(word.cardNativeToTarget);
+    for (final card in [...word.shared.readingCards.values]) {
+      word.shared.setCard(plain(card));
+    }
     if (suggestion.reading case final reading?) word.reading = reading;
     if (!sameWord) {
       // Forms of [vocab]'s word are not forms of another word.

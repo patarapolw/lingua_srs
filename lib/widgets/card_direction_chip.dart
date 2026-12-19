@@ -43,9 +43,7 @@ class CardDirectionChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final card = direction == CardDirection.targetToNative
-        ? vocab.cardTargetToNative
-        : vocab.cardNativeToTarget;
+    final card = vocab.shared.ensureCard(direction);
     final unsuspendable = card.isEnabled && card.isSuspended;
     return FilterChip(
       avatar: Icon(

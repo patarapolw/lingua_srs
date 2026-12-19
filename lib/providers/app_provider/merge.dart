@@ -57,9 +57,7 @@ mixin _MergeArea on _AppProviderState {
           () => VocabGroup(
             id: vocab.id,
             entry: vocab,
-            reviews:
-                vocab.cardTargetToNative.repetitions +
-                vocab.cardNativeToTarget.repetitions,
+            reviews: vocab.repetitions,
             language: lesson.targetLanguage,
           ),
         );

@@ -10,6 +10,7 @@ import '../languages/language_support.dart';
 import '../models/lesson.dart';
 import '../models/vocab_item.dart';
 import '../models/sentence.dart';
+import '../models/srs_card.dart';
 import 'lesson/lesson_links.dart';
 
 part 'yaml_parser_service/results.dart';
@@ -271,6 +272,45 @@ class YamlParserService {
   /// Korean word, or the reading of a word written in characters, such as the
   /// pinyin of a Chinese word.
   static const readingKeys = ['hangul', 'reading', 'pinyin'];
+
+  /// The key of a lesson's, or a word's, reading cards to turn on (#470).
+  static const cardsKey = 'cards';
+
+  /// The names a `cards:` key takes, and the cards each turns on.
+  static const cardNames = <String, Set<CardDirection>>{
+    'reading': {
+      CardDirection.wordToReading,
+      CardDirection.wordToOnyomi,
+      CardDirection.wordToKunyomi,
+    },
+    'meaning-reading': {CardDirection.meaningToReading},
+    'meaning_reading': {CardDirection.meaningToReading},
+    'onyomi': {CardDirection.wordToOnyomi},
+    'on': {CardDirection.wordToOnyomi},
+    'kunyomi': {CardDirection.wordToKunyomi},
+    'kun': {CardDirection.wordToKunyomi},
+  };
+
+  /// What a word's `cards:` says for [word]'s reading cards that are on,
+  /// as export and writing back to a lesson file write it: `reading` for
+  /// the card from the word, or for a kanji with both its on'yomi and
+  /// kun'yomi cards on, then `onyomi`, `kunyomi` or `meaning-reading`.
+  /// Empty when none is on.
+  static List<String> cardNamesOf(VocabItem word) {
+    final on = {
+      for (final card in word.shared.readingCards.values)
+        if (card.isEnabled) card.direction,
+    };
+    final kanjiBoth =
+        on.contains(CardDirection.wordToOnyomi) &&
+        on.contains(CardDirection.wordToKunyomi);
+    return [
+      if (on.contains(CardDirection.wordToReading) || kanjiBoth) 'reading',
+      if (!kanjiBoth && on.contains(CardDirection.wordToOnyomi)) 'onyomi',
+      if (!kanjiBoth && on.contains(CardDirection.wordToKunyomi)) 'kunyomi',
+      if (on.contains(CardDirection.meaningToReading)) 'meaning-reading',
+    ];
+  }
 
   /// Keys that hold the simplified and the traditional form of a Chinese
   /// word in vocabulary YAML.

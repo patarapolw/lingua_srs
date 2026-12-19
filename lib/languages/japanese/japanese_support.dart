@@ -67,6 +67,19 @@ class JapaneseSupport extends LanguageSupport {
   @override
   bool get readingIsWritten => true;
 
+  /// A word in kanji to its kana `reading` (食べる to たべる), or a word
+  /// written in kana that has its `kanji`, from the kanji to the word
+  /// (寿司 to すし).
+  @override
+  ({String front, String answer})? readingCardOf({
+    required String word,
+    required String reading,
+    String kanji = '',
+    String hanja = '',
+  }) =>
+      super.readingCardOf(word: word, reading: reading) ??
+      super.readingCardOf(word: kanji, reading: word);
+
   /// Besides the first two characters, a word that starts with kanji and
   /// goes on in kana is grouped by those kanji, the part its conjugated forms
   /// keep: 食べる and 食べました by 食, 見る and 見ました by 見.

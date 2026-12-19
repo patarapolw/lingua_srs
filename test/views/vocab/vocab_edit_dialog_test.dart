@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 import 'package:lingua_srs/models/lesson.dart';
 import 'package:lingua_srs/models/sentence.dart';
+import 'package:lingua_srs/models/srs_card.dart';
 import 'package:lingua_srs/models/vocab_item.dart';
 import 'package:lingua_srs/views/vocab/vocab_edit_dialog.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -675,6 +676,65 @@ void main() {
       await tester.pumpAndSettle();
       expect(question, findsOneWidget);
     });
+  });
+
+  testWidgets('Edit dialog offers the reading cards the word has a reading '
+      'for, as it is typed, and Save turns them on (#470)', (tester) async {
+    final provider = await pumpApp(tester);
+    final vocab = VocabItem(
+      targetWord: '食べる',
+      translation: 'to eat',
+      pos: 'nouns',
+    );
+    final lesson = Lesson(
+      title: 'Japanese',
+      targetLanguage: 'ja',
+      meaningLanguage: 'en',
+      vocabularies: [vocab],
+    );
+    provider.lessons.add(lesson);
+    unawaited(
+      VocabEditDialog.show(
+        tester.element(find.byType(Scaffold).first),
+        vocab,
+        lessonId: lesson.id,
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    Finder readingSwitch(CardDirection direction) => find.byKey(
+      ValueKey('card-switch-${direction.name}'),
+      skipOffstage: false,
+    );
+    // No reading yet: nothing to ask.
+    expect(readingSwitch(CardDirection.wordToReading), findsNothing);
+
+    await tester.enterText(find.widgetWithText(TextField, 'Reading'), 'たべる');
+    await tester.pumpAndSettle();
+    expect(readingSwitch(CardDirection.wordToReading), findsOneWidget);
+    expect(readingSwitch(CardDirection.meaningToReading), findsOneWidget);
+    expect(find.text('JA ➔ Reading', skipOffstage: false), findsOneWidget);
+    expect(find.text('EN ➔ Reading', skipOffstage: false), findsOneWidget);
+    expect(
+      tester
+          .widget<SwitchListTile>(readingSwitch(CardDirection.wordToReading))
+          .value,
+      isFalse,
+    );
+
+    await tester.ensureVisible(readingSwitch(CardDirection.wordToReading));
+    await tester.pumpAndSettle();
+    await tester.tap(readingSwitch(CardDirection.wordToReading));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(FilledButton, 'Save'));
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 100)),
+    );
+    await tester.pumpAndSettle();
+
+    expect(vocab.cardOf(CardDirection.wordToReading)?.isEnabled, isTrue);
+    // Never switched on: not made.
+    expect(vocab.cardOf(CardDirection.meaningToReading), isNull);
   });
 }
 

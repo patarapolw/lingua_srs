@@ -185,6 +185,7 @@ class VocabItem {
     this.source,
     SrsCard? cardTargetToNative,
     SrsCard? cardNativeToTarget,
+    Map<CardDirection, SrsCard>? readingCards,
     List<String>? mergedFromIds,
   }) : id = id ?? const Uuid().v4(),
        mergedFromIds = mergedFromIds ?? [],
@@ -209,6 +210,7 @@ class VocabItem {
                direction: CardDirection.nativeToTarget,
                isEnabled: isVerbOrAdjective(pos),
              ),
+         readingCards: readingCards,
        );
 
   String? get audioUrl => shared.audioUrl;
@@ -250,13 +252,69 @@ class VocabItem {
   SrsCard get cardNativeToTarget => shared.cardNativeToTarget;
   set cardNativeToTarget(SrsCard v) => shared.cardNativeToTarget = v;
 
-  /// Hint for the front of [direction]'s card: its own hint, else the general one.
+  /// Every card of the word: both directions, then its reading cards.
+  Iterable<SrsCard> get cards => shared.cards;
+
+  /// Reviews of all the word's cards, reading cards included.
+  int get repetitions => cards.fold(0, (sum, card) => sum + card.repetitions);
+
+  /// Whether any card of the word was ever reviewed, even one turned off.
+  bool get isReviewed => cards.any((card) => card.status != SrsStatus.isNew);
+
+  /// The card for [direction]; null for a reading card not made yet.
+  SrsCard? cardOf(CardDirection direction) => shared.cardOf(direction);
+
+  /// The reading cards [support], the lesson's language, can ask of this
+  /// word, each with the text its front shows and the answer it asks for
+  /// (#470). A kanji entry asks for its on'yomi and kun'yomi from the
+  /// character. A word asks for its reading
+  /// ([LanguageSupport.readingCardOf]) from the word as written, and from
+  /// its meaning when it has one and the reading is not the word itself (a
+  /// Korean word's Hangul is: its meaning card already asks for it). A card
+  /// with nothing to ask is left out, whether or not it was turned on.
+  Map<CardDirection, ({String front, String answer})> readingPrompts(
+    LanguageSupport support,
+  ) {
+    if (isKanjiEntry) {
+      final character = targetWord.trim();
+      return {
+        if (onyomi.trim().isNotEmpty)
+          CardDirection.wordToOnyomi: (front: character, answer: onyomi),
+        if (kunyomi.trim().isNotEmpty)
+          CardDirection.wordToKunyomi: (front: character, answer: kunyomi),
+      };
+    }
+    final prompt = support.readingCardOf(
+      word: targetWord,
+      reading: reading,
+      kanji: kanji,
+      hanja: hanja,
+    );
+    if (prompt == null) return const {};
+    return {
+      CardDirection.wordToReading: prompt,
+      if (translation.trim().isNotEmpty &&
+          prompt.answer.trim() != targetWord.trim())
+        CardDirection.meaningToReading: (
+          front: translation.trim(),
+          answer: prompt.answer,
+        ),
+    };
+  }
+
+  /// Hint for the front of [direction]'s card: its own hint, else that of
+  /// the card with the same front ([CardDirection.front]) that asks for the
+  /// meaning or the word, else the general one. A reading card shows the
+  /// same front as one of those, so it needs the same cue.
   String frontHintFor(CardDirection direction) {
-    final card = direction == CardDirection.targetToNative
-        ? cardTargetToNative
-        : cardNativeToTarget;
-    final own = card.frontHint.trim();
-    return own.isNotEmpty ? own : disambiguation;
+    final own = cardOf(direction)?.frontHint.trim() ?? '';
+    if (own.isNotEmpty) return own;
+    final sameFront = switch (direction.front) {
+      CardFront.word => cardTargetToNative,
+      CardFront.meaning => cardNativeToTarget,
+    };
+    final shared = sameFront.frontHint.trim();
+    return shared.isNotEmpty ? shared : disambiguation;
   }
 
   /// [sentence] in the target language, with this word's `**` emphasis. When
@@ -442,6 +500,10 @@ class VocabItem {
       sentenceEmphasis: {...sentenceEmphasis},
       cardTargetToNative: freshCard(cardTargetToNative),
       cardNativeToTarget: freshCard(cardNativeToTarget),
+      readingCards: {
+        for (final card in shared.readingCards.values)
+          card.direction: freshCard(card),
+      },
     );
   }
 
@@ -485,6 +547,11 @@ class VocabItem {
     'source': ?source?.toJson(),
     'cardTargetToNative': cardTargetToNative.toJson(),
     'cardNativeToTarget': cardNativeToTarget.toJson(),
+    if (shared.readingCards.isNotEmpty)
+      SharedVocab.readingCardsField: {
+        for (final card in shared.readingCards.values)
+          card.direction.name: card.toJson(),
+      },
     if (mergedFromIds.isNotEmpty) 'mergedFromIds': mergedFromIds,
   };
 
@@ -527,6 +594,9 @@ class VocabItem {
             Map<String, dynamic>.from(json['cardNativeToTarget'] as Map),
           )
         : null,
+    readingCards: SharedVocab.readingCardsFromJson(
+      json[SharedVocab.readingCardsField],
+    ),
     mergedFromIds: (json['mergedFromIds'] as List<dynamic>?)
         ?.map((e) => e.toString())
         .toList(),

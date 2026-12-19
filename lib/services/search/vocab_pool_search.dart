@@ -35,17 +35,13 @@ class VocabPoolSearch {
 
   /// Whether a card of [group]'s word is suspended.
   static bool isSuspended(VocabGroup group) =>
-      group.entry.cardTargetToNative.isSuspended ||
-      group.entry.cardNativeToTarget.isSuspended;
+      group.entry.cards.any((card) => card.isSuspended);
 
   /// When a card of [group]'s word was last suspended, of those still
   /// suspended; null when none is, or none says when.
   static DateTime? lastSuspended(VocabGroup group) {
     DateTime? latest;
-    for (final card in [
-      group.entry.cardTargetToNative,
-      group.entry.cardNativeToTarget,
-    ]) {
+    for (final card in group.entry.cards) {
       final at = card.isSuspended ? card.suspendedAt : null;
       if (at != null && (latest == null || at.isAfter(latest))) latest = at;
     }

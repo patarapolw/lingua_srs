@@ -53,6 +53,12 @@ class SharedVocab {
   String disambiguation;
   SrsCard cardTargetToNative;
   SrsCard cardNativeToTarget;
+
+  /// The word's reading cards ([CardDirection.isReading]), by direction.
+  /// A word has none until one is turned on, by the lesson file's `cards:`
+  /// or in the word's editor, so a word that never asks for its reading
+  /// saves and syncs nothing more (#470). Per word, like the other cards.
+  final Map<CardDirection, SrsCard> readingCards;
   final Map<String, DetailMeta> meta;
   final Map<String, List<String>> alternates;
 
@@ -64,10 +70,82 @@ class SharedVocab {
     this.disambiguation = '',
     required this.cardTargetToNative,
     required this.cardNativeToTarget,
+    Map<CardDirection, SrsCard>? readingCards,
     Map<String, DetailMeta>? meta,
     Map<String, List<String>>? alternates,
-  }) : meta = meta ?? {},
+  }) : readingCards = readingCards ?? {},
+       meta = meta ?? {},
        alternates = alternates ?? {};
+
+  /// Every card the word has: its two directions, then its reading cards.
+  Iterable<SrsCard> get cards sync* {
+    yield cardTargetToNative;
+    yield cardNativeToTarget;
+    for (final direction in CardDirection.readingCards) {
+      if (readingCards[direction] case final card?) yield card;
+    }
+  }
+
+  /// The card for [direction], or null for a reading card the word does not
+  /// have yet.
+  SrsCard? cardOf(CardDirection direction) => switch (direction) {
+    CardDirection.targetToNative => cardTargetToNative,
+    CardDirection.nativeToTarget => cardNativeToTarget,
+    _ => readingCards[direction],
+  };
+
+  /// The card for [direction], made (off, new) when the word has none yet.
+  SrsCard ensureCard(CardDirection direction) =>
+      cardOf(direction) ??
+      (readingCards[direction] = SrsCard(
+        direction: direction,
+        isEnabled: false,
+      ));
+
+  /// Puts [card] in the place of its direction's card.
+  void setCard(SrsCard card) {
+    switch (card.direction) {
+      case CardDirection.targetToNative:
+        cardTargetToNative = card;
+      case CardDirection.nativeToTarget:
+        cardNativeToTarget = card;
+      default:
+        readingCards[card.direction] = card;
+    }
+  }
+
+  /// Adds the reading cards [imported], a word as its lesson file has it,
+  /// turns on that this word has none of yet (#470). A card the word has,
+  /// on or off, is left as it is: importing a file again never turns back on
+  /// a card turned off in the app. Returns whether any was added.
+  bool addImportedCards(SharedVocab imported) {
+    var added = false;
+    for (final card in imported.readingCards.values) {
+      if (readingCards.containsKey(card.direction)) continue;
+      readingCards[card.direction] = SrsCard(
+        direction: card.direction,
+        isEnabled: card.isEnabled,
+      );
+      added = true;
+    }
+    return added;
+  }
+
+  /// The JSON key [readingCards] are saved under, by direction name. Data
+  /// saved before #470 has none.
+  static const readingCardsField = 'readingCards';
+
+  static Map<CardDirection, SrsCard> readingCardsFromJson(Object? json) {
+    if (json is! Map) return {};
+    return {
+      for (final direction in CardDirection.readingCards)
+        if (json[direction.name] is Map)
+          direction: SrsCard.fromJson({
+            ...Map<String, dynamic>.from(json[direction.name] as Map),
+            'direction': direction.name,
+          }),
+    };
+  }
 
   static bool isBlank(String? value) => value == null || value.trim().isEmpty;
 
@@ -222,6 +300,15 @@ class SharedVocab {
       backNotes: cardNativeToTarget.backNotes,
       frontHint: cardNativeToTarget.frontHint,
     ),
+    readingCards: {
+      for (final card in readingCards.values)
+        card.direction: SrsCard(
+          direction: card.direction,
+          isEnabled: card.isEnabled,
+          backNotes: card.backNotes,
+          frontHint: card.frontHint,
+        ),
+    },
     meta: {...meta},
     alternates: {
       for (final e in alternates.entries) e.key: [...e.value],
@@ -236,6 +323,11 @@ class SharedVocab {
     'disambiguation': disambiguation,
     'cardTargetToNative': cardTargetToNative.toJson(),
     'cardNativeToTarget': cardNativeToTarget.toJson(),
+    if (readingCards.isNotEmpty)
+      readingCardsField: {
+        for (final card in readingCards.values)
+          card.direction.name: card.toJson(),
+      },
     'meta': meta.map((k, v) => MapEntry(k, v.toJson())),
     'alternates': alternates,
   };
@@ -252,6 +344,7 @@ class SharedVocab {
     cardNativeToTarget: SrsCard.fromJson(
       Map<String, dynamic>.from(json['cardNativeToTarget'] as Map),
     ),
+    readingCards: readingCardsFromJson(json[readingCardsField]),
     meta: _renameLegacyTtsKey({
       for (final e in (json['meta'] as Map? ?? const {}).entries)
         e.key as String: DetailMeta.fromJson(

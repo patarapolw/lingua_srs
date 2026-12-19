@@ -33,6 +33,11 @@ void main() {
     return (provider, lesson);
   }
 
+  /// The edit dialog's switch of [direction]'s card. Reading cards' switches
+  /// follow the two cards every word has (#470).
+  Finder switchOf(CardDirection direction) =>
+      find.byKey(ValueKey('card-switch-${direction.name}'));
+
   /// Lets the save started by the last change finish.
   Future<void> settleSave(WidgetTester tester) async {
     await tester.runAsync(
@@ -55,8 +60,9 @@ void main() {
 
       await tester.tap(find.byTooltip('Edit card'));
       await tester.pumpAndSettle();
-      final switches = find.byType(SwitchListTile);
-      final toggle = onScreenToNative ? switches.last : switches.first;
+      final toggle = onScreenToNative
+          ? switchOf(CardDirection.nativeToTarget)
+          : switchOf(CardDirection.targetToNative);
       await tester.ensureVisible(toggle);
       await tester.pumpAndSettle();
       await tester.tap(toggle);
@@ -85,8 +91,9 @@ void main() {
 
       await tester.tap(find.byTooltip('Edit card'));
       await tester.pumpAndSettle();
-      final switches = find.byType(SwitchListTile);
-      final toggle = onScreenToNative ? switches.first : switches.last;
+      final toggle = onScreenToNative
+          ? switchOf(CardDirection.targetToNative)
+          : switchOf(CardDirection.nativeToTarget);
       await tester.ensureVisible(toggle);
       await tester.pumpAndSettle();
       await tester.tap(toggle);
@@ -132,8 +139,9 @@ void main() {
       Future<void> toggleOnScreenDirection() async {
         await tester.tap(find.byTooltip('Edit card'));
         await tester.pumpAndSettle();
-        final switches = find.byType(SwitchListTile);
-        final toggle = onScreenToNative ? switches.first : switches.last;
+        final toggle = onScreenToNative
+            ? switchOf(CardDirection.targetToNative)
+            : switchOf(CardDirection.nativeToTarget);
         await tester.ensureVisible(toggle);
         await tester.pumpAndSettle();
         await tester.tap(toggle);

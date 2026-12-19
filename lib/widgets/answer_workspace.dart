@@ -8,7 +8,33 @@ import 'package:flutter/services.dart';
 class AnswerWorkspace extends StatefulWidget {
   final VoidCallback onSubmit;
 
-  const AnswerWorkspace({super.key, required this.onSubmit});
+  /// Opens with a one-line text field, for a card whose answer is short
+  /// and typed, such as a reading (#470): Enter submits, as Ctrl+Enter does
+  /// in the multi-line field. Nothing checks what is typed.
+  final bool typeFirst;
+
+  /// [typeFirst]'s field takes focus at once. For a keyboard at hand
+  /// (desktop and web); on a phone it would raise the keyboard over the card.
+  final bool autofocus;
+
+  /// The text typed, as [onTextChanged] last gave it: kept by the screen,
+  /// so turning the card over keeps what was typed.
+  final String initialText;
+
+  final ValueChanged<String>? onTextChanged;
+
+  /// The hint in the typed field; `Type your answer…` when null.
+  final String? hintText;
+
+  const AnswerWorkspace({
+    super.key,
+    required this.onSubmit,
+    this.typeFirst = false,
+    this.autofocus = false,
+    this.initialText = '',
+    this.onTextChanged,
+    this.hintText,
+  });
 
   @override
   State<AnswerWorkspace> createState() => _AnswerWorkspaceState();
@@ -36,14 +62,16 @@ class _AnswerWorkspaceState extends State<AnswerWorkspace> {
     'Green': Colors.green,
   };
 
-  final _textController = TextEditingController();
+  late final _textController = TextEditingController(text: widget.initialText);
   final _canvasKey = GlobalKey();
   final List<_AnswerStroke> _strokes = [];
-  late _AnswerMode _mode = _isDesktop ? _AnswerMode.type : _AnswerMode.draw;
+  late _AnswerMode _mode = _isDesktop || widget.typeFirst
+      ? _AnswerMode.type
+      : _AnswerMode.draw;
   Color _color = Colors.black;
   bool _eraser = false;
   bool _drawing = false;
-  bool _expanded = false;
+  late bool _expanded = widget.typeFirst || widget.initialText.isNotEmpty;
 
   bool get _isDesktop => switch (defaultTargetPlatform) {
     TargetPlatform.windows ||
@@ -174,11 +202,15 @@ class _AnswerWorkspaceState extends State<AnswerWorkspace> {
             Focus(
               onKeyEvent: _handleTextKey,
               child: TextField(
+                key: const ValueKey('answer-text'),
                 controller: _textController,
+                autofocus: widget.typeFirst && widget.autofocus,
                 minLines: 1,
-                maxLines: 3,
+                maxLines: widget.typeFirst ? 1 : 3,
+                textInputAction: widget.typeFirst ? TextInputAction.done : null,
+                onSubmitted: widget.typeFirst ? (_) => widget.onSubmit() : null,
                 decoration: InputDecoration(
-                  hintText: 'Type your answer…',
+                  hintText: widget.hintText ?? 'Type your answer…',
                   border: const OutlineInputBorder(),
                   suffixIcon: IconButton(
                     tooltip: 'Clear typed answer',
@@ -186,12 +218,16 @@ class _AnswerWorkspaceState extends State<AnswerWorkspace> {
                         ? null
                         : () {
                             _textController.clear();
+                            widget.onTextChanged?.call('');
                             setState(() {});
                           },
                     icon: const Icon(Icons.clear),
                   ),
                 ),
-                onChanged: (_) => setState(() {}),
+                onChanged: (text) {
+                  widget.onTextChanged?.call(text);
+                  setState(() {});
+                },
               ),
             )
           else

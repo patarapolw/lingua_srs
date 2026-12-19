@@ -2,7 +2,7 @@ import 'dart:async' show scheduleMicrotask, unawaited;
 import 'dart:math';
 
 import 'package:flutter/foundation.dart'
-    show defaultTargetPlatform, TargetPlatform;
+    show defaultTargetPlatform, kIsWeb, TargetPlatform;
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 

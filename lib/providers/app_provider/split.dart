@@ -163,9 +163,7 @@ mixin _SplitArea on _AppProviderState {
     }
     return VocabSplitUndoPreview(
       found: true,
-      reviews:
-          word.cardTargetToNative.repetitions +
-          word.cardNativeToTarget.repetitions,
+      reviews: word.repetitions,
       edited: !_senseOf(word).sameWordAs(record.saved),
       examplesRemoved: removed,
       examplesKept: kept,

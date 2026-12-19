@@ -48,9 +48,14 @@ mixin _VocabArea on _AppProviderState {
     final languageKey = targetLanguage == null
         ? null
         : Lesson.languageKeyOf(targetLanguage);
-    final prompt = direction == CardDirection.targetToNative
-        ? vocab.targetWord
-        : vocab.translation;
+    // Cards with the same kind of front ([CardDirection.front]) are mixed
+    // up, whatever they ask for: a reading card's front is the word, or its
+    // meaning, as the other cards' are (#470).
+    String frontOf(VocabItem word) => switch (direction.front) {
+      CardFront.word => word.targetWord,
+      CardFront.meaning => word.translation,
+    };
+    final prompt = frontOf(vocab);
     final normalizedPrompt = _normalizeVocabWord(prompt);
     if (normalizedPrompt.isEmpty) return [];
 
@@ -62,17 +67,12 @@ mixin _VocabArea on _AppProviderState {
         .where((candidate) {
           if (identical(candidate, vocab) ||
               candidate.id == vocab.id ||
-              _normalizeVocabWord(
-                    direction == CardDirection.targetToNative
-                        ? candidate.targetWord
-                        : candidate.translation,
-                  ) !=
-                  normalizedPrompt) {
+              _normalizeVocabWord(frontOf(candidate)) != normalizedPrompt) {
             return false;
           }
-          return direction == CardDirection.targetToNative
-              ? candidate.cardTargetToNative.isActive
-              : candidate.cardNativeToTarget.isActive;
+          return candidate.cards.any(
+            (card) => card.isActive && card.direction.front == direction.front,
+          );
         })
         .toList();
   }
@@ -111,11 +111,8 @@ mixin _VocabArea on _AppProviderState {
     VocabItem vocab,
     CardDirection direction,
   ) async {
-    if (direction == CardDirection.targetToNative) {
-      vocab.cardTargetToNative.isEnabled = !vocab.cardTargetToNative.isEnabled;
-    } else {
-      vocab.cardNativeToTarget.isEnabled = !vocab.cardNativeToTarget.isEnabled;
-    }
+    final card = vocab.shared.ensureCard(direction);
+    card.isEnabled = !card.isEnabled;
     await saveState();
   }
 
@@ -242,15 +239,17 @@ mixin _VocabArea on _AppProviderState {
     final ids = vocabularies.map((vocab) => vocab.id).toSet();
     for (final vocab in _lessons.expand((lesson) => lesson.vocabularies)) {
       if (!ids.contains(vocab.id)) continue;
-      vocab.cardTargetToNative.resetProgress();
-      vocab.cardNativeToTarget.resetProgress();
+      for (final card in vocab.cards) {
+        card.resetProgress();
+      }
     }
   }
 
   // Reset SRS learning state for an individual vocabulary item
   Future<void> resetVocabSrs(VocabItem vocab) async {
-    vocab.cardTargetToNative.resetProgress();
-    vocab.cardNativeToTarget.resetProgress();
+    for (final card in vocab.cards) {
+      card.resetProgress();
+    }
     _resetSharedProgress([vocab]);
     await saveState();
   }
@@ -281,8 +280,9 @@ mixin _VocabArea on _AppProviderState {
 
   void _resetLessonSrsProgress(Lesson lesson) {
     for (final vocab in lesson.vocabularies) {
-      vocab.cardTargetToNative.resetProgress();
-      vocab.cardNativeToTarget.resetProgress();
+      for (final card in vocab.cards) {
+        card.resetProgress();
+      }
     }
   }
 }

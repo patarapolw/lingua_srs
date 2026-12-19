@@ -156,6 +156,7 @@ abstract final class SyncSnapshot {
     'disambiguation',
     'cardTargetToNative',
     'cardNativeToTarget',
+    SharedVocab.readingCardsField,
   };
 
   /// Card fields that are settings, kept in [SyncKinds.vocab] so that editing
@@ -219,16 +220,16 @@ abstract final class SyncSnapshot {
       for (final vocab in vocabularies) {
         final key = SyncRecordKey(SyncKinds.vocab, vocab.id);
         if (records.containsKey(key)) continue;
-        final cards = [vocab.cardTargetToNative, vocab.cardNativeToTarget];
+        // Reading cards (#470) sync as the other two do: their settings
+        // under `cards` by direction, their progress as card records.
+        final cards = vocab.cards.toList();
         records[key] = () {
           final shared = Map<String, dynamic>.from(vocab.shared.toJson())
             ..remove('cardTargetToNative')
-            ..remove('cardNativeToTarget');
+            ..remove('cardNativeToTarget')
+            ..remove(SharedVocab.readingCardsField);
           shared['cards'] = {
-            for (final card in [
-              vocab.cardTargetToNative,
-              vocab.cardNativeToTarget,
-            ])
+            for (final card in vocab.cards)
               card.direction.name: _cardSettings(card),
           };
           return shared;

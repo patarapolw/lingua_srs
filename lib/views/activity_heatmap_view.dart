@@ -777,13 +777,14 @@ class _ActivityHeatmapViewState extends State<ActivityHeatmapView> {
                           leech.vocab,
                           lessonId: leech.lesson.id,
                         ),
+                        // Its front, then the rest of the word.
                         title: Text(
-                          leech.card.direction == CardDirection.targetToNative
+                          leech.card.direction.front == CardFront.word
                               ? leech.vocab.targetWord
                               : leech.vocab.translation,
                         ),
                         subtitle: Text(
-                          leech.card.direction == CardDirection.targetToNative
+                          leech.card.direction.front == CardFront.word
                               ? leech.vocab.translation
                               : leech.vocab.targetWord,
                         ),
@@ -1273,7 +1274,7 @@ class _ActivityHeatmapViewState extends State<ActivityHeatmapView> {
     final counts = {for (final status in SrsStatus.values) status: 0};
     final seenCardIds = <String>{};
     for (final vocab in lessons.expand((lesson) => lesson.vocabularies)) {
-      for (final card in [vocab.cardTargetToNative, vocab.cardNativeToTarget]) {
+      for (final card in vocab.cards) {
         if (!card.isActive || !seenCardIds.add(card.id)) continue;
         counts[card.status] = counts[card.status]! + 1;
       }
@@ -1887,10 +1888,7 @@ class _ActivityHeatmapViewState extends State<ActivityHeatmapView> {
     final cardsById = <String, _LeechCard>{};
     for (final lesson in lessons) {
       for (final vocab in lesson.vocabularies) {
-        for (final card in [
-          vocab.cardTargetToNative,
-          vocab.cardNativeToTarget,
-        ]) {
+        for (final card in vocab.cards) {
           if (card.isActive && card.lapses >= _leechLapseThreshold) {
             cardsById.putIfAbsent(
               card.id,
