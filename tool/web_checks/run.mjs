@@ -719,6 +719,8 @@ async function readingCards(app) {
     const [x, y] = [box.x + box.width / 2, box.y + box.height / 2];
     if (app.touch) await app.page.touchscreen.tap(x, y);
     else await app.page.mouse.click(x, y);
+    // Off the card, so no tooltip shows over the next one's screenshot.
+    await app.page.mouse.move(1, 1);
     await app.page.waitForTimeout(900);
   };
   const seen = new Set();
@@ -2338,18 +2340,27 @@ const checks = {
   'fold-side-reading-cards': readingCards,
   'desktop-reading-cards': readingCards,
   'phone-dark-reading-cards': readingCards,
+  'fold-dark-reading-cards': readingCards,
+  'fold-side-dark-reading-cards': readingCards,
   'desktop-dark-reading-cards': readingCards,
   'phone-dark-reading-list': readingList,
   'phone-dark-reading-editor': readingEditor,
   'phone-reading-pinyin': readingPinyin,
   'fold-reading-pinyin': readingPinyin,
+  'fold-side-reading-pinyin': readingPinyin,
   'desktop-reading-pinyin': readingPinyin,
   'phone-dark-reading-pinyin': readingPinyin,
+  'fold-dark-reading-pinyin': readingPinyin,
+  'fold-side-dark-reading-pinyin': readingPinyin,
+  'desktop-dark-reading-pinyin': readingPinyin,
   'phone-reading-cantonese': readingCantonese,
   'desktop-reading-cantonese': readingCantonese,
+  'phone-dark-reading-cantonese': readingCantonese,
+  'desktop-dark-reading-cantonese': readingCantonese,
   'phone-reading-korean': readingKorean,
   'desktop-reading-korean': readingKorean,
   'phone-dark-reading-korean': readingKorean,
+  'desktop-dark-reading-korean': readingKorean,
   'phone-reading-list': readingList,
   'fold-reading-list': readingList,
   'desktop-reading-list': readingList,

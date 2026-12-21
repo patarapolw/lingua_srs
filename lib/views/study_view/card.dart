@@ -414,7 +414,7 @@ mixin _CardArea on _StudyViewStateBase {
                 text: piece.text,
                 style: piece.hint
                     // Not typed: the rest of a reading typed in part.
-                    ? TextStyle(color: theme.colorScheme.onSurfaceVariant)
+                    ? TextStyle(color: theme.colorScheme.outline)
                     : piece.right
                     ? null
                     : TextStyle(
