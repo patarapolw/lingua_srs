@@ -42,30 +42,30 @@ void main() {
     });
   });
 
-  group('Recent lapses (#565)', () {
+  group('Recent Agains (#565)', () {
     SrsCard card({int lapses = 0, String? history}) => SrsCard(
       direction: CardDirection.targetToNative,
       status: SrsStatus.review,
       lapses: lapses,
-      lapseHistory: history,
+      againHistory: history,
     );
 
-    test('count the lapses in the last ${SrsCard.lapseWindow} reviews', () {
+    test('count the lapses in the last ${SrsCard.recentWindow} reviews', () {
       final c = card(lapses: 3, history: '0101');
-      expect(c.recentLapses, 2);
-      for (var i = 0; i < SrsCard.lapseWindow; i++) {
-        c.recordReviewOutcome(lapsed: i.isEven);
+      expect(c.recentAgains, 2);
+      for (var i = 0; i < SrsCard.recentWindow; i++) {
+        c.recordReviewOutcome(again: i.isEven);
       }
-      expect(c.lapseHistory, '10101010');
-      expect(c.recentLapses, 4);
-      c.recordReviewOutcome(lapsed: false);
-      expect(c.lapseHistory, '01010100');
-      expect(c.recentLapses, 3);
+      expect(c.againHistory, '10101010');
+      expect(c.recentAgains, 4);
+      c.recordReviewOutcome(again: false);
+      expect(c.againHistory, '01010100');
+      expect(c.recentAgains, 3);
       // The total is kept as it was.
       expect(c.lapses, 3);
     });
 
-    test('a card is a leech at ${SrsCard.leechLapses} recent lapses', () {
+    test('a card is a leech at ${SrsCard.leechAgains} recent Agains', () {
       expect(card(history: '00001110').isLeech, isFalse);
       expect(card(history: '00011110').isLeech, isTrue);
       expect(
@@ -82,15 +82,15 @@ void main() {
     });
 
     test('a card without a history starts from its total', () {
-      expect(card().recentLapses, 0);
+      expect(card().recentAgains, 0);
       expect(card().recentHistory, '');
-      expect(card(lapses: 2).recentLapses, 2);
+      expect(card(lapses: 2).recentAgains, 2);
       // Below the old threshold of 8 it never starts as a leech.
-      expect(card(lapses: 7).recentLapses, SrsCard.leechLapses - 1);
+      expect(card(lapses: 7).recentAgains, SrsCard.leechAgains - 1);
       expect(card(lapses: 7).isLeech, isFalse);
       // A leech under the old rule stays one, with up to a window of lapses.
-      expect(card(lapses: 8).recentLapses, 8);
-      expect(card(lapses: 30).recentLapses, SrsCard.lapseWindow);
+      expect(card(lapses: 8).recentAgains, 8);
+      expect(card(lapses: 30).recentAgains, SrsCard.recentWindow);
       expect(card(lapses: 8).isLeech, isTrue);
     });
 
@@ -98,43 +98,43 @@ void main() {
       final c = card(lapses: 12);
       var reviews = 0;
       while (c.isLeech) {
-        c.recordReviewOutcome(lapsed: false);
+        c.recordReviewOutcome(again: false);
         reviews++;
       }
-      expect(reviews, SrsCard.lapseWindow - SrsCard.leechLapses + 1);
-      expect(c.recentLapses, SrsCard.leechLapses - 1);
+      expect(reviews, SrsCard.recentWindow - SrsCard.leechAgains + 1);
+      expect(c.recentAgains, SrsCard.leechAgains - 1);
       // It comes back when it starts failing again: its old lapses are
-      // the first to go, so it takes ${SrsCard.leechLapses} new ones.
-      for (var i = 1; i < SrsCard.leechLapses; i++) {
-        c.recordReviewOutcome(lapsed: true);
+      // the first to go, so it takes ${SrsCard.leechAgains} new ones.
+      for (var i = 1; i < SrsCard.leechAgains; i++) {
+        c.recordReviewOutcome(again: true);
       }
       expect(c.isLeech, isFalse);
-      c.recordReviewOutcome(lapsed: true);
+      c.recordReviewOutcome(again: true);
       expect(c.isLeech, isTrue);
 
-      final few = card(lapses: 2)..recordReviewOutcome(lapsed: false);
-      expect(few.recentLapses, 1);
+      final few = card(lapses: 2)..recordReviewOutcome(again: false);
+      expect(few.recentAgains, 1);
     });
 
     test('round-trips through JSON, and bad values load as none', () {
       final c = card(lapses: 9, history: '0110');
-      expect(SrsCard.fromJson(c.toJson()).lapseHistory, '0110');
-      expect(card().toJson().containsKey('lapseHistory'), isFalse);
-      expect(SrsCard.fromJson(card().toJson()).lapseHistory, isNull);
+      expect(SrsCard.fromJson(c.toJson()).againHistory, '0110');
+      expect(card().toJson().containsKey('againHistory'), isFalse);
+      expect(SrsCard.fromJson(card().toJson()).againHistory, isNull);
       Map<String, dynamic> withHistory(Object? value) =>
-          c.toJson()..['lapseHistory'] = value;
-      expect(SrsCard.fromJson(withHistory('01x')).lapseHistory, isNull);
-      expect(SrsCard.fromJson(withHistory(3)).lapseHistory, isNull);
+          c.toJson()..['againHistory'] = value;
+      expect(SrsCard.fromJson(withHistory('01x')).againHistory, isNull);
+      expect(SrsCard.fromJson(withHistory(3)).againHistory, isNull);
       expect(
-        SrsCard.fromJson(withHistory('1111000011')).lapseHistory,
+        SrsCard.fromJson(withHistory('1111000011')).againHistory,
         '11000011',
       );
     });
 
     test('resetProgress clears the history with the lapses', () {
       final c = card(lapses: 9, history: '1111')..resetProgress();
-      expect(c.lapseHistory, isNull);
-      expect(c.recentLapses, 0);
+      expect(c.againHistory, isNull);
+      expect(c.recentAgains, 0);
     });
   });
 }

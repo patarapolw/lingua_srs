@@ -14,7 +14,7 @@ void expectSameState(SrsCard actual, SrsCard expected) {
   expect(actual.lastMistakeDate, expected.lastMistakeDate);
   expect(actual.lastRating, expected.lastRating);
   expect(actual.mistakesClearedAt, expected.mistakesClearedAt);
-  expect(actual.lapseHistory, expected.lapseHistory);
+  expect(actual.againHistory, expected.againHistory);
 }
 
 SrsCard cloneOf(SrsCard c) => SrsCard(
@@ -30,7 +30,7 @@ SrsCard cloneOf(SrsCard c) => SrsCard(
   lastMistakeDate: c.lastMistakeDate,
   lastRating: c.lastRating,
   mistakesClearedAt: c.mistakesClearedAt,
-  lapseHistory: c.lapseHistory,
+  againHistory: c.againHistory,
 );
 
 void main() {
@@ -65,7 +65,7 @@ void main() {
       );
       SrsService.processReview(card, SrsRating.again);
       expect(card.lapses, before.lapses + 1); // sanity: review did mutate
-      expect(card.lapseHistory, '01');
+      expect(card.againHistory, '01');
 
       record.restore();
       expectSameState(card, before);

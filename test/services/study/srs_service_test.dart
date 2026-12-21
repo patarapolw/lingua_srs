@@ -238,23 +238,27 @@ void main() {
     });
   });
 
-  group('Recent lapses (#565)', () {
-    test('only reviews of a learned card go into the history', () {
+  group('Recent Agains (#565)', () {
+    test('every review but a new card\'s first goes into the history', () {
       final card = SrsCard(direction: CardDirection.targetToNative);
-      SrsService.processReview(card, SrsRating.again); // new: no lapse
-      SrsService.processReview(card, SrsRating.good); // relearning step
-      expect(card.lapseHistory, isNull);
+      SrsService.processReview(card, SrsRating.again); // new: left out
+      expect(card.againHistory, isNull);
+      SrsService.processReview(card, SrsRating.again); // learning it
+      SrsService.processReview(card, SrsRating.good);
+      expect(card.againHistory, '10');
 
       SrsService.processReview(card, SrsRating.good);
       SrsService.processReview(card, SrsRating.hard);
-      SrsService.processReview(card, SrsRating.again);
-      expect(card.lapseHistory, '001');
-      SrsService.processReview(card, SrsRating.again); // still relearning
-      SrsService.processReview(card, SrsRating.good); // relearning step
-      expect(card.lapseHistory, '001');
+      SrsService.processReview(card, SrsRating.again); // a lapse
+      SrsService.processReview(card, SrsRating.again); // relearning, no lapse
+      SrsService.processReview(card, SrsRating.good);
       SrsService.processReview(card, SrsRating.easy);
-      expect(card.lapseHistory, '0010');
-      expect(card.recentLapses, card.lapses);
+      expect(card.againHistory, '10001100');
+      // Agains in relearning count, unlike in the total.
+      expect(card.recentAgains, 3);
+      expect(card.lapses, 1);
+      SrsService.processReview(card, SrsRating.good);
+      expect(card.againHistory, '00011000');
     });
 
     test('a card from before starts its history from its total', () {
@@ -266,8 +270,8 @@ void main() {
         lapses: 10,
       );
       SrsService.processReview(card, SrsRating.good);
-      expect(card.lapseHistory, '11111110');
-      expect(card.recentLapses, 7);
+      expect(card.againHistory, '11111110');
+      expect(card.recentAgains, 7);
       expect(card.lapses, 10);
     });
 
@@ -277,11 +281,11 @@ void main() {
         status: SrsStatus.review,
         interval: 6,
         repetitions: 2,
-        lapseHistory: '01',
+        againHistory: '01',
       );
       for (final rating in SrsRating.values) {
         SrsService.previewInterval(card, rating);
-        expect(card.lapseHistory, '01');
+        expect(card.againHistory, '01');
       }
       final fresh = SrsCard(
         direction: CardDirection.targetToNative,
@@ -291,7 +295,7 @@ void main() {
         lapses: 3,
       );
       SrsService.previewInterval(fresh, SrsRating.again);
-      expect(fresh.lapseHistory, isNull);
+      expect(fresh.againHistory, isNull);
     });
   });
 }

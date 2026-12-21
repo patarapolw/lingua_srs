@@ -1025,7 +1025,7 @@ class _VocabEditDialogState extends State<VocabEditDialog>
   }
 
   /// One card's switch, with its saved state (New, Due, its interval) and
-  /// recent lapses ([SrsCard.recentLapses]), and an Unsuspend button that applies at once when it is
+  /// recent Agains ([SrsCard.recentAgains]), and an Unsuspend button that applies at once when it is
   /// suspended, as tapping its chip in a lesson's word list does.
   Widget _cardSwitch(
     ThemeData theme, {
@@ -1041,7 +1041,7 @@ class _VocabEditDialogState extends State<VocabEditDialog>
     final status = [
       // A hidden card says so by its switch.
       if (saved && card.isEnabled) cardStatusLabel(card),
-      if (saved && card.recentLapses > 0) recentLapsesLabel(card.recentLapses),
+      if (saved && card.recentAgains > 0) recentAgainsLabel(card),
     ].join(' · ');
     return SwitchListTile(
       key: ValueKey('card-switch-${direction.name}'),

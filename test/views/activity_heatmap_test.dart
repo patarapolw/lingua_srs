@@ -1197,7 +1197,7 @@ void main() {
     );
   });
 
-  testWidgets('lists cards by recent lapses, not their total (#565)', (
+  testWidgets('lists cards by recent Agains, not their total (#565)', (
     tester,
   ) async {
     useTallView(tester);
@@ -1207,7 +1207,7 @@ void main() {
       status: SrsStatus.review,
       interval: 30,
       lapses: lapses,
-      lapseHistory: history,
+      againHistory: history,
     );
     VocabItem word(String text, SrsCard card) => VocabItem(
       targetWord: text,
@@ -1238,15 +1238,15 @@ void main() {
     expect(find.text('Leeches (2)'), findsOneWidget);
     expect(
       find.text(
-        'Cards that lapsed in at least 4 of their last 8 reviews may need a '
-        'new approach.',
+        'Cards answered Again in at least 4 of their last 8 reviews may need '
+        'a new approach.',
       ),
       findsOneWidget,
     );
     expect(find.text('learned'), findsNothing);
-    expect(find.text('4 recent lapses'), findsOneWidget);
-    expect(find.text('6 recent lapses'), findsOneWidget);
-    // The most recent lapses first.
+    expect(find.text('Again 4 of last 8'), findsOneWidget);
+    expect(find.text('Again 6 of last 8'), findsOneWidget);
+    // The most recent Agains first.
     expect(
       tester.getTopLeft(find.text('most')).dy,
       lessThan(tester.getTopLeft(find.text('half')).dy),
@@ -1259,7 +1259,7 @@ void main() {
     ('the foldable on its side', const Size(832, 750)),
     ('a desktop window', const Size(1440, 900)),
   ]) {
-    testWidgets('a leech row with its recent lapses fits $name', (
+    testWidgets('a leech row with its recent Agains fits $name', (
       tester,
     ) async {
       tester.view.physicalSize = size;
@@ -1272,7 +1272,7 @@ void main() {
         status: SrsStatus.review,
         interval: 6,
         lapses: 12,
-        lapseHistory: '11111110',
+        againHistory: '11111110',
       );
       provider.lessons.add(
         Lesson(
@@ -1296,7 +1296,7 @@ void main() {
         ),
       );
 
-      final count = find.text('7 recent lapses');
+      final count = find.text('Again 7 of last 8');
       // The screen's own list, not the calendar's sideways scroll.
       await tester.scrollUntilVisible(
         count,
@@ -1407,8 +1407,8 @@ void main() {
     expect(find.byTooltip('Learning: 1 card'), findsOneWidget);
     expect(find.text('word'), findsOneWidget);
     expect(find.text('meaning'), findsOneWidget);
-    // A leech from before recent lapses were kept starts with 8.
-    expect(find.text('8 recent lapses'), findsOneWidget);
+    // A leech from before Agains were kept starts with 8.
+    expect(find.text('Again 8 of last 8'), findsOneWidget);
     expect(find.text('duplicate'), findsNothing);
     expect(find.text('not-yet'), findsNothing);
     expect(find.text('disabled'), findsNothing);

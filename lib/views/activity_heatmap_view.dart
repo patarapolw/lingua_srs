@@ -760,9 +760,10 @@ class _ActivityHeatmapViewState extends State<ActivityHeatmapView> {
                     ),
                     const SizedBox(height: 4),
                     Text(
-                      'Cards that lapsed in at least ${SrsCard.leechLapses} '
-                      'of their last ${SrsCard.lapseWindow} reviews may need '
-                      'a new approach.',
+                      'Cards answered Again in at least '
+                      '${SrsCard.leechAgains} of their last '
+                      '${SrsCard.recentWindow} reviews may need a new '
+                      'approach.',
                       style: theme.textTheme.bodyMedium,
                     ),
                     const SizedBox(height: 8),
@@ -792,7 +793,7 @@ class _ActivityHeatmapViewState extends State<ActivityHeatmapView> {
                         trailing: Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            Text(recentLapsesLabel(leech.card.recentLapses)),
+                            Text(recentAgainsLabel(leech.card)),
                             IconButton(
                               tooltip: 'Suspend',
                               icon: const Icon(Icons.pause_circle_outline),
@@ -1902,7 +1903,7 @@ class _ActivityHeatmapViewState extends State<ActivityHeatmapView> {
     final leeches = cardsById.values.toList()
       ..sort(
         (first, second) =>
-            second.card.recentLapses.compareTo(first.card.recentLapses),
+            second.card.recentAgains.compareTo(first.card.recentAgains),
       );
     return leeches;
   }

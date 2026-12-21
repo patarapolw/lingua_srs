@@ -575,7 +575,7 @@ abstract final class SyncApplier {
       ..lastReviewed = incoming.lastReviewed
       ..status = incoming.status
       ..lapses = incoming.lapses
-      ..lapseHistory = incoming.lapseHistory
+      ..againHistory = incoming.againHistory
       ..lastMistakeDate = incoming.lastMistakeDate
       ..lastRating = incoming.lastRating
       ..mistakesClearedAt = incoming.mistakesClearedAt

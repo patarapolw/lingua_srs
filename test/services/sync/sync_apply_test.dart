@@ -486,7 +486,7 @@ void main() {
         ...json,
         'interval': 9,
         'lapses': 1,
-        'lapseHistory': '01',
+        'againHistory': '01',
       },
     });
 
@@ -497,8 +497,8 @@ void main() {
     );
     expect(card.interval, 9);
     expect(card.lapses, 1);
-    expect(card.lapseHistory, '01');
-    expect(card.recentLapses, 1);
+    expect(card.againHistory, '01');
+    expect(card.recentAgains, 1);
     // Settings come from the vocab record, so they stay.
     expect(card.backNotes, 'back of w1');
   });
