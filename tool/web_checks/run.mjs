@@ -970,7 +970,7 @@ async function readingCantonese(app) {
       name: 'web-check-jyutping.md',
       text:
         '---\ntarget: zh-HK\nmeaning: en\ncards: reading\nvocabulary:\n  nouns:\n' +
-        '    - target: 學生\n      pinyin: hok6 saang1\n      meaning: student\n' +
+        '    - target: 學生\n      reading: hok6 saang1\n      meaning: student\n' +
         '---\n\n# Web check jyutping\n',
     },
   ]);
