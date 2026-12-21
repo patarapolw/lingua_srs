@@ -51,6 +51,30 @@ void main() {
       expect(find.text('안녕하세요'), findsOneWidget);
     });
 
+    testWidgets('lets the keyboard suggest and correct, unless told not to', (
+      tester,
+    ) async {
+      for (final suggestions in [true, false]) {
+        await tester.pumpWidget(
+          MaterialApp(
+            home: Scaffold(
+              body: AnswerWorkspace(
+                key: ValueKey(suggestions),
+                onSubmit: _noop,
+                typeFirst: true,
+                suggestions: suggestions,
+              ),
+            ),
+          ),
+        );
+        await tester.tap(find.byType(TextField));
+        await tester.pump();
+        final args = tester.testTextInput.setClientArgs!;
+        expect(args['enableSuggestions'], suggestions);
+        expect(args['autocorrect'], suggestions);
+      }
+    });
+
     testWidgets('draws with pointer input and clears the drawing', (
       tester,
     ) async {

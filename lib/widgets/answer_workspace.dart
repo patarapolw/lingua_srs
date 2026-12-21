@@ -42,6 +42,12 @@ class AnswerWorkspace extends StatefulWidget {
   /// is typed, such as a reading, on the back of its card too.
   final bool typed;
 
+  /// Whether the keyboard may suggest words and correct what is typed.
+  /// Off for a reading, typed as it sounds: a Japanese IME's suggestions
+  /// would turn kana typed into kanji, and autocorrect would change pinyin
+  /// or a romanization into other words.
+  final bool suggestions;
+
   const AnswerWorkspace({
     super.key,
     required this.onSubmit,
@@ -54,6 +60,7 @@ class AnswerWorkspace extends StatefulWidget {
     this.result,
     this.resultColor,
     this.typed = false,
+    this.suggestions = true,
   });
 
   @override
@@ -312,6 +319,11 @@ class _AnswerWorkspaceState extends State<AnswerWorkspace>
                 key: const ValueKey('answer-text'),
                 focusNode: _fieldFocus,
                 scrollPadding: _scrollPadding,
+                enableSuggestions: widget.suggestions,
+                autocorrect: widget.suggestions,
+                spellCheckConfiguration: widget.suggestions
+                    ? null
+                    : const SpellCheckConfiguration.disabled(),
                 controller: _textController,
                 autofocus: widget.typeFirst && widget.autofocus,
                 minLines: 1,

@@ -366,6 +366,9 @@ mixin _CardArea on _StudyViewStateBase {
                     .typedReadingPreview(text, item.lesson.targetLanguage)
           : null,
       resultColor: resultColor,
+      // A reading is typed as it sounds: no suggestions to turn kana into
+      // kanji, nor corrections.
+      suggestions: !reading,
       result: check == null
           ? null
           : Wrap(

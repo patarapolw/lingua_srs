@@ -356,6 +356,48 @@ vocabulary:
     });
   }
 
+  testWidgets('the keyboard is told not to suggest or correct what is '
+      'typed for a reading, front and back', (tester) async {
+    await openReading(tester, CardDirection.wordToReading);
+    final field = find.byKey(const ValueKey('answer-text'));
+    // What the platform's keyboard (a Japanese IME) is told, for the field
+    // focused on the front and on the back.
+    Future<void> expectNoSuggestions() async {
+      await tester.tap(field);
+      await tester.pump();
+      final args = tester.testTextInput.setClientArgs!;
+      expect(args['enableSuggestions'], isFalse);
+      expect(args['autocorrect'], isFalse);
+      expect(tester.widget<TextField>(field).enableSuggestions, isFalse);
+    }
+
+    await expectNoSuggestions();
+    await tester.enterText(field, 'たべる');
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await tester.pumpAndSettle();
+    await expectNoSuggestions();
+  });
+
+  testWidgets('a Korean reading card\'s keyboard is told not to suggest '
+      'or correct either', (tester) async {
+    await openOnly(tester, '''
+target: ko
+meaning: en
+title: Nouns
+vocabulary:
+  nouns:
+    - target: 학생
+      hanja: 學生
+      meaning: student
+      cards: reading
+''', CardDirection.wordToReading);
+    await tester.tap(find.byKey(const ValueKey('answer-text')));
+    await tester.pump();
+    final args = tester.testTextInput.setClientArgs!;
+    expect(args['enableSuggestions'], isFalse);
+    expect(args['autocorrect'], isFalse);
+  });
+
   testWidgets('the other cards have no reading band', (tester) async {
     final provider = await loadedProvider(tester);
     final lesson = await seed(
