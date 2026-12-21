@@ -22,7 +22,9 @@ class ReviewLogContext {
 
 /// The review log (#339): one [ReviewLogEntry] per rating that changed a
 /// card's schedule, to measure the scheduler before deciding between a
-/// modified SM-2 and FSRS.
+/// modified SM-2 and FSRS, and one per repeat of a card in the session that
+/// rated it, marked as not scheduled ([ReviewLogEntry.scheduled]), for FSRS's
+/// short-term memory.
 ///
 /// Recorded only while [enabled]: in debug builds, and in profile and release
 /// builds made with `--dart-define=REVIEW_LOG=true` ([buildFlag], #361). Kept

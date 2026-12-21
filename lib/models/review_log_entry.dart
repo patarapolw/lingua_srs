@@ -3,7 +3,9 @@ import 'srs_card.dart';
 
 /// The kind of study session a review was made in. Only sessions whose
 /// ratings change a card's schedule are logged: a review session, *Cram and
-/// Update Schedules*, and the new cards of *Learn New Words*.
+/// Update Schedules*, and the new cards of *Learn New Words*. Their repeats
+/// of a card within the session are logged too, marked as not scheduled
+/// ([ReviewLogEntry.scheduled]).
 ///
 /// [imported] is no session: it marks the one entry a card gets for the
 /// reviews made in another app before it was imported, such as Pleco's
@@ -157,6 +159,10 @@ class ReviewCardState {
 /// to measure how well the scheduler works: retention by interval, how ease
 /// moves, and what FSRS would have done with the same reviews.
 ///
+/// A card's repeats within a session, after Again, change no schedule but are
+/// logged too, with [scheduled] false: FSRS-6 and FSRS-7 learn short-term
+/// memory from same-day reviews, while an SM-2 analysis leaves them out.
+///
 /// Recorded only while `ReviewLog.enabled`, on the device, and kept in
 /// backups; not synced. See `ReviewLog`.
 class ReviewLogEntry {
@@ -174,6 +180,7 @@ class ReviewLogEntry {
     this.thinkMs,
     this.answerMs,
     this.imported,
+    this.scheduled = true,
   });
 
   /// The entry for a card's reviews in another app before it was imported
@@ -195,7 +202,8 @@ class ReviewLogEntry {
        lastReviewed = null,
        before = null,
        thinkMs = null,
-       answerMs = null;
+       answerMs = null,
+       scheduled = true;
 
   /// When the rating was given. It is also the entry's id: undo and re-rating
   /// find the entry by it.
@@ -228,6 +236,15 @@ class ReviewLogEntry {
   /// [ReviewSessionKind.imported]; null for every other entry.
   final ImportedHistory? imported;
 
+  /// Whether the rating changed the card's schedule. False for a repeat of a
+  /// card in the session it was already rated in, as after Again: the card
+  /// keeps the schedule its first rating gave, so [before] and [after] are
+  /// both that schedule, and [lastReviewed] is the card's previous rating,
+  /// the first or an earlier repeat. Written to JSON only when false, so
+  /// entries from before repeats were logged read as scheduled, which they
+  /// all were.
+  final bool scheduled;
+
   /// Whether this entry stands for reviews made in another app ([imported])
   /// rather than a rating in this one. Undo and re-rating leave it alone.
   bool get isImported => session == ReviewSessionKind.imported;
@@ -254,6 +271,7 @@ class ReviewLogEntry {
         thinkMs: thinkMs,
         answerMs: answerMs,
         imported: imported,
+        scheduled: scheduled,
       );
 
   /// One line of the export as well: [elapsedDays] is written out so a
@@ -274,6 +292,7 @@ class ReviewLogEntry {
     if (thinkMs != null) 'thinkMs': thinkMs,
     if (answerMs != null) 'answerMs': answerMs,
     if (imported != null) 'imported': imported!.toJson(),
+    if (!scheduled) 'scheduled': false,
   };
 
   factory ReviewLogEntry.fromJson(Map<String, dynamic> json) {
@@ -295,6 +314,7 @@ class ReviewLogEntry {
     final thinkMs = json['thinkMs'];
     final answerMs = json['answerMs'];
     final imported = json['imported'];
+    final scheduled = json['scheduled'];
     final isImported = session == ReviewSessionKind.imported;
     if (at == null ||
         cardId is! String ||
@@ -309,7 +329,9 @@ class ReviewLogEntry {
         (isImported ? imported is! Map : imported != null) ||
         after is! Map ||
         (thinkMs != null && thinkMs is! int) ||
-        (answerMs != null && answerMs is! int)) {
+        (answerMs != null && answerMs is! int) ||
+        (scheduled != null && scheduled is! bool) ||
+        (isImported && scheduled == false)) {
       throw const FormatException('Invalid review log entry.');
     }
     return ReviewLogEntry(
@@ -330,6 +352,7 @@ class ReviewLogEntry {
       imported: imported is Map
           ? ImportedHistory.fromJson(Map<String, dynamic>.from(imported))
           : null,
+      scheduled: scheduled as bool? ?? true,
     );
   }
 }

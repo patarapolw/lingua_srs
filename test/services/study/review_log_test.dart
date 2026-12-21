@@ -160,6 +160,80 @@ void main() {
     });
   });
 
+  group('a repeat in the session (#339)', () {
+    ReviewLogEntry repeat() => ReviewLogEntry(
+      at: DateTime.utc(2026, 12, 2, 9, 5),
+      cardId: 'v-apple_targetToNative',
+      wordId: 'v-apple',
+      direction: CardDirection.targetToNative,
+      language: 'ko',
+      rating: SrsRating.good,
+      session: ReviewSessionKind.review,
+      lastReviewed: DateTime.utc(2026, 12, 2, 9),
+      before: state(0),
+      after: state(0),
+      thinkMs: 1800,
+      answerMs: 700,
+      scheduled: false,
+    );
+
+    test('is marked as not scheduled, last in the export', () {
+      final json = repeat().toJson();
+      expect(json.keys.last, 'scheduled');
+      expect(json['scheduled'], false);
+      expect(json['session'], 'review');
+      expect(json['elapsedDays'], closeTo(5 / Duration.minutesPerDay, 0.001));
+      final line = jsonDecode(ReviewLog.toJsonl([repeat()]).trim());
+      expect(line['scheduled'], false);
+    });
+
+    test('reads back from JSON as it was saved', () {
+      final saved = repeat();
+      final read = ReviewLogEntry.fromJson(
+        jsonDecode(jsonEncode(saved.toJson())) as Map<String, dynamic>,
+      );
+      expect(read.scheduled, isFalse);
+      expect(read.toJson(), saved.toJson());
+    });
+
+    test('keeps its mark when re-rated', () {
+      final rerated = repeat().rerated(SrsRating.again, state(0));
+      expect(rerated.rating, SrsRating.again);
+      expect(rerated.scheduled, isFalse);
+    });
+
+    test('a scheduled entry has no field, and one saved before repeats '
+        'were logged reads as scheduled', () {
+      final saved = entry(DateTime.utc(2026, 12, 2, 9));
+      expect(saved.scheduled, isTrue);
+      expect(saved.toJson().containsKey('scheduled'), isFalse);
+      // An entry as versions before #339's repeats wrote it.
+      const older =
+          '{"at":"2026-12-02T09:00:00.000Z","cardId":"v-apple_targetToNative",'
+          '"wordId":"v-apple","direction":"targetToNative","language":"ko",'
+          '"rating":"good","session":"review",'
+          '"lastReviewed":"2026-11-24T21:00:00.000Z","elapsedDays":7.5,'
+          '"before":{"status":"review","interval":6,"repetitions":2,'
+          '"ease":2.5,"lapses":0,"due":"2026-12-01T00:00:00.000Z"},'
+          '"after":{"status":"review","interval":15,"repetitions":3,'
+          '"ease":2.5,"lapses":0,"due":"2026-12-17T00:00:00.000Z"},'
+          '"thinkMs":2400,"answerMs":900}';
+      final read = ReviewLogEntry.fromJson(
+        jsonDecode(older) as Map<String, dynamic>,
+      );
+      expect(read.scheduled, isTrue);
+      expect(read.after.interval, 15);
+      expect(read.toJson().containsKey('scheduled'), isFalse);
+    });
+
+    test('is rejected with a mark that is not true or false', () {
+      expect(
+        () => ReviewLogEntry.fromJson({...repeat().toJson(), 'scheduled': 0}),
+        throwsFormatException,
+      );
+    });
+  });
+
   test('writes ease without float noise', () {
     final noisy = ReviewCardState(
       status: SrsStatus.review,
