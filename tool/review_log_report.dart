@@ -8,9 +8,11 @@
 /// Run from the repository root, with plain Dart:
 /// `dart tool/review_log_report.dart <review_log.jsonl> [library.db]`. The
 /// optional library (the app's `library/library.db`) only puts words in
-/// place of word ids in the leech list. The report prints counts and shares;
-/// it never prints the log itself. Keep exports and libraries out of the
-/// repository: they are personal study data.
+/// place of word ids in the leech list. The report prints counts and shares,
+/// and on the leech list each card's word (with the library) or word id, with
+/// its recent Agains; never the log, meanings or sentences. Exports and
+/// libraries are personal study data: keep them outside the checkout, so they
+/// can't be committed.
 library;
 
 import 'dart:convert';
