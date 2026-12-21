@@ -16,8 +16,11 @@ mixin _ImportArea on _YamlImportViewStateBase {
 
     // A preview of older text: parse the text as it is first, and import
     // that, or show why it can't be.
-    if (!await _parseNow()) return;
+    final parsed = await _parseNow();
     if (!mounted) return;
+    // On a phone, words not looked at yet are shown first, and a second
+    // tap imports them; a lesson that doesn't parse shows why there.
+    if (_showUnreadWords(parsed: parsed) || !parsed) return;
     final text = _yamlController.text.trim();
     final preview = _previewResult;
     if (text.isEmpty || preview == null) return;
@@ -74,6 +77,27 @@ mixin _ImportArea on _YamlImportViewStateBase {
         });
       }
     }
+  }
+
+  /// On a phone, opens the Words tab when it shows something not looked
+  /// at yet ([_wordsUpdated]), instead of importing: true when it did. With
+  /// [parsed] true, a snack bar says to tap the button again to import.
+  bool _showUnreadWords({required bool parsed}) {
+    if (!_wordsUpdated ||
+        _tabController.index == 1 ||
+        MediaQuery.sizeOf(context).width >= 700) {
+      return false;
+    }
+    _tabController.animateTo(1);
+    if (parsed) {
+      final button = widget.vocabularyOnly ? 'Add' : 'Save';
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Check the words, then tap $button again to import.'),
+        ),
+      );
+    }
+    return true;
   }
 
   Future<void> _executeDirectoryImport() async {
