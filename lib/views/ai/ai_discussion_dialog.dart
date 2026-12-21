@@ -737,8 +737,8 @@ class _AiDiscussionDialogState extends State<AiDiscussionDialog> {
   }
 
   /// Questions for a chat that has no messages yet: ones typed before, then
-  /// fixed ones.
-  List<String> _firstQuestions(Iterable<String> typed) {
+  /// fixed ones, those tapped most often in this language first.
+  List<String> _firstQuestions(AppProvider provider, Iterable<String> typed) {
     // The questions are about a word or lesson that is not there to ask about.
     if (widget.orphaned) return const [];
     return AiQuestionSuggestions.firstQuestions(
@@ -750,6 +750,7 @@ class _AiDiscussionDialogState extends State<AiDiscussionDialog> {
               word: widget.targetWord,
               hasSentence: _hasSentence,
               verbOrAdjective: _isVerbOrAdjective,
+              taps: provider.suggestedQuestionTaps,
             ),
     );
   }
@@ -810,6 +811,7 @@ class _AiDiscussionDialogState extends State<AiDiscussionDialog> {
               word: widget.targetWord,
               hasSentence: _hasSentence,
               verbOrAdjective: _isVerbOrAdjective,
+              taps: provider.suggestedQuestionTaps,
             ),
       asked: asked,
       ai: _aiQuestions,
@@ -910,7 +912,8 @@ class _AiDiscussionDialogState extends State<AiDiscussionDialog> {
             ...LessonAiPrompt.suggestedQuestions(true),
           ]
         : [
-            ...AiQuestionSuggestions.wordFirstQuestions(
+            // All of them: which ones the tap counts put first doesn't matter.
+            ...AiQuestionSuggestions.wordQuestions(
               language: widget.targetLanguage,
               word: widget.targetWord,
               hasSentence: _hasSentence,
@@ -1114,7 +1117,7 @@ class _AiDiscussionDialogState extends State<AiDiscussionDialog> {
     final openSource = _openSource(lessons);
     final messages = provider.getAiDiscussion(widget.discussionId);
     final typedQuestions = _typedQuestions(provider, messages);
-    final firstQuestions = _firstQuestions(typedQuestions.keys);
+    final firstQuestions = _firstQuestions(provider, typedQuestions.keys);
     final followUps = _followUpQuestions(messages, typed: typedQuestions.keys);
     final hasMoreQuestions = AiQuestionSuggestions.hasMore(
       all: [for (final offered in _allQuestions(provider)) offered.question],

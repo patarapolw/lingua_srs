@@ -4,7 +4,10 @@ import '../../models/ai_discussion_message.dart';
 import '../../languages/language_ai_questions.dart';
 import '../../languages/language_support.dart';
 import '../locale_names.dart';
+import 'suggested_question_taps.dart';
 import '../../models/lesson.dart';
+import '../../models/suggested_question_tap.dart';
+import '../../models/typed_question.dart';
 import '../../models/vocab_item.dart';
 
 /// The questions the AI chats offer as buttons.
@@ -119,23 +122,45 @@ class AiQuestionSuggestions {
   /// Questions for a word chat that has no messages yet, the same in every
   /// language but for the wording of the grammar question. Nothing is asked
   /// of the AI to show them. None for a language that is not [supports]ed.
+  ///
+  /// The ones the learner tapped most often in [language] lately come first,
+  /// by [taps] (`AppProvider.suggestedQuestionTaps`, #481, see
+  /// `SuggestedQuestionTaps.mostTappedFirst`); with none, they keep the order
+  /// below.
   static List<String> wordFirstQuestions({
     required String language,
     required String word,
     required bool hasSentence,
     required bool verbOrAdjective,
+    Map<String, SuggestedQuestionTap> taps = const {},
   }) {
     final questions = _forLanguage(language);
     if (questions == null) return const [];
     return _wordFirst(
       questions,
+      language: language,
       word: word,
       hasSentence: hasSentence,
+      taps: taps,
     ).take(maxQuestions).toList();
   }
 
   /// [wordFirstQuestions] before they are cut to [maxQuestions].
   static List<String> _wordFirst(
+    LanguageAiQuestions questions, {
+    required String language,
+    required String word,
+    required bool hasSentence,
+    required Map<String, SuggestedQuestionTap> taps,
+  }) => _mostTappedFirst(
+    _sharedFirst(questions, word: word, hasSentence: hasSentence),
+    taps,
+    language: language,
+    word: word,
+  );
+
+  /// The questions of a new word chat in their order before any tap.
+  static List<String> _sharedFirst(
     LanguageAiQuestions questions, {
     required String word,
     required bool hasSentence,
@@ -148,25 +173,47 @@ class AiQuestionSuggestions {
     otherUses(word),
   ];
 
+  /// Word chat [questions], the ones tapped most lately in [language] first.
+  static List<String> _mostTappedFirst(
+    List<String> questions,
+    Map<String, SuggestedQuestionTap> taps, {
+    required String language,
+    required String word,
+  }) => SuggestedQuestionTaps.mostTappedFirst(
+    questions,
+    taps,
+    subject: word,
+    language: language,
+    scope: TypedQuestionScope.word,
+  );
+
   /// Every fixed question of a word chat, for the list of all questions
   /// (#482): the first ones, none cut by [maxQuestions], then the language's
-  /// own follow-ups. None for a language that is not [supports]ed.
+  /// own follow-ups, ranked together by [taps] as [wordFirstQuestions] ranks
+  /// the first ones: a language's question tapped often comes before shared
+  /// ones that are not. None for a language that is not [supports]ed.
   static List<String> wordQuestions({
     required String language,
     required String word,
     required bool hasSentence,
     required bool verbOrAdjective,
+    Map<String, SuggestedQuestionTap> taps = const {},
   }) {
     final questions = _forLanguage(language);
     if (questions == null) return const [];
-    return [
-      ..._wordFirst(questions, word: word, hasSentence: hasSentence),
-      ...questions.languageFollowUps(
-        word: word,
-        hasSentence: hasSentence,
-        verbOrAdjective: verbOrAdjective,
-      ),
-    ];
+    return _mostTappedFirst(
+      [
+        ..._sharedFirst(questions, word: word, hasSentence: hasSentence),
+        ...questions.languageFollowUps(
+          word: word,
+          hasSentence: hasSentence,
+          verbOrAdjective: verbOrAdjective,
+        ),
+      ],
+      taps,
+      language: language,
+      word: word,
+    );
   }
 
   /// Questions for a word chat that has messages, most useful first: the ones

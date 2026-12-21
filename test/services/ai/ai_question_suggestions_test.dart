@@ -1,5 +1,8 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:lingua_srs/models/suggested_question_tap.dart';
+import 'package:lingua_srs/models/typed_question.dart';
 import 'package:lingua_srs/services/ai/ai_question_suggestions.dart';
+import 'package:lingua_srs/services/ai/suggested_question_taps.dart';
 
 List<String> fixedQuestions(int count) => [
   for (var i = 1; i <= count; i++) 'Fixed question $i?',
@@ -95,6 +98,69 @@ void main() {
           otherUses(word),
         ]);
       }
+    });
+
+    test('the questions tapped most in the language come first (#481)', () {
+      // As on the phone of #481: in Chinese, "similar idea" is tapped far
+      // more than the rest, but came after the sentence's two questions.
+      var taps = <String, SuggestedQuestionTap>{};
+      for (final (question, word, times) in [
+        (similarIdea, '苹果', 3),
+        (AiQuestionSuggestions.mnemonic('学习'), '学习', 2),
+        (otherUses('苹果'), '苹果', 1),
+      ]) {
+        for (var i = 0; i < times; i++) {
+          taps = SuggestedQuestionTaps.recordTap(
+            taps,
+            question: question,
+            subject: word,
+            language: 'zh-CN',
+            scope: TypedQuestionScope.word,
+            source: SuggestedQuestionSource.fixed,
+            now: DateTime.utc(2026, 12, 1, i),
+          );
+        }
+      }
+
+      List<String> chinese({
+        Map<String, SuggestedQuestionTap> taps = const {},
+      }) => AiQuestionSuggestions.wordFirstQuestions(
+        language: 'zh-TW',
+        word: '一举',
+        hasSentence: true,
+        verbOrAdjective: false,
+        taps: taps,
+      );
+
+      // Without counts, "other uses" doesn't make the 4.
+      expect(chinese(), isNot(contains(otherUses('一举'))));
+      final ranked = chinese(taps: taps);
+      expect(ranked.take(3), [similarIdea, mnemonic('一举'), otherUses('一举')]);
+      expect(ranked, hasLength(AiQuestionSuggestions.maxQuestions));
+      // The sentence's questions were never tapped: their order is kept.
+      expect(ranked.last, chinese().elementAt(1));
+      // Korean has no counts, so its order stays.
+      expect(
+        AiQuestionSuggestions.wordFirstQuestions(
+          language: 'ko',
+          word: '사과',
+          hasSentence: false,
+          verbOrAdjective: false,
+          taps: taps,
+        ),
+        first(hasSentence: false, verbOrAdjective: false),
+      );
+      // The More… list starts in the same order.
+      expect(
+        AiQuestionSuggestions.wordQuestions(
+          language: 'zh-TW',
+          word: '一举',
+          hasSentence: true,
+          verbOrAdjective: false,
+          taps: taps,
+        ).take(4),
+        ranked,
+      );
     });
 
     test('Japanese and Spanish words get the same questions', () {
@@ -416,6 +482,47 @@ void main() {
           expect(all.toSet(), shown.toSet());
         }
       }
+    });
+
+    test("a language's own question tapped often comes before shared ones "
+        'not tapped, in the list only (#481)', () {
+      const origin = 'Is "사과" Sino-Korean (Hanja) or native Korean?';
+      var taps = <String, SuggestedQuestionTap>{};
+      for (final (question, word) in [
+        ('Is "학교" Sino-Korean (Hanja) or native Korean?', '학교'),
+        ('Is "학교" Sino-Korean (Hanja) or native Korean?', '학교'),
+        (similarIdea, '학교'),
+      ]) {
+        taps = SuggestedQuestionTaps.recordTap(
+          taps,
+          question: question,
+          subject: word,
+          language: 'ko',
+          scope: TypedQuestionScope.word,
+          source: SuggestedQuestionSource.fixed,
+          now: DateTime(2026, 12, 1, 9),
+        );
+      }
+
+      final all = AiQuestionSuggestions.wordQuestions(
+        language: 'ko',
+        word: '사과',
+        hasSentence: false,
+        verbOrAdjective: false,
+        taps: taps,
+      );
+      expect(all.take(3), [origin, similarIdea, mnemonic('사과')]);
+      // The chips of a new chat are still the shared questions.
+      expect(
+        AiQuestionSuggestions.wordFirstQuestions(
+          language: 'ko',
+          word: '사과',
+          hasSentence: false,
+          verbOrAdjective: false,
+          taps: taps,
+        ),
+        [similarIdea, mnemonic('사과'), soundAlike('사과'), otherUses('사과')],
+      );
     });
 
     test('none for a lesson with no language', () {

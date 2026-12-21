@@ -224,6 +224,38 @@ void main() {
     );
   });
 
+  testWidgets('a new chat offers the questions tapped most first (#481)', (
+    tester,
+  ) async {
+    final provider = await loadedProvider(tester);
+    final otherUses = AiQuestionSuggestions.otherUses('사과');
+    // Tapped in chats about other words: the count is per question.
+    for (final word in ['먹다', '학교']) {
+      await tester.runAsync(
+        () => provider.recordSuggestedQuestionTap(
+          question: AiQuestionSuggestions.otherUses(word),
+          subject: word,
+          language: 'ko',
+          scope: TypedQuestionScope.word,
+          source: SuggestedQuestionSource.fixed,
+        ),
+      );
+    }
+    await openDialog(tester, provider);
+
+    final chips = [
+      for (final chip in tester.widgetList<AiQuestionChip>(
+        find.byType(AiQuestionChip),
+      ))
+        chip.label,
+    ];
+    expect(chips.take(2), [otherUses, mnemonic]);
+    expect(
+      tester.getTopLeft(find.text(otherUses)).dy,
+      lessThan(tester.getTopLeft(find.text(mnemonic)).dy),
+    );
+  });
+
   group('the More… chip (#482)', () {
     const origin = 'Is "사과" Sino-Korean (Hanja) or native Korean?';
     final more = find.text(AiDiscussionDialog.moreQuestionsLabel);
