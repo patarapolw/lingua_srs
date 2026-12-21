@@ -347,6 +347,24 @@ mixin _ImportMergeArea on _AppProviderState {
     _reuseVocabProgressFromIndex(imported, _newVocabProgressIndex(), lessonId);
   }
 
+  /// The saved words that [words], words to import, are linked to by the
+  /// import, by the id of the word to import: the same `id` (or one merged
+  /// into a saved word), or without an `id` the same word and meaning, as
+  /// [_reuseVocabProgressFromIndex] finds them. Once imported, each shares
+  /// the saved word's progress and cards. For the import screen's Words
+  /// tab, which marks the others as new.
+  Map<String, VocabItem> savedWordsAmong(Iterable<VocabItem> words) {
+    final index = _newVocabProgressIndex();
+    return {
+      for (final vocab in words)
+        vocab.id:
+            ?(index[_progressIdentity(vocab)] ??
+            (vocab.idIsExplicit
+                ? null
+                : index['text:${_vocabMeaningIdentity(vocab)}'])),
+    };
+  }
+
   @override
   Map<String, VocabItem> _newVocabProgressIndex() {
     final index = <String, VocabItem>{};
