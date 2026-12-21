@@ -10,7 +10,7 @@ class AnswerWorkspace extends StatefulWidget {
 
   /// Opens with a one-line text field, for a card whose answer is short
   /// and typed, such as a reading (#470): Enter submits, as Ctrl+Enter does
-  /// in the multi-line field. Nothing checks what is typed.
+  /// in the multi-line field.
   final bool typeFirst;
 
   /// [typeFirst]'s field takes focus at once. For a keyboard at hand
@@ -26,6 +26,11 @@ class AnswerWorkspace extends StatefulWidget {
   /// The hint in the typed field; `Type your answer…` when null.
   final String? hintText;
 
+  /// What the text typed reads as, shown under the field while it is
+  /// typed (pinyin's tone numbers as tone marks: `xue2` as `xué`), or null
+  /// to show nothing.
+  final String? Function(String text)? previewOf;
+
   const AnswerWorkspace({
     super.key,
     required this.onSubmit,
@@ -34,6 +39,7 @@ class AnswerWorkspace extends StatefulWidget {
     this.initialText = '',
     this.onTextChanged,
     this.hintText,
+    this.previewOf,
   });
 
   @override
@@ -229,8 +235,20 @@ class _AnswerWorkspaceState extends State<AnswerWorkspace> {
                   setState(() {});
                 },
               ),
-            )
-          else
+            ),
+          if (_mode == _AnswerMode.type)
+            if (widget.previewOf?.call(_textController.text) case final shown?)
+              Padding(
+                padding: const EdgeInsets.only(top: 6, left: 4),
+                child: Text(
+                  shown,
+                  key: const ValueKey('answer-preview'),
+                  style: theme.textTheme.titleMedium?.copyWith(
+                    color: theme.colorScheme.onSurfaceVariant,
+                  ),
+                ),
+              ),
+          if (_mode != _AnswerMode.type)
             Align(
               alignment: Alignment.centerLeft,
               child: TextButton.icon(

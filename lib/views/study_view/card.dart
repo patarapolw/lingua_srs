@@ -341,8 +341,17 @@ mixin _CardArea on _StudyViewStateBase {
       typeFirst: reading && !_isAnswerRevealed,
       autofocus: _hasKeyboardAtHand,
       initialText: _typedAnswers[key] ?? '',
-      onTextChanged: (text) => _typedAnswers[key] = text,
+      onTextChanged: (text) {
+        _typedAnswers[key] = text;
+        // The back shows it checked, and the grade it suggests.
+        if (_isAnswerRevealed && reading) setState(() {});
+      },
       hintText: reading ? 'Type the ${_answerName(item).toLowerCase()}…' : null,
+      previewOf: item.card.direction.answer == CardAnswer.reading
+          ? (text) =>
+                LanguageSupport.of(item.lesson.targetLanguage)
+                    .typedReadingPreview(text, item.lesson.targetLanguage)
+          : null,
     );
   }
 

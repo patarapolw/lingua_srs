@@ -1,0 +1,226 @@
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:lingua_srs/models/srs_card.dart';
+import 'package:lingua_srs/models/vocab_item.dart';
+import 'package:lingua_srs/providers/app_provider.dart';
+import 'package:lingua_srs/services/audio/audio_service.dart';
+import 'package:lingua_srs/views/study_view.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:provider/provider.dart';
+
+import '../../support/app_harness.dart';
+
+/// A Mandarin reading card's typed pinyin, checked: the tone-marked preview
+/// under the answer box, Right or Wrong on the back with the wrong
+/// syllables marked, and Again suggested, and pressed by Enter, after a
+/// wrong one.
+void main() {
+  setUpAppHarness();
+
+  /// A Chinese lesson with one word, [word] read [pinyin], whose only card
+  /// on is its reading card from the word, studied.
+  Future<VocabItem> openPinyin(
+    WidgetTester tester, {
+    String word = '学生',
+    String pinyin = 'xuésheng',
+    Size size = const Size(1200, 2400),
+    double textScale = 1.0,
+  }) async {
+    final provider = await loadedProvider(tester);
+    final lesson = (await tester.runAsync(
+      () => provider.importYaml('''
+target: zh-CN
+meaning: en
+title: Words
+vocabulary:
+  nouns:
+    - target: $word
+      pinyin: "$pinyin"
+      meaning: student
+      cards: reading
+      examples:
+        - target: 他是**$word**。
+          meaning: He is a student.
+'''),
+    ))!;
+    final vocab = only(lesson);
+    vocab.cardTargetToNative.isEnabled = false;
+    vocab.cardNativeToTarget.isEnabled = false;
+    tester.view.physicalSize = size;
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    await tester.pumpWidget(
+      MultiProvider(
+        providers: [
+          ChangeNotifierProvider<AppProvider>.value(value: provider),
+          ChangeNotifierProvider<AudioService>(
+            create: (_) => FakeAudioService(),
+          ),
+        ],
+        child: MaterialApp(
+          home: MediaQuery(
+            data: MediaQueryData(
+              size: size,
+              textScaler: TextScaler.linear(textScale),
+            ),
+            child: StudyView(lessonId: lesson.id),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    return vocab;
+  }
+
+  /// Types [text] in the answer box and turns the card over with Enter.
+  Future<void> answer(WidgetTester tester, String text) async {
+    await tester.enterText(find.byKey(const ValueKey('answer-text')), text);
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await tester.pumpAndSettle();
+  }
+
+  String checkedText(WidgetTester tester) => tester
+      .widget<RichText>(
+        find.descendant(
+          of: find.byKey(const ValueKey('typed-checked')),
+          matching: find.byType(RichText),
+        ),
+      )
+      .text
+      .toPlainText();
+
+  /// The flex of the rating button with [key]: 2 for the suggested one.
+  int flexOf(WidgetTester tester, String key) => tester
+      .widget<Expanded>(
+        find
+            .ancestor(
+              of: find.byKey(ValueKey(key)),
+              matching: find.byType(Expanded),
+            )
+            .first,
+      )
+      .flex;
+
+  testWidgets('tone numbers show as tone marks under the box as they are '
+      'typed', (tester) async {
+    await openPinyin(tester);
+
+    await tester.enterText(find.byKey(const ValueKey('answer-text')), 'xue');
+    await tester.pump();
+    expect(find.byKey(const ValueKey('answer-preview')), findsNothing);
+
+    await tester.enterText(
+      find.byKey(const ValueKey('answer-text')),
+      'xue2sheng',
+    );
+    await tester.pump();
+    expect(find.text('xuésheng'), findsOneWidget);
+  });
+
+  testWidgets('a right answer: Right on the back, and Enter gives Good', (
+    tester,
+  ) async {
+    final vocab = await openPinyin(tester);
+    await answer(tester, 'xue2sheng5');
+
+    expect(find.text('Right'), findsOneWidget);
+    expect(checkedText(tester), 'xuésheng');
+    expect(flexOf(tester, 'rate-good'), 2);
+    expect(flexOf(tester, 'rate-again'), 1);
+
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.pumpAndSettle();
+    final card = vocab.cardOf(CardDirection.wordToReading)!;
+    expect(card.lastRating, SrsRating.good);
+  });
+
+  testWidgets('a wrong answer: Wrong on the back with the wrong syllable '
+      'marked, Again suggested, and Enter gives Again', (tester) async {
+    final vocab = await openPinyin(tester);
+    await answer(tester, 'xue2sheng1');
+
+    expect(find.text('Wrong'), findsOneWidget);
+    expect(checkedText(tester), 'xuéshēng');
+    final spans = <TextSpan>[];
+    tester
+        .widget<RichText>(
+          find.descendant(
+            of: find.byKey(const ValueKey('typed-checked')),
+            matching: find.byType(RichText),
+          ),
+        )
+        .text
+        .visitChildren((span) {
+          if (span is TextSpan && span.text != null) spans.add(span);
+          return true;
+        });
+    expect(spans.map((span) => span.text), ['xué', 'shēng']);
+    expect(spans.first.style?.decoration, isNull);
+    expect(spans.last.style?.decoration, TextDecoration.underline);
+    expect(flexOf(tester, 'rate-again'), 2);
+    expect(flexOf(tester, 'rate-good'), 1);
+
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.pumpAndSettle();
+    final card = vocab.cardOf(CardDirection.wordToReading)!;
+    expect(card.lastRating, SrsRating.again);
+  });
+
+  testWidgets('a wrong answer can still be graded Good with its button', (
+    tester,
+  ) async {
+    final vocab = await openPinyin(tester);
+    await answer(tester, 'xue3sheng');
+
+    await tester.tap(find.byKey(const ValueKey('rate-good')));
+    await tester.pumpAndSettle();
+    expect(
+      vocab.cardOf(CardDirection.wordToReading)!.lastRating,
+      SrsRating.good,
+    );
+  });
+
+  testWidgets('a reading with alternatives takes any one of them', (
+    tester,
+  ) async {
+    await openPinyin(tester, word: '誰', pinyin: 'shéi / shuí');
+    await answer(tester, 'shui2');
+
+    expect(find.text('Right'), findsOneWidget);
+  });
+
+  testWidgets('nothing typed: no check, and Enter gives Good', (tester) async {
+    final vocab = await openPinyin(tester);
+    await tester.tap(find.text('Show Answer'));
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const ValueKey('typed-answer')), findsNothing);
+    expect(flexOf(tester, 'rate-good'), 2);
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.pumpAndSettle();
+    expect(
+      vocab.cardOf(CardDirection.wordToReading)!.lastRating,
+      SrsRating.good,
+    );
+  });
+
+  for (final (name, size) in [
+    ('phone', const Size(360, 640)),
+    ('foldable', const Size(750, 832)),
+    ('desktop', const Size(1440, 900)),
+  ]) {
+    testWidgets('a wrong answer fits a $name with large text', (tester) async {
+      await openPinyin(
+        tester,
+        word: '图书馆',
+        pinyin: 'túshūguǎn',
+        size: size,
+        textScale: 1.6,
+      );
+      await answer(tester, 'tu2shu1guan2, tu2shu1guan3');
+      expect(find.text('Wrong'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+  }
+}

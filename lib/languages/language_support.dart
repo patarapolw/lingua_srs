@@ -2,6 +2,7 @@ import 'chinese/chinese_support.dart';
 import 'english/english_support.dart';
 import 'japanese/japanese_support.dart';
 import 'language_ai_questions.dart';
+import 'reading_check.dart';
 import 'korean/korean_support.dart';
 
 /// A written form of a word besides the word itself, that the edit dialog
@@ -148,6 +149,22 @@ class LanguageSupport {
   /// a lesson of [language] (`zh-TW`, a tag of this language). By default
   /// the same.
   String displayReading(String reading, String language) => reading;
+
+  /// [typed], what was typed on a reading card, checked against [answer],
+  /// the reading it asks for, in a lesson of [language]; [word] is the word
+  /// as written. Null when this language's readings aren't checked, or
+  /// nothing was typed. By default, none are.
+  ReadingCheck? checkReading(
+    String typed,
+    String answer, {
+    required String language,
+    String word = '',
+  }) => null;
+
+  /// What [typed], a reading being typed in a lesson of [language], reads
+  /// as, shown under the answer box while it is typed (`xue2` as `xué`).
+  /// Null when it reads as it is typed. By default, always.
+  String? typedReadingPreview(String typed, String language) => null;
 
   /// How a word of this language is told apart from words written alike,
   /// from the word as a lesson writes it ([word]) and its `reading` and

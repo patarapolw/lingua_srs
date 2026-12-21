@@ -82,6 +82,38 @@ abstract class _StudyViewStateBase extends State<StudyView> {
   /// alike.
   String _answerKeyOf(StudyCardItem item) => '$_currentIndex-${item.card.id}';
 
+  /// What was typed on [item], a reading card, checked against its reading,
+  /// in languages whose readings are checked (Mandarin pinyin); null when
+  /// nothing was typed or it isn't checked.
+  ReadingCheck? _readingCheckOf(StudyCardItem item) {
+    final direction = item.card.direction;
+    if (direction.answer != CardAnswer.reading) return null;
+    final typed = _typedAnswers[_answerKeyOf(item)] ?? '';
+    if (typed.trim().isEmpty) return null;
+    final language = item.lesson.targetLanguage;
+    final support = LanguageSupport.of(language);
+    final answer = item.vocab.readingPrompts(support)[direction]?.answer;
+    if (answer == null) return null;
+    return support.checkReading(
+      typed,
+      answer,
+      language: language,
+      word: item.vocab.targetWord,
+    );
+  }
+
+  /// Whether the answer on screen is a typed reading checked wrong: Again
+  /// is then the suggested grade, and Enter presses it.
+  bool get _suggestsAgain =>
+      _isAnswerRevealed &&
+      _currentIndex < _queue.length &&
+      _readingCheckOf(_queue[_currentIndex])?.isRight == false;
+
+  /// The grade Enter gives on the back: Again for a typed reading checked
+  /// wrong, otherwise Good.
+  SrsRating get _enterRating =>
+      _suggestsAgain ? SrsRating.again : SrsRating.good;
+
   // Whether the app bar's title, at its last layout, had no room for the
   // ✓/✗ chips; the ⋮ menu then shows the counts (#448).
   bool _countChipsHidden = false;

@@ -59,9 +59,7 @@ mixin _RatingBarArea on _StudyViewStateBase {
                 // Wraps: the whole list is wider than the 720 column in
                 // the Windows font.
                 Text(
-                  _offersOnlyAgainAndGood
-                      ? 'Shortcuts: [Space] Flip • [1 / ⌫] Again • [3 / Enter] Good • [← / →] Back/Fwd • [N] Sentence • [Z] Undo'
-                      : 'Shortcuts: [Space] Flip • [1] Again • [2] Hard • [3 / Enter] Good • [4] Easy • [⌫] Again • [← / →] Back/Fwd • [N] Sentence • [Z] Undo',
+                  _shortcutHints,
                   textAlign: TextAlign.center,
                   style: theme.textTheme.bodySmall?.copyWith(
                     color: theme.colorScheme.outline,
@@ -75,15 +73,33 @@ mixin _RatingBarArea on _StudyViewStateBase {
     );
   }
 
+  /// The shortcuts under the rating buttons. After a typed reading checked
+  /// wrong, Enter is Again's.
+  String get _shortcutHints {
+    final again = _suggestsAgain ? '[1 / ⌫ / Enter] Again' : '[1 / ⌫] Again';
+    final good = _suggestsAgain ? '[3] Good' : '[3 / Enter] Good';
+    return _offersOnlyAgainAndGood
+        ? 'Shortcuts: [Space] Flip • $again • $good • [← / →] Back/Fwd • [N] Sentence • [Z] Undo'
+        : 'Shortcuts: [Space] Flip • $again • [2] Hard • $good • [4] Easy • [← / →] Back/Fwd • [N] Sentence • [Z] Undo';
+  }
+
   /// Again, Hard, Good and Easy, or only Again and Good.
+  ///
+  /// Good is the wide, filled one, which Enter presses; after a typed
+  /// reading checked wrong, Again is, and Enter presses Again instead.
   Widget _ratingButtons() {
+    final again = _suggestsAgain;
     return Row(
       children: [
         Expanded(
-          child: FilledButton.tonal(
+          flex: again ? 2 : 1,
+          child: FilledButton(
+            key: const ValueKey('rate-again'),
             style: FilledButton.styleFrom(
-              backgroundColor: Colors.red.shade100,
-              foregroundColor: Colors.red.shade900,
+              backgroundColor: again
+                  ? Colors.red.shade700
+                  : Colors.red.shade100,
+              foregroundColor: again ? Colors.white : Colors.red.shade900,
               padding: const EdgeInsets.symmetric(vertical: 14),
             ),
             onPressed: () => _rateCard(SrsRating.again),
@@ -91,8 +107,15 @@ mixin _RatingBarArea on _StudyViewStateBase {
               mainAxisSize: MainAxisSize.min,
               children: [
                 Text(
-                  _showKeyHints ? 'Again [⌫]' : 'Again',
-                  style: const TextStyle(fontWeight: FontWeight.bold),
+                  !_showKeyHints
+                      ? 'Again'
+                      : again
+                      ? 'Again [Enter ↵]'
+                      : 'Again [⌫]',
+                  style: TextStyle(
+                    fontWeight: FontWeight.bold,
+                    fontSize: again ? 16 : null,
+                  ),
                 ),
                 if (!_isRepeatCard)
                   Text(
@@ -131,11 +154,14 @@ mixin _RatingBarArea on _StudyViewStateBase {
         ],
         const SizedBox(width: 10),
         Expanded(
-          flex: 2,
+          flex: again ? 1 : 2,
           child: FilledButton(
+            key: const ValueKey('rate-good'),
             style: FilledButton.styleFrom(
-              backgroundColor: Colors.green.shade700,
-              foregroundColor: Colors.white,
+              backgroundColor: again
+                  ? Colors.green.shade100
+                  : Colors.green.shade700,
+              foregroundColor: again ? Colors.green.shade900 : Colors.white,
               padding: const EdgeInsets.symmetric(vertical: 14),
             ),
             onPressed: () => _rateCard(SrsRating.good),
@@ -143,10 +169,14 @@ mixin _RatingBarArea on _StudyViewStateBase {
               mainAxisSize: MainAxisSize.min,
               children: [
                 Text(
-                  _showKeyHints ? 'Good [Enter ↵]' : 'Good',
-                  style: const TextStyle(
+                  !_showKeyHints
+                      ? 'Good'
+                      : again
+                      ? 'Good [3]'
+                      : 'Good [Enter ↵]',
+                  style: TextStyle(
                     fontWeight: FontWeight.bold,
-                    fontSize: 16,
+                    fontSize: again ? null : 16,
                   ),
                 ),
                 if (!_isRepeatCard)

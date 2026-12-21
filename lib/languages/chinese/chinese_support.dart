@@ -1,7 +1,9 @@
 import '../language_ai_questions.dart';
 import '../language_support.dart';
+import '../reading_check.dart';
 import 'chinese_ai_questions.dart';
 import 'pinyin.dart';
+import 'pinyin_check.dart';
 
 /// Chinese: pinyin readings, and Simplified and Traditional forms.
 class ChineseSupport extends LanguageSupport {
@@ -86,6 +88,24 @@ class ChineseSupport extends LanguageSupport {
       isCantonese(language) || isWrittenIn(reading)
       ? reading
       : Pinyin.toToneMarks(reading);
+
+  /// Mandarin pinyin, typed with tone numbers, is checked
+  /// ([PinyinCheck.check]). Not Cantonese's Jyutping, nor a reading with Han
+  /// characters in it.
+  @override
+  ReadingCheck? checkReading(
+    String typed,
+    String answer, {
+    required String language,
+    String word = '',
+  }) => isCantonese(language) || isWrittenIn(answer)
+      ? null
+      : PinyinCheck.check(typed, answer, word: word);
+
+  /// Tone numbers typed in Mandarin pinyin show as tone marks.
+  @override
+  String? typedReadingPreview(String typed, String language) =>
+      isCantonese(language) ? null : PinyinCheck.preview(typed);
 
   @override
   LanguageAiQuestions get aiQuestions => const ChineseAiQuestions();

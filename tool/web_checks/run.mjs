@@ -747,6 +747,108 @@ async function readingCards(app) {
   expect(cut.length === 0, `past the screen's edge:\n  ${[...new Set(cut)].join('\n  ')}`);
 }
 
+/// A Mandarin reading card's pinyin, typed with tone numbers and checked:
+/// the tone marks under the box as it is typed, *Right* on the back of 学生
+/// (xue2sheng), and *Wrong* on 誰 (shéi / shuí) typed shui3, with Again the
+/// wide button. Enter there must give Again, so 誰 comes back (or, last in
+/// the session, is put off to the next), and then shei2, one of its two
+/// readings, is right. Fails if anything reaches past
+/// the window's edge.
+async function readingPinyin(app) {
+  await app.tap('Language:');
+  await app.tap(/Chinese/, { role: 'menuitem', settle: 1500 });
+  await app.importLessons([
+    {
+      name: 'web-check-pinyin.md',
+      text:
+        '---\ntarget: zh-CN\nmeaning: en\ncards: reading\nvocabulary:\n  nouns:\n' +
+        '    - target: 学生\n      pinyin: xuésheng\n      meaning: student\n' +
+        '      examples:\n        - target: 他是**学生**。\n          meaning: He is a student.\n' +
+        '    - target: 誰\n      pinyin: shéi / shuí\n      meaning: who\n' +
+        '---\n\n# Web check pinyin\n',
+    },
+  ]);
+  await app.button('Web check pinyin').waitFor();
+  await app.page.getByRole('button', { name: 'Study', exact: true }).last().click();
+  await app.page.waitForTimeout(1500);
+  const shows = async (pattern) =>
+    app.page.evaluate(
+      (source) =>
+        [...document.querySelectorAll('flt-semantics')].some((e) => {
+          const label = e.getAttribute('aria-label') ?? e.textContent ?? '';
+          return new RegExp(source).test(label) && e.getBoundingClientRect().height > 0;
+        }),
+      pattern.source,
+    );
+  const waitFor = async (pattern) => {
+    for (let i = 0; i < 40 && !(await shows(pattern)); i++) {
+      await app.page.waitForTimeout(250);
+    }
+    expect(await shows(pattern), `not shown: ${pattern}`);
+  };
+  const type = async (text) => {
+    const field = app.page.getByRole('textbox').last();
+    if (app.touch) await field.tap();
+    else await field.click();
+    await app.page.waitForTimeout(300);
+    await app.page.keyboard.type(text);
+    await app.page.waitForTimeout(400);
+  };
+  const cut = [];
+  const seen = [];
+  for (let card = 0; card < 8; card++) {
+    await app.page.waitForTimeout(500);
+    if (await shows(/Session Complete/)) break;
+    await waitFor(/FRONT/);
+    if (await shows(/ZH-CN ➔ Pinyin/)) {
+      const who = await shows(/FRONT\n誰\n/);
+      expect(!(await shows(/xuésheng|shéi|shuí/)), 'the front shows the pinyin');
+      if (!who) {
+        seen.push('学生');
+        await type('xue2sheng');
+        await waitFor(/xuésheng/);
+        await app.shot('typed');
+        cut.push(...(await app.overflowing()));
+        await app.page.keyboard.press('Enter');
+        await waitFor(/Right/);
+        await app.shot('right-back');
+        cut.push(...(await app.overflowing()));
+        await app.page.keyboard.press('Enter');
+      } else if (!seen.includes('誰')) {
+        seen.push('誰');
+        await type('shui3');
+        await app.page.keyboard.press('Enter');
+        await waitFor(/Wrong/);
+        await app.shot('wrong-back');
+        cut.push(...(await app.overflowing()));
+        // Enter gives Again: 誰's card comes back.
+        await app.page.keyboard.press('Enter');
+      } else {
+        seen.push('誰 again');
+        await type('shei2');
+        await app.page.keyboard.press('Enter');
+        await waitFor(/Right/);
+        await app.shot('alternative-back');
+        await app.page.keyboard.press('Enter');
+      }
+    } else {
+      await app.tap(/^Show Answer/, { settle: 900 });
+      const good = app.page.getByRole('button', { name: /^Good/ }).first();
+      if (app.touch) await good.tap();
+      else await good.click();
+    }
+    await app.page.waitForTimeout(900);
+  }
+  expect(seen.includes('学生') && seen.includes('誰'), `reading cards seen: ${seen.join(', ')}`);
+  // Again: 誰 came back, or, as the session's last card, was put off to
+  // the next session, which the done screen says.
+  expect(
+    seen.includes('誰 again') || (await shows(/difficult card was postponed/)),
+    'Enter after a wrong answer did not give Again',
+  );
+  expect(cut.length === 0, `past the screen's edge:\n  ${[...new Set(cut)].join('\n  ')}`);
+}
+
 /// #470: a Korean word's reading card, from its Hanja to the word (學生 to
 /// 학생), with its example sentence the word is blanked out of. Its
 /// meaning card is turned off by the review: only the reading card is
@@ -2119,6 +2221,10 @@ const checks = {
   'desktop-dark-reading-cards': readingCards,
   'phone-dark-reading-list': readingList,
   'phone-dark-reading-editor': readingEditor,
+  'phone-reading-pinyin': readingPinyin,
+  'fold-reading-pinyin': readingPinyin,
+  'desktop-reading-pinyin': readingPinyin,
+  'phone-dark-reading-pinyin': readingPinyin,
   'phone-reading-korean': readingKorean,
   'desktop-reading-korean': readingKorean,
   'phone-dark-reading-korean': readingKorean,

@@ -96,11 +96,12 @@ mixin _KeyboardArea on _StudyViewStateBase {
       if (_isAnswerRevealed) _rateCard(rating);
     }
 
-    // Enter, or Ctrl/Cmd+Enter: reveals the answer, then rates Good.
+    // Enter, or Ctrl/Cmd+Enter: reveals the answer, then rates Good, or
+    // Again when a typed reading was checked wrong.
     if (key == LogicalKeyboardKey.enter ||
         key == LogicalKeyboardKey.numpadEnter) {
       return () =>
-          _isAnswerRevealed ? _rateCard(SrsRating.good) : _revealAnswer();
+          _isAnswerRevealed ? _rateCard(_enterRating) : _revealAnswer();
     }
     // Undo: Z, or Ctrl/Cmd+Z.
     if (key == LogicalKeyboardKey.keyZ) return _undo;

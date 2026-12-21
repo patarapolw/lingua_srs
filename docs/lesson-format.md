@@ -177,7 +177,12 @@ vocabulary:
 - **Importing again** turns on a card the file names that the word does not have yet, and leaves the others as they are: a card turned off in the app stays off, with its progress. Taking a name out of the file turns nothing off.
 - **Export and writing back** write a word's `cards:` with the reading cards it has on, when they differ from what the file turns on for it.
 - **The front** gives nothing away: no reading, no audio before the answer, and its example sentence only with the word blanked out, as on the meaning card: in any language, the sentence could otherwise have the word in it as it is read (a Korean word's Hangul, asked from its Hanja). A kanji's reading cards show no sentence: they ask for the character's readings, not one word's. The *Hints* of the card with the same front are shown on it.
-- **Typing the answer.** A reading card's front opens *Your answer* to type in (with the keyboard's focus on a computer and in the web version); Enter shows the answer, and its back, the same as every card's, adds what was typed under the word and its reading, to compare by eye. Nothing checks what was typed: rate the card as any other.
+- **Typing the answer.** A reading card's front opens *Your answer* to type in (with the keyboard's focus on a computer and in the web version); Enter shows the answer, and its back, the same as every card's, adds what was typed under the word and its reading. In most languages it is there to compare by eye: rate the card as any other.
+- **Checked pinyin.** In a Mandarin lesson, the pinyin typed on a reading card is checked. Type it with tone numbers (`xue2sheng5`), and it shows with tone marks under the box as you type (*xuésheng*). The back says *Right* or *Wrong* and shows what was typed with tone marks, its wrong syllables in red and underlined.
+  - **Tones:** the neutral tone is 5, 0 or no number (`xue2sheng`). A tone 1 to 4 on a neutral syllable is wrong, and so is a missing number on a syllable with a tone. 一 and 不 also take the tones they change to: 一个 is right as `yi1ge4` or `yi2ge4`, 不是 as `bu4shi4` or `bu2shi4`.
+  - **Spelling:** case, spaces and apostrophes don't count; `v` or `u:` is `ü` (`nv3`). Tone marks typed are read too.
+  - **Several answers:** a reading with alternatives (誰 `shéi / shuí`) takes any one of them. More than one typed, split by `/`, `;`, `,` or `、`, is right when each of them is.
+  - **Grading:** after a wrong answer, Again is the wide button and Enter presses it; after a right one, Good is, as on every card. Any button can still be pressed. Cantonese (Jyutping) isn't checked.
 - A reading card turned on whose reading is later cleared keeps its progress, and is left out of reviews until the word has a reading again.
 
 ## Markdown frontmatter
