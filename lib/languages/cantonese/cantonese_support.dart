@@ -1,0 +1,131 @@
+import '../language_ai_questions.dart';
+import '../language_support.dart';
+import '../mandarin/mandarin_support.dart';
+import '../reading_check.dart';
+
+/// Cantonese: Jyutping readings (`hok6 saang1`), and the Simplified and
+/// Traditional forms it shares with Mandarin ([MandarinSupport], which it
+/// builds on). It is a lesson in `yue`, or in Chinese of Hong Kong or Macau
+/// (`zh-HK`, `zh-Hant-MO`, `zh-yue`), whose voices are Cantonese
+/// ([isCantonese]). Mandarin's support is kept up to date first; Cantonese
+/// changes only what its readings need.
+class CantoneseSupport extends MandarinSupport {
+  const CantoneseSupport() : super.withCode('yue');
+
+  /// Whether [language] is Cantonese: `yue` (`yue-HK`), or a `zh` tag of
+  /// Hong Kong or Macau, or `zh-yue` ([MandarinSupport.isCantonese]).
+  static bool isCantonese(String language) {
+    final code = LanguageSupport.codeOf(language);
+    return code == 'yue' ||
+        (code == 'zh' && MandarinSupport.isCantonese(language));
+  }
+
+  @override
+  Set<String> get aliases => const {};
+
+  /// Every way of writing Cantonese switches to `yue`.
+  @override
+  String switchKey(String language) => 'yue';
+
+  /// Cantonese keeps its own AI instructions, apart from Mandarin's.
+  @override
+  String aiInstructionsKey(String switchKey) => switchKey;
+
+  /// Jyutping is the reading; a word's pinyin is another form, offered
+  /// but not shown until it has text (#566).
+  @override
+  Set<WordForm> get formFields => const {
+    WordForm.reading,
+    WordForm.simplified,
+    WordForm.traditional,
+    WordForm.pinyin,
+  };
+
+  @override
+  String get readingLabel => 'Jyutping';
+
+  @override
+  String get readingHint => 'e.g. hok6 saang1';
+
+  @override
+  String get ttsHint => 'e.g. 三個 for 3個';
+
+  @override
+  String get readingKey => 'jyutping';
+
+  @override
+  String get otherReadingKey => 'pinyin';
+
+  /// Pleco's flashcard export makes Mandarin lessons.
+  @override
+  String? get appExport => null;
+
+  /// Jyutping's tone numbers are how it is written (`nei5 hou2`): it is
+  /// shown as it is.
+  @override
+  String displayReading(String reading, String language) => reading;
+
+  /// Jyutping is compared whole, as in any language: its tone numbers are
+  /// part of how it is written.
+  @override
+  ReadingCheck? checkReading(
+    String typed,
+    String answer, {
+    required String language,
+    String word = '',
+  }) => ReadingCheck.compare(
+    typed,
+    answer,
+    normalize: normalizeReading,
+    forms: readingForms,
+  );
+
+  /// Jyutping reads as it is typed.
+  @override
+  String? typedReadingPreview(String typed, String language) => null;
+
+  /// The AI chats ask about Cantonese with the questions every language
+  /// gets: Mandarin's are about pinyin and Mandarin grammar.
+  @override
+  LanguageAiQuestions? get aiQuestions => null;
+
+  /// Han characters alone are the word's other form, as in Mandarin.
+  /// Latin letters with Jyutping's tone numbers (1 to 6) are its Jyutping.
+  @override
+  MapEntry<String, String>? classifyBracket(
+    String group,
+    String word,
+    String language,
+  ) {
+    if (_jyutping.hasMatch(group)) return MapEntry('reading', group);
+    final form = super.classifyBracket(group, word, language);
+    return form?.key == 'reading' ? null : form;
+  }
+
+  @override
+  String get aiLessonWordFields =>
+      '- "reading": the Jyutping, with tone numbers.\n'
+      '- "simplified" and "traditional": the word\'s Simplified and '
+      'Traditional Chinese forms.\n';
+
+  @override
+  String get aiSectionWordFields =>
+      '- "reading": the Jyutping, with tone numbers, when the section '
+      'gives it.\n'
+      '- "simplified" and "traditional": the word\'s Simplified and '
+      'Traditional Chinese forms, when the section gives them.\n';
+
+  @override
+  ({String instruction, String yaml}) aiVocabularyYamlFields(String language) =>
+      (
+        instruction:
+            'Give every word its `jyutping` with tone numbers, written in '
+            'the characters the lesson uses. ',
+        yaml: '      jyutping: "..."\n',
+      );
+
+  // Jyutping: syllables of Latin letters, each ending in a tone number.
+  static final _jyutping = RegExp(
+    r"^[a-zA-Z]+[1-6](?:[\s'·-]*[a-zA-Z]+[1-6])*$",
+  );
+}

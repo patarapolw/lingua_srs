@@ -175,6 +175,9 @@ class _VocabEditDialogState extends State<VocabEditDialog>
   late TextEditingController _kanjiCtrl;
   late TextEditingController _onyomiCtrl;
   late TextEditingController _kunyomiCtrl;
+  late TextEditingController _pinyinCtrl;
+  late TextEditingController _jyutpingCtrl;
+  late TextEditingController _zhuyinCtrl;
   late TextEditingController _variantsCtrl;
   late TextEditingController _posCtrl;
   late TextEditingController _audioCtrl;
@@ -779,6 +782,9 @@ class _VocabEditDialogState extends State<VocabEditDialog>
     _kanjiCtrl,
     _onyomiCtrl,
     _kunyomiCtrl,
+    _pinyinCtrl,
+    _jyutpingCtrl,
+    _zhuyinCtrl,
     _variantsCtrl,
     _posCtrl,
     _audioCtrl,
@@ -803,6 +809,9 @@ class _VocabEditDialogState extends State<VocabEditDialog>
     _kanjiCtrl.dispose();
     _onyomiCtrl.dispose();
     _kunyomiCtrl.dispose();
+    _pinyinCtrl.dispose();
+    _jyutpingCtrl.dispose();
+    _zhuyinCtrl.dispose();
     _variantsCtrl.dispose();
     _posCtrl.dispose();
     _audioCtrl.dispose();
@@ -827,6 +836,9 @@ class _VocabEditDialogState extends State<VocabEditDialog>
     _kanjiCtrl = TextEditingController();
     _onyomiCtrl = TextEditingController();
     _kunyomiCtrl = TextEditingController();
+    _pinyinCtrl = TextEditingController();
+    _jyutpingCtrl = TextEditingController();
+    _zhuyinCtrl = TextEditingController();
     _variantsCtrl = TextEditingController();
     _posCtrl = TextEditingController();
     _audioCtrl = TextEditingController();
@@ -858,6 +870,9 @@ class _VocabEditDialogState extends State<VocabEditDialog>
     _kanjiCtrl.text = vocab.kanji;
     _onyomiCtrl.text = vocab.onyomi;
     _kunyomiCtrl.text = vocab.kunyomi;
+    _pinyinCtrl.text = vocab.pinyin;
+    _jyutpingCtrl.text = vocab.jyutping;
+    _zhuyinCtrl.text = vocab.zhuyin;
     _variantsCtrl.text = vocab.variants;
     _posCtrl.text = vocab.pos;
     _audioCtrl.text = vocab.audioUrl ?? '';
@@ -1075,6 +1090,9 @@ class _VocabEditDialogState extends State<VocabEditDialog>
       _kanjiCtrl,
       _onyomiCtrl,
       _kunyomiCtrl,
+      _pinyinCtrl,
+      _jyutpingCtrl,
+      _zhuyinCtrl,
       _posCtrl,
     ]);
     return ListenableBuilder(
@@ -1113,7 +1131,7 @@ class _VocabEditDialogState extends State<VocabEditDialog>
                     title: Lesson.cardLabelOf(lesson, direction),
                     defaultNote:
                         '${_promptFront(direction, prompt.front)} ➔ '
-                        '${_promptAnswer(lesson, prompt.answer)}',
+                        '${_promptAnswer(lesson, direction, prompt.answer)}',
                     value: _enableReading[direction] ?? false,
                     onChanged: (val) =>
                         setState(() => _enableReading[direction] = val),
@@ -1134,6 +1152,9 @@ class _VocabEditDialogState extends State<VocabEditDialog>
     kanji: _kanjiCtrl.text.trim(),
     onyomi: _onyomiCtrl.text.trim(),
     kunyomi: _kunyomiCtrl.text.trim(),
+    pinyin: _pinyinCtrl.text.trim(),
+    jyutping: _jyutpingCtrl.text.trim(),
+    zhuyin: _zhuyinCtrl.text.trim(),
     pos: _posCtrl.text.trim(),
     sectionPath: widget.vocab.sectionPath.isEmpty
         ? null
@@ -1148,8 +1169,16 @@ class _VocabEditDialogState extends State<VocabEditDialog>
   }
 
   /// A reading card's answer as its switch names it, alternatives joined.
-  static String _promptAnswer(Lesson? lesson, String answer) {
-    final language = lesson?.targetLanguage ?? '';
+  static String _promptAnswer(
+    Lesson? lesson,
+    CardDirection direction,
+    String answer,
+  ) {
+    // In the reading's own system: pinyin with tone marks in any lesson.
+    final language = VocabItem.answerLanguage(
+      direction.answer,
+      lesson?.targetLanguage ?? '',
+    );
     final support = LanguageSupport.of(language);
     return VocabItem.variantsOf(answer)
         .map((reading) => support.displayReading(reading, language))
@@ -1363,6 +1392,9 @@ class _VocabEditDialogState extends State<VocabEditDialog>
           _variantsCtrl.text = widget.vocab.variants;
           _onyomiCtrl.text = widget.vocab.onyomi;
           _kunyomiCtrl.text = widget.vocab.kunyomi;
+          _pinyinCtrl.text = widget.vocab.pinyin;
+          _jyutpingCtrl.text = widget.vocab.jyutping;
+          _zhuyinCtrl.text = widget.vocab.zhuyin;
           _posCtrl.text = widget.vocab.pos;
           _disambiguationCtrl.text = widget.vocab.disambiguation;
           _targetToNativeHintCtrl.text =
@@ -2372,7 +2404,9 @@ class _VocabEditDialogState extends State<VocabEditDialog>
 
   /// Fields for how the word is read and otherwise written, shown on the back
   /// of its cards. Which ones are offered depends on the lesson's language:
-  /// Hanja for Korean, pinyin and both character forms for Chinese, a
+  /// Hanja for Korean; pinyin and both character forms for Mandarin, with
+  /// Jyutping and Zhuyin under *Other forms*; Jyutping, both character
+  /// forms and pinyin for Cantonese; a
   /// reading and kanji for Japanese, and a reading for any other language;
   /// *Also written* for every language. A field that already has text is
   /// always shown, whatever the language, so it can be edited or cleared.
@@ -2423,6 +2457,34 @@ class _VocabEditDialogState extends State<VocabEditDialog>
           label: 'Kanji',
           saved: widget.vocab.kanji,
           hint: 'e.g. 寿司 for すし',
+        ),
+      // Readings in another system than the lesson's own (#566).
+      if (offers(WordForm.pinyin, widget.vocab.pinyin))
+        (
+          key: 'vocab-pinyin-field',
+          controller: _pinyinCtrl,
+          name: 'Pinyin',
+          label: 'Pinyin',
+          saved: widget.vocab.pinyin,
+          hint: 'e.g. xue2sheng5 or xuésheng',
+        ),
+      if (offers(WordForm.jyutping, widget.vocab.jyutping))
+        (
+          key: 'vocab-jyutping-field',
+          controller: _jyutpingCtrl,
+          name: 'Jyutping',
+          label: 'Jyutping',
+          saved: widget.vocab.jyutping,
+          hint: 'e.g. hok6 saang1',
+        ),
+      if (offers(WordForm.zhuyin, widget.vocab.zhuyin))
+        (
+          key: 'vocab-zhuyin-field',
+          controller: _zhuyinCtrl,
+          name: 'Zhuyin',
+          label: 'Zhuyin (Bopomofo)',
+          saved: widget.vocab.zhuyin,
+          hint: 'e.g. ㄒㄩㄝˊ ㄕㄥ˙',
         ),
       (
         key: 'vocab-variants-field',
@@ -2653,6 +2715,9 @@ class _VocabEditDialogState extends State<VocabEditDialog>
     widget.vocab.kanji = _kanjiCtrl.text.trim();
     widget.vocab.onyomi = _onyomiCtrl.text.trim();
     widget.vocab.kunyomi = _kunyomiCtrl.text.trim();
+    widget.vocab.pinyin = _pinyinCtrl.text.trim();
+    widget.vocab.jyutping = _jyutpingCtrl.text.trim();
+    widget.vocab.zhuyin = _zhuyinCtrl.text.trim();
     widget.vocab.variants = _variantsCtrl.text.trim();
     widget.vocab.pos = _posCtrl.text.trim();
     widget.vocab.audioUrl = _audioCtrl.text.trim().isEmpty

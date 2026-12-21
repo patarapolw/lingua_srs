@@ -61,7 +61,7 @@ Each entry needs the word (`target`) and its meaning (`meaning`); in an example,
 
 A word can say how it is read and how else it is written. These fields are optional, are shown on the answer side of the word's cards (never on the front), and can be edited in the vocabulary editor. A reading can also be asked for, by [reading cards](#reading-cards), which are off until turned on.
 
-Mandarin Chinese: `pinyin` (or `reading`), `simplified` and `traditional`.
+Mandarin Chinese: `pinyin` (or `reading`), `simplified` and `traditional`; also `jyutping`, its Cantonese reading, and `zhuyin` (or `bopomofo`, `注音`), its Zhuyin.
 
 ```yaml
 target: zh-CN
@@ -72,6 +72,20 @@ vocabulary:
       pinyin: "xuésheng"
       simplified: "学生"
       traditional: "學生"
+      zhuyin: "ㄒㄩㄝˊ ㄕㄥ˙"
+      meaning: "student"
+```
+
+Cantonese (`target: yue`, or Chinese of Hong Kong or Macau: `zh-HK`, `zh-MO`, `zh-yue`): `jyutping` (or `粵拼`, or `reading`), `simplified` and `traditional`; also `pinyin`, its Mandarin reading.
+
+```yaml
+target: zh-HK
+meaning: en
+vocabulary:
+  nouns:
+    - target: "學生"
+      jyutping: "hok6 saang1"
+      pinyin: "xuésheng"
       meaning: "student"
 ```
 
@@ -108,8 +122,10 @@ vocabulary:
 The card shows the alternatives with a slash between them (*shéi / shuí*, *Traditional: 臺灣*, leaving out the form the word is already written in), and the character zoom draws each variant on its own. Export, and writing words back to a lesson file, write a list when there is more than one.
 
 - **Importing the file again** treats these like the word and its translation: one edited in the app stays while the file's entry is as it was, and one changed in the file is taken. Writing the app's words back to a folder writes them too, under the key the entry already uses.
-- **Tone numbers.** Pinyin written with tone numbers, as Pleco and CC-CEDICT write it (`pinyin: xue2sheng5`, `lu:4`), is shown with tone marks on the card (*xuésheng*, *lǜ*). The file and the editor keep it as written. A Cantonese lesson (`zh-HK`, `zh-MO`, `zh-yue`) shows its reading as written, since Jyutping is written with tone numbers (`nei5 hou2`).
-- **`pinyin`** and **`reading`** are the same field: how the word is read. `reading` suits any language whose writing does not show it, such as kana for a Japanese word. When an entry has both, the first one is used. Export writes `pinyin` in a Chinese lesson and `reading` in any other.
+- **Tone numbers.** Pinyin written with tone numbers, as Pleco and CC-CEDICT write it (`pinyin: xue2sheng5`, `lu:4`), is shown with tone marks on the card (*xuésheng*, *lǜ*). The file and the editor keep it as written. Jyutping is shown as written, since it is written with tone numbers (`nei5 hou2`).
+- **`reading`** is how the word is read, in any language whose writing does not show it, such as kana for a Japanese word. `pinyin` is that reading in a Mandarin lesson, and `jyutping` in a Cantonese one. When an entry has more than one, the first one is used. Export writes `pinyin` in a Mandarin lesson, `jyutping` in a Cantonese one and `reading` in any other.
+- **The field's name says how a reading is read; the lesson's language says how it is spoken** (#566). A `pinyin:` field is always pinyin: in a Cantonese lesson it is kept as the word's pinyin, shown as *Pinyin: xuésheng*, with tone marks. A `jyutping:` field is always Jyutping: in a Mandarin lesson it is the word's Jyutping, shown as written (*Jyutping: hok6 saang1*). Each is written back under its own name. Text-to-speech follows the lesson's language, whatever the fields: a Cantonese lesson is spoken in Cantonese. Each can be asked by [reading cards](#reading-cards) of its own (`cards: pinyin`, `jyutping` or `zhuyin`), checked as its system is: a Cantonese word's pinyin is typed with tone numbers and checked as in a Mandarin lesson. A Cantonese lesson that wrote its Jyutping under `pinyin:` (as the app's export did before) should rename the key to `jyutping:` (or `reading:`): otherwise, importing it again reads it as pinyin, and the word's reading is left empty.
+- **`zhuyin`** (also `bopomofo` or `注音`) is a Mandarin word's Zhuyin, also called Bopomofo (`ㄒㄩㄝˊ ㄕㄥ˙`), shown as *Zhuyin: ㄒㄩㄝˊ ㄕㄥ˙*. It is not asked by reading cards: those ask for the pinyin.
 - **`simplified`** and **`traditional`** record both forms of a Chinese word, whichever one the lesson is written in. The card shows the form that differs from the word itself: a `学生` card shows *Traditional: 學生*.
 - **`hanja`** is the Hanja of a Korean word, shown as *Hanja: 學生*. Leave it out for a native Korean word. A word with more than one Hanja form for the same meaning lists them all, such as a full and an abbreviated character (`target: 국`, `hanja: [國, 国]`).
 - **`kanji`** is the kanji of a Japanese word written in kana (`target: すし`, `kanji: 寿司`), shown as *Kanji: 寿司*. A word written in kanji takes a `reading` instead.
@@ -173,7 +189,7 @@ vocabulary:
       cards: []
 ```
 
-- **Names.** `reading` is every card asking for a reading from the word (a kanji's on'yomi and kun'yomi too), `meaning-reading` every one asking for it from the meaning, `onyomi` and `kunyomi` (or `on` and `kun`) one of a kanji's from the kanji, and `meaning-onyomi` and `meaning-kunyomi` one from its meaning. Write one name or a list; `cards: []` on a word turns none on. A card the word has no reading for is not made. The two cards every word has are not listed: their own rules decide them.
+- **Names.** `reading` is every card asking for a reading from the word (a kanji's on'yomi and kun'yomi too), `meaning-reading` every one asking for it from the meaning, `onyomi` and `kunyomi` (or `on` and `kun`) one of a kanji's from the kanji, and `meaning-onyomi` and `meaning-kunyomi` one from its meaning. A reading in another system than the lesson's own (#566) has cards of its own, which `reading` doesn't turn on: `pinyin` (a Cantonese word's), `jyutping` (a Mandarin word's) and `zhuyin` (or `bopomofo`), from the word, and `meaning-pinyin`, `meaning-jyutping` and `meaning-zhuyin` from the meaning. Write one name or a list; `cards: []` on a word turns none on. A card the word has no reading for is not made. The two cards every word has are not listed: their own rules decide them.
 - **Importing again** turns on a card the file names that the word does not have yet, and leaves the others as they are: a card turned off in the app stays off, with its progress. Taking a name out of the file turns nothing off.
 - **Export and writing back** write a word's `cards:` with the reading cards it has on, when they differ from what the file turns on for it.
 - **The front** gives nothing away: no reading, no audio before the answer, and its example sentence only with the word blanked out, as on the meaning card: in any language, the sentence could otherwise have the word in it as it is read (a Korean word's Hangul, asked from its Hanja). A kanji's reading cards show no sentence: they ask for the character's readings, not one word's. The *Hints* of the card with the same front are shown on it.
@@ -183,6 +199,7 @@ vocabulary:
   - **Japanese:** hiragana and katakana alike (`しょく` for ショク). A kun'yomi with a dot before its okurigana is right whole, with or without the dot, or as its stem: た.べる as `たべる`, `た.べる` or `た`.
   - **Mandarin:** type the pinyin with tone numbers (`xue2sheng5`); it shows with tone marks under the box as you type (*xuésheng*), and the back shows it so, with the wrong syllables marked. The neutral tone is 5, 0 or no number (`xue2sheng`); a tone 1 to 4 on a neutral syllable is wrong, and so is a missing number on a syllable with a tone. 一 and 不 also take the tones they change to: 一个 is right as `yi1ge4` or `yi2ge4`, 不是 as `bu4shi4` or `bu2shi4`. Apostrophes don't count, `v` or `u:` is `ü` (`nv3`), and tone marks typed are read too.
   - **Cantonese:** Jyutping with its tone numbers, as written (`hok6 saang1`).
+  - **Pinyin, Jyutping and Zhuyin cards** check their reading as its system is, whatever the lesson's language: pinyin as in Mandarin, Jyutping as in Cantonese, and Zhuyin as written, with its tone marks (`ㄒㄩㄝˊ ㄕㄥ˙`; spaces don't count).
   - **Grading:** after a wrong answer, Again is the wide button and Enter presses it; after a right one, Good is, as on every card. Any button can still be pressed.
 - A reading card turned on whose reading is later cleared keeps its progress, and is left out of reviews until the word has a reading again.
 
@@ -345,10 +362,10 @@ A file or folder being imported is listed with a note when it has the section. T
 - **Parts of speech.** A `###` heading names the frontmatter section of the words under it, in lowercase: `### Nouns` gives `nouns:`, `### 名词` gives `名词:`. Words above any heading go in `words:`.
 - **Words.** A top-level list item (`-`, `*`, `+` or `1.`) is a word: `WORD — MEANING`. The separator can be `—` or `–` (with or without spaces), ` - ` or ` = ` (with spaces), `: `, a full-width `：` (with or without spaces) or a tab; separators inside brackets don't count. `**` and backticks around the word are dropped. A list item with no separator, or with nothing on one side of it, is not a word. It is kept under `## Vocabulary notes`, and the warning counts it.
 - **Readings and forms.** Bracketed groups right after the word, `(…)`, `（…）`, `[…]` or `【…】`, say more about it:
-  - In a Chinese lesson, Latin text with tone marks or tone numbers (`xuésheng`, `xue2sheng`) is the `pinyin`. Han characters are the other script: `traditional` in a Simplified lesson, `simplified` when `target:` is `zh-TW`, `zh-HK`, `zh-MO` or `zh-Hant`.
+  - In a Mandarin lesson, Latin text with tone marks or tone numbers (`xuésheng`, `xue2sheng`) is the `pinyin`; in a Cantonese one, Latin text with Jyutping's tone numbers (`hok6 saang1`) is the `jyutping`. In a Markdown section these name the reading alone: a reading in the other system needs the frontmatter's `pinyin:` or `jyutping:`. Han characters are the other script: `traditional` in a Simplified lesson, `simplified` when `target:` is `zh-TW`, `zh-HK`, `zh-MO` or `zh-Hant`.
   - In a Korean lesson, Han characters are the `hanja` (`선생님 (先生님)`).
   - In a Japanese lesson, kana is the `reading` of a word written in kanji, and Han characters are the `kanji` of a word written in kana (`すし (寿司)`).
-  - A label picks the field in any lesson: `pinyin:`/`拼音:`/`reading:`, `trad:`/`繁:`, `simp:`/`简:`, `hanja:`/`한자:`, `kanji:` (and `漢字:` in a Japanese lesson; in any other it is `hanja`), and `also:`/`variant:` for `variants`, which needs its colon: `(also used in …)` stays a note.
+  - A label picks the field in any lesson: `pinyin:`/`拼音:`/`jyutping:`/`粵拼:`/`reading:` for the reading, `trad:`/`繁:`, `simp:`/`简:`, `hanja:`/`한자:`, `kanji:` (and `漢字:` in a Japanese lesson; in any other it is `hanja`), and `also:`/`variant:` for `variants`, which needs its colon: `(also used in …)` stays a note.
   - Any other group, such as `(formal)`, becomes a note of the word.
 - **Notes and examples.** List items or lines indented under a word belong to it:
   - `Note:`, `Usage:`, `注:`, `注意:`, `备注:` or `참고:` starts a note.
@@ -358,7 +375,7 @@ A file or folder being imported is listed with a note when it has the section. T
   - Any other indented line is a note. Each note is a paragraph of the word's `notes`.
 - **Tables.** A table with a header row (a `|---|` line under it) is read by its column names. Matching ignores case and looks for the name anywhere in the header:
   - word: `word`, `term`, `vocab`, `Korean`, `Chinese`, `hanzi`, `汉字`, `词`, `단어` or the language code
-  - `pinyin`/`拼音`/`reading`/`kana`
+  - `pinyin`/`拼音`/`jyutping`/`粵拼`/`reading`/`kana`
   - `traditional`/`繁`, `simplified`/`简`, `hanja`/`한자`, `kanji` (`漢字` in a Japanese lesson), `variants`/`also written`
   - meaning: `meaning`, `translation`, `English`, `definition`, `意思`, `뜻`
   - an example: `example`, `sentence`, `例句`, `예문`
@@ -503,4 +520,4 @@ vocabulary:
       meaning: "new word"
 ```
 
-For a single word, choose **Add → Add manually** instead; it asks for the word, its meaning and part of speech, and offers its reading (*Reading*, or *Pinyin* for Chinese) and, folded under *Other forms*, the language's other forms (kanji, Hanja, simplified and traditional) (#514). Everything else can be filled in later by editing the word. Its *TTS text* field gives an example in the lesson's language: `みっつ` for `3つ`, `세 개` for `3개`, `三个` for `3个`.
+For a single word, choose **Add → Add manually** instead; it asks for the word, its meaning and part of speech, and offers its reading (*Reading*, or *Pinyin* for Mandarin and *Jyutping* for Cantonese) and, folded under *Other forms*, the language's other forms (kanji, Hanja, simplified and traditional) (#514). Everything else can be filled in later by editing the word. Its *TTS text* field gives an example in the lesson's language: `みっつ` for `3つ`, `세 개` for `3개`, `三个` for `3个`.

@@ -67,7 +67,7 @@ class Lesson {
   /// meaning or the word are named by [directionLabel]; a reading card by
   /// its front (`JA`, or `EN` for the meaning, or `Meaning` without a
   /// [meaningLanguage]) and the reading it asks for (`JA ➔ Reading`, `EN ➔
-  /// Pinyin`, `JA ➔ On'yomi`; #470).
+  /// Pinyin`, `JA ➔ On'yomi`, `ZH-HK ➔ Pinyin`; #470, #566).
   String cardLabel(CardDirection direction) => cardLabelOf(this, direction);
 
   /// [lesson]'s [cardLabel], or with `Word` and `Meaning` for its front
@@ -87,11 +87,10 @@ class Lesson {
             ? lesson.meaningLanguage.toUpperCase()
             : 'Meaning',
     };
-    final answer = switch (direction.answer) {
-      CardAnswer.onyomi => "On'yomi",
-      CardAnswer.kunyomi => "Kun'yomi",
-      _ => LanguageSupport.of(lesson?.targetLanguage).readingLabel,
-    };
+    final answer = VocabItem.answerLabel(
+      direction.answer,
+      lesson?.targetLanguage,
+    );
     return '$front ➔ $answer';
   }
 

@@ -12,7 +12,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:provider/provider.dart';
 
-import '../languages/chinese/pleco_flashcards.dart';
+import '../languages/mandarin/pleco_flashcards.dart';
 import '../languages/language_support.dart';
 import '../models/lesson.dart';
 import '../models/vocab_item.dart';

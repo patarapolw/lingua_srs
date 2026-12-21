@@ -135,9 +135,21 @@ class LessonExportService {
   }
 
   /// The key a word's reading is written under in [lesson]'s YAML: `pinyin`
-  /// in a Chinese lesson, `reading` in any other.
+  /// in a Mandarin lesson, `jyutping` in a Cantonese one, `reading` in any
+  /// other.
   static String readingKey(Lesson lesson) =>
       LanguageSupport.of(lesson.targetLanguage).readingKey;
+
+  /// Whether a word's [field] (a [VocabSource.formFields] name) is written
+  /// to [lesson]'s file. Pinyin and Jyutping are, apart from the reading,
+  /// only where the lesson keeps them apart
+  /// ([LanguageSupport.otherReadingKey]): in a Mandarin lesson, `pinyin:`
+  /// would read back as the word's reading (#566).
+  static bool writesForm(Lesson lesson, String field) => switch (field) {
+    VocabSource.pinyinField || VocabSource.jyutpingField =>
+      LanguageSupport.of(lesson.targetLanguage).otherReadingKey == field,
+    _ => true,
+  };
 
   static Map<String, dynamic> _vocabEntry(
     Lesson lesson,
@@ -149,18 +161,15 @@ class LessonExportService {
       'target': vocab.targetWord,
       'meaning': vocab.translation,
     };
-    // A reading or form with alternatives is written as a list.
-    for (final (key, value) in [
-      (readingKey(lesson), vocab.reading),
-      ('simplified', vocab.simplified),
-      ('traditional', vocab.traditional),
-      ('hanja', vocab.hanja),
-      ('kanji', vocab.kanji),
-      ('variants', vocab.variants),
-      ('onyomi', vocab.onyomi),
-      ('kunyomi', vocab.kunyomi),
-    ]) {
-      if (value.isNotEmpty) entry[key] = YamlParserService.formYaml(value);
+    // A reading or form with alternatives is written as a list: the
+    // reading under the lesson's own key, the rest under their names.
+    for (final field in VocabSource.formFields) {
+      final value = vocab.formOf(field);
+      if (value.isEmpty || !writesForm(lesson, field)) continue;
+      final key = field == VocabSource.readingField
+          ? readingKey(lesson)
+          : field;
+      entry[key] = YamlParserService.formYaml(value);
     }
     if (vocab.audioUrl != null) entry['audio'] = vocab.audioUrl;
     if (vocab.ttsText != null) entry['tts'] = vocab.ttsText;

@@ -47,7 +47,17 @@ enum CardDirection {
 
   /// A kanji entry's meaning on the front, asking for its kun'yomi ("eat,
   /// food" to た.べる).
-  meaningToKunyomi;
+  meaningToKunyomi,
+
+  /// The word, or its meaning, on the front, asking for its reading in
+  /// another system than the lesson's own (#566): a Cantonese word's pinyin,
+  /// a Mandarin word's Jyutping or Zhuyin.
+  wordToPinyin,
+  meaningToPinyin,
+  wordToJyutping,
+  meaningToJyutping,
+  wordToZhuyin,
+  meaningToZhuyin;
 
   /// The cards that ask for a reading, in the order they are listed: a
   /// kanji's two of each kind side by side.
@@ -58,11 +68,22 @@ enum CardDirection {
     meaningToOnyomi,
     wordToKunyomi,
     meaningToKunyomi,
+    wordToPinyin,
+    meaningToPinyin,
+    wordToJyutping,
+    meaningToJyutping,
+    wordToZhuyin,
+    meaningToZhuyin,
   ];
 
   /// Asks for a reading, from either front.
   bool get isReading => switch (answer) {
-    CardAnswer.reading || CardAnswer.onyomi || CardAnswer.kunyomi => true,
+    CardAnswer.reading ||
+    CardAnswer.onyomi ||
+    CardAnswer.kunyomi ||
+    CardAnswer.pinyin ||
+    CardAnswer.jyutping ||
+    CardAnswer.zhuyin => true,
     CardAnswer.meaning || CardAnswer.word => false,
   };
 
@@ -71,11 +92,17 @@ enum CardDirection {
     nativeToTarget ||
     meaningToReading ||
     meaningToOnyomi ||
-    meaningToKunyomi => CardFront.meaning,
+    meaningToKunyomi ||
+    meaningToPinyin ||
+    meaningToJyutping ||
+    meaningToZhuyin => CardFront.meaning,
     targetToNative ||
     wordToReading ||
     wordToOnyomi ||
-    wordToKunyomi => CardFront.word,
+    wordToKunyomi ||
+    wordToPinyin ||
+    wordToJyutping ||
+    wordToZhuyin => CardFront.word,
   };
 
   /// What the learner is asked to recall.
@@ -85,6 +112,9 @@ enum CardDirection {
     wordToReading || meaningToReading => CardAnswer.reading,
     wordToOnyomi || meaningToOnyomi => CardAnswer.onyomi,
     wordToKunyomi || meaningToKunyomi => CardAnswer.kunyomi,
+    wordToPinyin || meaningToPinyin => CardAnswer.pinyin,
+    wordToJyutping || meaningToJyutping => CardAnswer.jyutping,
+    wordToZhuyin || meaningToZhuyin => CardAnswer.zhuyin,
   };
 }
 
@@ -99,7 +129,19 @@ enum CardFront {
 }
 
 /// What a card asks the learner to recall. The back shows all of it.
-enum CardAnswer { meaning, word, reading, onyomi, kunyomi }
+///
+/// [pinyin], [jyutping] and [zhuyin] are a word's readings in another system
+/// than its lesson's own [reading] (#566).
+enum CardAnswer {
+  meaning,
+  word,
+  reading,
+  onyomi,
+  kunyomi,
+  pinyin,
+  jyutping,
+  zhuyin,
+}
 
 enum SrsRating {
   again, // 1

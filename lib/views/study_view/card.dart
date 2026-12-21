@@ -360,11 +360,20 @@ mixin _CardArea on _StudyViewStateBase {
         if (_isAnswerRevealed && reading) setState(() {});
       },
       hintText: reading ? 'Type the ${_answerName(item).toLowerCase()}…' : null,
-      previewOf: item.card.direction.answer == CardAnswer.reading
-          ? (text) =>
-                LanguageSupport.of(item.lesson.targetLanguage)
-                    .typedReadingPreview(text, item.lesson.targetLanguage)
-          : null,
+      previewOf: switch (item.card.direction.answer) {
+        CardAnswer.reading ||
+        CardAnswer.pinyin ||
+        CardAnswer.jyutping => (text) {
+          // In the reading's own system: pinyin's tone marks in any lesson.
+          final language = VocabItem.answerLanguage(
+            item.card.direction.answer,
+            item.lesson.targetLanguage,
+          );
+          return LanguageSupport.of(language)
+              .typedReadingPreview(text, language);
+        },
+        _ => null,
+      },
       resultColor: resultColor,
       result: check == null
           ? null
@@ -447,13 +456,11 @@ mixin _CardArea on _StudyViewStateBase {
       };
 
   /// What a reading card asks for, as its front names it: `Reading`,
-  /// `Pinyin`, `On'yomi` or `Kun'yomi`.
-  String _answerName(StudyCardItem item) =>
-      switch (item.card.direction.answer) {
-        CardAnswer.onyomi => "On'yomi",
-        CardAnswer.kunyomi => "Kun'yomi",
-        _ => LanguageSupport.of(item.lesson.targetLanguage).readingLabel,
-      };
+  /// `Pinyin`, `Jyutping`, `Zhuyin`, `On'yomi` or `Kun'yomi`.
+  String _answerName(StudyCardItem item) => VocabItem.answerLabel(
+    item.card.direction.answer,
+    item.lesson.targetLanguage,
+  );
 
   /// The front of a reading card (#470): the word as written, or its
   /// meaning with the cloze sentence, as the other cards with that front
