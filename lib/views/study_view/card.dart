@@ -264,7 +264,11 @@ mixin _CardArea on _StudyViewStateBase {
   /// The front of a card with the meaning on it: the meaning, its cue, and
   /// a sentence the word is blanked out of. A reading card asking for the
   /// reading from the meaning shows the same.
-  List<Widget> _meaningFront(BuildContext context, StudyCardItem item) {
+  List<Widget> _meaningFront(
+    BuildContext context,
+    StudyCardItem item, {
+    bool sentence = true,
+  }) {
     final theme = Theme.of(context);
     return [
       // EN -> KO: Native prompt + One Random Sentence with CLOZE DELETION on Front
@@ -281,9 +285,11 @@ mixin _CardArea on _StudyViewStateBase {
         ),
       ),
       _disambiguationCue(context, item.vocab.frontHintFor(item.card.direction)),
-      const SizedBox(height: 20),
-      // One Random Sentence with Cloze Deletion
-      ?_clozeSentence(context, item),
+      if (sentence) ...[
+        const SizedBox(height: 20),
+        // One Random Sentence with Cloze Deletion
+        ?_clozeSentence(context, item),
+      ],
     ];
   }
 
@@ -470,13 +476,17 @@ mixin _CardArea on _StudyViewStateBase {
         textAlign: TextAlign.center,
       ),
     );
+    // The answer box comes before the sentence, as on the back, where it is
+    // right under the word and its meaning: front and back alike.
+    final sentence = _clozeSentence(context, item);
+    final answer = [
+      ask,
+      const SizedBox(height: 12),
+      _answerWorkspace(item),
+      if (sentence != null) ...[const SizedBox(height: 20), sentence],
+    ];
     if (direction.front == CardFront.meaning) {
-      return [
-        ..._meaningFront(context, item),
-        ask,
-        const SizedBox(height: 12),
-        _answerWorkspace(item),
-      ];
+      return [..._meaningFront(context, item, sentence: false), ...answer];
     }
     return [
       Center(
@@ -491,15 +501,10 @@ mixin _CardArea on _StudyViewStateBase {
         ),
       ),
       _disambiguationCue(context, item.vocab.frontHintFor(direction)),
-      // Its sentence with the word blanked out, which may have the word as
-      // it is read (a Korean word's Hangul, asked from its Hanja).
-      if (_clozeSentence(context, item) case final sentence?) ...[
-        const SizedBox(height: 20),
-        sentence,
-      ],
-      ask,
-      const SizedBox(height: 12),
-      _answerWorkspace(item),
+      // Its sentence with the word blanked out comes after the answer box;
+      // it may have the word as it is read (a Korean word's Hangul, asked
+      // from its Hanja), so it is blanked.
+      ...answer,
     ];
   }
 

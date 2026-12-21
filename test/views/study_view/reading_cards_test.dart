@@ -336,6 +336,26 @@ vocabulary:
     expect(find.textContaining('Right'), findsOneWidget);
   });
 
+  for (final direction in [
+    CardDirection.wordToReading,
+    CardDirection.meaningToReading,
+  ]) {
+    testWidgets('the answer box comes before the sentence, front and back '
+        '(${direction.name})', (tester) async {
+      await openReading(tester, direction);
+      double boxTop() => tester.getTopLeft(find.byType(AnswerWorkspace)).dy;
+      double sentenceTop() =>
+          tester.getTopLeft(find.textContaining('パンを').first).dy;
+      expect(boxTop(), lessThan(sentenceTop()));
+
+      await tester.enterText(find.byKey(const ValueKey('answer-text')), 'たべる');
+      await tester.testTextInput.receiveAction(TextInputAction.done);
+      await tester.pumpAndSettle();
+      expect(find.text('BACK'), findsOneWidget);
+      expect(boxTop(), lessThan(sentenceTop()));
+    });
+  }
+
   testWidgets('the other cards have no reading band', (tester) async {
     final provider = await loadedProvider(tester);
     final lesson = await seed(
