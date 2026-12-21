@@ -217,6 +217,37 @@ vocabulary:
     );
   });
 
+  for (final textScale in [1.0, 1.6]) {
+    testWidgets('Right or Wrong moves nothing above the field on a phone '
+        '(text ×$textScale)', (tester) async {
+      await openPinyin(
+        tester,
+        size: const Size(360, 640),
+        textScale: textScale,
+      );
+      final field = find.byKey(const ValueKey('answer-text'));
+      // From the box's title to its field.
+      double gap() =>
+          tester.getTopLeft(field).dy -
+          tester.getTopLeft(find.text('Your answer')).dy;
+      await tester.enterText(field, 'xue3sheng');
+      await tester.pump();
+      final before = gap();
+
+      await tester.testTextInput.receiveAction(TextInputAction.done);
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(field);
+      await tester.pumpAndSettle();
+      expect(find.textContaining('Wrong'), findsOneWidget);
+      expect(gap(), before);
+      // The verdict is under the field.
+      expect(
+        tester.getTopLeft(find.byKey(const ValueKey('typed-verdict'))).dy,
+        greaterThan(tester.getBottomLeft(field).dy),
+      );
+    });
+  }
+
   for (final (name, size) in [
     ('phone', const Size(360, 640)),
     ('foldable', const Size(750, 832)),

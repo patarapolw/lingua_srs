@@ -152,14 +152,32 @@ class LanguageSupport {
 
   /// [typed], what was typed on a reading card, checked against [answer],
   /// the reading it asks for, in a lesson of [language]; [word] is the word
-  /// as written. Null when this language's readings aren't checked, or
-  /// nothing was typed. By default, none are.
+  /// as written. With [all], [answer]'s alternatives are all asked for (a
+  /// kanji's on'yomi), not one of them. Null when nothing was typed. By
+  /// default, whole answers compared after [normalizeReading]
+  /// ([ReadingCheck.compare]).
   ReadingCheck? checkReading(
     String typed,
     String answer, {
     required String language,
     String word = '',
-  }) => null;
+    bool all = false,
+  }) => ReadingCheck.compare(
+    typed,
+    answer,
+    normalize: normalizeReading,
+    forms: readingForms,
+    all: all,
+  );
+
+  /// The forms [reading], one alternative of a reading asked for, is right
+  /// typed in. By default, itself.
+  Iterable<String> readingForms(String reading) => [reading];
+
+  /// [reading] as a typed reading is compared with the one asked for. By
+  /// default, lowercase, without spaces or punctuation
+  /// ([ReadingCheck.plain]).
+  String normalizeReading(String reading) => ReadingCheck.plain(reading);
 
   /// What [typed], a reading being typed in a lesson of [language], reads
   /// as, shown under the answer box while it is typed (`xue2` as `xué`).

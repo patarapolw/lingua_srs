@@ -649,7 +649,7 @@ const readingLesson = {
   name: 'web-check-reading.md',
   text:
     '---\ntarget: ja\nmeaning: en\ncards: [reading, meaning-reading]\nvocabulary:\n' +
-    '  kanji:\n    - target: 飲\n      onyomi: イン\n      kunyomi: の.む\n' +
+    '  kanji:\n    - target: 飲\n      onyomi: イン / オン\n      kunyomi: の.む\n' +
     '      meaning: drink\n  verbs:\n' +
     '    - target: 食べる\n      reading: たべる\n      meaning: to eat\n' +
     '      examples:\n        - target: パンを**食べる**。\n          meaning: I eat bread.\n' +
@@ -713,7 +713,8 @@ async function readingCards(app) {
       await app.shot('word-typed');
       await app.page.keyboard.press('Enter');
       await app.page.waitForTimeout(900);
-      await waitFor(/You typed: たへる/);
+      // Checked in the answer box: たへる is not たべる.
+      await waitFor(/Wrong/);
       await app.shot('word-back');
       cut.push(...(await app.overflowing()));
     } else if (await shows(/(JA|EN) ➔ (On|Kun)'yomi/)) {
@@ -727,7 +728,23 @@ async function readingCards(app) {
       expect(!(await shows(/お茶/)), `the ${kind} card front shows a sentence`);
       await app.shot(`${kind}-front`);
       cut.push(...(await app.overflowing()));
-      await app.tap(/^Show Answer/, { settle: 900 });
+      // Typed and checked: on'yomi in hiragana, all of them asked for (from
+      // the kanji, one left out: Wrong, +1 more); kun'yomi as the stem or
+      // the whole word.
+      const typed = {
+        'kanji-onyomi': ['いん', /Wrong/],
+        'meaning-onyomi': ['おん、いん', /Right/],
+        'kanji-kunyomi': ['の', /Right/],
+        'meaning-kunyomi': ['のむ', /Right/],
+      }[kind];
+      const field = app.page.getByRole('textbox').last();
+      if (app.touch) await field.tap();
+      else await field.click();
+      await app.page.waitForTimeout(300);
+      await app.page.keyboard.type(typed[0]);
+      await app.page.waitForTimeout(300);
+      await app.page.keyboard.press('Enter');
+      await waitFor(typed[1]);
       await app.shot(`${kind}-back`);
       cut.push(...(await app.overflowing()));
     } else if (await shows(/EN ➔ Reading/)) {
@@ -887,7 +904,16 @@ async function readingKorean(app) {
       expect(!(await shows(/학생/)), 'the front shows the Hangul');
       await app.shot('front');
       cut.push(...(await app.overflowing()));
-      await app.tap(/^Show Answer/, { settle: 900 });
+      // Typed and checked.
+      const field = app.page.getByRole('textbox').last();
+      if (app.touch) await field.tap();
+      else await field.click();
+      await app.page.waitForTimeout(300);
+      await app.page.keyboard.type('학생');
+      await app.page.waitForTimeout(300);
+      await app.page.keyboard.press('Enter');
+      await app.page.waitForTimeout(900);
+      expect(await shows(/Right/), '학생 typed is not Right');
       await app.shot('back');
       cut.push(...(await app.overflowing()));
       expect(cut.length === 0, `past the screen's edge:\n  ${[...new Set(cut)].join('\n  ')}`);
@@ -899,6 +925,71 @@ async function readingKorean(app) {
     else await good.click();
   }
   throw new Error('the reading card never came up');
+}
+
+/// A Cantonese reading card's Jyutping, typed and checked as written, with
+/// its tone numbers: hok6 saang3 is Wrong, then, after Again, hok6saang1
+/// (spaces don't count) is Right. Fails if anything reaches past the
+/// window's edge.
+async function readingCantonese(app) {
+  await app.tap('Language:');
+  await app.tap(/Chinese/, { role: 'menuitem', settle: 1500 });
+  await app.importLessons([
+    {
+      name: 'web-check-jyutping.md',
+      text:
+        '---\ntarget: zh-HK\nmeaning: en\ncards: reading\nvocabulary:\n  nouns:\n' +
+        '    - target: 學生\n      pinyin: hok6 saang1\n      meaning: student\n' +
+        '---\n\n# Web check jyutping\n',
+    },
+  ]);
+  await app.button('Web check jyutping').waitFor();
+  await app.page.getByRole('button', { name: 'Study', exact: true }).last().click();
+  await app.page.waitForTimeout(1500);
+  const shows = async (pattern) =>
+    app.page.evaluate(
+      (source) =>
+        [...document.querySelectorAll('flt-semantics')].some((e) => {
+          const label = e.getAttribute('aria-label') ?? e.textContent ?? '';
+          return new RegExp(source).test(label) && e.getBoundingClientRect().height > 0;
+        }),
+      pattern.source,
+    );
+  const cut = [];
+  const verdicts = [];
+  for (let card = 0; card < 5 && verdicts.length < 2; card++) {
+    await app.page.waitForTimeout(600);
+    if (await shows(/Session Complete/)) break;
+    if (await shows(/ZH-HK ➔ Pinyin/)) {
+      expect(!(await shows(/hok6/)), 'the front shows the Jyutping');
+      const typed = verdicts.length === 0 ? 'hok6 saang3' : 'hok6saang1';
+      const field = app.page.getByRole('textbox').last();
+      if (app.touch) await field.tap();
+      else await field.click();
+      await app.page.waitForTimeout(300);
+      await app.page.keyboard.type(typed);
+      await app.page.waitForTimeout(300);
+      await app.page.keyboard.press('Enter');
+      await app.page.waitForTimeout(900);
+      const verdict = (await shows(/Right/)) ? 'Right' : (await shows(/Wrong/)) ? 'Wrong' : '?';
+      verdicts.push(verdict);
+      await app.shot(verdict.toLowerCase());
+      cut.push(...(await app.overflowing()));
+      // Enter: Again after Wrong, so the card comes back; Good after Right.
+      await app.page.keyboard.press('Enter');
+    } else {
+      await app.tap(/^Show Answer/, { settle: 900 });
+      const good = app.page.getByRole('button', { name: /^Good/ }).first();
+      if (app.touch) await good.tap();
+      else await good.click();
+    }
+  }
+  expect(verdicts[0] === 'Wrong', `hok6 saang3: ${verdicts[0]}`);
+  expect(
+    verdicts[1] === 'Right' || (await shows(/difficult card was postponed/)),
+    `hok6saang1: ${verdicts[1]}`,
+  );
+  expect(cut.length === 0, `past the screen's edge:\n  ${[...new Set(cut)].join('\n  ')}`);
 }
 
 /// #470: a lesson's word list turns reading cards on per word, under a
@@ -2225,6 +2316,8 @@ const checks = {
   'fold-reading-pinyin': readingPinyin,
   'desktop-reading-pinyin': readingPinyin,
   'phone-dark-reading-pinyin': readingPinyin,
+  'phone-reading-cantonese': readingCantonese,
+  'desktop-reading-cantonese': readingCantonese,
   'phone-reading-korean': readingKorean,
   'desktop-reading-korean': readingKorean,
   'phone-dark-reading-korean': readingKorean,

@@ -358,30 +358,37 @@ mixin _CardArea on _StudyViewStateBase {
                 LanguageSupport.of(item.lesson.targetLanguage)
                     .typedReadingPreview(text, item.lesson.targetLanguage)
           : null,
-      verdict: check == null
-          ? null
-          : Text.rich(
-              key: const ValueKey('typed-verdict'),
-              TextSpan(
-                children: [
-                  WidgetSpan(
-                    alignment: PlaceholderAlignment.middle,
-                    child: Icon(
-                      check.isRight ? Icons.check_circle : Icons.cancel,
-                      color: resultColor,
-                      size: 18,
-                    ),
-                  ),
-                  TextSpan(text: check.isRight ? ' Right' : ' Wrong'),
-                ],
-              ),
-              style: theme.textTheme.labelLarge?.copyWith(
-                color: resultColor,
-                fontWeight: FontWeight.bold,
-              ),
-            ),
       resultColor: resultColor,
-      result: check == null ? null : _checkedText(theme, check, colors!.wrong),
+      result: check == null
+          ? null
+          : Wrap(
+              spacing: 10,
+              runSpacing: 4,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                Text.rich(
+                  key: const ValueKey('typed-verdict'),
+                  TextSpan(
+                    children: [
+                      WidgetSpan(
+                        alignment: PlaceholderAlignment.middle,
+                        child: Icon(
+                          check.isRight ? Icons.check_circle : Icons.cancel,
+                          color: resultColor,
+                          size: 18,
+                        ),
+                      ),
+                      TextSpan(text: check.isRight ? ' Right' : ' Wrong'),
+                    ],
+                  ),
+                  style: theme.textTheme.labelLarge?.copyWith(
+                    color: resultColor,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+                _checkedText(theme, check, colors!.wrong),
+              ],
+            ),
     );
   }
 

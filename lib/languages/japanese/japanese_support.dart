@@ -9,6 +9,30 @@ class JapaneseSupport extends LanguageSupport {
   /// Whether [text] has hiragana or katakana in it.
   static bool isWrittenIn(String text) => Scripts.kana.hasMatch(text);
 
+  /// A typed reading is compared in hiragana, so katakana typed for it is
+  /// right too (しょく for ショク), and without the dot that marks where a
+  /// kun'yomi's okurigana starts (のむ for の.む), as well as without case,
+  /// spaces and punctuation.
+  @override
+  String normalizeReading(String reading) =>
+      super.normalizeReading(toHiragana(reading));
+
+  /// A kun'yomi with a dot before its okurigana is right typed whole or as
+  /// the part the kanji is read (た.べる as たべる or た).
+  @override
+  Iterable<String> readingForms(String reading) => [
+    reading,
+    if (reading.contains('.')) reading.substring(0, reading.indexOf('.')),
+  ];
+
+  /// [text] with its katakana as hiragana (ショク as しょく); the long vowel
+  /// mark ー and everything else as it is.
+  static String toHiragana(String text) => String.fromCharCodes(
+    text.runes.map(
+      (rune) => rune >= 0x30a1 && rune <= 0x30f6 ? rune - 0x60 : rune,
+    ),
+  );
+
   @override
   Set<WordForm> get formFields => const {WordForm.reading, WordForm.kanji};
 

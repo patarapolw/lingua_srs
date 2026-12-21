@@ -31,11 +31,10 @@ class AnswerWorkspace extends StatefulWidget {
   /// to show nothing.
   final String? Function(String text)? previewOf;
 
-  /// Once the answer is checked: shown after the title (✓ Right or
-  /// ✗ Wrong), with the field outlined in [resultColor], and [result] in
-  /// place of the preview, such as what was typed with its wrong parts
-  /// marked.
-  final Widget? verdict;
+  /// Once the answer is checked: [result] under the field, in place of the
+  /// preview (✓ Right or ✗ Wrong, and what was typed with its wrong parts
+  /// marked), with the field outlined in [resultColor]. The title row
+  /// stays as it is, so nothing above the field moves.
   final Widget? result;
   final Color? resultColor;
 
@@ -48,7 +47,6 @@ class AnswerWorkspace extends StatefulWidget {
     this.onTextChanged,
     this.hintText,
     this.previewOf,
-    this.verdict,
     this.result,
     this.resultColor,
   });
@@ -189,16 +187,7 @@ class _AnswerWorkspaceState extends State<AnswerWorkspace> {
         children: [
           Row(
             children: [
-              Expanded(
-                child: Wrap(
-                  spacing: 10,
-                  crossAxisAlignment: WrapCrossAlignment.center,
-                  children: [
-                    Text(title, style: theme.textTheme.labelLarge),
-                    ?widget.verdict,
-                  ],
-                ),
-              ),
+              Expanded(child: Text(title, style: theme.textTheme.labelLarge)),
               IconButton(
                 tooltip: 'Draw',
                 visualDensity: VisualDensity.compact,

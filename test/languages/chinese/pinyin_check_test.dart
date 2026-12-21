@@ -128,15 +128,15 @@ void main() {
       expect(check?.isRight, isTrue);
     });
 
-    test('not Cantonese, nor other languages', () {
+    test('Cantonese is compared whole, and has no preview', () {
+      final check = LanguageSupport.of('zh-HK')
+          .checkReading('Hok6saang1', 'hok6 saang1', language: 'zh-HK');
+      expect(check?.isRight, isTrue);
       expect(
         LanguageSupport.of('zh-HK')
-            .checkReading('hok6 saang1', 'hok6 saang1', language: 'zh-HK'),
-        isNull,
-      );
-      expect(
-        LanguageSupport.of('ja').checkReading('たべる', 'たべる', language: 'ja'),
-        isNull,
+            .checkReading('hok6 saang3', 'hok6 saang1', language: 'zh-HK')
+            ?.isRight,
+        isFalse,
       );
       expect(
         LanguageSupport.of('zh-HK').typedReadingPreview('hok6', 'zh-HK'),

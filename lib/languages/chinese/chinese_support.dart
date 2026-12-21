@@ -89,17 +89,19 @@ class ChineseSupport extends LanguageSupport {
       ? reading
       : Pinyin.toToneMarks(reading);
 
-  /// Mandarin pinyin, typed with tone numbers, is checked
-  /// ([PinyinCheck.check]). Not Cantonese's Jyutping, nor a reading with Han
-  /// characters in it.
+  /// Mandarin pinyin, typed with tone numbers, is checked syllable by
+  /// syllable ([PinyinCheck.check]). Cantonese's Jyutping, whose tone
+  /// numbers are how it is written, and a reading with Han characters in
+  /// it are compared whole, as in any language.
   @override
   ReadingCheck? checkReading(
     String typed,
     String answer, {
     required String language,
     String word = '',
+    bool all = false,
   }) => isCantonese(language) || isWrittenIn(answer)
-      ? null
+      ? super.checkReading(typed, answer, language: language, all: all)
       : PinyinCheck.check(typed, answer, word: word);
 
   /// Tone numbers typed in Mandarin pinyin show as tone marks.

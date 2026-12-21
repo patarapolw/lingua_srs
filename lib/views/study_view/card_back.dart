@@ -100,11 +100,11 @@ mixin _CardBackArea on _StudyViewStateBase {
     );
   }
 
-  /// On a reading card's back, what was typed on its front, if anything,
-  /// under the word and its readings, to compare by eye (#470). Where the
-  /// language's readings are checked (Mandarin pinyin), the answer box says
-  /// whether it is right instead ([_answerWorkspace]). The back is otherwise
-  /// the same as every card's.
+  /// On a reading card's back, what was typed on its front, under the word
+  /// and its readings, to compare by eye (#470), when it couldn't be
+  /// checked: what was typed is checked in every language, and the answer
+  /// box says whether it is right ([_answerWorkspace]). The back is
+  /// otherwise the same as every card's.
   Widget _typedAnswer(BuildContext context, StudyCardItem item) {
     final typed = (_typedAnswers[_answerKeyOf(item)] ?? '').trim();
     if (typed.isEmpty) return const SizedBox.shrink();

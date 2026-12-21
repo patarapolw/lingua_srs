@@ -82,12 +82,13 @@ abstract class _StudyViewStateBase extends State<StudyView> {
   /// alike.
   String _answerKeyOf(StudyCardItem item) => '$_currentIndex-${item.card.id}';
 
-  /// What was typed on [item], a reading card, checked against its reading,
-  /// in languages whose readings are checked (Mandarin pinyin); null when
-  /// nothing was typed or it isn't checked.
+  /// What was typed on [item], a reading card, checked against the reading
+  /// it asks for, by its language's rules ([LanguageSupport.checkReading]);
+  /// null when it is no reading card or nothing was typed. A kanji's
+  /// on'yomi or kun'yomi card asks for all its readings of that kind.
   ReadingCheck? _readingCheckOf(StudyCardItem item) {
     final direction = item.card.direction;
-    if (direction.answer != CardAnswer.reading) return null;
+    if (!direction.isReading) return null;
     final typed = _typedAnswers[_answerKeyOf(item)] ?? '';
     if (typed.trim().isEmpty) return null;
     final language = item.lesson.targetLanguage;
@@ -99,6 +100,7 @@ abstract class _StudyViewStateBase extends State<StudyView> {
       answer,
       language: language,
       word: item.vocab.targetWord,
+      all: direction.answer != CardAnswer.reading,
     );
   }
 
