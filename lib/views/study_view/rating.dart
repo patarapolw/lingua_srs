@@ -126,6 +126,8 @@ mixin _RatingArea on _StudyViewStateBase {
           log: _reviewLogContext(item),
           fromLessonId: widget.lessonId,
         );
+      } else {
+        _logRepeat(record, item);
       }
 
       // Interleaved re-queuing:
@@ -172,6 +174,8 @@ mixin _RatingArea on _StudyViewStateBase {
           log: _reviewLogContext(item),
           fromLessonId: widget.lessonId,
         );
+      } else {
+        _logRepeat(record, item);
       }
     }
 
@@ -191,6 +195,20 @@ mixin _RatingArea on _StudyViewStateBase {
     });
 
     _triggerPreload(_currentIndex);
+  }
+
+  /// Logs a repeat of a card the session already rated, as after Again: it
+  /// changes no schedule, so only the review log keeps it (#339).
+  void _logRepeat(ReviewHistoryRecord record, StudyCardItem item) {
+    if (!ReviewLog.enabled) return;
+    final loggedAt = record.repeatLoggedAt = DateTime.now();
+    context.read<AppProvider>().recordRepeatReview(
+      record.card,
+      record.ratingGiven,
+      at: loggedAt,
+      language: _languageOf(record.card),
+      log: _reviewLogContext(item),
+    );
   }
 
   void _reRatePast(SrsRating rating) {
@@ -241,6 +259,10 @@ mixin _RatingArea on _StudyViewStateBase {
       );
     } else if (changedCard) {
       provider.saveCards([record.card]);
+    }
+    final repeatLoggedAt = record.repeatLoggedAt;
+    if (repeatLoggedAt != null) {
+      provider.rerateRepeatReview(repeatLoggedAt, rating);
     }
     _navigateForward();
   }
@@ -344,6 +366,8 @@ mixin _RatingArea on _StudyViewStateBase {
     } else {
       provider.saveCards([record.card]);
     }
+    final repeatLoggedAt = record.repeatLoggedAt;
+    if (repeatLoggedAt != null) provider.undoRepeatReview(repeatLoggedAt);
 
     setState(() {
       _currentIndex = record.queueIndex;

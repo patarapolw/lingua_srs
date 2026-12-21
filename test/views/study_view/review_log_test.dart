@@ -67,8 +67,14 @@ void main() {
     }
   });
 
-  /// A study session over two new Korean words, one direction each.
-  Future<AppProvider> openSession(WidgetTester tester) async {
+  /// A study session over two new Korean words, one direction each: a
+  /// review, or with [cramMode], [recentMistakes] or [preview], practice.
+  Future<AppProvider> openSession(
+    WidgetTester tester, {
+    CramMode? cramMode,
+    bool recentMistakes = false,
+    bool preview = false,
+  }) async {
     SharedPreferences.setMockInitialValues({
       'lingua_srs_windows_legacy_migration_complete': true,
     });
@@ -89,6 +95,11 @@ void main() {
     ))!;
     for (final vocab in lesson.vocabularies) {
       vocab.cardNativeToTarget.isEnabled = false;
+      if (recentMistakes) {
+        vocab.cardTargetToNative
+          ..lastMistakeDate = DateTime.now()
+          ..lastRating = SrsRating.again;
+      }
     }
 
     tester.view.physicalSize = const Size(800, 1280);
@@ -103,7 +114,16 @@ void main() {
             create: (_) => _SilentAudioService(),
           ),
         ],
-        child: MaterialApp(home: StudyView(lessonId: lesson.id)),
+        child: MaterialApp(
+          home: StudyView(
+            lessonId: lesson.id,
+            cramMode: cramMode,
+            recentMistakesOnly: recentMistakes,
+            previewCards: preview
+                ? provider.getStudyQueue(lessonId: lesson.id, dueOnly: false)
+                : null,
+          ),
+        ),
       ),
     );
     await tester.pumpAndSettle();
@@ -182,6 +202,139 @@ void main() {
     expect(entry.rating, SrsRating.again);
     // Undo showed the answer at once, so there is nothing to time.
     expect(entry.thinkMs, isNull);
+  });
+
+  Future<void> showAndRate(WidgetTester tester, String rating) async {
+    await tester.tap(find.textContaining('Show Answer'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.textContaining(rating));
+    await tester.pumpAndSettle();
+  }
+
+  Future<void> tapUndo(WidgetTester tester) async {
+    await tester.tap(
+      find.byWidgetPredicate(
+        (widget) =>
+            widget is IconButton && (widget.tooltip ?? '').startsWith('Undo'),
+      ),
+    );
+    await tester.pumpAndSettle();
+    // Lets the snack bar saying what was undone, over the rating buttons, go.
+    await tester.pump(const Duration(seconds: 2));
+    await tester.pumpAndSettle();
+  }
+
+  /// Rates the first card Again, the second [secondRating], and the first
+  /// again, when it comes back, Good.
+  Future<void> rateWithRepeat(
+    WidgetTester tester, {
+    String secondRating = 'Good',
+  }) async {
+    await showAndRate(tester, 'Again');
+    await showAndRate(tester, secondRating);
+    await showAndRate(tester, 'Good');
+  }
+
+  group('a repeat after Again (#339)', () {
+    testWidgets('adds one entry marked as not scheduled', (tester) async {
+      final provider = await openSession(tester);
+
+      await showAndRate(tester, 'Again');
+      final failed = provider.reviewLog.single;
+      final cardAfterAgain = provider.lessons.single.vocabularies
+          .firstWhere((w) => w.cardTargetToNative.id == failed.cardId)
+          .cardTargetToNative
+          .toJson();
+      await showAndRate(tester, 'Good');
+      await showAndRate(tester, 'Good');
+
+      expect(provider.reviewLog, hasLength(3));
+      expect(provider.reviewLog.take(2).map((e) => e.scheduled), [true, true]);
+      final repeat = provider.reviewLog.last;
+      expect(repeat.scheduled, isFalse);
+      expect(repeat.toJson()['scheduled'], false);
+      expect(repeat.cardId, failed.cardId);
+      expect(repeat.wordId, failed.wordId);
+      expect(repeat.rating, SrsRating.good);
+      expect(repeat.session, ReviewSessionKind.review);
+      expect(repeat.lastReviewed, failed.at);
+      expect(repeat.before!.toJson(), failed.after.toJson());
+      expect(repeat.after.toJson(), failed.after.toJson());
+      expect(repeat.thinkMs, isNotNull);
+      expect(repeat.answerMs, isNotNull);
+      // The repeat leaves the card and the counts alone.
+      final card = provider.lessons.single.vocabularies
+          .firstWhere((w) => w.cardTargetToNative.id == failed.cardId)
+          .cardTargetToNative;
+      expect(card.toJson(), cardAfterAgain);
+      expect(provider.dailyReviewCounts.values.single, 2);
+    });
+
+    testWidgets('undo removes its entry, and rating it again logs it once', (
+      tester,
+    ) async {
+      final provider = await openSession(tester);
+      // Both cards come back, so the session goes on after the first repeat.
+      await rateWithRepeat(tester, secondRating: 'Again');
+      expect(provider.reviewLog, hasLength(3));
+
+      await tapUndo(tester);
+      expect(provider.reviewLog, hasLength(2));
+      expect(provider.reviewLog.every((e) => e.scheduled), isTrue);
+      expect(provider.dailyReviewCounts.values.single, 2);
+
+      await tester.tap(find.textContaining('Again'));
+      await tester.pumpAndSettle();
+      expect(provider.reviewLog, hasLength(3));
+      expect(provider.reviewLog.last.scheduled, isFalse);
+      expect(provider.reviewLog.last.rating, SrsRating.again);
+    });
+
+    testWidgets('re-rating replaces its entry', (tester) async {
+      final provider = await openSession(tester);
+      await rateWithRepeat(tester, secondRating: 'Again');
+      final repeatAt = provider.reviewLog.last.at;
+
+      await tester.tap(find.byIcon(Icons.chevron_left));
+      await tester.pumpAndSettle();
+      await tester.tap(find.textContaining('Again'));
+      await tester.pumpAndSettle();
+
+      expect(provider.reviewLog, hasLength(3));
+      final repeat = provider.reviewLog.last;
+      expect(repeat.at, repeatAt);
+      expect(repeat.rating, SrsRating.again);
+      expect(repeat.scheduled, isFalse);
+      expect(provider.dailyReviewCounts.values.single, 2);
+    });
+
+    testWidgets('is not logged when the log is off', (tester) async {
+      ReviewLog.enabled = false;
+      addTearDown(() => ReviewLog.enabled = true);
+      final provider = await openSession(tester);
+      await rateWithRepeat(tester);
+      expect(provider.reviewLog, isEmpty);
+    });
+  });
+
+  group('practice logs nothing, repeats included', () {
+    testWidgets('Cram (Practice Only)', (tester) async {
+      final provider = await openSession(tester, cramMode: CramMode.practice);
+      await rateWithRepeat(tester);
+      expect(provider.reviewLog, isEmpty);
+    });
+
+    testWidgets('Recent Mistakes', (tester) async {
+      final provider = await openSession(tester, recentMistakes: true);
+      await rateWithRepeat(tester);
+      expect(provider.reviewLog, isEmpty);
+    });
+
+    testWidgets('a preview', (tester) async {
+      final provider = await openSession(tester, preview: true);
+      await rateWithRepeat(tester);
+      expect(provider.reviewLog, isEmpty);
+    });
   });
 
   testWidgets('nothing is logged when the log is off', (tester) async {

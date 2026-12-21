@@ -583,8 +583,80 @@ mixin _StudyArea on _AppProviderState {
   }
 
   /// The review log, oldest first: every rating that changed a card's
-  /// schedule while [ReviewLog.enabled]. See [ReviewLog].
+  /// schedule while [ReviewLog.enabled], and the repeats of a card in the
+  /// session it was rated in ([recordRepeatReview]). See [ReviewLog].
   List<ReviewLogEntry> get reviewLog => List.unmodifiable(_reviewLog);
+
+  /// Logs a repeat of [card] rated [rating] at [at] (default: now): a card
+  /// rated again in the session that already rated it, as after Again. It
+  /// changes nothing else: not the card's schedule, its Again history, the
+  /// counts or the 24-hour limit. The entry is marked as not scheduled
+  /// ([ReviewLogEntry.scheduled]), and its before and after states are the
+  /// card's schedule as the first rating left it. Only while
+  /// [ReviewLog.enabled]. Pass the same [at] to [undoRepeatReview] or
+  /// [rerateRepeatReview].
+  ///
+  /// [language] is a [Lesson.languageKey], or else that of a lesson [card]
+  /// is in.
+  Future<void> recordRepeatReview(
+    SrsCard card,
+    SrsRating rating, {
+    required ReviewLogContext log,
+    DateTime? at,
+    String? language,
+  }) async {
+    if (!ReviewLog.enabled) return;
+    final now = at ?? DateTime.now();
+    // The card's previous rating, as logged: the session's first rating of
+    // it or its last repeat, which the card itself does not keep.
+    final lastReviewed =
+        _reviewLog.reversed
+            .where((entry) => entry.cardId == card.id && !entry.isImported)
+            .firstOrNull
+            ?.at ??
+        card.lastReviewed;
+    final state = ReviewCardState.of(card);
+    _reviewLog.add(
+      ReviewLogEntry(
+        at: now,
+        cardId: card.id,
+        wordId: log.wordId,
+        direction: card.direction,
+        language: language ?? _languageOfCard(card),
+        rating: rating,
+        session: log.session,
+        lastReviewed: lastReviewed,
+        before: state,
+        after: state,
+        thinkMs: log.thinkMs,
+        answerMs: log.answerMs,
+        scheduled: false,
+      ),
+    );
+    await StorageService.appendReviewLog(_reviewLog);
+  }
+
+  /// Takes back the entry [recordRepeatReview] logged at [at], when its
+  /// rating is undone.
+  Future<void> undoRepeatReview(DateTime at) async {
+    final logged = _reviewLog.length;
+    _reviewLog.removeWhere((entry) => entry.at == at && !entry.scheduled);
+    if (_reviewLog.length != logged) {
+      await StorageService.saveReviewLog(_reviewLog);
+    }
+  }
+
+  /// Gives the entry [recordRepeatReview] logged at [at] the rating [to],
+  /// when the repeat is re-rated. Its schedule stays, as the repeat's did.
+  Future<void> rerateRepeatReview(DateTime at, SrsRating to) async {
+    final logged = _reviewLog.indexWhere(
+      (entry) => entry.at == at && !entry.scheduled,
+    );
+    if (logged < 0 || _reviewLog[logged].rating == to) return;
+    final entry = _reviewLog[logged];
+    _reviewLog[logged] = entry.rerated(to, entry.after);
+    await StorageService.saveReviewLog(_reviewLog);
+  }
 
   /// Takes back what [recordCardReview] counted for the review made [at] and
   /// rated [rating], when its rating is undone: one review on that day and

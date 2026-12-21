@@ -31,6 +31,12 @@ class ReviewHistoryRecord implements SessionUndoEntry {
   /// the session, or mistakes practice).
   DateTime? countedAt;
 
+  /// When this repeat in the session was logged by
+  /// [AppProvider.recordRepeatReview], so that undo and re-rating can find
+  /// its entry in the review log. Null for a first rating, for practice and
+  /// while the log is off.
+  DateTime? repeatLoggedAt;
+
   ReviewHistoryRecord({
     required this.queueIndex,
     required this.card,

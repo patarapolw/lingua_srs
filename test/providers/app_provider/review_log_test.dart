@@ -177,6 +177,137 @@ void main() {
     expect(entry.before!.interval, 6);
   });
 
+  group('a repeat in the session (#339)', () {
+    const repeatContext = ReviewLogContext(
+      session: ReviewSessionKind.review,
+      wordId: 'v-apple',
+      thinkMs: 1500,
+      answerMs: 600,
+    );
+
+    test('adds one entry marked as not scheduled, and changes nothing '
+        'else', () async {
+      final card = reviewedCard();
+      final first = DateTime.now();
+      await provider.recordCardReview(
+        card,
+        SrsRating.again,
+        at: first,
+        log: context,
+      );
+      final cardAfterFirst = card.toJson();
+      final reviewCounts = Map.of(provider.dailyReviewCounts);
+      final ratingCounts = provider.dailyRatingCounts.map(
+        (day, counts) => MapEntry(day, Map.of(counts)),
+      );
+      final reviewsLeft = provider.remainingReviews24hOf('ko');
+      final repeatAt = first.add(const Duration(minutes: 4));
+
+      await provider.recordRepeatReview(
+        card,
+        SrsRating.good,
+        at: repeatAt,
+        log: repeatContext,
+      );
+
+      expect(provider.reviewLog, hasLength(2));
+      final repeat = provider.reviewLog.last;
+      expect(repeat.scheduled, isFalse);
+      expect(provider.reviewLog.first.scheduled, isTrue);
+      expect(repeat.at, repeatAt);
+      expect(repeat.cardId, card.id);
+      expect(repeat.wordId, 'v-apple');
+      expect(repeat.language, 'ko');
+      expect(repeat.rating, SrsRating.good);
+      expect(repeat.session, ReviewSessionKind.review);
+      expect((repeat.thinkMs, repeat.answerMs), (1500, 600));
+      expect(repeat.lastReviewed, first);
+      expect(repeat.elapsedDays, closeTo(4 / Duration.minutesPerDay, 0.001));
+      // Both states are the schedule the first rating gave.
+      expect(repeat.before!.toJson(), provider.reviewLog.first.after.toJson());
+      expect(repeat.after.toJson(), repeat.before!.toJson());
+      expect(repeat.toJson()['scheduled'], false);
+
+      expect(card.toJson(), cardAfterFirst); // againHistory included
+      expect(provider.dailyReviewCounts, reviewCounts);
+      expect(provider.dailyRatingCounts, ratingCounts);
+      expect(provider.remainingReviews24hOf('ko'), reviewsLeft);
+      expect(
+        (await StorageService.loadReviewLog()).map((e) => e.toJson()),
+        provider.reviewLog.map((e) => e.toJson()),
+      );
+    });
+
+    test('a second repeat counts its days from the first', () async {
+      final card = reviewedCard();
+      final first = DateTime.now();
+      await provider.recordCardReview(
+        card,
+        SrsRating.again,
+        at: first,
+        log: context,
+      );
+      final repeat1 = first.add(const Duration(minutes: 3));
+      await provider.recordRepeatReview(
+        card,
+        SrsRating.again,
+        at: repeat1,
+        log: repeatContext,
+      );
+      await provider.recordRepeatReview(
+        card,
+        SrsRating.good,
+        at: repeat1.add(const Duration(minutes: 2)),
+        log: repeatContext,
+      );
+
+      expect(provider.reviewLog.last.lastReviewed, repeat1);
+    });
+
+    test('undo removes only the repeat, and re-rating replaces its '
+        'rating', () async {
+      final card = reviewedCard();
+      final first = DateTime.now();
+      await provider.recordCardReview(
+        card,
+        SrsRating.again,
+        at: first,
+        log: context,
+      );
+      final repeatAt = first.add(const Duration(minutes: 4));
+      await provider.recordRepeatReview(
+        card,
+        SrsRating.again,
+        at: repeatAt,
+        log: repeatContext,
+      );
+
+      await provider.rerateRepeatReview(repeatAt, SrsRating.good);
+      expect(provider.reviewLog, hasLength(2));
+      expect(provider.reviewLog.last.rating, SrsRating.good);
+      expect(provider.reviewLog.last.scheduled, isFalse);
+      expect(
+        (await StorageService.loadReviewLog()).last.rating,
+        SrsRating.good,
+      );
+
+      await provider.undoRepeatReview(repeatAt);
+      expect(provider.reviewLog.single.at, first);
+      expect((await StorageService.loadReviewLog()).single.at, first);
+    });
+
+    test('nothing is recorded when the log is off', () async {
+      final card = reviewedCard();
+      ReviewLog.enabled = false;
+      await provider.recordRepeatReview(
+        card,
+        SrsRating.good,
+        log: repeatContext,
+      );
+      expect(provider.reviewLog, isEmpty);
+    });
+  });
+
   test('a review without a log context, as in tests and practice, adds '
       'nothing', () async {
     await provider.recordCardReview(reviewedCard(), SrsRating.good);
