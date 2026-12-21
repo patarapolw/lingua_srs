@@ -4,6 +4,8 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:yaml/yaml.dart';
 
+import '../../tool/git_describe.dart' show branchOf;
+
 /// The editors' configurations that build an app to keep (with the sync
 /// server or the logs) pass `build/git_describe.json`, which
 /// `tool/git_describe.dart` writes first, so *About* shows the commit a build
@@ -84,7 +86,7 @@ void main() {
     }
   });
 
-  test('the tool writes GIT_DESCRIBE from git', () {
+  test('the tool writes GIT_DESCRIBE and GIT_BRANCH from git', () {
     // `dart` is a batch file on Windows, which only a shell runs.
     final result = Process.runSync('dart', [
       'tool/git_describe.dart',
@@ -98,10 +100,28 @@ void main() {
       '--always',
       '--dirty',
     ]);
-    expect(written.keys, ['GIT_DESCRIBE']);
+    expect(written.keys, ['GIT_DESCRIBE', 'GIT_BRANCH']);
     if (git.exitCode == 0) {
       expect(written['GIT_DESCRIBE'], (git.stdout as String).trim());
     }
+    final branch = Process.runSync('git', ['branch', '--show-current']);
+    final checkedOut = (branch.stdout as String).trim();
+    // CI's pull request runs are on a merge commit with no branch.
+    if (branch.exitCode == 0 && checkedOut.isNotEmpty) {
+      expect(written['GIT_BRANCH'], checkedOut);
+    }
+  });
+
+  // #567: About says whether a build is from main or a working branch.
+  test('the branch is the one checked out, else the pull request\'s', () {
+    const pr = {'GITHUB_HEAD_REF': 'feat-567-about-shows-branch'};
+    expect(branchOf('main', pr), 'main');
+    expect(branchOf('', pr), 'feat-567-about-shows-branch');
+    // A push's run has no head ref: GitHub sets it empty.
+    expect(branchOf('main', {'GITHUB_HEAD_REF': ''}), 'main');
+    // A tag checked out for a release has no branch.
+    expect(branchOf('', {'GITHUB_HEAD_REF': ''}), '');
+    expect(branchOf('', {}), '');
   });
 
   /// The steps of [job] in the workflow at [path].

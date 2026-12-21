@@ -34,14 +34,16 @@ A device that has a build signed with the debug key can't install one signed wit
 ## Building
 
 ```sh
-flutter build apk --release --dart-define=GIT_DESCRIBE=$(git describe --tags --always --dirty)
+flutter build apk --release --dart-define=GIT_DESCRIBE=$(git describe --tags --always --dirty) --dart-define=GIT_BRANCH=$(git branch --show-current)
 ```
 
 Release builds don't include sync, so leave out `--dart-define-from-file=env.json` (see [using sync](sync-guide.md)).
 
-`GIT_DESCRIBE` says which commit a build is from. *About* in Settings shows it after the version, as in `LinguaSRS 1.0.0 (v1.0.0-45-gb3cdd30)`, unless it is that version's own tag, as on a release built from its tag. A build from the wrong commit, or with uncommitted changes (`-dirty`), shows it there.
+`GIT_DESCRIBE` says which commit a build is from, and `GIT_BRANCH` which branch. *About* in Settings shows them after the version, as in `LinguaSRS 1.0.0 (v1.0.0-45-gb3cdd30 on main)`, unless the commit is that version's own tag, as on a release built from its tag. A build from the wrong commit or branch, or with uncommitted changes (`-dirty`), shows it there.
 
-Pass it to builds you install yourself too. The `$(…)` works in Git Bash and PowerShell, not in `cmd`. Editors pass it from a file: the `lingua_srs (sync server …)` and `(logging …)` configurations for VS Code, Android Studio and IntelliJ, and the VS Code build tasks, first run `dart tool/git_describe.dart`, which writes `build/git_describe.json`, then build with `--dart-define-from-file=build/git_describe.json`. The plain `lingua_srs` configurations don't, so their builds show the version alone. CI's web demo builds pass it too, so the live demo's About shows the commit it was deployed from. Publishing a release deploys the demo again (`web-demo.yml`), so once the release's tag exists, a demo built from that commit shows the version alone.
+On a detached HEAD, such as a tag checked out, `git branch --show-current` prints nothing, and About shows the commit alone.
+
+Pass it to builds you install yourself too. The `$(…)` works in Git Bash and PowerShell, not in `cmd`. Editors pass it from a file: the `lingua_srs (sync server …)` and `(logging …)` configurations for VS Code, Android Studio and IntelliJ, and the VS Code build tasks, first run `dart tool/git_describe.dart`, which writes both to `build/git_describe.json`, then build with `--dart-define-from-file=build/git_describe.json`. The plain `lingua_srs` configurations don't, so their builds show the version alone. CI's web demo builds pass it too, so the live demo's About shows the commit it was deployed from, on `main`. A pull request's run checks out a merge commit with no branch, so there the tool takes the pull request's branch from `GITHUB_HEAD_REF`. Publishing a release deploys the demo again (`web-demo.yml`), so once the release's tag exists, a demo built from that commit shows the version alone.
 
 Before uploading, check the signature with `apksigner` from the Android SDK's `build-tools`:
 
@@ -88,7 +90,7 @@ powershell -ExecutionPolicy Bypass -File tool\package_windows.ps1
 [`tool/package_windows.ps1`](../tool/package_windows.ps1):
 
 - runs `flutter clean` first, since icons added since the last build otherwise ship blank (#124);
-- builds with `flutter build windows --release` and `GIT_DESCRIBE`, and never with `env.json`, since release builds leave sync out;
+- builds with `flutter build windows --release`, `GIT_DESCRIBE` and `GIT_BRANCH`, and never with `env.json`, since release builds leave sync out;
 - copies `build\windows\x64\runner\Release` into a folder named `LinguaSRS`, with the Visual C++ runtime DLLs (`msvcp140.dll`, `vcruntime140.dll`, `vcruntime140_1.dll`), so the app starts on a PC that doesn't have the Visual C++ Redistributable;
 - zips that folder as `build\windows\LinguaSRS-<version>-windows-x64.zip`, with the version from `pubspec.yaml`, and prints the zip's SHA-256.
 
