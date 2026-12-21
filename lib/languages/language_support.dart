@@ -152,8 +152,7 @@ class LanguageSupport {
 
   /// [typed], what was typed on a reading card, checked against [answer],
   /// the reading it asks for, in a lesson of [language]; [word] is the word
-  /// as written. With [all], [answer]'s alternatives are all asked for (a
-  /// kanji's on'yomi), not one of them. Null when nothing was typed. By
+  /// as written. Null when nothing was typed. By
   /// default, whole answers compared after [normalizeReading]
   /// ([ReadingCheck.compare]).
   ReadingCheck? checkReading(
@@ -161,13 +160,11 @@ class LanguageSupport {
     String answer, {
     required String language,
     String word = '',
-    bool all = false,
   }) => ReadingCheck.compare(
     typed,
     answer,
     normalize: normalizeReading,
     forms: readingForms,
-    all: all,
   );
 
   /// The forms [reading], one alternative of a reading asked for, is right

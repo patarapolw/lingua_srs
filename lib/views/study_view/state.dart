@@ -84,8 +84,8 @@ abstract class _StudyViewStateBase extends State<StudyView> {
 
   /// What was typed on [item], a reading card, checked against the reading
   /// it asks for, by its language's rules ([LanguageSupport.checkReading]);
-  /// null when it is no reading card or nothing was typed. A kanji's
-  /// on'yomi or kun'yomi card asks for all its readings of that kind.
+  /// null when it is no reading card or nothing was typed. Any one of the
+  /// readings asked for is right (one of a kanji's on'yomi).
   ReadingCheck? _readingCheckOf(StudyCardItem item) {
     final direction = item.card.direction;
     if (!direction.isReading) return null;
@@ -100,7 +100,6 @@ abstract class _StudyViewStateBase extends State<StudyView> {
       answer,
       language: language,
       word: item.vocab.targetWord,
-      all: direction.answer != CardAnswer.reading,
     );
   }
 

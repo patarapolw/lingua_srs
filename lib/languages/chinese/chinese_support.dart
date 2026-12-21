@@ -99,9 +99,8 @@ class ChineseSupport extends LanguageSupport {
     String answer, {
     required String language,
     String word = '',
-    bool all = false,
   }) => isCantonese(language) || isWrittenIn(answer)
-      ? super.checkReading(typed, answer, language: language, all: all)
+      ? super.checkReading(typed, answer, language: language)
       : PinyinCheck.check(typed, answer, word: word);
 
   /// Tone numbers typed in Mandarin pinyin show as tone marks.

@@ -753,11 +753,11 @@ async function readingCards(app) {
       expect(!(await shows(/お茶/)), `the ${kind} card front shows a sentence`);
       await app.shot(`${kind}-front`);
       cut.push(...(await app.overflowing()));
-      // Typed and checked: on'yomi in hiragana, all of them asked for (from
-      // the kanji, one left out: Wrong, +1 more); kun'yomi as the stem or
-      // the whole word.
+      // Typed and checked: on'yomi in hiragana, one of them enough, but
+      // one of two typed wrong (from the kanji) is Wrong; kun'yomi as the
+      // stem or the whole word.
       const typed = {
-        'kanji-onyomi': ['いん', /Wrong/],
+        'kanji-onyomi': ['いん、えん', /Wrong/],
         'meaning-onyomi': ['おん、いん', /Right/],
         'kanji-kunyomi': ['の', /Right/],
         'meaning-kunyomi': ['のむ', /Right/],

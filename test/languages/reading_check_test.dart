@@ -5,14 +5,9 @@ import 'package:lingua_srs/languages/language_support.dart';
 /// Typed readings checked in any language: whole answers, after the
 /// language's own rules.
 void main() {
-  bool? right(
-    String language,
-    String typed,
-    String answer, {
-    bool all = false,
-  }) =>
+  bool? right(String language, String typed, String answer) =>
       LanguageSupport.of(language)
-          .checkReading(typed, answer, language: language, all: all)
+          .checkReading(typed, answer, language: language)
           ?.isRight;
 
   group('any language', () {
@@ -34,12 +29,10 @@ void main() {
       expect(right('fr', ' ', 'le chat'), isNull);
     });
 
-    test('every alternative asked for: all must be typed, in any order', () {
-      final check = LanguageSupport.of('ja')
-          .checkReading('ジキ', 'ショク / ジキ', language: 'ja', all: true)!;
-      expect(check.isRight, isFalse);
-      expect(check.text, 'ジキ (+1 more)');
-      expect(right('ja', 'じき、しょく', 'ショク / ジキ', all: true), isTrue);
+    test('a kanji\'s readings: any one of them is enough', () {
+      expect(right('ja', 'じき', 'ショク / ジキ'), isTrue);
+      expect(right('ja', 'じき、しょく', 'ショク / ジキ'), isTrue);
+      expect(right('ja', 'じき、ちょく', 'ショク / ジキ'), isFalse);
     });
   });
 
@@ -64,9 +57,7 @@ void main() {
       expect(right('ja', 'た.べる', 'た.べる'), isTrue);
       expect(right('ja', 'た', 'た.べる'), isTrue);
       expect(right('ja', 'べる', 'た.べる'), isFalse);
-      // Either form counts once for a reading asked for with the others.
-      expect(right('ja', 'た、く', 'た.べる / く.う', all: true), isTrue);
-      expect(right('ja', 'た、たべる', 'た.べる / く.う', all: true), isFalse);
+      expect(right('ja', 'く', 'た.べる / く.う'), isTrue);
     });
   });
 }

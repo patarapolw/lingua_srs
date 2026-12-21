@@ -39,17 +39,15 @@ class ReadingCheck {
   /// no rules of its own: each answer typed is right when it is the same as
   /// one of [answer]'s alternatives ([VocabItem.variantsOf]) once both are
   /// put through [normalize]; an alternative can be typed in any of the
-  /// [forms] it has (a kun'yomi `た.べる` as `たべる` or `た`). Several typed, split by [typedSeparators],
-  /// are right when each is; with [all], every alternative must be typed
-  /// too, in any order (a kanji's on'yomi card asks for all of them), and
-  /// the ones left out are counted at the end. Null when nothing was typed
-  /// or [answer] has nothing to check against.
+  /// [forms] it has (a kun'yomi `た.べる` as `たべる` or `た`). One
+  /// alternative is enough (one of a kanji's on'yomi); several typed, split
+  /// by [typedSeparators], are right when each is. Null when nothing was
+  /// typed or [answer] has nothing to check against.
   static ReadingCheck? compare(
     String typed,
     String answer, {
     required String Function(String text) normalize,
     Iterable<String> Function(String reading)? forms,
-    bool all = false,
   }) {
     // Each alternative, as the forms it can be typed in.
     final expected = [
@@ -67,22 +65,14 @@ class ReadingCheck {
     ];
     if (expected.isEmpty || answers.isEmpty) return null;
     final pieces = <CheckedPiece>[];
-    final found = <int>{};
     var allRight = true;
     for (final (index, text) in answers.indexed) {
       if (index > 0) pieces.add(const CheckedPiece(separator, right: true));
-      final at = expected.indexWhere(
+      final right = expected.any(
         (accepted) => accepted.contains(normalize(text)),
       );
-      final right = at >= 0;
-      if (right) found.add(at);
       allRight &= right;
       pieces.add(CheckedPiece(text, right: right));
-    }
-    if (all && found.length < expected.length) {
-      final missing = expected.length - found.length;
-      pieces.add(CheckedPiece(' (+$missing more)', right: false));
-      allRight = false;
     }
     return ReadingCheck(isRight: allRight, pieces: pieces);
   }

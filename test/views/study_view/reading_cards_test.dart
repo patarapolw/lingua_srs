@@ -250,13 +250,12 @@ vocabulary:
       cards: [onyomi, kunyomi]
 ''';
 
-  testWidgets('a kanji\'s on\'yomi card asks for all its on\'yomi, in '
+  testWidgets('a kanji\'s on\'yomi card takes any one of its on\'yomi, in '
       'hiragana or katakana', (tester) async {
     await openOnly(tester, kanjiLesson, CardDirection.wordToOnyomi);
     await answer(tester, 'しょく');
 
-    expect(find.textContaining('Wrong'), findsOneWidget);
-    expect(find.textContaining('(+1 more)'), findsOneWidget);
+    expect(find.textContaining('Right'), findsOneWidget);
   });
 
   testWidgets('on a phone, a kanji card\'s checked answer is shown in '
