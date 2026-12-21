@@ -1183,9 +1183,13 @@ async function wordsDot(app) {
 /// narrow window its tabs are Editor and Words: Words, not Preview, since
 /// the editor's own Edit | Preview switch shows the lesson's text rendered.
 /// Screenshots the Editor tab with its switch and the dot that says the
-/// Words tab was filled, the Words tab scrolled to its end, and the dot
-/// again once the text is edited. Wider, the editor and the words are side by side, without
-/// tabs, as before. Fails if anything reaches past the window's edge.
+/// Words tab was filled, and the dot again once the text is edited. Wider,
+/// the editor and the words are side by side, without tabs. At every size,
+/// the words scroll as one page: a summary (how many are new and how many
+/// already in the app, by section), then the words under their sections,
+/// each with its forms, readings, examples and cards. Screenshots a word
+/// of each kind and the page scrolled to its end, and fails if one never
+/// shows or anything reaches past the window's edge.
 async function importPreview(app) {
   await app.tap('Add Lessons');
   // The editor opens where its button was, and is named by no label:
@@ -1216,12 +1220,49 @@ async function importPreview(app) {
     expect(!(await app.page.getByRole('tab').count()), 'tabs on a wide window');
     await app.page.waitForTimeout(1000);
   }
+  // One page: a summary, then the words by section, each with its
+  // details. 食, 水, すし and 食べる are the demo's, with the same meanings;
+  // 行く has another, so it is new.
+  await app.text('3 new');
+  await app.text('4 already in the app');
+  await app.text('Kanji 1 · Nouns 3 · Verbs 2 · Adjectives 1');
   await app.shot('words');
   cut.push(...(await app.overflowing()));
-  const { height } = app.page.viewportSize();
+  const { width, height } = app.page.viewportSize();
+  // Wheel over the words, which a wide window shows on its right: the
+  // middle of the window is the editor there. As App.scroll does, by the
+  // square of the device pixel ratio, which Flutter divides the wheel by.
+  const ratio = profiles[app.kind].deviceScaleFactor ?? 1;
+  const scrollWords = async (dy) => {
+    await app.page.mouse.move(narrow ? width / 2 : width * 0.78, height / 2);
+    await app.page.mouse.wheel(0, dy * ratio * ratio);
+    await app.page.waitForTimeout(500);
+  };
+  // A word of each kind, scrolled into view: a kanji's readings and cards,
+  // a word already in the app with its example, a kana word's kanji, and
+  // a word's reading cards.
+  for (const [shows, name] of [
+    ["JA ➔ On'yomi, JA ➔ Kun'yomi", 'kanji'],
+    ['Water, please.', 'in-app'],
+    ['Kanji: 寿司', 'kana-with-kanji'],
+    ['JA ➔ Reading', 'reading-cards'],
+  ]) {
+    // Flutter scrolls itself and builds rows as they come into view:
+    // wheel down until the text is on screen.
+    const target = app.page.getByText(shows).first();
+    for (let i = 0; i < 12; i++) {
+      const box = (await target.count()) ? await target.boundingBox() : null;
+      if (box && box.y > 0 && box.y + box.height < height) break;
+      await scrollWords(height * 0.3);
+    }
+    const box = await target.boundingBox();
+    expect(box && box.y + box.height < height, `"${shows}" never showed`);
+    await app.shot(`word-${name}`);
+    cut.push(...(await app.overflowing()));
+  }
   let last;
   for (let i = 0; i < 8; i++) {
-    await app.scroll(height * 0.6);
+    await scrollWords(height * 0.6);
     const file = await app.shot('words-scrolled');
     cut.push(...(await app.overflowing()));
     const image = fs.readFileSync(file);
@@ -1244,6 +1285,53 @@ async function importPreview(app) {
     expect(await wordsDot(app), 'no dot on the Words tab once it was updated');
     await app.shot('editor-words-updated');
   }
+  expect(cut.length === 0, `past the screen's edge:\n  ${[...new Set(cut)].join('\n  ')}`);
+}
+
+/// The import screen's other states, which the new layout of a typed
+/// lesson's words leaves as they were: a lesson that doesn't parse shows
+/// its error in the red box, and picked files list their lessons with
+/// Check all and Uncheck all. Screenshots both, and fails if the files'
+/// list never shows or anything reaches past the window's edge.
+async function importOtherStates(app) {
+  const narrow = app.page.viewportSize().width < 700;
+  await app.tap('Add Lessons');
+  const opener = app.button('Tap to write Markdown');
+  const at = await opener.boundingBox();
+  await app.tap('Tap to write Markdown');
+  if (app.touch) await app.page.touchscreen.tap(at.x + 40, at.y + 40);
+  else await app.page.mouse.click(at.x + 40, at.y + 40);
+  await app.page.waitForTimeout(300);
+  // An example without its **emphasis**, which every example needs.
+  await app.page.keyboard.insertText(
+    '---\ntarget: ja\nvocabulary:\n  nouns:\n    - target: 水\n' +
+      '      meaning: water\n      examples:\n' +
+      '        - target: 水をください。\n          meaning: Water, please.\n' +
+      '---\n# Broken\n',
+  );
+  await app.page.waitForTimeout(1500);
+  if (narrow) await app.tap('Words', { role: 'tab', exact: true, settle: 1000 });
+  // The error is selectable text, which gives the page no text to find.
+  await app.page.waitForTimeout(1000);
+  await app.shot('parse-error');
+  const cut = await app.overflowing();
+
+  const [chooser] = await Promise.all([
+    app.page.waitForEvent('filechooser'),
+    app.tap(narrow ? 'Import Markdown, YAML' : 'Files'),
+  ]);
+  await chooser.setFiles(
+    [
+      { name: 'restaurant.md', text: previewLesson },
+      { name: 'drinks.md', text: '---\ntarget: ja\nvocabulary:\n  nouns:\n    - target: お茶\n      reading: おちゃ\n      meaning: tea\n---\n# Drinks\n' },
+    ].map(({ name, text }) => ({ name, mimeType: 'text/markdown', buffer: Buffer.from(text) })),
+  );
+  await app.page.waitForTimeout(1500);
+  await app.button('Check all').waitFor();
+  await app.button('Uncheck all').waitFor();
+  await app.text('Selected files ready');
+  await app.shot('files');
+  cut.push(...(await app.overflowing()));
   expect(cut.length === 0, `past the screen's edge:\n  ${[...new Set(cut)].join('\n  ')}`);
 }
 
@@ -2019,6 +2107,10 @@ const checks = {
   'fold-side-import-preview': importPreview,
   'desktop-import-preview': importPreview,
   'desktop-dark-import-preview': importPreview,
+  'phone-import-states': importOtherStates,
+  'phone-dark-import-states': importOtherStates,
+  'desktop-import-states': importOtherStates,
+  'desktop-dark-import-states': importOtherStates,
   'phone-reading-cards': readingCards,
   'fold-reading-cards': readingCards,
   'fold-side-reading-cards': readingCards,

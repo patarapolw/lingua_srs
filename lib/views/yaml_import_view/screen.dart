@@ -276,363 +276,373 @@ mixin _ScreenArea on _YamlImportViewStateBase {
             ),
           );
 
-          final preview = Padding(
-            padding: const EdgeInsets.all(16),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  'Validation & Preview',
-                  style: theme.textTheme.titleMedium?.copyWith(
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
-                const SizedBox(height: 12),
-
-                if (!vocabularyOnly && _directoryFiles.isEmpty)
-                  if (_nearMissHeading case final heading?)
-                    Container(
-                      width: double.infinity,
-                      margin: const EdgeInsets.only(bottom: 12),
-                      padding: const EdgeInsets.all(14),
-                      decoration: BoxDecoration(
-                        color: theme.colorScheme.tertiaryContainer,
-                        borderRadius: BorderRadius.circular(8),
-                      ),
-                      child: Text(
-                        'The heading "$heading" is read as lesson '
-                        'text, not as a list of words: only '
-                        '## Vocabulary starts a Vocabulary section. '
-                        'Rename it to ## Vocabulary for its words to '
-                        'be read.',
-                        style: TextStyle(
-                          color: theme.colorScheme.onTertiaryContainer,
+          // A typed lesson's words scroll as one page, with its summary
+          // and banners. Picked files, errors and an empty editor keep the
+          // column below.
+          final preview = _directoryFiles.isEmpty && _previewResult != null
+              ? ImportPreviewList(
+                  preview: _previewResult!,
+                  savedWords: _savedWords,
+                  leading: [
+                    // A phone's tab already names it.
+                    if (!narrow) ...[
+                      Text(
+                        'Validation & Preview',
+                        style: theme.textTheme.titleMedium?.copyWith(
+                          fontWeight: FontWeight.bold,
                         ),
                       ),
-                    ),
+                      const SizedBox(height: 12),
+                    ],
+                    if (!vocabularyOnly)
+                      if (_nearMissHeading case final heading?)
+                        _nearMissBanner(theme, heading),
+                    if (_errorMessage case final message?) ...[
+                      _errorBox(theme, message),
+                      const SizedBox(height: 12),
+                    ],
+                    if (_previewResult!.vocabularySection != null)
+                      _vocabularySectionWarning(theme, _previewResult!),
+                  ],
+                )
+              : Padding(
+                  padding: const EdgeInsets.all(16),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Validation & Preview',
+                        style: theme.textTheme.titleMedium?.copyWith(
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                      const SizedBox(height: 12),
 
-                if (_needsVocabulary && _directoryFiles.isEmpty)
-                  _noVocabularyBanner(theme),
-                if (_languageUnknown && _directoryFiles.isEmpty)
-                  _unknownLanguageBanner(theme),
+                      if (!vocabularyOnly && _directoryFiles.isEmpty)
+                        if (_nearMissHeading case final heading?)
+                          _nearMissBanner(theme, heading),
 
-                if (_errorMessage != null)
-                  Container(
-                    width: double.infinity,
-                    padding: const EdgeInsets.all(14),
-                    decoration: BoxDecoration(
-                      color: theme.colorScheme.errorContainer,
-                      borderRadius: BorderRadius.circular(8),
-                    ),
-                    child: ConstrainedBox(
-                      constraints: const BoxConstraints(maxHeight: 320),
-                      child: SingleChildScrollView(
-                        child: SelectableText(
-                          _errorMessage!,
-                          style: TextStyle(
-                            color: theme.colorScheme.onErrorContainer,
+                      if (_needsVocabulary && _directoryFiles.isEmpty)
+                        _noVocabularyBanner(theme),
+                      if (_languageUnknown && _directoryFiles.isEmpty)
+                        _unknownLanguageBanner(theme),
+
+                      if (_errorMessage case final message?)
+                        _errorBox(theme, message),
+
+                      if (_canWriteBack)
+                        CheckboxListTile(
+                          dense: true,
+                          contentPadding: EdgeInsets.zero,
+                          controlAffinity: ListTileControlAffinity.leading,
+                          value: _writeBack,
+                          onChanged: _isParsing
+                              ? null
+                              : (checked) => setState(
+                                  () => _writeBack = checked ?? false,
+                                ),
+                          title: const Text(
+                            'Write words from the app back to the files',
+                          ),
+                          subtitle: Text(
+                            '${_staleFiles == 0
+                                ? ''
+                                : _staleFiles == 1
+                                ? '1 unchanged file no longer matches the '
+                                      'words in the app. '
+                                : '$_staleFiles unchanged files no longer '
+                                      'match the words in the app. '}'
+                            'Words and examples edited or added in the app '
+                            'are written to the vocabulary in each '
+                            'file\'s frontmatter, for imported files after '
+                            'they are merged. Lesson text is not touched.',
                           ),
                         ),
-                      ),
-                    ),
-                  ),
 
-                if (_canWriteBack)
-                  CheckboxListTile(
-                    dense: true,
-                    contentPadding: EdgeInsets.zero,
-                    controlAffinity: ListTileControlAffinity.leading,
-                    value: _writeBack,
-                    onChanged: _isParsing
-                        ? null
-                        : (checked) =>
-                              setState(() => _writeBack = checked ?? false),
-                    title: const Text(
-                      'Write words from the app back to the files',
-                    ),
-                    subtitle: Text(
-                      '${_staleFiles == 0
-                          ? ''
-                          : _staleFiles == 1
-                          ? '1 unchanged file no longer matches the '
-                                'words in the app. '
-                          : '$_staleFiles unchanged files no longer '
-                                'match the words in the app. '}'
-                      'Words and examples edited or added in the app '
-                      'are written to the vocabulary in each '
-                      'file\'s frontmatter, for imported files after '
-                      'they are merged. Lesson text is not touched.',
-                    ),
-                  ),
-
-                if (_directoryFiles.isNotEmpty) ...[
-                  Row(
-                    children: [
-                      Expanded(
-                        child: Text(
-                          '${_directoryFiles.length} lessons found; '
-                          '${_selectedDirectoryPaths.length} selected.',
+                      if (_directoryFiles.isNotEmpty) ...[
+                        Row(
+                          children: [
+                            Expanded(
+                              child: Text(
+                                '${_directoryFiles.length} lessons found; '
+                                '${_selectedDirectoryPaths.length} selected.',
+                              ),
+                            ),
+                            TextButton(
+                              onPressed: _isParsing
+                                  ? null
+                                  : () => setState(() {
+                                      _selectedDirectoryPaths
+                                        ..clear()
+                                        ..addAll(
+                                          _directoryFiles.map(
+                                            (file) => file.sourceKey,
+                                          ),
+                                        );
+                                    }),
+                              child: const Text('Check all'),
+                            ),
+                            TextButton(
+                              onPressed: _isParsing
+                                  ? null
+                                  : () =>
+                                        setState(_selectedDirectoryPaths.clear),
+                              child: const Text('Uncheck all'),
+                            ),
+                          ],
                         ),
-                      ),
-                      TextButton(
-                        onPressed: _isParsing
-                            ? null
-                            : () => setState(() {
-                                _selectedDirectoryPaths
-                                  ..clear()
-                                  ..addAll(
-                                    _directoryFiles.map(
-                                      (file) => file.sourceKey,
+                        Card(
+                          child: Padding(
+                            padding: const EdgeInsets.all(16),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  '$_importSourceLabel ready',
+                                  style: theme.textTheme.titleLarge?.copyWith(
+                                    fontWeight: FontWeight.bold,
+                                  ),
+                                ),
+                                const SizedBox(height: 8),
+                                Text(
+                                  '${_directoryFiles.length} lessons found; '
+                                  '${_selectedDirectoryPaths.length} selected, '
+                                  '$_directorySkipped files skipped and '
+                                  '$_directoryUnchanged unchanged.',
+                                ),
+                                if (_directorySkippedPaths.isNotEmpty) ...[
+                                  const SizedBox(height: 4),
+                                  Text(
+                                    _skippedNote(_directorySkippedPaths).trim(),
+                                    style: TextStyle(
+                                      color: theme.colorScheme.tertiary,
                                     ),
-                                  );
-                              }),
-                        child: const Text('Check all'),
-                      ),
-                      TextButton(
-                        onPressed: _isParsing
-                            ? null
-                            : () => setState(_selectedDirectoryPaths.clear),
-                        child: const Text('Uncheck all'),
-                      ),
+                                  ),
+                                ],
+                                if (wordsWithoutMeaningNote(_directoryFiles)
+                                    case final note?) ...[
+                                  const SizedBox(height: 4),
+                                  ConstrainedBox(
+                                    constraints: const BoxConstraints(
+                                      maxHeight: 120,
+                                    ),
+                                    child: SingleChildScrollView(
+                                      child: SelectableText(
+                                        note,
+                                        style: TextStyle(
+                                          color: theme.colorScheme.tertiary,
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                                const SizedBox(height: 4),
+                                const Text(
+                                  'Matching lessons and vocabulary will be updated '
+                                  'in place. Existing vocabulary SRS progress will '
+                                  'be preserved; unmatched vocabulary will be kept.',
+                                ),
+                                if (_directoryErrors.isNotEmpty) ...[
+                                  const SizedBox(height: 8),
+                                  Text(
+                                    '${_directoryErrors.length} files could not be '
+                                    'parsed and will not be imported.',
+                                    style: TextStyle(
+                                      color: theme.colorScheme.error,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 4),
+                                  ConstrainedBox(
+                                    constraints: const BoxConstraints(
+                                      maxHeight: 200,
+                                    ),
+                                    child: SingleChildScrollView(
+                                      child: SelectableText(
+                                        describeImportErrors(
+                                          '',
+                                          _directoryErrors,
+                                        ).trim(),
+                                        style: theme.textTheme.bodySmall
+                                            ?.copyWith(
+                                              color: theme.colorScheme.error,
+                                            ),
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ],
+                            ),
+                          ),
+                        ),
+                        const SizedBox(height: 16),
+                        Text(
+                          'Lessons Preview:',
+                          style: theme.textTheme.titleSmall?.copyWith(
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                        const SizedBox(height: 8),
+                        Expanded(
+                          child: ListView.builder(
+                            itemCount: _directoryFiles.length,
+                            itemBuilder: (context, index) {
+                              final file = _directoryFiles[index];
+                              final lesson = file.preview.lesson;
+                              return Card(
+                                margin: const EdgeInsets.symmetric(vertical: 4),
+                                child: ListTile(
+                                  dense: true,
+                                  leading: Checkbox(
+                                    value: _selectedDirectoryPaths.contains(
+                                      file.sourceKey,
+                                    ),
+                                    onChanged: (checked) => setState(() {
+                                      if (checked == true) {
+                                        _selectedDirectoryPaths.add(
+                                          file.sourceKey,
+                                        );
+                                      } else {
+                                        _selectedDirectoryPaths.remove(
+                                          file.sourceKey,
+                                        );
+                                      }
+                                    }),
+                                  ),
+                                  title: Text(lesson.displayTitle),
+                                  subtitle: Text(
+                                    '${lesson.effectiveUnitTitle ?? file.path} · '
+                                    '${lesson.vocabularies.length} vocabulary items'
+                                    '${switch (file.wordsWithoutMeaning.length) {
+                                      0 => '',
+                                      final count => ' · $count without a meaning',
+                                    }}'
+                                    '${file.preview.wordsFromSection
+                                        ? ' · no frontmatter: words read from ## Vocabulary'
+                                        : file.preview.vocabularySection == null
+                                        ? ''
+                                        : ' · ## Vocabulary section will be removed; '
+                                              'paste the file into the editor to move its words to the frontmatter'}',
+                                  ),
+                                ),
+                              );
+                            },
+                          ),
+                        ),
+                      ] else if (_previewResult != null) ...[
+                        if (_previewResult!.vocabularySection != null)
+                          _vocabularySectionWarning(theme, _previewResult!),
+                        Card(
+                          elevation: 0,
+                          color: theme.colorScheme.surfaceContainerHighest
+                              .withValues(alpha: 0.5),
+                          child: Padding(
+                            padding: const EdgeInsets.all(16),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  _previewResult!.lesson.displayTitle,
+                                  style: theme.textTheme.titleLarge?.copyWith(
+                                    fontWeight: FontWeight.bold,
+                                  ),
+                                ),
+                                if (_previewResult!.lesson.effectiveUnitTitle !=
+                                    null) ...[
+                                  const SizedBox(height: 4),
+                                  Text(
+                                    _previewResult!.lesson.effectiveUnitTitle!,
+                                    style: theme.textTheme.labelLarge?.copyWith(
+                                      color: theme.colorScheme.primary,
+                                    ),
+                                  ),
+                                ],
+                                const SizedBox(height: 8),
+                                Wrap(
+                                  spacing: 8,
+                                  runSpacing: 8,
+                                  children: [
+                                    Chip(
+                                      // The lesson's language, and that of its
+                                      // meanings when it names one (#352).
+                                      key: const ValueKey('preview-languages'),
+                                      avatar: const Icon(
+                                        Icons.language,
+                                        size: 16,
+                                      ),
+                                      label: Text(
+                                        _previewResult!.lesson.directionLabel(
+                                          toNative: true,
+                                        ),
+                                      ),
+                                    ),
+                                    Chip(
+                                      avatar: const Icon(Icons.style, size: 16),
+                                      label: Text(
+                                        '${_previewResult!.lesson.vocabularies.length} Vocabs',
+                                      ),
+                                    ),
+                                    Chip(
+                                      avatar: const Icon(
+                                        Icons.format_quote,
+                                        size: 16,
+                                      ),
+                                      label: Text(
+                                        '${_previewResult!.sentences.length} Pooled Sentences',
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                        const SizedBox(height: 16),
+                        Text(
+                          'Vocabulary Items Preview:',
+                          style: theme.textTheme.titleSmall?.copyWith(
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                        const SizedBox(height: 8),
+                        Expanded(
+                          child: ListView.builder(
+                            itemCount:
+                                _previewResult!.lesson.vocabularies.length,
+                            itemBuilder: (context, idx) {
+                              final v =
+                                  _previewResult!.lesson.vocabularies[idx];
+                              return Card(
+                                margin: const EdgeInsets.symmetric(vertical: 4),
+                                child: ListTile(
+                                  dense: true,
+                                  title: Text(
+                                    v.targetWord,
+                                    style: const TextStyle(
+                                      fontWeight: FontWeight.bold,
+                                      fontSize: 16,
+                                    ),
+                                  ),
+                                  subtitle: Text(v.translation),
+                                  trailing: Chip(
+                                    label: Text(v.pos),
+                                    visualDensity: VisualDensity.compact,
+                                  ),
+                                ),
+                              );
+                            },
+                          ),
+                        ),
+                      ] else if (_errorMessage == null &&
+                          !_languageUnknown &&
+                          !_needsVocabulary)
+                        const Expanded(
+                          child: Center(
+                            child: Text('Enter Markdown to see preview'),
+                          ),
+                        ),
                     ],
                   ),
-                  Card(
-                    child: Padding(
-                      padding: const EdgeInsets.all(16),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            '$_importSourceLabel ready',
-                            style: theme.textTheme.titleLarge?.copyWith(
-                              fontWeight: FontWeight.bold,
-                            ),
-                          ),
-                          const SizedBox(height: 8),
-                          Text(
-                            '${_directoryFiles.length} lessons found; '
-                            '${_selectedDirectoryPaths.length} selected, '
-                            '$_directorySkipped files skipped and '
-                            '$_directoryUnchanged unchanged.',
-                          ),
-                          if (_directorySkippedPaths.isNotEmpty) ...[
-                            const SizedBox(height: 4),
-                            Text(
-                              _skippedNote(_directorySkippedPaths).trim(),
-                              style: TextStyle(
-                                color: theme.colorScheme.tertiary,
-                              ),
-                            ),
-                          ],
-                          if (wordsWithoutMeaningNote(_directoryFiles)
-                              case final note?) ...[
-                            const SizedBox(height: 4),
-                            ConstrainedBox(
-                              constraints: const BoxConstraints(maxHeight: 120),
-                              child: SingleChildScrollView(
-                                child: SelectableText(
-                                  note,
-                                  style: TextStyle(
-                                    color: theme.colorScheme.tertiary,
-                                  ),
-                                ),
-                              ),
-                            ),
-                          ],
-                          const SizedBox(height: 4),
-                          const Text(
-                            'Matching lessons and vocabulary will be updated '
-                            'in place. Existing vocabulary SRS progress will '
-                            'be preserved; unmatched vocabulary will be kept.',
-                          ),
-                          if (_directoryErrors.isNotEmpty) ...[
-                            const SizedBox(height: 8),
-                            Text(
-                              '${_directoryErrors.length} files could not be '
-                              'parsed and will not be imported.',
-                              style: TextStyle(color: theme.colorScheme.error),
-                            ),
-                            const SizedBox(height: 4),
-                            ConstrainedBox(
-                              constraints: const BoxConstraints(maxHeight: 200),
-                              child: SingleChildScrollView(
-                                child: SelectableText(
-                                  describeImportErrors(
-                                    '',
-                                    _directoryErrors,
-                                  ).trim(),
-                                  style: theme.textTheme.bodySmall?.copyWith(
-                                    color: theme.colorScheme.error,
-                                  ),
-                                ),
-                              ),
-                            ),
-                          ],
-                        ],
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 16),
-                  Text(
-                    'Lessons Preview:',
-                    style: theme.textTheme.titleSmall?.copyWith(
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                  Expanded(
-                    child: ListView.builder(
-                      itemCount: _directoryFiles.length,
-                      itemBuilder: (context, index) {
-                        final file = _directoryFiles[index];
-                        final lesson = file.preview.lesson;
-                        return Card(
-                          margin: const EdgeInsets.symmetric(vertical: 4),
-                          child: ListTile(
-                            dense: true,
-                            leading: Checkbox(
-                              value: _selectedDirectoryPaths.contains(
-                                file.sourceKey,
-                              ),
-                              onChanged: (checked) => setState(() {
-                                if (checked == true) {
-                                  _selectedDirectoryPaths.add(file.sourceKey);
-                                } else {
-                                  _selectedDirectoryPaths.remove(
-                                    file.sourceKey,
-                                  );
-                                }
-                              }),
-                            ),
-                            title: Text(lesson.displayTitle),
-                            subtitle: Text(
-                              '${lesson.effectiveUnitTitle ?? file.path} · '
-                              '${lesson.vocabularies.length} vocabulary items'
-                              '${switch (file.wordsWithoutMeaning.length) {
-                                0 => '',
-                                final count => ' · $count without a meaning',
-                              }}'
-                              '${file.preview.wordsFromSection
-                                  ? ' · no frontmatter: words read from ## Vocabulary'
-                                  : file.preview.vocabularySection == null
-                                  ? ''
-                                  : ' · ## Vocabulary section will be removed; '
-                                        'paste the file into the editor to move its words to the frontmatter'}',
-                            ),
-                          ),
-                        );
-                      },
-                    ),
-                  ),
-                ] else if (_previewResult != null) ...[
-                  if (_previewResult!.vocabularySection != null)
-                    _vocabularySectionWarning(theme, _previewResult!),
-                  Card(
-                    elevation: 0,
-                    color: theme.colorScheme.surfaceContainerHighest.withValues(
-                      alpha: 0.5,
-                    ),
-                    child: Padding(
-                      padding: const EdgeInsets.all(16),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            _previewResult!.lesson.displayTitle,
-                            style: theme.textTheme.titleLarge?.copyWith(
-                              fontWeight: FontWeight.bold,
-                            ),
-                          ),
-                          if (_previewResult!.lesson.effectiveUnitTitle !=
-                              null) ...[
-                            const SizedBox(height: 4),
-                            Text(
-                              _previewResult!.lesson.effectiveUnitTitle!,
-                              style: theme.textTheme.labelLarge?.copyWith(
-                                color: theme.colorScheme.primary,
-                              ),
-                            ),
-                          ],
-                          const SizedBox(height: 8),
-                          Wrap(
-                            spacing: 8,
-                            runSpacing: 8,
-                            children: [
-                              Chip(
-                                // The lesson's language, and that of its
-                                // meanings when it names one (#352).
-                                key: const ValueKey('preview-languages'),
-                                avatar: const Icon(Icons.language, size: 16),
-                                label: Text(
-                                  _previewResult!.lesson.directionLabel(
-                                    toNative: true,
-                                  ),
-                                ),
-                              ),
-                              Chip(
-                                avatar: const Icon(Icons.style, size: 16),
-                                label: Text(
-                                  '${_previewResult!.lesson.vocabularies.length} Vocabs',
-                                ),
-                              ),
-                              Chip(
-                                avatar: const Icon(
-                                  Icons.format_quote,
-                                  size: 16,
-                                ),
-                                label: Text(
-                                  '${_previewResult!.sentences.length} Pooled Sentences',
-                                ),
-                              ),
-                            ],
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 16),
-                  Text(
-                    'Vocabulary Items Preview:',
-                    style: theme.textTheme.titleSmall?.copyWith(
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                  Expanded(
-                    child: ListView.builder(
-                      itemCount: _previewResult!.lesson.vocabularies.length,
-                      itemBuilder: (context, idx) {
-                        final v = _previewResult!.lesson.vocabularies[idx];
-                        return Card(
-                          margin: const EdgeInsets.symmetric(vertical: 4),
-                          child: ListTile(
-                            dense: true,
-                            title: Text(
-                              v.targetWord,
-                              style: const TextStyle(
-                                fontWeight: FontWeight.bold,
-                                fontSize: 16,
-                              ),
-                            ),
-                            subtitle: Text(v.translation),
-                            trailing: Chip(
-                              label: Text(v.pos),
-                              visualDensity: VisualDensity.compact,
-                            ),
-                          ),
-                        );
-                      },
-                    ),
-                  ),
-                ] else if (_errorMessage == null &&
-                    !_languageUnknown &&
-                    !_needsVocabulary)
-                  const Expanded(
-                    child: Center(child: Text('Enter Markdown to see preview')),
-                  ),
-              ],
-            ),
-          );
+                );
 
           if (narrow) {
             return Column(
@@ -697,6 +707,45 @@ mixin _ScreenArea on _YamlImportViewStateBase {
       ),
     );
   }
+
+  /// Says that [heading], such as `## Vocabularies`, is not read as a
+  /// Vocabulary section.
+  Widget _nearMissBanner(ThemeData theme, String heading) => Container(
+    width: double.infinity,
+    margin: const EdgeInsets.only(bottom: 12),
+    padding: const EdgeInsets.all(14),
+    decoration: BoxDecoration(
+      color: theme.colorScheme.tertiaryContainer,
+      borderRadius: BorderRadius.circular(8),
+    ),
+    child: Text(
+      'The heading "$heading" is read as lesson '
+      'text, not as a list of words: only '
+      '## Vocabulary starts a Vocabulary section. '
+      'Rename it to ## Vocabulary for its words to '
+      'be read.',
+      style: TextStyle(color: theme.colorScheme.onTertiaryContainer),
+    ),
+  );
+
+  /// The parse or import error [message], scrolling when long.
+  Widget _errorBox(ThemeData theme, String message) => Container(
+    width: double.infinity,
+    padding: const EdgeInsets.all(14),
+    decoration: BoxDecoration(
+      color: theme.colorScheme.errorContainer,
+      borderRadius: BorderRadius.circular(8),
+    ),
+    child: ConstrainedBox(
+      constraints: const BoxConstraints(maxHeight: 320),
+      child: SingleChildScrollView(
+        child: SelectableText(
+          message,
+          style: TextStyle(color: theme.colorScheme.onErrorContainer),
+        ),
+      ),
+    ),
+  );
 
   bool get _isDesktop =>
       !kIsWeb && (Platform.isWindows || Platform.isMacOS || Platform.isLinux);

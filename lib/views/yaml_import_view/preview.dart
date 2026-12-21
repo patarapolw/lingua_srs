@@ -67,8 +67,14 @@ mixin _PreviewArea on _YamlImportViewStateBase {
         language: _chosenLanguage,
       );
       if (!mounted || generation != _parseGeneration) return;
+      final savedWords =
+          context.read<AppProvider?>()?.savedWordsAmong(
+            parsed.result.lesson.vocabularies,
+          ) ??
+          const <String, VocabItem>{};
       setState(() {
         _markWordsUpdated();
+        _savedWords = savedWords;
         _errorMessage = null;
         _needsVocabulary = false;
         _languageUnknown = false;

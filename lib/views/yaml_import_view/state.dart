@@ -37,6 +37,11 @@ abstract class _YamlImportViewStateBase extends State<YamlImportView>
 
   List<SectionWord> _sectionNewWords = const [];
 
+  /// The saved words [_previewResult]'s words are linked to, by their ids
+  /// ([AppProvider.savedWordsAmong]), worked out with the preview: the
+  /// Words tab marks the others as new.
+  Map<String, VocabItem> _savedWords = const {};
+
   /// A heading such as `## Vocabularies` in the parsed text
   /// ([YamlParserService.nearMissVocabularyHeading]).
   String? _nearMissHeading;

@@ -386,11 +386,8 @@ The full lesson body.
     expect(find.text('Saludos'), findsWidgets);
     // The lesson doesn't say what its meanings are in: no EN is assumed.
     expect(
-      find.descendant(
-        of: find.byKey(const ValueKey('preview-languages')),
-        matching: find.text('ES'),
-      ),
-      findsOneWidget,
+      tester.widget<Text>(find.byKey(const ValueKey('preview-languages'))).data,
+      startsWith('ES · '),
     );
   });
 
@@ -652,7 +649,7 @@ vocabulary:
     );
     expect(importButton.onPressed, isNotNull);
     expect(
-      find.descendant(of: find.byType(ListTile), matching: find.text('pear')),
+      find.descendant(of: find.byType(Card), matching: find.text('pear')),
       findsOneWidget,
     );
   });
