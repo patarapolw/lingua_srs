@@ -85,23 +85,17 @@ void main() {
       expect(card().recentLapses, 0);
       expect(card().recentHistory, '');
       expect(card(lapses: 2).recentLapses, 2);
-      // However many it had, it never starts as a leech, and only new
-      // lapses make it one: each takes an old one off.
-      for (final lapses in [3, 7, 8, 30]) {
-        final c = card(lapses: lapses);
-        expect(c.recentLapses, SrsCard.leechLapses - 1);
-        expect(c.isLeech, isFalse);
-        for (var i = 1; i < SrsCard.leechLapses; i++) {
-          c.recordReviewOutcome(lapsed: true);
-          expect(c.recentLapses, SrsCard.leechLapses - 1);
-        }
-        c.recordReviewOutcome(lapsed: true);
-        expect(c.isLeech, isTrue, reason: '$lapses lapses, then 4 new ones');
-      }
+      // Below the old threshold of 8 it never starts as a leech.
+      expect(card(lapses: 7).recentLapses, SrsCard.leechLapses - 1);
+      expect(card(lapses: 7).isLeech, isFalse);
+      // A leech under the old rule stays one, with up to a window of lapses.
+      expect(card(lapses: 8).recentLapses, 8);
+      expect(card(lapses: 30).recentLapses, SrsCard.lapseWindow);
+      expect(card(lapses: 8).isLeech, isTrue);
     });
 
     test('each review right takes an old lapse off, until it is no leech', () {
-      final c = card(lapses: 12, history: '11111111');
+      final c = card(lapses: 12);
       var reviews = 0;
       while (c.isLeech) {
         c.recordReviewOutcome(lapsed: false);

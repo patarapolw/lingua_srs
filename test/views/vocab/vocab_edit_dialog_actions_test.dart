@@ -143,8 +143,8 @@ void main() {
       const ValueKey('card-status-targetToNative'),
       skipOffstage: false,
     );
-    // Its 9 lapses are from before recent lapses were kept: it starts with 3.
-    expect(tester.widget<Text>(status).data, 'Suspended · 3 recent lapses');
+    // Its 9 lapses are from before recent lapses were kept: 8 of them count.
+    expect(tester.widget<Text>(status).data, 'Suspended · 8 recent lapses');
     expect(
       tester
           .widget<Text>(
