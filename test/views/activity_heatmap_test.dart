@@ -1253,6 +1253,80 @@ void main() {
     );
   });
 
+  for (final (name, size) in [
+    ('a phone', const Size(360, 640)),
+    ('the foldable unfolded', const Size(750, 832)),
+    ('the foldable on its side', const Size(832, 750)),
+    ('a desktop window', const Size(1440, 900)),
+  ]) {
+    testWidgets('a leech row with its recent lapses fits $name', (
+      tester,
+    ) async {
+      tester.view.physicalSize = size;
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      final card = SrsCard(
+        id: 'leech-card',
+        direction: CardDirection.targetToNative,
+        status: SrsStatus.review,
+        interval: 6,
+        lapses: 12,
+        lapseHistory: '11111110',
+      );
+      provider.lessons.add(
+        Lesson(
+          targetLanguage: 'ja',
+          title: 'Words',
+          vocabularies: [
+            VocabItem(
+              targetWord: '寿司',
+              reading: 'すし',
+              translation: 'sushi, a dish of vinegared rice with fish',
+              pos: 'nouns',
+              cardTargetToNative: card,
+            ),
+          ],
+        ),
+      );
+      await tester.pumpWidget(
+        ChangeNotifierProvider<AppProvider>.value(
+          value: provider,
+          child: const MaterialApp(home: ActivityHeatmapView()),
+        ),
+      );
+
+      final count = find.text('7 recent lapses');
+      // The screen's own list, not the calendar's sideways scroll.
+      await tester.scrollUntilVisible(
+        count,
+        200,
+        scrollable: find
+            .descendant(
+              of: find.byType(ListView),
+              matching: find.byType(Scrollable),
+            )
+            .first,
+      );
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      for (final part in [count, find.byTooltip('Suspend'), find.text('寿司')]) {
+        final rect = tester.getRect(part);
+        expect(rect.left, greaterThanOrEqualTo(0));
+        expect(rect.right, lessThanOrEqualTo(size.width));
+      }
+      // The label stays on one line, left of the Suspend button.
+      expect(
+        tester.renderObject<RenderParagraph>(count).didExceedMaxLines,
+        isFalse,
+      );
+      expect(
+        tester.getRect(count).right,
+        lessThanOrEqualTo(tester.getRect(find.byTooltip('Suspend')).left),
+      );
+    });
+  }
+
   testWidgets('shows unique enabled leeches at the lapse threshold', (
     tester,
   ) async {
