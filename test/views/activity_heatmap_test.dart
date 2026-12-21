@@ -818,6 +818,7 @@ void main() {
     final card = SrsCard(
       direction: CardDirection.targetToNative,
       lapses: 8,
+      lapseHistory: '11110000',
       status: SrsStatus.review,
     );
     provider.lessons.add(
@@ -860,6 +861,7 @@ void main() {
     final card = SrsCard(
       direction: CardDirection.targetToNative,
       lapses: 8,
+      lapseHistory: '11110000',
       status: SrsStatus.review,
     );
     final vocab = VocabItem(
@@ -912,6 +914,7 @@ void main() {
             cardTargetToNative: SrsCard(
               direction: CardDirection.targetToNative,
               lapses: 8,
+              lapseHistory: '11110000',
               status: SrsStatus.review,
             ),
           ),
@@ -1335,6 +1338,7 @@ void main() {
       id: 'leech-card',
       direction: CardDirection.targetToNative,
       lapses: 8,
+      lapseHistory: '11110000',
       status: SrsStatus.review,
     );
     provider.lessons.addAll([
@@ -1407,8 +1411,7 @@ void main() {
     expect(find.byTooltip('Learning: 1 card'), findsOneWidget);
     expect(find.text('word'), findsOneWidget);
     expect(find.text('meaning'), findsOneWidget);
-    // A leech from before recent lapses were kept starts with 8.
-    expect(find.text('8 recent lapses'), findsOneWidget);
+    expect(find.text('4 recent lapses'), findsOneWidget);
     expect(find.text('duplicate'), findsNothing);
     expect(find.text('not-yet'), findsNothing);
     expect(find.text('disabled'), findsNothing);

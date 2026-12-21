@@ -216,11 +216,6 @@ class SrsCard {
   /// its last [lapseWindow] reviews.
   static const int leechLapses = 4;
 
-  /// The total [lapses] that made a leech before recent lapses were kept.
-  /// A card with this many and no [lapseHistory] yet stays a leech until
-  /// enough reviews show it is learned.
-  static const int _oldLeechLapses = 8;
-
   /// The outcome of the card's latest reviews as a learned card, oldest
   /// first, at most [lapseWindow] of them: `1` for a lapse, `0` for a review
   /// answered right. Reviews of a new card and of the 1 h relearning step
@@ -266,19 +261,18 @@ class SrsCard {
   bool get isActive => isEnabled && !isSuspended;
 
   /// [lapseHistory], or for a card without one, a history made from its
-  /// total [lapses]: as many lapses as it has, up to [leechLapses] - 1 so
-  /// that no card becomes a leech it wasn't before, or up to [lapseWindow]
-  /// for a card that already was one; then reviews answered right, to fill
-  /// the window. The lapses come first, as the oldest, so each review after
-  /// takes one of them off.
+  /// total [lapses]: as many lapses as it has, up to [leechLapses] - 1, then
+  /// reviews answered right, to fill the window. So no card starts as a
+  /// leech: a total counts every lapse the card ever had, and imports can
+  /// count every wrong answer, so it can't tell a card failing now from one
+  /// learned since (#565). The lapses come first, as the oldest, so each
+  /// review after takes one of them off, a new lapse included: only lapses
+  /// in its own reviews from now on make it a leech, as for any card.
   String get recentHistory => lapseHistory ?? _historyFromTotal(lapses);
 
   static String _historyFromTotal(int lapses) {
     if (lapses <= 0) return '';
-    final kept = min(
-      lapses,
-      lapses >= _oldLeechLapses ? lapseWindow : leechLapses - 1,
-    );
+    final kept = min(lapses, leechLapses - 1);
     return '1' * kept + '0' * (lapseWindow - kept);
   }
 

@@ -266,8 +266,8 @@ void main() {
         lapses: 10,
       );
       SrsService.processReview(card, SrsRating.good);
-      expect(card.lapseHistory, '11111110');
-      expect(card.recentLapses, 7);
+      expect(card.lapseHistory, '11000000');
+      expect(card.recentLapses, 2);
       expect(card.lapses, 10);
     });
 
