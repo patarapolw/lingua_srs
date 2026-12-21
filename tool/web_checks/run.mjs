@@ -1407,7 +1407,9 @@ async function wordsDot(app) {
 /// narrow window its tabs are Editor and Words: Words, not Preview, since
 /// the editor's own Edit | Preview switch shows the lesson's text rendered.
 /// Screenshots the Editor tab with its switch and the dot that says the
-/// Words tab was filled, and the dot again once the text is edited. Wider,
+/// Words tab was filled, Save opening the Words tab instead of importing
+/// the words not looked at yet, and the dot again once the text is
+/// edited. Wider,
 /// the editor and the words are side by side, without tabs. At every size,
 /// the words scroll as one page: a summary (how many are new and how many
 /// already in the app, by section), then the words under their sections,
@@ -1438,8 +1440,16 @@ async function importPreview(app) {
     // it says so, until it is opened.
     expect(await wordsDot(app), 'no dot on the Words tab once it was filled');
     await app.shot('editor-words-filled');
-    await app.tap('Words', { role: 'tab', exact: true, settle: 1000 });
+    // Save opens the words not looked at yet, rather than importing them:
+    // a second tap would.
+    await app.tap('Save', { exact: true, settle: 1000 });
+    await app.text('Check the words, then tap Save again to import.');
+    expect(
+      (await tab('Words').getAttribute('aria-selected')) === 'true',
+      'Save did not open the Words tab',
+    );
     expect(!(await wordsDot(app)), 'the dot stayed with the Words tab open');
+    await app.shot('save-opens-words');
   } else {
     expect(!(await app.page.getByRole('tab').count()), 'tabs on a wide window');
     await app.page.waitForTimeout(1000);
