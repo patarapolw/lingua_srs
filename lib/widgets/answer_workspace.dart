@@ -69,7 +69,38 @@ class _AnswerStroke {
   });
 }
 
-class _AnswerWorkspaceState extends State<AnswerWorkspace> {
+class _AnswerWorkspaceState extends State<AnswerWorkspace>
+    with WidgetsBindingObserver {
+  // The open box, to scroll it into view in full.
+  final _boxKey = GlobalKey();
+  final _fieldKey = GlobalKey();
+  final _fieldFocus = FocusNode();
+
+  // How far the box reaches past its field on each side, plus a margin:
+  // the field scrolls itself into view with this padding as it is typed
+  // in and as the keyboard opens, so the whole box comes into view.
+  EdgeInsets _scrollPadding = const EdgeInsets.all(20);
+
+  /// Measures [_scrollPadding] from the box and the field as laid out.
+  void _measureScrollPadding() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final box = _boxKey.currentContext?.findRenderObject() as RenderBox?;
+      final field = _fieldKey.currentContext?.findRenderObject() as RenderBox?;
+      if (!mounted || box == null || field == null) return;
+      if (!box.attached || !field.attached) return;
+      final top = field.localToGlobal(Offset.zero, ancestor: box).dy;
+      final bottom = box.size.height - top - field.size.height;
+      final padding = EdgeInsets.fromLTRB(20, top + 20, 20, bottom + 20);
+      if ((padding.top - _scrollPadding.top).abs() > 0.5 ||
+          (padding.bottom - _scrollPadding.bottom).abs() > 0.5) {
+        setState(() => _scrollPadding = padding);
+        // The box grew (a preview under the field) after the field last
+        // scrolled itself into view.
+        if (_fieldFocus.hasFocus) _showInFull();
+      }
+    });
+  }
+
   static const _colors = {
     'Black': Colors.black,
     'Blue': Colors.blue,
@@ -80,7 +111,10 @@ class _AnswerWorkspaceState extends State<AnswerWorkspace> {
   late final _textController = TextEditingController(text: widget.initialText);
   final _canvasKey = GlobalKey();
   final List<_AnswerStroke> _strokes = [];
-  late _AnswerMode _mode = _isDesktop || widget.typeFirst
+  // Typing on a computer, for a typed answer, or when something was typed
+  // already (the back of a card, showing what was typed on its front).
+  late _AnswerMode _mode =
+      _isDesktop || widget.typeFirst || widget.initialText.isNotEmpty
       ? _AnswerMode.type
       : _AnswerMode.draw;
   Color _color = Colors.black;
@@ -96,7 +130,54 @@ class _AnswerWorkspaceState extends State<AnswerWorkspace> {
   };
 
   @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    _fieldFocus.addListener(() {
+      if (_fieldFocus.hasFocus) _showInFull();
+    });
+    if (widget.result != null) _showInFull();
+  }
+
+  @override
+  void didUpdateWidget(AnswerWorkspace old) {
+    super.didUpdateWidget(old);
+    if (widget.result != null && old.result == null) _showInFull();
+  }
+
+  /// The keyboard opening or closing: a focused field's box stays in view.
+  @override
+  void didChangeMetrics() {
+    if (_fieldFocus.hasFocus) _showInFull();
+  }
+
+  /// Scrolls the whole box into view, its title down to the line under its
+  /// field, once laid out: when its field takes focus (and the keyboard
+  /// opens) and when it shows a checked answer, which must not be cut off
+  /// at the screen's edge or under the keyboard. As it is typed in, the
+  /// field keeps the box in view itself ([_scrollPadding]).
+  void _showInFull() {
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      for (final policy in [
+        ScrollPositionAlignmentPolicy.keepVisibleAtEnd,
+        ScrollPositionAlignmentPolicy.keepVisibleAtStart,
+      ]) {
+        final box = _boxKey.currentContext;
+        if (!mounted || box == null || !box.mounted) return;
+        await Scrollable.ensureVisible(
+          box,
+          alignmentPolicy: policy,
+          duration: const Duration(milliseconds: 200),
+          curve: Curves.easeOut,
+        );
+      }
+    });
+  }
+
+  @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _fieldFocus.dispose();
     _textController.dispose();
     super.dispose();
   }
@@ -174,7 +255,9 @@ class _AnswerWorkspaceState extends State<AnswerWorkspace> {
     }
 
     final theme = Theme.of(context);
+    _measureScrollPadding();
     return Container(
+      key: _boxKey,
       width: double.infinity,
       margin: const EdgeInsets.only(top: 16),
       padding: const EdgeInsets.all(12),
@@ -216,8 +299,11 @@ class _AnswerWorkspaceState extends State<AnswerWorkspace> {
           if (_mode == _AnswerMode.type)
             Focus(
               onKeyEvent: _handleTextKey,
+              key: _fieldKey,
               child: TextField(
                 key: const ValueKey('answer-text'),
+                focusNode: _fieldFocus,
+                scrollPadding: _scrollPadding,
                 controller: _textController,
                 autofocus: widget.typeFirst && widget.autofocus,
                 minLines: 1,

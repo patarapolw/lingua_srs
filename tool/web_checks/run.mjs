@@ -645,6 +645,26 @@ async function wordLessons(app) {
 }
 
 /// A Japanese lesson with reading cards turned on by its `cards:` (#470).
+/// Whether the checked answer on a reading card's back is in view in full:
+/// its *Your answer* title and its Right or Wrong between the top of the
+/// window and the rating buttons, which it must not fall under (#470).
+async function answerInFull(app) {
+  return app.page.evaluate(() => {
+    const nodes = [...document.querySelectorAll('flt-semantics')]
+      .map((e) => ({ label: e.getAttribute('aria-label') ?? e.textContent ?? '', rect: e.getBoundingClientRect() }))
+      .filter((n) => n.rect.height > 0);
+    const smallest = (pattern) =>
+      nodes
+        .filter((n) => pattern.test(n.label))
+        .sort((a, b) => a.rect.width * a.rect.height - b.rect.width * b.rect.height)[0];
+    const title = smallest(/Your answer/);
+    const verdict = smallest(/Right|Wrong/);
+    const again = smallest(/^Again/);
+    if (!title || !verdict || !again) return false;
+    return title.rect.top >= 0 && verdict.rect.bottom <= again.rect.top;
+  });
+}
+
 const readingLesson = {
   name: 'web-check-reading.md',
   text:
@@ -691,9 +711,14 @@ async function readingCards(app) {
     expect(await shows(pattern), `not shown: ${pattern}`);
   };
   const good = async () => {
-    const button = app.page.getByRole('button', { name: /^Good/ }).first();
-    if (app.touch) await button.tap();
-    else await button.click();
+    // Tapped where it is on screen, so Flutter hit-tests it, as a finger:
+    // the card's scrolled content (an audio button) can lie under the
+    // rating bar in the semantics tree, which Playwright takes as covering
+    // the button.
+    const box = await app.page.getByRole('button', { name: /^Good/ }).first().boundingBox();
+    const [x, y] = [box.x + box.width / 2, box.y + box.height / 2];
+    if (app.touch) await app.page.touchscreen.tap(x, y);
+    else await app.page.mouse.click(x, y);
     await app.page.waitForTimeout(900);
   };
   const seen = new Set();
@@ -745,6 +770,8 @@ async function readingCards(app) {
       await app.page.waitForTimeout(300);
       await app.page.keyboard.press('Enter');
       await waitFor(typed[1]);
+      await app.page.waitForTimeout(400);
+      expect(await answerInFull(app), `the ${kind} card's checked answer is not in view in full`);
       await app.shot(`${kind}-back`);
       cut.push(...(await app.overflowing()));
     } else if (await shows(/EN ➔ Reading/)) {
@@ -836,6 +863,8 @@ async function readingPinyin(app) {
         await type('shui3');
         await app.page.keyboard.press('Enter');
         await waitFor(/Wrong/);
+        await app.page.waitForTimeout(400);
+        expect(await answerInFull(app), 'the checked answer is not in view in full');
         await app.shot('wrong-back');
         cut.push(...(await app.overflowing()));
         // Enter gives Again: 誰's card comes back.

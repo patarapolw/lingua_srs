@@ -6,6 +6,7 @@ import 'package:lingua_srs/providers/app_provider.dart';
 import 'package:lingua_srs/services/audio/audio_service.dart';
 import 'package:lingua_srs/services/audio/tts_voice.dart';
 import 'package:lingua_srs/views/study_view.dart';
+import 'package:lingua_srs/widgets/answer_workspace.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
@@ -203,15 +204,16 @@ vocabulary:
   Future<void> openOnly(
     WidgetTester tester,
     String yaml,
-    CardDirection direction,
-  ) async {
+    CardDirection direction, {
+    Size size = const Size(1200, 2400),
+  }) async {
     final provider = await loadedProvider(tester);
     final lesson = (await tester.runAsync(() => provider.importYaml(yaml)))!;
     final word = only(lesson);
     for (final card in word.cards) {
       card.isEnabled = card.direction == direction;
     }
-    tester.view.physicalSize = const Size(1200, 2400);
+    tester.view.physicalSize = size;
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
@@ -255,6 +257,27 @@ vocabulary:
 
     expect(find.textContaining('Wrong'), findsOneWidget);
     expect(find.textContaining('(+1 more)'), findsOneWidget);
+  });
+
+  testWidgets('on a phone, a kanji card\'s checked answer is shown in '
+      'full', (tester) async {
+    await openOnly(
+      tester,
+      kanjiLesson,
+      CardDirection.wordToOnyomi,
+      size: const Size(360, 640),
+    );
+    await answer(tester, 'しょく');
+
+    final verdict = find.byKey(const ValueKey('typed-verdict'));
+    expect(verdict, findsOneWidget);
+    // The whole box, between the app bar and the rating bar.
+    final box = tester.getRect(find.byType(AnswerWorkspace));
+    expect(box.top, greaterThan(kToolbarHeight));
+    expect(
+      box.bottom,
+      lessThan(tester.getTopLeft(find.byKey(const ValueKey('rate-again'))).dy),
+    );
   });
 
   testWidgets('a kun\'yomi is right as its stem or the whole word', (

@@ -60,12 +60,14 @@ vocabulary:
           ),
         ],
         child: MaterialApp(
-          home: MediaQuery(
-            data: MediaQueryData(
-              size: size,
-              textScaler: TextScaler.linear(textScale),
+          // The window's own metrics (the keyboard's inset among them),
+          // with the text scaled.
+          home: Builder(
+            builder: (context) => MediaQuery(
+              data: MediaQuery.of(context)
+                  .copyWith(textScaler: TextScaler.linear(textScale)),
+              child: StudyView(lessonId: lesson.id),
             ),
-            child: StudyView(lessonId: lesson.id),
           ),
         ),
       ),
@@ -247,6 +249,37 @@ vocabulary:
       );
     });
   }
+
+  testWidgets('with a phone keyboard up, the focused answer box is shown '
+      'in full, front and back', (tester) async {
+    await openPinyin(tester, size: const Size(360, 640));
+    const keyboard = 280.0;
+    // The box, from its title to the line under its field, between the app
+    // bar and the keyboard.
+    void expectInFull() {
+      final box = tester.getRect(find.byType(AnswerWorkspace));
+      expect(box.top, greaterThanOrEqualTo(kToolbarHeight));
+      expect(box.bottom, lessThanOrEqualTo(640 - keyboard));
+    }
+
+    final field = find.byKey(const ValueKey('answer-text'));
+    await tester.tap(field);
+    tester.view.viewInsets = const FakeViewPadding(bottom: keyboard);
+    addTearDown(tester.view.resetViewInsets);
+    await tester.pumpAndSettle();
+    await tester.enterText(field, 'xue3sheng');
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('answer-preview')), findsOneWidget);
+    expectInFull();
+
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await tester.pumpAndSettle();
+    // Focused again on the back, to change what was typed.
+    await tester.tap(field);
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('typed-verdict')), findsOneWidget);
+    expectInFull();
+  });
 
   for (final (name, size) in [
     ('phone', const Size(360, 640)),
