@@ -56,6 +56,50 @@ void main() {
       );
     });
 
+    test('says which branch a build between releases is from (#567)', () {
+      expect(
+        UpdateCheck.versionLabel(
+          version,
+          describe: 'v1.0.0-45-gb3cdd30',
+          branch: 'main',
+        ),
+        'LinguaSRS 1.0.0 (v1.0.0-45-gb3cdd30 on main)',
+      );
+      expect(
+        UpdateCheck.versionLabel(
+          version,
+          describe: 'v1.0.0-45-gb3cdd30-dirty',
+          branch: 'claude/feat-567-about-shows-branch ',
+        ),
+        'LinguaSRS 1.0.0 '
+        '(v1.0.0-45-gb3cdd30-dirty on claude/feat-567-about-shows-branch)',
+      );
+      // A detached HEAD has no branch.
+      for (final blank in ['', '  ']) {
+        expect(
+          UpdateCheck.versionLabel(
+            version,
+            describe: 'v1.0.0-45-gb3cdd30',
+            branch: blank,
+          ),
+          'LinguaSRS 1.0.0 (v1.0.0-45-gb3cdd30)',
+        );
+      }
+    });
+
+    test('leaves the branch out where the commit is', () {
+      // A release built from its tag on main shows the version alone.
+      expect(
+        UpdateCheck.versionLabel(version, describe: 'v1.0.0', branch: 'main'),
+        'LinguaSRS 1.0.0',
+      );
+      // A branch without a commit says nothing of the build.
+      expect(
+        UpdateCheck.versionLabel(version, describe: '', branch: 'main'),
+        'LinguaSRS 1.0.0',
+      );
+    });
+
     test('shows the version alone for a release, or without it', () {
       expect(
         UpdateCheck.versionLabel(version, describe: 'v1.0.0'),

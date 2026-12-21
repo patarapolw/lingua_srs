@@ -10,7 +10,8 @@ Run from the repository root, in 64-bit PowerShell:
 
 It runs `flutter clean` first, since icons added since the last build
 otherwise ship blank (#124), then `flutter build windows --release` with
-GIT_DESCRIBE, so About in Settings shows the commit. It never passes
+GIT_DESCRIBE and GIT_BRANCH, so About in Settings shows the commit and
+branch (none on a tag checked out for a release). It never passes
 env.json: release builds leave sync out.
 
 The zip holds one folder, LinguaSRS: lingua_srs.exe with its DLLs and data,
@@ -70,8 +71,11 @@ if (-not $NoBuild) {
     Write-Warning 'Uncommitted changes; About will show -dirty:'
     & git status --short
   }
+  # Empty on a detached HEAD, such as the release's tag checked out.
+  $branch = (& git branch --show-current | Out-String).Trim()
   Invoke-Checked 'flutter' @(
-    'build', 'windows', '--release', "--dart-define=GIT_DESCRIBE=$describe"
+    'build', 'windows', '--release', "--dart-define=GIT_DESCRIBE=$describe",
+    "--dart-define=GIT_BRANCH=$branch"
   )
 }
 

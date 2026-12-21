@@ -16,7 +16,7 @@ flutter clean                                   # before a Windows release build
 flutter build windows --release --dart-define-from-file=env.json
 ```
 
-Add `--dart-define=GIT_DESCRIBE=$(git describe --tags --always --dirty)` to a build you install, so *About* shows which commit it is from ([release.md](release.md#building)).
+Add `--dart-define=GIT_DESCRIBE=$(git describe --tags --always --dirty) --dart-define=GIT_BRANCH=$(git branch --show-current)` to a build you install, so *About* shows which commit and branch it is from ([release.md](release.md#building)).
 
 Windows release builds keep only the icons the app uses in their copy of the icon font, and the Flutter tool does not redo that step when only Dart code changes: its inputs leave out the compiled app (`app.dill`). An incremental release build then ships the font from an earlier build, and icons added since are blank (#124). Android builds were not affected. Run `flutter clean` first, or build with `--no-tree-shake-icons`, which ships the whole font (about 1.6 MB).
 

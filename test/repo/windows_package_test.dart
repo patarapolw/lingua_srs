@@ -23,6 +23,8 @@ void main() {
     expect(script, contains("@('clean')"));
     expect(script, contains("'build', 'windows', '--release'"));
     expect(script, contains('GIT_DESCRIBE='));
+    expect(script, contains('GIT_BRANCH='));
+    expect(script, contains('git branch --show-current'));
     expect(script, isNot(contains('dart-define-from-file')));
   });
 
