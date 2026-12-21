@@ -68,6 +68,7 @@ mixin _PreviewArea on _YamlImportViewStateBase {
       );
       if (!mounted || generation != _parseGeneration) return;
       setState(() {
+        _markWordsUpdated();
         _errorMessage = null;
         _needsVocabulary = false;
         _languageUnknown = false;
@@ -88,6 +89,7 @@ mixin _PreviewArea on _YamlImportViewStateBase {
       final languageUnknown =
           !needsVocabulary && error is LessonLanguageUnknownException;
       setState(() {
+        _markWordsUpdated();
         _needsVocabulary = needsVocabulary;
         _languageUnknown = languageUnknown;
         _errorMessage = needsVocabulary || languageUnknown
@@ -103,6 +105,14 @@ mixin _PreviewArea on _YamlImportViewStateBase {
         _nearMissHeading = YamlParserService.nearMissVocabularyHeading(text);
         _progressMessage = null;
       });
+    }
+  }
+
+  /// Notes that the Words tab changed, unless it is the tab shown, or
+  /// the window is wide enough to show the words beside the editor.
+  void _markWordsUpdated() {
+    if (_tabController.index != 1 && MediaQuery.sizeOf(context).width < 700) {
+      _wordsUpdated = true;
     }
   }
 

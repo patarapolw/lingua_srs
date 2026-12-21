@@ -25,6 +25,11 @@ abstract class _YamlImportViewStateBase extends State<YamlImportView>
 
   bool _parsePending = false;
 
+  /// The Words tab shows something new since it was last open: a parse
+  /// filled or updated it while the Editor tab was shown. A dot on the tab
+  /// says so on a phone, where the two are tabs (per screen, not saved).
+  bool _wordsUpdated = false;
+
   /// What the preview's `## Vocabulary` section reads as, and its words the
   /// frontmatter lacks, worked out with the preview rather than on every
   /// rebuild.

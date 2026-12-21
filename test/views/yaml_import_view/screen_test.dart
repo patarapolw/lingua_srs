@@ -394,6 +394,125 @@ The full lesson body.
     );
   });
 
+  group('the parsed words', () {
+    Future<void> open(WidgetTester tester, Size size) async {
+      tester.view.physicalSize = size;
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(const MaterialApp(home: YamlImportView()));
+      await tester.pumpAndSettle();
+    }
+
+    final tabs = find.byType(Tab);
+
+    // The editor's own Edit | Preview switch shows the lesson's text
+    // rendered: the tab with the words read from it has another name.
+    testWidgets('are the Words tab on a phone, not a second Preview', (
+      tester,
+    ) async {
+      await open(tester, const Size(360, 640));
+
+      // The Words tab's name is beside its dot, not in Tab.text.
+      expect(
+        [
+          for (final tab in tabs.evaluate())
+            tester
+                .widget<Text>(
+                  find.descendant(
+                    of: find.byWidget(tab.widget),
+                    matching: find.byType(Text),
+                  ),
+                )
+                .data,
+        ],
+        ['Editor', 'Words'],
+      );
+      expect(
+        find.descendant(
+          of: find.byType(TabBar),
+          matching: find.text('Preview'),
+        ),
+        findsNothing,
+      );
+
+      await tester.tap(find.text('Words'));
+      await tester.pumpAndSettle();
+      expect(find.text('Validation & Preview'), findsOneWidget);
+      expect(find.text('Enter Markdown to see preview'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+
+    // A dot on the Words tab says a parse filled or updated it while the
+    // Editor tab was shown; opening the tab clears it.
+    testWidgets('mark the Words tab when filled or updated unseen', (
+      tester,
+    ) async {
+      await open(tester, const Size(360, 640));
+      bool dot() => tester
+          .widget<Visibility>(
+            find.byKey(const ValueKey('import-words-updated')),
+          )
+          .visible;
+      Future<void> type(String text) async {
+        await tester.enterText(find.byType(TextField).last, text);
+        await tester.pump(const Duration(milliseconds: 301));
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 500)),
+        );
+        await tester.pump();
+        // The parse lands in a microtask after that frame: build it.
+        await tester.pump();
+      }
+
+      Future<void> show(String tab) async {
+        await tester.tap(find.text(tab));
+        await tester.pumpAndSettle();
+      }
+
+      const lesson =
+          '---\ntarget: ja\nvocabulary:\n  nouns:\n'
+          '    - target: 水\n      reading: みず\n      meaning: water\n---\n';
+      expect(dot(), isFalse);
+
+      await type('$lesson# Drinks\n');
+      expect(dot(), isTrue, reason: 'filled');
+
+      await show('Words');
+      expect(dot(), isFalse, reason: 'seen');
+      expect(find.text('Drinks'), findsOneWidget);
+
+      await show('Editor');
+      expect(dot(), isFalse, reason: 'nothing new');
+      await type('$lesson# Cold drinks\n');
+      expect(dot(), isTrue, reason: 'updated');
+
+      // A parse error changes the tab too.
+      await show('Words');
+      await show('Editor');
+      await type('vocabulary: [');
+      expect(dot(), isTrue, reason: 'error');
+      expect(tester.takeException(), isNull);
+    });
+
+    // Wider, the editor and the words are side by side as before: no tabs.
+    for (final size in const [
+      Size(750, 832),
+      Size(832, 750),
+      Size(1440, 900),
+    ]) {
+      testWidgets('are beside the editor at $size, without tabs', (
+        tester,
+      ) async {
+        await open(tester, size);
+
+        expect(tabs, findsNothing);
+        expect(find.text('Validation & Preview'), findsOneWidget);
+        expect(find.text('Enter Markdown to see preview'), findsOneWidget);
+        expect(tester.takeException(), isNull);
+      });
+    }
+  });
+
   testWidgets('warns that ## Vocabularies is not a Vocabulary section', (
     tester,
   ) async {
