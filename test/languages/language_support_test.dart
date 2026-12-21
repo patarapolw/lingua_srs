@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:lingua_srs/languages/chinese/chinese_support.dart';
+import 'package:lingua_srs/languages/mandarin/mandarin_support.dart';
 import 'package:lingua_srs/languages/english/english_support.dart';
 import 'package:lingua_srs/languages/japanese/japanese_support.dart';
 import 'package:lingua_srs/languages/korean/korean_support.dart';
@@ -13,15 +13,15 @@ void main() {
     test('finds a language by its code, with or without a region', () {
       expect(LanguageSupport.of('ko'), isA<KoreanSupport>());
       expect(LanguageSupport.of('ko-KR'), isA<KoreanSupport>());
-      expect(LanguageSupport.of('zh-TW'), isA<ChineseSupport>());
-      expect(LanguageSupport.of('ZH_hant'), isA<ChineseSupport>());
-      expect(LanguageSupport.of('cmn-TW'), isA<ChineseSupport>());
+      expect(LanguageSupport.of('zh-TW'), isA<MandarinSupport>());
+      expect(LanguageSupport.of('ZH_hant'), isA<MandarinSupport>());
+      expect(LanguageSupport.of('cmn-TW'), isA<MandarinSupport>());
       expect(LanguageSupport.of(' ja '), isA<JapaneseSupport>());
     });
 
     test('Chinese switches to zh-cn or zh-tw for Mandarin and yue for '
         'Cantonese', () {
-      const zh = ChineseSupport();
+      const zh = MandarinSupport();
       expect(zh.switchKey('zh'), 'zh-cn');
       expect(zh.switchKey('cmn-CN'), 'zh-cn');
       expect(zh.switchKey('zh-TW'), 'zh-tw');
@@ -132,7 +132,7 @@ void main() {
     });
 
     test('Chinese: the other character form, or pinyin with tones', () {
-      const zh = ChineseSupport();
+      const zh = MandarinSupport();
       expect(zh.classifyBracket('學生', '学生', 'zh-cn')?.key, 'traditional');
       expect(zh.classifyBracket('学生', '學生', 'zh-tw')?.key, 'simplified');
       expect(zh.classifyBracket('xuésheng', '学生', 'zh')?.key, 'reading');
@@ -141,7 +141,7 @@ void main() {
     });
 
     test('Chinese shows pinyin with tone numbers with tone marks', () {
-      const zh = ChineseSupport();
+      const zh = MandarinSupport();
       expect(zh.displayReading('xue2sheng5', 'zh-CN'), 'xuésheng');
       expect(zh.displayReading('shei2 / shui2', 'zh-TW'), 'shéi / shuí');
       expect(zh.displayReading('xuésheng', 'zh'), 'xuésheng');
@@ -371,7 +371,7 @@ void main() {
 
   group('word forms (#517)', () {
     const japanese = JapaneseSupport();
-    const chinese = ChineseSupport();
+    const chinese = MandarinSupport();
     const korean = KoreanSupport();
 
     test('a language without rules has none', () {
@@ -405,13 +405,13 @@ void main() {
     });
 
     test('Chinese: reduplication, in characters or toneless pinyin', () {
-      expect(ChineseSupport.reduplicates('看', '看看'), isTrue);
-      expect(ChineseSupport.reduplicates('高兴', '高高兴兴'), isTrue);
-      expect(ChineseSupport.reduplicates('研究', '研究研究'), isTrue);
-      expect(ChineseSupport.reduplicates('看', '看一看'), isTrue);
-      expect(ChineseSupport.reduplicates('看', '看了看'), isTrue);
-      expect(ChineseSupport.reduplicates('看', '看了'), isFalse);
-      expect(ChineseSupport.reduplicates('看看', '看'), isFalse);
+      expect(MandarinSupport.reduplicates('看', '看看'), isTrue);
+      expect(MandarinSupport.reduplicates('高兴', '高高兴兴'), isTrue);
+      expect(MandarinSupport.reduplicates('研究', '研究研究'), isTrue);
+      expect(MandarinSupport.reduplicates('看', '看一看'), isTrue);
+      expect(MandarinSupport.reduplicates('看', '看了看'), isTrue);
+      expect(MandarinSupport.reduplicates('看', '看了'), isFalse);
+      expect(MandarinSupport.reduplicates('看看', '看'), isFalse);
       expect(chinese.areWordForms('kàn', 'kàn kan'), isTrue);
       expect(chinese.areWordForms('kan4', 'kan4 yi5 kan4'), isTrue);
       // Toneless alike is not a form: 拧 níng and nǐng are two words.

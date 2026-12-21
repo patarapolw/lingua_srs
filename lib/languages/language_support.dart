@@ -1,4 +1,4 @@
-import 'chinese/chinese_support.dart';
+import 'mandarin/mandarin_support.dart';
 import 'english/english_support.dart';
 import 'japanese/japanese_support.dart';
 import 'language_ai_questions.dart';
@@ -42,7 +42,7 @@ class LanguageSupport {
   static const _languages = <LanguageSupport>[
     EnglishSupport(),
     KoreanSupport(),
-    ChineseSupport(),
+    MandarinSupport(),
     JapaneseSupport(),
   ];
 
@@ -90,7 +90,7 @@ class LanguageSupport {
         korean = true;
       } else if (JapaneseSupport.isWrittenIn(text)) {
         japanese = true;
-      } else if (ChineseSupport.isWrittenIn(text)) {
+      } else if (MandarinSupport.isWrittenIn(text)) {
         han = true;
       }
     }
@@ -100,7 +100,7 @@ class LanguageSupport {
     if (han) {
       return JapaneseSupport.isWrittenIn(context)
           ? const JapaneseSupport().code
-          : const ChineseSupport().code;
+          : const MandarinSupport().code;
     }
     return null;
   }

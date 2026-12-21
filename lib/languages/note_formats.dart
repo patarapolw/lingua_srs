@@ -1,4 +1,4 @@
-import 'chinese/pleco_flashcards.dart';
+import 'mandarin/pleco_flashcards.dart';
 
 /// Notes kept in another app's own format, shown formatted. A word's notes
 /// can hold such text as written, in a fenced block tagged with the format

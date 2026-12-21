@@ -1,7 +1,7 @@
 import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:lingua_srs/languages/chinese/pleco_flashcards.dart';
+import 'package:lingua_srs/languages/mandarin/pleco_flashcards.dart';
 import 'package:lingua_srs/languages/note_formats.dart';
 import 'package:lingua_srs/models/srs_card.dart';
 import 'package:lingua_srs/services/yaml_parser_service.dart';

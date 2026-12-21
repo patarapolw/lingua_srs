@@ -5,9 +5,9 @@ import 'chinese_ai_questions.dart';
 import 'pinyin.dart';
 import 'pinyin_check.dart';
 
-/// Chinese: pinyin readings, and Simplified and Traditional forms.
-class ChineseSupport extends LanguageSupport {
-  const ChineseSupport() : super.withCode('zh');
+/// Mandarin Chinese: pinyin readings, and Simplified and Traditional forms.
+class MandarinSupport extends LanguageSupport {
+  const MandarinSupport() : super.withCode('zh');
 
   /// `zh` is Chinese, and so is `cmn`, Mandarin.
   @override

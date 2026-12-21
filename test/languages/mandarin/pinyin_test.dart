@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:lingua_srs/languages/chinese/pinyin.dart';
+import 'package:lingua_srs/languages/mandarin/pinyin.dart';
 
 void main() {
   group('Pinyin.toToneMarks', () {

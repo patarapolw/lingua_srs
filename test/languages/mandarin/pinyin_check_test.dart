@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:lingua_srs/languages/chinese/pinyin.dart';
-import 'package:lingua_srs/languages/chinese/pinyin_check.dart';
+import 'package:lingua_srs/languages/mandarin/pinyin.dart';
+import 'package:lingua_srs/languages/mandarin/pinyin_check.dart';
 import 'package:lingua_srs/languages/language_support.dart';
 
 void main() {
