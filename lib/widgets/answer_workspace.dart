@@ -38,6 +38,10 @@ class AnswerWorkspace extends StatefulWidget {
   final Widget? result;
   final Color? resultColor;
 
+  /// Opens in typing mode, not drawing, wherever it is: for an answer that
+  /// is typed, such as a reading, on the back of its card too.
+  final bool typed;
+
   const AnswerWorkspace({
     super.key,
     required this.onSubmit,
@@ -49,6 +53,7 @@ class AnswerWorkspace extends StatefulWidget {
     this.previewOf,
     this.result,
     this.resultColor,
+    this.typed = false,
   });
 
   @override
@@ -114,7 +119,10 @@ class _AnswerWorkspaceState extends State<AnswerWorkspace>
   // Typing on a computer, for a typed answer, or when something was typed
   // already (the back of a card, showing what was typed on its front).
   late _AnswerMode _mode =
-      _isDesktop || widget.typeFirst || widget.initialText.isNotEmpty
+      _isDesktop ||
+          widget.typeFirst ||
+          widget.typed ||
+          widget.initialText.isNotEmpty
       ? _AnswerMode.type
       : _AnswerMode.draw;
   Color _color = Colors.black;

@@ -281,6 +281,55 @@ vocabulary:
     expectInFull();
   });
 
+  /// Whether the answer box's field has the keyboard's focus.
+  bool fieldFocused(WidgetTester tester) =>
+      tester.widget<EditableText>(find.byType(EditableText)).focusNode.hasFocus;
+
+  testWidgets('on the back, clearing what was typed keeps the box and its '
+      'focus', (tester) async {
+    await openPinyin(tester, size: const Size(360, 640));
+    await answer(tester, 'xue3sheng');
+    final field = find.byKey(const ValueKey('answer-text'));
+    await tester.tap(field);
+    await tester.pumpAndSettle();
+    expect(fieldFocused(tester), isTrue);
+
+    await tester.tap(find.byTooltip('Clear typed answer'));
+    await tester.pumpAndSettle();
+    expect(field, findsOneWidget);
+    expect(fieldFocused(tester), isTrue);
+    expect(find.byKey(const ValueKey('typed-verdict')), findsNothing);
+    // Nothing typed: Enter's grade is Good again.
+    expect(flexOf(tester, 'rate-good'), 2);
+  });
+
+  testWidgets('on the back, the first character typed in an empty box '
+      'keeps its focus', (tester) async {
+    await openPinyin(tester, size: const Size(360, 640));
+    await tester.ensureVisible(find.text('Show Answer'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Show Answer'));
+    await tester.pumpAndSettle();
+    expect(find.text('BACK'), findsOneWidget);
+    // Nothing was typed on the front: the box is closed, under the meaning.
+    await tester.ensureVisible(find.text('Your answer'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Your answer'));
+    await tester.pumpAndSettle();
+    final field = find.byKey(const ValueKey('answer-text'));
+    await tester.tap(field);
+    await tester.pumpAndSettle();
+    expect(fieldFocused(tester), isTrue);
+
+    await tester.enterText(field, 'x');
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Wrong'), findsOneWidget);
+    expect(fieldFocused(tester), isTrue);
+    await tester.enterText(field, '');
+    await tester.pumpAndSettle();
+    expect(fieldFocused(tester), isTrue);
+  });
+
   for (final (name, size) in [
     ('phone', const Size(360, 640)),
     ('foldable', const Size(750, 832)),

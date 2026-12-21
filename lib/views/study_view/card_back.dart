@@ -6,14 +6,17 @@ mixin _CardBackArea on _StudyViewStateBase {
   @override
   List<Widget> _cardBack(BuildContext context, StudyCardItem item) {
     final theme = Theme.of(context);
-    // A checked answer goes right under the word and its meaning, where a
-    // phone shows it without scrolling; otherwise after the sentence.
-    final checked = _readingCheckOf(item) != null;
+    // A reading card's answer box goes right under the word and its
+    // meaning, where a phone shows what was typed, checked, without
+    // scrolling; other cards' after the sentence. It stays there whatever
+    // is typed or cleared, so its field keeps the focus (and the keyboard
+    // stays up) as the check comes and goes.
+    final early = item.card.direction.isReading;
     return [
       _backHeader(
         context,
         item,
-        afterMeaning: checked ? _answerWorkspace(item) : null,
+        afterMeaning: early ? _answerWorkspace(item) : null,
       ),
       if (item.card.direction.isReading) _typedAnswer(context, item),
       const SizedBox(height: 20),
@@ -23,7 +26,7 @@ mixin _CardBackArea on _StudyViewStateBase {
         _backSentence(theme, item),
         const SizedBox(height: 16),
       ],
-      if (!checked) _answerWorkspace(item),
+      if (!early) _answerWorkspace(item),
 
       ReviewNotesEditor(
         key: ValueKey('review-notes-$_currentIndex-${item.card.id}'),

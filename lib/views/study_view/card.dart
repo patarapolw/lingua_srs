@@ -345,6 +345,7 @@ mixin _CardArea on _StudyViewStateBase {
       key: ValueKey('answer-$key'),
       onSubmit: _submitAnswerWorkspace,
       typeFirst: reading && !_isAnswerRevealed,
+      typed: reading,
       autofocus: _hasKeyboardAtHand,
       initialText: _typedAnswers[key] ?? '',
       onTextChanged: (text) {
