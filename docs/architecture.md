@@ -40,6 +40,11 @@ lingua_srs/
 │   ├── support/                       # Shared helpers: the app harness, storage setup, mocks and fakes
 │   └── repo/                          # Checks on repo files rather than app code: docs, platform config
 ├── integration_test/                  # Keychain and network checks on a real desktop build
+├── web_test/                          # The web demo's checks in a real browser (run.mjs); CI runs those only a browser can show; see web-demo.md
+│   ├── support/                       # What the checks share: browser profiles, the server, the App helper, sample lessons
+│   └── checks/                        # Checks in files following lib/
+│       ├── demo/                      # The site itself: loading, fonts, a returning visitor's data, links, icons
+│       └── views/                     # Checks of lib/views/, in its folders (lesson/, study_view/, vocab/)
 ├── worker/                            # Cloudflare Worker (D1) for sync; see sync.md
 │   ├── src/                           # The Worker: accounts, auth, changes, the dictionary inbox, mail, quotas
 │   ├── migrations/                    # D1 schema migrations, applied in order
@@ -48,7 +53,6 @@ lingua_srs/
 ├── tool/                              # Scripts that install the Dart or Flutter SDK, for sessions without one (AGENTS.md), and package the Windows release (docs/release.md)
 │   ├── app_icon/                      # Generates the app icon for every platform from one design (generate.py)
 │   ├── device_checks/                 # Automated checks on the real app and data, with backup and restore (AGENTS.md)
-│   ├── web_checks/                    # The web demo's checks in a real browser, phone-sized or desktop; see web-demo.md
 │   └── web_demo/                      # Cloudflare config the web demo deploys with; see web-demo.md
 ├── assets/demo/                       # Sample lessons the web demo starts with; see web-demo.md
 ├── docs/                              # These documents; vitepress-theme/ previews lessons (vitepress.md)

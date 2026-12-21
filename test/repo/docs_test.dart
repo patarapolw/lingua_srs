@@ -138,7 +138,7 @@ void main() {
 
     test('lists every source folder', () {
       final missing = [
-        for (final root in ['lib', 'test', 'worker', 'tool'])
+        for (final root in ['lib', 'test', 'worker', 'tool', 'web_test'])
           for (final entity in Directory(root).listSync(recursive: true))
             if (entity is Directory &&
                 !entity.path.contains('node_modules') &&

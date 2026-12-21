@@ -1,0 +1,295 @@
+// The demo as a site: it loads and studies, its screens fit each size,
+// what a returning visitor keeps, its links and icons.
+
+import fs from 'node:fs';
+import path from 'node:path';
+import { expect } from '../../support/app.mjs';
+import { repo } from '../../support/profiles.mjs';
+
+export const checks = {
+  /// #285: the demo loads on a phone, a card can be studied, and Settings
+  /// and Add Lessons fit the narrow screen.
+  async 'phone-study-and-screens'(app) {
+    await app.shot('lessons');
+    for (const title of ['Greetings', 'At the café']) {
+      await app.button(title).waitFor();
+    }
+    await app.tap('Study (');
+    await app.card(1);
+    await app.counterWhole('1 / 10');
+    await app.tap('Show Answer');
+    await app.shot('card-back');
+    await app.tap('Good');
+    await app.card(2);
+    await app.counterWhole('2 / 10');
+    await app.tap('Back');
+    await app.tap('Leave');
+    await app.button('Study (9)').waitFor();
+    await app.screens();
+  },
+
+  /// The lesson list, Settings and Add Lessons on the foldable unfolded,
+  /// on its side, and in a desktop window: nothing past the edge, and
+  /// screenshots to look at (AGENTS.md, Cloud sessions).
+  async 'fold-screens'(app) {
+    await app.screens();
+  },
+
+  async 'fold-side-screens'(app) {
+    await app.screens();
+  },
+
+  async 'desktop-screens'(app) {
+    await app.screens();
+  },
+
+  /// #357: a first visit has the Japanese samples, which study in the
+  /// browser. A visitor from before them, whose browser kept only that the
+  /// first samples were added (`web_demo_seeded`), gets the Japanese unit
+  /// and not the Korean and Chinese samples again.
+  async 'phone-japanese-samples'(app, { newApp }) {
+    await app.tap('Language:');
+    await app.tap(/Japanese/, { role: 'menuitem', settle: 1500 });
+    for (const title of ['Meeting people', 'Eating out', 'Kanji']) {
+      await app.button(title).waitFor();
+    }
+    await app.shot('lessons');
+    await app.tap('Study (');
+    await app.card(1);
+    await app.shot('card');
+
+    const earlier = await newApp('phone', {
+      // Earlier versions kept preferences in localStorage, which the app
+      // moves to IndexedDB on its first start.
+      setup: (context) =>
+        context.addInitScript(() => {
+          if (!sessionStorage.getItem('seeded')) {
+            sessionStorage.setItem('seeded', '1');
+            localStorage.setItem('flutter.web_demo_seeded', 'true');
+          }
+        }),
+    });
+    await earlier.button('Meeting people').waitFor();
+    await earlier.button('Eating out').waitFor();
+    expect(
+      (await earlier.page.getByRole('button', { name: 'Greetings' }).count()) === 0,
+      'the Korean samples were added again',
+    );
+    await earlier.shot('returning');
+  },
+
+  /// #486: the library moved from its preferences to a database of its
+  /// own. A visitor from before, whose lessons are in the preference
+  /// record that held all of them, keeps them: the first load moves them to
+  /// the database and removes the preference, and a review made then is
+  /// there after a reload.
+  async 'phone-library-moved'(_, { newApp, url }) {
+    const lessons = [
+      {
+        id: 'web-check-moved',
+        title: 'Web check moved',
+        targetLanguage: 'ko',
+        vocabularies: [
+          { id: 'web-check-apple', targetWord: '사과', translation: 'apple', pos: 'noun' },
+          { id: 'web-check-pear', targetWord: '배', translation: 'pear', pos: 'noun' },
+        ],
+      },
+    ];
+    const preference = 'flutter.lingua_srs_lessons';
+    // The preferences' IndexedDB database as earlier versions left it
+    // (IndexedDbPreferencesStore): a [type, value] record per preference.
+    const app = await newApp('phone', {
+      setup: async (context) => {
+        await context.route(`${url}web-check-seed.html`, (route) =>
+          route.fulfill({ contentType: 'text/html', body: '<!doctype html><title>seed</title>' }),
+        );
+        const page = await context.newPage();
+        await page.goto(`${url}web-check-seed.html`);
+        await page.evaluate(
+          ({ key, value }) =>
+            new Promise((resolve, reject) => {
+              const open = indexedDB.open('lingua_srs', 1);
+              open.onupgradeneeded = () => open.result.createObjectStore('preferences');
+              open.onerror = () => reject(open.error);
+              open.onsuccess = () => {
+                const transaction = open.result.transaction('preferences', 'readwrite');
+                transaction.objectStore('preferences').put(['String', value], key);
+                transaction.oncomplete = () => {
+                  open.result.close();
+                  resolve();
+                };
+                transaction.onerror = () => reject(transaction.error);
+              };
+            }),
+          { key: preference, value: JSON.stringify(lessons) },
+        );
+        await page.close();
+      },
+    });
+    await app.button('Web check moved').waitFor();
+    expect(
+      (await app.page.getByRole('button', { name: 'Greetings' }).count()) === 0,
+      'the samples were added beside the lessons from before',
+    );
+    await app.shot('moved');
+
+    const leftInPreferences = () =>
+      app.page.evaluate(
+        (key) =>
+          new Promise((resolve, reject) => {
+            const open = indexedDB.open('lingua_srs');
+            open.onerror = () => reject(open.error);
+            open.onsuccess = () => {
+              const get = open.result
+                .transaction('preferences', 'readonly')
+                .objectStore('preferences')
+                .get(key);
+              get.onsuccess = () => {
+                open.result.close();
+                resolve(get.result !== undefined);
+              };
+              get.onerror = () => reject(get.error);
+            };
+          }),
+        preference,
+      );
+    expect(!(await leftInPreferences()), 'the lessons were left in their preference');
+
+    const study = app.page.getByRole('button', { name: /^Study \(\d+\)/ }).first();
+    const studyName = async () => {
+      await study.waitFor();
+      return (await study.getAttribute('aria-label')) ?? (await study.textContent());
+    };
+    const unrated = await studyName();
+    await app.tap('Study (');
+    await app.text(/(^|\D)1 ?\/ ?\d+(\D|$)/);
+    await app.tap('Show Answer');
+    await app.tap('Good');
+    await app.text(/(^|\D)2 ?\/ ?\d+(\D|$)/);
+    await app.tap('Back');
+    if (await app.button('Leave').count()) await app.tap('Leave');
+    const rated = await studyName();
+    expect(rated !== unrated, `rating a card left "${rated}"`);
+
+    await app.open(url);
+    await app.button('Web check moved').waitFor();
+    const reloaded = await studyName();
+    expect(reloaded === rated, `after a reload, "${reloaded}" in place of "${rated}"`);
+    await app.shot('reloaded');
+  },
+
+  /// #447: on a phone, the lesson list and Settings link to the app for
+  /// Android and Windows on GitHub Releases, and Settings to the repo, each in a new tab, and the lesson list's card stays
+  /// closed once closed.
+  async 'phone-app-link'(app) {
+    const releases = 'https://github.com/patarapolw/lingua_srs/releases/latest';
+    const context = app.page.context();
+    // Answers for GitHub, so the check needs no network.
+    await context.route('https://github.com/**', (route) =>
+      route.fulfill({ contentType: 'text/html', body: 'Releases' }),
+    );
+    const opens = async (name, target = releases) => {
+      const [tab] = await Promise.all([
+        context.waitForEvent('page'),
+        app.tap(name),
+      ]);
+      await tab.waitForURL(target);
+      await tab.close();
+      // The demo stays open in its own tab.
+      expect(!app.page.isClosed(), `${name} replaced the demo`);
+    };
+
+    await app.shot('lessons');
+    await opens('Get the app for Android or Windows');
+    await app.button('Study (').waitFor();
+    const cut = await app.overflowing();
+
+    await app.tap('Settings');
+    // Scrolls until the buttons are in the window: Flutter keeps semantics
+    // nodes a little past the screen's edge, which count as visible.
+    const inWindow = async () => {
+      const box = await app.button('View on GitHub').boundingBox();
+      return box && box.y >= 0 && box.y + box.height <= app.page.viewportSize().height;
+    };
+    for (let i = 0; i < 60 && !(await inWindow()); i++) await app.scroll(400);
+    expect(await inWindow(), 'Settings never scrolled to its links');
+    await app.shot('settings');
+    cut.push(...(await app.overflowing()));
+    await opens('Get the app for Android or Windows');
+    await opens('View on GitHub', 'https://github.com/patarapolw/lingua_srs');
+    await app.tap('Back');
+
+    await app.tap('Close');
+    expect(
+      (await app.button('Get the app for Android or Windows').count()) === 0,
+      'the card is still there after Close',
+    );
+    await app.open(app.page.url());
+    expect(
+      (await app.button('Get the app for Android or Windows').count()) === 0,
+      'the card came back after a reload',
+    );
+    await app.shot('closed');
+    expect(cut.length === 0, `past the screen's edge:\n  ${cut.join('\n  ')}`);
+  },
+
+  async 'desktop-icons'(app) {
+    const page = app.page;
+    const favicon = await page.evaluate(() => document.querySelector('link[rel~=icon]')?.href);
+    expect(favicon, 'no favicon link');
+    const served = await (await page.request.get(favicon)).body();
+    expect(
+      served.equals(fs.readFileSync(path.join(repo, 'web/favicon.png'))),
+      'the favicon is not web/favicon.png',
+    );
+    const manifestUrl = await page.evaluate(
+      () => document.querySelector('link[rel=manifest]')?.href,
+    );
+    const manifest = await (await page.request.get(manifestUrl)).json();
+    const maskable = manifest.icons.filter((i) => (i.purpose ?? '').includes('maskable'));
+    expect(maskable.length > 0, 'no maskable icon: Android would crop the icon');
+    for (const icon of maskable) {
+      const url = new URL(icon.src, manifestUrl).href;
+      // The part of the design (anything unlike the corner's colour) that
+      // lies outside the safe zone: a circle of 40% of the size, centred.
+      const outside = await page.evaluate(async (src) => {
+        const image = new Image();
+        image.src = src;
+        await image.decode();
+        const canvas = new OffscreenCanvas(image.width, image.height);
+        const context = canvas.getContext('2d');
+        context.drawImage(image, 0, 0);
+        const { data, width, height } = context.getImageData(0, 0, image.width, image.height);
+        const at = (x, y) => data.slice((y * width + x) * 4, (y * width + x) * 4 + 4);
+        const corner = at(0, 0);
+        let count = 0;
+        for (let y = 0; y < height; y++) {
+          for (let x = 0; x < width; x++) {
+            const dx = x + 0.5 - width / 2;
+            const dy = y + 0.5 - height / 2;
+            if (Math.hypot(dx, dy) <= width * 0.4) continue;
+            const p = at(x, y);
+            if (p.some((v, i) => Math.abs(v - corner[i]) > 24)) count++;
+          }
+        }
+        return count / (width * height);
+      }, url);
+      expect(
+        outside < 0.001,
+        `${icon.src}: ${(outside * 100).toFixed(2)}% of it is outside the safe zone`,
+      );
+    }
+    await page.goto(new URL(maskable.at(-1).src, manifestUrl).href);
+    await app.shot('maskable-icon');
+  },
+};
+
+/// The checks CI runs: what only a browser can show (#562). The others
+/// run by name, or with --all.
+export const ci = [
+  'phone-study-and-screens',
+  'phone-japanese-samples',
+  'phone-library-moved',
+  'phone-app-link',
+  'desktop-icons',
+];

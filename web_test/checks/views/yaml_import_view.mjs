@@ -1,0 +1,289 @@
+// The import screen (lib/views/yaml_import_view.dart).
+
+import fs from 'node:fs';
+import { expect } from '../../support/app.mjs';
+import { profiles } from '../../support/profiles.mjs';
+
+/// A Japanese lesson to import: several sections, a kanji with its
+/// readings, words with a reading or their kanji, examples, reading cards
+/// for the lesson and for single words (`cards:`), and words the demo
+/// already has (食, 水, すし and 食べる with their meanings, 行く with
+/// another).
+const previewLesson = `---
+target: ja
+meaning: en
+cards: reading
+vocabulary:
+  kanji:
+    - target: 食
+      onyomi: ショク
+      kunyomi: [た.べる, く.う]
+      meaning: eat, food
+  nouns:
+    - target: 水
+      reading: みず
+      meaning: water
+      examples:
+        - target: "**水**をください。"
+          meaning: "**Water**, please."
+    - target: 食べ物
+      reading: たべもの
+      meaning: food
+      examples:
+        - target: "好きな**食べ物**は何ですか。"
+          meaning: "What is your favourite **food**?"
+    - target: すし
+      kanji: 寿司
+      meaning: sushi
+      cards: []
+  verbs:
+    - target: 食べる
+      reading: たべる
+      meaning: to eat
+      cards: [reading, meaning-reading]
+    - target: 行く
+      reading: いく
+      meaning: to head for
+  adjectives:
+    - target: 高い
+      reading: たかい
+      meaning: expensive
+      examples:
+        - target: "この店は**高い**です。"
+          meaning: "This shop is **expensive**."
+---
+
+# At the restaurant
+
+Ordering food and drink.
+`;
+
+/// Whether the Words tab of the import screen has its dot, which
+/// has no semantics, so this looks for its colour (the theme's error
+/// colour, reddish in light and dark) in the tab's box.
+async function wordsDot(app) {
+  const box = await app.page.getByRole('tab', { name: 'Words', exact: true }).boundingBox();
+  const png = await app.page.screenshot({ clip: box });
+  return app.page.evaluate(async (data) => {
+    const bytes = Uint8Array.from(atob(data), (c) => c.charCodeAt(0));
+    const image = await createImageBitmap(new Blob([bytes], { type: 'image/png' }));
+    const canvas = new OffscreenCanvas(image.width, image.height);
+    const context = canvas.getContext('2d');
+    context.drawImage(image, 0, 0);
+    const px = context.getImageData(0, 0, image.width, image.height).data;
+    let red = 0;
+    for (let i = 0; i < px.length; i += 4) {
+      if (px[i] - px[i + 1] > 60 && px[i] - px[i + 2] > 50) red++;
+    }
+    return red > 10;
+  }, png.toString('base64'));
+}
+
+/// The import screen with [previewLesson] typed into Add Lessons. On a
+/// narrow window its tabs are Editor and Words: Words, not Preview, since
+/// the editor's own Edit | Preview switch shows the lesson's text rendered.
+/// Screenshots the Editor tab with its switch and the dot that says the
+/// Words tab was filled, Save opening the Words tab instead of importing
+/// the words not looked at yet, and the dot again once the text is
+/// edited. Wider,
+/// the editor and the words are side by side, without tabs. At every size,
+/// the words scroll as one page: a summary (how many are new and how many
+/// already in the app, by section), then the words under their sections,
+/// each with its forms, readings, examples and cards. Screenshots a word
+/// of each kind and the page scrolled to its end, and fails if one never
+/// shows or anything reaches past the window's edge.
+async function importPreview(app) {
+  await app.tap('Add Lessons');
+  // The editor opens where its button was, and is named by no label:
+  // click there to type in it.
+  const opener = app.button('Tap to write Markdown');
+  const at = await opener.boundingBox();
+  await app.tap('Tap to write Markdown');
+  if (app.touch) await app.page.touchscreen.tap(at.x + 40, at.y + 40);
+  else await app.page.mouse.click(at.x + 40, at.y + 40);
+  await app.page.waitForTimeout(300);
+  await app.page.keyboard.insertText(previewLesson);
+  await app.page.waitForTimeout(1500);
+  const cut = await app.overflowing();
+  const narrow = app.page.viewportSize().width < 700;
+  const tab = (name) => app.page.getByRole('tab', { name, exact: true });
+  if (narrow) {
+    expect(await tab('Editor').count(), 'no Editor tab');
+    expect(!(await tab('Preview').count()), 'a tab is still named Preview');
+    // The switch's Preview is the only one.
+    await app.button('Preview').waitFor();
+    // The parse filled the Words tab while the Editor was shown: a dot on
+    // it says so, until it is opened.
+    expect(await wordsDot(app), 'no dot on the Words tab once it was filled');
+    await app.shot('editor-words-filled');
+    // Save opens the words not looked at yet, rather than importing them:
+    // a second tap would.
+    await app.tap('Save', { exact: true, settle: 1000 });
+    await app.text('Check the words, then tap Save again to import.');
+    expect(
+      (await tab('Words').getAttribute('aria-selected')) === 'true',
+      'Save did not open the Words tab',
+    );
+    expect(!(await wordsDot(app)), 'the dot stayed with the Words tab open');
+    await app.shot('save-opens-words');
+  } else {
+    expect(!(await app.page.getByRole('tab').count()), 'tabs on a wide window');
+    await app.page.waitForTimeout(1000);
+  }
+  // One page: a summary, then the words by section, each with its
+  // details. 食, 水, すし and 食べる are the demo's, with the same meanings;
+  // 行く has another, so it is new.
+  await app.text('3 new');
+  await app.text('4 already in the app');
+  await app.text('Kanji 1 · Nouns 3 · Verbs 2 · Adjectives 1');
+  await app.shot('words');
+  cut.push(...(await app.overflowing()));
+  const { width, height } = app.page.viewportSize();
+  // Wheel over the words, which a wide window shows on its right: the
+  // middle of the window is the editor there. As App.scroll does, by the
+  // square of the device pixel ratio, which Flutter divides the wheel by.
+  const ratio = profiles[app.kind].deviceScaleFactor ?? 1;
+  const scrollWords = async (dy) => {
+    await app.page.mouse.move(narrow ? width / 2 : width * 0.78, height / 2);
+    await app.page.mouse.wheel(0, dy * ratio * ratio);
+    await app.page.waitForTimeout(500);
+  };
+  // A word of each kind, scrolled into view: a kanji's readings and cards,
+  // a word already in the app with its example, a kana word's kanji, and
+  // a word's reading cards.
+  for (const [shows, name] of [
+    ["JA ➔ On'yomi, JA ➔ Kun'yomi", 'kanji'],
+    ['Water, please.', 'in-app'],
+    ['Kanji: 寿司', 'kana-with-kanji'],
+    ['JA ➔ Reading', 'reading-cards'],
+  ]) {
+    // Flutter scrolls itself and builds rows as they come into view:
+    // wheel down until the text is on screen.
+    const target = app.page.getByText(shows).first();
+    for (let i = 0; i < 12; i++) {
+      const box = (await target.count()) ? await target.boundingBox() : null;
+      if (box && box.y > 0 && box.y + box.height < height) break;
+      await scrollWords(height * 0.3);
+    }
+    const box = await target.boundingBox();
+    expect(box && box.y + box.height < height, `"${shows}" never showed`);
+    await app.shot(`word-${name}`);
+    cut.push(...(await app.overflowing()));
+  }
+  let last;
+  for (let i = 0; i < 8; i++) {
+    await scrollWords(height * 0.6);
+    const file = await app.shot('words-scrolled');
+    cut.push(...(await app.overflowing()));
+    const image = fs.readFileSync(file);
+    if (last && image.equals(last)) {
+      fs.rmSync(file);
+      break;
+    }
+    last = image;
+  }
+  if (narrow) {
+    // Edited on the Editor tab, the words change: the dot is back.
+    await app.tap('Editor', { role: 'tab', exact: true, settle: 1000 });
+    expect(!(await wordsDot(app)), 'a dot on the Words tab with nothing new');
+    if (app.touch) await app.page.touchscreen.tap(at.x + 40, at.y + 40);
+    else await app.page.mouse.click(at.x + 40, at.y + 40);
+    await app.page.waitForTimeout(300);
+    await app.page.keyboard.press('Control+End');
+    await app.page.keyboard.insertText('\nMore text.');
+    await app.page.waitForTimeout(1500);
+    expect(await wordsDot(app), 'no dot on the Words tab once it was updated');
+    await app.shot('editor-words-updated');
+  }
+  expect(cut.length === 0, `past the screen's edge:\n  ${[...new Set(cut)].join('\n  ')}`);
+}
+
+/// The import screen's other states, which the new layout of a typed
+/// lesson's words leaves as they were: a lesson that doesn't parse shows
+/// its error in the red box, and picked files list their lessons with
+/// Check all and Uncheck all. Screenshots both, and fails if the files'
+/// list never shows or anything reaches past the window's edge.
+async function importOtherStates(app) {
+  const narrow = app.page.viewportSize().width < 700;
+  await app.tap('Add Lessons');
+  const opener = app.button('Tap to write Markdown');
+  const at = await opener.boundingBox();
+  await app.tap('Tap to write Markdown');
+  if (app.touch) await app.page.touchscreen.tap(at.x + 40, at.y + 40);
+  else await app.page.mouse.click(at.x + 40, at.y + 40);
+  await app.page.waitForTimeout(300);
+  // An example without its **emphasis**, which every example needs.
+  await app.page.keyboard.insertText(
+    '---\ntarget: ja\nvocabulary:\n  nouns:\n    - target: 水\n' +
+      '      meaning: water\n      examples:\n' +
+      '        - target: 水をください。\n          meaning: Water, please.\n' +
+      '---\n# Broken\n',
+  );
+  await app.page.waitForTimeout(1500);
+  if (narrow) await app.tap('Words', { role: 'tab', exact: true, settle: 1000 });
+  // The error is selectable text, which gives the page no text to find.
+  await app.page.waitForTimeout(1000);
+  await app.shot('parse-error');
+  const cut = await app.overflowing();
+
+  const [chooser] = await Promise.all([
+    app.page.waitForEvent('filechooser'),
+    app.tap(narrow ? 'Import Markdown, YAML' : 'Files'),
+  ]);
+  await chooser.setFiles(
+    [
+      { name: 'restaurant.md', text: previewLesson },
+      { name: 'drinks.md', text: '---\ntarget: ja\nvocabulary:\n  nouns:\n    - target: お茶\n      reading: おちゃ\n      meaning: tea\n---\n# Drinks\n' },
+    ].map(({ name, text }) => ({ name, mimeType: 'text/markdown', buffer: Buffer.from(text) })),
+  );
+  await app.page.waitForTimeout(1500);
+  await app.button('Check all').waitFor();
+  await app.button('Uncheck all').waitFor();
+  await app.text('Selected files ready');
+  await app.shot('files');
+  cut.push(...(await app.overflowing()));
+  expect(cut.length === 0, `past the screen's edge:\n  ${[...new Set(cut)].join('\n  ')}`);
+}
+
+export const checks = {
+  /// #501: on a phone, a lesson with a saved word (the same word, reading
+  /// and meaning) lists it before anything is saved; the list fits the
+  /// screen, and the pair, ticked, is one word once imported.
+  async 'phone-import-duplicates'(app) {
+    const lesson = (title, meaning) => ({
+      name: `web-check-${title.toLowerCase()}.md`,
+      text:
+        '---\ntarget: ja\nmeaning: en\nvocabulary:\n  verbs:\n' +
+        '    - target: 召し上がる\n      reading: めしあがる\n' +
+        `      meaning: ${meaning}\n---\n\n# Web check ${title}\n`,
+    });
+    // Meanings no sample word has, so only these two are alike.
+    await app.importLessons([lesson('Polite', 'quorble (honorific)')]);
+    await app.button('Web check Polite').waitFor();
+    await app.importLessons([lesson('Honorific', 'quorble; frindle (honorific)')], {
+      duplicates: 1,
+    });
+    // The new lesson is past the end of the list built so far: the snack
+    // bar says it was imported, and merged.
+    await app.text(/Imported 1 lessons.*Merged 1 word with its duplicate/);
+    await app.shot('imported');
+  },
+
+  'phone-import-preview': importPreview,
+  'phone-dark-import-preview': importPreview,
+  'fold-import-preview': importPreview,
+  'fold-dark-import-preview': importPreview,
+  'fold-side-import-preview': importPreview,
+  'desktop-import-preview': importPreview,
+  'desktop-dark-import-preview': importPreview,
+  'phone-import-states': importOtherStates,
+  'phone-dark-import-states': importOtherStates,
+  'desktop-import-states': importOtherStates,
+  'desktop-dark-import-states': importOtherStates,
+};
+
+/// The checks CI runs: what only a browser can show (#562). The others
+/// run by name, or with --all.
+export const ci = [
+  'phone-import-duplicates',
+];

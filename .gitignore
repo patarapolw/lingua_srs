@@ -68,4 +68,4 @@ app.*.map.json
 /worker/.wrangler/
 /worker/.dev.vars
 /worker/wrangler.jsonc
-/tool/web_checks/node_modules/
+/web_test/node_modules/

@@ -132,11 +132,11 @@ jobs:
         with:
           node-version: 22
           cache: npm
-          cache-dependency-path: tool/web_checks/package-lock.json
+          cache-dependency-path: web_test/package-lock.json
       - run: npm ci
-        working-directory: tool/web_checks
+        working-directory: web_test
       - run: node run.mjs
-        working-directory: tool/web_checks
+        working-directory: web_test
       - name: Keep the build for the deploy job
         if: github.event_name == 'push'
         uses: actions/upload-artifact@v7
