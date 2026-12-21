@@ -5,6 +5,7 @@ import 'package:lingua_srs/models/vocab_item.dart';
 import 'package:lingua_srs/providers/app_provider.dart';
 import 'package:lingua_srs/services/audio/audio_service.dart';
 import 'package:lingua_srs/views/study_view.dart';
+import 'package:lingua_srs/widgets/answer_workspace.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
@@ -124,7 +125,7 @@ vocabulary:
     final vocab = await openPinyin(tester);
     await answer(tester, 'xue2sheng5');
 
-    expect(find.text('Right'), findsOneWidget);
+    expect(find.textContaining('Right'), findsOneWidget);
     expect(checkedText(tester), 'xuésheng');
     expect(flexOf(tester, 'rate-good'), 2);
     expect(flexOf(tester, 'rate-again'), 1);
@@ -140,8 +141,19 @@ vocabulary:
     final vocab = await openPinyin(tester);
     await answer(tester, 'xue2sheng1');
 
-    expect(find.text('Wrong'), findsOneWidget);
+    expect(find.textContaining('Wrong'), findsOneWidget);
     expect(checkedText(tester), 'xuéshēng');
+    // Said in the answer box, not on a line of its own.
+    for (final key in ['typed-verdict', 'typed-checked']) {
+      expect(
+        find.descendant(
+          of: find.byType(AnswerWorkspace),
+          matching: find.byKey(ValueKey(key)),
+        ),
+        findsOneWidget,
+      );
+    }
+    expect(find.byKey(const ValueKey('typed-answer')), findsNothing);
     final spans = <TextSpan>[];
     tester
         .widget<RichText>(
@@ -187,7 +199,7 @@ vocabulary:
     await openPinyin(tester, word: '誰', pinyin: 'shéi / shuí');
     await answer(tester, 'shui2');
 
-    expect(find.text('Right'), findsOneWidget);
+    expect(find.textContaining('Right'), findsOneWidget);
   });
 
   testWidgets('nothing typed: no check, and Enter gives Good', (tester) async {
@@ -219,7 +231,7 @@ vocabulary:
         textScale: 1.6,
       );
       await answer(tester, 'tu2shu1guan2, tu2shu1guan3');
-      expect(find.text('Wrong'), findsOneWidget);
+      expect(find.textContaining('Wrong'), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
   }

@@ -335,6 +335,12 @@ mixin _CardArea on _StudyViewStateBase {
   Widget _answerWorkspace(StudyCardItem item) {
     final key = _answerKeyOf(item);
     final reading = item.card.direction.isReading;
+    final check = _isAnswerRevealed ? _readingCheckOf(item) : null;
+    final theme = Theme.of(context);
+    final colors = check == null ? null : _checkColors(theme);
+    final resultColor = check == null
+        ? null
+        : (check.isRight ? colors!.right : colors!.wrong);
     return AnswerWorkspace(
       key: ValueKey('answer-$key'),
       onSubmit: _submitAnswerWorkspace,
@@ -352,8 +358,64 @@ mixin _CardArea on _StudyViewStateBase {
                 LanguageSupport.of(item.lesson.targetLanguage)
                     .typedReadingPreview(text, item.lesson.targetLanguage)
           : null,
+      verdict: check == null
+          ? null
+          : Text.rich(
+              key: const ValueKey('typed-verdict'),
+              TextSpan(
+                children: [
+                  WidgetSpan(
+                    alignment: PlaceholderAlignment.middle,
+                    child: Icon(
+                      check.isRight ? Icons.check_circle : Icons.cancel,
+                      color: resultColor,
+                      size: 18,
+                    ),
+                  ),
+                  TextSpan(text: check.isRight ? ' Right' : ' Wrong'),
+                ],
+              ),
+              style: theme.textTheme.labelLarge?.copyWith(
+                color: resultColor,
+                fontWeight: FontWeight.bold,
+              ),
+            ),
+      resultColor: resultColor,
+      result: check == null ? null : _checkedText(theme, check, colors!.wrong),
     );
   }
+
+  /// The colours of a checked answer: green for right, the error colour
+  /// for wrong, readable in light and dark themes.
+  ({Color right, Color wrong}) _checkColors(ThemeData theme) => (
+    right: theme.brightness == Brightness.dark
+        ? Colors.green.shade300
+        : Colors.green.shade800,
+    wrong: theme.colorScheme.error,
+  );
+
+  /// What was typed, as it reads (pinyin with tone marks), its wrong parts
+  /// in [wrong] and underlined.
+  Widget _checkedText(ThemeData theme, ReadingCheck check, Color wrong) =>
+      Text.rich(
+        key: const ValueKey('typed-checked'),
+        TextSpan(
+          children: [
+            for (final piece in check.pieces)
+              TextSpan(
+                text: piece.text,
+                style: piece.right
+                    ? null
+                    : TextStyle(
+                        color: wrong,
+                        decoration: TextDecoration.underline,
+                        decorationColor: wrong,
+                      ),
+              ),
+          ],
+        ),
+        style: theme.textTheme.titleMedium,
+      );
 
   /// Desktop and web: a reading card's answer box takes focus. On a phone
   /// it would raise the keyboard over the card before it is read.

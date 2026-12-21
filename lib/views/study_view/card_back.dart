@@ -101,84 +101,32 @@ mixin _CardBackArea on _StudyViewStateBase {
   }
 
   /// On a reading card's back, what was typed on its front, if anything,
-  /// under the word and its readings (#470). Where the language's readings
-  /// are checked (Mandarin pinyin), it says whether it is right and marks
-  /// the wrong syllables, and a wrong one makes Again the suggested grade;
-  /// elsewhere it is there to compare by eye. The back is otherwise the same
-  /// as every card's.
+  /// under the word and its readings, to compare by eye (#470). Where the
+  /// language's readings are checked (Mandarin pinyin), the answer box says
+  /// whether it is right instead ([_answerWorkspace]). The back is otherwise
+  /// the same as every card's.
   Widget _typedAnswer(BuildContext context, StudyCardItem item) {
     final typed = (_typedAnswers[_answerKeyOf(item)] ?? '').trim();
     if (typed.isEmpty) return const SizedBox.shrink();
     final theme = Theme.of(context);
-    final check = _readingCheckOf(item);
-    final label = theme.textTheme.labelLarge?.copyWith(
-      color: theme.colorScheme.onSurfaceVariant,
-    );
-    if (check == null) {
-      return Padding(
-        key: const ValueKey('typed-answer'),
-        padding: const EdgeInsets.only(top: 12),
-        child: Text.rich(
-          TextSpan(
-            children: [
-              TextSpan(text: 'You typed: ', style: label),
-              TextSpan(text: typed, style: theme.textTheme.titleMedium),
-            ],
-          ),
-          textAlign: TextAlign.center,
-        ),
-      );
-    }
-    // Checked (#470): what was typed as it reads, its wrong syllables in
-    // the error colour and underlined, after a ✓ or ✗ that says it in words
-    // too.
-    final dark = theme.brightness == Brightness.dark;
-    final rightColor = dark ? Colors.green.shade300 : Colors.green.shade800;
-    final wrongColor = theme.colorScheme.error;
-    final verdictColor = check.isRight ? rightColor : wrongColor;
+    // A checked answer says so in the answer box instead.
+    if (_readingCheckOf(item) != null) return const SizedBox.shrink();
     return Padding(
       key: const ValueKey('typed-answer'),
       padding: const EdgeInsets.only(top: 12),
-      child: Wrap(
-        alignment: WrapAlignment.center,
-        crossAxisAlignment: WrapCrossAlignment.center,
-        spacing: 6,
-        runSpacing: 4,
-        children: [
-          Icon(
-            check.isRight ? Icons.check_circle : Icons.cancel,
-            color: verdictColor,
-            size: 20,
-          ),
-          Text(
-            check.isRight ? 'Right' : 'Wrong',
-            key: const ValueKey('typed-verdict'),
-            style: label?.copyWith(
-              color: verdictColor,
-              fontWeight: FontWeight.bold,
-            ),
-          ),
-          Text('· You typed:', style: label),
-          Text.rich(
-            key: const ValueKey('typed-checked'),
+      child: Text.rich(
+        TextSpan(
+          children: [
             TextSpan(
-              children: [
-                for (final piece in check.pieces)
-                  TextSpan(
-                    text: piece.text,
-                    style: piece.right
-                        ? null
-                        : TextStyle(
-                            color: wrongColor,
-                            decoration: TextDecoration.underline,
-                            decorationColor: wrongColor,
-                          ),
-                  ),
-              ],
+              text: 'You typed: ',
+              style: theme.textTheme.labelLarge?.copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
             ),
-            style: theme.textTheme.titleMedium,
-          ),
-        ],
+            TextSpan(text: typed, style: theme.textTheme.titleMedium),
+          ],
+        ),
+        textAlign: TextAlign.center,
       ),
     );
   }

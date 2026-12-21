@@ -31,6 +31,14 @@ class AnswerWorkspace extends StatefulWidget {
   /// to show nothing.
   final String? Function(String text)? previewOf;
 
+  /// Once the answer is checked: shown after the title (✓ Right or
+  /// ✗ Wrong), with the field outlined in [resultColor], and [result] in
+  /// place of the preview, such as what was typed with its wrong parts
+  /// marked.
+  final Widget? verdict;
+  final Widget? result;
+  final Color? resultColor;
+
   const AnswerWorkspace({
     super.key,
     required this.onSubmit,
@@ -40,6 +48,9 @@ class AnswerWorkspace extends StatefulWidget {
     this.onTextChanged,
     this.hintText,
     this.previewOf,
+    this.verdict,
+    this.result,
+    this.resultColor,
   });
 
   @override
@@ -178,7 +189,16 @@ class _AnswerWorkspaceState extends State<AnswerWorkspace> {
         children: [
           Row(
             children: [
-              Expanded(child: Text(title, style: theme.textTheme.labelLarge)),
+              Expanded(
+                child: Wrap(
+                  spacing: 10,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    Text(title, style: theme.textTheme.labelLarge),
+                    ?widget.verdict,
+                  ],
+                ),
+              ),
               IconButton(
                 tooltip: 'Draw',
                 visualDensity: VisualDensity.compact,
@@ -218,6 +238,22 @@ class _AnswerWorkspaceState extends State<AnswerWorkspace> {
                 decoration: InputDecoration(
                   hintText: widget.hintText ?? 'Type your answer…',
                   border: const OutlineInputBorder(),
+                  enabledBorder: widget.resultColor == null
+                      ? null
+                      : OutlineInputBorder(
+                          borderSide: BorderSide(
+                            color: widget.resultColor!,
+                            width: 2,
+                          ),
+                        ),
+                  focusedBorder: widget.resultColor == null
+                      ? null
+                      : OutlineInputBorder(
+                          borderSide: BorderSide(
+                            color: widget.resultColor!,
+                            width: 2,
+                          ),
+                        ),
                   suffixIcon: IconButton(
                     tooltip: 'Clear typed answer',
                     onPressed: _textController.text.isEmpty
@@ -236,7 +272,12 @@ class _AnswerWorkspaceState extends State<AnswerWorkspace> {
                 },
               ),
             ),
-          if (_mode == _AnswerMode.type)
+          if (_mode == _AnswerMode.type && widget.result != null)
+            Padding(
+              padding: const EdgeInsets.only(top: 6, left: 4),
+              child: widget.result,
+            )
+          else if (_mode == _AnswerMode.type)
             if (widget.previewOf?.call(_textController.text) case final shown?)
               Padding(
                 padding: const EdgeInsets.only(top: 6, left: 4),
