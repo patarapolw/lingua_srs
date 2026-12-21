@@ -108,6 +108,237 @@ void main() {
     expect(counts.values.single.uses, 2);
   });
 
+  group('mostTappedFirst (#481)', () {
+    final questions = [
+      AiQuestionSuggestions.mnemonic('사과'),
+      AiQuestionSuggestions.similarIdea,
+      AiQuestionSuggestions.soundAlike('사과'),
+      AiQuestionSuggestions.otherUses('사과'),
+    ];
+
+    List<String> ranked(
+      Map<String, SuggestedQuestionTap> counts, {
+      String language = 'ko',
+      TypedQuestionScope scope = TypedQuestionScope.word,
+    }) => SuggestedQuestionTaps.mostTappedFirst(
+      questions,
+      counts,
+      subject: '사과',
+      language: language,
+      scope: scope,
+    );
+
+    test('keeps the order with no counts', () {
+      expect(ranked({}), questions);
+    });
+
+    test('puts the most tapped first, whatever word it was tapped for', () {
+      var counts = tap(
+        {},
+        AiQuestionSuggestions.otherUses('먹다'),
+        subject: '먹다',
+      );
+      counts = tap(
+        counts,
+        AiQuestionSuggestions.otherUses('학교'),
+        subject: '학교',
+      );
+      counts = tap(counts, AiQuestionSuggestions.similarIdea);
+
+      expect(ranked(counts), [
+        AiQuestionSuggestions.otherUses('사과'),
+        AiQuestionSuggestions.similarIdea,
+        AiQuestionSuggestions.mnemonic('사과'),
+        AiQuestionSuggestions.soundAlike('사과'),
+      ]);
+    });
+
+    test(
+      'a tie goes to the one tapped last; untapped ones keep their order',
+      () {
+        var counts = tap({}, AiQuestionSuggestions.similarIdea, now: first);
+        counts = tap(
+          counts,
+          AiQuestionSuggestions.soundAlike('사과'),
+          now: later,
+        );
+
+        expect(ranked(counts), [
+          AiQuestionSuggestions.soundAlike('사과'),
+          AiQuestionSuggestions.similarIdea,
+          AiQuestionSuggestions.mnemonic('사과'),
+          AiQuestionSuggestions.otherUses('사과'),
+        ]);
+      },
+    );
+
+    test('counts only taps in the same language and chat kind', () {
+      var counts = tap(
+        {},
+        AiQuestionSuggestions.similarIdea,
+        language: 'zh',
+        subject: '苹果',
+      );
+      counts = tap(
+        counts,
+        AiQuestionSuggestions.otherUses('사과'),
+        scope: TypedQuestionScope.lesson,
+      );
+      counts = tap(counts, 'Anything?', source: SuggestedQuestionSource.ai);
+
+      expect(ranked(counts), questions);
+      expect(
+        ranked(counts, language: 'zh-TW').first,
+        AiQuestionSuggestions.similarIdea,
+      );
+    });
+  });
+
+  group('taps of the last 7 days (#481)', () {
+    final mnemonic = AiQuestionSuggestions.mnemonic('사과');
+    const similar = AiQuestionSuggestions.similarIdea;
+    final questions = [mnemonic, similar];
+
+    List<String> ranked(Map<String, SuggestedQuestionTap> counts) =>
+        SuggestedQuestionTaps.mostTappedFirst(
+          questions,
+          counts,
+          subject: '사과',
+          language: 'ko',
+          scope: TypedQuestionScope.word,
+        );
+
+    Map<String, SuggestedQuestionTap> tapsOn(
+      Map<String, SuggestedQuestionTap> counts,
+      String question,
+      List<DateTime> days,
+    ) {
+      for (final day in days) {
+        counts = tap(counts, question, now: day);
+      }
+      return counts;
+    }
+
+    test('a habit that changed wins once it is a week old', () {
+      // The mnemonic most of early December, then "similar idea".
+      var counts = tapsOn({}, mnemonic, [
+        for (var day = 1; day <= 10; day++) DateTime(2026, 12, day, 9),
+      ]);
+      counts = tapsOn(counts, similar, [
+        for (var day = 12; day <= 14; day++) DateTime(2026, 12, day, 9),
+      ]);
+
+      // Up to the 14th, the 7 days from the 8th hold 3 mnemonics and 3
+      // "similar idea": the tie goes to the one tapped last.
+      expect(ranked(counts), [similar, mnemonic]);
+      expect(counts.values.first.uses, 10);
+    });
+
+    test('the days run back from the latest tap, not from today', () {
+      final counts = tapsOn(
+        tapsOn({}, mnemonic, [DateTime(2026, 12, 1, 9)]),
+        similar,
+        [DateTime(2026, 12, 3, 9), DateTime(2026, 12, 3, 10)],
+      );
+      // However long ago, the order is the one of the last week of use.
+      expect(ranked(counts), [similar, mnemonic]);
+    });
+
+    test('taps more than 7 days before the latest one do not count', () {
+      var counts = tapsOn({}, similar, [
+        DateTime(2026, 12, 1, 9),
+        DateTime(2026, 12, 1, 10),
+        DateTime(2026, 12, 2, 9),
+      ]);
+      counts = tapsOn(counts, mnemonic, [DateTime(2026, 12, 9, 9)]);
+      // The 7 days up to the 9th start on the 3rd.
+      expect(ranked(counts), [mnemonic, similar]);
+    });
+
+    test('a tap in another language or chat kind moves no window', () {
+      var counts = tapsOn({}, similar, [DateTime(2026, 12, 1, 9)]);
+      counts = tap(
+        counts,
+        AiQuestionSuggestions.similarIdea,
+        language: 'zh',
+        subject: '苹果',
+        now: DateTime(2026, 12, 20),
+      );
+      counts = tap(
+        counts,
+        AiQuestionSuggestions.otherUses('사과'),
+        scope: TypedQuestionScope.lesson,
+        now: DateTime(2026, 12, 20),
+      );
+      expect(ranked(counts), [similar, mnemonic]);
+    });
+
+    test('a tap keeps 90 days and the total', () {
+      final counts = tapsOn({}, similar, [
+        DateTime(2026, 9, 1, 9),
+        DateTime(2026, 10, 1, 9),
+        DateTime(2026, 12, 20, 9),
+        DateTime(2026, 12, 20, 10),
+      ]);
+
+      final count = counts.values.single;
+      expect(count.uses, 4);
+      expect(count.daily, {'2026-10-01': 1, '2026-12-20': 2});
+      expect(count.recentUses(DateTime(2026, 12, 20, 10)), 2);
+    });
+
+    test('a count saved before days were kept ranks as not tapped', () {
+      final old = SuggestedQuestionTap.fromJson({
+        'language': 'ko',
+        'scope': 'word',
+        'source': 'fixed',
+        'template': similar,
+        'uses': 271,
+        'lastUsed': '2026-12-14T09:00:00.000Z',
+      });
+      final counts = {
+        SuggestedQuestionTaps.id(
+          language: 'ko',
+          scope: TypedQuestionScope.word,
+          source: SuggestedQuestionSource.fixed,
+          template: similar,
+        ): old,
+      };
+
+      expect(old.daily, isEmpty);
+      expect(ranked(counts), questions);
+      // Its next tap starts the days, and the total goes on.
+      final next = tap(
+        counts,
+        similar,
+        now: DateTime(2026, 12, 15, 9),
+      ).values.single;
+      expect(next.uses, 272);
+      expect(next.daily, {'2026-12-15': 1});
+      expect(ranked({counts.keys.single: next}), [similar, mnemonic]);
+    });
+
+    test('days read back from JSON as saved; bad ones are rejected', () {
+      final count = tapsOn({}, similar, [DateTime(2026, 12, 15, 9)]);
+      final json = count.values.single.toJson();
+      expect(json['daily'], {'2026-12-15': 1});
+      expect(SuggestedQuestionTap.fromJson(json).toJson(), json);
+
+      for (final daily in [
+        'often',
+        {'yesterday': 1},
+        {'2026-12-15': 0},
+        {'2026-12-15': '2'},
+      ]) {
+        expect(
+          () => SuggestedQuestionTap.fromJson({...json, 'daily': daily}),
+          throwsFormatException,
+          reason: '$daily',
+        );
+      }
+    });
+  });
+
   test('ignores an empty question', () {
     final counts = <String, SuggestedQuestionTap>{};
     expect(identical(tap(counts, ' ? '), counts), isTrue);

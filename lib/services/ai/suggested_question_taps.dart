@@ -44,6 +44,62 @@ abstract final class SuggestedQuestionTaps {
     );
   }
 
+  /// The fixed [questions] of a chat about [subject] in [language], the one
+  /// tapped most often there in the last [SuggestedQuestionTap.recentDays]
+  /// days first (#481). A tie goes to the one tapped last; questions not
+  /// tapped in that time keep their order, after the others. With no recent
+  /// taps, [questions] come back in their order.
+  ///
+  /// The days run back from the latest tap on any fixed question of
+  /// [language] and [scope], not from today: after a break from a language,
+  /// its questions keep the order they had when the learner stopped.
+  static List<String> mostTappedFirst(
+    List<String> questions,
+    Map<String, SuggestedQuestionTap> counts, {
+    required String subject,
+    required String language,
+    required TypedQuestionScope scope,
+  }) {
+    final code = AiQuestionSuggestions.learnerKey(language);
+    DateTime? latest;
+    for (final count in counts.values) {
+      if (count.language != code ||
+          count.scope != scope ||
+          count.source != SuggestedQuestionSource.fixed) {
+        continue;
+      }
+      if (latest == null || count.lastUsed.isAfter(latest)) {
+        latest = count.lastUsed;
+      }
+    }
+    if (latest == null) return questions;
+    final found = [
+      for (final question in questions)
+        counts[id(
+          language: language,
+          scope: scope,
+          source: SuggestedQuestionSource.fixed,
+          template: template(
+            question: question,
+            subject: subject,
+            scope: scope,
+          ),
+        )],
+    ];
+    final recent = [for (final tap in found) tap?.recentUses(latest) ?? 0];
+    final order = List.generate(questions.length, (index) => index);
+    order.sort((a, b) {
+      final uses = recent[b].compareTo(recent[a]);
+      if (uses != 0) return uses;
+      if (recent[a] > 0) {
+        final last = found[b]!.lastUsed.compareTo(found[a]!.lastUsed);
+        if (last != 0) return last;
+      }
+      return a.compareTo(b);
+    });
+    return [for (final index in order) questions[index]];
+  }
+
   /// [counts] with one more tap on [question], sent at [now] in a chat about
   /// [subject]. [counts] is returned unchanged for an empty question.
   static Map<String, SuggestedQuestionTap> recordTap(
@@ -70,11 +126,7 @@ abstract final class SuggestedQuestionTaps {
     return {
       ...counts,
       key:
-          existing?.copyWith(
-            template: fixedText,
-            uses: existing.uses + 1,
-            lastUsed: now,
-          ) ??
+          existing?.tappedAt(now, template: fixedText) ??
           SuggestedQuestionTap(
             language: code,
             scope: scope,
@@ -82,6 +134,7 @@ abstract final class SuggestedQuestionTaps {
             template: fixedText,
             uses: 1,
             lastUsed: now,
+            daily: {SuggestedQuestionTap.dayKey(now): 1},
           ),
     };
   }

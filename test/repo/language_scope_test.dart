@@ -33,7 +33,7 @@ const _learnerKeyAllowed = {
   'lib/providers/app_provider/languages.dart': 1,
   'lib/providers/app_provider/settings.dart': 2,
   'lib/services/ai/ai_question_suggestions.dart': 2,
-  'lib/services/ai/suggested_question_taps.dart': 2,
+  'lib/services/ai/suggested_question_taps.dart': 3,
   'lib/services/ai/typed_questions.dart': 3,
   'lib/views/ai/ai_discussion_dialog.dart': 1,
   'lib/views/ai/ai_settings_dialog.dart': 1,
