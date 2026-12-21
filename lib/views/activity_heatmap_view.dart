@@ -10,10 +10,9 @@ import '../models/srs_card.dart';
 import '../models/vocab_item.dart';
 import '../providers/app_provider.dart';
 import '../services/study/study_stats.dart';
+import '../widgets/card_direction_chip.dart';
 import 'accuracy_trend_chart.dart';
 import 'vocab/vocab_edit_dialog.dart';
-
-const _leechLapseThreshold = 8;
 
 /// The widest the content gets: room for a year of the calendar (53 weeks of
 /// 16 pixels after 32 of weekday labels), so on a desktop window it doesn't
@@ -761,7 +760,9 @@ class _ActivityHeatmapViewState extends State<ActivityHeatmapView> {
                     ),
                     const SizedBox(height: 4),
                     Text(
-                      'Cards with at least $_leechLapseThreshold lapses may need a new approach.',
+                      'Cards that lapsed in at least ${SrsCard.leechLapses} '
+                      'of their last ${SrsCard.lapseWindow} reviews may need '
+                      'a new approach.',
                       style: theme.textTheme.bodyMedium,
                     ),
                     const SizedBox(height: 8),
@@ -791,7 +792,7 @@ class _ActivityHeatmapViewState extends State<ActivityHeatmapView> {
                         trailing: Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            Text('${leech.card.lapses} lapses'),
+                            Text(recentLapsesLabel(leech.card.recentLapses)),
                             IconButton(
                               tooltip: 'Suspend',
                               icon: const Icon(Icons.pause_circle_outline),
@@ -1889,7 +1890,7 @@ class _ActivityHeatmapViewState extends State<ActivityHeatmapView> {
     for (final lesson in lessons) {
       for (final vocab in lesson.vocabularies) {
         for (final card in vocab.cards) {
-          if (card.isActive && card.lapses >= _leechLapseThreshold) {
+          if (card.isLeech) {
             cardsById.putIfAbsent(
               card.id,
               () => _LeechCard(lesson: lesson, vocab: vocab, card: card),
@@ -1900,7 +1901,8 @@ class _ActivityHeatmapViewState extends State<ActivityHeatmapView> {
     }
     final leeches = cardsById.values.toList()
       ..sort(
-        (first, second) => second.card.lapses.compareTo(first.card.lapses),
+        (first, second) =>
+            second.card.recentLapses.compareTo(first.card.recentLapses),
       );
     return leeches;
   }

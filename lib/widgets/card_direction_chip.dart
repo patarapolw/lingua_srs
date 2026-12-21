@@ -24,6 +24,11 @@ String cardStatusLabel(SrsCard card) {
   return '${card.interval}d';
 }
 
+/// [count] recent lapses ([SrsCard.recentLapses]) as the word editor and the
+/// leech list show them: `1 recent lapse`, `3 recent lapses`.
+String recentLapsesLabel(int count) =>
+    '$count recent ${count == 1 ? 'lapse' : 'lapses'}';
+
 /// Shows, hides, or unsuspends one direction of [vocab]. A shown card that
 /// is suspended is unsuspended by a tap; a hidden card is shown first, as it
 /// would be without the suspension.

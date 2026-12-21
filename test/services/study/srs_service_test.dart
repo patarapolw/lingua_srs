@@ -237,4 +237,61 @@ void main() {
       ), before);
     });
   });
+
+  group('Recent lapses (#565)', () {
+    test('only reviews of a learned card go into the history', () {
+      final card = SrsCard(direction: CardDirection.targetToNative);
+      SrsService.processReview(card, SrsRating.again); // new: no lapse
+      SrsService.processReview(card, SrsRating.good); // relearning step
+      expect(card.lapseHistory, isNull);
+
+      SrsService.processReview(card, SrsRating.good);
+      SrsService.processReview(card, SrsRating.hard);
+      SrsService.processReview(card, SrsRating.again);
+      expect(card.lapseHistory, '001');
+      SrsService.processReview(card, SrsRating.again); // still relearning
+      SrsService.processReview(card, SrsRating.good); // relearning step
+      expect(card.lapseHistory, '001');
+      SrsService.processReview(card, SrsRating.easy);
+      expect(card.lapseHistory, '0010');
+      expect(card.recentLapses, card.lapses);
+    });
+
+    test('a card from before starts its history from its total', () {
+      final card = SrsCard(
+        direction: CardDirection.targetToNative,
+        status: SrsStatus.review,
+        interval: 30,
+        repetitions: 5,
+        lapses: 10,
+      );
+      SrsService.processReview(card, SrsRating.good);
+      expect(card.lapseHistory, '11111110');
+      expect(card.recentLapses, 7);
+      expect(card.lapses, 10);
+    });
+
+    test('previewing a rating leaves the history as it was', () {
+      final card = SrsCard(
+        direction: CardDirection.targetToNative,
+        status: SrsStatus.review,
+        interval: 6,
+        repetitions: 2,
+        lapseHistory: '01',
+      );
+      for (final rating in SrsRating.values) {
+        SrsService.previewInterval(card, rating);
+        expect(card.lapseHistory, '01');
+      }
+      final fresh = SrsCard(
+        direction: CardDirection.targetToNative,
+        status: SrsStatus.review,
+        interval: 6,
+        repetitions: 2,
+        lapses: 3,
+      );
+      SrsService.previewInterval(fresh, SrsRating.again);
+      expect(fresh.lapseHistory, isNull);
+    });
+  });
 }

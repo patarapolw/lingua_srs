@@ -201,7 +201,36 @@ class SrsCard {
   DateTime dueDate;
   DateTime? lastReviewed;
   SrsStatus status;
+
+  /// Every lapse the card has had, kept for the review log and imports (a
+  /// card imported with its count of wrong answers). Only [resetProgress]
+  /// lowers it. What the person sees, and what makes a leech, is
+  /// [recentLapses] instead.
   int lapses;
+
+  /// How many of a card's latest reviews as a learned card [recentLapses]
+  /// counts (#565).
+  static const int lapseWindow = 8;
+
+  /// Recent lapses that make an active card a leech ([isLeech]): half of
+  /// its last [lapseWindow] reviews.
+  static const int leechLapses = 4;
+
+  /// The total [lapses] that made a leech before recent lapses were kept.
+  /// A card with this many and no [lapseHistory] yet stays a leech until
+  /// enough reviews show it is learned.
+  static const int _oldLeechLapses = 8;
+
+  /// The outcome of the card's latest reviews as a learned card, oldest
+  /// first, at most [lapseWindow] of them: `1` for a lapse, `0` for a review
+  /// answered right. Reviews of a new card and of the 1 h relearning step
+  /// after Again are left out, as they count no lapse. Per card, saved,
+  /// backed up and synced with its progress.
+  ///
+  /// Null until the card's first such review since this was kept: its
+  /// history then starts from [lapses] ([recentHistory]).
+  String? lapseHistory;
+
   DateTime? lastMistakeDate;
   SrsRating? lastRating;
   DateTime? mistakesClearedAt;
@@ -225,6 +254,7 @@ class SrsCard {
     this.lastReviewed,
     this.status = SrsStatus.isNew,
     this.lapses = 0,
+    this.lapseHistory,
     this.lastMistakeDate,
     this.lastRating,
     this.mistakesClearedAt,
@@ -234,6 +264,41 @@ class SrsCard {
 
   /// Studied: its direction is enabled and it is not suspended.
   bool get isActive => isEnabled && !isSuspended;
+
+  /// [lapseHistory], or for a card without one, a history made from its
+  /// total [lapses]: as many lapses as it has, up to [leechLapses] - 1 so
+  /// that no card becomes a leech it wasn't before, or up to [lapseWindow]
+  /// for a card that already was one; then reviews answered right, to fill
+  /// the window. The lapses come first, as the oldest, so each review after
+  /// takes one of them off.
+  String get recentHistory => lapseHistory ?? _historyFromTotal(lapses);
+
+  static String _historyFromTotal(int lapses) {
+    if (lapses <= 0) return '';
+    final kept = min(
+      lapses,
+      lapses >= _oldLeechLapses ? lapseWindow : leechLapses - 1,
+    );
+    return '1' * kept + '0' * (lapseWindow - kept);
+  }
+
+  /// Lapses in the card's last [lapseWindow] reviews as a learned card: the
+  /// count the word editor and the leech list show. It goes down as the card
+  /// is answered right.
+  int get recentLapses => '1'.allMatches(recentHistory).length;
+
+  /// Studied, and lapsed in at least [leechLapses] of its last [lapseWindow]
+  /// reviews: Study activity lists it under *Leeches*.
+  bool get isLeech => isActive && recentLapses >= leechLapses;
+
+  /// Adds the outcome of a review as a learned card to [lapseHistory],
+  /// dropping the oldest past [lapseWindow].
+  void recordReviewOutcome({required bool lapsed}) {
+    final history = recentHistory + (lapsed ? '1' : '0');
+    lapseHistory = history.length > lapseWindow
+        ? history.substring(history.length - lapseWindow)
+        : history;
+  }
 
   /// Never reviewed. New cards are not "due": they have their own daily limit.
   bool get isNewCard => isActive && status == SrsStatus.isNew;
@@ -295,6 +360,7 @@ class SrsCard {
     lastReviewed = null;
     status = SrsStatus.isNew;
     lapses = 0;
+    lapseHistory = null;
     lastMistakeDate = null;
     lastRating = null;
     mistakesClearedAt = null;
@@ -316,6 +382,7 @@ class SrsCard {
     'lastReviewed': lastReviewed == null ? null : savedTime(lastReviewed!),
     'status': status.name,
     'lapses': lapses,
+    if (lapseHistory != null) 'lapseHistory': lapseHistory,
     'lastMistakeDate': lastMistakeDate == null
         ? null
         : savedTime(lastMistakeDate!),
@@ -362,6 +429,7 @@ class SrsCard {
       orElse: () => SrsStatus.isNew,
     ),
     lapses: json['lapses'] as int? ?? 0,
+    lapseHistory: _loadedLapseHistory(json['lapseHistory']),
     lastMistakeDate: json['lastMistakeDate'] != null
         ? loadedTime(json['lastMistakeDate'] as String)
         : null,
@@ -372,4 +440,13 @@ class SrsCard {
           )
         : null,
   );
+
+  /// [json]'s `lapseHistory` if it is one, its latest [lapseWindow] reviews;
+  /// anything else, such as data from another app version, as none.
+  static String? _loadedLapseHistory(Object? json) {
+    if (json is! String || !RegExp(r'^[01]*$').hasMatch(json)) return null;
+    return json.length > lapseWindow
+        ? json.substring(json.length - lapseWindow)
+        : json;
+  }
 }

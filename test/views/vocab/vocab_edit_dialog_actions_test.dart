@@ -143,7 +143,8 @@ void main() {
       const ValueKey('card-status-targetToNative'),
       skipOffstage: false,
     );
-    expect(tester.widget<Text>(status).data, 'Suspended · 9 lapses');
+    // Its 9 lapses are from before recent lapses were kept: 8 of them count.
+    expect(tester.widget<Text>(status).data, 'Suspended · 8 recent lapses');
     expect(
       tester
           .widget<Text>(
@@ -169,6 +170,23 @@ void main() {
     expect(vocab.cardTargetToNative.isSuspended, isFalse);
     expect(unsuspend, findsNothing);
     expect(tester.widget<Text>(status).data, isNot(contains('Suspended')));
+  });
+
+  testWidgets('a card shows its recent lapses, not its total (#565)', (
+    tester,
+  ) async {
+    final provider = await pumpApp(tester);
+    final (:lesson, :vocab) = addSushi(provider);
+    vocab.cardTargetToNative
+      ..setStudyState(enabled: true, suspended: false)
+      ..lapseHistory = '00100000';
+    await open(tester, vocab, lesson.id);
+
+    final status = find.byKey(
+      const ValueKey('card-status-targetToNative'),
+      skipOffstage: false,
+    );
+    expect(tester.widget<Text>(status).data, 'Due · 1 recent lapse');
   });
 
   testWidgets('a word being added shows no card state or menu', (tester) async {

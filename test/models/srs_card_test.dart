@@ -41,4 +41,100 @@ void main() {
       expect(vocab.frontHintFor(CardDirection.nativeToTarget), 'general');
     });
   });
+
+  group('Recent lapses (#565)', () {
+    SrsCard card({int lapses = 0, String? history}) => SrsCard(
+      direction: CardDirection.targetToNative,
+      status: SrsStatus.review,
+      lapses: lapses,
+      lapseHistory: history,
+    );
+
+    test('count the lapses in the last ${SrsCard.lapseWindow} reviews', () {
+      final c = card(lapses: 3, history: '0101');
+      expect(c.recentLapses, 2);
+      for (var i = 0; i < SrsCard.lapseWindow; i++) {
+        c.recordReviewOutcome(lapsed: i.isEven);
+      }
+      expect(c.lapseHistory, '10101010');
+      expect(c.recentLapses, 4);
+      c.recordReviewOutcome(lapsed: false);
+      expect(c.lapseHistory, '01010100');
+      expect(c.recentLapses, 3);
+      // The total is kept as it was.
+      expect(c.lapses, 3);
+    });
+
+    test('a card is a leech at ${SrsCard.leechLapses} recent lapses', () {
+      expect(card(history: '00001110').isLeech, isFalse);
+      expect(card(history: '00011110').isLeech, isTrue);
+      expect(
+        card(history: '00011110').isLeech,
+        isTrue,
+        reason: 'the total does not matter once there is a history',
+      );
+      final suspended = card(history: '1111')
+        ..setStudyState(enabled: true, suspended: true);
+      expect(suspended.isLeech, isFalse);
+      final hidden = card(history: '1111')
+        ..setStudyState(enabled: false, suspended: false);
+      expect(hidden.isLeech, isFalse);
+    });
+
+    test('a card without a history starts from its total', () {
+      expect(card().recentLapses, 0);
+      expect(card().recentHistory, '');
+      expect(card(lapses: 2).recentLapses, 2);
+      // Below the old threshold of 8 it never starts as a leech.
+      expect(card(lapses: 7).recentLapses, SrsCard.leechLapses - 1);
+      expect(card(lapses: 7).isLeech, isFalse);
+      // A leech under the old rule stays one, with up to a window of lapses.
+      expect(card(lapses: 8).recentLapses, 8);
+      expect(card(lapses: 30).recentLapses, SrsCard.lapseWindow);
+      expect(card(lapses: 8).isLeech, isTrue);
+    });
+
+    test('each review right takes an old lapse off, until it is no leech', () {
+      final c = card(lapses: 12);
+      var reviews = 0;
+      while (c.isLeech) {
+        c.recordReviewOutcome(lapsed: false);
+        reviews++;
+      }
+      expect(reviews, SrsCard.lapseWindow - SrsCard.leechLapses + 1);
+      expect(c.recentLapses, SrsCard.leechLapses - 1);
+      // It comes back when it starts failing again: its old lapses are
+      // the first to go, so it takes ${SrsCard.leechLapses} new ones.
+      for (var i = 1; i < SrsCard.leechLapses; i++) {
+        c.recordReviewOutcome(lapsed: true);
+      }
+      expect(c.isLeech, isFalse);
+      c.recordReviewOutcome(lapsed: true);
+      expect(c.isLeech, isTrue);
+
+      final few = card(lapses: 2)..recordReviewOutcome(lapsed: false);
+      expect(few.recentLapses, 1);
+    });
+
+    test('round-trips through JSON, and bad values load as none', () {
+      final c = card(lapses: 9, history: '0110');
+      expect(SrsCard.fromJson(c.toJson()).lapseHistory, '0110');
+      expect(card().toJson().containsKey('lapseHistory'), isFalse);
+      expect(SrsCard.fromJson(card().toJson()).lapseHistory, isNull);
+      Map<String, dynamic> withHistory(Object? value) =>
+          c.toJson()..['lapseHistory'] = value;
+      expect(SrsCard.fromJson(withHistory('01x')).lapseHistory, isNull);
+      expect(SrsCard.fromJson(withHistory(3)).lapseHistory, isNull);
+      expect(
+        SrsCard.fromJson(withHistory('1111000011')).lapseHistory,
+        '11000011',
+      );
+    });
+
+    test('resetProgress clears the history with the lapses', () {
+      final c = card(lapses: 9, history: '1111')..resetProgress();
+      expect(c.lapseHistory, isNull);
+      expect(c.recentLapses, 0);
+    });
+  });
 }
