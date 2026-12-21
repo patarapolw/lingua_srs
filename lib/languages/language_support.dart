@@ -2,6 +2,7 @@ import 'chinese/chinese_support.dart';
 import 'english/english_support.dart';
 import 'japanese/japanese_support.dart';
 import 'language_ai_questions.dart';
+import 'reading_check.dart';
 import 'korean/korean_support.dart';
 
 /// A written form of a word besides the word itself, that the edit dialog
@@ -148,6 +149,37 @@ class LanguageSupport {
   /// a lesson of [language] (`zh-TW`, a tag of this language). By default
   /// the same.
   String displayReading(String reading, String language) => reading;
+
+  /// [typed], what was typed on a reading card, checked against [answer],
+  /// the reading it asks for, in a lesson of [language]; [word] is the word
+  /// as written. Null when nothing was typed. By
+  /// default, whole answers compared after [normalizeReading]
+  /// ([ReadingCheck.compare]).
+  ReadingCheck? checkReading(
+    String typed,
+    String answer, {
+    required String language,
+    String word = '',
+  }) => ReadingCheck.compare(
+    typed,
+    answer,
+    normalize: normalizeReading,
+    forms: readingForms,
+  );
+
+  /// The forms [reading], one alternative of a reading asked for, is right
+  /// typed in. By default, itself.
+  Iterable<String> readingForms(String reading) => [reading];
+
+  /// [reading] as a typed reading is compared with the one asked for. By
+  /// default, lowercase, without spaces or punctuation
+  /// ([ReadingCheck.plain]).
+  String normalizeReading(String reading) => ReadingCheck.plain(reading);
+
+  /// What [typed], a reading being typed in a lesson of [language], reads
+  /// as, shown under the answer box while it is typed (`xue2` as `xué`).
+  /// Null when it reads as it is typed. By default, always.
+  String? typedReadingPreview(String typed, String language) => null;
 
   /// How a word of this language is told apart from words written alike,
   /// from the word as a lesson writes it ([word]) and its `reading` and

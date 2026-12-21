@@ -154,8 +154,8 @@ Full feature reference. For a short overview see the [README](../README.md).
 13. **Answer Pad**:
    - Each card in a review, front and back, has a collapsed *Your answer* button that opens a pad for writing the answer before you reveal it.
    - Choose between typing and drawing. Typing is the default on Windows, macOS and Linux, drawing on Android and iOS. Drawing opens a scratchpad with pen colours, an eraser and a clear button.
-   - A reading card's front opens it to type in, on one line, where Enter shows the answer; its back shows what was typed under the word and its reading (see [Reading cards](lesson-format.md#reading-cards)). Nothing checks what was typed.
-   - `Ctrl+Enter` in the typed answer reveals the card, or submits **Good** once the answer is shown, like the hotkey in [hotkeys.md](hotkeys.md).
+   - A reading card's front opens it to type in, on one line, where Enter shows the answer. The back checks what was typed: the answer box says *Right* or *Wrong* and marks the wrong parts, and after a wrong answer Enter presses Again. Mandarin pinyin is typed with tone numbers and shows with tone marks as it is typed; Japanese takes hiragana and katakana alike. See [Reading cards](lesson-format.md#reading-cards).
+   - `Ctrl+Enter` in the typed answer reveals the card, or submits **Good** once the answer is shown (**Again** after a reading checked wrong), like the hotkey in [hotkeys.md](hotkeys.md).
    - The pad is a scratch area: nothing is saved or graded, and it starts empty on every card.
 
 14. **Backup, Restore & Export**:

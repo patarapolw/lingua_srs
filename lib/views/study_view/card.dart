@@ -264,7 +264,11 @@ mixin _CardArea on _StudyViewStateBase {
   /// The front of a card with the meaning on it: the meaning, its cue, and
   /// a sentence the word is blanked out of. A reading card asking for the
   /// reading from the meaning shows the same.
-  List<Widget> _meaningFront(BuildContext context, StudyCardItem item) {
+  List<Widget> _meaningFront(
+    BuildContext context,
+    StudyCardItem item, {
+    bool sentence = true,
+  }) {
     final theme = Theme.of(context);
     return [
       // EN -> KO: Native prompt + One Random Sentence with CLOZE DELETION on Front
@@ -281,9 +285,11 @@ mixin _CardArea on _StudyViewStateBase {
         ),
       ),
       _disambiguationCue(context, item.vocab.frontHintFor(item.card.direction)),
-      const SizedBox(height: 20),
-      // One Random Sentence with Cloze Deletion
-      ?_clozeSentence(context, item),
+      if (sentence) ...[
+        const SizedBox(height: 20),
+        // One Random Sentence with Cloze Deletion
+        ?_clozeSentence(context, item),
+      ],
     ];
   }
 
@@ -335,16 +341,99 @@ mixin _CardArea on _StudyViewStateBase {
   Widget _answerWorkspace(StudyCardItem item) {
     final key = _answerKeyOf(item);
     final reading = item.card.direction.isReading;
+    final check = _isAnswerRevealed ? _readingCheckOf(item) : null;
+    final theme = Theme.of(context);
+    final colors = check == null ? null : _checkColors(theme);
+    final resultColor = check == null
+        ? null
+        : (check.isRight ? colors!.right : colors!.wrong);
     return AnswerWorkspace(
       key: ValueKey('answer-$key'),
       onSubmit: _submitAnswerWorkspace,
       typeFirst: reading && !_isAnswerRevealed,
+      typed: reading,
       autofocus: _hasKeyboardAtHand,
       initialText: _typedAnswers[key] ?? '',
-      onTextChanged: (text) => _typedAnswers[key] = text,
+      onTextChanged: (text) {
+        _typedAnswers[key] = text;
+        // The back shows it checked, and the grade it suggests.
+        if (_isAnswerRevealed && reading) setState(() {});
+      },
       hintText: reading ? 'Type the ${_answerName(item).toLowerCase()}…' : null,
+      previewOf: item.card.direction.answer == CardAnswer.reading
+          ? (text) =>
+                LanguageSupport.of(item.lesson.targetLanguage)
+                    .typedReadingPreview(text, item.lesson.targetLanguage)
+          : null,
+      resultColor: resultColor,
+      result: check == null
+          ? null
+          : Wrap(
+              spacing: 10,
+              runSpacing: 4,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                Text.rich(
+                  key: const ValueKey('typed-verdict'),
+                  TextSpan(
+                    children: [
+                      WidgetSpan(
+                        alignment: PlaceholderAlignment.middle,
+                        child: Icon(
+                          check.isRight ? Icons.check_circle : Icons.cancel,
+                          color: resultColor,
+                          size: 18,
+                        ),
+                      ),
+                      TextSpan(text: check.isRight ? ' Right' : ' Wrong'),
+                    ],
+                  ),
+                  style: theme.textTheme.labelLarge?.copyWith(
+                    color: resultColor,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+                _checkedText(theme, check, colors!.wrong),
+              ],
+            ),
     );
   }
+
+  /// The colours of a checked answer: green for right, the error colour
+  /// for wrong, readable in light and dark themes.
+  ({Color right, Color wrong}) _checkColors(ThemeData theme) => (
+    right: theme.brightness == Brightness.dark
+        ? Colors.green.shade300
+        : Colors.green.shade800,
+    wrong: theme.colorScheme.error,
+  );
+
+  /// What was typed, as it reads (pinyin with tone marks), its wrong parts
+  /// in [wrong] and underlined, and the rest of a reading typed in part
+  /// (the む of の.む typed as の) muted after it.
+  Widget _checkedText(ThemeData theme, ReadingCheck check, Color wrong) =>
+      Text.rich(
+        key: const ValueKey('typed-checked'),
+        TextSpan(
+          children: [
+            for (final piece in check.pieces)
+              TextSpan(
+                text: piece.text,
+                style: piece.hint
+                    // Not typed: the rest of a reading typed in part.
+                    ? TextStyle(color: theme.colorScheme.outline)
+                    : piece.right
+                    ? null
+                    : TextStyle(
+                        color: wrong,
+                        decoration: TextDecoration.underline,
+                        decorationColor: wrong,
+                      ),
+              ),
+          ],
+        ),
+        style: theme.textTheme.titleMedium,
+      );
 
   /// Desktop and web: a reading card's answer box takes focus. On a phone
   /// it would raise the keyboard over the card before it is read.
@@ -387,13 +476,17 @@ mixin _CardArea on _StudyViewStateBase {
         textAlign: TextAlign.center,
       ),
     );
+    // The answer box comes before the sentence, as on the back, where it is
+    // right under the word and its meaning: front and back alike.
+    final sentence = _clozeSentence(context, item);
+    final answer = [
+      ask,
+      const SizedBox(height: 12),
+      _answerWorkspace(item),
+      if (sentence != null) ...[const SizedBox(height: 20), sentence],
+    ];
     if (direction.front == CardFront.meaning) {
-      return [
-        ..._meaningFront(context, item),
-        ask,
-        const SizedBox(height: 12),
-        _answerWorkspace(item),
-      ];
+      return [..._meaningFront(context, item, sentence: false), ...answer];
     }
     return [
       Center(
@@ -408,15 +501,10 @@ mixin _CardArea on _StudyViewStateBase {
         ),
       ),
       _disambiguationCue(context, item.vocab.frontHintFor(direction)),
-      // Its sentence with the word blanked out, which may have the word as
-      // it is read (a Korean word's Hangul, asked from its Hanja).
-      if (_clozeSentence(context, item) case final sentence?) ...[
-        const SizedBox(height: 20),
-        sentence,
-      ],
-      ask,
-      const SizedBox(height: 12),
-      _answerWorkspace(item),
+      // Its sentence with the word blanked out comes after the answer box;
+      // it may have the word as it is read (a Korean word's Hangul, asked
+      // from its Hanja), so it is blanked.
+      ...answer,
     ];
   }
 

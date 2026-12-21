@@ -6,8 +6,18 @@ mixin _CardBackArea on _StudyViewStateBase {
   @override
   List<Widget> _cardBack(BuildContext context, StudyCardItem item) {
     final theme = Theme.of(context);
+    // A reading card's answer box goes right under the word and its
+    // meaning, where a phone shows what was typed, checked, without
+    // scrolling; other cards' after the sentence. It stays there whatever
+    // is typed or cleared, so its field keeps the focus (and the keyboard
+    // stays up) as the check comes and goes.
+    final early = item.card.direction.isReading;
     return [
-      _backHeader(context, item),
+      _backHeader(
+        context,
+        item,
+        afterMeaning: early ? _answerWorkspace(item) : null,
+      ),
       if (item.card.direction.isReading) _typedAnswer(context, item),
       const SizedBox(height: 20),
 
@@ -16,7 +26,7 @@ mixin _CardBackArea on _StudyViewStateBase {
         _backSentence(theme, item),
         const SizedBox(height: 16),
       ],
-      _answerWorkspace(item),
+      if (!early) _answerWorkspace(item),
 
       ReviewNotesEditor(
         key: ValueKey('review-notes-$_currentIndex-${item.card.id}'),
@@ -51,7 +61,13 @@ mixin _CardBackArea on _StudyViewStateBase {
   }
 
   /// The word with its audio, forms and pronunciation, and its translation.
-  Widget _backHeader(BuildContext context, StudyCardItem item) {
+  /// The word, its forms, readings and meaning, then [afterMeaning], then
+  /// a kanji's words.
+  Widget _backHeader(
+    BuildContext context,
+    StudyCardItem item, {
+    Widget? afterMeaning,
+  }) {
     final theme = Theme.of(context);
     return Center(
       child: Column(
@@ -94,20 +110,24 @@ mixin _CardBackArea on _StudyViewStateBase {
             style: theme.textTheme.titleLarge,
             textAlign: TextAlign.center,
           ),
+          ?afterMeaning,
           if (item.vocab.isKanjiEntry) _kanjiWords(context, item),
         ],
       ),
     );
   }
 
-  /// On a reading card's back, what was typed on its front, if anything,
-  /// under the word and its readings, to compare by eye (#470). The back is
-  /// otherwise the same as every card's. Nothing checks what was typed: the
-  /// learner rates the card as any other.
+  /// On a reading card's back, what was typed on its front, under the word
+  /// and its readings, to compare by eye (#470), when it couldn't be
+  /// checked: what was typed is checked in every language, and the answer
+  /// box says whether it is right ([_answerWorkspace]). The back is
+  /// otherwise the same as every card's.
   Widget _typedAnswer(BuildContext context, StudyCardItem item) {
     final typed = (_typedAnswers[_answerKeyOf(item)] ?? '').trim();
     if (typed.isEmpty) return const SizedBox.shrink();
     final theme = Theme.of(context);
+    // A checked answer says so in the answer box instead.
+    if (_readingCheckOf(item) != null) return const SizedBox.shrink();
     return Padding(
       key: const ValueKey('typed-answer'),
       padding: const EdgeInsets.only(top: 12),

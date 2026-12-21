@@ -63,6 +63,72 @@ abstract final class Pinyin {
     return fewest[plain.length];
   }
 
+  /// [word], pinyin with or without tone marks and with no spaces, split
+  /// into its syllables as written (`Xuésheng` is `Xué` and `sheng`), or
+  /// null when it does not split into syllables. `v` and `u:` are read as
+  /// `ü`. A syllable has at most one tone mark, so `xīān` is `xī` and `ān`;
+  /// where it still splits more than one way, the fewest syllables.
+  static List<String>? syllables(String word) {
+    final chars = word
+        .replaceAll('u:', 'ü')
+        .replaceAll('U:', 'Ü')
+        .replaceAll(_combiningMark, '')
+        .split('');
+    if (chars.isEmpty) return null;
+    final plain = [
+      for (final char in chars)
+        _base[char.toLowerCase()] ??
+            (char.toLowerCase() == 'v' ? 'ü' : char.toLowerCase()),
+    ];
+    final marked = [
+      for (final char in chars) _base.containsKey(char.toLowerCase()),
+    ];
+    // fewest[i]: the fewest syllables chars[0, i) splits into, and where
+    // the last of them starts.
+    final fewest = List<(int, int)?>.filled(chars.length + 1, null)
+      ..[0] = (0, 0);
+    for (var end = 1; end <= chars.length; end++) {
+      for (var start = max(0, end - 7); start < end; start++) {
+        final before = fewest[start];
+        if (before == null) continue;
+        if (marked.sublist(start, end).where((m) => m).length > 1) continue;
+        if (!_syllable.hasMatch(plain.sublist(start, end).join())) continue;
+        final count = before.$1 + 1;
+        if (fewest[end] == null || count < fewest[end]!.$1) {
+          fewest[end] = (count, start);
+        }
+      }
+    }
+    if (fewest[chars.length] == null) return null;
+    final out = <String>[];
+    for (var end = chars.length; end > 0;) {
+      final start = fewest[end]!.$2;
+      out.insert(0, chars.sublist(start, end).join());
+      end = start;
+    }
+    return out;
+  }
+
+  /// The tone of [syllable], pinyin with or without a tone mark: 1 to 4 by
+  /// its mark, 5 (the neutral tone) when it has none.
+  static int toneOf(String syllable) {
+    for (final char in syllable.toLowerCase().split('')) {
+      final base = _base[char];
+      if (base == null) continue;
+      final at = _marks[base]?.indexOf(char) ?? -1;
+      if (at >= 0) return at + 1;
+    }
+    return 5;
+  }
+
+  /// [syllable] with tone [tone] marked on it (`xue`, 2 is `xué`); with
+  /// tone 5, without a mark. [syllable] as it is when it is no syllable.
+  static String withTone(String syllable, int tone) =>
+      _marked(_withoutMarks(syllable), tone) ?? syllable;
+
+  /// [text] lowercase, with no tone marks, and `v` and `u:` as `ü`.
+  static String plain(String text) => _withoutMarks(text.toLowerCase());
+
   /// [text], pinyin with tone marks or tone numbers, without its tones:
   /// lowercase, with no marks, numbers, spaces or apostrophes (`Xī'ān` and
   /// `xi1 an1` are `xian`).

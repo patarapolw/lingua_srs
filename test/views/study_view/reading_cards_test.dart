@@ -6,6 +6,7 @@ import 'package:lingua_srs/providers/app_provider.dart';
 import 'package:lingua_srs/services/audio/audio_service.dart';
 import 'package:lingua_srs/services/audio/tts_voice.dart';
 import 'package:lingua_srs/views/study_view.dart';
+import 'package:lingua_srs/widgets/answer_workspace.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
@@ -13,7 +14,7 @@ import '../../support/app_harness.dart';
 
 /// Reading cards on the study screen (#470): a front that asks for the
 /// reading without giving it away, an answer typed in that Enter turns
-/// over, and a back that shows the reading next to what was typed.
+/// over, and a back that shows the reading and what was typed, checked.
 /// Counts what would be said aloud.
 class _RecordingAudioService extends ChangeNotifier implements AudioService {
   final calls = <Symbol>[];
@@ -128,15 +129,19 @@ vocabulary:
 
     expect(find.text('BACK'), findsOneWidget);
     expect(find.byKey(const ValueKey('reading-band')), findsOneWidget);
-    final typed = find.byKey(const ValueKey('typed-answer'));
+    // Checked, in the answer box: たへる is not たべる.
+    expect(find.textContaining('Wrong'), findsOneWidget);
     expect(
       tester
           .widget<RichText>(
-            find.descendant(of: typed, matching: find.byType(RichText)),
+            find.descendant(
+              of: find.byKey(const ValueKey('typed-checked')),
+              matching: find.byType(RichText),
+            ),
           )
           .text
           .toPlainText(),
-      'You typed: たへる',
+      'たへる',
     );
     // The back is the whole word, with its reading, as on every card.
     expect(find.text('to eat'), findsOneWidget);
@@ -190,7 +195,164 @@ vocabulary:
       await tester.testTextInput.receiveAction(TextInputAction.done);
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
-      expect(find.byKey(const ValueKey('typed-answer')), findsOneWidget);
+      expect(find.byKey(const ValueKey('typed-verdict')), findsOneWidget);
+    });
+  }
+
+  /// A lesson of [language] made from [yaml], its vocabulary, whose only
+  /// card on is its [direction] reading card, studied.
+  Future<void> openOnly(
+    WidgetTester tester,
+    String yaml,
+    CardDirection direction, {
+    Size size = const Size(1200, 2400),
+  }) async {
+    final provider = await loadedProvider(tester);
+    final lesson = (await tester.runAsync(() => provider.importYaml(yaml)))!;
+    final word = only(lesson);
+    for (final card in word.cards) {
+      card.isEnabled = card.direction == direction;
+    }
+    tester.view.physicalSize = size;
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    await tester.pumpWidget(
+      MultiProvider(
+        providers: [
+          ChangeNotifierProvider<AppProvider>.value(value: provider),
+          ChangeNotifierProvider<AudioService>(
+            create: (_) => FakeAudioService(),
+          ),
+        ],
+        child: MaterialApp(home: StudyView(lessonId: lesson.id)),
+      ),
+    );
+    await tester.pumpAndSettle();
+  }
+
+  Future<void> answer(WidgetTester tester, String text) async {
+    await tester.enterText(find.byKey(const ValueKey('answer-text')), text);
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await tester.pumpAndSettle();
+  }
+
+  const kanjiLesson = '''
+target: ja
+meaning: en
+title: Kanji
+vocabulary:
+  kanji:
+    - target: 食
+      onyomi: ショク / ジキ
+      kunyomi: た.べる / く.う
+      meaning: eat
+      cards: [onyomi, kunyomi]
+''';
+
+  testWidgets('a kanji\'s on\'yomi card takes any one of its on\'yomi, in '
+      'hiragana or katakana', (tester) async {
+    await openOnly(tester, kanjiLesson, CardDirection.wordToOnyomi);
+    await answer(tester, 'しょく');
+
+    expect(find.textContaining('Right'), findsOneWidget);
+  });
+
+  testWidgets('on a phone, a kanji card\'s checked answer is shown in '
+      'full', (tester) async {
+    await openOnly(
+      tester,
+      kanjiLesson,
+      CardDirection.wordToOnyomi,
+      size: const Size(360, 640),
+    );
+    await answer(tester, 'しょく');
+
+    final verdict = find.byKey(const ValueKey('typed-verdict'));
+    expect(verdict, findsOneWidget);
+    // The whole box, between the app bar and the rating bar.
+    final box = tester.getRect(find.byType(AnswerWorkspace));
+    expect(box.top, greaterThan(kToolbarHeight));
+    expect(
+      box.bottom,
+      lessThan(tester.getTopLeft(find.byKey(const ValueKey('rate-again'))).dy),
+    );
+  });
+
+  testWidgets('Right or Wrong and what was typed share a vertical centre', (
+    tester,
+  ) async {
+    await openOnly(tester, kanjiLesson, CardDirection.wordToKunyomi);
+    await answer(tester, 'の');
+    final verdict = tester.getCenter(
+      find.byKey(const ValueKey('typed-verdict')),
+    );
+    final typed = tester.getCenter(find.byKey(const ValueKey('typed-checked')));
+    expect((verdict.dy - typed.dy).abs(), lessThan(0.5));
+  });
+
+  testWidgets('a kun\'yomi is right as its stem or the whole word', (
+    tester,
+  ) async {
+    await openOnly(tester, kanjiLesson, CardDirection.wordToKunyomi);
+    await answer(tester, 'た、くう');
+
+    expect(find.textContaining('Right'), findsOneWidget);
+    // た, typed as the stem of た.べる, shows the rest of it after it, muted.
+    final spans = <TextSpan>[];
+    tester
+        .widget<RichText>(
+          find.descendant(
+            of: find.byKey(const ValueKey('typed-checked')),
+            matching: find.byType(RichText),
+          ),
+        )
+        .text
+        .visitChildren((span) {
+          if (span is TextSpan && span.text != null) spans.add(span);
+          return true;
+        });
+    expect(spans.map((span) => span.text), ['た', 'べる', ' / ', 'くう']);
+    expect(spans[1].style?.color, isNotNull);
+    expect(spans[1].style?.decoration, isNull);
+  });
+
+  testWidgets('a Korean word\'s Hangul, from its Hanja, is checked', (
+    tester,
+  ) async {
+    await openOnly(tester, '''
+target: ko
+meaning: en
+title: Nouns
+vocabulary:
+  nouns:
+    - target: 학생
+      hanja: 學生
+      meaning: student
+      cards: reading
+''', CardDirection.wordToReading);
+    await answer(tester, '학생');
+
+    expect(find.textContaining('Right'), findsOneWidget);
+  });
+
+  for (final direction in [
+    CardDirection.wordToReading,
+    CardDirection.meaningToReading,
+  ]) {
+    testWidgets('the answer box comes before the sentence, front and back '
+        '(${direction.name})', (tester) async {
+      await openReading(tester, direction);
+      double boxTop() => tester.getTopLeft(find.byType(AnswerWorkspace)).dy;
+      double sentenceTop() =>
+          tester.getTopLeft(find.textContaining('パンを').first).dy;
+      expect(boxTop(), lessThan(sentenceTop()));
+
+      await tester.enterText(find.byKey(const ValueKey('answer-text')), 'たべる');
+      await tester.testTextInput.receiveAction(TextInputAction.done);
+      await tester.pumpAndSettle();
+      expect(find.text('BACK'), findsOneWidget);
+      expect(boxTop(), lessThan(sentenceTop()));
     });
   }
 

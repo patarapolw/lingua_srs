@@ -70,7 +70,7 @@ mixin _RatingArea on _StudyViewStateBase {
   void _submitAnswerWorkspace() {
     FocusManager.instance.primaryFocus?.unfocus();
     if (_isAnswerRevealed) {
-      _rateCard(SrsRating.good);
+      _rateCard(_enterRating);
     } else {
       _revealAnswer();
     }
