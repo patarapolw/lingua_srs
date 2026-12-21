@@ -1092,6 +1092,7 @@ class _VocabEditDialogState extends State<VocabEditDialog>
       _kunyomiCtrl,
       _pinyinCtrl,
       _jyutpingCtrl,
+      _zhuyinCtrl,
       _posCtrl,
     ]);
     return ListenableBuilder(
@@ -1130,7 +1131,7 @@ class _VocabEditDialogState extends State<VocabEditDialog>
                     title: Lesson.cardLabelOf(lesson, direction),
                     defaultNote:
                         '${_promptFront(direction, prompt.front)} ➔ '
-                        '${_promptAnswer(lesson, prompt.answer)}',
+                        '${_promptAnswer(lesson, direction, prompt.answer)}',
                     value: _enableReading[direction] ?? false,
                     onChanged: (val) =>
                         setState(() => _enableReading[direction] = val),
@@ -1153,6 +1154,7 @@ class _VocabEditDialogState extends State<VocabEditDialog>
     kunyomi: _kunyomiCtrl.text.trim(),
     pinyin: _pinyinCtrl.text.trim(),
     jyutping: _jyutpingCtrl.text.trim(),
+    zhuyin: _zhuyinCtrl.text.trim(),
     pos: _posCtrl.text.trim(),
     sectionPath: widget.vocab.sectionPath.isEmpty
         ? null
@@ -1167,8 +1169,16 @@ class _VocabEditDialogState extends State<VocabEditDialog>
   }
 
   /// A reading card's answer as its switch names it, alternatives joined.
-  static String _promptAnswer(Lesson? lesson, String answer) {
-    final language = lesson?.targetLanguage ?? '';
+  static String _promptAnswer(
+    Lesson? lesson,
+    CardDirection direction,
+    String answer,
+  ) {
+    // In the reading's own system: pinyin with tone marks in any lesson.
+    final language = VocabItem.answerLanguage(
+      direction.answer,
+      lesson?.targetLanguage ?? '',
+    );
     final support = LanguageSupport.of(language);
     return VocabItem.variantsOf(answer)
         .map((reading) => support.displayReading(reading, language))

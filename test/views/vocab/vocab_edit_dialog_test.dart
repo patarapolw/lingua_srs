@@ -512,6 +512,21 @@ void main() {
       await openOtherForms(tester);
       await tester.enterText(field('Jyutping'), 'hok6 saang1');
       await tester.enterText(field('Zhuyin (Bopomofo)'), 'ㄒㄩㄝˊ ㄕㄥ˙');
+      await tester.pumpAndSettle();
+      // Each offers reading cards of its own, from the word and the meaning.
+      final cards = find.byKey(const ValueKey('reading-cards'));
+      await tester.ensureVisible(cards);
+      await tester.tap(cards);
+      await tester.pumpAndSettle();
+      for (final label in [
+        'ZH-CN ➔ Pinyin',
+        'ZH-CN ➔ Jyutping',
+        'ZH-CN ➔ Zhuyin',
+        'Meaning ➔ Jyutping',
+        'Meaning ➔ Zhuyin',
+      ]) {
+        expect(find.text(label), findsWidgets, reason: label);
+      }
       await tester.tap(find.widgetWithText(FilledButton, 'Save'));
       await tester.pumpAndSettle();
 

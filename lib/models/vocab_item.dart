@@ -302,7 +302,9 @@ class VocabItem {
   /// ([LanguageSupport.readingCardOf]) from the word as written, and from
   /// its meaning when it has one and the reading is not the word itself (a
   /// Korean word's Hangul is: its meaning card already asks for it). A card
-  /// with nothing to ask is left out, whether or not it was turned on.
+  /// with nothing to ask is left out, whether or not it was turned on. Its
+  /// readings in other systems than the lesson's own, its pinyin, Jyutping
+  /// and Zhuyin, are asked by cards of their own (#566).
   Map<CardDirection, ({String front, String answer})> readingPrompts(
     LanguageSupport support,
   ) {
@@ -327,47 +329,78 @@ class VocabItem {
     }
     final prompt = support.readingCardOf(
       word: targetWord,
-      reading: _askedReadingIn(support)?.text ?? reading,
+      reading: reading,
       kanji: kanji,
       hanja: hanja,
     );
-    if (prompt == null) return const {};
+    final word = targetWord.trim();
+    final meaning = translation.trim();
     return {
-      CardDirection.wordToReading: prompt,
-      if (translation.trim().isNotEmpty &&
-          prompt.answer.trim() != targetWord.trim())
-        CardDirection.meaningToReading: (
-          front: translation.trim(),
-          answer: prompt.answer,
-        ),
+      if (prompt != null) ...{
+        CardDirection.wordToReading: prompt,
+        if (meaning.isNotEmpty && prompt.answer.trim() != word)
+          CardDirection.meaningToReading: (
+            front: meaning,
+            answer: prompt.answer,
+          ),
+      },
+      // Its readings in other systems (#566), each asked from the word
+      // and from its meaning. Not the system that is the lesson's own
+      // reading: a Mandarin lesson's `pinyin:` is its reading.
+      if (word.isNotEmpty)
+        for (final (fromWord, fromMeaning, field, answer) in [
+          (
+            CardDirection.wordToPinyin,
+            CardDirection.meaningToPinyin,
+            VocabSource.pinyinField,
+            pinyin,
+          ),
+          (
+            CardDirection.wordToJyutping,
+            CardDirection.meaningToJyutping,
+            VocabSource.jyutpingField,
+            jyutping,
+          ),
+          (
+            CardDirection.wordToZhuyin,
+            CardDirection.meaningToZhuyin,
+            VocabSource.zhuyinField,
+            zhuyin,
+          ),
+        ])
+          if (answer.trim().isNotEmpty && support.readingKey != field) ...{
+            fromWord: (front: word, answer: answer),
+            if (meaning.isNotEmpty)
+              fromMeaning: (front: meaning, answer: answer),
+          },
     };
   }
 
-  /// The reading this word's reading cards ask for in a lesson of
-  /// [language], and the language it is read in: its [reading], read as
-  /// the lesson's language reads it; or, for a word with none, its reading
-  /// in the other system the lesson keeps apart
-  /// ([LanguageSupport.otherReadingKey]), read as that system is (#566). A
-  /// Cantonese word with only `pinyin:` is asked its pinyin, checked as
-  /// Mandarin checks it.
-  ({String text, String language}) askedReading(String language) =>
-      _askedReadingIn(LanguageSupport.of(language)) ??
-      (text: reading, language: language);
+  /// The language a reading card that asks for [answer] reads it in, in a
+  /// lesson of [language]: its own for the word's reading and a kanji's;
+  /// Mandarin for pinyin and Cantonese for Jyutping, whatever the lesson's
+  /// language (#566); and none of its own for Zhuyin, which is checked as
+  /// written.
+  static String answerLanguage(CardAnswer answer, String language) =>
+      switch (answer) {
+        CardAnswer.pinyin => 'zh',
+        CardAnswer.jyutping => 'yue',
+        CardAnswer.zhuyin => '',
+        _ => language,
+      };
 
-  ({String text, String language})? _askedReadingIn(LanguageSupport support) {
-    if (reading.trim().isNotEmpty) return null;
-    return switch (support.otherReadingKey) {
-      VocabSource.pinyinField when pinyin.trim().isNotEmpty => (
-        text: pinyin,
-        language: 'zh',
-      ),
-      VocabSource.jyutpingField when jyutping.trim().isNotEmpty => (
-        text: jyutping,
-        language: 'yue',
-      ),
-      _ => null,
-    };
-  }
+  /// What a reading card that asks for [answer] is called, in a lesson of
+  /// [language]: `Reading`, `Pinyin`, `Jyutping`, `Zhuyin`, `On'yomi` or
+  /// `Kun'yomi`.
+  static String answerLabel(CardAnswer answer, String? language) =>
+      switch (answer) {
+        CardAnswer.onyomi => "On'yomi",
+        CardAnswer.kunyomi => "Kun'yomi",
+        CardAnswer.zhuyin => 'Zhuyin',
+        _ => LanguageSupport.of(
+          answerLanguage(answer, language ?? ''),
+        ).readingLabel,
+      };
 
   /// Hint for the front of [direction]'s card: its own hint, else that of
   /// the card with the same front ([CardDirection.front]) that asks for the

@@ -98,9 +98,7 @@ abstract class _StudyViewStateBase extends State<StudyView> {
     if (answer == null) return null;
     // Checked as the reading's own system is: a Cantonese word's pinyin as
     // pinyin (#566).
-    final language = direction.answer == CardAnswer.reading
-        ? item.vocab.askedReading(lessonLanguage).language
-        : lessonLanguage;
+    final language = VocabItem.answerLanguage(direction.answer, lessonLanguage);
     return LanguageSupport.of(language).checkReading(
       typed,
       answer,

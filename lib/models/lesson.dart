@@ -67,19 +67,12 @@ class Lesson {
   /// meaning or the word are named by [directionLabel]; a reading card by
   /// its front (`JA`, or `EN` for the meaning, or `Meaning` without a
   /// [meaningLanguage]) and the reading it asks for (`JA ➔ Reading`, `EN ➔
-  /// Pinyin`, `JA ➔ On'yomi`; #470). With [vocab], the reading it asks
-  /// of that word: a Cantonese word with only pinyin is asked its pinyin
-  /// (`VocabItem.askedReading`, #566).
-  String cardLabel(CardDirection direction, {VocabItem? vocab}) =>
-      cardLabelOf(this, direction, vocab: vocab);
+  /// Pinyin`, `JA ➔ On'yomi`, `ZH-HK ➔ Pinyin`; #470, #566).
+  String cardLabel(CardDirection direction) => cardLabelOf(this, direction);
 
   /// [lesson]'s [cardLabel], or with `Word` and `Meaning` for its front
   /// when the lesson isn't known.
-  static String cardLabelOf(
-    Lesson? lesson,
-    CardDirection direction, {
-    VocabItem? vocab,
-  }) {
+  static String cardLabelOf(Lesson? lesson, CardDirection direction) {
     switch (direction) {
       case CardDirection.targetToNative:
         return directionLabelOf(lesson, toNative: true);
@@ -94,15 +87,10 @@ class Lesson {
             ? lesson.meaningLanguage.toUpperCase()
             : 'Meaning',
     };
-    final answer = switch (direction.answer) {
-      CardAnswer.onyomi => "On'yomi",
-      CardAnswer.kunyomi => "Kun'yomi",
-      _ => LanguageSupport.of(switch ((vocab, lesson?.targetLanguage)) {
-        (final vocab?, final language?) =>
-          vocab.askedReading(language).language,
-        (_, final language) => language,
-      }).readingLabel,
-    };
+    final answer = VocabItem.answerLabel(
+      direction.answer,
+      lesson?.targetLanguage,
+    );
     return '$front ➔ $answer';
   }
 

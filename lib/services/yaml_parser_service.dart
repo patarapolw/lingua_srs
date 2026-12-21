@@ -304,6 +304,16 @@ class YamlParserService {
     'meaning-on': {CardDirection.meaningToOnyomi},
     'meaning-kunyomi': {CardDirection.meaningToKunyomi},
     'meaning-kun': {CardDirection.meaningToKunyomi},
+    // A reading in another system than the lesson's own (#566). `reading`
+    // doesn't turn these on: each is named.
+    'pinyin': {CardDirection.wordToPinyin},
+    'meaning-pinyin': {CardDirection.meaningToPinyin},
+    'jyutping': {CardDirection.wordToJyutping},
+    'meaning-jyutping': {CardDirection.meaningToJyutping},
+    'zhuyin': {CardDirection.wordToZhuyin},
+    'bopomofo': {CardDirection.wordToZhuyin},
+    'meaning-zhuyin': {CardDirection.meaningToZhuyin},
+    'meaning-bopomofo': {CardDirection.meaningToZhuyin},
   };
 
   static const _fromWord = {
@@ -321,8 +331,9 @@ class YamlParserService {
   /// as export and writing back to a lesson file write it, from the word
   /// then from the meaning: `reading` (or `meaning-reading`) for a word's
   /// card, or for a kanji with both its on'yomi and kun'yomi cards on;
-  /// else `onyomi` and `kunyomi` (or `meaning-onyomi`, `meaning-kunyomi`).
-  /// Empty when none is on.
+  /// else `onyomi` and `kunyomi` (or `meaning-onyomi`, `meaning-kunyomi`);
+  /// then `pinyin`, `jyutping` and `zhuyin` (and their `meaning-` cards) for
+  /// a reading in another system (#566). Empty when none is on.
   static List<String> cardNamesOf(VocabItem word) {
     final on = {
       for (final card in word.shared.readingCards.values)
@@ -355,6 +366,15 @@ class YamlParserService {
         CardDirection.meaningToOnyomi,
         CardDirection.meaningToKunyomi,
       ),
+      for (final (name, direction) in const [
+        ('pinyin', CardDirection.wordToPinyin),
+        ('jyutping', CardDirection.wordToJyutping),
+        ('zhuyin', CardDirection.wordToZhuyin),
+        ('meaning-pinyin', CardDirection.meaningToPinyin),
+        ('meaning-jyutping', CardDirection.meaningToJyutping),
+        ('meaning-zhuyin', CardDirection.meaningToZhuyin),
+      ])
+        if (on.contains(direction)) name,
     ];
   }
 

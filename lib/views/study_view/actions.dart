@@ -3,7 +3,7 @@ part of '../study_view.dart';
 /// Card actions: suspend, reset, edit, AI chat; wrapping up, moving between cards, leaving.
 mixin _ActionsArea on _StudyViewStateBase {
   String _directionLabel(StudyCardItem item) =>
-      item.lesson.cardLabel(item.card.direction, vocab: item.vocab);
+      item.lesson.cardLabel(item.card.direction);
 
   @override
   Future<void> _confirmSuspendCurrentCard() async {

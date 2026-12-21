@@ -367,7 +367,7 @@ vocabulary:
     expect(find.text('Pinyin: xuésheng'), findsOneWidget);
   });
 
-  testWidgets('a Cantonese word with only pinyin asks for it, checked as '
+  testWidgets('a Cantonese word\'s pinyin card asks for it, checked as '
       'pinyin (#566)', (tester) async {
     await openOnly(tester, '''
 target: zh-HK
@@ -376,10 +376,11 @@ title: Nouns
 vocabulary:
   nouns:
     - target: 學生
+      jyutping: hok6 saang1
       pinyin: xue2sheng5
       meaning: student
-      cards: reading
-''', CardDirection.wordToReading);
+      cards: [reading, pinyin]
+''', CardDirection.wordToPinyin);
 
     expect(find.text('ZH-HK ➔ Pinyin'), findsOneWidget);
     expect(find.text('Pinyin?'), findsOneWidget);
@@ -389,6 +390,48 @@ vocabulary:
     // The neutral tone may be left out, as in a Mandarin lesson.
     await answer(tester, 'xue2sheng');
     expect(find.textContaining('Right'), findsOneWidget);
+  });
+
+  testWidgets('a Mandarin word\'s Jyutping and Zhuyin cards ask for them '
+      'as written (#566)', (tester) async {
+    const yaml = '''
+target: zh-TW
+meaning: en
+title: Nouns
+vocabulary:
+  nouns:
+    - target: 學生
+      pinyin: xue2sheng5
+      jyutping: hok6 saang1
+      zhuyin: ㄒㄩㄝˊ ㄕㄥ˙
+      meaning: student
+      cards: [jyutping, zhuyin]
+''';
+    await openOnly(tester, yaml, CardDirection.wordToJyutping);
+    expect(find.text('ZH-TW ➔ Jyutping'), findsOneWidget);
+    await answer(tester, 'hok6 saang1');
+    expect(find.textContaining('Right'), findsOneWidget);
+  });
+
+  testWidgets('a Zhuyin card takes Zhuyin with its tone marks (#566)', (
+    tester,
+  ) async {
+    await openOnly(tester, '''
+target: zh-TW
+meaning: en
+title: Nouns
+vocabulary:
+  nouns:
+    - target: 學生
+      pinyin: xue2sheng5
+      zhuyin: ㄒㄩㄝˊ ㄕㄥ˙
+      meaning: student
+      cards: zhuyin
+''', CardDirection.wordToZhuyin);
+    expect(find.text('ZH-TW ➔ Zhuyin'), findsOneWidget);
+    expect(find.text('Zhuyin?'), findsOneWidget);
+    await answer(tester, 'ㄒㄩㄝˋ ㄕㄥ˙');
+    expect(find.textContaining('Wrong'), findsOneWidget);
   });
 
   for (final direction in [

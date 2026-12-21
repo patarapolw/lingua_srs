@@ -309,8 +309,8 @@ async function readingKorean(app) {
 /// A Cantonese reading card's Jyutping, typed and checked as written, with
 /// its tone numbers: hok6 saang3 is Wrong, then, after Again, hok6saang1
 /// (spaces don't count) is Right, and the back shows its pinyin with tone
-/// marks. A word with only pinyin is asked for it, checked as pinyin
-/// (#566): lao3shi1 is Right. Screenshots each card's front and back, and
+/// marks. Each word's pinyin card asks for it, checked as pinyin (#566):
+/// lao3shi1 for 老師, which has no Jyutping, is Right. Screenshots each card's front and back, and
 /// fails if one never comes up, a front gives its reading away, or anything
 /// reaches past the window's edge.
 async function readingCantonese(app) {
@@ -318,7 +318,7 @@ async function readingCantonese(app) {
     {
       name: 'web-check-jyutping.md',
       text:
-        '---\ntarget: zh-HK\nmeaning: en\ncards: reading\nvocabulary:\n  nouns:\n' +
+        '---\ntarget: zh-HK\nmeaning: en\ncards: [reading, pinyin]\nvocabulary:\n  nouns:\n' +
         '    - target: 學生\n      jyutping: hok6 saang1\n      pinyin: xue2sheng5\n' +
         '      meaning: student\n' +
         '    - target: 老師\n      pinyin: lao3shi1\n      meaning: teacher\n' +
@@ -351,7 +351,7 @@ async function readingCantonese(app) {
   const cut = [];
   const verdicts = [];
   let pinyin = null;
-  for (let card = 0; card < 10 && (verdicts.length < 2 || pinyin === null); card++) {
+  for (let card = 0; card < 12 && (verdicts.length < 2 || pinyin === null); card++) {
     await app.page.waitForTimeout(600);
     if (await shows(/Session Complete/)) break;
     if (await shows(/ZH-HK ➔ Jyutping/)) {
@@ -365,10 +365,12 @@ async function readingCantonese(app) {
       // Enter: Again after Wrong, so the card comes back; Good after Right.
       await app.page.keyboard.press('Enter');
     } else if (await shows(/ZH-HK ➔ Pinyin/)) {
-      expect(!(await shows(/lao3|lǎo/)), 'the front shows the pinyin');
-      await app.shot('pinyin-front');
-      pinyin = await type('lao3shi1');
-      await app.shot(`pinyin-${pinyin.toLowerCase()}`);
+      expect(!(await shows(/lao3|lǎo|xué/)), 'the front shows the pinyin');
+      const teacher = await shows(/老師/);
+      if (teacher) await app.shot('pinyin-front');
+      const verdict = await type(teacher ? 'lao3shi1' : 'xue2sheng5');
+      if (teacher) pinyin = verdict;
+      await app.shot(`pinyin-${teacher ? 'teacher' : 'student'}-${verdict.toLowerCase()}`);
       cut.push(...(await app.overflowing()));
       await app.page.keyboard.press('Enter');
     } else {

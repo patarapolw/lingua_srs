@@ -716,40 +716,102 @@ vocabulary:
       expect(loaded.copyAsNewWord().zhuyin, 'ㄒㄩㄝˊ ㄕㄥ˙');
     });
 
-    test('a word with no reading of the lesson\'s own is asked the other', () {
-      final vocab = VocabItem(
+    test('a reading in another system has reading cards of its own', () {
+      Map<CardDirection, String> prompts(VocabItem vocab, String language) => {
+        for (final MapEntry(:key, :value)
+            in vocab.readingPrompts(LanguageSupport.of(language)).entries)
+          key: value.answer,
+      };
+      final cantonese = VocabItem(
         targetWord: '學生',
         translation: 'student',
+        reading: 'hok6 saang1',
         pinyin: 'xue2sheng5',
         pos: 'nouns',
       );
-      expect(vocab.askedReading('zh-HK'), (text: 'xue2sheng5', language: 'zh'));
-      expect(
-        vocab
-            .readingPrompts(
-              LanguageSupport.of('zh-HK'),
-            )[CardDirection.wordToReading]
-            ?.answer,
-        'xue2sheng5',
-      );
-      // A Mandarin lesson keeps pinyin as its reading, not this field.
-      expect(vocab.readingPrompts(LanguageSupport.of('zh-CN')), isEmpty);
-      // With a reading of its own, that is asked.
-      vocab.reading = 'hok6 saang1';
-      expect(vocab.askedReading('zh-HK'), (
-        text: 'hok6 saang1',
-        language: 'zh-HK',
-      ));
+      expect(prompts(cantonese, 'zh-HK'), {
+        CardDirection.wordToReading: 'hok6 saang1',
+        CardDirection.meaningToReading: 'hok6 saang1',
+        CardDirection.wordToPinyin: 'xue2sheng5',
+        CardDirection.meaningToPinyin: 'xue2sheng5',
+      });
+      // A word with only pinyin is asked that, not its reading.
+      cantonese.reading = '';
+      expect(prompts(cantonese, 'yue').keys, {
+        CardDirection.wordToPinyin,
+        CardDirection.meaningToPinyin,
+      });
+
       final mandarin = VocabItem(
-        targetWord: '学生',
-        translation: 'student',
+        targetWord: '學生',
+        translation: '',
+        reading: 'xuésheng',
         jyutping: 'hok6 saang1',
+        zhuyin: 'ㄒㄩㄝˊ ㄕㄥ˙',
         pos: 'nouns',
       );
-      expect(mandarin.askedReading('zh-CN'), (
-        text: 'hok6 saang1',
-        language: 'yue',
-      ));
+      // No meaning: only the cards from the word.
+      expect(prompts(mandarin, 'zh-TW'), {
+        CardDirection.wordToReading: 'xuésheng',
+        CardDirection.wordToJyutping: 'hok6 saang1',
+        CardDirection.wordToZhuyin: 'ㄒㄩㄝˊ ㄕㄥ˙',
+      });
+      // A Mandarin lesson's pinyin is its reading: no card of its own.
+      mandarin.pinyin = 'xuésheng';
+      expect(
+        prompts(mandarin, 'zh-TW'),
+        isNot(contains(CardDirection.wordToPinyin)),
+      );
+    });
+
+    test('each card reads its answer in its own system', () {
+      expect(VocabItem.answerLanguage(CardAnswer.pinyin, 'zh-HK'), 'zh');
+      expect(VocabItem.answerLanguage(CardAnswer.jyutping, 'zh-TW'), 'yue');
+      expect(VocabItem.answerLanguage(CardAnswer.reading, 'zh-HK'), 'zh-HK');
+      expect(VocabItem.answerLabel(CardAnswer.pinyin, 'zh-HK'), 'Pinyin');
+      expect(VocabItem.answerLabel(CardAnswer.jyutping, 'zh-TW'), 'Jyutping');
+      expect(VocabItem.answerLabel(CardAnswer.zhuyin, 'zh-TW'), 'Zhuyin');
+      expect(VocabItem.answerLabel(CardAnswer.reading, 'yue'), 'Jyutping');
+      // Zhuyin is checked as written: its tone marks count, spaces don't.
+      final zhuyin = LanguageSupport.of(
+        VocabItem.answerLanguage(CardAnswer.zhuyin, 'zh-TW'),
+      );
+      expect(
+        zhuyin.checkReading('ㄒㄩㄝˊㄕㄥ˙', 'ㄒㄩㄝˊ ㄕㄥ˙', language: '')?.isRight,
+        isTrue,
+      );
+      expect(
+        zhuyin.checkReading('ㄒㄩㄝ ㄕㄥ', 'ㄒㄩㄝˊ ㄕㄥ˙', language: '')?.isRight,
+        isFalse,
+      );
+    });
+
+    test('cards: names them, and export writes them back', () {
+      final parsed = YamlParserService.parseLessonYaml(
+        lessonOf(
+          'zh-TW',
+          '      pinyin: xuésheng\n      jyutping: hok6 saang1\n'
+              '      zhuyin: ㄒㄩㄝˊ ㄕㄥ˙\n'
+              '      cards: [reading, jyutping, meaning-zhuyin]\n',
+        ),
+      );
+      final vocab = parsed.lesson.vocabularies.single;
+      bool on(CardDirection direction) =>
+          vocab.cardOf(direction)?.isEnabled ?? false;
+      expect(on(CardDirection.wordToReading), isTrue);
+      expect(on(CardDirection.wordToJyutping), isTrue);
+      expect(on(CardDirection.meaningToZhuyin), isTrue);
+      expect(on(CardDirection.wordToZhuyin), isFalse);
+      expect(YamlParserService.cardNamesOf(vocab), [
+        'reading',
+        'jyutping',
+        'meaning-zhuyin',
+      ]);
+      final again = YamlParserService.parseLessonYaml(exported(parsed))
+          .lesson
+          .vocabularies
+          .single;
+      expect(again.cardOf(CardDirection.wordToJyutping)?.isEnabled, isTrue);
     });
   });
 

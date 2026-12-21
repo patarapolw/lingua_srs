@@ -169,6 +169,22 @@ const readingSystemLessons = {
     field: /^Pinyin/,
     labels: [/^Jyutping/, /^Pinyin/],
   },
+  // A Mandarin word with only its pinyin: Jyutping and Zhuyin wait, empty,
+  // in Other forms, which is opened.
+  'mandarin-empty': {
+    name: 'web-check-mandarin-pinyin.md',
+    title: 'Web check Mandarin pinyin',
+    word: '老師',
+    text:
+      '---\ntarget: zh-TW\nmeaning: en\nvocabulary:\n  nouns:\n' +
+      '    - target: 老師\n      pinyin: lao3shi1\n      meaning: blorpteacher\n' +
+      '---\n\n# Web check Mandarin pinyin\n',
+    search: 'blorpteacher',
+    field: /^Other forms/,
+    folded: /Jyutping, Zhuyin/,
+    labels: [/^Pinyin/],
+    opened: [/^Jyutping/, /^Zhuyin \(Bopomofo\)/],
+  },
 };
 
 /// #566: the word editor labels a reading by its system: a Mandarin word's
@@ -210,9 +226,19 @@ function readingSystemsEditor(kind) {
     await app.scroll(40);
     await app.shot('fields');
     const cut = await app.overflowing();
-    for (const label of lesson.labels) {
-      const found = await app.page.getByRole('textbox', { name: label }).count();
-      expect(found > 0, `no field ${label}`);
+    const hasField = async (label) =>
+      (await app.page.getByRole('textbox', { name: label }).count()) > 0;
+    for (const label of lesson.labels) expect(await hasField(label), `no field ${label}`);
+    if (lesson.folded) {
+      // The empty readings are named in Other forms, folded, and shown once
+      // it is opened.
+      expect(await inView(lesson.folded), `Other forms doesn't name ${lesson.folded}`);
+      for (const label of lesson.opened) expect(!(await hasField(label)), `${label} not folded`);
+      await app.tap(/^Other forms/, { settle: 900 });
+      await app.scroll(200);
+      await app.shot('other-forms');
+      cut.push(...(await app.overflowing()));
+      for (const label of lesson.opened) expect(await hasField(label), `no field ${label}`);
     }
     expect(cut.length === 0, `past the screen's edge:\n  ${[...new Set(cut)].join('\n  ')}`);
   };
@@ -285,7 +311,7 @@ export const checks = {
   ...Object.fromEntries(
     ['phone', 'fold', 'fold-side', 'desktop'].flatMap((size) =>
       ['', 'dark-'].flatMap((dark) =>
-        ['mandarin', 'cantonese'].map((kind) => [
+        ['mandarin', 'cantonese', 'mandarin-empty'].map((kind) => [
           `${size}-${dark}reading-systems-${kind}`,
           readingSystemsEditor(kind),
         ]),
