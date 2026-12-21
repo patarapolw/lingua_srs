@@ -639,9 +639,41 @@ mixin _ScreenArea on _YamlImportViewStateBase {
               children: [
                 TabBar(
                   controller: _tabController,
-                  tabs: const [
-                    Tab(text: 'Editor'),
-                    Tab(text: 'Preview'),
+                  // Not "Preview": the editor's Edit | Preview switch shows
+                  // the lesson's text rendered, while this tab shows the
+                  // words read from it.
+                  tabs: [
+                    const Tab(text: 'Editor'),
+                    Tab(
+                      // A dot beside the name, with as much room kept on
+                      // its other side, so the name stays centred.
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          const SizedBox(width: 12),
+                          const Text('Words'),
+                          const SizedBox(width: 4),
+                          Visibility(
+                            key: const ValueKey('import-words-updated'),
+                            visible: _wordsUpdated,
+                            maintainSize: true,
+                            maintainAnimation: true,
+                            maintainState: true,
+                            child: Padding(
+                              padding: const EdgeInsets.only(bottom: 10),
+                              child: Container(
+                                width: 8,
+                                height: 8,
+                                decoration: BoxDecoration(
+                                  color: theme.colorScheme.error,
+                                  shape: BoxShape.circle,
+                                ),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
                   ],
                 ),
                 Expanded(

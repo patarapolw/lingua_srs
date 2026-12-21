@@ -86,6 +86,12 @@ class _YamlImportViewState extends _YamlImportViewStateBase
     super.initState();
     _lessonNameController.text = widget.initialLessonName ?? '';
     _yamlController.text = widget.initialYaml ?? '';
+    // Opening the Words tab sees what changed: its dot goes.
+    _tabController.addListener(() {
+      if (_tabController.index == 1 && _wordsUpdated) {
+        setState(() => _wordsUpdated = false);
+      }
+    });
     if (widget.previewInitialYaml && _yamlController.text.trim().isNotEmpty) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) _parseCurrentYaml();

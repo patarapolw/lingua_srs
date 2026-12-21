@@ -1104,6 +1104,149 @@ async function splitUpdateKanji(app) {
   expect(cut.length === 0, `past the screen's edge:\n  ${[...new Set(cut)].join('\n  ')}`);
 }
 
+/// A Japanese lesson to import: several sections, a kanji with its
+/// readings, words with a reading or their kanji, examples, reading cards
+/// for the lesson and for single words (`cards:`), and words the demo
+/// already has (食, 水, すし and 食べる with their meanings, 行く with
+/// another).
+const previewLesson = `---
+target: ja
+meaning: en
+cards: reading
+vocabulary:
+  kanji:
+    - target: 食
+      onyomi: ショク
+      kunyomi: [た.べる, く.う]
+      meaning: eat, food
+  nouns:
+    - target: 水
+      reading: みず
+      meaning: water
+      examples:
+        - target: "**水**をください。"
+          meaning: "**Water**, please."
+    - target: 食べ物
+      reading: たべもの
+      meaning: food
+      examples:
+        - target: "好きな**食べ物**は何ですか。"
+          meaning: "What is your favourite **food**?"
+    - target: すし
+      kanji: 寿司
+      meaning: sushi
+      cards: []
+  verbs:
+    - target: 食べる
+      reading: たべる
+      meaning: to eat
+      cards: [reading, meaning-reading]
+    - target: 行く
+      reading: いく
+      meaning: to head for
+  adjectives:
+    - target: 高い
+      reading: たかい
+      meaning: expensive
+      examples:
+        - target: "この店は**高い**です。"
+          meaning: "This shop is **expensive**."
+---
+
+# At the restaurant
+
+Ordering food and drink.
+`;
+
+/// Whether the Words tab of the import screen has its dot, which
+/// has no semantics, so this looks for its colour (the theme's error
+/// colour, reddish in light and dark) in the tab's box.
+async function wordsDot(app) {
+  const box = await app.page.getByRole('tab', { name: 'Words', exact: true }).boundingBox();
+  const png = await app.page.screenshot({ clip: box });
+  return app.page.evaluate(async (data) => {
+    const bytes = Uint8Array.from(atob(data), (c) => c.charCodeAt(0));
+    const image = await createImageBitmap(new Blob([bytes], { type: 'image/png' }));
+    const canvas = new OffscreenCanvas(image.width, image.height);
+    const context = canvas.getContext('2d');
+    context.drawImage(image, 0, 0);
+    const px = context.getImageData(0, 0, image.width, image.height).data;
+    let red = 0;
+    for (let i = 0; i < px.length; i += 4) {
+      if (px[i] - px[i + 1] > 60 && px[i] - px[i + 2] > 50) red++;
+    }
+    return red > 10;
+  }, png.toString('base64'));
+}
+
+/// The import screen with [previewLesson] typed into Add Lessons. On a
+/// narrow window its tabs are Editor and Words: Words, not Preview, since
+/// the editor's own Edit | Preview switch shows the lesson's text rendered.
+/// Screenshots the Editor tab with its switch and the dot that says the
+/// Words tab was filled, the Words tab scrolled to its end, and the dot
+/// again once the text is edited. Wider, the editor and the words are side by side, without
+/// tabs, as before. Fails if anything reaches past the window's edge.
+async function importPreview(app) {
+  await app.tap('Add Lessons');
+  // The editor opens where its button was, and is named by no label:
+  // click there to type in it.
+  const opener = app.button('Tap to write Markdown');
+  const at = await opener.boundingBox();
+  await app.tap('Tap to write Markdown');
+  if (app.touch) await app.page.touchscreen.tap(at.x + 40, at.y + 40);
+  else await app.page.mouse.click(at.x + 40, at.y + 40);
+  await app.page.waitForTimeout(300);
+  await app.page.keyboard.insertText(previewLesson);
+  await app.page.waitForTimeout(1500);
+  const cut = await app.overflowing();
+  const narrow = app.page.viewportSize().width < 700;
+  const tab = (name) => app.page.getByRole('tab', { name, exact: true });
+  if (narrow) {
+    expect(await tab('Editor').count(), 'no Editor tab');
+    expect(!(await tab('Preview').count()), 'a tab is still named Preview');
+    // The switch's Preview is the only one.
+    await app.button('Preview').waitFor();
+    // The parse filled the Words tab while the Editor was shown: a dot on
+    // it says so, until it is opened.
+    expect(await wordsDot(app), 'no dot on the Words tab once it was filled');
+    await app.shot('editor-words-filled');
+    await app.tap('Words', { role: 'tab', exact: true, settle: 1000 });
+    expect(!(await wordsDot(app)), 'the dot stayed with the Words tab open');
+  } else {
+    expect(!(await app.page.getByRole('tab').count()), 'tabs on a wide window');
+    await app.page.waitForTimeout(1000);
+  }
+  await app.shot('words');
+  cut.push(...(await app.overflowing()));
+  const { height } = app.page.viewportSize();
+  let last;
+  for (let i = 0; i < 8; i++) {
+    await app.scroll(height * 0.6);
+    const file = await app.shot('words-scrolled');
+    cut.push(...(await app.overflowing()));
+    const image = fs.readFileSync(file);
+    if (last && image.equals(last)) {
+      fs.rmSync(file);
+      break;
+    }
+    last = image;
+  }
+  if (narrow) {
+    // Edited on the Editor tab, the words change: the dot is back.
+    await app.tap('Editor', { role: 'tab', exact: true, settle: 1000 });
+    expect(!(await wordsDot(app)), 'a dot on the Words tab with nothing new');
+    if (app.touch) await app.page.touchscreen.tap(at.x + 40, at.y + 40);
+    else await app.page.mouse.click(at.x + 40, at.y + 40);
+    await app.page.waitForTimeout(300);
+    await app.page.keyboard.press('Control+End');
+    await app.page.keyboard.insertText('\nMore text.');
+    await app.page.waitForTimeout(1500);
+    expect(await wordsDot(app), 'no dot on the Words tab once it was updated');
+    await app.shot('editor-words-updated');
+  }
+  expect(cut.length === 0, `past the screen's edge:\n  ${[...new Set(cut)].join('\n  ')}`);
+}
+
 const checks = {
   /// #285: the demo loads on a phone, a card can be studied, and Settings
   /// and Add Lessons fit the narrow screen.
@@ -1869,6 +2012,13 @@ const checks = {
   'fold-split-update-kanji': splitUpdateKanji,
   'desktop-split-update-kanji': splitUpdateKanji,
   'desktop-split-update-chinese': splitUpdateChinese,
+  'phone-import-preview': importPreview,
+  'phone-dark-import-preview': importPreview,
+  'fold-import-preview': importPreview,
+  'fold-dark-import-preview': importPreview,
+  'fold-side-import-preview': importPreview,
+  'desktop-import-preview': importPreview,
+  'desktop-dark-import-preview': importPreview,
   'phone-reading-cards': readingCards,
   'fold-reading-cards': readingCards,
   'fold-side-reading-cards': readingCards,
