@@ -1,0 +1,214 @@
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:lingua_srs/models/lesson.dart';
+import 'package:lingua_srs/models/srs_card.dart';
+import 'package:lingua_srs/providers/app_provider.dart';
+import 'package:lingua_srs/services/audio/audio_service.dart';
+import 'package:lingua_srs/services/audio/tts_voice.dart';
+import 'package:lingua_srs/views/study_view.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:provider/provider.dart';
+
+import '../../support/app_harness.dart';
+
+/// Reading cards on the study screen (#470): a front that asks for the
+/// reading without giving it away, an answer typed in that Enter turns
+/// over, and a back that shows the reading next to what was typed.
+/// Counts what would be said aloud.
+class _RecordingAudioService extends ChangeNotifier implements AudioService {
+  final calls = <Symbol>[];
+
+  @override
+  TtsVoiceUsed? get lastVoice => null;
+  @override
+  bool get isPlaying => false;
+  @override
+  String? get currentlyPlayingKey => null;
+  @override
+  bool get usesOfflineTts => true;
+  @override
+  void prefetchAudios(List<String?> urls) {}
+  @override
+  String getTtsUrl(String text, {String? language}) => '';
+  @override
+  Future<void> stop() async {}
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) {
+    calls.add(invocation.memberName);
+    return Future<void>.value();
+  }
+}
+
+void main() {
+  setUpAppHarness();
+
+  /// A lesson with 食べる, whose only card on is its [direction] reading
+  /// card, studied.
+  Future<(AppProvider, Lesson)> openReading(
+    WidgetTester tester,
+    CardDirection direction, {
+    Size size = const Size(1200, 2400),
+    AudioService? audio,
+  }) async {
+    final provider = await loadedProvider(tester);
+    final lesson = (await tester.runAsync(
+      () => provider.importYaml('''
+target: ja
+meaning: en
+title: Verbs
+vocabulary:
+  verbs:
+    - target: 食べる
+      reading: たべる
+      meaning: to eat
+      cards: ${direction == CardDirection.wordToReading ? 'reading' : 'meaning-reading'}
+      examples:
+        - target: パンを**食べる**。
+          meaning: I eat bread.
+'''),
+    ))!;
+    final word = only(lesson);
+    word.cardTargetToNative.isEnabled = false;
+    word.cardNativeToTarget.isEnabled = false;
+    tester.view.physicalSize = size;
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    await tester.pumpWidget(
+      MultiProvider(
+        providers: [
+          ChangeNotifierProvider<AppProvider>.value(value: provider),
+          ChangeNotifierProvider<AudioService>(
+            create: (_) => audio ?? FakeAudioService(),
+          ),
+        ],
+        child: MaterialApp(home: StudyView(lessonId: lesson.id)),
+      ),
+    );
+    await tester.pumpAndSettle();
+    return (provider, lesson);
+  }
+
+  testWidgets('the word front shows the word and its cloze sentence, asks '
+      'for its reading and gives nothing away', (tester) async {
+    await openReading(tester, CardDirection.wordToReading);
+
+    expect(find.text('JA ➔ Reading'), findsOneWidget);
+    // Told from the other cards at a glance: its band and tinted card.
+    expect(find.byKey(const ValueKey('reading-card')), findsOneWidget);
+    final band = find.byKey(const ValueKey('reading-band'));
+    expect(
+      find.descendant(of: band, matching: find.text('READING')),
+      findsOneWidget,
+    );
+    expect(find.byKey(const ValueKey('reading-front')), findsOneWidget);
+    expect(find.text('食べる'), findsOneWidget);
+    expect(find.text('Reading?'), findsOneWidget);
+    // No reading or meaning on the front, and the sentence with the word
+    // blanked out.
+    expect(find.textContaining('たべる'), findsNothing);
+    expect(find.textContaining('to eat'), findsNothing);
+    expect(find.textContaining('パンを'), findsOneWidget);
+    expect(find.textContaining('食べる'), findsOneWidget);
+    // The answer box is open to type in, on one line.
+    final field = tester.widget<TextField>(
+      find.byKey(const ValueKey('answer-text')),
+    );
+    expect(field.maxLines, 1);
+  });
+
+  testWidgets('Enter in the typed answer turns the card over, and the back '
+      'shows the reading and what was typed', (tester) async {
+    await openReading(tester, CardDirection.wordToReading);
+
+    await tester.enterText(find.byKey(const ValueKey('answer-text')), 'たへる');
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await tester.pumpAndSettle();
+
+    expect(find.text('BACK'), findsOneWidget);
+    expect(find.byKey(const ValueKey('reading-band')), findsOneWidget);
+    final typed = find.byKey(const ValueKey('typed-answer'));
+    expect(
+      tester
+          .widget<RichText>(
+            find.descendant(of: typed, matching: find.byType(RichText)),
+          )
+          .text
+          .toPlainText(),
+      'You typed: たへる',
+    );
+    // The back is the whole word, with its reading, as on every card.
+    expect(find.text('to eat'), findsOneWidget);
+    expect(find.textContaining('たべる'), findsWidgets);
+  });
+
+  testWidgets('R does not say the word on the front, where it would give '
+      'the reading', (tester) async {
+    final audio = _RecordingAudioService();
+    await openReading(tester, CardDirection.wordToReading, audio: audio);
+    audio.calls.clear();
+    // Tests run as Android, where the answer box doesn't take focus: the
+    // shortcuts have it.
+    await tester.sendKeyEvent(LogicalKeyboardKey.keyR);
+    await tester.pump();
+    expect(audio.calls, isNot(contains(#speak)));
+    expect(audio.calls, isNot(contains(#playAudio)));
+
+    // On the back it does.
+    await tester.tap(find.textContaining('Show Answer'));
+    await tester.pumpAndSettle();
+    audio.calls.clear();
+    await tester.sendKeyEvent(LogicalKeyboardKey.keyR);
+    await tester.pump();
+    expect(audio.calls, contains(#speak));
+  });
+
+  testWidgets('the meaning front shows the meaning and the cloze sentence, '
+      'and asks for the reading', (tester) async {
+    await openReading(tester, CardDirection.meaningToReading);
+
+    expect(find.text('EN ➔ Reading'), findsOneWidget);
+    expect(find.text('to eat'), findsOneWidget);
+    expect(find.text('Reading?'), findsOneWidget);
+    expect(find.textContaining('食べる'), findsNothing);
+    expect(find.textContaining('たべる'), findsNothing);
+    expect(find.textContaining('パン'), findsOneWidget);
+  });
+
+  for (final (name, size) in [
+    ('phone', const Size(360, 640)),
+    ('foldable', const Size(750, 832)),
+    ('desktop', const Size(1440, 900)),
+  ]) {
+    testWidgets('fits a $name with large text', (tester) async {
+      tester.platformDispatcher.textScaleFactorTestValue = 1.3;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      await openReading(tester, CardDirection.wordToReading, size: size);
+      expect(tester.takeException(), isNull);
+      await tester.enterText(find.byKey(const ValueKey('answer-text')), 'たべる');
+      await tester.testTextInput.receiveAction(TextInputAction.done);
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      expect(find.byKey(const ValueKey('typed-answer')), findsOneWidget);
+    });
+  }
+
+  testWidgets('the other cards have no reading band', (tester) async {
+    final provider = await loadedProvider(tester);
+    final lesson = await seed(
+      tester,
+      provider,
+      'L',
+      'nouns',
+      '単語',
+      'word',
+      reading: 'たんご',
+    );
+    await pumpWith(tester, provider, StudyView(lessonId: lesson.id));
+    await tester.pumpAndSettle();
+    expect(find.text('JA ➔ EN'), findsOneWidget);
+    expect(find.byKey(const ValueKey('reading-band')), findsNothing);
+    expect(find.byKey(const ValueKey('reading-card')), findsNothing);
+  });
+}

@@ -168,6 +168,8 @@ class LessonExportService {
     if (vocab.disambiguation.isNotEmpty) {
       entry['disambiguation'] = vocab.disambiguation;
     }
+    final cards = YamlParserService.cardNamesOf(vocab);
+    if (cards.isNotEmpty) entry[YamlParserService.cardsKey] = cards;
 
     final examples = <Map<String, String>>[];
     for (final id in vocab.sentenceIds) {

@@ -848,4 +848,86 @@ void main() {
       expect(data.lessons, hasLength(2));
     });
   });
+
+  group('Reading cards (#470)', () {
+    VocabItem readingWord() {
+      final word = VocabItem(
+        id: 'taberu',
+        targetWord: '食べる',
+        reading: 'たべる',
+        translation: 'to eat',
+        pos: 'verbs',
+      );
+      word.shared.setCard(
+        SrsCard(
+          id: 'taberu-reading',
+          direction: CardDirection.wordToReading,
+          interval: 6,
+          repetitions: 3,
+          status: SrsStatus.review,
+          backNotes: 'Not たへる',
+        ),
+      );
+      return word;
+    }
+
+    test('sync with their settings and progress, as the other cards do', () {
+      final source = _empty('device-a')
+        ..lessons.add(
+          Lesson(
+            id: 'L',
+            title: 'L',
+            targetLanguage: 'ja',
+            vocabularies: [readingWord()],
+          ),
+        );
+      final records = _snapshot(source);
+      final vocab = records[const SyncRecordKey(SyncKinds.vocab, 'taberu')]!;
+      expect(vocab.containsKey('readingCards'), isFalse);
+      expect((vocab['cards'] as Map).keys, contains('wordToReading'));
+      expect(
+        records[const SyncRecordKey(SyncKinds.card, 'taberu-reading')],
+        containsPair('direction', 'wordToReading'),
+      );
+
+      final target = _empty('device-b');
+      SyncApplier.apply(target, records);
+      final card = target.lessons.single.vocabularies.single.cardOf(
+        CardDirection.wordToReading,
+      )!;
+      expect(card.id, 'taberu-reading');
+      expect(card.interval, 6);
+      expect(card.isEnabled, isTrue);
+      expect(card.backNotes, 'Not たへる');
+      // The other cards are where they were.
+      expect(
+        target.lessons.single.vocabularies.single.cardNativeToTarget.direction,
+        CardDirection.nativeToTarget,
+      );
+    });
+
+    test('progress pulled alone goes to the reading card, not the cloze '
+        'card', () {
+      final word = readingWord();
+      final target = _empty('device-b')
+        ..lessons.add(
+          Lesson(
+            id: 'L',
+            title: 'L',
+            targetLanguage: 'ja',
+            vocabularies: [word],
+          ),
+        );
+      final cloze = word.cardNativeToTarget.toJson();
+      SyncApplier.apply(target, {
+        const SyncRecordKey(SyncKinds.card, 'taberu-reading'): {
+          ...word.cardOf(CardDirection.wordToReading)!.toJson(),
+          'interval': 20,
+          'vocabId': 'taberu',
+        },
+      });
+      expect(word.cardOf(CardDirection.wordToReading)!.interval, 20);
+      expect(word.cardNativeToTarget.toJson(), cloze);
+    });
+  });
 }

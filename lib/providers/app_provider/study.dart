@@ -14,9 +14,7 @@ mixin _StudyArea on _AppProviderState {
     final current = Set<SrsCard>.identity();
     for (final lesson in _lessons) {
       for (final vocab in lesson.vocabularies) {
-        current
-          ..add(vocab.cardTargetToNative)
-          ..add(vocab.cardNativeToTarget);
+        current.addAll(vocab.cards);
       }
     }
     if (!review.cards.every(current.contains)) {
@@ -112,11 +110,8 @@ mixin _StudyArea on _AppProviderState {
     for (final lesson in targetLessons) {
       final lessonItems = <StudyCardItem>[];
       for (final vocab in lesson.vocabularies) {
-        for (final card in [
-          vocab.cardTargetToNative,
-          vocab.cardNativeToTarget,
-        ]) {
-          if (!card.isActive) continue;
+        for (final card in vocab.cards) {
+          if (!card.isActive || !_canAsk(vocab, card, lesson)) continue;
           final isEligible = !mistakesOnly || card.hasRecentMistake;
           if (isEligible && seenCardIds.add(card.id)) {
             lessonItems.add(_studyCardItem(vocab, card, lesson));
@@ -212,8 +207,9 @@ mixin _StudyArea on _AppProviderState {
       final vocabularies = lesson.vocabularies;
       for (var i = 0; i < vocabularies.length; i++) {
         final vocab = vocabularies[i];
-        visit(vocab, vocab.cardTargetToNative);
-        visit(vocab, vocab.cardNativeToTarget);
+        for (final card in vocab.cards) {
+          if (_canAsk(vocab, card, lesson)) visit(vocab, card);
+        }
         if (i % 256 == 255) yield null;
       }
       yield null;
@@ -344,10 +340,7 @@ mixin _StudyArea on _AppProviderState {
     for (final lesson in _lessonsOf(language)) {
       for (final vocab in lesson.vocabularies) {
         // Reviewed, even if the card was turned off since.
-        if (vocab.cardTargetToNative.status == SrsStatus.isNew &&
-            vocab.cardNativeToTarget.status == SrsStatus.isNew) {
-          continue;
-        }
+        if (!vocab.isReviewed) continue;
         known.addAll(support.knownPieces(_writtenForms(vocab)));
       }
     }
@@ -483,7 +476,7 @@ mixin _StudyArea on _AppProviderState {
   bool _backfillDailyReviewCounts() {
     final seen = <String>{};
     for (final vocab in _lessons.expand((lesson) => lesson.vocabularies)) {
-      for (final card in [vocab.cardTargetToNative, vocab.cardNativeToTarget]) {
+      for (final card in vocab.cards) {
         final reviewed = card.lastReviewed;
         if (reviewed == null || !seen.add(card.id)) continue;
         final date = DateTime(reviewed.year, reviewed.month, reviewed.day);
@@ -670,6 +663,17 @@ mixin _StudyArea on _AppProviderState {
     await StorageService.saveDailyRatingCounts(_dailyRatingCounts);
   }
 
+  /// Whether [card] of [vocab] has something to ask in [lesson]: always for
+  /// the cards that ask for the meaning or the word, and for a reading card
+  /// while the word has the reading it asks for (#470). A reading card
+  /// turned on stays on when its reading is taken away, and is left out of
+  /// reviews until the word has one again.
+  static bool _canAsk(VocabItem vocab, SrsCard card, Lesson lesson) =>
+      !card.direction.isReading ||
+      vocab
+          .readingPrompts(LanguageSupport.of(lesson.targetLanguage))
+          .containsKey(card.direction);
+
   /// The language of a lesson [card] is in, or null when no lesson has it.
   String? _languageOfCard(SrsCard card) =>
       _wordOfCard(card)?.lesson.languageKey;
@@ -679,8 +683,7 @@ mixin _StudyArea on _AppProviderState {
   ({Lesson lesson, VocabItem vocab})? _wordOfCard(SrsCard card) {
     for (final lesson in _lessons) {
       for (final vocab in lesson.vocabularies) {
-        if (vocab.cardTargetToNative.id == card.id ||
-            vocab.cardNativeToTarget.id == card.id) {
+        if (vocab.cards.any((own) => own.id == card.id)) {
           return (lesson: lesson, vocab: vocab);
         }
       }

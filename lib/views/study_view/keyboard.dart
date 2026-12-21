@@ -67,6 +67,12 @@ mixin _KeyboardArea on _StudyViewStateBase {
     });
   }
 
+  /// A reading card's front is on screen: nothing may say the word aloud.
+  bool get _readingFrontShown =>
+      !_isAnswerRevealed &&
+      _currentIndex < _queue.length &&
+      _queue[_currentIndex].card.direction.isReading;
+
   /// What [key] does with the modifiers held now, or null when it is not a
   /// study shortcut. With Ctrl or Cmd, only Enter and Z are: Ctrl+W must not
   /// toggle wrap up, nor Ctrl+P ask to suspend. Alt leaves every key alone.
@@ -121,9 +127,10 @@ mixin _KeyboardArea on _StudyViewStateBase {
       LogicalKeyboardKey.keyP => _confirmSuspendCurrentCard,
       LogicalKeyboardKey.keyW => _toggleWrapUp,
       LogicalKeyboardKey.keyN => _changeSentence,
-      // Replay the word (R) or the sentence (S); edit the card (E).
-      LogicalKeyboardKey.keyR => _replayWordAudio,
-      LogicalKeyboardKey.keyS => _replaySentenceAudio,
+      // Replay the word (R) or the sentence (S); edit the card (E). Not on
+      // a reading card's front, where they would say the answer (#470).
+      LogicalKeyboardKey.keyR when !_readingFrontShown => _replayWordAudio,
+      LogicalKeyboardKey.keyS when !_readingFrontShown => _replaySentenceAudio,
       LogicalKeyboardKey.keyE => () {
         if (_currentIndex < _queue.length && _isAnswerRevealed) {
           _openEditCurrentCard();

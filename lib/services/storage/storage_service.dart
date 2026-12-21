@@ -1437,6 +1437,7 @@ class StorageService {
       final shared = SharedVocab(
         cardTargetToNative: base.value.cardTargetToNative,
         cardNativeToTarget: base.value.cardNativeToTarget,
+        readingCards: base.value.shared.readingCards,
       );
       for (final entry in group) {
         for (final field in SharedVocab.detailFields) {
@@ -1454,20 +1455,18 @@ class StorageService {
   }
 
   static DateTime _lastReviewed(VocabItem v) {
-    final a = v.cardTargetToNative.lastReviewed;
-    final b = v.cardNativeToTarget.lastReviewed;
-    final epoch = DateTime.fromMillisecondsSinceEpoch(0);
-    if (a == null) return b ?? epoch;
-    if (b == null) return a;
-    return a.isAfter(b) ? a : b;
+    var latest = DateTime.fromMillisecondsSinceEpoch(0);
+    for (final card in v.cards) {
+      final at = card.lastReviewed;
+      if (at != null && at.isAfter(latest)) latest = at;
+    }
+    return latest;
   }
 
   static bool _isMoreProgressed(VocabItem a, VocabItem b) {
     final byDate = _lastReviewed(a).compareTo(_lastReviewed(b));
     if (byDate != 0) return byDate > 0;
-    int reps(VocabItem v) =>
-        v.cardTargetToNative.repetitions + v.cardNativeToTarget.repetitions;
-    return reps(a) > reps(b);
+    return a.repetitions > b.repetitions;
   }
 
   static Future<void> _loadLessonMarkdown(

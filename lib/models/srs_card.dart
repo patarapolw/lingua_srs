@@ -7,10 +7,99 @@ import 'package:uuid/uuid.dart';
 
 import 'saved_time.dart';
 
+/// Which card of a word this is. A card is named by what its front shows
+/// ([front]) and what the learner is asked to recall from it ([answer]).
+/// The back of every card is the same: the whole word.
+///
+/// Every word has the two cards that ask for the meaning or the word
+/// ([targetToNative], [nativeToTarget]; their saved names come from
+/// before, and say nothing of the reading). The reading cards
+/// ([isReading]) are made only for a word with a reading to ask for, and
+/// only once one is turned on (#470, `SharedVocab.readingCards`). Names are
+/// saved, so a card keeps its progress whatever readings change later.
 enum CardDirection {
-  targetToNative, // e.g. KO -> EN
-  nativeToTarget, // e.g. EN -> KO
+  /// The word on the front, asking for its meaning.
+  targetToNative,
+
+  /// The meaning on the front, with a sentence the word is blanked out of,
+  /// asking for the word.
+  nativeToTarget,
+
+  /// The word on the front, asking how it is read: 食べる to たべる, 学生
+  /// to xuésheng, 學生 to 학생 (`LanguageSupport.readingCardOf`).
+  wordToReading,
+
+  /// The meaning on the front, as on [nativeToTarget], asking how the word
+  /// is read rather than how it is written: "to eat" to たべる.
+  meaningToReading,
+
+  /// A kanji entry's character on the front, asking for its on'yomi (食
+  /// to ショク).
+  wordToOnyomi,
+
+  /// A kanji entry's character on the front, asking for its kun'yomi (食
+  /// to た.べる).
+  wordToKunyomi,
+
+  /// A kanji entry's meaning on the front, asking for its on'yomi ("eat,
+  /// food" to ショク).
+  meaningToOnyomi,
+
+  /// A kanji entry's meaning on the front, asking for its kun'yomi ("eat,
+  /// food" to た.べる).
+  meaningToKunyomi;
+
+  /// The cards that ask for a reading, in the order they are listed: a
+  /// kanji's two of each kind side by side.
+  static const readingCards = [
+    wordToReading,
+    meaningToReading,
+    wordToOnyomi,
+    meaningToOnyomi,
+    wordToKunyomi,
+    meaningToKunyomi,
+  ];
+
+  /// Asks for a reading, from either front.
+  bool get isReading => switch (answer) {
+    CardAnswer.reading || CardAnswer.onyomi || CardAnswer.kunyomi => true,
+    CardAnswer.meaning || CardAnswer.word => false,
+  };
+
+  /// What the front of the card shows.
+  CardFront get front => switch (this) {
+    nativeToTarget ||
+    meaningToReading ||
+    meaningToOnyomi ||
+    meaningToKunyomi => CardFront.meaning,
+    targetToNative ||
+    wordToReading ||
+    wordToOnyomi ||
+    wordToKunyomi => CardFront.word,
+  };
+
+  /// What the learner is asked to recall.
+  CardAnswer get answer => switch (this) {
+    targetToNative => CardAnswer.meaning,
+    nativeToTarget => CardAnswer.word,
+    wordToReading || meaningToReading => CardAnswer.reading,
+    wordToOnyomi || meaningToOnyomi => CardAnswer.onyomi,
+    wordToKunyomi || meaningToKunyomi => CardAnswer.kunyomi,
+  };
 }
+
+/// What the front of a card shows. Other fronts, such as the word's audio,
+/// may come later; each pairs with what the card asks for ([CardAnswer]).
+enum CardFront {
+  /// The word as written, with no reading.
+  word,
+
+  /// The word's meaning, with a sentence the word is blanked out of.
+  meaning,
+}
+
+/// What a card asks the learner to recall. The back shows all of it.
+enum CardAnswer { meaning, word, reading, onyomi, kunyomi }
 
 enum SrsRating {
   again, // 1

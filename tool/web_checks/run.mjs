@@ -644,6 +644,241 @@ async function wordLessons(app) {
   expect(cut.length === 0, `past the screen's edge:\n  ${[...new Set(cut)].join('\n  ')}`);
 }
 
+/// A Japanese lesson with reading cards turned on by its `cards:` (#470).
+const readingLesson = {
+  name: 'web-check-reading.md',
+  text:
+    '---\ntarget: ja\nmeaning: en\ncards: [reading, meaning-reading]\nvocabulary:\n' +
+    '  kanji:\n    - target: 飲\n      onyomi: イン\n      kunyomi: の.む\n' +
+    '      meaning: drink\n  verbs:\n' +
+    '    - target: 食べる\n      reading: たべる\n      meaning: to eat\n' +
+    '      examples:\n        - target: パンを**食べる**。\n          meaning: I eat bread.\n' +
+    '---\n\n# Web check reading\n',
+};
+
+/// #470: reading cards in a review, each kind of them. 食べる has its cloze
+/// card and two reading cards, from the word and from the meaning; the
+/// kanji 飲, not in the demo, its meaning card and its on'yomi and kun'yomi
+/// cards, each from the kanji and from its meaning: eight cards, in an
+/// order the review picks. Screenshots each reading
+/// card's front and back (the word card's after typing an answer), and
+/// fails if a front shows its reading or anything reaches past the window's
+/// edge.
+async function readingCards(app) {
+  await app.tap('Language:');
+  await app.tap(/Japanese/, { role: 'menuitem', settle: 1500 });
+  await app.importLessons([readingLesson]);
+  await app.button('Web check reading').waitFor();
+  await app.page.getByRole('button', { name: 'Study', exact: true }).last().click();
+  // `1 / 3` on a phone, `(1/3)` in a wider title.
+  await app.text(/(^|\D)1 ?\/ ?8(\D|$)/);
+  const cut = [];
+  // Whether a semantics node on screen is labelled with [pattern]: chips
+  // and texts are labels, not DOM text.
+  const shows = async (pattern) =>
+    app.page.evaluate(
+      (source) =>
+        [...document.querySelectorAll('flt-semantics')].some((e) => {
+          const label = e.getAttribute('aria-label') ?? e.textContent ?? '';
+          return new RegExp(source).test(label) && e.getBoundingClientRect().height > 0;
+        }),
+      pattern.source,
+    );
+  const waitFor = async (pattern) => {
+    for (let i = 0; i < 40 && !(await shows(pattern)); i++) {
+      await app.page.waitForTimeout(250);
+    }
+    expect(await shows(pattern), `not shown: ${pattern}`);
+  };
+  const good = async () => {
+    const button = app.page.getByRole('button', { name: /^Good/ }).first();
+    if (app.touch) await button.tap();
+    else await button.click();
+    await app.page.waitForTimeout(900);
+  };
+  const seen = new Set();
+  for (let card = 0; card < 8; card++) {
+    await waitFor(/FRONT/);
+    if (await shows(/JA ➔ Reading/)) {
+      seen.add('word');
+      expect(!(await shows(/たべる/)), 'the word card front shows the reading');
+      await app.shot('word-front');
+      cut.push(...(await app.overflowing()));
+      const field = app.page.getByRole('textbox').last();
+      if (app.touch) await field.tap();
+      else await field.click();
+      await app.page.waitForTimeout(300);
+      await app.page.keyboard.type('たへる');
+      await app.page.waitForTimeout(300);
+      await app.shot('word-typed');
+      await app.page.keyboard.press('Enter');
+      await app.page.waitForTimeout(900);
+      await waitFor(/You typed: たへる/);
+      await app.shot('word-back');
+      cut.push(...(await app.overflowing()));
+    } else if (await shows(/(JA|EN) ➔ (On|Kun)'yomi/)) {
+      const reading = (await shows(/➔ On'yomi/)) ? 'onyomi' : 'kunyomi';
+      const kind = `${(await shows(/JA ➔ /)) ? 'kanji' : 'meaning'}-${reading}`;
+      seen.add(kind);
+      const answer = reading === 'onyomi' ? /イン/ : /の\.む/;
+      expect(!(await shows(answer)), `the ${kind} card front shows the reading`);
+      // The demo's Sentence Pool has 飲 in お茶を飲みます: no sentence on a
+      // kanji's reading card.
+      expect(!(await shows(/お茶/)), `the ${kind} card front shows a sentence`);
+      await app.shot(`${kind}-front`);
+      cut.push(...(await app.overflowing()));
+      await app.tap(/^Show Answer/, { settle: 900 });
+      await app.shot(`${kind}-back`);
+      cut.push(...(await app.overflowing()));
+    } else if (await shows(/EN ➔ Reading/)) {
+      seen.add('meaning');
+      expect(!(await shows(/たべる/)), 'the meaning card front shows the reading');
+      await app.shot('meaning-front');
+      cut.push(...(await app.overflowing()));
+      await app.tap(/^Show Answer/, { settle: 900 });
+      await app.shot('meaning-back');
+      cut.push(...(await app.overflowing()));
+    } else {
+      await app.tap(/^Show Answer/, { settle: 900 });
+    }
+    await good();
+  }
+  expect(seen.size === 6, `reading cards seen: ${[...seen].join(', ')}`);
+  expect(cut.length === 0, `past the screen's edge:\n  ${[...new Set(cut)].join('\n  ')}`);
+}
+
+/// #470: a Korean word's reading card, from its Hanja to the word (學生 to
+/// 학생), with its example sentence the word is blanked out of. Its
+/// meaning card is turned off by the review: only the reading card is
+/// studied. Screenshots its front and back, and fails if the front shows
+/// the Hangul or anything reaches past the window's edge.
+async function readingKorean(app) {
+  await app.tap('Language:');
+  await app.tap(/Korean/, { role: 'menuitem', settle: 1500 });
+  await app.importLessons([
+    {
+      name: 'web-check-reading-ko.md',
+      text:
+        '---\ntarget: ko\nmeaning: en\ncards: reading\nvocabulary:\n  nouns:\n' +
+        '    - target: 학생\n      hanja: 學生\n      meaning: student\n' +
+        '      examples:\n        - target: 저는 **학생**이에요.\n          meaning: I am a student.\n' +
+        '---\n\n# Web check reading ko\n',
+    },
+  ]);
+  await app.button('Web check reading ko').waitFor();
+  await app.page.getByRole('button', { name: 'Study', exact: true }).last().click();
+  await app.page.waitForTimeout(1500);
+  const shows = async (pattern) =>
+    app.page.evaluate(
+      (source) =>
+        [...document.querySelectorAll('flt-semantics')].some((e) => {
+          const label = e.getAttribute('aria-label') ?? e.textContent ?? '';
+          return new RegExp(source).test(label) && e.getBoundingClientRect().height > 0;
+        }),
+      pattern.source,
+    );
+  const cut = [];
+  // The meaning card (KO ➔ EN) and the reading card, in either order.
+  for (let card = 0; card < 2; card++) {
+    await app.page.waitForTimeout(500);
+    if (await shows(/KO ➔ Reading/)) {
+      expect(!(await shows(/학생/)), 'the front shows the Hangul');
+      await app.shot('front');
+      cut.push(...(await app.overflowing()));
+      await app.tap(/^Show Answer/, { settle: 900 });
+      await app.shot('back');
+      cut.push(...(await app.overflowing()));
+      expect(cut.length === 0, `past the screen's edge:\n  ${[...new Set(cut)].join('\n  ')}`);
+      return;
+    }
+    await app.tap(/^Show Answer/, { settle: 900 });
+    const good = app.page.getByRole('button', { name: /^Good/ }).first();
+    if (app.touch) await good.tap();
+    else await good.click();
+  }
+  throw new Error('the reading card never came up');
+}
+
+/// #470: a lesson's word list turns reading cards on per word, under a
+/// collapsed *Reading cards* in the row of each word that has a reading.
+/// Screenshots the list collapsed, and 食べる's row open, and fails if
+/// anything reaches past the window's edge.
+async function readingList(app) {
+  await app.tap('Language:');
+  await app.tap(/Japanese/, { role: 'menuitem', settle: 1500 });
+  await app.importLessons([readingLesson]);
+  await app.tap('Web check reading', { settle: 1500 });
+  await app.tap('View Vocabulary', { settle: 1500 });
+  const toggle = app.page.getByRole('button', { name: /^Reading cards/ });
+  await toggle.first().waitFor();
+  await app.shot('collapsed');
+  const cut = await app.overflowing();
+  // 食べる comes after 飲: the second row's toggle.
+  const row = toggle.nth(1);
+  if (app.touch) await row.tap();
+  else await row.click();
+  await app.page.waitForTimeout(700);
+  await app.shot('open');
+  cut.push(...(await app.overflowing()));
+  expect(cut.length === 0, `past the screen's edge:\n  ${[...new Set(cut)].join('\n  ')}`);
+}
+
+/// #470: the word's editor offers its reading cards under Cards, on as the
+/// lesson file turned them on. Screenshots the Cards box and fails if
+/// anything reaches past the window's edge.
+async function readingEditor(app) {
+  await app.tap('Language:');
+  await app.tap(/Japanese/, { role: 'menuitem', settle: 1500 });
+  await app.importLessons([readingLesson]);
+  await app.tap(/^Vocab/, { role: 'tab', settle: 700 });
+  await app.page.getByRole('textbox', { name: 'Search words or meanings' }).focus();
+  await app.page.waitForTimeout(300);
+  await app.page.keyboard.type('to eat');
+  await app.page.waitForTimeout(700);
+  const row = app.page.getByRole('button', { name: /食べる/ });
+  if (app.touch && (await row.count())) {
+    await row.first().tap();
+  } else {
+    await app.page.getByLabel(/食べる/).first().click();
+  }
+  await app.page.waitForTimeout(1200);
+  // Down to the Cards box, the reading cards' switches at its end.
+  const inView = async (text) =>
+    app.page.evaluate((source) => {
+      const pattern = new RegExp(source);
+      const height = window.innerHeight;
+      return [...document.querySelectorAll('flt-semantics')].some((e) => {
+        const r = e.getBoundingClientRect();
+        const label = e.getAttribute('aria-label') ?? e.textContent;
+        return pattern.test(label) && r.height > 0 && r.top >= 0 && r.bottom <= height;
+      });
+    }, text.source);
+  for (let i = 0; i < 30 && !(await inView(/EN ➔ Reading/)); i++) await app.scroll(150);
+  expect(await inView(/EN ➔ Reading/), 'the meaning reading card switch is not shown');
+  await app.scroll(120);
+  await app.shot('cards');
+  const cut = await app.overflowing();
+  // The lesson file turned them on, so they opened; closed, the Cards box
+  // keeps the two cards every word has and the section's line.
+  // Its header, just above its first switch: a window merges the header's
+  // label into the whole Cards box's.
+  const header = await app.page.evaluate(() => {
+    const e = [...document.querySelectorAll('flt-semantics')].find((e) =>
+      /^JA ➔ Reading/.test((e.getAttribute('aria-label') ?? e.textContent ?? '').trim()),
+    );
+    const r = e?.getBoundingClientRect();
+    return r && { x: r.left + r.width / 3, y: r.top - 30 };
+  });
+  expect(header, 'no Reading cards header');
+  if (app.touch) await app.page.touchscreen.tap(header.x, header.y);
+  else await app.page.mouse.click(header.x, header.y);
+  await app.page.waitForTimeout(700);
+  expect(!(await inView(/EN ➔ Reading/)), 'Reading cards did not collapse');
+  await app.shot('cards-collapsed');
+  cut.push(...(await app.overflowing()));
+  expect(cut.length === 0, `past the screen's edge:\n  ${[...new Set(cut)].join('\n  ')}`);
+}
+
 /// #539: a lesson's word list opens its text from its title. The word list
 /// is opened from the reader's View Vocabulary, so its title goes back to
 /// that reader, and Back from the reader returns to the lesson list rather
@@ -1634,6 +1869,23 @@ const checks = {
   'fold-split-update-kanji': splitUpdateKanji,
   'desktop-split-update-kanji': splitUpdateKanji,
   'desktop-split-update-chinese': splitUpdateChinese,
+  'phone-reading-cards': readingCards,
+  'fold-reading-cards': readingCards,
+  'fold-side-reading-cards': readingCards,
+  'desktop-reading-cards': readingCards,
+  'phone-dark-reading-cards': readingCards,
+  'desktop-dark-reading-cards': readingCards,
+  'phone-dark-reading-list': readingList,
+  'phone-dark-reading-editor': readingEditor,
+  'phone-reading-korean': readingKorean,
+  'desktop-reading-korean': readingKorean,
+  'phone-dark-reading-korean': readingKorean,
+  'phone-reading-list': readingList,
+  'fold-reading-list': readingList,
+  'desktop-reading-list': readingList,
+  'phone-reading-editor': readingEditor,
+  'fold-reading-editor': readingEditor,
+  'desktop-reading-editor': readingEditor,
   'phone-word-lessons': wordLessons,
   'fold-word-lessons': wordLessons,
   'fold-side-word-lessons': wordLessons,
@@ -1734,7 +1986,12 @@ async function run(name, check) {
   /// [setup] runs on the new context before the page opens: to route its
   /// requests, say.
   const newApp = async (kind, { setup } = {}) => {
-    const context = await browser.newContext(profiles[kind]);
+    // A check named `<size>-dark-…` runs with the system in dark mode, which
+    // the app follows.
+    const context = await browser.newContext({
+      ...profiles[kind],
+      ...(name.includes('-dark-') ? { colorScheme: 'dark' } : {}),
+    });
     contexts.push(context);
     await setup?.(context);
     context.setDefaultTimeout(10000);

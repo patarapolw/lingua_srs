@@ -264,10 +264,8 @@ mixin _AiArea on _AppProviderState {
     for (final vocab in _lessons.expand((l) => l.vocabularies)) {
       final hint = hintsByVocabId[vocab.id];
       if (hint == null || !seen.add(vocab.id)) continue;
-      final card = direction == CardDirection.targetToNative
-          ? vocab.cardTargetToNative
-          : vocab.cardNativeToTarget;
-      if (!SharedVocab.isBlank(card.frontHint)) continue;
+      final card = vocab.cardOf(direction);
+      if (card == null || !SharedVocab.isBlank(card.frontHint)) continue;
       card.frontHint = hint; // cards are shared, so every lesson sees it
       changed++;
     }

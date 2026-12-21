@@ -124,9 +124,12 @@ mixin _SentencesArea on _StudyViewStateBase {
   /// takes taps all round; the box itself does not move for it.
   @override
   Widget _changeSentenceOverlay(StudyCardItem item, ThemeData theme) {
-    // The front of a native-to-target card has the cloze box, outlined in
-    // the primary colour.
-    final cloze = !_isAnswerRevealed && !item.isTargetToNative;
+    // A front with the meaning on it, or a reading card's, has the cloze
+    // box, outlined in the primary colour.
+    final cloze =
+        !_isAnswerRevealed &&
+        (item.card.direction.front == CardFront.meaning ||
+            item.card.direction.isReading);
     return Positioned(
       left: 0,
       top: 0,

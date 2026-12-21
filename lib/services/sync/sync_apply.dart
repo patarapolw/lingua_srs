@@ -155,6 +155,12 @@ abstract final class SyncApplier {
       }
 
       final details = Map<String, dynamic>.from(json)..remove('cards');
+      // The reading cards the pulled record has settings for (#470); a
+      // reading card it does not name is one no device has turned on.
+      final readingDirections = [
+        for (final direction in CardDirection.readingCards)
+          if (settings[direction.name] is Map) direction,
+      ];
       if (existing == null) {
         shared[entry.key] = SharedVocab.fromJson({
           ...details,
@@ -166,6 +172,10 @@ abstract final class SyncApplier {
             CardDirection.nativeToTarget,
             null,
           ).toJson(),
+          SharedVocab.readingCardsField: {
+            for (final direction in readingDirections)
+              direction.name: card(direction, null).toJson(),
+          },
         });
         continue;
       }
@@ -188,6 +198,9 @@ abstract final class SyncApplier {
           CardDirection.nativeToTarget,
           existing.cardNativeToTarget,
         );
+      for (final direction in readingDirections) {
+        existing.setCard(card(direction, existing.cardOf(direction)));
+      }
       existing.meta
         ..clear()
         ..addAll(incoming.meta);
@@ -202,11 +215,13 @@ abstract final class SyncApplier {
       if (json == null || usedCards.contains(entry.key)) continue;
       final owner = shared[json['vocabId']];
       if (owner == null) continue;
-      final targetToNative =
-          json['direction'] == CardDirection.targetToNative.name;
-      final current = targetToNative
-          ? owner.cardTargetToNative
-          : owner.cardNativeToTarget;
+      final direction = CardDirection.values
+          .where((d) => d.name == json['direction'])
+          .firstOrNull;
+      if (direction == null) continue;
+      // A reading card's progress pulled before its settings: made off, as
+      // a word's reading cards start, until its settings come.
+      final current = owner.ensureCard(direction);
       final next = _card(current, {
         ...(current.id == entry.key ? json : _newerProgress(current, json)),
         'id': entry.key,
@@ -219,11 +234,7 @@ abstract final class SyncApplier {
         'frontHint': current.frontHint,
         'backNotes': current.backNotes,
       });
-      if (targetToNative) {
-        owner.cardTargetToNative = next;
-      } else {
-        owner.cardNativeToTarget = next;
-      }
+      owner.setCard(next);
     }
 
     final markdown = ofKind(SyncKinds.lessonMarkdown);

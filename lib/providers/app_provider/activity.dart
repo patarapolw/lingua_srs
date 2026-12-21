@@ -12,9 +12,7 @@ mixin _ActivityArea on _AppProviderState {
     for (final lesson in _lessons) {
       var count = 0;
       for (final vocab in lesson.vocabularies) {
-        count +=
-            vocab.cardTargetToNative.repetitions +
-            vocab.cardNativeToTarget.repetitions;
+        count += vocab.repetitions;
       }
       reviews[lesson.languageKey] = (reviews[lesson.languageKey] ?? 0) + count;
     }
@@ -202,10 +200,7 @@ mixin _ActivityArea on _AppProviderState {
     final counted = <String>{};
     for (final lesson in _lessonsOf(language)) {
       for (final vocab in lesson.vocabularies) {
-        for (final card in [
-          vocab.cardTargetToNative,
-          vocab.cardNativeToTarget,
-        ]) {
+        for (final card in vocab.cards) {
           final introducedAt = card.introducedAt;
           if (introducedAt != null &&
               now.difference(introducedAt).inHours < 24) {
@@ -254,10 +249,7 @@ mixin _ActivityArea on _AppProviderState {
     final starts = <String, DateTime>{};
     for (final lesson in _lessonsOf(language)) {
       for (final vocab in lesson.vocabularies) {
-        for (final card in [
-          vocab.cardTargetToNative,
-          vocab.cardNativeToTarget,
-        ]) {
+        for (final card in vocab.cards) {
           final introducedAt = card.introducedAt;
           if (introducedAt != null) starts[card.id] = introducedAt;
         }

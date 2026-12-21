@@ -4,7 +4,6 @@ import 'package:provider/provider.dart';
 import '../../widgets/card_direction_chip.dart';
 import '../../widgets/language_selector.dart';
 import '../../models/lesson.dart';
-import '../../models/srs_card.dart';
 import '../../models/vocab_merge_record.dart';
 import '../../providers/app_provider.dart';
 import '../../services/search/vocab_pool_search.dart';
@@ -83,14 +82,11 @@ class _VocabPoolViewState extends State<VocabPoolView> {
       spacing: 8,
       runSpacing: 4,
       children: [
-        for (final direction in CardDirection.values)
+        for (final card in group.entry.cards)
           CardDirectionChip(
             vocab: group.entry,
-            direction: direction,
-            name: Lesson.directionLabelOf(
-              lesson,
-              toNative: direction == CardDirection.targetToNative,
-            ),
+            direction: card.direction,
+            name: Lesson.cardLabelOf(lesson, card.direction),
           ),
       ],
     );

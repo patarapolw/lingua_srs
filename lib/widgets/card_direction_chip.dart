@@ -43,22 +43,24 @@ class CardDirectionChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final card = direction == CardDirection.targetToNative
-        ? vocab.cardTargetToNative
-        : vocab.cardNativeToTarget;
-    final unsuspendable = card.isEnabled && card.isSuspended;
+    // A reading card the word has none of yet shows as hidden; the first
+    // tap makes it (#470).
+    final card = vocab.cardOf(direction);
+    final enabled = card?.isEnabled ?? false;
+    final unsuspendable = card != null && card.isEnabled && card.isSuspended;
     return FilterChip(
+      key: ValueKey('card-chip-${vocab.id}-${direction.name}'),
       avatar: Icon(
-        !card.isEnabled
+        !enabled
             ? Icons.visibility_off
-            : card.isSuspended
+            : card!.isSuspended
             ? Icons.pause_circle_outline
             : Icons.visibility,
         size: 16,
       ),
       tooltip: unsuspendable ? 'Suspended: tap to unsuspend' : null,
-      label: Text('$name (${cardStatusLabel(card)})'),
-      selected: card.isActive,
+      label: Text('$name (${card == null ? 'Hidden' : cardStatusLabel(card)})'),
+      selected: card?.isActive ?? false,
       onSelected: (_) {
         final provider = context.read<AppProvider>();
         if (unsuspendable) {

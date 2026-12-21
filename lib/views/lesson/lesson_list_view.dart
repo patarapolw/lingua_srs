@@ -880,10 +880,7 @@ class LessonListView extends StatelessWidget {
     // Counts, and the lessons listed, are of the language shown.
     for (final l in provider.activeLessons) {
       for (final vocab in l.vocabularies) {
-        for (final card in [
-          vocab.cardTargetToNative,
-          vocab.cardNativeToTarget,
-        ]) {
+        for (final card in vocab.cards) {
           if (!card.isActive) continue;
           if (card.isNewCard) {
             if (newCardIds.add(card.id)) totalNew++;

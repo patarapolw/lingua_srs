@@ -166,7 +166,8 @@ mixin _ImportMergeArea on _AppProviderState {
           SharedVocab.ttsField,
           importedVocab.ttsText,
           lessonId: lesson.id,
-        );
+        )
+        ..addImportedCards(importedVocab.shared);
       _addVocabToIndexes(lessonMatch, vocabById, vocabByMeaning);
       if (previousVocab != null && !identical(previousVocab, lessonMatch)) {
         _reuseProgress(lessonMatch, previousVocab, lessonId: lesson.id);
@@ -532,6 +533,7 @@ void _reuseProgress(VocabItem target, VocabItem source, {String? lessonId}) {
         lessonId: lessonId,
       );
     }
+    source.shared.addImportedCards(target.shared);
   }
   target
     ..id =

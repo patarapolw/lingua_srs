@@ -603,7 +603,10 @@ vocabulary:
       expect(find.text(sentenceRomanization), findsNothing);
     });
 
-    for (final direction in CardDirection.values) {
+    for (final direction in [
+      CardDirection.targetToNative,
+      CardDirection.nativeToTarget,
+    ]) {
       testWidgets('front never shows it ($direction)', (tester) async {
         await openStudy(
           tester,

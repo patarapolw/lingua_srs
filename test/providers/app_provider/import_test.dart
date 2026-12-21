@@ -766,4 +766,94 @@ vocabulary:
       },
     );
   });
+
+  group('Reading cards from a lesson file (#470)', () {
+    Future<AppProvider> loaded() async {
+      SharedPreferences.setMockInitialValues({
+        'lingua_srs_windows_legacy_migration_complete': true,
+        'lingua_srs_lessons': '[]',
+        'lingua_srs_sentences': '[]',
+      });
+      final provider = AppProvider();
+      while (provider.isLoading) {
+        await Future<void>.delayed(Duration.zero);
+      }
+      return provider;
+    }
+
+    const file = '''
+target: ja
+meaning: en
+title: Verbs
+cards: [reading, meaning-reading]
+vocabulary:
+  verbs:
+    - target: 食べる
+      reading: たべる
+      meaning: to eat
+  nouns:
+    - target: すし
+      meaning: sushi
+''';
+
+    test('turns on the cards a word has a reading for, and importing '
+        'again keeps one turned off in the app off', () async {
+      final provider = await loaded();
+      var lesson = await provider.importYaml(file);
+      final taberu = lesson.vocabularies.firstWhere(
+        (word) => word.targetWord == '食べる',
+      );
+      final reading = taberu.cardOf(CardDirection.wordToReading)!;
+      expect(reading.isEnabled, isTrue);
+      expect(taberu.cardOf(CardDirection.meaningToReading)!.isEnabled, isTrue);
+      // すし has no reading or kanji to ask from.
+      expect(
+        lesson.vocabularies
+            .firstWhere((word) => word.targetWord == 'すし')
+            .shared
+            .readingCards,
+        isEmpty,
+      );
+
+      reading.isEnabled = false;
+      lesson = await provider.importYaml(file);
+      final again = lesson.vocabularies.firstWhere(
+        (word) => word.targetWord == '食べる',
+      );
+      expect(again.cardOf(CardDirection.wordToReading)!.isEnabled, isFalse);
+      expect(again.cardOf(CardDirection.meaningToReading)!.isEnabled, isTrue);
+    });
+
+    test('taking cards: out of the file turns nothing off', () async {
+      final provider = await loaded();
+      await provider.importYaml(file);
+      final lesson = await provider.importYaml(
+        file.replaceFirst('cards: [reading, meaning-reading]\n', ''),
+      );
+      expect(
+        lesson.vocabularies.first
+            .cardOf(CardDirection.wordToReading)
+            ?.isEnabled,
+        isTrue,
+      );
+    });
+
+    test('the study queue asks a reading card only while the word has its '
+        'reading', () async {
+      final provider = await loaded();
+      final lesson = await provider.importYaml(file);
+      List<CardDirection> queued() => [
+        for (final item in provider.getStudyQueue(lessonId: lesson.id))
+          item.card.direction,
+      ];
+      expect(queued(), contains(CardDirection.wordToReading));
+      expect(queued(), contains(CardDirection.meaningToReading));
+
+      lesson.vocabularies
+              .firstWhere((word) => word.targetWord == '食べる')
+              .reading =
+          '';
+      expect(queued(), isNot(contains(CardDirection.wordToReading)));
+    });
+  });
 }

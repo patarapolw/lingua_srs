@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:lingua_srs/models/srs_card.dart';
 import 'package:lingua_srs/services/study/srs_service.dart';
 import 'package:lingua_srs/services/yaml_parser_service.dart';
 
@@ -63,6 +64,39 @@ void main() {
       expect(parsed.lesson.title, 'Lesson 1: Example title');
       expect(parsed.lesson.vocabularies, isEmpty);
       expect(parsed.lesson.markdownContent, contains('Lesson notes go here.'));
+    });
+
+    test('reading cards example turns on the cards it names', () {
+      final block = RegExp('```yaml\\n(.*?)```', dotAll: true)
+          .allMatches(doc)
+          .map((match) => match.group(1)!)
+          .firstWhere((yaml) => yaml.contains('cards: reading'));
+
+      final words = YamlParserService.parseLessonYaml(
+        block,
+        defaultTitle: 'Reading cards',
+      ).lesson.vocabularies;
+      Set<CardDirection> on(String target) => {
+        for (final card
+            in words
+                .firstWhere((word) => word.targetWord == target)
+                .shared
+                .readingCards
+                .values)
+          if (card.isEnabled) card.direction,
+      };
+
+      // The file's `cards: reading`: both of a kanji's readings.
+      expect(on('食'), {
+        CardDirection.wordToOnyomi,
+        CardDirection.wordToKunyomi,
+      });
+      // A word's own list, instead of the file's.
+      expect(on('食べる'), {
+        CardDirection.wordToReading,
+        CardDirection.meaningToReading,
+      });
+      expect(on('すし'), isEmpty);
     });
 
     test('adding-to-an-existing-lesson example parses', () {

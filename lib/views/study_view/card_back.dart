@@ -8,6 +8,7 @@ mixin _CardBackArea on _StudyViewStateBase {
     final theme = Theme.of(context);
     return [
       _backHeader(context, item),
+      if (item.card.direction.isReading) _typedAnswer(context, item),
       const SizedBox(height: 20),
 
       // Full Example Sentence
@@ -15,10 +16,7 @@ mixin _CardBackArea on _StudyViewStateBase {
         _backSentence(theme, item),
         const SizedBox(height: 16),
       ],
-      AnswerWorkspace(
-        key: ValueKey('answer-$_currentIndex-${item.card.id}'),
-        onSubmit: _submitAnswerWorkspace,
-      ),
+      _answerWorkspace(item),
 
       ReviewNotesEditor(
         key: ValueKey('review-notes-$_currentIndex-${item.card.id}'),
@@ -98,6 +96,34 @@ mixin _CardBackArea on _StudyViewStateBase {
           ),
           if (item.vocab.isKanjiEntry) _kanjiWords(context, item),
         ],
+      ),
+    );
+  }
+
+  /// On a reading card's back, what was typed on its front, if anything,
+  /// under the word and its readings, to compare by eye (#470). The back is
+  /// otherwise the same as every card's. Nothing checks what was typed: the
+  /// learner rates the card as any other.
+  Widget _typedAnswer(BuildContext context, StudyCardItem item) {
+    final typed = (_typedAnswers[_answerKeyOf(item)] ?? '').trim();
+    if (typed.isEmpty) return const SizedBox.shrink();
+    final theme = Theme.of(context);
+    return Padding(
+      key: const ValueKey('typed-answer'),
+      padding: const EdgeInsets.only(top: 12),
+      child: Text.rich(
+        TextSpan(
+          children: [
+            TextSpan(
+              text: 'You typed: ',
+              style: theme.textTheme.labelLarge?.copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
+            ),
+            TextSpan(text: typed, style: theme.textTheme.titleMedium),
+          ],
+        ),
+        textAlign: TextAlign.center,
       ),
     );
   }
