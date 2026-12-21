@@ -139,6 +139,85 @@ async function readingEditor(app) {
   expect(cut.length === 0, `past the screen's edge:\n  ${[...new Set(cut)].join('\n  ')}`);
 }
 
+/// The lessons of [readingSystemsEditor]: a Mandarin word with its pinyin,
+/// Jyutping and Zhuyin, and a Cantonese word with its Jyutping and pinyin
+/// (#566).
+const readingSystemLessons = {
+  mandarin: {
+    name: 'web-check-mandarin-readings.md',
+    title: 'Web check Mandarin readings',
+    word: '學生',
+    text:
+      '---\ntarget: zh-TW\nmeaning: en\nvocabulary:\n  nouns:\n' +
+      '    - target: 學生\n      pinyin: xue2sheng5\n      jyutping: hok6 saang1\n' +
+      '      zhuyin: ㄒㄩㄝˊ ㄕㄥ˙\n      simplified: 学生\n      meaning: blorpstudent\n' +
+      '---\n\n# Web check Mandarin readings\n',
+    search: 'blorpstudent',
+    // Its last reading field, down to which the editor is scrolled.
+    field: /^Zhuyin \(Bopomofo\)/,
+    labels: [/^Pinyin/, /^Jyutping/, /^Zhuyin \(Bopomofo\)/],
+  },
+  cantonese: {
+    name: 'web-check-cantonese-readings.md',
+    title: 'Web check Cantonese readings',
+    word: '老師',
+    text:
+      '---\ntarget: zh-HK\nmeaning: en\nvocabulary:\n  nouns:\n' +
+      '    - target: 老師\n      jyutping: lou5 si1\n      pinyin: lao3shi1\n' +
+      '      meaning: blorpteacher\n---\n\n# Web check Cantonese readings\n',
+    search: 'blorpteacher',
+    field: /^Pinyin/,
+    labels: [/^Jyutping/, /^Pinyin/],
+  },
+};
+
+/// #566: the word editor labels a reading by its system: a Mandarin word's
+/// Pinyin, with its Jyutping and Zhuyin (Bopomofo) below; a Cantonese word's
+/// Jyutping, with its Pinyin below, and Other forms naming the empty ones.
+/// Screenshots the reading fields and fails if one is missing or anything
+/// reaches past the window's edge.
+function readingSystemsEditor(kind) {
+  return async (app) => {
+    const lesson = readingSystemLessons[kind];
+    await app.importLessons([lesson]);
+    await app.button(lesson.title).waitFor();
+    await app.tap(/^Vocab/, { role: 'tab', settle: 700 });
+    await app.page.getByRole('textbox', { name: 'Search words or meanings' }).focus();
+    await app.page.waitForTimeout(300);
+    await app.page.keyboard.type(lesson.search);
+    await app.page.waitForTimeout(700);
+    const row = app.page.getByRole('button', { name: new RegExp(lesson.word) });
+    if (app.touch && (await row.count())) {
+      await row.first().tap();
+    } else {
+      await app.page.getByLabel(new RegExp(lesson.word)).first().click();
+    }
+    await app.page.waitForTimeout(1200);
+    const inView = async (pattern) =>
+      app.page.evaluate((source) => {
+        const re = new RegExp(source);
+        const height = window.innerHeight;
+        return [...document.querySelectorAll('flt-semantics, input, textarea')].some((e) => {
+          const r = e.getBoundingClientRect();
+          const label = e.getAttribute('aria-label') ?? e.textContent ?? '';
+          return re.test(label.trim()) && r.height > 0 && r.top >= 0 && r.bottom <= height;
+        });
+      }, pattern.source);
+    // Down until the last reading field is in view, as little as that
+    // takes, so the reading above it stays in view too.
+    for (let i = 0; i < 60 && !(await inView(lesson.field)); i++) await app.scroll(40);
+    expect(await inView(lesson.field), `not shown: ${lesson.field}`);
+    await app.scroll(40);
+    await app.shot('fields');
+    const cut = await app.overflowing();
+    for (const label of lesson.labels) {
+      const found = await app.page.getByRole('textbox', { name: label }).count();
+      expect(found > 0, `no field ${label}`);
+    }
+    expect(cut.length === 0, `past the screen's edge:\n  ${[...new Set(cut)].join('\n  ')}`);
+  };
+}
+
 export const checks = {
   /// #514: adding a word by hand to a Japanese lesson on a phone offers its
   /// reading, and a TTS example in Japanese, not Korean; the word is saved
@@ -202,6 +281,17 @@ export const checks = {
   'phone-reading-editor': readingEditor,
   'fold-reading-editor': readingEditor,
   'desktop-reading-editor': readingEditor,
+  // Every size, light and dark, for both languages (#566).
+  ...Object.fromEntries(
+    ['phone', 'fold', 'fold-side', 'desktop'].flatMap((size) =>
+      ['', 'dark-'].flatMap((dark) =>
+        ['mandarin', 'cantonese'].map((kind) => [
+          `${size}-${dark}reading-systems-${kind}`,
+          readingSystemsEditor(kind),
+        ]),
+      ),
+    ),
+  ),
   'phone-word-lessons': wordLessons,
   'fold-word-lessons': wordLessons,
   'fold-side-word-lessons': wordLessons,

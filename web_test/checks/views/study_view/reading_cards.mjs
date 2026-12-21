@@ -308,17 +308,20 @@ async function readingKorean(app) {
 
 /// A Cantonese reading card's Jyutping, typed and checked as written, with
 /// its tone numbers: hok6 saang3 is Wrong, then, after Again, hok6saang1
-/// (spaces don't count) is Right. Fails if anything reaches past the
-/// window's edge.
+/// (spaces don't count) is Right, and the back shows its pinyin with tone
+/// marks. A word with only pinyin is asked for it, checked as pinyin
+/// (#566): lao3shi1 is Right. Screenshots each card's front and back, and
+/// fails if one never comes up, a front gives its reading away, or anything
+/// reaches past the window's edge.
 async function readingCantonese(app) {
-  await app.tap('Language:');
-  await app.tap(/Chinese/, { role: 'menuitem', settle: 1500 });
   await app.importLessons([
     {
       name: 'web-check-jyutping.md',
       text:
         '---\ntarget: zh-HK\nmeaning: en\ncards: reading\nvocabulary:\n  nouns:\n' +
-        '    - target: 學生\n      reading: hok6 saang1\n      meaning: student\n' +
+        '    - target: 學生\n      jyutping: hok6 saang1\n      pinyin: xue2sheng5\n' +
+        '      meaning: student\n' +
+        '    - target: 老師\n      pinyin: lao3shi1\n      meaning: teacher\n' +
         '---\n\n# Web check jyutping\n',
     },
   ]);
@@ -334,27 +337,39 @@ async function readingCantonese(app) {
         }),
       pattern.source,
     );
+  const type = async (text) => {
+    const field = app.page.getByRole('textbox').last();
+    if (app.touch) await field.tap();
+    else await field.click();
+    await app.page.waitForTimeout(300);
+    await app.page.keyboard.type(text);
+    await app.page.waitForTimeout(300);
+    await app.page.keyboard.press('Enter');
+    await app.page.waitForTimeout(900);
+    return (await shows(/Right/)) ? 'Right' : (await shows(/Wrong/)) ? 'Wrong' : '?';
+  };
   const cut = [];
   const verdicts = [];
-  for (let card = 0; card < 5 && verdicts.length < 2; card++) {
+  let pinyin = null;
+  for (let card = 0; card < 10 && (verdicts.length < 2 || pinyin === null); card++) {
     await app.page.waitForTimeout(600);
     if (await shows(/Session Complete/)) break;
-    if (await shows(/ZH-HK ➔ Pinyin/)) {
+    if (await shows(/ZH-HK ➔ Jyutping/)) {
       expect(!(await shows(/hok6/)), 'the front shows the Jyutping');
-      const typed = verdicts.length === 0 ? 'hok6 saang3' : 'hok6saang1';
-      const field = app.page.getByRole('textbox').last();
-      if (app.touch) await field.tap();
-      else await field.click();
-      await app.page.waitForTimeout(300);
-      await app.page.keyboard.type(typed);
-      await app.page.waitForTimeout(300);
-      await app.page.keyboard.press('Enter');
-      await app.page.waitForTimeout(900);
-      const verdict = (await shows(/Right/)) ? 'Right' : (await shows(/Wrong/)) ? 'Wrong' : '?';
+      if (verdicts.length === 0) await app.shot('jyutping-front');
+      const verdict = await type(verdicts.length === 0 ? 'hok6 saang3' : 'hok6saang1');
       verdicts.push(verdict);
-      await app.shot(verdict.toLowerCase());
+      expect(await shows(/Pinyin: xuésheng/), 'the back has no pinyin with tone marks');
+      await app.shot(`jyutping-${verdict.toLowerCase()}`);
       cut.push(...(await app.overflowing()));
       // Enter: Again after Wrong, so the card comes back; Good after Right.
+      await app.page.keyboard.press('Enter');
+    } else if (await shows(/ZH-HK ➔ Pinyin/)) {
+      expect(!(await shows(/lao3|lǎo/)), 'the front shows the pinyin');
+      await app.shot('pinyin-front');
+      pinyin = await type('lao3shi1');
+      await app.shot(`pinyin-${pinyin.toLowerCase()}`);
+      cut.push(...(await app.overflowing()));
       await app.page.keyboard.press('Enter');
     } else {
       await app.tap(/^Show Answer/, { settle: 900 });
@@ -368,6 +383,7 @@ async function readingCantonese(app) {
     verdicts[1] === 'Right' || (await shows(/difficult card was postponed/)),
     `hok6saang1: ${verdicts[1]}`,
   );
+  expect(pinyin === 'Right', `lao3shi1: ${pinyin}`);
   expect(cut.length === 0, `past the screen's edge:\n  ${[...new Set(cut)].join('\n  ')}`);
 }
 
@@ -389,8 +405,12 @@ export const checks = {
   'fold-side-dark-reading-pinyin': readingPinyin,
   'desktop-dark-reading-pinyin': readingPinyin,
   'phone-reading-cantonese': readingCantonese,
+  'fold-reading-cantonese': readingCantonese,
+  'fold-side-reading-cantonese': readingCantonese,
   'desktop-reading-cantonese': readingCantonese,
   'phone-dark-reading-cantonese': readingCantonese,
+  'fold-dark-reading-cantonese': readingCantonese,
+  'fold-side-dark-reading-cantonese': readingCantonese,
   'desktop-dark-reading-cantonese': readingCantonese,
   'phone-reading-korean': readingKorean,
   'desktop-reading-korean': readingKorean,
