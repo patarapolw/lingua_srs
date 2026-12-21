@@ -59,5 +59,28 @@ void main() {
       expect(right('ja', 'べる', 'た.べる'), isFalse);
       expect(right('ja', 'く', 'た.べる / く.う'), isTrue);
     });
+
+    test('a kun\'yomi typed as its stem shows the rest after it', () {
+      final check = LanguageSupport.of('ja')
+          .checkReading('の', 'の.む', language: 'ja')!;
+      expect(check.isRight, isTrue);
+      expect(check.text, 'のむ');
+      expect(check.pieces.map((piece) => piece.hint), [false, true]);
+      // Typed whole, or wrong: nothing after it.
+      expect(
+        LanguageSupport.of('ja')
+            .checkReading('のむ', 'の.む', language: 'ja')!
+            .pieces
+            .length,
+        1,
+      );
+      expect(
+        LanguageSupport.of('ja')
+            .checkReading('のみ', 'の.む', language: 'ja')!
+            .pieces
+            .length,
+        1,
+      );
+    });
   });
 }

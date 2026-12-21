@@ -5,15 +5,21 @@ import '../models/vocab_item.dart';
 
 /// One syllable (or other piece) of a typed reading, as it is shown on the
 /// back of the card: [text] as it reads (`xué`, with its tone mark), and
-/// whether it is [right] where it stands.
+/// whether it is [right] where it stands. A [hint] was not typed: the rest
+/// of a reading typed in part and right (the む of の.む typed as の).
 class CheckedPiece {
   final String text;
   final bool right;
+  final bool hint;
 
-  const CheckedPiece(this.text, {required this.right});
+  const CheckedPiece(this.text, {required this.right, this.hint = false});
 
   @override
-  String toString() => right ? text : '[$text]';
+  String toString() => hint
+      ? '($text)'
+      : right
+      ? text
+      : '[$text]';
 }
 
 /// What checking a typed reading found: whether it is [isRight], and what
@@ -49,7 +55,7 @@ class ReadingCheck {
     required String Function(String text) normalize,
     Iterable<String> Function(String reading)? forms,
   }) {
-    // Each alternative, as the forms it can be typed in.
+    // Each alternative, whole, and as the forms it can be typed in.
     final expected = [
       for (final reading in VocabItem.variantsOf(answer))
         if ({
@@ -57,7 +63,7 @@ class ReadingCheck {
                 if (normalize(form).isNotEmpty) normalize(form),
             }
             case final accepted when accepted.isNotEmpty)
-          accepted,
+          (whole: normalize(reading), accepted: accepted),
     ];
     final answers = [
       for (final part in typed.split(typedSeparators))
@@ -68,11 +74,23 @@ class ReadingCheck {
     var allRight = true;
     for (final (index, text) in answers.indexed) {
       if (index > 0) pieces.add(const CheckedPiece(separator, right: true));
-      final right = expected.any(
-        (accepted) => accepted.contains(normalize(text)),
-      );
-      allRight &= right;
-      pieces.add(CheckedPiece(text, right: right));
+      final typedForm = normalize(text);
+      final matched = expected
+          .where((reading) => reading.accepted.contains(typedForm))
+          .firstOrNull;
+      allRight &= matched != null;
+      pieces.add(CheckedPiece(text, right: matched != null));
+      // Typed in part (の for の.む): the rest of it after, as a hint.
+      if (matched case (:final whole, accepted: _)
+          when whole.length > typedForm.length && whole.startsWith(typedForm)) {
+        pieces.add(
+          CheckedPiece(
+            whole.substring(typedForm.length),
+            right: true,
+            hint: true,
+          ),
+        );
+      }
     }
     return ReadingCheck(isRight: allRight, pieces: pieces);
   }

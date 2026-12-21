@@ -402,7 +402,8 @@ mixin _CardArea on _StudyViewStateBase {
   );
 
   /// What was typed, as it reads (pinyin with tone marks), its wrong parts
-  /// in [wrong] and underlined.
+  /// in [wrong] and underlined, and the rest of a reading typed in part
+  /// (the む of の.む typed as の) muted after it.
   Widget _checkedText(ThemeData theme, ReadingCheck check, Color wrong) =>
       Text.rich(
         key: const ValueKey('typed-checked'),
@@ -411,7 +412,10 @@ mixin _CardArea on _StudyViewStateBase {
             for (final piece in check.pieces)
               TextSpan(
                 text: piece.text,
-                style: piece.right
+                style: piece.hint
+                    // Not typed: the rest of a reading typed in part.
+                    ? TextStyle(color: theme.colorScheme.onSurfaceVariant)
+                    : piece.right
                     ? null
                     : TextStyle(
                         color: wrong,

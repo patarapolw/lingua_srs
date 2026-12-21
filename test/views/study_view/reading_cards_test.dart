@@ -279,6 +279,18 @@ vocabulary:
     );
   });
 
+  testWidgets('Right or Wrong and what was typed share a vertical centre', (
+    tester,
+  ) async {
+    await openOnly(tester, kanjiLesson, CardDirection.wordToKunyomi);
+    await answer(tester, 'の');
+    final verdict = tester.getCenter(
+      find.byKey(const ValueKey('typed-verdict')),
+    );
+    final typed = tester.getCenter(find.byKey(const ValueKey('typed-checked')));
+    expect((verdict.dy - typed.dy).abs(), lessThan(0.5));
+  });
+
   testWidgets('a kun\'yomi is right as its stem or the whole word', (
     tester,
   ) async {
@@ -286,6 +298,23 @@ vocabulary:
     await answer(tester, 'た、くう');
 
     expect(find.textContaining('Right'), findsOneWidget);
+    // た, typed as the stem of た.べる, shows the rest of it after it, muted.
+    final spans = <TextSpan>[];
+    tester
+        .widget<RichText>(
+          find.descendant(
+            of: find.byKey(const ValueKey('typed-checked')),
+            matching: find.byType(RichText),
+          ),
+        )
+        .text
+        .visitChildren((span) {
+          if (span is TextSpan && span.text != null) spans.add(span);
+          return true;
+        });
+    expect(spans.map((span) => span.text), ['た', 'べる', ' / ', 'くう']);
+    expect(spans[1].style?.color, isNotNull);
+    expect(spans[1].style?.decoration, isNull);
   });
 
   testWidgets('a Korean word\'s Hangul, from its Hanja, is checked', (
