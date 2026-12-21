@@ -24,6 +24,7 @@ class ReviewHistoryRecord implements SessionUndoEntry {
   final bool wasFirstSessionRating;
   final DateTime? oldMistakesClearedAt;
   final DateTime? oldIntroducedAt;
+  final String? oldAgainHistory;
 
   /// When this rating was counted by [AppProvider.recordCardReview], so that
   /// undo can take the count back. Null when it was not counted (a repeat in
@@ -47,6 +48,7 @@ class ReviewHistoryRecord implements SessionUndoEntry {
     this.wasFirstSessionRating = true,
     this.oldMistakesClearedAt,
     this.oldIntroducedAt,
+    this.oldAgainHistory,
   });
 
   /// Must be called BEFORE the review mutates [card].
@@ -73,6 +75,7 @@ class ReviewHistoryRecord implements SessionUndoEntry {
     wasFirstSessionRating: wasFirstSessionRating,
     oldMistakesClearedAt: card.mistakesClearedAt,
     oldIntroducedAt: card.introducedAt,
+    oldAgainHistory: card.againHistory,
   );
 
   void restore() {
@@ -87,6 +90,7 @@ class ReviewHistoryRecord implements SessionUndoEntry {
     card.lastRating = oldLastRating;
     card.mistakesClearedAt = oldMistakesClearedAt;
     card.introducedAt = oldIntroducedAt;
+    card.againHistory = oldAgainHistory;
   }
 }
 

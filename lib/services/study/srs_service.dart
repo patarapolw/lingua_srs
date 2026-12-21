@@ -26,6 +26,7 @@ class SrsService {
       card.lapses,
       card.lastMistakeDate,
       card.introducedAt,
+      card.againHistory,
     );
     processReview(card, rating);
     final result = card.dueDate.difference(card.lastReviewed ?? DateTime.now());
@@ -39,6 +40,7 @@ class SrsService {
     card.lapses = saved.$8;
     card.lastMistakeDate = saved.$9;
     card.introducedAt = saved.$10;
+    card.againHistory = saved.$11;
     return result;
   }
 
@@ -124,9 +126,15 @@ class SrsService {
   /// ([SrsStatus.isNew]): failing it on first sight is not forgetting it, so
   /// it becomes `learning`, due in [againDelay], with no lapse and its ease
   /// unchanged (#424).
+  ///
+  /// Every review but a new card's first, relearning included, records
+  /// whether it was Again in [SrsCard.againHistory], which the leech list
+  /// reads
+  /// (#565).
   static void processReview(SrsCard card, SrsRating rating) {
     final now = DateTime.now();
-    final noLapse = isRelearning(card) || card.status == SrsStatus.isNew;
+    final wasNew = card.status == SrsStatus.isNew;
+    final noLapse = isRelearning(card) || wasNew;
     card.lastReviewed = now;
     card.lastRating = rating;
     if (card.status == SrsStatus.isNew) card.introducedAt = now;
@@ -168,5 +176,6 @@ class SrsService {
         card.dueDate = now.add(Duration(days: card.interval));
         break;
     }
+    if (!wasNew) card.recordReviewOutcome(again: rating == SrsRating.again);
   }
 }

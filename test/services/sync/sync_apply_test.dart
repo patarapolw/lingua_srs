@@ -482,7 +482,12 @@ void main() {
     final json = _snapshot(data)[SyncRecordKey('card', card.id)]!;
 
     final changed = SyncApplier.apply(data, {
-      SyncRecordKey('card', card.id): {...json, 'interval': 9, 'lapses': 1},
+      SyncRecordKey('card', card.id): {
+        ...json,
+        'interval': 9,
+        'lapses': 1,
+        'againHistory': '01',
+      },
     });
 
     expect(changed, contains(SyncAppPart.lessons));
@@ -492,6 +497,8 @@ void main() {
     );
     expect(card.interval, 9);
     expect(card.lapses, 1);
+    expect(card.againHistory, '01');
+    expect(card.recentAgains, 1);
     // Settings come from the vocab record, so they stay.
     expect(card.backNotes, 'back of w1');
   });

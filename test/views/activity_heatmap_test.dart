@@ -1197,6 +1197,136 @@ void main() {
     );
   });
 
+  testWidgets('lists cards by recent Agains, not their total (#565)', (
+    tester,
+  ) async {
+    useTallView(tester);
+    SrsCard card(String id, int lapses, String history) => SrsCard(
+      id: id,
+      direction: CardDirection.targetToNative,
+      status: SrsStatus.review,
+      interval: 30,
+      lapses: lapses,
+      againHistory: history,
+    );
+    VocabItem word(String text, SrsCard card) => VocabItem(
+      targetWord: text,
+      reading: text,
+      translation: '$text meaning',
+      pos: 'nouns',
+      cardTargetToNative: card,
+    );
+    provider.lessons.add(
+      Lesson(
+        targetLanguage: 'ja',
+        title: 'Words',
+        vocabularies: [
+          // Lapsed often once, right in most of its latest reviews.
+          word('learned', card('learned', 12, '10010000')),
+          word('half', card('half', 4, '01011010')),
+          word('most', card('most', 6, '11101110')),
+        ],
+      ),
+    );
+    await tester.pumpWidget(
+      ChangeNotifierProvider<AppProvider>.value(
+        value: provider,
+        child: const MaterialApp(home: ActivityHeatmapView()),
+      ),
+    );
+
+    expect(find.text('Leeches (2)'), findsOneWidget);
+    expect(
+      find.text(
+        'Cards answered Again in at least 4 of their last 8 reviews may need '
+        'a new approach.',
+      ),
+      findsOneWidget,
+    );
+    expect(find.text('learned'), findsNothing);
+    expect(find.text('Again 4 of last 8'), findsOneWidget);
+    expect(find.text('Again 6 of last 8'), findsOneWidget);
+    // The most recent Agains first.
+    expect(
+      tester.getTopLeft(find.text('most')).dy,
+      lessThan(tester.getTopLeft(find.text('half')).dy),
+    );
+  });
+
+  for (final (name, size) in [
+    ('a phone', const Size(360, 640)),
+    ('the foldable unfolded', const Size(750, 832)),
+    ('the foldable on its side', const Size(832, 750)),
+    ('a desktop window', const Size(1440, 900)),
+  ]) {
+    testWidgets('a leech row with its recent Agains fits $name', (
+      tester,
+    ) async {
+      tester.view.physicalSize = size;
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      final card = SrsCard(
+        id: 'leech-card',
+        direction: CardDirection.targetToNative,
+        status: SrsStatus.review,
+        interval: 6,
+        lapses: 12,
+        againHistory: '11111110',
+      );
+      provider.lessons.add(
+        Lesson(
+          targetLanguage: 'ja',
+          title: 'Words',
+          vocabularies: [
+            VocabItem(
+              targetWord: '寿司',
+              reading: 'すし',
+              translation: 'sushi, a dish of vinegared rice with fish',
+              pos: 'nouns',
+              cardTargetToNative: card,
+            ),
+          ],
+        ),
+      );
+      await tester.pumpWidget(
+        ChangeNotifierProvider<AppProvider>.value(
+          value: provider,
+          child: const MaterialApp(home: ActivityHeatmapView()),
+        ),
+      );
+
+      final count = find.text('Again 7 of last 8');
+      // The screen's own list, not the calendar's sideways scroll.
+      await tester.scrollUntilVisible(
+        count,
+        200,
+        scrollable: find
+            .descendant(
+              of: find.byType(ListView),
+              matching: find.byType(Scrollable),
+            )
+            .first,
+      );
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      for (final part in [count, find.byTooltip('Suspend'), find.text('寿司')]) {
+        final rect = tester.getRect(part);
+        expect(rect.left, greaterThanOrEqualTo(0));
+        expect(rect.right, lessThanOrEqualTo(size.width));
+      }
+      // The label stays on one line, left of the Suspend button.
+      expect(
+        tester.renderObject<RenderParagraph>(count).didExceedMaxLines,
+        isFalse,
+      );
+      expect(
+        tester.getRect(count).right,
+        lessThanOrEqualTo(tester.getRect(find.byTooltip('Suspend')).left),
+      );
+    });
+  }
+
   testWidgets('shows unique enabled leeches at the lapse threshold', (
     tester,
   ) async {
@@ -1277,7 +1407,8 @@ void main() {
     expect(find.byTooltip('Learning: 1 card'), findsOneWidget);
     expect(find.text('word'), findsOneWidget);
     expect(find.text('meaning'), findsOneWidget);
-    expect(find.text('8 lapses'), findsOneWidget);
+    // A leech from before Agains were kept starts with 8.
+    expect(find.text('Again 8 of last 8'), findsOneWidget);
     expect(find.text('duplicate'), findsNothing);
     expect(find.text('not-yet'), findsNothing);
     expect(find.text('disabled'), findsNothing);
