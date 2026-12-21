@@ -207,6 +207,9 @@ class _SplitUpdateDialogState extends State<SplitUpdateDialog> {
     'hanja': 'Hanja',
     'kanji': 'Kanji',
     'variants': 'Also written',
+    'pinyin': 'Pinyin',
+    'jyutping': 'Jyutping',
+    'zhuyin': 'Zhuyin',
   };
 
   /// "The new word: [value]" ("The new card" for a kanji), or null when

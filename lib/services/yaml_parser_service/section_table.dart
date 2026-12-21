@@ -26,7 +26,18 @@ List<String?> _tableRoles(List<String> headers, String language) {
       return 'exampleTranslation';
     }
     if (aboutExample) return 'example';
-    if (any(['pinyin', '拼音', 'reading', 'kana', '読み', '读音', '讀音'])) {
+    if (any([
+      'pinyin',
+      '拼音',
+      'jyutping',
+      '粵拼',
+      '粤拼',
+      'reading',
+      'kana',
+      '読み',
+      '读音',
+      '讀音',
+    ])) {
       return 'reading';
     }
     if (any(['traditional', '繁'])) return 'traditional';

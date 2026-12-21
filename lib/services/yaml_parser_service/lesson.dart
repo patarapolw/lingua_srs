@@ -54,6 +54,7 @@ class _LessonKeys {
     ...YamlParserService.variantsKeys,
     ...YamlParserService.onyomiKeys,
     ...YamlParserService.kunyomiKeys,
+    ...YamlParserService.zhuyinKeys,
   };
 
   /// Chinese by any of its codes: a `zh:` word in a `target: yue` lesson.
@@ -436,6 +437,12 @@ YamlParseResult _parseLessonYaml(
       String variants = '';
       String onyomi = '';
       String kunyomi = '';
+      String pinyin = '';
+      String jyutping = '';
+      String zhuyin = '';
+      // Reading keys in the order the entry has them, sorted out once the
+      // lesson's language is known (#566).
+      final readingFields = <(String, Object?, String)>[];
       String? vocabId;
       String? vocabAudio;
       String? ttsText;
@@ -484,11 +491,13 @@ YamlParseResult _parseLessonYaml(
         } else if (_isTtsKey(fKey) && fVal.isNotEmpty) {
           ttsText = fVal; // tts: alternate text for TTS
           ttsKey = field.key;
-        } else if (YamlParserService.readingKeys.contains(fKey) &&
-            reading.isEmpty) {
-          reading = _formText(field.value); // pinyin, or another reading
-          if (reading.isNotEmpty) {
-            formKeys[VocabSource.readingField] = field.key;
+        } else if (YamlParserService.readingKeys.contains(fKey)) {
+          readingFields.add((fKey, field.key, _formText(field.value)));
+        } else if (YamlParserService.zhuyinKeys.contains(fKey) &&
+            zhuyin.isEmpty) {
+          zhuyin = _formText(field.value);
+          if (zhuyin.isNotEmpty) {
+            formKeys[VocabSource.zhuyinField] = field.key;
           }
         } else if (YamlParserService.simplifiedKeys.contains(fKey) &&
             simplified.isEmpty) {
@@ -532,6 +541,36 @@ YamlParseResult _parseLessonYaml(
           if (kunyomi.isNotEmpty) {
             formKeys[VocabSource.kunyomiField] = field.key;
           }
+        }
+      }
+
+      // A reading in the system the lesson keeps apart is that field, not
+      // the reading: `jyutping:` in a Mandarin lesson, `pinyin:` in a
+      // Cantonese one. The first of each with text wins.
+      // By the file's `target:` when it has one: a `zh:` entry key in a
+      // `target: zh-HK` lesson is Cantonese.
+      final wordSupport = LanguageSupport.of(statedTargetLang ?? targetLang);
+      final otherField = wordSupport.otherReadingKey;
+      for (final (key, yamlKey, text) in readingFields) {
+        if (text.isEmpty) continue;
+        final field = switch (otherField) {
+          VocabSource.pinyinField
+              when YamlParserService.pinyinKeys.contains(key) =>
+            VocabSource.pinyinField,
+          VocabSource.jyutpingField
+              when YamlParserService.jyutpingKeys.contains(key) =>
+            VocabSource.jyutpingField,
+          _ => VocabSource.readingField,
+        };
+        if (formKeys.containsKey(field)) continue;
+        formKeys[field] = yamlKey;
+        switch (field) {
+          case VocabSource.pinyinField:
+            pinyin = text;
+          case VocabSource.jyutpingField:
+            jyutping = text;
+          default:
+            reading = text;
         }
       }
 
@@ -610,6 +649,9 @@ YamlParseResult _parseLessonYaml(
           variants: variants,
           onyomi: onyomi,
           kunyomi: kunyomi,
+          pinyin: pinyin,
+          jyutping: jyutping,
+          zhuyin: zhuyin,
           pos: sectionPath.last,
           sectionPath: sectionPath,
           audioUrl: vocabAudio,
@@ -620,7 +662,7 @@ YamlParseResult _parseLessonYaml(
           sentenceEmphasis: itemEmphasis,
         );
         // The reading cards asked for that the word has a reading for, on.
-        final offered = vocab.readingPrompts(LanguageSupport.of(targetLang));
+        final offered = vocab.readingPrompts(wordSupport);
         for (final direction in itemCards ?? fileCards ?? const {}) {
           if (offered.containsKey(direction)) {
             vocab.shared.ensureCard(direction).isEnabled = true;
@@ -637,6 +679,9 @@ YamlParseResult _parseLessonYaml(
           variants: variants,
           onyomi: onyomi,
           kunyomi: kunyomi,
+          pinyin: pinyin,
+          jyutping: jyutping,
+          zhuyin: zhuyin,
           sectionPath: sectionPath,
           examples: [
             for (final id in itemSentenceIds)

@@ -166,7 +166,7 @@ mixin _CardArea on _StudyViewStateBase {
             _ => Icons.record_voice_over_outlined,
           }, size: 16),
           label: Text(
-            item.lesson.cardLabel(direction),
+            item.lesson.cardLabel(direction, vocab: item.vocab),
             style: const TextStyle(fontWeight: FontWeight.bold),
           ),
           backgroundColor: direction.isReading
@@ -361,9 +361,11 @@ mixin _CardArea on _StudyViewStateBase {
       },
       hintText: reading ? 'Type the ${_answerName(item).toLowerCase()}…' : null,
       previewOf: item.card.direction.answer == CardAnswer.reading
-          ? (text) =>
-                LanguageSupport.of(item.lesson.targetLanguage)
-                    .typedReadingPreview(text, item.lesson.targetLanguage)
+          ? (text) {
+              final asked = item.vocab.askedReading(item.lesson.targetLanguage);
+              return LanguageSupport.of(asked.language)
+                  .typedReadingPreview(text, asked.language);
+            }
           : null,
       resultColor: resultColor,
       result: check == null
@@ -447,12 +449,15 @@ mixin _CardArea on _StudyViewStateBase {
       };
 
   /// What a reading card asks for, as its front names it: `Reading`,
-  /// `Pinyin`, `On'yomi` or `Kun'yomi`.
+  /// `Pinyin`, `Jyutping`, `On'yomi` or `Kun'yomi`. A Cantonese word with
+  /// only pinyin is asked its pinyin (`VocabItem.askedReading`).
   String _answerName(StudyCardItem item) =>
       switch (item.card.direction.answer) {
         CardAnswer.onyomi => "On'yomi",
         CardAnswer.kunyomi => "Kun'yomi",
-        _ => LanguageSupport.of(item.lesson.targetLanguage).readingLabel,
+        _ => LanguageSupport.of(
+          item.vocab.askedReading(item.lesson.targetLanguage).language,
+        ).readingLabel,
       };
 
   /// The front of a reading card (#470): the word as written, or its

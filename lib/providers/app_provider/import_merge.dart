@@ -226,7 +226,10 @@ mixin _ImportMergeArea on _AppProviderState {
       ..kanji = form(base?.kanji ?? '', file.kanji, word.kanji)
       ..variants = form(base?.variants ?? '', file.variants, word.variants)
       ..onyomi = form(base?.onyomi ?? '', file.onyomi, word.onyomi)
-      ..kunyomi = form(base?.kunyomi ?? '', file.kunyomi, word.kunyomi);
+      ..kunyomi = form(base?.kunyomi ?? '', file.kunyomi, word.kunyomi)
+      ..pinyin = form(base?.pinyin ?? '', file.pinyin, word.pinyin)
+      ..jyutping = form(base?.jyutping ?? '', file.jyutping, word.jyutping)
+      ..zhuyin = form(base?.zhuyin ?? '', file.zhuyin, word.zhuyin);
     if (base == null || !_sameNames(base.sectionPath, file.sectionPath)) {
       word
         ..pos = file.pos

@@ -416,7 +416,7 @@ void main() {
       expect(field('Traditional'), findsNothing);
       expect(field('Also written'), findsNothing);
       expect(
-        find.text('Simplified, Traditional, Also written'),
+        find.text('Simplified, Traditional, Jyutping, Zhuyin, Also written'),
         findsOneWidget,
       );
 
@@ -438,7 +438,10 @@ void main() {
       );
 
       expect(field('Traditional'), findsOneWidget);
-      expect(find.text('Simplified, Also written'), findsOneWidget);
+      expect(
+        find.text('Simplified, Jyutping, Zhuyin, Also written'),
+        findsOneWidget,
+      );
     });
 
     testWidgets('keep a field being cleared out until saved', (tester) async {
@@ -472,7 +475,7 @@ void main() {
       await tester.pumpAndSettle();
       // Still in the section while it is being typed.
       expect(
-        find.text('Simplified, Traditional, Also written'),
+        find.text('Simplified, Traditional, Jyutping, Zhuyin, Also written'),
         findsOneWidget,
       );
       await tester.tap(find.widgetWithText(FilledButton, 'Save'));
@@ -489,8 +492,75 @@ void main() {
       await tester.pumpAndSettle();
       final traditional = field('Traditional');
       expect(tester.widget<TextField>(traditional).controller!.text, '學生');
-      expect(find.text('Simplified, Also written'), findsOneWidget);
+      expect(
+        find.text('Simplified, Jyutping, Zhuyin, Also written'),
+        findsOneWidget,
+      );
     });
+
+    testWidgets('a Mandarin word saves its Jyutping and Zhuyin (#566)', (
+      tester,
+    ) async {
+      final vocab = VocabItem(
+        targetWord: '学生',
+        translation: 'student',
+        reading: 'xue2sheng5',
+        pos: 'nouns',
+      );
+      await open(tester, vocab);
+
+      await openOtherForms(tester);
+      await tester.enterText(field('Jyutping'), 'hok6 saang1');
+      await tester.enterText(field('Zhuyin (Bopomofo)'), 'ㄒㄩㄝˊ ㄕㄥ˙');
+      await tester.tap(find.widgetWithText(FilledButton, 'Save'));
+      await tester.pumpAndSettle();
+
+      expect(vocab.reading, 'xue2sheng5');
+      expect(vocab.jyutping, 'hok6 saang1');
+      expect(vocab.zhuyin, 'ㄒㄩㄝˊ ㄕㄥ˙');
+      expect(vocab.pinyin, isEmpty);
+    });
+
+    for (final language in ['zh-HK', 'yue']) {
+      testWidgets('a Cantonese word ($language) has Jyutping for its reading '
+          'and pinyin among its other forms (#566)', (tester) async {
+        final provider = await pumpApp(tester);
+        final vocab = VocabItem(
+          targetWord: '學生',
+          translation: 'student',
+          reading: 'hok6 saang1',
+          pos: 'nouns',
+        );
+        final lesson = Lesson(
+          title: 'Cantonese',
+          targetLanguage: language,
+          vocabularies: [vocab],
+        );
+        provider.lessons.add(lesson);
+        unawaited(
+          VocabEditDialog.show(
+            tester.element(find.byType(Scaffold).first),
+            vocab,
+            lessonId: lesson.id,
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(field('Jyutping'), findsOneWidget);
+        expect(field('Pinyin'), findsNothing);
+        expect(
+          find.text('Simplified, Traditional, Pinyin, Also written'),
+          findsOneWidget,
+        );
+        await openOtherForms(tester);
+        await tester.enterText(field('Pinyin'), 'xue2sheng5');
+        await tester.tap(find.widgetWithText(FilledButton, 'Save'));
+        await tester.pumpAndSettle();
+
+        expect(vocab.reading, 'hok6 saang1');
+        expect(vocab.pinyin, 'xue2sheng5');
+      });
+    }
   });
 
   group('Leaving with unsaved changes (#280)', () {

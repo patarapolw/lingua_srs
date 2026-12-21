@@ -91,11 +91,17 @@ abstract class _StudyViewStateBase extends State<StudyView> {
     if (!direction.isReading) return null;
     final typed = _typedAnswers[_answerKeyOf(item)] ?? '';
     if (typed.trim().isEmpty) return null;
-    final language = item.lesson.targetLanguage;
-    final support = LanguageSupport.of(language);
-    final answer = item.vocab.readingPrompts(support)[direction]?.answer;
+    final lessonLanguage = item.lesson.targetLanguage;
+    final answer = item.vocab
+        .readingPrompts(LanguageSupport.of(lessonLanguage))[direction]
+        ?.answer;
     if (answer == null) return null;
-    return support.checkReading(
+    // Checked as the reading's own system is: a Cantonese word's pinyin as
+    // pinyin (#566).
+    final language = direction.answer == CardAnswer.reading
+        ? item.vocab.askedReading(lessonLanguage).language
+        : lessonLanguage;
+    return LanguageSupport.of(language).checkReading(
       typed,
       answer,
       language: language,

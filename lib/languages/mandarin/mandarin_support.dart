@@ -9,6 +9,9 @@ import 'pinyin_check.dart';
 class MandarinSupport extends LanguageSupport {
   const MandarinSupport() : super.withCode('zh');
 
+  /// Support for a language that builds on Mandarin's ([CantoneseSupport]).
+  const MandarinSupport.withCode(super.code) : super.withCode();
+
   /// `zh` is Chinese, and so is `cmn`, Mandarin.
   @override
   Set<String> get aliases => const {'cmn'};
@@ -55,11 +58,15 @@ class MandarinSupport extends LanguageSupport {
   static bool isTraditional(String language) =>
       RegExp(r'^zh[-_](tw|hk|mo|hant)').hasMatch(language.toLowerCase());
 
+  /// Pinyin is the reading; a word's Jyutping and Zhuyin (Bopomofo) are
+  /// other forms, offered but not shown until they have text (#566).
   @override
   Set<WordForm> get formFields => const {
     WordForm.reading,
     WordForm.simplified,
     WordForm.traditional,
+    WordForm.jyutping,
+    WordForm.zhuyin,
   };
 
   @override
@@ -78,38 +85,38 @@ class MandarinSupport extends LanguageSupport {
   @override
   String? get appExport => 'a Pleco flashcard export (.xml)';
 
+  /// The key a Cantonese reading is written under in a Mandarin lesson: it
+  /// is kept as the word's Jyutping, not its reading.
+  @override
+  String get otherReadingKey => 'jyutping';
+
   /// Pinyin written with tone numbers (`xue2sheng5`, as Pleco and
   /// CC-CEDICT write it) is shown with tone marks (`xuésheng`). A reading
-  /// with Han characters in it is shown as it is, and so is the reading of
-  /// a Cantonese lesson ([isCantonese], `zh-HK`), which is Jyutping: its
-  /// tone numbers are how it is written (`nei5 hou2`).
+  /// with Han characters in it is shown as it is.
   @override
   String displayReading(String reading, String language) =>
-      isCantonese(language) || isWrittenIn(reading)
-      ? reading
-      : Pinyin.toToneMarks(reading);
+      isWrittenIn(reading) ? reading : Pinyin.toToneMarks(reading);
 
-  /// Mandarin pinyin, typed with tone numbers, is checked syllable by
-  /// syllable ([PinyinCheck.check]). Cantonese's Jyutping, whose tone
-  /// numbers are how it is written, and a reading with Han characters in
-  /// it are compared whole, as in any language.
+  /// Pinyin, typed with tone numbers, is checked syllable by syllable
+  /// ([PinyinCheck.check]). A reading with Han characters in it is compared
+  /// whole, as in any language.
   @override
   ReadingCheck? checkReading(
     String typed,
     String answer, {
     required String language,
     String word = '',
-  }) => isCantonese(language) || isWrittenIn(answer)
+  }) => isWrittenIn(answer)
       ? super.checkReading(typed, answer, language: language)
       : PinyinCheck.check(typed, answer, word: word);
 
-  /// Tone numbers typed in Mandarin pinyin show as tone marks.
+  /// Tone numbers typed in pinyin show as tone marks.
   @override
   String? typedReadingPreview(String typed, String language) =>
-      isCantonese(language) ? null : PinyinCheck.preview(typed);
+      PinyinCheck.preview(typed);
 
   @override
-  LanguageAiQuestions get aiQuestions => const ChineseAiQuestions();
+  LanguageAiQuestions? get aiQuestions => const ChineseAiQuestions();
 
   /// A word and its reduplication ([reduplicates]), written in characters
   /// or in pinyin without tones: 看 and 看看, kàn and kànkan.

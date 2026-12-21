@@ -2,6 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:lingua_srs/languages/mandarin/mandarin_support.dart';
 import 'package:lingua_srs/languages/english/english_support.dart';
 import 'package:lingua_srs/languages/japanese/japanese_support.dart';
+import 'package:lingua_srs/languages/cantonese/cantonese_support.dart';
 import 'package:lingua_srs/languages/korean/korean_support.dart';
 import 'package:lingua_srs/languages/language_support.dart';
 import 'package:lingua_srs/models/lesson.dart';
@@ -94,10 +95,20 @@ void main() {
   group('edit dialog fields and export keys', () {
     test('each language offers its own forms', () {
       expect(LanguageSupport.of('ko').formFields, {WordForm.hanja});
+      // Mandarin and Cantonese each offer the other's reading (#566), and
+      // Mandarin Zhuyin.
       expect(LanguageSupport.of('zh').formFields, {
         WordForm.reading,
         WordForm.simplified,
         WordForm.traditional,
+        WordForm.jyutping,
+        WordForm.zhuyin,
+      });
+      expect(LanguageSupport.of('zh-HK').formFields, {
+        WordForm.reading,
+        WordForm.simplified,
+        WordForm.traditional,
+        WordForm.pinyin,
       });
       expect(LanguageSupport.of('ja').formFields, {
         WordForm.reading,
@@ -149,8 +160,59 @@ void main() {
       expect(zh.displayReading('学生 xue2', 'zh'), '学生 xue2');
       expect(LanguageSupport.neutral.displayReading('ma1', 'xx'), 'ma1');
       // Jyutping, whose tone numbers are how it is written.
-      expect(zh.displayReading('nei5 hou2', 'zh-HK'), 'nei5 hou2');
-      expect(zh.displayReading('dou1', 'zh-yue'), 'dou1');
+      for (final language in ['zh-HK', 'zh-yue', 'yue']) {
+        expect(
+          LanguageSupport.of(language).displayReading('nei5 hou2', language),
+          'nei5 hou2',
+        );
+      }
+    });
+
+    test('Cantonese is its own support, whichever way it is written '
+        '(#566)', () {
+      for (final language in [
+        'yue',
+        'yue-HK',
+        'zh-HK',
+        'zh-Hant-MO',
+        'zh-yue',
+      ]) {
+        final support = LanguageSupport.of(language);
+        expect(support, isA<CantoneseSupport>(), reason: language);
+        expect(Lesson.languageKeyOf(language), 'yue', reason: language);
+        expect(support.readingLabel, 'Jyutping');
+        expect(support.readingKey, 'jyutping');
+        expect(support.otherReadingKey, 'pinyin');
+        // Its Han forms are Mandarin's.
+        expect(support.knownPieces(['學生']), {'學', '生'});
+      }
+      for (final language in ['zh', 'zh-TW', 'cmn', 'zh-SG']) {
+        final support = LanguageSupport.of(language);
+        expect(support, isNot(isA<CantoneseSupport>()), reason: language);
+        expect(support.readingLabel, 'Pinyin');
+        expect(support.readingKey, 'pinyin');
+        expect(support.otherReadingKey, 'jyutping');
+      }
+    });
+
+    test('Cantonese checks Jyutping as written, with no tone marks', () {
+      const yue = CantoneseSupport();
+      expect(
+        yue
+            .checkReading('hok6 saang1', 'hok6 saang1', language: 'yue')
+            ?.isRight,
+        isTrue,
+      );
+      expect(
+        yue
+            .checkReading('hok6 saang2', 'hok6 saang1', language: 'yue')
+            ?.isRight,
+        isFalse,
+      );
+      expect(yue.typedReadingPreview('hok6', 'yue'), isNull);
+      expect(yue.classifyBracket('hok6 saang1', '學生', 'yue')?.key, 'reading');
+      expect(yue.classifyBracket('xuésheng', '學生', 'yue'), isNull);
+      expect(yue.classifyBracket('学生', '學生', 'zh-HK')?.key, 'simplified');
     });
 
     test('Japanese: kana is the reading, kanji after kana the kanji', () {

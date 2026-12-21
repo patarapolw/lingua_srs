@@ -29,6 +29,9 @@ class SplitSense {
     'hanja',
     'kanji',
     'variants',
+    'pinyin',
+    'jyutping',
+    'zhuyin',
   ];
 
   final String word;

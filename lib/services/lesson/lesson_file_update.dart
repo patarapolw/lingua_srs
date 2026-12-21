@@ -177,7 +177,9 @@ class LessonFileUpdate {
       // as a list when there are alternatives.
       for (final field in VocabSource.formFields) {
         final value = word.formOf(field).trim();
-        if (value.isEmpty || _sameForm(value, fileWord.formOf(field))) {
+        if (value.isEmpty ||
+            !LessonExportService.writesForm(lesson, field) ||
+            _sameForm(value, fileWord.formOf(field))) {
           continue;
         }
         set(
@@ -627,7 +629,8 @@ class LessonFileUpdate {
       keys.word: word.targetWord.trim(),
       keys.meaning: word.translation.trim(),
       for (final field in VocabSource.formFields)
-        if (text(word.formOf(field)) case final form?)
+        if (text(word.formOf(field)) case final form?
+            when LessonExportService.writesForm(lesson, field))
           _formKey(lesson, field): YamlParserService.formYaml(form),
       'audio': ?text(word.audioUrl),
       'tts': ?text(word.ttsText),

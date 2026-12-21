@@ -339,7 +339,7 @@ MapEntry<String, String>? _classifyForm(
 ) {
   final support = LanguageSupport.of(language);
   final labelled = RegExp(
-    r'^(pinyin|拼音|reading|読み|读音|讀音|'
+    r'^(pinyin|拼音|jyutping|粵拼|粤拼|reading|読み|读音|讀音|'
     r'trad(?:itional)?\.?|繁(?:體|体)?(?:字)?|'
     r'simp(?:lified)?\.?|简(?:体)?(?:字)?|簡(?:體)?(?:字)?|'
     r'hanja|漢字|한자|kanji)\s*[:：]?\s*(.+)$',
@@ -355,7 +355,8 @@ MapEntry<String, String>? _classifyForm(
   if (labelled != null) {
     final label = labelled[1]!.toLowerCase();
     final value = labelled[2]!.trim();
-    if (RegExp(r'^(pinyin|拼音|reading|読み|读音|讀音)$').hasMatch(label)) {
+    if (RegExp(r'^(pinyin|拼音|jyutping|粵拼|粤拼|reading|読み|读音|讀音)$')
+        .hasMatch(label)) {
       return MapEntry('reading', value);
     }
     if (label.startsWith('trad') || label.startsWith('繁')) {

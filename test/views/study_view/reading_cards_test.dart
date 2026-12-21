@@ -336,6 +336,61 @@ vocabulary:
     expect(find.textContaining('Right'), findsOneWidget);
   });
 
+  testWidgets('a Cantonese word asks for its Jyutping, checked as written '
+      '(#566)', (tester) async {
+    await openOnly(tester, '''
+target: zh-HK
+meaning: en
+title: Nouns
+vocabulary:
+  nouns:
+    - target: 學生
+      jyutping: hok6 saang1
+      pinyin: xue2sheng5
+      meaning: student
+      cards: reading
+''', CardDirection.wordToReading);
+
+    expect(find.text('ZH-HK ➔ Jyutping'), findsOneWidget);
+    expect(find.text('Jyutping?'), findsOneWidget);
+    await tester.enterText(
+      find.byKey(const ValueKey('answer-text')),
+      'hok6 saang1',
+    );
+    await tester.pump();
+    // Jyutping's tone numbers are how it is written: no tone marks.
+    expect(find.textContaining('hók'), findsNothing);
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Right'), findsOneWidget);
+    // Its pinyin is on the back, with tone marks.
+    expect(find.text('Pinyin: xuésheng'), findsOneWidget);
+  });
+
+  testWidgets('a Cantonese word with only pinyin asks for it, checked as '
+      'pinyin (#566)', (tester) async {
+    await openOnly(tester, '''
+target: zh-HK
+meaning: en
+title: Nouns
+vocabulary:
+  nouns:
+    - target: 學生
+      pinyin: xue2sheng5
+      meaning: student
+      cards: reading
+''', CardDirection.wordToReading);
+
+    expect(find.text('ZH-HK ➔ Pinyin'), findsOneWidget);
+    expect(find.text('Pinyin?'), findsOneWidget);
+    await tester.enterText(find.byKey(const ValueKey('answer-text')), 'xue2');
+    await tester.pump();
+    expect(find.textContaining('xué'), findsOneWidget);
+    // The neutral tone may be left out, as in a Mandarin lesson.
+    await answer(tester, 'xue2sheng');
+    expect(find.textContaining('Right'), findsOneWidget);
+  });
+
   for (final direction in [
     CardDirection.wordToReading,
     CardDirection.meaningToReading,

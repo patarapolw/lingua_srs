@@ -1,14 +1,26 @@
-import 'mandarin/mandarin_support.dart';
+import 'cantonese/cantonese_support.dart';
 import 'english/english_support.dart';
 import 'japanese/japanese_support.dart';
 import 'language_ai_questions.dart';
 import 'reading_check.dart';
 import 'korean/korean_support.dart';
+import 'mandarin/mandarin_support.dart';
 
 /// A written form of a word besides the word itself, that the edit dialog
 /// can offer a field for. Saved data keeps its own field names
 /// (`VocabSource.hanjaField` and the rest).
-enum WordForm { reading, simplified, traditional, hanja, kanji }
+enum WordForm {
+  reading,
+  simplified,
+  traditional,
+  hanja,
+  kanji,
+
+  /// Readings in another system than the lesson's own (#566).
+  pinyin,
+  jyutping,
+  zhuyin,
+}
 
 /// Scripts that tell languages apart, for [LanguageSupport.detect] and the
 /// languages' own checks.
@@ -43,13 +55,18 @@ class LanguageSupport {
     EnglishSupport(),
     KoreanSupport(),
     MandarinSupport(),
+    CantoneseSupport(),
     JapaneseSupport(),
   ];
 
   /// The support for [language], a code such as `ko`, `zh-TW` or `ja_JP`.
   /// [neutral] when it is null, empty or a language with no rules of its
-  /// own.
+  /// own. Chinese of Hong Kong and Macau (`zh-HK`) is Cantonese
+  /// ([CantoneseSupport.isCantonese]), though its code is `zh`.
   static LanguageSupport of(String? language) {
+    if (CantoneseSupport.isCantonese(language ?? '')) {
+      return const CantoneseSupport();
+    }
     final code = codeOf(language ?? '');
     for (final support in _languages) {
       if (support.code == code || support.aliases.contains(code)) {
@@ -122,6 +139,12 @@ class LanguageSupport {
 
   /// The key a word's reading is written under in lesson YAML.
   String get readingKey => 'reading';
+
+  /// The key of a reading in another system that a word of this language
+  /// keeps apart from its reading, as it is written in lesson YAML: a
+  /// Mandarin word's `jyutping`, a Cantonese word's `pinyin` (#566). Null
+  /// when there is none: every reading key is then the word's reading.
+  String? get otherReadingKey => null;
 
   /// What the front of a word's reading card shows and the answer it asks
   /// for (#470), or null when the word has no reading to ask for. [word] is

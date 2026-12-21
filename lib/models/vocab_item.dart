@@ -25,6 +25,9 @@ class VocabSource {
   final String variants;
   final String onyomi;
   final String kunyomi;
+  final String pinyin;
+  final String jyutping;
+  final String zhuyin;
   final List<String> sectionPath;
 
   static const readingField = 'reading';
@@ -35,6 +38,9 @@ class VocabSource {
   static const variantsField = 'variants';
   static const onyomiField = 'onyomi';
   static const kunyomiField = 'kunyomi';
+  static const pinyinField = 'pinyin';
+  static const jyutpingField = 'jyutping';
+  static const zhuyinField = 'zhuyin';
 
   /// The names of the reading and form fields, as saved.
   static const formFields = [
@@ -46,6 +52,9 @@ class VocabSource {
     variantsField,
     onyomiField,
     kunyomiField,
+    pinyinField,
+    jyutpingField,
+    zhuyinField,
   ];
 
   /// The word's examples in the file, as [VocabItem.exampleKey] names them.
@@ -62,6 +71,9 @@ class VocabSource {
     this.variants = '',
     this.onyomi = '',
     this.kunyomi = '',
+    this.pinyin = '',
+    this.jyutping = '',
+    this.zhuyin = '',
     this.sectionPath = const [],
     this.examples = const [],
   });
@@ -77,6 +89,9 @@ class VocabSource {
     if (variants.isNotEmpty) variantsField: variants,
     if (onyomi.isNotEmpty) onyomiField: onyomi,
     if (kunyomi.isNotEmpty) kunyomiField: kunyomi,
+    if (pinyin.isNotEmpty) pinyinField: pinyin,
+    if (jyutping.isNotEmpty) jyutpingField: jyutping,
+    if (zhuyin.isNotEmpty) zhuyinField: zhuyin,
     'sectionPath': sectionPath,
     'examples': examples,
   };
@@ -98,6 +113,9 @@ class VocabSource {
       variants: json[variantsField] as String? ?? '',
       onyomi: json[onyomiField] as String? ?? '',
       kunyomi: json[kunyomiField] as String? ?? '',
+      pinyin: json[pinyinField] as String? ?? '',
+      jyutping: json[jyutpingField] as String? ?? '',
+      zhuyin: json[zhuyinField] as String? ?? '',
       sectionPath: strings(json['sectionPath']),
       examples: strings(json['examples']),
     );
@@ -138,6 +156,16 @@ class VocabItem {
   /// given, as for every other word.
   String onyomi;
   String kunyomi;
+
+  /// A reading in another system than the lesson's own [reading] (#566):
+  /// the pinyin of a word in a Cantonese lesson, the Jyutping of one in a
+  /// Mandarin lesson, and the Zhuyin (Bopomofo, ㄒㄩㄝˊ ㄕㄥ˙) of a Mandarin
+  /// word. Each is read as its system is, whatever the lesson's language:
+  /// pinyin's tone numbers as tone marks, Jyutping as written. Empty when
+  /// not given.
+  String pinyin;
+  String jyutping;
+  String zhuyin;
   String pos; // Part of speech or category (e.g. nouns, verbs, adjectives)
   List<String> sectionPath;
   List<String> sentenceIds; // Reference to sentences in the pool
@@ -173,6 +201,9 @@ class VocabItem {
     this.variants = '',
     this.onyomi = '',
     this.kunyomi = '',
+    this.pinyin = '',
+    this.jyutping = '',
+    this.zhuyin = '',
     required this.pos,
     List<String>? sectionPath,
     String? audioUrl,
@@ -296,7 +327,7 @@ class VocabItem {
     }
     final prompt = support.readingCardOf(
       word: targetWord,
-      reading: reading,
+      reading: _askedReadingIn(support)?.text ?? reading,
       kanji: kanji,
       hanja: hanja,
     );
@@ -309,6 +340,32 @@ class VocabItem {
           front: translation.trim(),
           answer: prompt.answer,
         ),
+    };
+  }
+
+  /// The reading this word's reading cards ask for in a lesson of
+  /// [language], and the language it is read in: its [reading], read as
+  /// the lesson's language reads it; or, for a word with none, its reading
+  /// in the other system the lesson keeps apart
+  /// ([LanguageSupport.otherReadingKey]), read as that system is (#566). A
+  /// Cantonese word with only `pinyin:` is asked its pinyin, checked as
+  /// Mandarin checks it.
+  ({String text, String language}) askedReading(String language) =>
+      _askedReadingIn(LanguageSupport.of(language)) ??
+      (text: reading, language: language);
+
+  ({String text, String language})? _askedReadingIn(LanguageSupport support) {
+    if (reading.trim().isNotEmpty) return null;
+    return switch (support.otherReadingKey) {
+      VocabSource.pinyinField when pinyin.trim().isNotEmpty => (
+        text: pinyin,
+        language: 'zh',
+      ),
+      VocabSource.jyutpingField when jyutping.trim().isNotEmpty => (
+        text: jyutping,
+        language: 'yue',
+      ),
+      _ => null,
     };
   }
 
@@ -382,6 +439,9 @@ class VocabItem {
     VocabSource.variantsField => variants,
     VocabSource.onyomiField => onyomi,
     VocabSource.kunyomiField => kunyomi,
+    VocabSource.pinyinField => pinyin,
+    VocabSource.jyutpingField => jyutping,
+    VocabSource.zhuyinField => zhuyin,
     _ => throw ArgumentError.value(field, 'field'),
   };
 
@@ -405,6 +465,12 @@ class VocabItem {
         onyomi = value;
       case VocabSource.kunyomiField:
         kunyomi = value;
+      case VocabSource.pinyinField:
+        pinyin = value;
+      case VocabSource.jyutpingField:
+        jyutping = value;
+      case VocabSource.zhuyinField:
+        zhuyin = value;
       default:
         throw ArgumentError.value(field, 'field');
     }
@@ -455,8 +521,9 @@ class VocabItem {
   ];
 
   /// The other ways this word is written, labelled, for the back of a card:
-  /// its simplified and traditional forms, its Hanja or kanji, and the
-  /// other ways it is written (*Also written*), each with every
+  /// its simplified and traditional forms, its Hanja or kanji, the
+  /// other ways it is written (*Also written*), and its readings in other
+  /// systems (*Pinyin*, *Jyutping*, *Zhuyin*), each with every
   /// variant it has (*Traditional:* 臺灣, 台灣). A variant that is the same
   /// as [targetWord] is left out, since the card already shows it, and so is
   /// a form left with none.
@@ -467,6 +534,10 @@ class VocabItem {
       ('Hanja', hanja),
       ('Kanji', kanji),
       ('Also written', variants),
+      // Readings in another system (#566), each read as its system is.
+      ('Pinyin', _pinyinShown),
+      ('Jyutping', jyutping),
+      ('Zhuyin', zhuyin),
     ])
       if ([
             for (final form in variantsOf(value))
@@ -475,6 +546,10 @@ class VocabItem {
           case final forms when forms.isNotEmpty)
         (label: label, forms: forms),
   ];
+
+  /// [pinyin] with tone marks, whatever the lesson's language.
+  String get _pinyinShown =>
+      LanguageSupport.of('zh').displayReading(pinyin, 'zh');
 
   /// A new word made from this one, to be edited into another entry (one
   /// more sense of a dictionary word, say): every field and example is
@@ -499,6 +574,9 @@ class VocabItem {
       variants: variants,
       onyomi: onyomi,
       kunyomi: kunyomi,
+      pinyin: pinyin,
+      jyutping: jyutping,
+      zhuyin: zhuyin,
       pos: pos,
       sectionPath: [...sectionPath],
       audioUrl: audioUrl,
@@ -542,6 +620,9 @@ class VocabItem {
     if (variants.isNotEmpty) 'variants': variants,
     if (onyomi.isNotEmpty) 'onyomi': onyomi,
     if (kunyomi.isNotEmpty) 'kunyomi': kunyomi,
+    if (pinyin.isNotEmpty) 'pinyin': pinyin,
+    if (jyutping.isNotEmpty) 'jyutping': jyutping,
+    if (zhuyin.isNotEmpty) 'zhuyin': zhuyin,
     'pos': pos,
     'sectionPath': sectionPath,
     'audioUrl': audioUrl,
@@ -578,6 +659,9 @@ class VocabItem {
     variants: json['variants'] as String? ?? '',
     onyomi: json['onyomi'] as String? ?? '',
     kunyomi: json['kunyomi'] as String? ?? '',
+    pinyin: json['pinyin'] as String? ?? '',
+    jyutping: json['jyutping'] as String? ?? '',
+    zhuyin: json['zhuyin'] as String? ?? '',
     pos: json['pos'] as String? ?? 'general',
     sectionPath: (json['sectionPath'] as List<dynamic>?)
         ?.map((e) => e.toString())
