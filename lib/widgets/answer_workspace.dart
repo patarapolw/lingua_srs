@@ -75,6 +75,13 @@ class AnswerWorkspace extends StatefulWidget {
   /// button to turn it off; null for none.
   final TypedConversion? conversion;
 
+  /// Whether the keyboard may correct what is typed. Off for a reading,
+  /// where it would turn romaji or pinyin into English words (`taberu`
+  /// into "tablet"). Suggestions stay on: on Android, Flutter can only turn
+  /// them off by asking for a password keyboard, which leaves Gboard with
+  /// Latin letters alone (#570).
+  final bool autocorrect;
+
   const AnswerWorkspace({
     super.key,
     required this.onSubmit,
@@ -88,6 +95,7 @@ class AnswerWorkspace extends StatefulWidget {
     this.resultColor,
     this.typed = false,
     this.conversion,
+    this.autocorrect = true,
   });
 
   @override
@@ -409,6 +417,7 @@ class _AnswerWorkspaceState extends State<AnswerWorkspace>
                 focusNode: _fieldFocus,
                 scrollPadding: _scrollPadding,
                 controller: _textController,
+                autocorrect: widget.autocorrect,
                 autofocus: widget.typeFirst && widget.autofocus,
                 minLines: 1,
                 maxLines: widget.typeFirst ? 1 : 3,

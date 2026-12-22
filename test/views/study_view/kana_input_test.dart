@@ -185,6 +185,40 @@ vocabulary:
     });
   }
 
+  for (final (name, yaml) in [
+    ('Japanese', lesson('食べる', 'たべる')),
+    (
+      'Mandarin',
+      '---\ntarget: zh-CN\nmeaning: en\nvocabulary:\n  nouns:\n'
+          '    - target: 学生\n      pinyin: xue2sheng5\n      meaning: student\n'
+          '      cards: reading\n---\n',
+    ),
+    (
+      'Cantonese',
+      '---\ntarget: zh-HK\nmeaning: en\nvocabulary:\n  nouns:\n'
+          '    - target: 學生\n      jyutping: hok6 saang1\n'
+          '      meaning: student\n      cards: reading\n---\n',
+    ),
+  ]) {
+    testWidgets('a $name reading card\'s box has no autocorrect, and keeps '
+        'its suggestions', (tester) async {
+      await openOnly(tester, yaml, CardDirection.wordToReading);
+      final box = tester.widget<TextField>(field);
+      expect(box.autocorrect, isFalse);
+      // Without suggestions, Gboard would show Latin letters only (#570).
+      expect(box.enableSuggestions, isTrue);
+    });
+  }
+
+  testWidgets('a meaning card\'s box keeps autocorrect', (tester) async {
+    await openOnly(tester, lesson('食べる', 'たべる'), CardDirection.targetToNative);
+    await tester.tap(find.text('Your answer'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Type'));
+    await tester.pumpAndSettle();
+    expect(tester.widget<TextField>(field).autocorrect, isTrue);
+  });
+
   testWidgets('other languages\' reading cards have no button', (tester) async {
     await openOnly(tester, '''
 target: zh-CN

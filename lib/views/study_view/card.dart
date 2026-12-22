@@ -377,6 +377,9 @@ mixin _CardArea on _StudyViewStateBase {
       autofocus: _hasKeyboardAtHand,
       initialText: _typedAnswers[key] ?? '',
       conversion: _conversionOf(item),
+      // A reading is typed in romaji, pinyin, Jyutping or the language's
+      // script: never English words for the keyboard to correct.
+      autocorrect: !reading,
       onTextChanged: (text) {
         _typedAnswers[key] = text;
         // The back shows it checked, and the grade it suggests.
