@@ -14,10 +14,12 @@ import '../reading_input.dart';
 ///   its dot (`ta.beru` is `た.べる`).
 /// - A letter that starts a kana but doesn't finish it (`k`, `ky`, `tt`)
 ///   waits for the next one, as kana_kit leaves it.
-/// - An `n` or `nn` just before the caret waits too: the next letter
-///   decides between `na` and `ん` (`kani` is `かに`, `konnichiha`
-///   `こんにちは`). Elsewhere `nn` not before a vowel or `y`, `n'` and a
-///   final `n` are `ん`, as in Hepburn input.
+/// - `nn` is `ん` at once, as an input method's romaji is: `honn` is `ほん`,
+///   and `konnnichiha` `こんにちは` (`konnichiha` is `こんいちは`). So is
+///   `n'` (`kan'i` is `かんい`), and an `n` before a consonant (`kanji`).
+/// - One `n` just before the caret waits: the next letter decides between
+///   `na` and `ん` (`kani` is `かに`). A final `n` is `ん` when the answer
+///   is finished.
 class RomajiInput extends ReadingInput {
   const RomajiInput();
 
@@ -65,30 +67,24 @@ class RomajiInput extends ReadingInput {
 
   static final _latin = RegExp(r"[A-Za-z'\-]+");
   static final _letter = RegExp('[A-Za-z]');
-  static final _trailingN = RegExp(r'[nN]+$');
-  // `nn` that is `ん`: not before a vowel or `y`, where it is `ん` and the
-  // `n` of the next kana (`onna`, `konnichiha`).
-  static final _doubleN = RegExp(r'([nN])[nN](?![aiueoyAIUEOY])');
+  static final _trailingN = RegExp(r'[nN]$');
+  // Each `nn`, from the left, is `ん`: `nnn` is `ん` and an `n` that waits.
+  static final _doubleN = RegExp('([nN])[nN]');
 
   /// [text] with each run of Latin letters turned into kana. With [wait],
-  /// the `n` or `nn` ending [text] is left as typed.
+  /// a single `n` ending [text] is left as typed.
   static String _convert(
     String text, {
     required bool katakana,
     required bool wait,
   }) => text.replaceAllMapped(_latin, (match) {
-    var run = match[0]!;
+    var run = match[0]!.replaceAllMapped(_doubleN, (m) => "${m[1]}'");
     var waiting = '';
-    if (wait && match.end == text.length) {
-      if (_trailingN.firstMatch(run)?[0] case final ns?) {
-        // `nnn`: the first two are `ん`, the last waits.
-        final keep = ns.length <= 2 ? ns.length : 1;
-        waiting = run.substring(run.length - keep);
-        run = run.substring(0, run.length - keep);
-      }
+    if (wait && match.end == text.length && _trailingN.hasMatch(run)) {
+      waiting = run.substring(run.length - 1);
+      run = run.substring(0, run.length - 1);
     }
     if (run.isEmpty) return waiting;
-    run = run.replaceAllMapped(_doubleN, (m) => "${m[1]}'");
     // A run in capitals is katakana, as a capital is in WanaKana; one
     // capital (`Taberu`) is not.
     final capitals = run.toUpperCase() == run && run.contains(_letter);

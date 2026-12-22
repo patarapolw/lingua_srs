@@ -43,11 +43,18 @@ void main() {
     expect(type('kan'), 'かn');
     expect(type('kani'), 'かに');
     expect(type('kanji'), 'かんじ');
-    expect(type('konnichiha'), 'こんにちは');
-    expect(type('konnnichiha'), 'こんにちは');
-    expect(type('onna'), 'おんな');
     expect(type("kan'i"), 'かんい');
-    expect(type('honn'), 'ほnn');
+  });
+
+  test('nn is ん at once', () {
+    expect(type('honn'), 'ほん');
+    expect(type('HONN'), 'ホン');
+    expect(type('konnnichiha'), 'こんにちは');
+    expect(type('onnna'), 'おんな');
+    // As in an input method, `nn` doesn't also start the next kana.
+    expect(type('konnichiha'), 'こんいちは');
+    expect(type('nnn'), 'んn');
+    expect(type('nnnn'), 'んん');
   });
 
   test('Enter finishes what waits', () {
