@@ -1379,6 +1379,7 @@ class _VocabEditDialogState extends State<VocabEditDialog>
           details: change.details,
           ttsText: change.ttsText,
           move: change.move,
+          newWordDetails: change.newWordDetails,
         );
         if (!mounted) return;
         setState(() {

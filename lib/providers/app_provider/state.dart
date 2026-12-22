@@ -199,6 +199,12 @@ abstract class _AppProviderState extends ChangeNotifier
   int? maxNewCards24hOf(String? language);
   Sentence? getSentenceById(String id);
   bool isSplitPair(String a, String b);
+  List<SplitSense> splitSensesOf(String vocabId);
+  bool isSplitOff(String vocabId, NewWordSuggestion suggestion);
+  ({VocabItem vocab, Lesson lesson, VocabItem newWord})? splitOriginal(
+    VocabSplitRecord record,
+  );
+  List<Sentence> examplesSharedBy(VocabSplitRecord record);
   VocabMergeSuggestion? withoutSplitPairs(VocabMergeSuggestion suggestion);
   Sentence? getRandomSentenceForVocab(VocabItem vocab);
   bool hasSentenceForVocab(VocabItem vocab);

@@ -287,17 +287,19 @@ class VocabAiPrompts {
         if (n is! num || n.toInt() < 1 || n.toInt() > ids.length) continue;
         final id = ids[n.toInt() - 1];
         if (!seen.add(id)) continue;
-        similar.add(SimilarVocabHint(id: id, hint: _cleanHint(item['hint'])));
+        similar.add(SimilarVocabHint(id: id, hint: cleanHint(item['hint'])));
         if (similar.length == maxSimilar) break;
       }
     }
     return SimilarMeaningResult(
-      hint: _cleanHint(json['hint']),
+      hint: cleanHint(json['hint']),
       similar: similar,
     );
   }
 
-  static String _cleanHint(Object? raw) {
+  /// A hint as the AI wrote it, without quotes, on one line and cut to 40
+  /// letters; empty for anything but text.
+  static String cleanHint(Object? raw) {
     var hint = raw is String ? raw.trim() : '';
     hint = hint
         .replaceAll(RegExp('^["\'“”]+|["\'“”]+\$'), '')

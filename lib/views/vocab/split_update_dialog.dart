@@ -1,10 +1,12 @@
 /// *Update the original word* after a split (#478): once a sense is saved as
 /// a word of its own, the word it was split from still has that sense's
 /// meaning, maybe its readings and other forms, its hints, and its
-/// examples, copied to the new word. This dialog offers to change them, by
-/// hand, before anything is saved: the fields of the word editor that either
-/// word has text in, and which of the examples both words have can be
-/// removed from the original. The rest is left to the word's editor.
+/// examples, copied to the new word. This dialog offers to change them: the
+/// fields of the word editor that either word has text in, a hint for each
+/// word when they are written alike, and which of the examples both words
+/// have can be removed from the original. The learner types the changes in,
+/// or has an AI suggest them, to accept or edit before anything is saved.
+/// The rest is left to the word's editor.
 library;
 
 import 'package:material_ui/material_ui.dart';
@@ -13,16 +15,19 @@ import 'package:provider/provider.dart';
 import '../../languages/language_support.dart';
 import '../../models/lesson.dart';
 import '../../models/sentence.dart';
+import '../../models/srs_card.dart';
 import '../../models/vocab_item.dart';
 import '../../models/vocab_split_record.dart';
 import '../../providers/app_provider.dart';
+import '../../services/ai/split_update_suggestions.dart';
 import '../../services/audio/tts_text.dart';
 
 /// What the learner chose in [SplitUpdateDialog]: the original's meaning,
 /// reading, the other forms offered (by [SplitSense.formFields] name), its
 /// other details (by [SplitOriginalUpdate.detailFields] name),
-/// text-to-speech text (null for none), and the ids of the examples to
-/// remove from the original (the new word keeps them).
+/// text-to-speech text (null for none), the ids of the examples to
+/// remove from the original (the new word keeps them), and the details to
+/// set on the new word (its hint, by the same names).
 typedef SplitOriginalChange = ({
   String meaning,
   String reading,
@@ -30,6 +35,7 @@ typedef SplitOriginalChange = ({
   Map<String, String> details,
   String? ttsText,
   List<String> move,
+  Map<String, String> newWordDetails,
 });
 
 /// Opens [SplitUpdateDialog] for [record], when its original and new word
@@ -56,6 +62,9 @@ Future<SplitOriginalChange?> offerSplitUpdate(
       readingLabel: LanguageSupport.of(lesson.targetLanguage).readingLabel,
       toNativeLabel: Lesson.directionLabelOf(lesson, toNative: true),
       toTargetLabel: Lesson.directionLabelOf(lesson, toNative: false),
+      suggest: provider.canUseAi
+          ? () => provider.suggestSplitUpdate(record)
+          : null,
     ),
   );
   if (change == null) return null;
@@ -70,6 +79,7 @@ Future<SplitOriginalChange?> offerSplitUpdate(
       details: change.details,
       ttsText: change.ttsText,
       move: change.move,
+      newWordDetails: change.newWordDetails,
     );
   }
   return change;
@@ -80,7 +90,9 @@ Future<SplitOriginalChange?> offerSplitUpdate(
 /// [examples], those it shares with the new word, to tick to remove. Its
 /// meaning is always there. An AI split starts with every example ticked,
 /// as the AI gave them to the new sense; a copy typed in by hand, with
-/// none. Pops with a [SplitOriginalChange], or null to skip.
+/// none. When the two words are written alike and one has no hint, a field
+/// for its hint is there too. With [suggest], a button fills the fields and
+/// ticks in with what an AI suggests. Pops with a [SplitOriginalChange], or null to skip.
 class SplitUpdateDialog extends StatefulWidget {
   const SplitUpdateDialog({
     super.key,
@@ -91,6 +103,7 @@ class SplitUpdateDialog extends StatefulWidget {
     this.readingLabel = 'Reading',
     this.toNativeLabel = 'Word',
     this.toTargetLabel = 'Meaning',
+    this.suggest,
   });
 
   final VocabSplitRecord record;
@@ -107,6 +120,10 @@ class SplitUpdateDialog extends StatefulWidget {
   /// The names of the two card directions (`JA ➔ EN`), for their hints.
   final String toNativeLabel;
   final String toTargetLabel;
+
+  /// Asks the AI what to change ([AppProvider.suggestSplitUpdate]); null
+  /// when AI features are off or have no key.
+  final Future<SplitUpdateSuggestion> Function()? suggest;
 
   @override
   State<SplitUpdateDialog> createState() => _SplitUpdateDialogState();
@@ -136,7 +153,8 @@ class _SplitUpdateDialogState extends State<SplitUpdateDialog> {
   late final Map<String, TextEditingController> _detailCtrls = {
     for (final field in SplitOriginalUpdate.detailFields)
       if (_detailOf(widget.original, field).isNotEmpty ||
-          _detailOf(widget.newWord, field).isNotEmpty)
+          _detailOf(widget.newWord, field).isNotEmpty ||
+          (_alike && field == _hintField))
         field: TextEditingController(text: _detailOf(widget.original, field)),
   };
 
@@ -146,6 +164,79 @@ class _SplitUpdateDialogState extends State<SplitUpdateDialog> {
   };
   String? _meaningError;
 
+  /// Whether the two words are written alike, so that each needs a hint.
+  bool get _alike =>
+      widget.original.targetWord.trim() == widget.newWord.targetWord.trim();
+
+  /// The detail their hints go in: the one for both directions when either
+  /// word uses it, else that of the card that shows the word.
+  late final String _hintField =
+      widget.original.disambiguation.isNotEmpty ||
+          widget.newWord.disambiguation.isNotEmpty
+      ? 'hint'
+      : 'targetToNativeHint';
+
+  /// The new word's hint, when the words are written alike and it has none.
+  late final TextEditingController? _newHintCtrl =
+      _alike &&
+          widget.newWord.frontHintFor(CardDirection.targetToNative).isEmpty
+      ? TextEditingController()
+      : null;
+
+  /// Whether the AI is being asked, what went wrong the last time, and
+  /// whether its suggestions are in the form.
+  bool _suggesting = false;
+  Object? _suggestError;
+  bool _suggested = false;
+
+  /// The examples the learner ticked or unticked: suggestions leave them.
+  final Set<String> _touched = {};
+
+  Future<void> _suggest() async {
+    setState(() {
+      _suggesting = true;
+      _suggestError = null;
+    });
+    try {
+      final suggestion = await widget.suggest!();
+      if (!mounted) return;
+      setState(() {
+        _fillIn(suggestion);
+        _suggested = true;
+      });
+    } catch (error) {
+      if (mounted) setState(() => _suggestError = error);
+    } finally {
+      if (mounted) setState(() => _suggesting = false);
+    }
+  }
+
+  /// Puts [suggestion] in the fields the learner has not edited, and a hint
+  /// only where a word has none.
+  void _fillIn(SplitUpdateSuggestion suggestion) {
+    void fill(TextEditingController? ctrl, String saved, String? text) {
+      if (ctrl != null && text != null && ctrl.text == saved) ctrl.text = text;
+    }
+
+    final original = widget.original;
+    fill(_meaningCtrl, original.translation, suggestion.meaning);
+    fill(_readingCtrl, original.reading, suggestion.reading);
+    fill(_ttsCtrl, original.ttsText ?? '', suggestion.tts);
+    if (suggestion.tts != null) _ttsSuggested = true;
+    for (final MapEntry(key: field, value: text) in suggestion.forms.entries) {
+      fill(_formCtrls[field], original.formOf(field), text);
+    }
+    if (original.frontHintFor(CardDirection.targetToNative).isEmpty) {
+      fill(_detailCtrls[_hintField], '', suggestion.hint);
+    }
+    fill(_newHintCtrl, '', suggestion.newWordHint);
+    for (final MapEntry(key: id, value: remove)
+        in suggestion.examples.entries) {
+      if (_touched.contains(id)) continue;
+      remove ? _move.add(id) : _move.remove(id);
+    }
+  }
+
   bool get _isKanji => widget.original.isKanjiEntry;
 
   bool get _hasReading =>
@@ -153,7 +244,12 @@ class _SplitUpdateDialogState extends State<SplitUpdateDialog> {
 
   bool get _hasTts =>
       (widget.original.ttsText ?? '').isNotEmpty ||
-      (widget.newWord.ttsText ?? '').isNotEmpty;
+      (widget.newWord.ttsText ?? '').isNotEmpty ||
+      _ttsSuggested;
+
+  /// Whether the AI suggested a text for a word that had none, so that its
+  /// field stays even when the learner clears it.
+  bool _ttsSuggested = false;
 
   static String _detailOf(VocabItem vocab, String field) => switch (field) {
     'pos' => vocab.pos,
@@ -168,6 +264,7 @@ class _SplitUpdateDialogState extends State<SplitUpdateDialog> {
     _meaningCtrl.dispose();
     _readingCtrl.dispose();
     _ttsCtrl.dispose();
+    _newHintCtrl?.dispose();
     for (final controller in [..._formCtrls.values, ..._detailCtrls.values]) {
       controller.dispose();
     }
@@ -195,6 +292,7 @@ class _SplitUpdateDialogState extends State<SplitUpdateDialog> {
         for (final sentence in widget.examples)
           if (_move.contains(sentence.id)) sentence.id,
       ],
+      newWordDetails: {_hintField: ?_newHintCtrl?.text.trim()},
     ));
   }
 
@@ -228,6 +326,7 @@ class _SplitUpdateDialogState extends State<SplitUpdateDialog> {
     String label, {
     String? helper,
     String? errorText,
+    String saved = '',
   }) => Padding(
     padding: const EdgeInsets.only(top: 16),
     child: TextField(
@@ -235,8 +334,11 @@ class _SplitUpdateDialogState extends State<SplitUpdateDialog> {
       controller: controller,
       decoration: InputDecoration(
         labelText: label,
-        helperText: helper,
-        helperMaxLines: 4,
+        // What a suggestion replaced, to compare and to put back.
+        helperText: _suggested && saved.isNotEmpty && controller.text != saved
+            ? ['Was: $saved', ?helper].join('\n')
+            : helper,
+        helperMaxLines: 12,
         errorText: errorText,
         border: const OutlineInputBorder(),
         floatingLabelBehavior: FloatingLabelBehavior.always,
@@ -251,7 +353,39 @@ class _SplitUpdateDialogState extends State<SplitUpdateDialog> {
         field,
         controller,
         label,
+        saved: _detailOf(widget.original, field),
         helper: _newWordHas(_detailOf(widget.newWord, field)),
+      ),
+  ];
+
+  /// *Suggest changes*, with what came of it under it.
+  List<Widget> _suggestButton(ThemeData theme) => [
+    const SizedBox(height: 12),
+    OutlinedButton.icon(
+      icon: _suggesting
+          ? const SizedBox.square(
+              dimension: 18,
+              child: CircularProgressIndicator(strokeWidth: 2),
+            )
+          : const Icon(Icons.auto_awesome),
+      label: const Text('Suggest changes'),
+      onPressed: _suggesting ? null : _suggest,
+    ),
+    if (_suggestError case final error?)
+      Padding(
+        padding: const EdgeInsets.only(top: 4),
+        child: Text(
+          'Could not get suggestions: $error',
+          style: TextStyle(color: theme.colorScheme.error),
+        ),
+      )
+    else if (_suggested)
+      Padding(
+        padding: const EdgeInsets.only(top: 4),
+        child: Text(
+          'Filled in by the AI. Check and edit before saving.',
+          style: theme.textTheme.bodySmall,
+        ),
       ),
   ];
 
@@ -274,6 +408,7 @@ class _SplitUpdateDialogState extends State<SplitUpdateDialog> {
               '"${_describe(saved)}" is now a $entry of its own. Change '
               '"$word" so that it no longer covers it.',
             ),
+            if (widget.suggest != null) ..._suggestButton(theme),
             const SizedBox(height: 8),
             _field(
               'meaning',
@@ -281,6 +416,7 @@ class _SplitUpdateDialogState extends State<SplitUpdateDialog> {
               'Meaning',
               helper: _newWordHas(widget.newWord.translation),
               errorText: _meaningError,
+              saved: widget.original.translation,
             ),
             if (_hasReading)
               _field(
@@ -288,6 +424,7 @@ class _SplitUpdateDialogState extends State<SplitUpdateDialog> {
                 _readingCtrl,
                 widget.readingLabel,
                 helper: _newWordHas(widget.newWord.reading),
+                saved: widget.original.reading,
               ),
             for (final MapEntry(key: field, value: controller)
                 in _formCtrls.entries)
@@ -296,6 +433,7 @@ class _SplitUpdateDialogState extends State<SplitUpdateDialog> {
                 controller,
                 _formLabels[field]!,
                 helper: _newWordHas(widget.newWord.formOf(field)),
+                saved: widget.original.formOf(field),
               ),
             ..._detailField('hint', 'Front hint, both directions'),
             ..._detailField(
@@ -306,6 +444,13 @@ class _SplitUpdateDialogState extends State<SplitUpdateDialog> {
               'nativeToTargetHint',
               '${widget.toTargetLabel} front hint',
             ),
+            if (_newHintCtrl case final controller?)
+              _field(
+                'new-hint',
+                controller,
+                'Front hint of the new ${_isKanji ? 'card' : 'word'}',
+                helper: 'Hints tell the two "$word" apart.',
+              ),
             ..._detailField('pos', 'Part of speech'),
             if (_hasTts)
               _field(
@@ -313,6 +458,7 @@ class _SplitUpdateDialogState extends State<SplitUpdateDialog> {
                 _ttsCtrl,
                 'TTS text',
                 helper: _newWordHas(widget.newWord.ttsText ?? ''),
+                saved: widget.original.ttsText ?? '',
               ),
             if (widget.examples.isNotEmpty) ...[
               const SizedBox(height: 16),
@@ -328,11 +474,12 @@ class _SplitUpdateDialogState extends State<SplitUpdateDialog> {
                 CheckboxListTile(
                   key: ValueKey('split-update-example-${sentence.id}'),
                   value: _move.contains(sentence.id),
-                  onChanged: (on) => setState(
-                    () => on ?? false
+                  onChanged: (on) => setState(() {
+                    _touched.add(sentence.id);
+                    on ?? false
                         ? _move.add(sentence.id)
-                        : _move.remove(sentence.id),
-                  ),
+                        : _move.remove(sentence.id);
+                  }),
                   controlAffinity: ListTileControlAffinity.leading,
                   contentPadding: EdgeInsets.zero,
                   title: Text(sentence.targetText),

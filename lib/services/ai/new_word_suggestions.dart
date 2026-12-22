@@ -4,6 +4,7 @@ import '../../models/ai_discussion_message.dart';
 import '../../models/sentence.dart';
 import '../../models/srs_card.dart';
 import '../../models/vocab_item.dart';
+import '../../models/vocab_split_record.dart';
 import '../../languages/language_support.dart';
 import '../yaml_parser_service.dart';
 import 'lesson_ai_prompt.dart';
@@ -30,17 +31,40 @@ class NewWordSuggestions {
     ].join('\n');
   }
 
+  /// What the AI is told of the senses of [targetWord] the learner already
+  /// split into words of their own, [splitSenses] (#478), so that it doesn't
+  /// suggest one again. Empty when there are none.
+  static String splitSensesInstructions(
+    String targetWord,
+    List<SplitSense> splitSenses,
+  ) {
+    if (splitSenses.isEmpty) return '';
+    return [
+      'The learner already has these other senses of "$targetWord" as words '
+          'of their own:',
+      for (final sense in splitSenses)
+        '- "${sense.word}"'
+            '${sense.reading.isEmpty ? '' : ' (${sense.reading})'}: '
+            '"${sense.meaning}"',
+      'Never suggest one of them as a new word again, in these or other '
+          'words, nor adding its meaning to "$targetWord".',
+    ].join('\n');
+  }
+
   /// The system prompt's part on suggesting a new word: when to, and the
   /// YAML to write it in, with the keys the lesson format reads. With
   /// [otherSenses], the answer mentions the word's other common senses
   /// (`WordAiPrompt.otherSensesInstructions`), and one of them may be
   /// suggested even when the question is not about it (#479).
+  /// [splitSenses] are left out of what it suggests
+  /// ([splitSensesInstructions]).
   static String instructions({
     required String targetLanguage,
     required String meaningLanguage,
     required String targetWord,
     required String translation,
     bool otherSenses = false,
+    List<SplitSense> splitSenses = const [],
   }) {
     const target = 'target';
     const meaning = 'meaning';
@@ -63,6 +87,8 @@ class NewWordSuggestions {
           'the sense it should be corrected to; when the saved meaning is a '
           'real sense that some example sentences use and others use another, '
           'a new word for the other sense is still allowed.',
+      if (splitSenses.isNotEmpty)
+        splitSensesInstructions(targetWord, splitSenses),
       'To suggest one, put at the very end of the answer, after any other '
           'block, this collapsed block in exactly this format, with the blank '
           'lines. `$target` is the new word as written (often the same as '
@@ -116,7 +142,8 @@ class NewWordSuggestions {
   /// editor. The reply is a JSON object with a `new_words` list, each item
   /// with the keys of a `new_word:` block ([instructions]), or an empty
   /// list. [savedExamples] are the word's saved examples, with its marking
-  /// ([savedExamplesList]).
+  /// ([savedExamplesList]). [splitSenses] are those already split off
+  /// ([splitSensesInstructions]).
   static List<AiDiscussionMessage> otherSensesMessages({
     required String targetLanguage,
     required String meaningLanguage,
@@ -124,6 +151,7 @@ class NewWordSuggestions {
     required String translation,
     String reading = '',
     required List<String> savedExamples,
+    List<SplitSense> splitSenses = const [],
   }) {
     const target = 'target';
     const meaning = 'meaning';
@@ -168,6 +196,8 @@ class NewWordSuggestions {
               'sense, or is empty. `examples` holds one or two new sentences '
               'in $targetLanguage that use that sense, with the word wrapped '
               'in **bold**.',
+          if (splitSenses.isNotEmpty)
+            splitSensesInstructions(targetWord, splitSenses),
         ].join('\n\n'),
       ),
       AiDiscussionMessage(

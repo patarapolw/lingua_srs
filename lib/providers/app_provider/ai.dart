@@ -166,18 +166,65 @@ mixin _AiArea on _AppProviderState {
             if (getSentenceById(id) case final sentence?)
               vocab.targetTextFor(sentence),
         ],
+        splitSenses: splitSensesOf(vocab.id),
       );
       final reply = await DeepSeekService.completeJson(
         apiKey: _deepSeekApiKey,
         messages: messages,
         client: client ?? aiClient,
       );
-      return NewWordSuggestions.parseOtherSenses(
+      return [
+        for (final sense in NewWordSuggestions.parseOtherSenses(
+          reply,
+          translation: vocab.translation,
+        ))
+          if (!isSplitOff(vocab.id, sense)) sense,
+      ];
+    });
+  }
+
+  /// How to change the word split from in [record], and which hints tell it
+  /// and the new word apart, for the learner to accept or edit in
+  /// [SplitUpdateDialog] (#478). Nothing is saved here.
+  Future<SplitUpdateSuggestion> suggestSplitUpdate(
+    VocabSplitRecord record, {
+    http.Client? client,
+  }) {
+    return _withAi(() async {
+      final found = splitOriginal(record);
+      if (found == null) throw StateError('One of the words is gone.');
+      final (vocab: original, :lesson, :newWord) = found;
+      final examples = examplesSharedBy(record);
+      final before = _splitWordOf(original);
+      final split = _splitWordOf(newWord);
+      final reply = await DeepSeekService.completeJson(
+        apiKey: _deepSeekApiKey,
+        messages: SplitUpdateSuggestions.messages(
+          targetLanguage: lesson.targetLanguage,
+          meaningLanguage: lesson.aiMeaningLanguage,
+          original: before,
+          newWord: split,
+          examples: [
+            for (final sentence in examples) original.targetTextFor(sentence),
+          ],
+        ),
+        client: client ?? aiClient,
+      );
+      return SplitUpdateSuggestions.parse(
         reply,
-        translation: vocab.translation,
+        original: before,
+        newWord: split,
+        exampleIds: [for (final sentence in examples) sentence.id],
       );
     });
   }
+
+  static SplitWord _splitWordOf(VocabItem vocab) => (
+    sense: _SplitArea._senseOf(vocab),
+    pos: vocab.pos,
+    tts: vocab.ttsText ?? '',
+    hint: vocab.frontHintFor(CardDirection.targetToNative),
+  );
 
   /// The language of the lesson [vocab] is in, or null.
   String? _languageOfVocab(VocabItem vocab) =>

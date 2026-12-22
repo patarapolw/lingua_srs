@@ -1,4 +1,5 @@
 import '../../models/ai_discussion_message.dart';
+import '../../models/vocab_split_record.dart';
 import 'lesson_ai_prompt.dart';
 import 'new_word_suggestions.dart';
 import '../yaml_parser_service.dart';
@@ -24,6 +25,8 @@ class WordAiPrompt {
   ///
   /// [translation] is given as the saved meaning, which may be the wrong
   /// sense: the example sentence decides ([savedMeaningInstructions]).
+  /// [splitSenses] are the word's senses that are already words of their
+  /// own, not suggested as new words again (#478).
   static String systemPrompt({
     required String targetLanguage,
     required String meaningLanguage,
@@ -35,6 +38,7 @@ class WordAiPrompt {
     String? sentenceTranslation,
     int? sentenceCount,
     List<String>? savedExamples,
+    List<SplitSense> splitSenses = const [],
   }) {
     final sentence = _clean(sentenceTarget);
     final sentenceMeaning = _clean(sentenceTranslation);
@@ -83,6 +87,7 @@ class WordAiPrompt {
           targetWord: targetWord,
           translation: translation,
           otherSenses: firstAnswer,
+          splitSenses: splitSenses,
         ),
       ],
     ].join('\n');
