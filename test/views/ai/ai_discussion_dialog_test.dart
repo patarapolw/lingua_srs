@@ -200,7 +200,51 @@ void main() {
     expect(count.source, SuggestedQuestionSource.fixed);
     expect(count.template, AiQuestionSuggestions.mnemonic('{word}'));
     expect(count.uses, 1);
+    expect(count.turn, SuggestedQuestionTurn.first);
     expect(provider.typedQuestions, isEmpty);
+  });
+
+  testWidgets('a suggestion tapped after an answer counts as a follow-up '
+      '(#340)', (tester) async {
+    final provider = await loadedProvider(tester);
+    await tester.runAsync(() async {
+      await provider.addAiDiscussionMessage(
+        'v-apple:new',
+        const AiDiscussionMessage(role: 'user', content: 'Is it a fruit?'),
+      );
+      await provider.addAiDiscussionMessage(
+        'v-apple:new',
+        const AiDiscussionMessage(role: 'assistant', content: 'Yes.'),
+      );
+    });
+    await openDialog(tester, provider);
+    final followUps = find.text('Suggested next questions');
+    if (find
+        .text(AiQuestionSuggestions.similarIdea)
+        .hitTestable()
+        .evaluate()
+        .isEmpty) {
+      await tester.tap(followUps);
+      await tester.pumpAndSettle();
+    }
+
+    await tester.tap(
+      find.text(AiQuestionSuggestions.similarIdea).hitTestable(),
+    );
+    await tester.pump();
+    await tester.tap(find.byTooltip('Send question'));
+    for (var i = 0; i < 100 && provider.suggestedQuestionTaps.isEmpty; i++) {
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 20)),
+      );
+      await tester.pump(const Duration(milliseconds: 20));
+    }
+
+    final count = provider.suggestedQuestionTaps.values.single;
+    expect(count.turn, SuggestedQuestionTurn.followUp);
+    expect(count.template, AiQuestionSuggestions.similarIdea);
+    // It does not move the question up a new chat's first questions.
+    expect(provider.suggestedQuestionTaps.keys.single, contains(':followUp:'));
   });
 
   testWidgets('a suggestion edited before it is sent counts as typed', (
@@ -238,6 +282,7 @@ void main() {
           language: 'ko',
           scope: TypedQuestionScope.word,
           source: SuggestedQuestionSource.fixed,
+          turn: SuggestedQuestionTurn.first,
         ),
       );
     }

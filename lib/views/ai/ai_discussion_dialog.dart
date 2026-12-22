@@ -994,6 +994,12 @@ class _AiDiscussionDialogState extends State<AiDiscussionDialog> {
     _pickedQuestion = null;
     _pickedSource = null;
 
+    // Before it is saved: a chat with no messages yet offered its first
+    // questions, and one with an answer offered follow-ups.
+    final turn = provider.getAiDiscussion(widget.discussionId).isEmpty
+        ? SuggestedQuestionTurn.first
+        : SuggestedQuestionTurn.followUp;
+
     _questionController.clear();
     setState(() {
       _sending = true;
@@ -1028,6 +1034,7 @@ class _AiDiscussionDialogState extends State<AiDiscussionDialog> {
             language: widget.targetLanguage,
             scope: _scope,
             source: tapped,
+            turn: turn,
           );
         } catch (_) {
           // Only a count; the answer still comes.

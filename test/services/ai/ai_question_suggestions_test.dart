@@ -117,6 +117,7 @@ void main() {
             language: 'zh-CN',
             scope: TypedQuestionScope.word,
             source: SuggestedQuestionSource.fixed,
+            turn: SuggestedQuestionTurn.first,
             now: DateTime.utc(2026, 12, 1, i),
           );
         }
@@ -500,6 +501,7 @@ void main() {
           language: 'ko',
           scope: TypedQuestionScope.word,
           source: SuggestedQuestionSource.fixed,
+          turn: SuggestedQuestionTurn.first,
           now: DateTime(2026, 12, 1, 9),
         );
       }

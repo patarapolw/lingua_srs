@@ -8,20 +8,27 @@ import 'ai_question_suggestions.dart';
 /// A question edited before it is sent counts as typed (`TypedQuestions`),
 /// and one offered because it was typed before counts there too, so neither
 /// is counted here. Counts are kept per language as typed questions are
-/// ([AiQuestionSuggestions.learnerKey]) and per chat kind.
+/// ([AiQuestionSuggestions.learnerKey]), per chat kind, and per turn: a
+/// new chat's first questions apart from the follow-ups after an answer.
 abstract final class SuggestedQuestionTaps {
   /// The id of the count [question] adds to. A fixed question has its own,
   /// from its text with [subject] (the chat's word or lesson title) taken
   /// out; the AI's questions share one per language and chat kind.
+  ///
+  /// A follow-up's id has [turn]'s name after [source]'s; a first
+  /// question's has none, so a count saved before turns were counted apart
+  /// keeps its id and is read as a first question's.
   static String id({
     required String language,
     required TypedQuestionScope scope,
     required SuggestedQuestionSource source,
+    SuggestedQuestionTurn turn = SuggestedQuestionTurn.first,
     String? template,
   }) => [
     AiQuestionSuggestions.learnerKey(language),
     scope.name,
     source.name,
+    if (turn != SuggestedQuestionTurn.first) turn.name,
     if (source == SuggestedQuestionSource.fixed)
       (template ?? '')
           .split(scope.placeholder)
@@ -46,13 +53,16 @@ abstract final class SuggestedQuestionTaps {
 
   /// The fixed [questions] of a chat about [subject] in [language], the one
   /// tapped most often there in the last [SuggestedQuestionTap.recentDays]
-  /// days first (#481). A tie goes to the one tapped last; questions not
-  /// tapped in that time keep their order, after the others. With no recent
-  /// taps, [questions] come back in their order.
+  /// days first (#481). Only taps on a new chat's first questions count:
+  /// a question tapped as a follow-up after an answer is not moved up the
+  /// first questions by it (#340). A tie goes to the one tapped last;
+  /// questions not tapped in that time keep their order, after the others.
+  /// With no recent taps, [questions] come back in their order.
   ///
-  /// The days run back from the latest tap on any fixed question of
-  /// [language] and [scope], not from today: after a break from a language,
-  /// its questions keep the order they had when the learner stopped.
+  /// The days run back from the latest first-question tap on any fixed
+  /// question of [language] and [scope], not from today: after a break from
+  /// a language, its questions keep the order they had when the learner
+  /// stopped.
   static List<String> mostTappedFirst(
     List<String> questions,
     Map<String, SuggestedQuestionTap> counts, {
@@ -65,7 +75,8 @@ abstract final class SuggestedQuestionTaps {
     for (final count in counts.values) {
       if (count.language != code ||
           count.scope != scope ||
-          count.source != SuggestedQuestionSource.fixed) {
+          count.source != SuggestedQuestionSource.fixed ||
+          count.turn != SuggestedQuestionTurn.first) {
         continue;
       }
       if (latest == null || count.lastUsed.isAfter(latest)) {
@@ -100,8 +111,9 @@ abstract final class SuggestedQuestionTaps {
     return [for (final index in order) questions[index]];
   }
 
-  /// [counts] with one more tap on [question], sent at [now] in a chat about
-  /// [subject]. [counts] is returned unchanged for an empty question.
+  /// [counts] with one more tap on [question], sent at [now] on [turn] of a
+  /// chat about [subject]. [counts] is returned unchanged for an empty
+  /// question.
   static Map<String, SuggestedQuestionTap> recordTap(
     Map<String, SuggestedQuestionTap> counts, {
     required String question,
@@ -109,6 +121,7 @@ abstract final class SuggestedQuestionTaps {
     required String language,
     required TypedQuestionScope scope,
     required SuggestedQuestionSource source,
+    required SuggestedQuestionTurn turn,
     required DateTime now,
   }) {
     if (AiQuestionSuggestions.questionKey(question).isEmpty) return counts;
@@ -120,6 +133,7 @@ abstract final class SuggestedQuestionTaps {
       language: code,
       scope: scope,
       source: source,
+      turn: turn,
       template: fixedText,
     );
     final existing = counts[key];
@@ -131,6 +145,7 @@ abstract final class SuggestedQuestionTaps {
             language: code,
             scope: scope,
             source: source,
+            turn: turn,
             template: fixedText,
             uses: 1,
             lastUsed: now,
