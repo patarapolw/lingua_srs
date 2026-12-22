@@ -22,14 +22,18 @@ void main() {
     for (var i = 0; i < count; i++) word(pieces, reviewed: reviewed),
   ];
 
-  List<RegroupLesson> plan(Iterable<VocabItem> words, Set<String> known) =>
-      LessonRegroup.plan(
-        words,
-        piecesOf: (word) => word.targetWord.split('').toSet(),
-        known: known,
-        isReviewed: (word) => !word.cardTargetToNative.isNewCard,
-        piecesName: 'characters',
-      );
+  List<RegroupLesson> plan(
+    Iterable<VocabItem> words,
+    Set<String> known, {
+    Map<VocabItem, String> sentences = const {},
+  }) => LessonRegroup.plan(
+    words,
+    piecesOf: (word) => word.targetWord.split('').toSet(),
+    known: known,
+    sentencePiecesOf: (word) => [?sentences[word]?.split('').toSet()],
+    isReviewed: (word) => !word.cardTargetToNative.isNewCard,
+    piecesName: 'characters',
+  );
 
   test('words go by tier: reviewed, then by the share of pieces known', () {
     final reviewed = many(25, '学生', reviewed: true);
@@ -73,6 +77,33 @@ void main() {
 
     expect(lessons.single.tier, RegroupTier.someKnown);
     expect(lessons.single.words, [twoThirds, half, third, ...filler]);
+  });
+
+  test('of the same share, new words with a sentence of known pieces come '
+      'first', () {
+    final half = word('安猫');
+    final halfWithSentence = word('安狗');
+    final twoThirds = word('安心狗');
+    final filler = many(20, '安猫狗');
+    final reviewed = [
+      ...many(20, '安', reviewed: true),
+      word('心', reviewed: true),
+    ];
+    final lessons = plan(
+      [half, halfWithSentence, ...filler, twoThirds, ...reviewed],
+      {'安', '心'},
+      sentences: {
+        half: '安猫很心',
+        halfWithSentence: '心安狗',
+        // Only new words: the reviewed ones keep their order.
+        reviewed.last: '安心',
+      },
+    );
+
+    expect(lessons.map((lesson) => lesson.words), [
+      reviewed,
+      [twoThirds, halfWithSentence, half, ...filler],
+    ]);
   });
 
   test('a tier of over 100 is split into lessons of nearly equal size', () {

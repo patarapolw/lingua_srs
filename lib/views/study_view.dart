@@ -161,6 +161,7 @@ class _StudyViewState extends _StudyViewStateBase
   @override
   Widget build(BuildContext context) {
     _noteCardOnScreen();
+    _noteSentenceOnScreen();
     // Stop audio the moment the review is left, not when the exit animation
     // ends and dispose() runs. This is tied to the route being popped, never
     // to layout, so rotating the device does not cut audio off.

@@ -5,6 +5,7 @@
 library;
 
 import '../../models/vocab_item.dart';
+import '../study/word_readiness.dart';
 
 /// The tiers a regroup sorts words into, in the order their lessons are
 /// listed. Saved on each lesson a regroup makes ([key], `Lesson.regroup`).
@@ -72,24 +73,26 @@ abstract final class LessonRegroup {
   /// The lessons [words] are regrouped into, in their tiers' order. A word
   /// is in [RegroupTier.reviewed] when [isReviewed]; otherwise by the share
   /// of its pieces ([piecesOf]) in [known]. Within a tier, words with the
-  /// larger share come first, then in the order of [words]. A word is in
-  /// one lesson however many times it is in [words] (by [VocabItem.id]).
+  /// larger share come first, as new cards do (`pickNewCards`); of those, new
+  /// words with a sentence whose other pieces are all known
+  /// ([sentencePiecesOf], [hasKnownSentence]); then in the order of [words].
+  /// A word is in one lesson however many times it is in [words] (by
+  /// [VocabItem.id]).
   /// [piecesName] names the pieces in the tier of new ones.
   static List<RegroupLesson> plan(
     Iterable<VocabItem> words, {
     required Set<String> Function(VocabItem word) piecesOf,
     required Set<String> known,
+    required Iterable<Set<String>> Function(VocabItem word) sentencePiecesOf,
     required bool Function(VocabItem word) isReviewed,
     required String piecesName,
   }) {
     final seen = <String>{};
-    final byTier = <RegroupTier, List<(VocabItem, double)>>{};
+    final byTier = <RegroupTier, List<(VocabItem, double, int)>>{};
     for (final word in words) {
       if (!seen.add(word.id)) continue;
       final pieces = piecesOf(word);
-      final share = pieces.isEmpty
-          ? 0.0
-          : pieces.where(known.contains).length / pieces.length;
+      final share = knownShare(pieces, known);
       final tier = isReviewed(word)
           ? RegroupTier.reviewed
           : share == 1
@@ -97,19 +100,30 @@ abstract final class LessonRegroup {
           : share > 0
           ? RegroupTier.someKnown
           : RegroupTier.newPieces;
-      byTier.putIfAbsent(tier, () => []).add((word, share));
+      final knownSentence =
+          tier != RegroupTier.reviewed &&
+          pieces.isNotEmpty &&
+          hasKnownSentence(pieces, sentencePiecesOf(word), known);
+      byTier.putIfAbsent(tier, () => []).add((
+        word,
+        share,
+        knownSentence ? 1 : 0,
+      ));
     }
-    // Larger shares first, keeping the order of [words] among equals.
+    // Larger shares first, then known sentences, keeping the order of
+    // [words] among equals.
     final tiers = <(RegroupTier, List<VocabItem>)>[
       for (final tier in RegroupTier.values)
         if (byTier[tier] case final entries?)
           (
             tier,
             [
-              for (final (_, (word, _))
+              for (final (_, (word, _, _))
                   in [...entries.indexed]..sort((a, b) {
                     final byShare = b.$2.$2.compareTo(a.$2.$2);
-                    return byShare != 0 ? byShare : a.$1.compareTo(b.$1);
+                    if (byShare != 0) return byShare;
+                    final bySentence = b.$2.$3.compareTo(a.$2.$3);
+                    return bySentence != 0 ? bySentence : a.$1.compareTo(b.$1);
                   }))
                 word,
             ],

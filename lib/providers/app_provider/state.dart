@@ -119,6 +119,11 @@ abstract class _AppProviderState extends ChangeNotifier
   /// of the review of every lesson at ([NewCardLesson]).
   Map<String, NewCardLesson> _newCardLessons = {};
 
+  /// The sentences review cards have shown, by the language of the card's
+  /// lesson ([Lesson.languageKey]), then by sentence id (#584). Per device:
+  /// kept in backups, not synced yet.
+  Map<String, Map<String, SeenSentence>> _seenSentences = {};
+
   bool _syncing = false;
 
   DateTime? _lastSyncedAt;
@@ -225,6 +230,12 @@ abstract class _AppProviderState extends ChangeNotifier
   void _reuseExistingVocabProgress(List<VocabItem> imported, String lessonId);
   List<Lesson> _orderedLessons();
   Set<String> _knownPiecesOf(String? language);
+  Iterable<Set<String>> _sentencePiecesOf(
+    VocabItem vocab,
+    LanguageSupport support,
+  );
+  List<Sentence> getSentencesForVocab(VocabItem vocab);
+  void _followSeenSentences(Map<String, String> redirect);
   Map<String, VocabItem> _newVocabProgressIndex();
   bool _moveAiDiscussions(Set<String> absorbedIds, String survivorId);
   void _mergeImportedLesson(

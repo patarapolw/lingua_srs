@@ -232,8 +232,9 @@ mixin _StudyArea on _AppProviderState {
 
     // Continue from the lesson whose new cards the user last started
     // directly, not necessarily the topmost one. Each lesson's new cards are
-    // shuffled, interleaved across parts of speech, with words of known
-    // pieces (Chinese characters) first ([pickNewCards]).
+    // shuffled, interleaved across parts of speech, with words of sentences
+    // already seen and of known pieces (Chinese characters) first
+    // ([pickNewCards]).
     final newCardLimit = remainingNewCards24hOf(language);
     yield null;
     final orderedLessons = _orderedLessons();
@@ -250,6 +251,14 @@ mixin _StudyArea on _AppProviderState {
         ? _knownPiecesOf(language)
         : const <String>{};
     yield null;
+    final seen = SentenceWords();
+    if (newCardLimit > 0) {
+      for (final (i, text) in _seenSentenceTextsOf(language).indexed) {
+        seen.add(text);
+        if (i % 128 == 127) yield null;
+      }
+    }
+    yield null;
     final newCards = <StudyCardItem>[];
     for (final lesson in prioritizedLessons) {
       if (newCards.length >= newCardLimit) break;
@@ -264,6 +273,7 @@ mixin _StudyArea on _AppProviderState {
           count: newCardLimit - newCards.length,
           language: lesson.languageKey,
           known: known,
+          seen: seen,
           rand: rand,
         ),
       );
@@ -353,13 +363,73 @@ mixin _StudyArea on _AppProviderState {
     vocab.traditional,
   ];
 
+  /// The pieces of each sentence linked to [vocab]. Not those of other pool
+  /// sentences with the word, which a review falls back to: finding them
+  /// goes over the whole pool.
+  @override
+  Iterable<Set<String>> _sentencePiecesOf(
+    VocabItem vocab,
+    LanguageSupport support,
+  ) =>
+      getSentencesForVocab(vocab)
+          .map((sentence) => support.knownPieces([sentence.targetText]));
+
+  /// The sentences review cards of [language] have shown, by sentence id.
+  Map<String, SeenSentence> seenSentencesOf(String? language) =>
+      Map.unmodifiable(_seenSentences[language] ?? const {});
+
+  /// Records that a review card of a lesson of [language] showed [sentence]
+  /// with its answer (#584). Nothing on screen depends on it, so it notifies
+  /// no one.
+  Future<void> recordSentenceShown(
+    Sentence sentence, {
+    required String language,
+    DateTime? at,
+  }) async {
+    final now = at ?? DateTime.now();
+    final seen = _seenSentences.putIfAbsent(language, () => {});
+    seen[sentence.id] =
+        seen[sentence.id]?.shownAt(now) ??
+        SeenSentence(lastShown: now, count: 1);
+    await StorageService.saveSeenSentences(_seenSentences);
+  }
+
+  /// Moves what is recorded of sentences merged away to the ones they were
+  /// merged into ([redirect], from id to id).
+  @override
+  void _followSeenSentences(Map<String, String> redirect) {
+    var changed = false;
+    for (final seen in _seenSentences.values) {
+      for (final MapEntry(key: from, value: to) in redirect.entries) {
+        final moved = seen.remove(from);
+        if (moved == null) continue;
+        seen[to] = seen[to]?.joinedWith(moved) ?? moved;
+        changed = true;
+      }
+    }
+    if (changed) unawaited(StorageService.saveSeenSentences(_seenSentences));
+  }
+
+  /// The text of the sentences seen on review cards of [language], to find
+  /// words in ([SentenceWords]); none in a language without pieces, whose
+  /// new cards are shuffled.
+  Iterable<String> _seenSentenceTextsOf(String? language) => [
+    if (LanguageSupport.of(language).hasKnownPieces)
+      for (final id in _seenSentences[language]?.keys ?? const <String>[])
+        ?getSentenceById(id)?.targetText,
+  ];
+
   /// The first [count] of [items], new cards of a lesson of [language], as
-  /// [pickNewCards] orders them with [known] ([_knownPiecesOf]).
+  /// [pickNewCards] orders them with [known] ([_knownPiecesOf]) and [seen]
+  /// ([_seenSentenceTextsOf]). Another new card of a word already reviewed
+  /// isn't put first for being in a seen sentence: its own sentence was
+  /// seen in that review, so such cards would go before every new word.
   List<StudyCardItem> _pickNewCards(
     Iterable<StudyCardItem> items, {
     required int count,
     required String language,
     required Set<String> known,
+    required SentenceWords seen,
     required Random rand,
   }) {
     final support = LanguageSupport.of(language);
@@ -368,6 +438,9 @@ mixin _StudyArea on _AppProviderState {
       count: count,
       piecesOf: (item) => support.knownPieces(_writtenForms(item.vocab)),
       known: known,
+      sentencePiecesOf: (item) => _sentencePiecesOf(item.vocab, support),
+      inSeenSentence: (item) =>
+          !item.vocab.isReviewed && seen.hasAny(_writtenForms(item.vocab)),
       groupOf: AppProvider.posKeyOf,
       rand: rand,
     );
@@ -394,6 +467,7 @@ mixin _StudyArea on _AppProviderState {
             count: count,
             language: language,
             known: _knownPiecesOf(language),
+            seen: SentenceWords(_seenSentenceTextsOf(language)),
             rand: Random(),
           );
     if (newCards.isEmpty) return const [];

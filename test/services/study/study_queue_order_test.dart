@@ -404,12 +404,19 @@ void main() {
       List<String> words, {
       required int count,
       Set<String> known = const {},
+      Map<String, List<String>> sentences = const {},
+      Set<String> seen = const {},
       int seed = 1,
     }) => pickNewCards(
       words,
       count: count,
       piecesOf: (word) => word.split('').toSet(),
       known: known,
+      sentencePiecesOf: (word) => [
+        for (final sentence in sentences[word] ?? const <String>[])
+          sentence.split('').toSet(),
+      ],
+      inSeenSentence: seen.contains,
       groupOf: (word) => '${word.length}',
       rand: Random(seed),
     );
@@ -422,6 +429,40 @@ void main() {
         final picked = pick(words, count: 3, known: {'安', '心'}, seed: seed);
         expect(picked.take(2), unorderedEquals(['心安', '安']));
         expect(picked.last, '安静');
+      }
+    });
+
+    test('of the same share, a word with a sentence of known pieces comes '
+        'first', () {
+      for (var seed = 0; seed < 20; seed++) {
+        // 安's sentence has only 我, which is known, besides 安; 心安's has 很,
+        // which isn't. 猫's is known too, but 猫 has a smaller share.
+        final picked = pick(
+          words,
+          count: 5,
+          known: {'安', '心', '我'},
+          sentences: {
+            '心安': ['我很心安'],
+            '安': ['很安', '我安'],
+            '猫': ['我猫'],
+          },
+          seed: seed,
+        );
+        expect(picked.take(4), ['安', '心安', '安静', '猫']);
+      }
+    });
+
+    test('words of seen sentences come before a larger share', () {
+      for (var seed = 0; seed < 20; seed++) {
+        final picked = pick(
+          words,
+          count: 3,
+          known: {'安', '心'},
+          seen: {'小狗', '安静'},
+          seed: seed,
+        );
+        expect(picked.take(2), ['安静', '小狗']);
+        expect(picked.last, anyOf('心安', '安'));
       }
     });
 

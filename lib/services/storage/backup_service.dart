@@ -63,6 +63,7 @@ class BackupService {
     _keyReviewLog,
     _keyQuestionLog,
     'lingua_srs_suggested_question_taps',
+    'lingua_srs_seen_sentences',
     'lingua_srs_lesson_hierarchy_order',
     'lingua_srs_lesson_folder_expansion',
   };
@@ -360,6 +361,14 @@ class BackupService {
       );
       if (suggestedQuestionTaps != null) {
         StorageService.parseSuggestedQuestionTaps(suggestedQuestionTaps);
+      }
+
+      final seenSentences = _decodePreference(
+        preferences,
+        'lingua_srs_seen_sentences',
+      );
+      if (seenSentences != null) {
+        StorageService.parseSeenSentences(seenSentences);
       }
 
       final hierarchyOrder = _decodePreference(

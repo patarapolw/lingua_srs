@@ -270,6 +270,7 @@ mixin _SessionArea on _StudyViewStateBase {
     _learnNewCardIds.clear();
     _mergeDuplicates.clear();
     _followedItems.clear();
+    _notedSentences.clear();
     if (_cramMode == CramMode.learnNew) {
       _learnNewCardIds.addAll([
         for (final item in queue)
