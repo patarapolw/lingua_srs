@@ -5,8 +5,9 @@ import { expect } from '../../../support/app.mjs';
 import { readingLesson } from '../../../support/lessons.mjs';
 
 /// Whether the checked answer on a reading card's back is in view in full:
-/// its *Your answer* title and its Right or Wrong between the top of the
-/// window and the rating buttons, which it must not fall under (#470).
+/// its *Your answer* title (*Answer* on a narrow card, #579) and its Right
+/// or Wrong between the top of the window and the rating buttons, which it
+/// must not fall under (#470).
 async function answerInFull(app) {
   return app.page.evaluate(() => {
     const nodes = [...document.querySelectorAll('flt-semantics')]
@@ -16,7 +17,7 @@ async function answerInFull(app) {
       nodes
         .filter((n) => pattern.test(n.label))
         .sort((a, b) => a.rect.width * a.rect.height - b.rect.width * b.rect.height)[0];
-    const title = smallest(/Your answer/);
+    const title = smallest(/Your answer|^Answer/m);
     const verdict = smallest(/Right|Wrong/);
     const again = smallest(/^Again/);
     if (!title || !verdict || !again) return false;
