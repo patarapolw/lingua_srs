@@ -1,6 +1,7 @@
 import '../../models/ai_discussion_message.dart';
 import '../../models/lesson.dart';
 import '../../models/saved_time.dart';
+import '../../models/seen_sentence.dart';
 import '../../models/sentence.dart';
 import '../../models/shared_vocab.dart';
 import '../../models/srs_card.dart';
@@ -33,6 +34,7 @@ class SyncAppData {
     this.aiInstructions = '',
     Map<String, String>? languageAiInstructions,
     Map<String, NewCardLesson>? newCardLessons,
+    this.seenSentences = const {},
   }) : splitHistory = splitHistory ?? [],
        languageAiInstructions = languageAiInstructions ?? {},
        newCardLessons = newCardLessons ?? {},
@@ -73,6 +75,10 @@ class SyncAppData {
   /// `Lesson.languageKey` (#225).
   Map<String, NewCardLesson> newCardLessons;
 
+  /// The sentences review cards have shown, by `Lesson.languageKey`, then
+  /// sentence id (#584).
+  Map<String, Map<String, SeenSentence>> seenSentences;
+
   /// Other devices' `activity` records, by local id (`<device id>:<day>`).
   Map<String, Map<String, dynamic>> remoteActivity;
 }
@@ -89,6 +95,7 @@ enum SyncAppPart {
   settings,
   remoteActivity,
   newCardLessons,
+  seenSentences,
 }
 
 /// Applies pulled records to the app's state: the reverse of
@@ -417,6 +424,31 @@ abstract final class SyncApplier {
       }
       changed.add(SyncAppPart.newCardLessons);
       data.newCardLessons = next;
+    }
+
+    final seenSentences = ofKind(SyncKinds.seenSentence);
+    if (seenSentences.isNotEmpty) {
+      final next = {
+        for (final MapEntry(:key, :value) in data.seenSentences.entries)
+          key: {...value},
+      };
+      for (final entry in seenSentences.entries) {
+        final colon = entry.key.indexOf(':');
+        final pulled = SeenSentence.fromJson(entry.value);
+        // Never deleted ([SyncKinds.keptWhenUnused]); one that can't be read
+        // is skipped.
+        if (colon <= 0 || pulled == null) continue;
+        final seen = next.putIfAbsent(
+          Lesson.languageKeyOf(entry.key.substring(0, colon)),
+          () => {},
+        );
+        final id = entry.key.substring(colon + 1);
+        // Ours too, whichever record is newer: the engine pushes the joined
+        // one back when it differs from the pulled one.
+        seen[id] = seen[id]?.syncedWith(pulled) ?? pulled;
+      }
+      changed.add(SyncAppPart.seenSentences);
+      data.seenSentences = next;
     }
 
     for (final entry in ofKind(SyncKinds.activity).entries) {

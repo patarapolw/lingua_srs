@@ -1,5 +1,7 @@
 import 'dart:math';
 
+import 'word_readiness.dart';
+
 /// How many reviews of already-seen cards a day starts with before any new
 /// card is mixed in.
 const int reviewsBeforeNewCards = 10;
@@ -38,34 +40,55 @@ List<T> interleaveByGroup<T>(
 }
 
 /// The first [count] of [items], new cards, in the order a review takes
-/// them: those with the largest share of their pieces ([piecesOf], such as
-/// Chinese characters) in [known] first. Cards with the same share are
-/// shuffled and interleaved by group ([interleaveByGroup]). With nothing
-/// known, or no pieces, as in a language without them, all have the same
-/// share, so this is [interleaveByGroup] of them all.
+/// them:
+///
+/// 1. those whose word is in a sentence already seen on a review card
+///    ([inSeenSentence]);
+/// 2. those with the largest share of their pieces ([piecesOf], such as
+///    Chinese characters) in [known];
+/// 3. those with a sentence whose other pieces are all known
+///    ([sentencePiecesOf], [hasKnownSentence]).
+///
+/// Cards equal in all three are shuffled and interleaved by group
+/// ([interleaveByGroup]). With nothing seen or known, or no pieces, as in a
+/// language without them, all are equal, so this is [interleaveByGroup] of
+/// them all.
 List<T> pickNewCards<T>(
   Iterable<T> items, {
   required int count,
   required Set<String> Function(T item) piecesOf,
   required Set<String> known,
+  required Iterable<Set<String>> Function(T item) sentencePiecesOf,
+  required bool Function(T item) inSeenSentence,
   required String Function(T item) groupOf,
   required Random rand,
 }) {
-  final byShare = <double, List<T>>{};
+  final byRank = <(int, double, int), List<T>>{};
   for (final item in items) {
     final pieces = known.isEmpty ? const <String>{} : piecesOf(item);
-    final share = pieces.isEmpty
-        ? 0.0
-        : pieces.where(known.contains).length / pieces.length;
-    byShare.putIfAbsent(share, () => []).add(item);
+    final rank = (
+      inSeenSentence(item) ? 1 : 0,
+      knownShare(pieces, known),
+      pieces.isNotEmpty &&
+              hasKnownSentence(pieces, sentencePiecesOf(item), known)
+          ? 1
+          : 0,
+    );
+    byRank.putIfAbsent(rank, () => []).add(item);
   }
-  final shares = byShare.keys.toList()..sort((a, b) => b.compareTo(a));
+  final ranks = byRank.keys.toList()
+    ..sort((a, b) {
+      final bySeen = b.$1.compareTo(a.$1);
+      if (bySeen != 0) return bySeen;
+      final byShare = b.$2.compareTo(a.$2);
+      return byShare != 0 ? byShare : b.$3.compareTo(a.$3);
+    });
   final picked = <T>[];
-  for (final share in shares) {
+  for (final rank in ranks) {
     if (picked.length >= count) break;
     picked.addAll(
       interleaveByGroup(
-        byShare[share]!,
+        byRank[rank]!,
         groupOf,
         rand,
       ).take(count - picked.length),

@@ -244,11 +244,14 @@ class LanguageSupport {
   /// The pieces of a word's written [forms] that a learner comes to know
   /// word by word, such as the Chinese characters of 安心. New cards come
   /// first when their pieces are in words already reviewed (the study
-  /// queue's `pickNewCards`), so that 安心 comes after 安静 and 小心. Empty by
-  /// default: new cards are shuffled.
+  /// queue's `pickNewCards`), so that 安心 comes after 安静 and 小心. Those of a
+  /// sentence say whether it has only known ones. Empty by default: new cards
+  /// are shuffled.
   Set<String> knownPieces(Iterable<String> forms) => const {};
 
-  /// Whether words of this language have [knownPieces].
+  /// Whether words of this language have [knownPieces]. New words of such a
+  /// language are also looked for, by their plain text, in the sentences
+  /// review cards have shown (`SentenceWords`).
   bool get hasKnownPieces => false;
 
   /// What [knownPieces] are called, as *Regroup words* names its lessons

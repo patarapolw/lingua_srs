@@ -23,6 +23,26 @@ mixin _RatingArea on _StudyViewStateBase {
     _answerShownAt = null;
   }
 
+  /// Records the sentence on screen as seen (#584), once its card shows the
+  /// answer, and so the whole sentence. Called on every build, so it covers
+  /// each way a sentence gets there: the answer shown, the sentence changed,
+  /// or swapped by an edit. A preview is not a review, so it records none.
+  void _noteSentenceOnScreen() {
+    if (_isPreview || !_isAnswerRevealed || _currentIndex >= _queue.length) {
+      return;
+    }
+    final item = _queue[_currentIndex];
+    final sentence = item.sentence;
+    if (sentence == null) return;
+    if (!_notedSentences.putIfAbsent(item, () => {}).add(sentence.id)) return;
+    unawaited(
+      _provider.recordSentenceShown(
+        sentence,
+        language: item.lesson.languageKey,
+      ),
+    );
+  }
+
   /// What the review log needs from this screen about rating [item] now.
   /// The times are null when the answer was never shown, as after Undo.
   ReviewLogContext _reviewLogContext(StudyCardItem item) {

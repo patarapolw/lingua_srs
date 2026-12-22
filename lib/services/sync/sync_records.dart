@@ -8,6 +8,7 @@ import '../study/new_card_lesson.dart';
 import '../../models/ai_discussion_message.dart';
 import '../../models/lesson.dart';
 import '../../models/saved_time.dart';
+import '../../models/seen_sentence.dart';
 import '../../models/sentence.dart';
 import '../../models/shared_vocab.dart';
 import '../../models/srs_card.dart';
@@ -69,6 +70,14 @@ abstract final class SyncKinds {
   /// One per language: the lesson its new cards go on from (#225).
   static const newCardLesson = 'new_card_lesson';
 
+  /// One per language and sentence a review card has shown (#584), by
+  /// [seenSentenceId].
+  static const seenSentence = 'seen_sentence';
+
+  /// The local id of a [seenSentence] record: `<Lesson.languageKey>:<id>`.
+  static String seenSentenceId(String language, String sentenceId) =>
+      '$language:$sentenceId';
+
   /// One per language that has its own size, by `Lesson.languageKey`: the
   /// 24-hour review limit (`size`, null for no limit). Apart from `settings`,
   /// so a change in one language never overwrites another's (#494).
@@ -86,8 +95,10 @@ abstract final class SyncKinds {
   static const pack = 'pack';
 
   /// Kept when nothing uses them any more: whether a word is still used
-  /// depends on every device, so removing one could lose progress.
-  static const keptWhenUnused = {vocab, card};
+  /// depends on every device, so removing one could lose progress. A seen
+  /// sentence's record is dropped here once its sentence is gone, which may
+  /// only be because the sentence itself wasn't pulled yet.
+  static const keptWhenUnused = {vocab, card, seenSentence};
 
   /// A change made on this device and not pushed yet is kept over a pulled
   /// deletion, however their times compare. Another device deletes a
@@ -190,6 +201,7 @@ abstract final class SyncSnapshot {
     required List<DateTime> reviewTimestamps,
     LanguageActivity? languageActivity,
     Map<String, NewCardLesson> newCardLessons = const {},
+    Map<String, Map<String, SeenSentence>> seenSentences = const {},
     required String deviceId,
   }) {
     final records = <SyncRecordKey, Map<String, dynamic> Function()>{};
@@ -272,6 +284,15 @@ abstract final class SyncSnapshot {
     for (final entry in newCardLessons.entries) {
       add(SyncKinds.newCardLesson, entry.key, entry.value.toJson);
     }
+    for (final MapEntry(key: language, value: seen) in seenSentences.entries) {
+      for (final MapEntry(key: id, value: record) in seen.entries) {
+        add(
+          SyncKinds.seenSentence,
+          SyncKinds.seenSentenceId(language, id),
+          record.toJson,
+        );
+      }
+    }
 
     for (final entry in dailyReviewCounts.entries) {
       final day = _dayKey(entry.key);
@@ -323,8 +344,8 @@ abstract final class SyncSnapshot {
 
   /// When the record [key] with [data] last really changed, in milliseconds,
   /// as far as its contents tell: a card's last review, a discussion's last
-  /// message, when a typed question was last used, or when a language's new
-  /// cards last started in a lesson. 0 when they do not tell, so a copy already on the server
+  /// message, when a typed question was last used, when a language's new
+  /// cards last started in a lesson, or when a sentence was last shown. 0 when they do not tell, so a copy already on the server
   /// wins over it.
   static int knownChangeTime(SyncRecordKey key, Map<String, dynamic> data) {
     int at(Object? value) => value is String
@@ -337,6 +358,8 @@ abstract final class SyncSnapshot {
         return at(data['lastUsed']);
       case SyncKinds.newCardLesson:
         return at(data['at']);
+      case SyncKinds.seenSentence:
+        return at(data['lastShown']);
       case SyncKinds.discussion:
         final messages = data['messages'];
         if (messages is! List) return 0;

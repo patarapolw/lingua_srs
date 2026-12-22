@@ -43,6 +43,7 @@ mixin _RegroupArea on _AppProviderState {
         word.traditional,
       ]),
       known: _knownPiecesOf(language),
+      sentencePiecesOf: (word) => _sentencePiecesOf(word, support),
       isReviewed: (word) => word.isReviewed,
       piecesName: support.knownPiecesName,
     );

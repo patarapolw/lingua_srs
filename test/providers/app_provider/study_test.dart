@@ -1,5 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lingua_srs/models/lesson.dart';
+import 'package:lingua_srs/models/seen_sentence.dart';
+import 'package:lingua_srs/models/sentence.dart';
 import 'package:lingua_srs/models/srs_card.dart';
 import 'package:lingua_srs/models/vocab_item.dart';
 import 'package:lingua_srs/providers/app_provider.dart';
@@ -562,6 +564,171 @@ void main() {
       await provider.setMaxNewCards24h(null);
       // 静 is known now, but no word left has it; 小狗 and 猫 tie.
       expect(newWords(provider.getStudyQueue()), unorderedEquals(['猫', '小狗']));
+    });
+
+    /// Adds [text] to the pool, linked to [word] of the lesson if given.
+    Future<Sentence> addSentence(String text, {String? word}) async {
+      final sentence = await provider.addSentenceToPool(
+        Sentence(targetText: text, translationText: 'meaning of $text'),
+      );
+      if (word != null) {
+        await provider.linkSentenceToVocab(
+          lesson.vocabularies.firstWhere((v) => v.targetWord == word),
+          sentence.id,
+        );
+      }
+      return sentence;
+    }
+
+    test('a word of a sentence seen on a review card comes first', () async {
+      final sentence = await addSentence('安心的小狗。');
+      await provider.setMaxNewCards24h(2);
+      expect(newWords(provider.getStudyQueue()), ['心安', '安静']);
+
+      await provider.recordSentenceShown(
+        sentence,
+        language: lesson.languageKey,
+      );
+      for (var i = 0; i < 10; i++) {
+        expect(newWords(provider.getStudyQueue()), ['小狗', '心安']);
+        expect(newWords(provider.getLearnNewQueue(lesson.id)), ['小狗', '心安']);
+      }
+    });
+
+    test('a one-character word in a seen sentence does not', () async {
+      final sentence = await addSentence('猫头鹰。');
+      await provider.recordSentenceShown(
+        sentence,
+        language: lesson.languageKey,
+      );
+      expect(newWords(provider.getStudyQueue()), ['心安']);
+    });
+
+    test('another card of a reviewed word does not', () async {
+      final pleco = provider.lessons.first;
+      pleco.vocabularies.single.cardNativeToTarget.isEnabled = true;
+      pleco.vocabularies.add(
+        VocabItem(targetWord: '小狗', translation: 'dog', pos: 'noun'),
+      );
+      for (final text in ['我安心了。', '一只小狗。']) {
+        await provider.recordSentenceShown(
+          await addSentence(text),
+          language: lesson.languageKey,
+        );
+      }
+      for (var i = 0; i < 10; i++) {
+        expect(newWords(provider.getLearnNewQueue(pleco.id)), ['小狗']);
+      }
+    });
+
+    test('of words of known characters, one whose sentence is of known '
+        'characters comes first', () async {
+      lesson.vocabularies.add(
+        VocabItem(targetWord: '安安心心', translation: 'calm', pos: 'noun'),
+      );
+      await addSentence('他很心安。', word: '心安');
+      await addSentence('安安心心，安心！', word: '安安心心');
+      for (var i = 0; i < 10; i++) {
+        expect(newWords(provider.getStudyQueue()), ['安安心心']);
+      }
+    });
+
+    test('seen sentences are counted, and kept after a restart', () async {
+      final sentence = await addSentence('安心的小狗。');
+      final gone = await addSentence('再见。');
+      final language = lesson.languageKey;
+      final first = DateTime.utc(2026, 12, 21, 10);
+      final last = DateTime.utc(2026, 12, 22, 10);
+      for (final at in [first, last]) {
+        await provider.recordSentenceShown(
+          sentence,
+          language: language,
+          at: at,
+        );
+      }
+      await provider.recordSentenceShown(gone, language: language, at: last);
+      await provider.deleteSentenceFromPool(gone);
+
+      final restarted = AppProvider();
+      addTearDown(restarted.dispose);
+      while (restarted.isLoading) {
+        await Future<void>.delayed(const Duration(milliseconds: 10));
+      }
+      // Without the deleted sentence's.
+      expect(restarted.seenSentencesOf(language), {
+        sentence.id: SeenSentence(lastShown: last.toLocal(), count: 2),
+      });
+    });
+
+    test('a sentence merged into another takes its record along', () async {
+      final language = lesson.languageKey;
+      final a = await addSentence('安心的小狗。');
+      final b = await addSentence('安心的小猫。');
+      final first = DateTime(2026, 12, 21);
+      final last = DateTime(2026, 12, 22);
+      await provider.recordSentenceShown(a, language: language, at: last);
+      await provider.recordSentenceShown(b, language: language, at: first);
+
+      // Edited to be the same sentence, the two become one.
+      final kept = await provider.updateSentenceInPool(
+        b
+          ..targetText = a.targetText
+          ..translationText = a.translationText,
+      );
+      expect(provider.seenSentencesOf(language), {
+        kept.id: SeenSentence(lastShown: last, count: 2),
+      });
+    });
+
+    test('a sentence seen on another device counts here', () async {
+      final sentence = await addSentence('安心的小狗。');
+      final language = lesson.languageKey;
+      final seen = SeenSentence(lastShown: DateTime(2026, 12, 22), count: 1);
+      expect(newWords(provider.getStudyQueue()), ['心安']);
+
+      await provider.apply('device-a', {
+        SyncRecordKey(
+          SyncKinds.seenSentence,
+          SyncKinds.seenSentenceId(language, sentence.id),
+        ): seen
+            .toJson(),
+      });
+
+      expect(newWords(provider.getStudyQueue()), ['小狗']);
+      expect(provider.seenSentencesOf(language), {sentence.id: seen});
+      expect(await StorageService.loadSeenSentences(), {
+        language: {sentence.id: seen},
+      });
+    });
+
+    test('each language keeps its own seen sentences', () async {
+      final taiwan = Lesson(
+        targetLanguage: 'zh-TW',
+        title: 'Taiwan',
+        vocabularies: [
+          for (final word in ['安心', '小狗'])
+            VocabItem(targetWord: word, translation: word, pos: 'noun'),
+        ],
+      );
+      taiwan.vocabularies.first.cardTargetToNative
+        ..status = SrsStatus.review
+        ..lastReviewed = DateTime.now()
+        ..dueDate = DateTime.now().add(const Duration(days: 30));
+      taiwan.vocabularies.add(
+        VocabItem(targetWord: '心安', translation: 'x', pos: 'noun'),
+      );
+      provider.lessons.add(taiwan);
+      final sentence = await addSentence('安心的小狗。');
+      final at = DateTime.utc(2026, 12, 22, 10);
+      await provider.recordSentenceShown(
+        sentence,
+        language: lesson.languageKey,
+        at: at,
+      );
+
+      expect(provider.seenSentencesOf(taiwan.languageKey), isEmpty);
+      expect(newWords(provider.getLearnNewQueue(taiwan.id)), ['心安']);
+      expect(newWords(provider.getLearnNewQueue(lesson.id)), ['小狗']);
     });
   });
 }

@@ -15,6 +15,7 @@ import '../languages/han_locale.dart';
 import '../languages/language_support.dart';
 import '../models/ai_discussion_message.dart';
 import '../models/lesson.dart';
+import '../models/seen_sentence.dart';
 import '../models/sentence.dart';
 import '../models/shared_vocab.dart';
 import '../models/srs_card.dart';
@@ -49,6 +50,7 @@ import '../services/storage/backup_service.dart';
 import '../services/storage/leftover_data.dart';
 import '../services/storage/storage_service.dart';
 import '../services/study/study_queue_order.dart';
+import '../services/study/word_readiness.dart';
 import '../services/sync/sync_account_service.dart';
 import '../services/update/update_check.dart';
 import '../services/sync/sync_apply.dart';
@@ -254,6 +256,17 @@ class AppProvider extends _AppProviderState
       for (final entry in (await StorageService.loadNewCardLessons()).entries)
         Lesson.languageKeyOf(entry.key): entry.value,
     };
+    _seenSentences = {};
+    for (final MapEntry(:key, :value)
+        in (await StorageService.loadSeenSentences()).entries) {
+      final seen = _seenSentences.putIfAbsent(
+        Lesson.languageKeyOf(key),
+        () => {},
+      );
+      for (final MapEntry(key: id, value: record) in value.entries) {
+        seen[id] = seen[id]?.joinedWith(record) ?? record;
+      }
+    }
     _lessons = await StorageService.loadLessons();
     // Before anything saves lessons, which would count as a change today.
     await BackupSchedule.settleFirstStart(hasLessons: _lessons.isNotEmpty);
@@ -287,6 +300,10 @@ class AppProvider extends _AppProviderState
     // Here rather than at the first lookup, which a review makes as it
     // opens, in the frame that shows it (#403).
     _indexSentences();
+    // Sentences deleted since; the next save leaves them out.
+    for (final seen in _seenSentences.values) {
+      seen.removeWhere((id, _) => _indexedSentence(id) == null);
+    }
     // On the web, with the spinner still up: else Korean and Chinese text
     // shows as tofu on each screen until its fonts arrive. Each Han
     // language's own font first, so Flutter's fallback isn't asked for the

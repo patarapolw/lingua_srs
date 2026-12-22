@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lingua_srs/models/ai_discussion_message.dart';
 import 'package:lingua_srs/models/lesson.dart';
+import 'package:lingua_srs/models/seen_sentence.dart';
 import 'package:lingua_srs/models/sentence.dart';
 import 'package:lingua_srs/models/srs_card.dart';
 import 'package:lingua_srs/models/vocab_item.dart';
@@ -53,6 +54,7 @@ Map<SyncRecordKey, Map<String, dynamic>> _snapshot(
   dailyReviewCounts: dailyReviewCounts,
   reviewTimestamps: const [],
   newCardLessons: data.newCardLessons,
+  seenSentences: data.seenSentences,
   deviceId: data.deviceId,
 );
 
@@ -461,6 +463,92 @@ void main() {
       });
 
       expect(target.newCardLessons, {'ko': at('l1', 9)});
+    });
+  });
+
+  group('sentences seen on review cards (#584)', () {
+    SeenSentence seen(int hour, int count) => SeenSentence(
+      lastShown: DateTime.utc(2026, 12, 22, hour).toLocal(),
+      count: count,
+    );
+
+    test('are one record per language and sentence', () {
+      final data = _empty('device-a')
+        ..seenSentences = {
+          'zh-cn': {'s1': seen(9, 2)},
+          'zh-tw': {'s1': seen(10, 1)},
+        };
+
+      final records = _snapshot(data);
+
+      expect(records[const SyncRecordKey('seen_sentence', 'zh-cn:s1')], {
+        'lastShown': '2026-12-22T09:00:00.000Z',
+        'count': 2,
+      });
+      expect(
+        records[const SyncRecordKey('seen_sentence', 'zh-tw:s1')]?['count'],
+        1,
+      );
+    });
+
+    test('a pulled one joins ours, and other languages are kept', () {
+      final target = _empty('device-b')
+        ..seenSentences = {
+          'zh-cn': {'s1': seen(12, 1), 's2': seen(8, 1)},
+          'zh-tw': {'s1': seen(7, 1)},
+        };
+
+      final changed = SyncApplier.apply(target, {
+        const SyncRecordKey(SyncKinds.seenSentence, 'zh-cn:s1'): seen(
+          10,
+          4,
+        ).toJson(),
+        const SyncRecordKey(SyncKinds.seenSentence, 'zh-cn:s3'): {'count': 0},
+      });
+
+      expect(changed, {SyncAppPart.seenSentences});
+      expect(target.seenSentences, {
+        'zh-cn': {'s1': seen(12, 4), 's2': seen(8, 1)},
+        'zh-tw': {'s1': seen(7, 1)},
+      });
+    });
+
+    test('two devices end with every sentence either saw, and one dropped '
+        'on a device is not deleted from the other', () async {
+      var now = DateTime.utc(2026, 12, 22, 12).millisecondsSinceEpoch;
+      int clock() => now += 1000;
+      final worker = FakeWorker();
+      final cipher = await SyncRecordCipher.create(List.filled(32, 7));
+      final a = _AppDevice('device-a', worker, cipher, clock);
+      final b = _AppDevice('device-b', worker, cipher, clock);
+      a.data.seenSentences = {
+        'zh-cn': {'both': seen(9, 5), 'a': seen(9, 1)},
+      };
+      b.data.seenSentences = {
+        'zh-cn': {'both': seen(11, 2), 'b': seen(11, 1)},
+        'ko': {'k': seen(11, 1)},
+      };
+
+      for (final device in [a, b, a, b]) {
+        await device.sync();
+      }
+      final all = {
+        'zh-cn': {'both': seen(11, 5), 'a': seen(9, 1), 'b': seen(11, 1)},
+        'ko': {'k': seen(11, 1)},
+      };
+      expect(a.data.seenSentences, all);
+      expect(b.data.seenSentences, all);
+
+      // As a start does for a sentence that isn't in the pool.
+      a.data.seenSentences = {
+        for (final MapEntry(:key, :value) in all.entries)
+          key: {...value}..remove('b'),
+      };
+      for (final device in [a, b, a]) {
+        await device.sync();
+      }
+      expect(b.data.seenSentences, all);
+      expect(a.data.seenSentences['zh-cn'], isNot(contains('b')));
     });
   });
 

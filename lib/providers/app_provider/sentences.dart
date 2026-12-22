@@ -48,6 +48,7 @@ mixin _SentencesArea on _AppProviderState {
     for (final vocab in _lessons.expand((lesson) => lesson.vocabularies)) {
       _redirectSentences(vocab, redirectedIds);
     }
+    _followSeenSentences(redirectedIds);
     _sentences = [
       for (final sentence in _sentences)
         if (kept.contains(sentence)) sentence,
@@ -177,6 +178,7 @@ mixin _SentencesArea on _AppProviderState {
     _sentenceIndexById = byId;
   }
 
+  @override
   List<Sentence> getSentencesForVocab(VocabItem vocab) {
     return vocab.sentenceIds
         .map((id) => getSentenceById(id))
@@ -335,6 +337,7 @@ mixin _SentencesArea on _AppProviderState {
         for (final vocab in _lessons.expand((lesson) => lesson.vocabularies)) {
           _redirectSentences(vocab, redirect);
         }
+        _followSeenSentences(redirect);
         _sentences.removeWhere((sentence) {
           final remove =
               !identical(sentence, canonical) &&

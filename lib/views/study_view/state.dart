@@ -59,6 +59,11 @@ abstract class _StudyViewStateBase extends State<StudyView> {
   DateTime? _frontShownAt;
   DateTime? _answerShownAt;
 
+  // The sentences each card of the session has shown with its answer, so that
+  // turning a card over again, or going back to it, doesn't record them
+  // twice. By item: a repeat after Again is an item of its own.
+  final Map<StudyCardItem, Set<String>> _notedSentences = Map.identity();
+
   final FocusNode _keyboardFocusNode = FocusNode();
 
   // Held so dispose() can stop audio without a BuildContext lookup.

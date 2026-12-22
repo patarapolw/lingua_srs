@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:lingua_srs/models/lesson.dart';
 import 'package:lingua_srs/models/question_offer_entry.dart';
 import 'package:lingua_srs/models/review_log_entry.dart';
+import 'package:lingua_srs/models/seen_sentence.dart';
 import 'package:lingua_srs/models/sentence.dart';
 import 'package:lingua_srs/models/srs_card.dart';
 import 'package:lingua_srs/models/suggested_question_tap.dart';
@@ -457,6 +458,40 @@ void main() {
       'preferences': {
         'lingua_srs_typed_questions': jsonEncode({
           'ko:word:x': {'template': 'x'},
+        }),
+        'lingua_srs_sentences': '[]',
+      },
+      'lessonMarkdown': {},
+    });
+
+    await expectLater(
+      BackupService.restoreBackup(backup),
+      throwsFormatException,
+    );
+  });
+
+  test('seen sentences come back from a backup', () async {
+    final seen = {
+      'zh': {'s1': SeenSentence(lastShown: DateTime(2026, 12, 22), count: 3)},
+    };
+    await StorageService.saveSeenSentences(seen);
+    final backup = await BackupService.createBackup();
+    await StorageService.saveSeenSentences({});
+
+    await BackupService.restoreBackup(backup);
+
+    expect(await StorageService.loadSeenSentences(), seen);
+  });
+
+  test('restore rejects seen sentences it cannot read', () async {
+    final backup = jsonEncode({
+      'format': 'lingua_srs_backup',
+      'version': 1,
+      'preferences': {
+        'lingua_srs_seen_sentences': jsonEncode({
+          'zh': {
+            's1': {'count': 3},
+          },
         }),
         'lingua_srs_sentences': '[]',
       },

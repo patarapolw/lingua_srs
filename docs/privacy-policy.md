@@ -16,7 +16,7 @@ Contact this address with questions about this policy or to ask for your data to
 
 The app keeps these on your device only:
 
-- **Lessons and study data**: lessons and their Markdown, words, sentences, notes, study progress and review history, merge history, the questions you typed in AI chats, how often you tapped each suggested question, and your settings.
+- **Lessons and study data**: lessons and their Markdown, words, sentences, notes, study progress and review history, merge history, the questions you typed in AI chats, how often you tapped each suggested question, which example sentences your review cards have shown, and your settings.
 - **AI chats**: the conversations you have with the AI, saved so you can come back to them.
 - **Audio and image caches**: copies of audio and images downloaded for your lessons, so they play and show offline.
 - **Your DeepSeek API key, sync sign-in and the sync encryption keys**: kept in the device's secure storage (the system keychain or its equivalent). The web demo has no keychain: see [Web demo](#web-demo).
@@ -48,7 +48,7 @@ When you create a sync account, the server stores:
 
 ### Your synced data
 
-While you are signed in, the app syncs your lessons, words, sentences, progress, study activity, AI chats, typed questions, lesson order and some settings. Everything is encrypted on your device before it is sent (end-to-end encryption), with a key that never leaves your devices. The server stores it, but cannot read it.
+While you are signed in, the app syncs your lessons, words, sentences, progress, study activity, AI chats, typed questions, which example sentences your review cards have shown, lesson order and some settings. Everything is encrypted on your device before it is sent (end-to-end encryption), with a key that never leaves your devices. The server stores it, but cannot read it.
 
 What the server can see:
 

@@ -18,6 +18,7 @@ import '../../models/lesson.dart';
 import '../../models/question_offer_entry.dart';
 import '../../models/review_log_entry.dart';
 import '../../models/saved_time.dart';
+import '../../models/seen_sentence.dart';
 import '../../models/sentence.dart';
 import '../../models/shared_vocab.dart';
 import '../../models/srs_card.dart';
@@ -88,6 +89,7 @@ class StorageService {
   static const String _keyActivityRestLanguage =
       'lingua_srs_activity_rest_language';
   static const String _keyNewCardLessons = 'lingua_srs_new_card_lessons';
+  static const String _keySeenSentences = 'lingua_srs_seen_sentences';
   static const String _keyNewCardLessonsGuessed =
       'lingua_srs_new_card_lessons_guessed';
 
@@ -1138,6 +1140,63 @@ class StorageService {
       );
     }
   }
+
+  /// The sentences review cards have shown, by language (a
+  /// `Lesson.languageKey`) and sentence id.
+  static Future<Map<String, Map<String, SeenSentence>>>
+  loadSeenSentences() async {
+    final prefs = await SharedPreferences.getInstance();
+    final json = prefs.getString(_keySeenSentences);
+    if (json == null || json.isEmpty) return {};
+    try {
+      return parseSeenSentences(jsonDecode(json));
+    } on FormatException {
+      // Only orders new cards; starting again is better than failing to load.
+      return {};
+    }
+  }
+
+  /// [decoded] as stored by [saveSeenSentences]. Throws a [FormatException]
+  /// when it is not.
+  static Map<String, Map<String, SeenSentence>> parseSeenSentences(
+    Object? decoded,
+  ) {
+    if (decoded is! Map || decoded.values.any((value) => value is! Map)) {
+      throw const FormatException('Seen sentences must be maps by language.');
+    }
+    return {
+      for (final MapEntry(key: language, value: seen) in decoded.entries)
+        '$language': {
+          for (final MapEntry(key: id, :value) in (seen as Map).entries)
+            '$id':
+                SeenSentence.fromJson(value) ??
+                (throw const FormatException('Invalid seen sentence.')),
+        },
+    };
+  }
+
+  /// Saves [sentences], as each card that shows its answer does. A record is
+  /// never changed in place, so its JSON is kept with it, and a save encodes
+  /// only the new one, not the thousands a library collects.
+  static Future<void> saveSeenSentences(
+    Map<String, Map<String, SeenSentence>> sentences,
+  ) async {
+    final prefs = await SharedPreferences.getInstance();
+    String object<T>(Map<String, T> map, String Function(T value) encode) =>
+        '{${[for (final MapEntry(:key, :value) in map.entries) '${jsonEncode(key)}:${encode(value)}'].join(',')}}';
+    await prefs.setString(
+      _keySeenSentences,
+      object(
+        sentences,
+        (seen) => object(
+          seen,
+          (record) => _encodedSeen[record] ??= jsonEncode(record.toJson()),
+        ),
+      ),
+    );
+  }
+
+  static final Expando<String> _encodedSeen = Expando('encoded seen sentence');
 
   /// Whether the first guess of [NewCardLesson.guess] was made, once, for a
   /// library from before these were recorded.
