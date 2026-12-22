@@ -170,6 +170,10 @@ void main() {
           find.textContaining('other lessons keep their progress'),
           findsOneWidget,
         );
+        expect(
+          find.textContaining('come back if you import the word again'),
+          findsOneWidget,
+        );
         for (final text in [box, chatBox]) {
           expect(
             tester.renderObject<RenderParagraph>(text).didExceedMaxLines,

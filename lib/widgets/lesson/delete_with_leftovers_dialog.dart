@@ -66,9 +66,7 @@ class _DeleteWithLeftoversDialogState
     final leftovers = widget.leftovers;
     final sentenceCount = leftovers.sentenceIds.length;
     final chatCount = leftovers.discussionIds.length;
-    final comeBack = widget.ofWord
-        ? 'the word if you import it'
-        : 'the words if you import them';
+    final words = widget.ofWord ? 'the word' : 'the words';
     return AlertDialog(
       title: Text(widget.title),
       content: SingleChildScrollView(
@@ -113,7 +111,7 @@ class _DeleteWithLeftoversDialogState
                 ),
                 subtitle: Text(
                   '${chatCount == 1 ? 'It' : 'They'} will '
-                  '${_removeChats ? 'be deleted' : 'stay, and come back with $comeBack again'} '
+                  '${_removeChats ? 'be deleted' : 'stay, and come back if you import $words again'} '
                   '(${formatDataSize(leftovers.discussionBytes)}).',
                 ),
               ),

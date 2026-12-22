@@ -136,8 +136,8 @@ void main() {
     );
     expect(
       find.text(
-        'It will stay, and come back with the words if you import them '
-        'again (300 B).',
+        'It will stay, and come back if you import the words again '
+        '(300 B).',
       ),
       findsOneWidget,
     );
