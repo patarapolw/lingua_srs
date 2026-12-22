@@ -69,7 +69,10 @@ vocabulary:
   ) async {
     await openOnly(tester, lesson('食べる', 'たべる'), CardDirection.wordToReading);
 
-    expect(toggle, findsOneWidget);
+    expect(
+      find.descendant(of: toggle, matching: find.text('あ')),
+      findsOneWidget,
+    );
     await tester.enterText(field, 'taberu');
     await tester.pump();
     expect(typed(tester), 'たべる');
@@ -104,6 +107,11 @@ vocabulary:
       cards: onyomi
 ''', CardDirection.wordToOnyomi);
 
+    // Its button says what it turns letters into.
+    expect(
+      find.descendant(of: toggle, matching: find.text('ア')),
+      findsOneWidget,
+    );
     await tester.enterText(field, 'shoku');
     await tester.pump();
     expect(typed(tester), 'ショク');

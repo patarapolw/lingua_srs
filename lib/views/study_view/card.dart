@@ -345,7 +345,7 @@ mixin _CardArea on _StudyViewStateBase {
     final katakana = item.card.direction.answer == CardAnswer.onyomi;
     final provider = context.read<AppProvider>();
     return TypedConversion(
-      label: input.label,
+      label: input.label(katakana: katakana),
       name: input.name,
       on: provider.kanaInput,
       onChanged: (on) async {

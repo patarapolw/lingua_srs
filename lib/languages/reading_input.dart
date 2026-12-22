@@ -8,8 +8,9 @@ import 'package:flutter/services.dart';
 abstract class ReadingInput {
   const ReadingInput();
 
-  /// The text of the answer box's button that turns it on and off (`あ`).
-  String get label;
+  /// The text of the answer box's button that turns it on and off: `あ`,
+  /// or `ア` where it turns letters into [katakana].
+  String label({bool katakana = false});
 
   /// What it does, as the button's tooltip names it (`Romaji to kana`).
   String get name;

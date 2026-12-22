@@ -24,7 +24,7 @@ class RomajiInput extends ReadingInput {
   static const _kit = KanaKit();
 
   @override
-  String get label => 'あ';
+  String label({bool katakana = false}) => katakana ? 'ア' : 'あ';
 
   @override
   String get name => 'Romaji to kana';

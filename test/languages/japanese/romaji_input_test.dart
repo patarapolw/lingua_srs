@@ -56,6 +56,11 @@ void main() {
     expect(type('kit', submit: true), 'きt');
   });
 
+  test('its button says hiragana or katakana', () {
+    expect(input.label(), 'あ');
+    expect(input.label(katakana: true), 'ア');
+  });
+
   test('capitals and on\'yomi cards give katakana', () {
     expect(type('SHOKU'), 'ショク');
     expect(type('shoku', katakana: true), 'ショク');
