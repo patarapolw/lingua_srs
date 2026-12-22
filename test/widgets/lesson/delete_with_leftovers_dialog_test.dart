@@ -71,7 +71,7 @@ void main() {
         reason: label,
       );
     }
-    for (final size in ['2 KB.', '300 B.']) {
+    for (final size in ['(2 KB)', '(300 B)']) {
       final text = find.textContaining(size);
       expect(
         tester.renderObject<RenderParagraph>(text).didExceedMaxLines,
@@ -99,9 +99,9 @@ void main() {
     await open(tester, both, (choice) => result = choice);
 
     expect(find.text('2 sentences used only by this lesson'), findsOneWidget);
-    expect(find.textContaining('2 KB.'), findsOneWidget);
+    expect(find.textContaining('(2 KB)'), findsOneWidget);
     expect(find.text('1 AI chat on words in no other lesson'), findsOneWidget);
-    expect(find.textContaining('300 B.'), findsOneWidget);
+    expect(find.textContaining('(300 B)'), findsOneWidget);
     expect(
       tester
           .widgetList<CheckboxListTile>(find.byType(CheckboxListTile))
@@ -123,6 +123,34 @@ void main() {
     await tester.tap(find.text('Delete lesson'));
     await tester.pumpAndSettle();
     expect(result, (removeSentences: false, removeChats: false));
+  });
+
+  testWidgets('the line under a box says what will happen as it is ticked', (
+    tester,
+  ) async {
+    await open(tester, both, (_) {});
+
+    expect(
+      find.text('They will be deleted from the Sentence Pool (2 KB).'),
+      findsOneWidget,
+    );
+    expect(
+      find.text(
+        'It will stay, and come back with the words if you import them '
+        'again (300 B).',
+      ),
+      findsOneWidget,
+    );
+
+    await tester.tap(find.text('2 sentences used only by this lesson'));
+    await tester.tap(find.text('1 AI chat on words in no other lesson'));
+    await tester.pump();
+
+    expect(
+      find.text('They will stay in the Sentence Pool (2 KB).'),
+      findsOneWidget,
+    );
+    expect(find.text('It will be deleted (300 B).'), findsOneWidget);
   });
 
   testWidgets('only the kinds left behind get a box', (tester) async {

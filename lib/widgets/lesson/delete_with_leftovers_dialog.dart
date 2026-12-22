@@ -10,7 +10,8 @@ typedef LeftoverChoice = ({bool removeSentences, bool removeChats});
 /// leaves sentences or AI chats behind ([leftovers]), each kind gets a box to
 /// remove it too. The sentences' box starts ticked: they came with what is
 /// deleted, so they go with it. The chats' box starts unticked, as they are
-/// the person's own (#353). [owner] names what is deleted in those boxes
+/// the person's own (#353). Under each box, a line says what will happen
+/// to them as it is ticked now. [owner] names what is deleted in those boxes
 /// ("this lesson"); [ofWord] words the chats' box for a single word. Returns
 /// null if cancelled.
 Future<LeftoverChoice?> showDeleteWithLeftoversDialog(
@@ -65,6 +66,9 @@ class _DeleteWithLeftoversDialogState
     final leftovers = widget.leftovers;
     final sentenceCount = leftovers.sentenceIds.length;
     final chatCount = leftovers.discussionIds.length;
+    final comeBack = widget.ofWord
+        ? 'the word if you import it'
+        : 'the words if you import them';
     return AlertDialog(
       title: Text(widget.title),
       content: SingleChildScrollView(
@@ -90,8 +94,10 @@ class _DeleteWithLeftoversDialogState
                   'used only by ${widget.owner}',
                 ),
                 subtitle: Text(
-                  '${formatDataSize(leftovers.sentenceBytes)}. Kept, they '
-                  'stay in the Sentence Pool.',
+                  '${sentenceCount == 1 ? 'It' : 'They'} will '
+                  '${_removeSentences ? 'be deleted from' : 'stay in'} '
+                  'the Sentence Pool '
+                  '(${formatDataSize(leftovers.sentenceBytes)}).',
                 ),
               ),
             if (chatCount > 0)
@@ -106,8 +112,9 @@ class _DeleteWithLeftoversDialogState
                   '${widget.ofWord ? 'about this word' : 'on words in no other lesson'}',
                 ),
                 subtitle: Text(
-                  '${formatDataSize(leftovers.discussionBytes)}. Kept, they '
-                  'come back with the ${widget.ofWord ? 'word if you import it' : 'words if you import them'} again.',
+                  '${chatCount == 1 ? 'It' : 'They'} will '
+                  '${_removeChats ? 'be deleted' : 'stay, and come back with $comeBack again'} '
+                  '(${formatDataSize(leftovers.discussionBytes)}).',
                 ),
               ),
           ],
