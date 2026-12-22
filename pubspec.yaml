@@ -87,6 +87,12 @@ dev_dependencies:
     sdk: flutter
   integration_test:
     sdk: flutter
+  # For test/services/web_smoke_test.dart: `flutter test --platform chrome`
+  # registers no web plugins, so the test registers flutter_secure_storage's
+  # itself, as the web build's plugin registrant does.
+  flutter_web_plugins:
+    sdk: flutter
+  flutter_secure_storage_web: ^2.1.1
 
   # The "flutter_lints" package below contains a set of recommended lints to
   # encourage good coding practices. The lint set provided by the package is

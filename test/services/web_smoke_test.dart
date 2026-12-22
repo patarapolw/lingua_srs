@@ -4,7 +4,9 @@
 @TestOn('browser')
 library;
 
+import 'package:flutter_secure_storage_web/flutter_secure_storage_web.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:flutter_web_plugins/flutter_web_plugins.dart';
 import 'package:lingua_srs/providers/app_provider.dart';
 import 'package:lingua_srs/services/storage/library_store.dart';
 import 'package:lingua_srs/services/storage/storage_service.dart';
@@ -16,6 +18,11 @@ import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
+  // `flutter test --platform chrome` registers no web plugins, unlike the
+  // web build, so calls to flutter_secure_storage, which keeps the DeepSeek
+  // key (#443), would never be answered and the provider never loads.
+  setUpAll(() => FlutterSecureStorageWeb.registerWith(webPluginRegistrar));
+
   // Each test opens the library's database again.
   tearDown(LibraryStore.closeForTesting);
 
