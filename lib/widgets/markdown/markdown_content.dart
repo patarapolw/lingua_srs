@@ -9,6 +9,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../../languages/note_formats.dart';
 import '../audio/audio_button.dart';
+import '../touch_scroll_over_text.dart';
 import 'cached_markdown_image.dart';
 import 'markdown_details.dart';
 import 'markdown_heading.dart';
@@ -327,7 +328,7 @@ class MarkdownContent extends StatelessWidget {
           imageBuilder: buildImage,
         );
 
-    return MarkdownBody(
+    final body = MarkdownBody(
       data: normalized,
       selectable: selectable,
       // The renderer's own default is the toolbar of the deprecated
@@ -354,6 +355,7 @@ class MarkdownContent extends StatelessWidget {
       },
       imageBuilder: buildImage,
     );
+    return selectable ? TouchScrollOverText(child: body) : body;
   }
 }
 
