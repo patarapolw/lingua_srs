@@ -659,6 +659,28 @@ vocabulary:
         'Add "行" (row; line of business; firm, a sense that has a long '
         'gloss) as a new word';
 
+    testWidgets('a sense split off before says so when the chat opens again', (
+      tester,
+    ) async {
+      final (provider, xing) = await chatOfXing(tester);
+      final lesson = provider.lessons.firstWhere(
+        (lesson) => lesson.title == 'Split senses',
+      );
+      await tester.runAsync(() async {
+        // Saved with another meaning than the AI gave it.
+        final hang = xing.copyAsNewWord()..translation = 'row';
+        await provider.addVocabToLesson(lesson.id, hang);
+        await provider.recordSplit(
+          original: xing,
+          word: hang,
+          lessonId: lesson.id,
+          suggestion: NewWordSuggestions.fromAnswer(answer),
+        );
+      });
+      await openChat(tester, provider, xing);
+      expect(find.text('Added "行" as a new word.'), findsOneWidget);
+    });
+
     testWidgets('the copy has the new sense, and saving keeps 行 as it was', (
       tester,
     ) async {

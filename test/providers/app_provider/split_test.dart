@@ -1,4 +1,8 @@
+import 'dart:convert';
+
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
 import 'package:lingua_srs/models/lesson.dart';
 import 'package:lingua_srs/models/sentence.dart';
 import 'package:lingua_srs/models/vocab_item.dart';
@@ -124,6 +128,86 @@ void main() {
     expect(provider.isSplitPair(hang.id, xing.id), isTrue);
     expect(provider.isSplitPair(xing.id, 'other'), isFalse);
     expect(provider.isSplitPair(xing.id, xing.id), isFalse);
+  });
+
+  group('later AI suggestions', () {
+    test('know the words split apart, from any of them', () async {
+      expect(provider.splitSensesOf(xing.id), isEmpty);
+      final (hang, _, _) = await splitHang();
+      final able = xing.copyAsNewWord()..translation = 'capable';
+      await provider.addVocabToLesson(lesson.id, able);
+      await provider.recordSplit(
+        original: xing,
+        word: able,
+        lessonId: lesson.id,
+      );
+      List<String> senses(VocabItem word) => [
+        for (final sense in provider.splitSensesOf(word.id)) sense.meaning,
+      ];
+      expect(senses(xing), ['row', 'capable']);
+      // Two words split off the same one.
+      expect(senses(hang), ['to walk; to go', 'capable']);
+
+      // As it is saved now, and gone once deleted.
+      hang.translation = 'row; line';
+      expect(senses(xing), ['row; line', 'capable']);
+      lesson.vocabularies.remove(able);
+      expect(senses(xing), ['row; line']);
+    });
+
+    test('a sense already split off is known by what the AI called it, or '
+        'by what was saved', () async {
+      NewWordSuggestion sense(String meaning) => (
+        word: '行',
+        meaning: meaning,
+        reading: null,
+        kanji: null,
+        notes: '',
+        savedExamples: const [],
+        newExamples: const [],
+      );
+      expect(provider.isSplitOff(xing.id, _hang), isFalse);
+      final (_, record, _) = await splitHang();
+      expect(provider.isSplitOff(xing.id, _hang), isTrue);
+      expect(provider.isSplitOff(xing.id, sense('Row')), isTrue);
+      expect(provider.isSplitOff(xing.id, sense('capable')), isFalse);
+      await provider.undoSplit(record.id);
+      expect(provider.isSplitOff(xing.id, _hang), isFalse);
+    });
+
+    test('Split off another sense leaves them out', () async {
+      await splitHang();
+      await provider.setDeepSeekApiKey('k');
+      late String asked;
+      final client = MockClient((request) async {
+        asked = utf8.decode(request.bodyBytes);
+        final content = jsonEncode({
+          'new_words': [
+            {'target': '行', 'meaning': 'row; firm', 'reading': 'hang2'},
+            {'target': '行', 'meaning': 'capable'},
+          ],
+        });
+        return http.Response.bytes(
+          utf8.encode(
+            jsonEncode({
+              'choices': [
+                {
+                  'message': {'content': content},
+                },
+              ],
+            }),
+          ),
+          200,
+        );
+      });
+      final senses = await provider.suggestOtherSenses(
+        xing,
+        savedExamples: const [],
+        client: client,
+      );
+      expect(asked, contains('already has these other senses'));
+      expect([for (final sense in senses) sense.meaning], ['capable']);
+    });
   });
 
   test(
@@ -367,6 +451,26 @@ void main() {
       await provider.undoSplit(record.id);
       expect(xing.variants, '衎');
       expect(xing.traditional, '行走');
+    });
+
+    test('gives the new word its hint, kept after a restart', () async {
+      final (hang, record, _) = await splitHang();
+      await provider.updateOriginalAfterSplit(
+        record.id,
+        meaning: 'to walk',
+        reading: 'xing2',
+        details: {'targetToNativeHint': 'movement'},
+        newWordDetails: {'targetToNativeHint': 'in a bank'},
+      );
+      expect(hang.cardTargetToNative.frontHint, 'in a bank');
+      expect(xing.cardTargetToNative.frontHint, 'movement');
+      final again = await reload();
+      addTearDown(again.dispose);
+      final words = again.lessons.single.vocabularies;
+      expect(
+        [for (final word in words) word.cardTargetToNative.frontHint],
+        ['movement', 'in a bank'],
+      );
     });
 
     test('changes its part of speech and hints, and undo puts back '

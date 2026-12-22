@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lingua_srs/models/sentence.dart';
 import 'package:lingua_srs/models/vocab_item.dart';
+import 'package:lingua_srs/models/vocab_split_record.dart';
 import 'package:lingua_srs/services/ai/lesson_ai_prompt.dart';
 import 'package:lingua_srs/services/ai/new_word_suggestions.dart';
 import 'package:lingua_srs/services/ai/word_ai_prompt.dart';
@@ -141,6 +142,38 @@ void main() {
       const mentioned = 'or you mention one as another common meaning';
       expect(prompt(first: true), contains(mentioned));
       expect(prompt(first: false), isNot(contains(mentioned)));
+    });
+
+    test('are told which senses are already split off (#478)', () {
+      const split = [
+        SplitSense(word: '行', meaning: 'row; firm', reading: 'hang2'),
+      ];
+      const listed = '- "行" (hang2): "row; firm"';
+      String prompt(List<String>? saved, List<SplitSense> splitSenses) =>
+          WordAiPrompt.systemPrompt(
+            targetLanguage: 'zh-CN',
+            meaningLanguage: 'en',
+            targetWord: '行',
+            translation: 'to walk',
+            savedExamples: saved,
+            splitSenses: splitSenses,
+          );
+      expect(prompt(const [], split), contains(listed));
+      expect(prompt(const [], const []), isNot(contains('already has these')));
+      // No new word can be added: nothing to leave out.
+      expect(prompt(null, split), isNot(contains(listed)));
+
+      String senses(List<SplitSense> splitSenses) =>
+          NewWordSuggestions.otherSensesMessages(
+            targetLanguage: 'zh-CN',
+            meaningLanguage: 'en',
+            targetWord: '行',
+            translation: 'to walk',
+            savedExamples: const [],
+            splitSenses: splitSenses,
+          ).first.content;
+      expect(senses(split), contains(listed));
+      expect(senses(const []), isNot(contains('already has these')));
     });
 
     test('numbers the saved examples from 1', () {

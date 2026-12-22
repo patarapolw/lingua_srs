@@ -1,10 +1,16 @@
+import 'dart:async';
+import 'dart:convert';
+
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
 import 'package:lingua_srs/models/lesson.dart';
 import 'package:lingua_srs/models/sentence.dart';
 import 'package:lingua_srs/models/vocab_item.dart';
 import 'package:lingua_srs/models/vocab_split_record.dart';
 import 'package:lingua_srs/providers/app_provider.dart';
+import 'package:lingua_srs/services/ai/split_update_suggestions.dart';
 import 'package:lingua_srs/views/vocab/split_update_dialog.dart';
 import 'package:lingua_srs/views/vocab/vocab_edit_dialog.dart';
 import 'package:material_ui/material_ui.dart';
@@ -310,6 +316,272 @@ vocabulary:
     await tester.pumpAndSettle();
     expect(find.text('Update after split…'), findsNothing);
     expect(find.text('Undo split…'), findsOneWidget);
+  });
+
+  group('Suggest changes', () {
+    final curry = Sentence(
+      id: 'curry',
+      targetText: 'このカレーは辛い。',
+      translationText: 'This curry is spicy.',
+    );
+    final work = Sentence(
+      id: 'work',
+      targetText: '仕事が辛い。',
+      translationText: 'Work is hard.',
+    );
+    VocabItem karai() => VocabItem(
+      id: 'karai',
+      targetWord: '辛い',
+      translation: 'spicy; painful',
+      reading: 'からい / つらい',
+      variants: '鹹い / 辛い',
+      pos: 'adjectives',
+    );
+    VocabItem tsurai() => VocabItem(
+      id: 'tsurai',
+      targetWord: '辛い',
+      translation: 'painful',
+      reading: 'つらい',
+      pos: 'adjectives',
+    );
+    final record = VocabSplitRecord(
+      id: 's',
+      createdAt: DateTime.utc(2026),
+      source: VocabSplitRecord.sourceAi,
+      originalId: 'karai',
+      original: const SplitSense(word: '辛い', meaning: 'spicy; painful'),
+      newId: 'tsurai',
+      lessonId: 'l',
+      saved: const SplitSense(word: '辛い', meaning: 'painful', reading: 'つらい'),
+    );
+    const suggestion = SplitUpdateSuggestion(
+      meaning: 'spicy',
+      reading: 'からい',
+      forms: {'variants': '鹹い'},
+      tts: 'からい',
+      hint: 'taste',
+      newWordHint: 'feeling',
+      examples: {'curry': false, 'work': true},
+    );
+
+    Future<void> open(
+      WidgetTester tester, {
+      required Future<SplitUpdateSuggestion> Function()? suggest,
+      VocabItem? original,
+      void Function(SplitOriginalChange? change)? onResult,
+    }) => openDialog(
+      tester,
+      () => SplitUpdateDialog(
+        record: record,
+        original: original ?? karai(),
+        newWord: tsurai(),
+        examples: [curry, work],
+        suggest: suggest,
+      ),
+      (result) => onResult?.call(result as SplitOriginalChange?),
+    );
+
+    String text(WidgetTester tester, String key) => tester
+        .widget<TextField>(find.byKey(ValueKey('split-update-$key')))
+        .controller!
+        .text;
+    bool? tick(WidgetTester tester, String id) => tester
+        .widget<CheckboxListTile>(
+          find.byKey(ValueKey('split-update-example-$id')),
+        )
+        .value;
+
+    testWidgets('fills in every field and tick, says what was there, and '
+        'saves only on Save', (tester) async {
+      SplitOriginalChange? change;
+      await open(
+        tester,
+        suggest: () async => suggestion,
+        onResult: (result) => change = result,
+      );
+      expect(find.byKey(const ValueKey('split-update-tts')), findsNothing);
+      await tester.tap(find.text('Suggest changes'));
+      await tester.pumpAndSettle();
+
+      expect(text(tester, 'meaning'), 'spicy');
+      expect(text(tester, 'reading'), 'からい');
+      expect(text(tester, 'variants'), '鹹い');
+      expect(text(tester, 'tts'), 'からい');
+      expect(text(tester, 'targetToNativeHint'), 'taste');
+      expect(text(tester, 'new-hint'), 'feeling');
+      expect(tick(tester, 'curry'), isFalse);
+      expect(tick(tester, 'work'), isTrue);
+      expect(find.textContaining('Was: spicy; painful'), findsOneWidget);
+      expect(find.textContaining('Was: からい / つらい'), findsOneWidget);
+      expect(find.textContaining('Filled in by the AI'), findsOneWidget);
+      expect(change, isNull);
+
+      await tester.tap(find.widgetWithText(FilledButton, 'Save'));
+      await tester.pumpAndSettle();
+      expect(change!.meaning, 'spicy');
+      expect(change!.reading, 'からい');
+      expect(change!.forms, {'variants': '鹹い'});
+      expect(change!.ttsText, 'からい');
+      expect(change!.details['targetToNativeHint'], 'taste');
+      expect(change!.newWordDetails, {'targetToNativeHint': 'feeling'});
+      expect(change!.move, ['work']);
+    });
+
+    testWidgets('leaves what the learner changed, and a hint already there', (
+      tester,
+    ) async {
+      await open(
+        tester,
+        suggest: () async => suggestion,
+        original: karai()..disambiguation = 'flavour',
+      );
+      await tester.enterText(
+        find.byKey(const ValueKey('split-update-meaning')),
+        'hot (food)',
+      );
+      final workTile = find.byKey(const ValueKey('split-update-example-work'));
+      await tester.ensureVisible(workTile);
+      await tester.tap(workTile);
+      await tester.pump();
+      await tester.ensureVisible(find.text('Suggest changes'));
+      await tester.tap(find.text('Suggest changes'));
+      await tester.pumpAndSettle();
+
+      expect(text(tester, 'meaning'), 'hot (food)');
+      expect(tick(tester, 'work'), isFalse);
+      expect(tick(tester, 'curry'), isFalse);
+      expect(text(tester, 'hint'), 'flavour');
+      // The new word's goes in the same field, for both directions.
+      expect(text(tester, 'new-hint'), 'feeling');
+      expect(text(tester, 'reading'), 'からい');
+    });
+
+    testWidgets('waits, and offers it again after an error', (tester) async {
+      var asked = 0;
+      final first = Completer<SplitUpdateSuggestion>();
+      await open(
+        tester,
+        suggest: () => ++asked == 1 ? first.future : Future.value(suggestion),
+      );
+      await tester.tap(find.text('Suggest changes'));
+      await tester.pump();
+      expect(find.byType(CircularProgressIndicator), findsOneWidget);
+      first.completeError(const FormatException('no answer'));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('Could not get suggestions'), findsOneWidget);
+      expect(text(tester, 'meaning'), 'spicy; painful');
+
+      await tester.tap(find.text('Suggest changes'));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('Could not get suggestions'), findsNothing);
+      expect(text(tester, 'meaning'), 'spicy');
+    });
+
+    testWidgets('without AI there is no button, and the hints are typed in', (
+      tester,
+    ) async {
+      SplitOriginalChange? change;
+      await open(tester, suggest: null, onResult: (r) => change = r);
+      expect(find.text('Suggest changes'), findsNothing);
+      await tester.enterText(
+        find.byKey(const ValueKey('split-update-new-hint')),
+        'feeling',
+      );
+      await tester.tap(find.widgetWithText(FilledButton, 'Save'));
+      await tester.pumpAndSettle();
+      expect(change!.newWordDetails, {'targetToNativeHint': 'feeling'});
+      expect(change!.meaning, 'spicy; painful');
+    });
+
+    for (final (name, size, scale) in [
+      ('a phone with large text', const Size(360, 640), 1.3),
+      ('the foldable unfolded', const Size(750, 832), 1.0),
+      ('the foldable on its side', const Size(832, 750), 1.0),
+      ('a desktop window', const Size(1440, 900), 1.0),
+    ]) {
+      testWidgets('fits $name once filled in', (tester) async {
+        tester.view.physicalSize = size;
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(tester.view.reset);
+        tester.platformDispatcher.textScaleFactorTestValue = scale;
+        addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+        await open(tester, suggest: () async => suggestion);
+        await tester.tap(find.text('Suggest changes'));
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull);
+        for (final finder in [
+          find.textContaining('Was: spicy; painful'),
+          find.textContaining('Hints tell the two'),
+          find.text('Suggest changes'),
+          find.textContaining('Filled in by the AI'),
+        ]) {
+          await tester.ensureVisible(finder);
+          await tester.pumpAndSettle();
+          final rect = tester.getRect(finder);
+          expect(rect.left, greaterThanOrEqualTo(0));
+          expect(rect.right, lessThanOrEqualTo(size.width));
+          expect(
+            tester
+                .renderObject<RenderParagraph>(
+                  find.descendant(of: finder, matching: find.byType(RichText)),
+                )
+                .didExceedMaxLines,
+            isFalse,
+          );
+        }
+        final save = tester.getRect(find.widgetWithText(FilledButton, 'Save'));
+        expect(save.right, lessThanOrEqualTo(size.width));
+        expect(save.bottom, lessThanOrEqualTo(size.height));
+      });
+    }
+
+    testWidgets('from the word editor: asks the AI with the saved words, and '
+        'Save changes both', (tester) async {
+      final (provider, lesson, xing) = await openEditor(tester);
+      await tester.runAsync(() => provider.setDeepSeekApiKey('k'));
+      late String asked;
+      provider.aiClient = MockClient((request) async {
+        asked = utf8.decode(request.bodyBytes);
+        final content = jsonEncode({
+          'meaning': 'to walk',
+          'reading': 'xing2',
+          'tts': '行走',
+          'hint': 'movement',
+          'new_word_hint': 'a line',
+          'examples_of_new_word_only': [2],
+        });
+        return http.Response.bytes(
+          utf8.encode(
+            jsonEncode({
+              'choices': [
+                {
+                  'message': {'content': content},
+                },
+              ],
+            }),
+          ),
+          200,
+        );
+      });
+      await copyAsRow(tester);
+      await tester.tap(inDialog(find.text('Suggest changes')));
+      await settle(tester);
+      expect(asked, contains('我在银**行**工作。'));
+      expect(xing.translation, 'to walk; row');
+      await tester.tap(inDialog(find.widgetWithText(FilledButton, 'Save')));
+      await settle(tester);
+
+      expect(xing.translation, 'to walk');
+      expect(xing.cardTargetToNative.frontHint, 'movement');
+      expect(xing.sentenceIds, hasLength(1));
+      final row = lesson.vocabularies.last;
+      expect(row.cardTargetToNative.frontHint, 'a line');
+      expect(row.sentenceIds, hasLength(2));
+      // Nothing left to save in the editor of 行.
+      await tester.tap(find.byTooltip('Close'));
+      await tester.pumpAndSettle();
+      expect(find.byType(VocabEditDialog), findsNothing);
+    });
   });
 
   group('the dialog alone', () {

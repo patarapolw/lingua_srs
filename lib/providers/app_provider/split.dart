@@ -91,6 +91,67 @@ mixin _SplitArea on _AppProviderState {
   bool isSplitPair(String a, String b) =>
       a != b && _splitHistory.any((record) => record.links(a, b));
 
+  /// The splits that [vocabId] is part of, through others too: a word split
+  /// off the word that [vocabId] was split off counts.
+  List<VocabSplitRecord> _splitFamilyOf(String vocabId) {
+    final ids = {vocabId};
+    final family = <VocabSplitRecord>{};
+    var grew = true;
+    while (grew) {
+      grew = false;
+      for (final record in _splitHistory) {
+        if (!ids.contains(record.originalId) && !ids.contains(record.newId)) {
+          continue;
+        }
+        if (!family.add(record)) continue;
+        ids.addAll([record.originalId, record.newId]);
+        grew = true;
+      }
+    }
+    return family.toList();
+  }
+
+  /// The words split apart from [vocabId], as they are saved now: what the
+  /// AI is told not to suggest as a new word again (#478). Those deleted
+  /// since are left out.
+  @override
+  List<SplitSense> splitSensesOf(String vocabId) {
+    final ids = {
+      for (final record in _splitFamilyOf(vocabId)) ...[
+        record.originalId,
+        record.newId,
+      ],
+    }..remove(vocabId);
+    if (ids.isEmpty) return const [];
+    return [
+      for (final lesson in _lessons)
+        for (final vocab in lesson.vocabularies)
+          if (ids.remove(vocab.id)) _senseOf(vocab),
+    ];
+  }
+
+  /// Whether [suggestion], made for the word [vocabId], is one of the words
+  /// split apart from it that is still saved: with its word and meaning now,
+  /// or those the AI suggested it with.
+  @override
+  bool isSplitOff(String vocabId, NewWordSuggestion suggestion) {
+    String key(String word, String meaning) =>
+        '${word.trim()}\n${meaning.trim().toLowerCase()}';
+    final wanted = key(suggestion.word, suggestion.meaning);
+    if (splitSensesOf(vocabId).any((s) => key(s.word, s.meaning) == wanted)) {
+      return true;
+    }
+    return _splitFamilyOf(vocabId).any(
+      (record) =>
+          record.newId != vocabId &&
+          record.suggested != null &&
+          key(record.suggested!.word, record.suggested!.meaning) == wanted &&
+          _lessons.any(
+            (lesson) => lesson.vocabularies.any((v) => v.id == record.newId),
+          ),
+    );
+  }
+
   /// [suggestion] without the words split apart from the one it keeps or
   /// from another it merges: null when nothing is left to merge.
   @override
@@ -181,6 +242,7 @@ mixin _SplitArea on _AppProviderState {
   /// The word split from in [record] and its lesson, with the new word as
   /// it is now, when both are still saved: what [SplitUpdateDialog]
   /// changes, and what it shows of the new word.
+  @override
   ({VocabItem vocab, Lesson lesson, VocabItem newWord})? splitOriginal(
     VocabSplitRecord record,
   ) {
@@ -214,6 +276,7 @@ mixin _SplitArea on _AppProviderState {
 
   /// The examples [SplitUpdateDialog] offers to move from the original of
   /// [record] to its new word: those both have, in the original's order.
+  @override
   List<Sentence> examplesSharedBy(VocabSplitRecord record) {
     final originals = _originalsOf(record);
     final newWords = [
@@ -243,6 +306,8 @@ mixin _SplitArea on _AppProviderState {
   /// name, the same way), in each entry that still has the ones shown, its
   /// text-to-speech text [ttsText], and the examples [move] removed from it
   /// (the new word keeps them). The record keeps what changed, for undo.
+  /// [newWordDetails] are set on the new word, as its hint; undo needs no
+  /// record of them, since it removes the word.
   Future<void> updateOriginalAfterSplit(
     String recordId, {
     required String meaning,
@@ -251,6 +316,7 @@ mixin _SplitArea on _AppProviderState {
     Map<String, String> details = const {},
     String? ttsText,
     List<String> move = const [],
+    Map<String, String> newWordDetails = const {},
   }) async {
     final index = _splitHistory.indexWhere((r) => r.id == recordId);
     if (index < 0) return;
@@ -285,6 +351,14 @@ mixin _SplitArea on _AppProviderState {
       } else if (_detailOf(shown, field) != value) {
         // Shared by every entry of the word.
         _setDetail(shown, field, value);
+      }
+    }
+    if (newWordDetails.isNotEmpty) {
+      final newWord = splitOriginal(record)?.newWord;
+      for (final MapEntry(key: field, :value) in newWordDetails.entries) {
+        if (newWord != null && _detailOf(newWord, field) != value) {
+          _setDetail(newWord, field, value);
+        }
       }
     }
     // Shared by every entry of the word.

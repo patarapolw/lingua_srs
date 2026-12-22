@@ -579,7 +579,10 @@ class _AiDiscussionDialogState extends State<AiDiscussionDialog> {
     if (suggestion == null) return child;
     final lesson = _lessonOf(vocab);
     if (lesson == null) return child;
-    final added = _addedNewWords.contains(content);
+    // Added in this chat, or split off before, as when it is opened again.
+    final added =
+        _addedNewWords.contains(content) ||
+        context.read<AppProvider>().isSplitOff(vocab.id, suggestion);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -724,6 +727,10 @@ class _AiDiscussionDialogState extends State<AiDiscussionDialog> {
       sentenceTranslation: widget.sentenceTranslation,
       sentenceCount: widget.vocab?.sentenceIds.length,
       savedExamples: _savedExamplesForPrompt(),
+      splitSenses: switch (widget.vocab) {
+        final vocab? => context.read<AppProvider>().splitSensesOf(vocab.id),
+        null => const [],
+      },
     );
   }
 
