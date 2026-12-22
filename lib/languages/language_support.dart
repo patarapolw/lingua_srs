@@ -144,6 +144,11 @@ class LanguageSupport {
   /// the language's words have a reading field ([formFields]).
   bool hasReading(String word) => formFields.contains(WordForm.reading);
 
+  /// Whether [reading] is a romanization that a word of this language should
+  /// not have as its reading, such as "deulda" for Korean 들다 (#586). By
+  /// default never: Chinese is read in pinyin, and other languages may be.
+  bool isRomanized(String reading) => false;
+
   /// The key a word's reading is written under in lesson YAML.
   String get readingKey => 'reading';
 

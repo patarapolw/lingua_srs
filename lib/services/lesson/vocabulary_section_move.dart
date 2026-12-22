@@ -347,7 +347,7 @@ class VocabularySectionMove {
   /// [FormatException] when it is not the JSON asked for. With
   /// [suggestedLanguage], the lesson's language when the words are the AI's
   /// own suggestion ([lessonPrompt]), a word that has no reading gets none
-  /// ([LanguageSupport.hasReading]); without it, readings are the section's
+  /// ([LanguageSupport.hasReading]), nor does any word a romanization; without it, readings are the section's
   /// and are kept.
   static VocabularySectionReading parseReply(
     String reply, {
@@ -373,6 +373,18 @@ class VocabularySectionMove {
       ];
     }
 
+    final support = suggestedLanguage == null
+        ? null
+        : LanguageSupport.of(suggestedLanguage);
+    String reading(Map entry) {
+      final given = field(entry, 'reading');
+      if (support == null) return given;
+      return support.hasReading(field(entry, 'word')) &&
+              !support.isRomanized(given)
+          ? given
+          : '';
+    }
+
     final words = [
       for (final entry in list)
         if (entry is Map &&
@@ -382,12 +394,7 @@ class VocabularySectionMove {
             section: _sectionName(field(entry, 'section')),
             word: field(entry, 'word'),
             meaning: field(entry, 'meaning'),
-            reading:
-                suggestedLanguage == null ||
-                    LanguageSupport.of(suggestedLanguage)
-                        .hasReading(field(entry, 'word'))
-                ? field(entry, 'reading')
-                : '',
+            reading: reading(entry),
             forms: {
               for (final key in YamlParserService.sectionFormKeys)
                 if (field(entry, key).isNotEmpty) key: field(entry, key),

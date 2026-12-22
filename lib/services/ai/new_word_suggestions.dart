@@ -276,18 +276,21 @@ class NewWordSuggestions {
   /// [suggestion] with an empty reading when its word has none
   /// ([LanguageSupport.hasReading]): the AI may give a romanization anyway
   /// (들다 "deulda", #586). Empty, not null, so that [newWord] doesn't keep
-  /// the reading of the word split from either.
+  /// the reading of the word split from either. A romanization of a word
+  /// that does have a reading (學生 "haksaeng") counts as none given.
   static NewWordSuggestion _withReadingOnlyIfAny(
     NewWordSuggestion suggestion,
     String targetLanguage,
   ) {
-    if (LanguageSupport.of(targetLanguage).hasReading(suggestion.word)) {
+    final language = LanguageSupport.of(targetLanguage);
+    final hasReading = language.hasReading(suggestion.word);
+    if (hasReading && !language.isRomanized(suggestion.reading ?? '')) {
       return suggestion;
     }
     return (
       word: suggestion.word,
       meaning: suggestion.meaning,
-      reading: '',
+      reading: hasReading ? null : '',
       kanji: suggestion.kanji,
       notes: suggestion.notes,
       savedExamples: suggestion.savedExamples,

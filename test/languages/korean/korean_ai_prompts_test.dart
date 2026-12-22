@@ -44,6 +44,7 @@ void main() {
     ('yue', '行', 'hong4'),
     // Hanja has a reading in Hangul.
     ('ko', '學生', '학생'),
+    ('ko', '3개', '세 개'),
   ];
 
   String splitReply(String word, String reading) => jsonEncode({
@@ -61,10 +62,12 @@ void main() {
       '```\n\n'
       '</details>\n';
 
-  test('only a Korean word in Hanja has a reading', () {
+  test('a Korean word in Hangul has no reading', () {
     final ko = LanguageSupport.of('ko');
     expect(ko.hasReading('들다'), isFalse);
-    expect(ko.hasReading('學生'), isTrue);
+    for (final word in ['學生', '3개', 'PC방']) {
+      expect(ko.hasReading(word), isTrue, reason: word);
+    }
     for (final language in ['ja', 'zh-TW', 'yue', 'th', '']) {
       expect(LanguageSupport.of(language).hasReading('x'), isTrue);
     }
@@ -145,6 +148,11 @@ void main() {
       check('ko', '들다', 'deulda', '', saved: 'deulda');
     });
 
+    test('a romanization of a word in Hanja is not its reading', () {
+      check('ko', '學生', 'haksaeng', '');
+      check('ko', '學生', 'haksaeng', '학생', saved: '학생');
+    });
+
     test('a new word that has a reading keeps it', () {
       for (final (language, word, reading) in withReading) {
         // Both for a word with a reading and for one that lacks its own.
@@ -193,6 +201,7 @@ void main() {
       }
 
       expect(await readingOf('ko', '들다', 'deulda'), '');
+      expect(await readingOf('ko', '學生', 'haksaeng'), '');
       for (final (language, word, reading) in withReading) {
         expect(await readingOf(language, word, reading), reading);
       }
