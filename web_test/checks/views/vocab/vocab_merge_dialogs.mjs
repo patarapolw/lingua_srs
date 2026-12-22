@@ -69,7 +69,7 @@ export const checks = {
           '---\n\n# Web check badges\n',
       },
     ]);
-    await app.button('Web check badges').waitFor();
+    await app.lesson('Web check badges');
     await app.tap('More options');
     await app.tap('Find duplicates', { role: 'menuitem', settle: 1500 });
     // The pair's row is a checkbox named by its text.
@@ -181,7 +181,7 @@ export const checks = {
     await app.shot('imported-big');
     // The same words with other meanings: not listed by the import (#501).
     await app.importLessons(lessons.slice(1));
-    await app.button('Web check again').waitFor();
+    await app.lesson('Web check again');
 
     const { shown, longest } = await app.timeFindDuplicates();
     await app.shot('pairs');

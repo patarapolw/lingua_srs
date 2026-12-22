@@ -30,6 +30,13 @@ vocabulary:
       examples:
         - target: "她的**女儿**三岁。"
           meaning: "Her **daughter** is three."
+    - target: 骨头
+      pinyin: gǔtou
+      traditional: 骨頭
+      meaning: bone
+      examples:
+        - target: "狗喜欢吃**骨头**。"
+          meaning: "Dogs like to eat **bones**."
   verbs:
     - target: 喜欢
       pinyin: xǐhuan

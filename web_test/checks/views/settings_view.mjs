@@ -17,7 +17,7 @@ export const checks = {
           '          en: "I **restored** it."\n---\n\n# Web check restore\n',
       },
     ]);
-    await app.button('Web check restore').waitFor();
+    await app.lesson('Web check restore');
     await app.tap('Settings');
     for (let i = 0; i < 2; i++) await app.scroll(500);
     const [download] = await Promise.all([app.page.waitForEvent('download'), app.tap('Back up')]);

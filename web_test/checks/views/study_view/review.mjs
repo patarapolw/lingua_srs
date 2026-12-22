@@ -58,7 +58,7 @@ export const checks = {
         text: `---\ntarget: ko\nvocabulary:\n  nouns:\n${words}\n---\n\n# Web check long\n`,
       },
     ]);
-    await app.button('Web check long').waitFor();
+    await app.lesson('Web check long');
     // The new lesson is last, so its Study button is the last one.
     await app.page.getByRole('button', { name: 'Study', exact: true }).last().click();
     await app.text(/(^|\D)1 \/ 120(\D|$)/);

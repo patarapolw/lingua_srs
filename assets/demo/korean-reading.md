@@ -34,6 +34,12 @@ vocabulary:
       examples:
         - target: "**시간**이 없어요."
           meaning: "I don't have **time**."
+    - target: 정직
+      hanja: 正直
+      meaning: honesty
+      examples:
+        - target: "**정직**이 가장 중요해요."
+          meaning: "**Honesty** matters most."
 ---
 
 # Reading Hanja

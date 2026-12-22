@@ -12,7 +12,7 @@ const readingKanji = {
   language: /Japanese/,
   title: 'Reading kanji',
   typed: {
-    日本: 'nippon', 今日: 'kyou', 電車: 'densha', 駅: 'eki', 読む: 'yomu',
+    日本: 'nippon', 今日: 'kyou', 電車: 'densha', 駅: 'eki', 読む: 'yomu', 直す: 'naosu',
     'to read': 'yomu',
   },
   kanji: { "On'yomi": 'jitsu', "Kun'yomi": 'hi' },
@@ -21,14 +21,14 @@ const readingPinyin = {
   language: /Chinese/,
   title: 'Reading pinyin',
   typed: {
-    你好: 'ni3hao3', 爸爸: 'ba4ba', 北京: 'Bei3jing1', 女儿: 'nv3er2',
+    你好: 'ni3hao3', 爸爸: 'ba4ba', 北京: 'Bei3jing1', 女儿: 'nv3er2', 骨头: 'gu3tou',
     喜欢: 'xi3huan', 'to like': 'xi3huan',
   },
 };
 const readingHanja = {
   language: /Korean/,
   title: 'Reading Hanja',
-  typed: { 韓國: '한국', 學校: '학교', 飮食: '음식', 電話: '전화', 時間: '시간' },
+  typed: { 韓國: '한국', 學校: '학교', 飮食: '음식', 電話: '전화', 時間: '시간', 正直: '정직' },
 };
 
 /// Opens and studies a sample with reading cards on, as a first visitor
@@ -53,8 +53,7 @@ const readingSample = ({ language, title, typed, kanji }) => async (app) => {
   const cut = [];
   await app.tap('Language:');
   await app.tap(language, { role: 'menuitem', settle: 1500 });
-  const lesson = app.button(title);
-  for (let i = 0; i < 10 && !(await lesson.isVisible()); i++) await app.scroll(300);
+  const lesson = await app.lesson(title);
   await app.shot('lessons');
   cut.push(...(await app.overflowing()));
 

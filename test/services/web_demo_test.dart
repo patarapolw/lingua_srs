@@ -207,6 +207,7 @@ void main() {
       '電車': word,
       '駅': word,
       '読む': both,
+      '直す': word,
       '日': {CardDirection.wordToOnyomi, CardDirection.wordToKunyomi},
     });
     expect(on.remove('Reading pinyin'), {
@@ -214,6 +215,7 @@ void main() {
       '爸爸': word,
       '北京': word,
       '女儿': word,
+      '骨头': word,
       '喜欢': both,
     });
     expect(on.remove('Reading Hanja'), {
@@ -222,6 +224,7 @@ void main() {
       '음식': word,
       '전화': word,
       '시간': word,
+      '정직': word,
     });
     for (final MapEntry(key: title, value: words) in on.entries) {
       expect(words.values.expand((cards) => cards), isEmpty, reason: title);

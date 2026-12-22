@@ -36,7 +36,7 @@ async function readingCards(app) {
   await app.tap('Language:');
   await app.tap(/Japanese/, { role: 'menuitem', settle: 1500 });
   await app.importLessons([readingLesson]);
-  await app.button('Web check reading').waitFor();
+  await app.lesson('Web check reading');
   await app.page.getByRole('button', { name: 'Study', exact: true }).last().click();
   // `1 / 3` on a phone, `(1/3)` in a wider title.
   await app.text(/(^|\D)1 ?\/ ?8(\D|$)/);
@@ -162,7 +162,7 @@ async function readingPinyin(app) {
         '---\n\n# Web check pinyin\n',
     },
   ]);
-  await app.button('Web check pinyin').waitFor();
+  await app.lesson('Web check pinyin');
   await app.page.getByRole('button', { name: 'Study', exact: true }).last().click();
   await app.page.waitForTimeout(1500);
   const shows = async (pattern) =>
@@ -263,7 +263,7 @@ async function readingKorean(app) {
         '---\n\n# Web check reading ko\n',
     },
   ]);
-  await app.button('Web check reading ko').waitFor();
+  await app.lesson('Web check reading ko');
   await app.page.getByRole('button', { name: 'Study', exact: true }).last().click();
   await app.page.waitForTimeout(1500);
   const shows = async (pattern) =>
@@ -325,7 +325,7 @@ async function readingCantonese(app) {
         '---\n\n# Web check jyutping\n',
     },
   ]);
-  await app.button('Web check jyutping').waitFor();
+  await app.lesson('Web check jyutping');
   await app.page.getByRole('button', { name: 'Study', exact: true }).last().click();
   await app.page.waitForTimeout(1500);
   const shows = async (pattern) =>
@@ -405,7 +405,7 @@ async function kanaInput(app) {
         '---\n\n# Web check kana\n',
     },
   ]);
-  await app.button('Web check kana').waitFor();
+  await app.lesson('Web check kana');
   await app.page.getByRole('button', { name: 'Study', exact: true }).last().click();
   await app.page.waitForTimeout(1500);
   const shows = async (pattern) =>

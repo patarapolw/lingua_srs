@@ -52,6 +52,16 @@ export class App {
     await this.page.waitForTimeout(options?.settle ?? 700);
   }
 
+  /// Scrolls the lesson list down to the lesson [title], and returns it. An
+  /// imported lesson goes below the samples, and Flutter builds only the
+  /// part of the list near the window, so on a phone it can be missing.
+  async lesson(title) {
+    const lesson = this.button(title);
+    for (let i = 0; i < 20 && !(await lesson.isVisible()); i++) await this.scroll(300);
+    await lesson.waitFor();
+    return lesson;
+  }
+
   async text(text, timeout = 10000) {
     await this.page.getByText(text).first().waitFor({ timeout });
   }

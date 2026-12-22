@@ -36,6 +36,12 @@ vocabulary:
       examples:
         - target: "毎晩、本を**読みます**。"
           meaning: "I **read** a book every night."
+    - target: 直す
+      reading: なおす
+      meaning: to fix, to correct
+      examples:
+        - target: "間違いを**直します**。"
+          meaning: "I'll **correct** the mistake."
   kanji:
     - target: 日
       onyomi: [ニチ, ジツ]
