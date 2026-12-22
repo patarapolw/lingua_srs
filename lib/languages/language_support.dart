@@ -4,6 +4,7 @@ import 'japanese/japanese_support.dart';
 import 'language_ai_questions.dart';
 import 'reading_check.dart';
 import 'reading_input.dart';
+import 'word_in_sentence.dart';
 import 'korean/korean_support.dart';
 import 'mandarin/mandarin_support.dart';
 
@@ -249,9 +250,7 @@ class LanguageSupport {
   /// are shuffled.
   Set<String> knownPieces(Iterable<String> forms) => const {};
 
-  /// Whether words of this language have [knownPieces]. New words of such a
-  /// language are also looked for, by their plain text, in the sentences
-  /// review cards have shown (`SentenceWords`).
+  /// Whether words of this language have [knownPieces].
   bool get hasKnownPieces => false;
 
   /// What [knownPieces] are called, as *Regroup words* names its lessons
@@ -267,6 +266,17 @@ class LanguageSupport {
   /// Japanese `食べる`. Null when this language has no such rules for
   /// [word]; the learner then marks the word with `**` by hand.
   RegExp? inflectedForms(String word) => null;
+
+  /// How to find [form], one way a word is written, in the sentences review
+  /// cards have shown (`SentenceWords`): a sentence has it when any of these
+  /// finds it. A new word found there comes first among new cards (#584), so
+  /// a miss costs little, while a false match puts a word first that the
+  /// learner hasn't met: rules here are stricter than [inflectedForms], which
+  /// marks a word in a sentence known to have it. By default, the whole word,
+  /// ignoring case.
+  Iterable<WordInSentence> findInSentences(String form) => [
+    if (form.trim().isNotEmpty) WordInSentence.wholeWord(form),
+  ];
 
   /// The forms of [word], a word of a search query or document, that search
   /// treats as the same word: the word itself, and for Korean its stem with

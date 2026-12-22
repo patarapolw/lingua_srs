@@ -50,9 +50,9 @@ List<T> interleaveByGroup<T>(
 ///    ([sentencePiecesOf], [hasKnownSentence]).
 ///
 /// Cards equal in all three are shuffled and interleaved by group
-/// ([interleaveByGroup]). With nothing seen or known, or no pieces, as in a
-/// language without them, all are equal, so this is [interleaveByGroup] of
-/// them all.
+/// ([interleaveByGroup]). In a language without pieces only the first counts;
+/// with nothing seen either, all are equal, so this is [interleaveByGroup]
+/// of them all.
 List<T> pickNewCards<T>(
   Iterable<T> items, {
   required int count,

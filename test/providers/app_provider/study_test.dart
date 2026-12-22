@@ -731,4 +731,105 @@ void main() {
       expect(newWords(provider.getLearnNewQueue(lesson.id)), ['小狗']);
     });
   });
+
+  group('new words of seen sentences first, in any language', () {
+    late AppProvider provider;
+
+    setUp(() async {
+      SharedPreferences.setMockInitialValues({
+        'lingua_srs_windows_legacy_migration_complete': true,
+        'lingua_srs_max_new_cards_24h': 1,
+      });
+      provider = AppProvider();
+      while (provider.isLoading) {
+        await Future<void>.delayed(const Duration(milliseconds: 10));
+      }
+    });
+
+    tearDown(() => provider.dispose());
+
+    Future<Lesson> addLesson(String language, List<VocabItem> words) async {
+      final lesson = Lesson(
+        targetLanguage: language,
+        title: language,
+        vocabularies: words,
+      );
+      provider.lessons.add(lesson);
+      await provider.saveState();
+      return lesson;
+    }
+
+    VocabItem noun(String word, {String kanji = ''}) => VocabItem(
+      targetWord: word,
+      translation: word,
+      pos: 'noun',
+      kanji: kanji,
+    );
+
+    Future<void> see(Lesson lesson, String text) async =>
+        provider.recordSentenceShown(
+          await provider.addSentenceToPool(
+            Sentence(targetText: text, translationText: 'meaning of $text'),
+          ),
+          language: lesson.languageKey,
+        );
+
+    List<String> newWords(List<StudyCardItem> queue) => [
+      for (final item in queue)
+        if (item.card.isNewCard) item.vocab.targetWord,
+    ];
+
+    for (final (language, words, sentence, first) in [
+      ('ja', ['犬', '猫', '飲む', '山'], '水を飲んだ。', '飲む'),
+      ('ko', ['가방', '가수', '가다', '가족'], '집에 갔어요.', '가다'),
+      ('en', ['cat', 'dog', 'art', 'hen'], 'Then the ART party', 'art'),
+    ]) {
+      test('$language: in a review and in Learn New Words', () async {
+        final lesson = await addLesson(language, words.map(noun).toList());
+        await provider.setActiveLanguage(lesson.languageKey);
+        await see(lesson, sentence);
+        for (var i = 0; i < 10; i++) {
+          expect(newWords(provider.getStudyQueue()), [first]);
+          expect(newWords(provider.getLearnNewQueue(lesson.id)), [first]);
+        }
+      });
+    }
+
+    test('a word in kana is found by its kanji', () async {
+      final lesson = await addLesson('ja', [
+        for (final word in ['いぬ', 'ねこ', 'やま']) noun(word),
+        noun('すし', kanji: '寿司'),
+      ]);
+      await provider.setActiveLanguage(lesson.languageKey);
+      await see(lesson, '寿司を食べた。');
+      for (var i = 0; i < 10; i++) {
+        expect(newWords(provider.getStudyQueue()), ['すし']);
+      }
+    });
+
+    test('a sentence seen in one language does not count in another', () async {
+      final japanese = await addLesson('ja', [noun('学校'), noun('先生')]);
+      final english = await addLesson('en', [noun('school'), noun('teacher')]);
+      await see(japanese, '学校の先生 (school)');
+      await see(english, 'a teacher 学校');
+      for (var i = 0; i < 10; i++) {
+        expect(newWords(provider.getLearnNewQueue(english.id)), ['teacher']);
+      }
+      expect(provider.seenSentencesOf(japanese.languageKey), hasLength(1));
+      expect(provider.seenSentencesOf(english.languageKey), hasLength(1));
+    });
+
+    test('another card of a reviewed word does not come first', () async {
+      final reviewed = noun('飲む')..cardNativeToTarget.isEnabled = true;
+      reviewed.cardTargetToNative
+        ..status = SrsStatus.review
+        ..lastReviewed = DateTime.now()
+        ..dueDate = DateTime.now().add(const Duration(days: 30));
+      final lesson = await addLesson('ja', [reviewed, noun('お茶')]);
+      await see(lesson, 'お茶を飲んだ。');
+      for (var i = 0; i < 10; i++) {
+        expect(newWords(provider.getLearnNewQueue(lesson.id)), ['お茶']);
+      }
+    });
+  });
 }

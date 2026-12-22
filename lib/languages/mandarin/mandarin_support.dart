@@ -1,6 +1,7 @@
 import '../language_ai_questions.dart';
 import '../language_support.dart';
 import '../reading_check.dart';
+import '../word_in_sentence.dart';
 import 'chinese_ai_questions.dart';
 import 'pinyin.dart';
 import 'pinyin_check.dart';
@@ -238,6 +239,14 @@ class MandarinSupport extends LanguageSupport {
     for (final form in forms)
       for (final match in Scripts.han.allMatches(form)) match[0]!,
   };
+
+  /// By its plain text, as Chinese has no spaces or inflection. A word of one
+  /// character is not looked for: most of the time the character is only
+  /// part of another word, as 人 is in 人民.
+  @override
+  Iterable<WordInSentence> findInSentences(String form) => [
+    if (form.trim().runes.length > 1) WordInSentence.text(form),
+  ];
 
   /// Which characters a Chinese lesson is written in, from any subtag of
   /// its language tag: traditional for Taiwan, Hong Kong, Macau and `Hant`,

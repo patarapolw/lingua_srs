@@ -1,6 +1,8 @@
 import '../language_ai_questions.dart';
 import '../language_support.dart';
+import '../word_in_sentence.dart';
 import 'korean_ai_questions.dart';
+import 'korean_sentence_forms.dart';
 import 'korean_text_search.dart';
 import 'korean_word_forms.dart';
 
@@ -93,6 +95,12 @@ class KoreanSupport extends LanguageSupport {
     if (stem == null || stem.isEmpty) return null;
     return RegExp('${RegExp.escape(stem)}[가-힣]*');
   }
+
+  /// From the start of a spaced word, with the particles or endings the word
+  /// can take ([KoreanSentenceForms]): 가다 in 가요, not in 가방.
+  @override
+  Iterable<WordInSentence> findInSentences(String form) =>
+      KoreanSentenceForms.of(form);
 
   @override
   Set<String> searchVariants(String word, {bool expandIrregular = false}) =>
