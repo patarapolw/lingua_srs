@@ -322,7 +322,8 @@ typedef NewWordSuggestion = ({
   String meaning,
 
   /// Its reading (pinyin, say), when the AI gives one: often the sense that
-  /// is read differently is the one to split off.
+  /// is read differently is the one to split off. Null when it gives none;
+  /// empty for a word that has none ([LanguageSupport.hasReading]).
   String? reading,
 
   /// Its kanji, when the AI gives them: a Japanese word written in kana.

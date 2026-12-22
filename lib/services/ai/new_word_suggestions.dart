@@ -68,7 +68,9 @@ class NewWordSuggestions {
   }) {
     const target = 'target';
     const meaning = 'meaning';
-    final extra = LanguageSupport.of(targetLanguage).aiNewWordFields;
+    final language = LanguageSupport.of(targetLanguage);
+    final extra = language.aiNewWordFields;
+    final hasReading = language.hasReading(targetWord);
     return [
       'The learner studies "$targetWord" as "$translation". If the question '
           'or your answer is about a sense of "$targetWord" that this meaning '
@@ -93,8 +95,10 @@ class NewWordSuggestions {
           'block, this collapsed block in exactly this format, with the blank '
           'lines. `$target` is the new word as written (often the same as '
           '"$targetWord"); `$meaning` its meaning in $meaningLanguage, short, '
-          'like a dictionary gloss; `reading` only when its reading differs '
-          'from that of "$targetWord" (pinyin with tone numbers for Chinese); '
+          'like a dictionary gloss; '
+          '${hasReading ? '`reading` only when its reading differs from that '
+                    'of "$targetWord" (pinyin with tone numbers for '
+                    'Chinese); ' : ''}'
           '${extra.instruction}'
           '`notes` is optional. `examples_of_this_word` lists the numbers of '
           'the saved example sentences above that use the new sense, or is '
@@ -108,7 +112,7 @@ class NewWordSuggestions {
           'new_word:\n'
           '  $target: "..."\n'
           '  $meaning: "..."\n'
-          '  reading: "..."\n'
+          '${hasReading ? '  reading: "..."\n' : ''}'
           '${extra.yaml}'
           '  notes: "..."\n'
           '  examples_of_this_word: [1, 3]\n'
@@ -155,13 +159,15 @@ class NewWordSuggestions {
   }) {
     const target = 'target';
     const meaning = 'meaning';
-    final extra = LanguageSupport.of(targetLanguage).aiNewWordFields;
+    final language = LanguageSupport.of(targetLanguage);
+    final extra = language.aiNewWordFields;
+    final hasReading = language.hasReading(targetWord);
     final example = jsonEncode({
       'new_words': [
         {
           target: '...',
           meaning: '...',
-          'reading': '...',
+          if (hasReading) 'reading': '...',
           ...extra.json,
           'notes': '...',
           'examples_of_this_word': [1, 3],
@@ -188,8 +194,10 @@ class NewWordSuggestions {
               'there are none, reply {"new_words": []}.',
           '`$target` is the word as written (often the same word); '
               '`$meaning` its meaning in $meaningLanguage, short, like a '
-              'dictionary gloss; `reading` only when its reading differs '
-              'from the saved one (pinyin with tone numbers for Chinese); '
+              'dictionary gloss; '
+              '${hasReading ? '`reading` only when its reading differs from '
+                        'the saved one (pinyin with tone numbers for '
+                        'Chinese); ' : ''}'
               '${extra.instruction}'
               '`notes` is optional and short. `examples_of_this_word` lists '
               'the numbers of the saved example sentences that use that '
@@ -215,9 +223,10 @@ class NewWordSuggestions {
   /// The senses in a reply to [otherSensesMessages], in its order. Items
   /// that cannot be read, or that repeat the saved [translation], are left
   /// out. Throws a [FormatException] for a reply that is not such an
-  /// object.
+  /// object. A word of [targetLanguage] that has no reading gets none.
   static List<NewWordSuggestion> parseOtherSenses(
     String reply, {
+    required String targetLanguage,
     required String translation,
   }) {
     final decoded = jsonDecode(reply);
@@ -228,15 +237,18 @@ class NewWordSuggestions {
     final saved = translation.trim().toLowerCase();
     return [
       for (final item in items.whereType<Map>().take(maxOtherSenses))
-        if (_tryOtherSense(item) case final sense?
+        if (_tryOtherSense(item, targetLanguage) case final sense?
             when sense.meaning.trim().toLowerCase() != saved)
           sense,
     ];
   }
 
-  static NewWordSuggestion? _tryOtherSense(Map item) {
+  static NewWordSuggestion? _tryOtherSense(Map item, String targetLanguage) {
     try {
-      return YamlParserService.parseNewWordSuggestionMap(item);
+      return _withReadingOnlyIfAny(
+        YamlParserService.parseNewWordSuggestionMap(item),
+        targetLanguage,
+      );
     } on FormatException {
       return null;
     }
@@ -244,15 +256,43 @@ class NewWordSuggestions {
 
   /// The new word suggested in an AI [answer]: that of the first fenced code
   /// block whose root is `new_word:`. Null if there is none, or if it cannot
-  /// be read.
-  static NewWordSuggestion? fromAnswer(String answer) {
+  /// be read. A word of [targetLanguage] that has no reading gets none.
+  static NewWordSuggestion? fromAnswer(
+    String answer, {
+    required String targetLanguage,
+  }) {
     final yaml = LessonAiPrompt.yamlBlock(answer, root: 'new_word');
     if (yaml == null) return null;
     try {
-      return YamlParserService.parseNewWordSuggestion(yaml);
+      return _withReadingOnlyIfAny(
+        YamlParserService.parseNewWordSuggestion(yaml),
+        targetLanguage,
+      );
     } on FormatException {
       return null;
     }
+  }
+
+  /// [suggestion] with an empty reading when its word has none
+  /// ([LanguageSupport.hasReading]): the AI may give a romanization anyway
+  /// (들다 "deulda", #586). Empty, not null, so that [newWord] doesn't keep
+  /// the reading of the word split from either.
+  static NewWordSuggestion _withReadingOnlyIfAny(
+    NewWordSuggestion suggestion,
+    String targetLanguage,
+  ) {
+    if (LanguageSupport.of(targetLanguage).hasReading(suggestion.word)) {
+      return suggestion;
+    }
+    return (
+      word: suggestion.word,
+      meaning: suggestion.meaning,
+      reading: '',
+      kanji: suggestion.kanji,
+      notes: suggestion.notes,
+      savedExamples: suggestion.savedExamples,
+      newExamples: suggestion.newExamples,
+    );
   }
 
   /// A new word made from [vocab] as [suggestion] says, to be edited and

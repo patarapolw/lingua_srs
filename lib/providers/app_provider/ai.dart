@@ -49,6 +49,7 @@ mixin _AiArea on _AppProviderState {
         messages: VocabularySectionMove.lessonPrompt(markdown, lesson),
         client: client,
       ),
+      suggestedLanguage: lesson.targetLanguage,
     );
     for (final word in reading.words) {
       word.notes.add(LessonAiPrompt.aiWordNote);
@@ -176,6 +177,7 @@ mixin _AiArea on _AppProviderState {
       return [
         for (final sense in NewWordSuggestions.parseOtherSenses(
           reply,
+          targetLanguage: lesson?.targetLanguage ?? '',
           translation: vocab.translation,
         ))
           if (!isSplitOff(vocab.id, sense)) sense,

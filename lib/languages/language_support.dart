@@ -138,6 +138,12 @@ class LanguageSupport {
   /// or null when there is no good one (#514).
   String? get ttsHint => null;
 
+  /// Whether [word], as it is written, has a reading to save beside it. An
+  /// AI is not asked for the reading of a word without one, and one it gives
+  /// anyway is dropped: it would be a romanization (#586). By default, when
+  /// the language's words have a reading field ([formFields]).
+  bool hasReading(String word) => formFields.contains(WordForm.reading);
+
   /// The key a word's reading is written under in lesson YAML.
   String get readingKey => 'reading';
 
