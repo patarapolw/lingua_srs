@@ -61,6 +61,7 @@ export const checks = {
     for (const [language, name] of languages) {
       await app.tap('Language:');
       await app.tap(name, { role: 'menuitem', settle: 1500 });
+      await app.lesson(`Shapes ${language}`);
       await app.tap(`Shapes ${language}`, { settle: 1500 });
       if (await app.button('View Vocabulary').count()) {
         await app.tap('View Vocabulary', { settle: 1500 });

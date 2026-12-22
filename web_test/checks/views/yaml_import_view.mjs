@@ -259,7 +259,7 @@ export const checks = {
     });
     // Meanings no sample word has, so only these two are alike.
     await app.importLessons([lesson('Polite', 'quorble (honorific)')]);
-    await app.button('Web check Polite').waitFor();
+    await app.lesson('Web check Polite');
     await app.importLessons([lesson('Honorific', 'quorble; frindle (honorific)')], {
       duplicates: 1,
     });

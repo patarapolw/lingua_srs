@@ -5,8 +5,9 @@ import { expect } from '../../../support/app.mjs';
 import { readingLesson } from '../../../support/lessons.mjs';
 
 /// Whether the checked answer on a reading card's back is in view in full:
-/// its *Your answer* title and its Right or Wrong between the top of the
-/// window and the rating buttons, which it must not fall under (#470).
+/// its *Your answer* title (*Answer* on a narrow card, #579) and its Right
+/// or Wrong between the top of the window and the rating buttons, which it
+/// must not fall under (#470).
 async function answerInFull(app) {
   return app.page.evaluate(() => {
     const nodes = [...document.querySelectorAll('flt-semantics')]
@@ -16,7 +17,7 @@ async function answerInFull(app) {
       nodes
         .filter((n) => pattern.test(n.label))
         .sort((a, b) => a.rect.width * a.rect.height - b.rect.width * b.rect.height)[0];
-    const title = smallest(/Your answer/);
+    const title = smallest(/Your answer|^Answer/m);
     const verdict = smallest(/Right|Wrong/);
     const again = smallest(/^Again/);
     if (!title || !verdict || !again) return false;
@@ -36,7 +37,7 @@ async function readingCards(app) {
   await app.tap('Language:');
   await app.tap(/Japanese/, { role: 'menuitem', settle: 1500 });
   await app.importLessons([readingLesson]);
-  await app.button('Web check reading').waitFor();
+  await app.lesson('Web check reading');
   await app.page.getByRole('button', { name: 'Study', exact: true }).last().click();
   // `1 / 3` on a phone, `(1/3)` in a wider title.
   await app.text(/(^|\D)1 ?\/ ?8(\D|$)/);
@@ -162,7 +163,7 @@ async function readingPinyin(app) {
         '---\n\n# Web check pinyin\n',
     },
   ]);
-  await app.button('Web check pinyin').waitFor();
+  await app.lesson('Web check pinyin');
   await app.page.getByRole('button', { name: 'Study', exact: true }).last().click();
   await app.page.waitForTimeout(1500);
   const shows = async (pattern) =>
@@ -263,7 +264,7 @@ async function readingKorean(app) {
         '---\n\n# Web check reading ko\n',
     },
   ]);
-  await app.button('Web check reading ko').waitFor();
+  await app.lesson('Web check reading ko');
   await app.page.getByRole('button', { name: 'Study', exact: true }).last().click();
   await app.page.waitForTimeout(1500);
   const shows = async (pattern) =>
@@ -325,7 +326,7 @@ async function readingCantonese(app) {
         '---\n\n# Web check jyutping\n',
     },
   ]);
-  await app.button('Web check jyutping').waitFor();
+  await app.lesson('Web check jyutping');
   await app.page.getByRole('button', { name: 'Study', exact: true }).last().click();
   await app.page.waitForTimeout(1500);
   const shows = async (pattern) =>
@@ -405,7 +406,7 @@ async function kanaInput(app) {
         '---\n\n# Web check kana\n',
     },
   ]);
-  await app.button('Web check kana').waitFor();
+  await app.lesson('Web check kana');
   await app.page.getByRole('button', { name: 'Study', exact: true }).last().click();
   await app.page.waitForTimeout(1500);
   const shows = async (pattern) =>

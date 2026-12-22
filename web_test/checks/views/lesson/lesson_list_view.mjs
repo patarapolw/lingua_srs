@@ -24,7 +24,7 @@ async function regroup(app) {
   await app.importLessons([
     { name: 'web-check-known.md', text: lesson('Web check known', known, 0) },
   ]);
-  await app.button('Web check known').waitFor();
+  await app.lesson('Web check known');
   await app.page.getByRole('button', { name: 'Study', exact: true }).last().click();
   await app.text(/(^|\D)1 ?\/ ?4(\D|$)/);
   for (let i = 0; i < 4; i++) {

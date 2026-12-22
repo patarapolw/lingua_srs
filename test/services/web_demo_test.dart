@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:lingua_srs/models/srs_card.dart';
 import 'package:lingua_srs/providers/app_provider.dart';
 import 'package:lingua_srs/services/lesson/lesson_markdown_store.dart';
 import 'package:lingua_srs/services/storage/storage_service.dart';
@@ -96,6 +97,9 @@ void main() {
         ['Japanese basics'],
         ['Japanese basics'],
         ['Japanese basics'],
+        ['Japanese basics'],
+        ['Chinese basics'],
+        ['Korean basics'],
       ],
     );
   });
@@ -133,7 +137,7 @@ void main() {
         for (final sample in samples)
           if (sample.lesson.languageKey == 'zh-cn') sample.lesson,
       ];
-      expect(chinese, hasLength(2));
+      expect(chinese, hasLength(3));
       for (final lesson in chinese) {
         for (final vocab in lesson.vocabularies) {
           expect(vocab.reading, isNotEmpty, reason: vocab.targetWord);
@@ -163,6 +167,9 @@ void main() {
         'Meeting people',
         'Eating out',
         'Kanji',
+        'Reading kanji',
+        'Reading pinyin',
+        'Reading Hanja',
       ],
     );
     // It opens on the first sample's language, not the last one imported.
@@ -172,6 +179,56 @@ void main() {
       prefs.getStringList('web_demo_seeded_samples'),
       WebDemo.allSamplesAdded.values.single,
     );
+  });
+
+  testWidgets('the last sample of each language has reading cards on, and '
+      'the others none', (tester) async {
+    WebDemo.debugEnabled = true;
+    final provider = await loadedProvider(tester);
+    // The reading cards turned on for each word, by lesson.
+    final on = {
+      for (final lesson in provider.lessons)
+        lesson.displayTitle: {
+          for (final vocab in lesson.vocabularies)
+            vocab.targetWord: {
+              for (final direction in CardDirection.values)
+                if (direction != CardDirection.targetToNative &&
+                    direction != CardDirection.nativeToTarget &&
+                    (vocab.cardOf(direction)?.isEnabled ?? false))
+                  direction,
+            },
+        },
+    };
+    const word = {CardDirection.wordToReading};
+    const both = {CardDirection.wordToReading, CardDirection.meaningToReading};
+    expect(on.remove('Reading kanji'), {
+      '日本': word,
+      '今日': word,
+      '電車': word,
+      '駅': word,
+      '読む': both,
+      '直す': word,
+      '日': {CardDirection.wordToOnyomi, CardDirection.wordToKunyomi},
+    });
+    expect(on.remove('Reading pinyin'), {
+      '你好': word,
+      '爸爸': word,
+      '北京': word,
+      '女儿': word,
+      '骨头': word,
+      '喜欢': both,
+    });
+    expect(on.remove('Reading Hanja'), {
+      '한국': word,
+      '학교': word,
+      '음식': word,
+      '전화': word,
+      '시간': word,
+      '정직': word,
+    });
+    for (final MapEntry(key: title, value: words) in on.entries) {
+      expect(words.values.expand((cards) => cards), isEmpty, reason: title);
+    }
   });
 
   testWidgets('deleted sample lessons do not come back', (tester) async {
@@ -218,6 +275,9 @@ void main() {
         'Meeting people',
         'Eating out',
         'Kanji',
+        'Reading kanji',
+        'Reading pinyin',
+        'Reading Hanja',
       ]),
     );
     expect(provider.activeLanguage, 'zh-cn');

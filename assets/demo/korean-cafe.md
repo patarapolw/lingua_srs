@@ -39,4 +39,4 @@ Ordering is **(thing) + 주세요**: "please give me (thing)".
 
 The sentence 커피 한 잔 주세요 is an example of two words, 커피 and 한 잔. The Sentence Pool keeps it once; each word blanks its own part.
 
-Back to [[Greetings]].
+Back to [[Greetings]]. Next: [[Reading Hanja]].

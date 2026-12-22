@@ -11,6 +11,7 @@ async function readingList(app) {
   await app.tap('Language:');
   await app.tap(/Japanese/, { role: 'menuitem', settle: 1500 });
   await app.importLessons([readingLesson]);
+  await app.lesson('Web check reading');
   await app.tap('Web check reading', { settle: 1500 });
   await app.tap('View Vocabulary', { settle: 1500 });
   const toggle = app.page.getByRole('button', { name: /^Reading cards/ });
