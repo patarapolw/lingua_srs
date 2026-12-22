@@ -42,7 +42,6 @@ class _WebDemoAppBannerState extends State<WebDemoAppBanner> {
           contentPadding: const EdgeInsets.only(left: 16, right: 4),
           leading: Icon(Icons.download, color: colors.onSecondaryContainer),
           title: const Text(WebDemo.appLinkLabel),
-          subtitle: const Text(WebDemo.appLinkDetail),
           onTap: WebDemo.openApp,
           trailing: IconButton(
             icon: const Icon(Icons.close),

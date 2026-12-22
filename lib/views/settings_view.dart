@@ -434,16 +434,13 @@ class _SettingsViewState extends State<SettingsView> {
           language: language,
         );
       }
-      // The web demo has no AI settings to save ([WebDemo]).
-      if (!WebDemo.enabled) {
-        await provider.setDeepSeekApiKey(_apiKeyController.text);
-        await provider.setAiInstructions(_aiInstructionsController.text);
-        for (final instructions in _allLanguageAi.values) {
-          await provider.setLanguageAiInstructions(
-            instructions.language,
-            instructions.text,
-          );
-        }
+      await provider.setDeepSeekApiKey(_apiKeyController.text);
+      await provider.setAiInstructions(_aiInstructionsController.text);
+      for (final instructions in _allLanguageAi.values) {
+        await provider.setLanguageAiInstructions(
+          instructions.language,
+          instructions.text,
+        );
       }
       if (mounted) Navigator.of(context).pop();
     } catch (error) {
@@ -1396,6 +1393,7 @@ class _SettingsViewState extends State<SettingsView> {
           content: Text(
             WebDemo.enabled
                 ? 'This replaces the lessons and study progress in this '
+                      'browser. Your DeepSeek API key will remain in this '
                       'browser.'
                 : 'This replaces the app data on this device. Your DeepSeek API key and sync sign-in will remain on this device.',
           ),
@@ -1587,8 +1585,7 @@ class _SettingsViewState extends State<SettingsView> {
                   ),
                   // Its AI instructions stay with the other AI settings,
                   // where AI features are turned on and off.
-                  if (!WebDemo.enabled &&
-                      provider.showAi &&
+                  if (provider.showAi &&
                       _languageAiInstructionsController != null) ...[
                     const SizedBox(height: 16),
                     Text(
@@ -1610,7 +1607,8 @@ class _SettingsViewState extends State<SettingsView> {
                   Text(
                     WebDemo.enabled
                         ? 'Save your lessons and study progress to a file, or '
-                              'restore them in this browser.'
+                              'restore them in this browser. The DeepSeek API '
+                              'key is not included.'
                         : 'Save your lessons and study progress to a file, or restore them on this device. The DeepSeek API key and sync password are not included.',
                   ),
                   const SizedBox(height: 12),
@@ -2198,7 +2196,7 @@ class _SettingsViewState extends State<SettingsView> {
                     ],
                     const SizedBox(height: 24),
                   ],
-                  if (!WebDemo.enabled) ..._aiSection(theme, provider),
+                  ..._aiSection(theme, provider),
                   const SizedBox(height: 24),
                   ..._aboutSection(theme, provider),
                 ],
@@ -2255,6 +2253,11 @@ class _SettingsViewState extends State<SettingsView> {
       const Text(
         'Add your DeepSeek API key to ask questions about vocabulary and example sentences during quizzes.',
       ),
+      // Where the key is kept (#443): the browser has no keychain.
+      if (WebDemo.enabled) ...[
+        const SizedBox(height: 8),
+        const Text(WebDemo.apiKeyNote, key: ValueKey('web-api-key-note')),
+      ],
       const SizedBox(height: 16),
       AiSettingsFields(
         apiKeyController: _apiKeyController,

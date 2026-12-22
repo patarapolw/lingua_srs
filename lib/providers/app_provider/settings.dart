@@ -7,9 +7,10 @@ mixin _SettingsArea on _AppProviderState {
   bool get autoplayAudio => _autoplayAudio;
 
   /// False when the learner turned AI features off in Settings: the
-  /// Discussions tab, Ask AI and the AI buttons are hidden. Always false in
-  /// the web demo, which has no AI features ([WebDemo]).
-  bool get showAi => _showAi && !WebDemo.enabled;
+  /// Discussions tab, Ask AI and the AI buttons are hidden. The web demo
+  /// has them too (#443): the browser calls DeepSeek itself, whose API
+  /// allows any origin.
+  bool get showAi => _showAi;
 
   /// The learner's own instructions added to every AI chat's system prompt.
   String get aiInstructions => _aiInstructions;

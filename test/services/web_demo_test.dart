@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lingua_srs/models/srs_card.dart';
@@ -314,23 +315,23 @@ void main() {
     expect(provider.lessons, isEmpty);
   });
 
-  testWidgets('the demo has no AI features, even when turned on', (
+  testWidgets('the demo has AI features with a key of its own (#443)', (
     tester,
   ) async {
     WebDemo.debugEnabled = true;
-    final provider = await loadedProvider(tester, {
-      ...WebDemo.allSamplesAdded,
-      'lingua_srs_show_ai': true,
-    });
-    await tester.runAsync(() => provider.setDeepSeekApiKey('sk-test'));
-    expect(provider.showAi, isFalse);
+    final provider = await loadedProvider(tester, WebDemo.allSamplesAdded);
+    expect(provider.showAi, isTrue);
     expect(provider.canUseAi, isFalse);
 
-    WebDemo.debugEnabled = false;
-    expect(provider.showAi, isTrue);
+    await tester.runAsync(() => provider.setDeepSeekApiKey('sk-test'));
+    expect(provider.canUseAi, isTrue);
+
+    await tester.runAsync(() => provider.setShowAi(false));
+    expect(provider.showAi, isFalse);
+    expect(provider.canUseAi, isFalse);
   });
 
-  test('the demo reads no AI key or sync sign-in', () async {
+  test('the demo reads the AI key but no sync sign-in', () async {
     SharedPreferences.setMockInitialValues({});
     final pairing = SyncPairing(
       endpoint: Uri.parse('https://sync.example.com'),
@@ -341,7 +342,7 @@ void main() {
     await StorageService.saveSyncPairing(pairing);
 
     WebDemo.debugEnabled = true;
-    expect(await StorageService.loadDeepSeekApiKey(), isEmpty);
+    expect(await StorageService.loadDeepSeekApiKey(), 'sk-test');
     expect(await StorageService.loadSyncPairing(), isNull);
 
     WebDemo.debugEnabled = false;
@@ -349,7 +350,7 @@ void main() {
     expect(await StorageService.loadSyncPairing(), isNotNull);
   });
 
-  testWidgets('Settings in the demo has no sync or AI sections', (
+  testWidgets('Settings in the demo has an AI section but no sync', (
     tester,
   ) async {
     WebDemo.debugEnabled = true;
@@ -370,14 +371,60 @@ void main() {
     expect(find.text(WebDemo.settingsNote), findsOneWidget);
     expect(find.text(WebDemo.appLinkLabel), findsOneWidget);
     expect(find.text('Sync'), findsNothing);
-    expect(find.text('AI features'), findsNothing);
-    // Only the note names DeepSeek, to say the app needs a key of your own.
-    expect(find.textContaining('DeepSeek'), findsOneWidget);
-    expect(
-      find.textContaining('DeepSeek').evaluate().single.widget,
-      isA<Text>().having((t) => t.data, 'data', WebDemo.settingsNote),
-    );
+    expect(find.text('AI features'), findsOneWidget);
+    expect(find.text(WebDemo.apiKeyNote), findsOneWidget);
+    // The note about the demo no longer says AI is only in the app.
+    expect(WebDemo.settingsNote, isNot(contains('DeepSeek')));
+    expect(WebDemo.settingsNote, isNot(contains('AI')));
+    // Backup says the key stays out of it, as in the apps.
+    expect(find.textContaining('key is not included'), findsOneWidget);
     expect(find.text('Back up'), findsOneWidget);
+
+    // Save keeps the key typed in, which the apps keep in the keychain.
+    await tester.enterText(
+      find.widgetWithText(TextField, 'DeepSeek API key'),
+      ' sk-demo ',
+    );
+    await tester.runAsync(() async {
+      await tester.tap(find.text('Save'));
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+    });
+    await tester.pumpAndSettle();
+    expect(provider.deepSeekApiKey, 'sk-demo');
+    expect(await tester.runAsync(StorageService.loadDeepSeekApiKey), 'sk-demo');
+  });
+
+  testWidgets('the demo\'s note about the key fits a phone with large text', (
+    tester,
+  ) async {
+    WebDemo.debugEnabled = true;
+    final provider = await loadedProvider(tester, WebDemo.allSamplesAdded);
+    tester.view.physicalSize = const Size(360, 640);
+    tester.view.devicePixelRatio = 1.0;
+    tester.platformDispatcher.textScaleFactorTestValue = 1.3;
+    addTearDown(tester.view.reset);
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    await tester.pumpWidget(
+      ChangeNotifierProvider<AppProvider>.value(
+        value: provider,
+        child: const MaterialApp(home: SettingsView()),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    final note = find.byKey(const ValueKey('web-api-key-note'));
+    await tester.ensureVisible(note);
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    expect(tester.getRect(note).right, lessThanOrEqualTo(360));
+    expect(
+      tester
+          .renderObject<RenderParagraph>(
+            find.descendant(of: note, matching: find.byType(RichText)),
+          )
+          .didExceedMaxLines,
+      isFalse,
+    );
   });
 
   testWidgets('Settings in the demo links to the app in a new tab', (
