@@ -46,13 +46,11 @@ void main() {
       ),
       findsOneWidget,
     );
-    // Short: the label names the platforms, the release page the files.
+    // Short: the label names the platforms, the release page the files. No
+    // line about AI under it: the demo has AI chats too (#443).
     expect(
-      find.descendant(
-        of: card,
-        matching: find.text('AI chats with your own DeepSeek key.'),
-      ),
-      findsOneWidget,
+      find.descendant(of: card, matching: find.textContaining('DeepSeek')),
+      findsNothing,
     );
     expect(
       find.descendant(of: card, matching: find.byIcon(Icons.download)),
@@ -107,12 +105,10 @@ void main() {
 
     expect(tester.takeException(), isNull);
     expect(card, findsOneWidget);
-    for (final text in [WebDemo.appLinkLabel, WebDemo.appLinkDetail]) {
-      final paragraph = tester.renderObject<RenderParagraph>(
-        find.descendant(of: card, matching: find.text(text)),
-      );
-      expect(paragraph.didExceedMaxLines, isFalse, reason: text);
-    }
+    final paragraph = tester.renderObject<RenderParagraph>(
+      find.descendant(of: card, matching: find.text(WebDemo.appLinkLabel)),
+    );
+    expect(paragraph.didExceedMaxLines, isFalse);
     // The IconButton's own box: its tap target, padded to 48 on a phone.
     final close = tester.getRect(
       find.descendant(of: card, matching: find.byType(IconButton)),

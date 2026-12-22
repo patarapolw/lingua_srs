@@ -1,6 +1,6 @@
 # LinguaSRS privacy policy
 
-Effective date: 7 December 2026
+Effective date: 22 December 2026
 
 This policy explains what the LinguaSRS app and its optional sync server do with your data. It covers the app on Android, released as APKs on GitHub Releases, the [web demo](#web-demo) and the hosted sync server. Sync is not in the released app yet. Where the app behaves differently on other platforms, this policy says so, for builds made from the source code.
 
@@ -19,7 +19,7 @@ The app keeps these on your device only:
 - **Lessons and study data**: lessons and their Markdown, words, sentences, notes, study progress and review history, merge history, the questions you typed in AI chats, how often you tapped each suggested question, and your settings.
 - **AI chats**: the conversations you have with the AI, saved so you can come back to them.
 - **Audio and image caches**: copies of audio and images downloaded for your lessons, so they play and show offline.
-- **Your DeepSeek API key, sync sign-in and the sync encryption keys**: kept in the device's secure storage (the system keychain or its equivalent).
+- **Your DeepSeek API key, sync sign-in and the sync encryption keys**: kept in the device's secure storage (the system keychain or its equivalent). The web demo has no keychain: see [Web demo](#web-demo).
 
 They stay until you delete them in the app, clear the app's data, or uninstall it. On Windows and Linux, uninstalling or deleting the app may leave its data folder behind; delete that folder to remove everything.
 
@@ -117,10 +117,11 @@ Which websites are contacted depends on the lessons you import or write.
 
 ## Web demo
 
-The web demo at <https://lingua-srs.polv.cc/> is the app in a browser, without AI features and without sync. It has no account and no server of its own, and sends your lessons and progress nowhere.
+The web demo at <https://lingua-srs.polv.cc/> is the app in a browser, without sync. It has no account and no server of its own, and sends your lessons and progress nowhere, except what you send to DeepSeek when you use AI features.
 
 - **Your data stays in the browser.** Lessons, progress and settings are kept in the browser's storage for the demo's site, on your device. Clearing the site's data in the browser deletes them. *Back up* saves a file where the browser saves downloads.
 - **Hosting.** Cloudflare serves the demo's files. Like any web host, Cloudflare receives your IP address and request details when your browser loads them. Request logs and analytics are not turned on for the demo. [Cloudflare privacy policy](https://www.cloudflare.com/privacypolicy/)
+- **AI features** work as in the app, with your own DeepSeek API key: your browser sends each request straight to DeepSeek, with the content listed under [DeepSeek](#deepseek-ai-features-optional). We never see it. The key is kept in the browser's storage for the demo's site, encrypted, but together with the key that decrypts it, so anyone who can use that browser can use your key. *Remove API key* (the bin beside the key in *Settings → AI features*) or clearing the site's data deletes it. Backups leave it out.
 - **Text-to-speech** uses your browser's voices (the Web Speech API), not Google Translate. Some browsers offer online voices that send the text to their provider, such as Google's voices in Chrome. That is handled by your browser.
 - **Fonts.** To show characters such as Korean, Chinese or Japanese, the demo downloads fonts from Google Fonts (fonts.gstatic.com), which receives your IP address. [Google privacy policy](https://policies.google.com/privacy)
 - **Media in lessons** is loaded as described under [Media in lessons](#media-in-lessons).

@@ -5,8 +5,9 @@ import 'package:url_launcher/url_launcher.dart';
 
 import 'yaml_parser_service.dart';
 
-/// The web build is a demo (#277): flashcards and lessons only. It has no AI
-/// features and no sync, so it needs no server and sends nothing to one; all
+/// The web build is a demo (#277): flashcards, lessons and, with the
+/// learner's own DeepSeek key, AI chats (#443), which the browser sends to
+/// DeepSeek itself. It has no sync, so it needs no server of its own; all
 /// data stays in the browser's storage.
 abstract final class WebDemo {
   static bool? _override;
@@ -18,13 +19,18 @@ abstract final class WebDemo {
   @visibleForTesting
   static set debugEnabled(bool? value) => _override = value;
 
-  /// What Settings says about the demo in place of the sync and AI sections.
+  /// What Settings says about the demo in place of the sync section.
   static const settingsNote =
-      'This is the web version. It has no account and no server: lessons and '
-      'study progress are kept in this browser only. Back up keeps a copy, '
-      'which Restore can open in the app for Android or Windows. The app '
-      'adds AI chats and suggestions, with your own DeepSeek API key. '
-      'Download the APK or the Windows zip from GitHub.';
+      'This is the web version. It has no account and no server of its own: '
+      'lessons and study progress are kept in this browser only. Back up '
+      'keeps a copy, which Restore can open in the app for Android or '
+      'Windows. Download the APK or the Windows zip from GitHub.';
+
+  /// What Settings' AI section adds in the demo: where the key is kept,
+  /// since a browser has no keychain (#443).
+  static const apiKeyNote =
+      'In the web version, the key is kept in this browser and sent only to '
+      'DeepSeek. Anyone who can use this browser can use it.';
 
   /// Where to get the app (#447): the latest release on GitHub, with the
   /// Android APK and, from v1.1.0, the Windows zip (#483). It is published
@@ -41,9 +47,6 @@ abstract final class WebDemo {
 
   /// The label of the buttons that open [appUrl].
   static const appLinkLabel = 'Get the app for Android or Windows';
-
-  /// What the lesson list's card says under [appLinkLabel].
-  static const appLinkDetail = 'AI chats with your own DeepSeek key.';
 
   /// Set once the lesson list's card was closed, so it stays closed. Like
   /// [_seededKey], a backup leaves it out.
