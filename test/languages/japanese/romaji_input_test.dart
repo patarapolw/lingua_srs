@@ -68,6 +68,17 @@ void main() {
     expect(input.label(katakana: true), 'ア');
   });
 
+  test('one capital, as a keyboard makes after a space, is not katakana', () {
+    // It waits for the next letter to say which it starts.
+    expect(type('A'), 'A');
+    expect(type('Ai'), 'あい');
+    expect(type('AI'), 'アイ');
+    expect(type('taberu / O'), 'たべる / O');
+    expect(type('taberu / Oyogu'), 'たべる / およぐ');
+    expect(type('A', submit: true), 'あ');
+    expect(type('Ku', submit: true), 'く');
+  });
+
   test('capitals and on\'yomi cards give katakana', () {
     expect(type('SHOKU'), 'ショク');
     expect(type('shoku', katakana: true), 'ショク');

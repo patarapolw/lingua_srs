@@ -17,6 +17,10 @@ import '../reading_input.dart';
 /// - `nn` is `ん` at once, as an input method's romaji is: `honn` is `ほん`,
 ///   and `konnnichiha` `こんにちは` (`konnichiha` is `こんいちは`). So is
 ///   `n'` (`kan'i` is `かんい`), and an `n` before a consonant (`kanji`).
+/// - So does one capital just before the caret, as a keyboard may
+///   capitalize the first letter after a space: the next letter says
+///   whether it starts a run in capitals (`AI` is `アイ`) or not (`Ai` is
+///   `あい`). One capital alone is not katakana.
 /// - One `n` just before the caret waits: the next letter decides between
 ///   `na` and `ん` (`kani` is `かに`). A final `n` is `ん` when the answer
 ///   is finished.
@@ -68,6 +72,7 @@ class RomajiInput extends ReadingInput {
   static final _latin = RegExp(r"[A-Za-z'\-]+");
   static final _letter = RegExp('[A-Za-z]');
   static final _trailingN = RegExp(r'[nN]$');
+  static final _loneCapital = RegExp(r'(?<![A-Z])[A-Z]$');
   // Each `nn`, from the left, is `ん`: `nnn` is `ん` and an `n` that waits.
   static final _doubleN = RegExp('([nN])[nN]');
 
@@ -80,14 +85,19 @@ class RomajiInput extends ReadingInput {
   }) => text.replaceAllMapped(_latin, (match) {
     var run = match[0]!.replaceAllMapped(_doubleN, (m) => "${m[1]}'");
     var waiting = '';
-    if (wait && match.end == text.length && _trailingN.hasMatch(run)) {
+    if (wait &&
+        match.end == text.length &&
+        (_trailingN.hasMatch(run) || _loneCapital.hasMatch(run))) {
       waiting = run.substring(run.length - 1);
       run = run.substring(0, run.length - 1);
     }
     if (run.isEmpty) return waiting;
-    // A run in capitals is katakana, as a capital is in WanaKana; one
-    // capital (`Taberu`) is not.
-    final capitals = run.toUpperCase() == run && run.contains(_letter);
+    // A run in capitals is katakana, as in WanaKana. One capital is not,
+    // whether it starts a word (`Taberu`) or stands alone (`A`): a keyboard
+    // may have capitalized it.
+    // Letters as typed: `NN`, already `N'`, is two.
+    final typed = _letter.allMatches(match[0]!).length - waiting.length;
+    final capitals = run.toUpperCase() == run && typed > 1;
     final lower = run.toLowerCase();
     var kana = katakana || capitals
         ? _kit.toKatakana(lower)
