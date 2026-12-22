@@ -85,6 +85,14 @@ mixin _AiDiscussionsArea on _AppProviderState {
     await StorageService.saveSuggestedQuestionTaps(_suggestedQuestionTaps);
   }
 
+  /// Adds [entry], a turn of an AI chat that offered questions, to the
+  /// question-offer log, while [QuestionLog.enabled]; does nothing
+  /// otherwise. Kept on the device and in backups, not synced.
+  Future<void> recordQuestionOffer(QuestionOfferEntry entry) async {
+    if (!QuestionLog.enabled) return;
+    await StorageService.appendQuestionLog(entry);
+  }
+
   /// Stops offering the typed question with [id].
   Future<void> removeTypedQuestion(String id) async {
     if (!_typedQuestions.containsKey(id)) return;

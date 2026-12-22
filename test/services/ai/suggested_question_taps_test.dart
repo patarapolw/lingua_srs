@@ -483,6 +483,41 @@ void main() {
     });
   });
 
+  group('recentCount (#340)', () {
+    int recent(
+      Map<String, SuggestedQuestionTap> counts,
+      String question, {
+      SuggestedQuestionTurn turn = SuggestedQuestionTurn.first,
+    }) => SuggestedQuestionTaps.recentCount(
+      counts,
+      question: question,
+      subject: '사과',
+      language: 'ko',
+      scope: TypedQuestionScope.word,
+      turn: turn,
+    );
+
+    test('counts the taps on its turn in the 7 days before the latest', () {
+      final mnemonic = AiQuestionSuggestions.mnemonic('사과');
+      final otherUses = AiQuestionSuggestions.otherUses('사과');
+      var counts = tap({}, mnemonic, now: DateTime(2026, 12, 1, 9));
+      counts = tap(counts, mnemonic, now: DateTime(2026, 12, 10, 9));
+      counts = tap(counts, mnemonic, now: DateTime(2026, 12, 12, 9));
+      counts = tap(
+        counts,
+        mnemonic,
+        turn: SuggestedQuestionTurn.followUp,
+        now: DateTime(2026, 12, 12, 9),
+      );
+
+      // The tap on 1 December is past the 7 days before 12 December.
+      expect(recent(counts, mnemonic), 2);
+      expect(recent(counts, mnemonic, turn: SuggestedQuestionTurn.followUp), 1);
+      expect(recent(counts, otherUses), 0);
+      expect(recent({}, mnemonic), 0);
+    });
+  });
+
   test('ignores an empty question', () {
     final counts = <String, SuggestedQuestionTap>{};
     expect(identical(tap(counts, ' ? '), counts), isTrue);

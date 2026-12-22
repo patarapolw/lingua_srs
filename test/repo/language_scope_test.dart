@@ -25,8 +25,8 @@ final _lessonsRead = RegExp(r'(\bprovider|AppProvider>\(\))\s*\.lessons\b');
 /// Uses of the key that joins variants the language switch keeps apart
 /// (`AiQuestionSuggestions.learnerKey`, `Lesson.aiInstructionsKeyOf`):
 /// Mandarin's regions share `zh` (#340). Only AI state is kept by it: the AI
-/// instructions by language, typed questions and suggested-question taps,
-/// and the screens that edit or name the AI instructions. Everything else
+/// instructions by language, typed questions, suggested-question taps and
+/// the question-offer log, and the screens that edit or name the AI instructions. Everything else
 /// is kept as the switch keeps it, by `Lesson.languageKey`.
 const _learnerKeyAllowed = {
   'lib/models/lesson.dart': 1,
@@ -35,7 +35,7 @@ const _learnerKeyAllowed = {
   'lib/services/ai/ai_question_suggestions.dart': 2,
   'lib/services/ai/suggested_question_taps.dart': 3,
   'lib/services/ai/typed_questions.dart': 3,
-  'lib/views/ai/ai_discussion_dialog.dart': 1,
+  'lib/views/ai/ai_discussion_dialog.dart': 2,
   'lib/views/ai/ai_settings_dialog.dart': 1,
   'lib/views/settings_view.dart': 4,
 };

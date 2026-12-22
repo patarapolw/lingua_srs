@@ -9,6 +9,7 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:lingua_srs/models/ai_discussion_message.dart';
 import 'package:lingua_srs/models/lesson.dart';
+import 'package:lingua_srs/models/question_offer_entry.dart';
 import 'package:lingua_srs/models/srs_card.dart';
 import 'package:lingua_srs/models/suggested_question_tap.dart';
 import 'package:lingua_srs/models/typed_question.dart';
@@ -20,6 +21,8 @@ import 'package:lingua_srs/services/ai/deepseek_service.dart';
 import 'package:lingua_srs/services/audio/audio_service.dart';
 import 'package:lingua_srs/services/audio/tts_voice.dart';
 import 'package:lingua_srs/services/ai/new_word_suggestions.dart';
+import 'package:lingua_srs/services/ai/question_log.dart';
+import 'package:lingua_srs/services/storage/storage_service.dart';
 import 'package:lingua_srs/views/ai/ai_discussion_dialog.dart';
 import 'package:lingua_srs/views/ai/all_questions_sheet.dart';
 import 'package:lingua_srs/widgets/ai/ai_question_chip.dart';
@@ -851,6 +854,258 @@ vocabulary:
     await openDialog(tester, provider);
 
     expect(find.textContaining('as a new word'), findsNothing);
+  });
+
+  group('the question-offer log (#340)', () {
+    setUp(() => QuestionLog.enabled = true);
+    tearDown(() => QuestionLog.enabled = true);
+    const origin = 'Is "사과" Sino-Korean (Hanja) or native Korean?';
+    final more = find.text(AiDiscussionDialog.moreQuestionsLabel);
+    final sheet = find.byType(AllQuestionsSheet);
+
+    /// The log as saved, once the writes under way have landed.
+    Future<List<QuestionOfferEntry>> savedLog(WidgetTester tester) async {
+      for (var i = 0; i < 5; i++) {
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 20)),
+        );
+        await tester.pump(const Duration(milliseconds: 20));
+      }
+      return (await tester.runAsync(StorageService.loadQuestionLog))!;
+    }
+
+    /// The labels of the question chips, in order, More… left out.
+    List<String> chipLabels(WidgetTester tester) => [
+      for (final chip in tester.widgetList<AiQuestionChip>(
+        find.byType(AiQuestionChip),
+      ))
+        if (chip.label != AiDiscussionDialog.moreQuestionsLabel) chip.label,
+    ];
+
+    testWidgets('a chip sent as it is: what was shown, and its position', (
+      tester,
+    ) async {
+      final provider = await loadedProvider(tester);
+      final vocab = provider.lessons.single.vocabularies.single;
+      await openDialog(tester, provider, vocab: vocab);
+      final labels = chipLabels(tester);
+
+      await tester.tap(find.text(mnemonic));
+      await tester.pump();
+      await send(tester, provider);
+
+      final entry = (await savedLog(tester)).single;
+      expect(entry.discussionId, 'v-apple:new');
+      expect(entry.turn, 0);
+      expect(entry.language, 'ko');
+      expect(entry.scope, TypedQuestionScope.word);
+      expect(entry.wordId, 'v-apple');
+      expect(entry.lessonId, isNull);
+      expect(entry.outcome, QuestionOfferOutcome.chip);
+      expect(entry.chip, labels.indexOf(mnemonic));
+      expect(entry.morePicked, isNull);
+      expect(entry.panelOpened, isNull);
+      expect(entry.moreOffered, more.evaluate().isNotEmpty);
+      expect(entry.moreOpened, 0);
+      expect(entry.shown, hasLength(labels.length));
+      expect(entry.shown.map((chip) => chip.kind).toSet(), {
+        OfferedChipKind.fixed,
+      });
+      // Counted before this tap, so none yet.
+      expect(entry.shown.map((chip) => chip.recent).toSet(), {0});
+      expect(
+        entry.shown[entry.chip!].template,
+        AiQuestionSuggestions.mnemonic('{word}'),
+      );
+    });
+
+    testWidgets('a pick from More… sent as it is: the times opened and its '
+        'position there', (tester) async {
+      final provider = await loadedProvider(tester);
+      await openDialog(tester, provider);
+
+      // Opened once and closed with nothing picked, then again.
+      await tester.tap(more);
+      await tester.pumpAndSettle();
+      await tester.tapAt(const Offset(5, 5));
+      await tester.pumpAndSettle();
+      expect(sheet, findsNothing);
+      await tester.tap(more);
+      await tester.pumpAndSettle();
+      final listed = [
+        for (final tile in tester.widgetList<ListTile>(
+          find.descendant(of: sheet, matching: find.byType(ListTile)),
+        ))
+          (tile.title! as Text).data,
+      ];
+      await tester.tap(find.descendant(of: sheet, matching: find.text(origin)));
+      await tester.pumpAndSettle();
+      await send(tester, provider);
+
+      final entry = (await savedLog(tester)).single;
+      expect(entry.outcome, QuestionOfferOutcome.sheet);
+      expect(entry.moreOffered, isTrue);
+      expect(entry.moreOpened, 2);
+      expect(entry.morePicked, listed.indexOf(origin));
+      expect(entry.chip, isNull);
+    });
+
+    testWidgets('a chip changed before it is sent is edited', (tester) async {
+      final provider = await loadedProvider(tester);
+      await openDialog(tester, provider);
+      final labels = chipLabels(tester);
+
+      await tester.tap(find.text(mnemonic));
+      await tester.pump();
+      await tester.enterText(
+        find.byType(TextField),
+        'Give me a short mnemonic for "사과".',
+      );
+      await send(tester, provider);
+
+      final edited = (await savedLog(tester)).single;
+      expect(edited.outcome, QuestionOfferOutcome.edited);
+      expect(edited.chip, labels.indexOf(mnemonic));
+    });
+
+    testWidgets('a question of one\'s own, with chips showing, is typed', (
+      tester,
+    ) async {
+      final provider = await loadedProvider(tester);
+      await openDialog(tester, provider);
+
+      await tester.enterText(find.byType(TextField), 'Is it formal?');
+      await send(tester, provider);
+
+      final entry = (await savedLog(tester)).single;
+      expect(entry.outcome, QuestionOfferOutcome.typed);
+      expect(entry.chip, isNull);
+      expect(entry.shown, isNotEmpty);
+    });
+
+    testWidgets('a chat closed with nothing sent is closed, with the chip '
+        'picked', (tester) async {
+      final provider = await loadedProvider(tester);
+      await openDialog(tester, provider);
+      final labels = chipLabels(tester);
+      await tester.tap(find.text(mnemonic));
+      await tester.pump();
+
+      await tester.tap(find.byTooltip('Close'));
+      await tester.pumpAndSettle();
+      expect(find.byType(AiDiscussionDialog), findsNothing);
+
+      final entry = (await savedLog(tester)).single;
+      expect(entry.outcome, QuestionOfferOutcome.closed);
+      expect(entry.turn, 0);
+      expect(entry.chip, labels.indexOf(mnemonic));
+      expect(provider.getAiDiscussion('v-apple:new'), isEmpty);
+    });
+
+    testWidgets('a follow-up turn has its index, the AI\'s questions with '
+        'their text, and whether the panel was open', (tester) async {
+      const suggested = 'Is 사과 also used to say sorry?';
+      final original = DeepSeekService.newClient;
+      DeepSeekService.newClient = () => MockClient((request) async {
+        final body = jsonDecode(request.body) as Map<String, dynamic>;
+        if (body['stream'] == true) {
+          final event = jsonEncode({
+            'choices': [
+              {
+                'delta': {'content': '사과 means apple.'},
+              },
+            ],
+          });
+          return http.Response.bytes(
+            utf8.encode('data: $event\n\ndata: [DONE]\n\n'),
+            200,
+          );
+        }
+        final content = jsonEncode({
+          'questions': [suggested],
+        });
+        return http.Response.bytes(
+          utf8.encode(
+            jsonEncode({
+              'choices': [
+                {
+                  'message': {'content': content},
+                  'finish_reason': 'stop',
+                },
+              ],
+            }),
+          ),
+          200,
+        );
+      });
+      addTearDown(() => DeepSeekService.newClient = original);
+      final provider = await loadedProvider(tester);
+      await openDialog(tester, provider);
+
+      await tester.enterText(find.byType(TextField), 'What is it?');
+      await send(tester, provider);
+      for (var i = 0; i < 100 && find.text(suggested).evaluate().isEmpty; i++) {
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 20)),
+        );
+        await tester.pump(const Duration(milliseconds: 20));
+      }
+      await tester.pumpAndSettle();
+      expect(find.text(suggested), findsOneWidget);
+      if (find.text(suggested).hitTestable().evaluate().isEmpty) {
+        await tester.tap(find.text('Suggested next questions'));
+        await tester.pumpAndSettle();
+      }
+      final labels = chipLabels(tester);
+      await tester.tap(find.text(suggested).hitTestable());
+      await tester.pump();
+      await tester.tap(find.byTooltip('Send question'));
+      for (
+        var i = 0;
+        i < 100 &&
+            provider
+                    .getAiDiscussion('v-apple:new')
+                    .where((m) => m.role == 'user')
+                    .length <
+                2;
+        i++
+      ) {
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 20)),
+        );
+        await tester.pump(const Duration(milliseconds: 20));
+      }
+
+      final log = await savedLog(tester);
+      expect(log.map((entry) => entry.outcome), [
+        QuestionOfferOutcome.typed,
+        QuestionOfferOutcome.chip,
+      ]);
+      final followUp = log.last;
+      expect(followUp.turn, 1);
+      expect(followUp.panelOpened, isTrue);
+      expect(followUp.chip, labels.indexOf(suggested));
+      final chip = followUp.shown[followUp.chip!];
+      expect(chip.kind, OfferedChipKind.ai);
+      expect(chip.text, suggested);
+      expect(chip.template, isNull);
+    });
+
+    testWidgets('nothing is recorded when the log is off', (tester) async {
+      QuestionLog.enabled = false;
+      final provider = await loadedProvider(tester);
+      await openDialog(tester, provider);
+
+      await tester.tap(find.text(mnemonic));
+      await tester.pump();
+      await send(tester, provider);
+      await tester.tap(find.byTooltip('Close'));
+      await tester.pumpAndSettle();
+
+      expect(await savedLog(tester), isEmpty);
+      // The tap is still counted: that is for every build.
+      expect(provider.suggestedQuestionTaps, hasLength(1));
+    });
   });
 
   group('closing with a typed question (#280)', () {

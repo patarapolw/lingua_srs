@@ -29,19 +29,22 @@ Future<Object?> savedLibrary(String key) async =>
     (await StorageService.openLibraryStore()).read(key);
 
 /// Keeps lessons, shared vocab and sentences in preferences for the tests of
-/// the file, as on the web, instead of their database, and the review log
-/// instead of its file. For widget tests: the database and the log are
+/// the file, as on the web, instead of their database, and the review and
+/// question logs instead of their files. For widget tests: the database and the log are
 /// written in a background isolate, so a save awaited in the fake-async zone
 /// never finishes, and one still under way when the test ends races the
 /// removal of its temporary folder. The database is tested in
-/// `test/services/storage/`, the log's file in `test/services/study/`.
+/// `test/services/storage/`, the logs' files in `test/services/study/` and
+/// `test/services/ai/`.
 void keepLibraryInPreferences() {
   setUp(() {
     StorageService.libraryInPreferencesForTesting = true;
     StorageService.reviewLogInPreferencesForTesting = true;
+    StorageService.questionLogInPreferencesForTesting = true;
   });
   tearDown(() {
     StorageService.libraryInPreferencesForTesting = false;
     StorageService.reviewLogInPreferencesForTesting = false;
+    StorageService.questionLogInPreferencesForTesting = false;
   });
 }
