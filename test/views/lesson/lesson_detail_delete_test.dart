@@ -48,8 +48,11 @@ void main() {
 
     expect(find.text('Delete section "verbs"?'), findsOneWidget);
     expect(find.text('1 sentence used only by this section'), findsOneWidget);
-    await tester.tap(find.text('1 sentence used only by this section'));
-    await tester.pump();
+    // Ticked from the start, so confirming is enough.
+    expect(
+      tester.widget<CheckboxListTile>(find.byType(CheckboxListTile)).value,
+      isTrue,
+    );
     await tester.runAsync(() async {
       await tester.tap(find.text('Delete section'));
       await Future<void>.delayed(const Duration(milliseconds: 50));

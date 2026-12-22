@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 
 import '../../widgets/card_direction_chip.dart';
 import '../../widgets/language_selector.dart';
+import '../../widgets/lesson/delete_with_leftovers_dialog.dart';
 import '../../models/lesson.dart';
 import '../../models/vocab_merge_record.dart';
 import '../../providers/app_provider.dart';
@@ -51,29 +52,26 @@ class _VocabPoolViewState extends State<VocabPoolView> {
 
   Future<void> _confirmDelete(AppProvider provider, VocabGroup group) async {
     final vocab = group.entry;
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text('Delete "${vocab.targetWord}"?'),
-        content: Text(
-          'It will be removed from ${group.lessonTitles.length == 1 ? 'this lesson' : 'all of these lessons'}'
+    final titles = group.lessonTitles;
+    final choice = await showDeleteWithLeftoversDialog(
+      context,
+      title: 'Delete "${vocab.targetWord}"?',
+      message:
+          'It will be removed from '
+          '${titles.length == 1 ? 'this lesson' : 'all of these lessons'}'
           ' and its SRS progress lost:\n\n'
-          '${group.lessonTitles.map((title) => '• $title').join('\n')}',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('Cancel'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('Delete'),
-          ),
-        ],
-      ),
+          '${titles.map((title) => '• $title').join('\n')}',
+      confirmLabel: 'Delete',
+      owner: 'this word',
+      ofWord: true,
+      leftovers: provider.leftoversOfVocabEverywhere(vocab),
     );
-    if (confirmed != true) return;
-    await provider.deleteVocabEverywhere(vocab);
+    if (choice == null) return;
+    await provider.deleteVocabEverywhere(
+      vocab,
+      removeSentences: choice.removeSentences,
+      removeChats: choice.removeChats,
+    );
   }
 
   Widget _directionChips(AppProvider provider, VocabGroup group) {

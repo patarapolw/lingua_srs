@@ -238,6 +238,7 @@ abstract class _AppProviderState extends ChangeNotifier
   ({bool lessons, bool chats}) _mergeSameVirtualPathLessons();
   Set<String> _lessonIdsInGroup(List<String> folderPath);
   List<VocabItem> _vocabInSection(Lesson lesson, List<String> sectionPath);
+  List<VocabItem> _copiesOf(VocabItem vocab);
   Leftovers _leftoversOf({
     Set<String> deletedLessonIds,
     Iterable<VocabItem> deletedVocab,

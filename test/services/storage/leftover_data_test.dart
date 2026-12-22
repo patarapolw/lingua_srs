@@ -117,6 +117,20 @@ void main() {
       expect(leftovers.isEmpty, isTrue);
     });
 
+    test('a word deleted from its last lesson takes the sentences that came '
+        'with it in another lesson', () {
+      // As after it was deleted from the first lesson, which stays.
+      first.vocabularies.removeLast();
+      final leftovers = LeftoverData.ofDeletion(
+        lessons: [first, second],
+        sentences: sentences,
+        aiDiscussions: chats,
+        deletedVocab: [second.vocabularies.first],
+      );
+
+      expect(leftovers.sentenceIds, {'s-shared'});
+    });
+
     test('words are matched by identity, not id', () {
       final copy = _word('shared', ['s-shared']);
       final leftovers = LeftoverData.ofDeletion(

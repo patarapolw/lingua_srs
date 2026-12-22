@@ -1,8 +1,8 @@
 /// Saved data that deleting lessons or words leaves behind: sentences no
 /// word uses any more, and AI chats about words or lessons that are gone.
-/// Deleting keeps them; this finds them so the person can remove them, when
-/// deleting (#353) or later from Settings → Storage, which also offers the
-/// other sentences no word uses (#418).
+/// This finds them so the person can remove them, when deleting (#353; the
+/// sentences go unless they choose to keep them) or later from Settings →
+/// Storage, which also offers the other sentences no word uses (#418).
 library;
 
 import 'dart:collection';
@@ -72,10 +72,12 @@ class LeftoverData {
   /// need not be listed.
   ///
   /// A sentence is offered when, once deleted, no word uses it and it came
-  /// with a deleted lesson, or with the lesson a deleted word was in (or a
-  /// lesson already gone) while that word used it. A chat is offered when it
-  /// is about a deleted lesson, or about a deleted word whose id no word
-  /// that stays has.
+  /// with a deleted lesson, or came with any lesson while a deleted word used
+  /// it: a lesson's sentences come as its words' examples, whatever it was
+  /// imported from, and the same word in two lessons shares those of the
+  /// first, so deleting it from one and then the other leaves none. A chat is
+  /// offered when it is about a deleted lesson, or about a deleted word whose
+  /// id no word that stays has.
   static Leftovers ofDeletion({
     required List<Lesson> lessons,
     required List<Sentence> sentences,
@@ -84,21 +86,16 @@ class LeftoverData {
     Iterable<VocabItem> deletedVocab = const [],
   }) {
     final deletedWords = HashSet<VocabItem>.identity()..addAll(deletedVocab);
-    final remainingLessonIds = <String>{};
     final remainingVocabIds = <String>{};
     final linkedAfter = <String>{};
     final deletedVocabIds = <String>{};
     final linkedByDeleted = <String>{};
-    // Lessons that lose words: the deleted ones, and those of deleted words.
-    final ownerLessonIds = <String>{...deletedLessonIds};
     for (final lesson in lessons) {
       final lessonDeleted = deletedLessonIds.contains(lesson.id);
-      if (!lessonDeleted) remainingLessonIds.add(lesson.id);
       for (final vocab in lesson.vocabularies) {
         if (lessonDeleted || deletedWords.contains(vocab)) {
           deletedVocabIds.add(vocab.id);
           linkedByDeleted.addAll(vocab.sentenceIds);
-          ownerLessonIds.add(lesson.id);
         } else {
           remainingVocabIds.add(vocab.id);
           linkedAfter.addAll(vocab.sentenceIds);
@@ -109,10 +106,8 @@ class LeftoverData {
     bool offered(Sentence sentence) {
       final lessonId = sentence.lessonId;
       if (lessonId == null || linkedAfter.contains(sentence.id)) return false;
-      if (deletedLessonIds.contains(lessonId)) return true;
-      return linkedByDeleted.contains(sentence.id) &&
-          (ownerLessonIds.contains(lessonId) ||
-              !remainingLessonIds.contains(lessonId));
+      return deletedLessonIds.contains(lessonId) ||
+          linkedByDeleted.contains(sentence.id);
     }
 
     return _measure(
