@@ -19,6 +19,7 @@ import '../services/storage/backup_schedule.dart';
 import '../services/storage/backup_service.dart';
 import '../services/storage/storage_service.dart';
 import '../services/study/review_log.dart';
+import '../services/ai/question_log.dart';
 import '../services/sync/sync_account_service.dart';
 import '../services/sync/sync_client.dart';
 import '../services/sync/sync_error_text.dart';
@@ -1213,6 +1214,44 @@ class _SettingsViewState extends State<SettingsView> {
     }
   }
 
+  /// Saves the question-offer log as JSON Lines, one turn of an AI chat per
+  /// line (#340).
+  Future<void> _exportQuestionLog() async {
+    final messenger = ScaffoldMessenger.of(context);
+    setState(() => _saving = true);
+    try {
+      final entries = await StorageService.loadQuestionLog();
+      if (entries.isEmpty) {
+        messenger.showSnackBar(
+          const SnackBar(content: Text('No AI questions logged yet.')),
+        );
+        return;
+      }
+      final jsonl = await StorageService.questionLogJsonl();
+      final saved = await FilePicker.saveFile(
+        dialogTitle: 'Save question log',
+        fileName: QuestionLog.exportFileName,
+        bytes: Uint8List.fromList(utf8.encode(jsonl)),
+      );
+      if (saved != null) {
+        messenger.showSnackBar(
+          SnackBar(
+            content: Text(
+              'Saved ${entries.length} '
+              '${entries.length == 1 ? 'turn' : 'turns'} of AI chats.',
+            ),
+          ),
+        );
+      }
+    } catch (error) {
+      messenger.showSnackBar(
+        SnackBar(content: Text('Could not export the question log: $error')),
+      );
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+  }
+
   /// Saves the performance log as JSON Lines (#367).
   Future<void> _exportPerfLog() async {
     final log = PerfLog.current;
@@ -1595,6 +1634,14 @@ class _SettingsViewState extends State<SettingsView> {
                           onPressed: _saving ? null : _exportReviewLog,
                           icon: const Icon(Icons.query_stats),
                           label: const Text('Export review log'),
+                        ),
+                      // Debug builds and QUESTION_LOG builds (#340); the log
+                      // is in backups too.
+                      if (QuestionLog.enabled)
+                        OutlinedButton.icon(
+                          onPressed: _saving ? null : _exportQuestionLog,
+                          icon: const Icon(Icons.quiz_outlined),
+                          label: const Text('Export question log'),
                         ),
                       // PERF_LOG profile and release builds (#367); kept on the
                       // device only, not in backups.

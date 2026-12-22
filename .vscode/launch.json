@@ -28,9 +28,10 @@
         // section. The logging configurations record the review log and
         // show Export review log in Backup and restore in a fast build
         // (REVIEW_LOG, #361); they record the performance log too, with
-        // Export performance log (PERF_LOG, #367). Each of these first runs
-        // tool/git_describe.dart, so About shows the commit the build is
-        // from (GIT_DESCRIBE).
+        // Export performance log (PERF_LOG, #367), and the question-offer
+        // log, with Export question log (QUESTION_LOG, #340). Each of these
+        // first runs tool/git_describe.dart, so About shows the commit the
+        // build is from (GIT_DESCRIBE).
         {
             "name": "lingua_srs (sync server)",
             "request": "launch",
@@ -51,7 +52,7 @@
             "type": "dart",
             "preLaunchTask": "Flutter: write git describe",
             "flutterMode": "profile",
-            "toolArgs": ["--dart-define=REVIEW_LOG=true", "--dart-define=PERF_LOG=true", "--dart-define-from-file=build/git_describe.json"]
+            "toolArgs": ["--dart-define=REVIEW_LOG=true", "--dart-define=PERF_LOG=true", "--dart-define=QUESTION_LOG=true", "--dart-define-from-file=build/git_describe.json"]
         },
         {
             "name": "lingua_srs (sync server, logging, profile mode)",
@@ -59,7 +60,7 @@
             "type": "dart",
             "preLaunchTask": "Flutter: write git describe",
             "flutterMode": "profile",
-            "toolArgs": ["--dart-define-from-file=env.json", "--dart-define=REVIEW_LOG=true", "--dart-define=PERF_LOG=true", "--dart-define-from-file=build/git_describe.json"]
+            "toolArgs": ["--dart-define-from-file=env.json", "--dart-define=REVIEW_LOG=true", "--dart-define=PERF_LOG=true", "--dart-define=QUESTION_LOG=true", "--dart-define-from-file=build/git_describe.json"]
         },
         {
             "name": "lingua_srs (sync server, logging, release mode)",
@@ -67,7 +68,7 @@
             "type": "dart",
             "preLaunchTask": "Flutter: write git describe",
             "flutterMode": "release",
-            "toolArgs": ["--dart-define-from-file=env.json", "--dart-define=REVIEW_LOG=true", "--dart-define=PERF_LOG=true", "--dart-define-from-file=build/git_describe.json"]
+            "toolArgs": ["--dart-define-from-file=env.json", "--dart-define=REVIEW_LOG=true", "--dart-define=PERF_LOG=true", "--dart-define=QUESTION_LOG=true", "--dart-define-from-file=build/git_describe.json"]
         }
     ]
 }

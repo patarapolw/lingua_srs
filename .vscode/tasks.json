@@ -42,14 +42,14 @@
         {
             "label": "Flutter: build release apk (sync server, logging)",
             "type": "shell",
-            "command": "flutter build apk --release --dart-define-from-file=env.json --dart-define=REVIEW_LOG=true --dart-define=PERF_LOG=true --dart-define-from-file=build/git_describe.json",
+            "command": "flutter build apk --release --dart-define-from-file=env.json --dart-define=REVIEW_LOG=true --dart-define=PERF_LOG=true --dart-define=QUESTION_LOG=true --dart-define-from-file=build/git_describe.json",
             "dependsOn": ["Flutter: write git describe"],
             "problemMatcher": []
         },
         {
             "label": "Flutter: build windows release (sync server, logging)",
             "type": "shell",
-            "command": "flutter build windows --release --no-tree-shake-icons --dart-define-from-file=env.json --dart-define=REVIEW_LOG=true --dart-define=PERF_LOG=true --dart-define-from-file=build/git_describe.json",
+            "command": "flutter build windows --release --no-tree-shake-icons --dart-define-from-file=env.json --dart-define=REVIEW_LOG=true --dart-define=PERF_LOG=true --dart-define=QUESTION_LOG=true --dart-define-from-file=build/git_describe.json",
             "dependsOn": ["Flutter: write git describe"],
             "problemMatcher": []
         },

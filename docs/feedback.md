@@ -19,6 +19,7 @@ The app is made and tested on Android; see the [README](../README.md) for other 
 - **Nothing is sent to the maintainer.** The app has no analytics, no crash reporting and no usage tracking. What does go over the internet, such as AI chats with your own DeepSeek key, is listed in the [privacy policy](privacy-policy.md).
 - **On your device**, the app keeps what it needs to work: your lessons, progress and settings, your AI chats, and daily review counts for *Study activity*. It also counts taps on the suggested questions in AI chats, to offer the ones you use most first. All of this is in your backups.
 - **The review log**, a record of every rating used to tune the scheduler, is kept only in debug builds and in the maintainer's own builds made with `--dart-define=REVIEW_LOG=true`. The released app doesn't record it, so scheduling data comes from the maintainer's own use.
+- **The question log**, a record of the questions each AI chat offered and which one was asked, is kept the same way: only in debug builds and in builds made with `--dart-define=QUESTION_LOG=true`.
 
 ## Sharing data
 

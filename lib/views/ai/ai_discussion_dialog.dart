@@ -6,6 +6,7 @@ import 'package:provider/provider.dart';
 
 import '../../models/ai_discussion_message.dart';
 import '../../models/lesson.dart';
+import '../../models/question_offer_entry.dart';
 import '../../widgets/language_selector.dart';
 import '../../models/suggested_question_tap.dart';
 import '../../models/typed_question.dart';
@@ -16,6 +17,8 @@ import '../../services/ai/ai_question_suggestions.dart';
 import '../../services/ai/deepseek_service.dart';
 import '../../services/ai/lesson_ai_prompt.dart';
 import '../../services/ai/new_word_suggestions.dart';
+import '../../services/ai/question_log.dart';
+import '../../services/ai/suggested_question_taps.dart';
 import '../../services/ai/suggested_vocabulary_hints.dart';
 import '../../services/ai/typed_questions.dart';
 import '../../services/ai/word_ai_prompt.dart';
@@ -123,6 +126,36 @@ class _AiDiscussionDialogState extends State<AiDiscussionDialog> {
   String? _pickedQuestion;
   SuggestedQuestionSource? _pickedSource;
 
+  /// The turn of the question-offer log under way (#340): what the chips
+  /// offer since the last question was sent, and what was done with them.
+  /// Recorded when a question is sent or the chat closes, while
+  /// [QuestionLog.enabled].
+  ///
+  /// The questions on the chips now, in their order, and which of them were
+  /// typed before; empty while a question is being sent, and when none show.
+  List<String> _offered = const [];
+  Set<String> _offeredTyped = const {};
+
+  /// [_offered] as it was when a question was last picked.
+  List<String>? _offeredAtPick;
+
+  /// How many questions the chat had when the chips were offered.
+  int _offerTurn = 0;
+  bool _moreOffered = false;
+  int _moreOpened = 0;
+
+  /// Where the question last picked came from: its chip's position in
+  /// [_offeredAtPick], or its position in the list More… opens.
+  int? _pickedChip;
+  int? _pickedFromMore;
+
+  /// Whether the follow-up panel was open at any time during the turn.
+  bool _panelOpened = false;
+
+  /// The provider, kept to record a chat closed with nothing sent, which
+  /// happens in [dispose], when the context can no longer be read.
+  late final AppProvider _provider;
+
   /// An orphaned chat is only read until the learner chooses to continue.
   late bool _readOnly = widget.orphaned;
 
@@ -136,7 +169,7 @@ class _AiDiscussionDialogState extends State<AiDiscussionDialog> {
   @override
   void initState() {
     super.initState();
-    final provider = context.read<AppProvider>();
+    final provider = _provider = context.read<AppProvider>();
     if (provider.getAiDiscussion(widget.discussionId).isEmpty) {
       _earlier = provider.relatedAiDiscussions(widget.discussionId);
     }
@@ -166,6 +199,9 @@ class _AiDiscussionDialogState extends State<AiDiscussionDialog> {
 
   @override
   void dispose() {
+    // A chat closed with chips showing and nothing sent.
+    final entry = _offerEntry(QuestionOfferOutcome.closed);
+    if (entry != null) unawaited(_recordOffer(_provider, entry));
     _questionController.dispose();
     _questionFocusNode.dispose();
     _messagesController.dispose();
@@ -825,9 +861,17 @@ class _AiDiscussionDialogState extends State<AiDiscussionDialog> {
   /// Opens the list of every question, and puts the one picked in the
   /// question field, as tapping its chip does.
   Future<void> _openAllQuestions() async {
+    _moreOpened++;
     final picked = await showAllQuestions(context, questions: _allQuestions);
     if (picked == null || !mounted) return;
-    _selectSuggestedQuestion(picked.question, typed: picked.typedId != null);
+    // Nothing changed since it was picked, so the list is as it was shown.
+    final position = _allQuestions(context.read<AppProvider>())
+        .indexWhere((offered) => offered.question == picked.question);
+    _selectSuggestedQuestion(
+      picked.question,
+      typed: picked.typedId != null,
+      fromMore: position < 0 ? null : position,
+    );
   }
 
   /// Asks the AI what the learner may want to ask next. The questions are a
@@ -942,9 +986,20 @@ class _AiDiscussionDialogState extends State<AiDiscussionDialog> {
             AiQuestionSuggestions.questionKey(text);
   }
 
-  void _selectSuggestedQuestion(String question, {bool typed = false}) {
+  /// Puts the offered [question] in the field. [chip] is its chip's
+  /// position, or [fromMore] its position in the list More… opens, for the
+  /// question-offer log.
+  void _selectSuggestedQuestion(
+    String question, {
+    bool typed = false,
+    int? chip,
+    int? fromMore,
+  }) {
     _pickedQuestion = question;
     _pickedSource = typed ? null : _sourceOf(question);
+    _offeredAtPick = _offered;
+    _pickedChip = chip;
+    _pickedFromMore = fromMore;
     _questionController.value = TextEditingValue(
       text: question,
       selection: TextSelection.collapsed(offset: question.length),
@@ -971,6 +1026,7 @@ class _AiDiscussionDialogState extends State<AiDiscussionDialog> {
     if (_sending || question.isEmpty) return;
 
     if (_followUpsController.isExpanded) {
+      _panelOpened = true;
       _followUpsController.collapse();
     }
     FocusScope.of(context).unfocus();
@@ -991,6 +1047,14 @@ class _AiDiscussionDialogState extends State<AiDiscussionDialog> {
             AiQuestionSuggestions.questionKey(question);
     final tapped = unchanged ? _pickedSource : null;
     final typed = tapped == null;
+    // Before the tap is counted, so the counts are those the chips showed.
+    final offer = _offerEntry(switch ((picked, unchanged)) {
+      (null, _) => QuestionOfferOutcome.typed,
+      (_, false) => QuestionOfferOutcome.edited,
+      _ when _pickedChip != null => QuestionOfferOutcome.chip,
+      _ => QuestionOfferOutcome.sheet,
+    });
+    _resetOffer();
     _pickedQuestion = null;
     _pickedSource = null;
 
@@ -1008,6 +1072,8 @@ class _AiDiscussionDialogState extends State<AiDiscussionDialog> {
       _aiQuestions = const [];
       _suggestionRound++;
     });
+
+    if (offer != null) unawaited(_recordOffer(provider, offer));
 
     try {
       await provider.addAiDiscussionMessage(
@@ -1096,17 +1162,117 @@ class _AiDiscussionDialogState extends State<AiDiscussionDialog> {
     }
   }
 
+  /// Notes the chips [shown] on this build for the question-offer log:
+  /// none while a question is being sent, or in a chat only being read.
+  void _noteOffered(
+    List<AiDiscussionMessage> messages,
+    List<String> shown,
+    Iterable<String> typed, {
+    required bool hasMore,
+  }) {
+    if (!QuestionLog.enabled) return;
+    if (_sending || _readOnly) {
+      _offered = const [];
+      return;
+    }
+    _offered = shown;
+    _offeredTyped = typed.toSet();
+    _offerTurn = messages.where((message) => message.role == 'user').length;
+    if (hasMore && shown.isNotEmpty) _moreOffered = true;
+  }
+
+  /// Starts the next turn of the question-offer log.
+  void _resetOffer() {
+    _offered = const [];
+    _offeredTyped = const {};
+    _offeredAtPick = null;
+    _moreOffered = false;
+    _moreOpened = 0;
+    _pickedChip = null;
+    _pickedFromMore = null;
+    _panelOpened = false;
+  }
+
+  /// The question-offer log's entry for the turn under way, ended with
+  /// [outcome]; null when no chips were offered, or the log is off.
+  QuestionOfferEntry? _offerEntry(QuestionOfferOutcome outcome) {
+    if (!QuestionLog.enabled) return null;
+    final shown = _offeredAtPick ?? _offered;
+    if (shown.isEmpty) return null;
+    final turn = _offerTurn == 0
+        ? SuggestedQuestionTurn.first
+        : SuggestedQuestionTurn.followUp;
+    final taps = _provider.suggestedQuestionTaps;
+    return QuestionOfferEntry(
+      at: DateTime.now(),
+      discussionId: widget.discussionId,
+      turn: _offerTurn,
+      language: AiQuestionSuggestions.learnerKey(widget.targetLanguage),
+      scope: _scope,
+      wordId: widget.vocab?.id,
+      lessonId: widget.lesson?.id,
+      shown: [
+        for (final question in shown)
+          if (_offeredTyped.contains(question))
+            const OfferedChip.typed()
+          else if (_sourceOf(question) == SuggestedQuestionSource.ai)
+            OfferedChip.ai(question)
+          else
+            OfferedChip.fixed(
+              template: SuggestedQuestionTaps.template(
+                question: question,
+                subject: widget.targetWord,
+                scope: _scope,
+              ),
+              recent: SuggestedQuestionTaps.recentCount(
+                taps,
+                question: question,
+                subject: widget.targetWord,
+                language: widget.targetLanguage,
+                scope: _scope,
+                turn: turn,
+              ),
+            ),
+      ],
+      panelOpened: _offerTurn == 0
+          ? null
+          : _panelOpened || _followUpsController.isExpanded,
+      moreOffered: _moreOffered,
+      moreOpened: _moreOpened,
+      chip: _pickedChip,
+      morePicked: _pickedFromMore,
+      outcome: outcome,
+    );
+  }
+
+  /// Adds [entry] to the question-offer log. Only a log for the
+  /// maintainer, so a failure is not shown.
+  static Future<void> _recordOffer(
+    AppProvider provider,
+    QuestionOfferEntry entry,
+  ) async {
+    try {
+      await provider.recordQuestionOffer(entry);
+    } catch (_) {}
+  }
+
   /// A chip for an offered [question]. One the learner typed before has the
   /// [typedId] it is kept under, and can be removed.
-  Widget _questionChip(String question, String? typedId) => AiQuestionChip(
-    label: question,
-    onPressed: _sending
-        ? null
-        : () => _selectSuggestedQuestion(question, typed: typedId != null),
-    onRemove: typedId == null || _sending
-        ? null
-        : () => context.read<AppProvider>().removeTypedQuestion(typedId),
-  );
+  /// [position] is its place among the chips, for the question-offer log.
+  Widget _questionChip(String question, String? typedId, int position) =>
+      AiQuestionChip(
+        label: question,
+        onPressed: _sending
+            ? null
+            : () => _selectSuggestedQuestion(
+                question,
+                typed: typedId != null,
+                chip: position,
+              ),
+        onRemove: typedId == null || _sending
+            ? null
+            : () => context.read<AppProvider>().removeTypedQuestion(typedId),
+      );
 
   /// The chip after the offered questions that opens the list of every
   /// question.
@@ -1129,6 +1295,12 @@ class _AiDiscussionDialogState extends State<AiDiscussionDialog> {
     final hasMoreQuestions = AiQuestionSuggestions.hasMore(
       all: [for (final offered in _allQuestions(provider)) offered.question],
       shown: messages.isEmpty ? firstQuestions : followUps,
+    );
+    _noteOffered(
+      messages,
+      messages.isEmpty ? firstQuestions : followUps,
+      typedQuestions.keys,
+      hasMore: hasMoreQuestions,
     );
     final theme = Theme.of(context);
     final width = MediaQuery.sizeOf(context).width;
@@ -1306,10 +1478,12 @@ class _AiDiscussionDialogState extends State<AiDiscussionDialog> {
                                       spacing: 6,
                                       runSpacing: 6,
                                       children: [
-                                        for (final question in firstQuestions)
+                                        for (final (position, question)
+                                            in firstQuestions.indexed)
                                           _questionChip(
                                             question,
                                             typedQuestions[question],
+                                            position,
                                           ),
                                         if (hasMoreQuestions)
                                           _moreQuestionsChip(),
@@ -1393,6 +1567,8 @@ class _AiDiscussionDialogState extends State<AiDiscussionDialog> {
                     expandedCrossAxisAlignment: CrossAxisAlignment.start,
                     visualDensity: VisualDensity.compact,
                     initiallyExpanded: height > 1000,
+                    // Opened, or closed after it was open: its chips were seen.
+                    onExpansionChanged: (_) => _panelOpened = true,
                     children: [
                       SizedBox(
                         width: double.infinity,
@@ -1401,8 +1577,13 @@ class _AiDiscussionDialogState extends State<AiDiscussionDialog> {
                           spacing: 6,
                           runSpacing: 6,
                           children: [
-                            for (final question in followUps)
-                              _questionChip(question, typedQuestions[question]),
+                            for (final (position, question)
+                                in followUps.indexed)
+                              _questionChip(
+                                question,
+                                typedQuestions[question],
+                                position,
+                              ),
                             if (hasMoreQuestions) _moreQuestionsChip(),
                           ],
                         ),

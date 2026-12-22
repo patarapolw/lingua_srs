@@ -10,10 +10,12 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../study/language_activity.dart';
 import '../study/new_card_lesson.dart';
+import '../ai/question_log_store.dart';
 import '../study/review_log_store.dart';
 import '../lesson/lesson_markdown_store.dart';
 import '../../models/ai_discussion_message.dart';
 import '../../models/lesson.dart';
+import '../../models/question_offer_entry.dart';
 import '../../models/review_log_entry.dart';
 import '../../models/saved_time.dart';
 import '../../models/sentence.dart';
@@ -715,6 +717,54 @@ class StorageService {
     return _reviewLogInPreferences
         ? ReviewLogStore.inPreferences(prefs)
         : ReviewLogStore.open(prefs);
+  }
+
+  /// Adds [entry] at the end of the question-offer log. See `QuestionLog`.
+  static Future<void> appendQuestionLog(QuestionOfferEntry entry) async =>
+      (await openQuestionLogStore()).append(entry);
+
+  /// The question-offer log, in the order it was recorded, for a backup. An
+  /// entry that can't be read is left out.
+  static Future<List<QuestionOfferEntry>> loadQuestionLog() async =>
+      (await openQuestionLogStore()).read();
+
+  /// The question-offer log as JSON Lines, for the export.
+  static Future<String> questionLogJsonl() async =>
+      (await openQuestionLogStore()).readJsonl();
+
+  /// [decoded] as a backup carries the question-offer log: a JSON list of
+  /// entries. Throws a [FormatException] when it is not.
+  static List<QuestionOfferEntry> parseQuestionLog(Object? decoded) {
+    if (decoded is! List) {
+      throw const FormatException('The question log must be a list.');
+    }
+    return [
+      for (final item in decoded)
+        item is Map
+            ? QuestionOfferEntry.fromJson(Map<String, dynamic>.from(item))
+            : throw const FormatException('Invalid question log entry.'),
+    ];
+  }
+
+  static bool _questionLogInPreferences = false;
+
+  /// Keeps the question-offer log in a preference, as on the web, instead
+  /// of its file, for widget tests, as [reviewLogInPreferencesForTesting]
+  /// does for the review log. Tests of the file itself are in
+  /// `question_log_store_test.dart`.
+  @visibleForTesting
+  static set questionLogInPreferencesForTesting(bool inPreferences) =>
+      _questionLogInPreferences = inPreferences;
+
+  /// Where the question-offer log is kept: its file, or a preference on the
+  /// web and in tests that ask for one.
+  static Future<QuestionLogStore> openQuestionLogStore([
+    SharedPreferences? prefs,
+  ]) async {
+    prefs ??= await SharedPreferences.getInstance();
+    return _questionLogInPreferences
+        ? QuestionLogStore.inPreferences(prefs)
+        : QuestionLogStore.open(prefs);
   }
 
   /// How often each offered AI question was tapped and sent, by id. See

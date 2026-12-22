@@ -70,19 +70,12 @@ abstract final class SuggestedQuestionTaps {
     required String language,
     required TypedQuestionScope scope,
   }) {
-    final code = AiQuestionSuggestions.learnerKey(language);
-    DateTime? latest;
-    for (final count in counts.values) {
-      if (count.language != code ||
-          count.scope != scope ||
-          count.source != SuggestedQuestionSource.fixed ||
-          count.turn != SuggestedQuestionTurn.first) {
-        continue;
-      }
-      if (latest == null || count.lastUsed.isAfter(latest)) {
-        latest = count.lastUsed;
-      }
-    }
+    final latest = _latestTap(
+      counts,
+      language: language,
+      scope: scope,
+      turn: SuggestedQuestionTurn.first,
+    );
     if (latest == null) return questions;
     final found = [
       for (final question in questions)
@@ -109,6 +102,66 @@ abstract final class SuggestedQuestionTaps {
       return a.compareTo(b);
     });
     return [for (final index in order) questions[index]];
+  }
+
+  /// How many times the fixed [question] of a chat about [subject] was
+  /// tapped on [turn] in the [SuggestedQuestionTap.recentDays] days that end
+  /// on the latest tap on any fixed question of [language], [scope] and
+  /// [turn]: for [SuggestedQuestionTurn.first], the count [mostTappedFirst]
+  /// ranks by. 0 when it was not tapped then. For the question-offer log
+  /// (#340), so the order shown can be worked out again.
+  static int recentCount(
+    Map<String, SuggestedQuestionTap> counts, {
+    required String question,
+    required String subject,
+    required String language,
+    required TypedQuestionScope scope,
+    required SuggestedQuestionTurn turn,
+  }) {
+    final latest = _latestTap(
+      counts,
+      language: language,
+      scope: scope,
+      turn: turn,
+    );
+    if (latest == null) return 0;
+    final count =
+        counts[id(
+          language: language,
+          scope: scope,
+          source: SuggestedQuestionSource.fixed,
+          turn: turn,
+          template: template(
+            question: question,
+            subject: subject,
+            scope: scope,
+          ),
+        )];
+    return count?.recentUses(latest) ?? 0;
+  }
+
+  /// The latest tap on [turn] on any fixed question of [language] and
+  /// [scope], which the recent days run back from; null when there is none.
+  static DateTime? _latestTap(
+    Map<String, SuggestedQuestionTap> counts, {
+    required String language,
+    required TypedQuestionScope scope,
+    required SuggestedQuestionTurn turn,
+  }) {
+    final code = AiQuestionSuggestions.learnerKey(language);
+    DateTime? latest;
+    for (final count in counts.values) {
+      if (count.language != code ||
+          count.scope != scope ||
+          count.source != SuggestedQuestionSource.fixed ||
+          count.turn != turn) {
+        continue;
+      }
+      if (latest == null || count.lastUsed.isAfter(latest)) {
+        latest = count.lastUsed;
+      }
+    }
+    return latest;
   }
 
   /// [counts] with one more tap on [question], sent at [now] on [turn] of a

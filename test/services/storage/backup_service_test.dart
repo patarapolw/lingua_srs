@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lingua_srs/models/lesson.dart';
+import 'package:lingua_srs/models/question_offer_entry.dart';
 import 'package:lingua_srs/models/review_log_entry.dart';
 import 'package:lingua_srs/models/sentence.dart';
 import 'package:lingua_srs/models/srs_card.dart';
@@ -14,6 +15,7 @@ import 'package:lingua_srs/services/storage/backup_schedule.dart';
 import 'package:lingua_srs/services/storage/backup_service.dart';
 import 'package:lingua_srs/services/storage/library_store.dart';
 import 'package:lingua_srs/services/storage/storage_service.dart';
+import 'package:lingua_srs/services/ai/question_log_store.dart';
 import 'package:lingua_srs/services/study/review_log_store.dart';
 import 'package:lingua_srs/services/sync/sync_pairing.dart';
 import 'package:lingua_srs/services/update/update_check.dart';
@@ -311,6 +313,54 @@ void main() {
 
     expect(reviewLogFile().existsSync(), isFalse);
     expect(await StorageService.loadReviewLog(), isEmpty);
+  });
+
+  QuestionOfferEntry questionOffer(int minute) => QuestionOfferEntry(
+    at: DateTime.utc(2026, 12, 22, 9, minute),
+    discussionId: 'v-apple:new',
+    turn: 0,
+    language: 'ko',
+    scope: TypedQuestionScope.word,
+    wordId: 'v-apple',
+    shown: const [OfferedChip.ai('Is 사과 also an apology?')],
+    outcome: QuestionOfferOutcome.chip,
+    chip: 0,
+  );
+
+  test('backup keeps the question log and restore returns it to its '
+      'file (#340)', () async {
+    await StorageService.appendQuestionLog(questionOffer(1));
+    await StorageService.appendQuestionLog(questionOffer(2));
+    final backup = await BackupService.createBackup();
+    final preferences = (jsonDecode(backup) as Map)['preferences'] as Map;
+    expect(jsonDecode(preferences[QuestionLogStore.prefsKey] as String), [
+      questionOffer(1).toJson(),
+      questionOffer(2).toJson(),
+    ]);
+    await StorageService.appendQuestionLog(questionOffer(3));
+
+    await BackupService.restoreBackup(backup);
+
+    expect(
+      (await StorageService.loadQuestionLog()).map((entry) => entry.toJson()),
+      [questionOffer(1).toJson(), questionOffer(2).toJson()],
+    );
+    final file = File(
+      '${storageDirectory.path}${Platform.pathSeparator}'
+      '${QuestionLogStore.fileName}',
+    );
+    expect(const LineSplitter().convert(file.readAsStringSync()), hasLength(2));
+    final prefs = await SharedPreferences.getInstance();
+    expect(prefs.containsKey(QuestionLogStore.prefsKey), isFalse);
+  });
+
+  test('restoring a backup without a question log removes the log', () async {
+    final backup = await BackupService.createBackup();
+    await StorageService.appendQuestionLog(questionOffer(1));
+
+    await BackupService.restoreBackup(backup);
+
+    expect(await StorageService.loadQuestionLog(), isEmpty);
   });
 
   test(
