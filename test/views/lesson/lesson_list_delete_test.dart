@@ -60,13 +60,28 @@ void main() {
     expect(provider.lessons, hasLength(1));
   });
 
-  testWidgets('Delete Lesson keeps sentences and chats unless ticked', (
-    tester,
-  ) async {
+  testWidgets('Delete Lesson removes its sentences and keeps its chats by '
+      'default', (tester) async {
     final provider = await seeded(tester);
     await chooseDelete(tester);
 
-    expect(find.text('1 sentence used only by this lesson'), findsOneWidget);
+    await tester.runAsync(() async {
+      await tester.tap(find.text('Delete lesson'));
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+    });
+    await tester.pumpAndSettle();
+
+    expect(provider.lessons, isEmpty);
+    expect(provider.sentences, isEmpty);
+    expect(provider.aiDiscussions, hasLength(1));
+  });
+
+  testWidgets('Delete Lesson keeps sentences unticked and removes chats '
+      'ticked', (tester) async {
+    final provider = await seeded(tester);
+    await chooseDelete(tester);
+
+    await tester.tap(find.text('1 sentence used only by this lesson'));
     await tester.tap(find.text('1 AI chat on words in no other lesson'));
     await tester.pump();
     await tester.runAsync(() async {

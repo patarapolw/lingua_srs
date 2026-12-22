@@ -244,6 +244,53 @@ function readingSystemsEditor(kind) {
   };
 }
 
+/// Deleting a word, from the word editor and (with a mouse) the Vocab Pool,
+/// and a lesson offers to remove the sentences only it used, ticked.
+/// Screenshots each dialog and fails if its box is missing or unticked, or
+/// anything reaches past the window's edge.
+async function deleteWithSentences(app) {
+  await app.tap('Language:');
+  await app.tap(/Japanese/, { role: 'menuitem', settle: 1500 });
+  await app.importLessons([readingLesson]);
+  const cut = [];
+  const dialog = async (owner, shot) => {
+    const box = app.button(new RegExp(`sentences? used only by ${owner}`), { role: 'checkbox' });
+    await box.waitFor();
+    expect(await box.isChecked(), `the sentence box for ${owner} is not ticked`);
+    await app.shot(shot);
+    cut.push(...(await app.overflowing()));
+    await app.tap('Cancel', { exact: true });
+  };
+  // The imported lesson is the list's last, and so is its menu.
+  for (let i = 0; i < 6; i++) await app.scroll(400);
+  await app.page.getByRole('button', { name: 'Show menu' }).last().click();
+  await app.page.waitForTimeout(700);
+  await app.tap(/^Delete Lesson/, { role: 'menuitem' });
+  await dialog('this lesson', 'lesson');
+  await app.tap(/^Vocab/, { role: 'tab', settle: 700 });
+  await app.page.getByRole('textbox', { name: 'Search words or meanings' }).focus();
+  await app.page.waitForTimeout(300);
+  await app.page.keyboard.type('to eat');
+  await app.page.waitForTimeout(700);
+  const poolMenu = app.button('More', { exact: true });
+  if (await poolMenu.count()) {
+    await app.tap('More', { exact: true });
+    await app.tap(/^Delete/, { role: 'menuitem' });
+    await dialog('this word', 'pool');
+  }
+  const row = app.page.getByRole('button', { name: /食べる/ });
+  if (app.touch && (await row.count())) {
+    await row.first().tap();
+  } else {
+    await app.page.getByLabel(/食べる/).first().click();
+  }
+  await app.page.waitForTimeout(1200);
+  await app.tap('More word actions');
+  await app.tap(/^Delete/, { role: 'menuitem' });
+  await dialog('this word', 'word');
+  expect(cut.length === 0, `past the screen's edge:\n  ${[...new Set(cut)].join('\n  ')}`);
+}
+
 export const checks = {
   /// #514: adding a word by hand to a Japanese lesson on a phone offers its
   /// reading, and a TTS example in Japanese, not Korean; the word is saved
@@ -316,6 +363,11 @@ export const checks = {
           readingSystemsEditor(kind),
         ]),
       ),
+    ),
+  ),
+  ...Object.fromEntries(
+    ['phone', 'fold', 'fold-side', 'desktop'].flatMap((size) =>
+      ['', 'dark-'].map((dark) => [`${size}-${dark}delete-with-sentences`, deleteWithSentences]),
     ),
   ),
   'phone-word-lessons': wordLessons,

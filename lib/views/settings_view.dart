@@ -1661,8 +1661,9 @@ class _SettingsViewState extends State<SettingsView> {
                   Text('Storage', style: theme.textTheme.titleSmall),
                   const SizedBox(height: 8),
                   const Text(
-                    'Deleting a lesson keeps its sentences and AI chats unless '
-                    'you choose otherwise. Remove the ones left behind here.',
+                    'Deleting a lesson or word also removes the sentences only '
+                    'it used, and keeps its AI chats, unless you choose '
+                    'otherwise. Remove the ones left behind here.',
                   ),
                   const SizedBox(height: 12),
                   OutlinedButton.icon(

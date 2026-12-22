@@ -6,10 +6,12 @@ import '../../services/storage/leftover_data.dart';
 /// whether to remove the sentences and AI chats the deletion leaves behind.
 typedef LeftoverChoice = ({bool removeSentences, bool removeChats});
 
-/// Confirms deleting a lesson, folder or section. When the deletion leaves
-/// sentences or AI chats behind ([leftovers]), each kind gets an unticked
-/// box to remove it too: by default they stay (#353). [owner] names what is
-/// deleted in those boxes ("this lesson"). Returns null if cancelled.
+/// Confirms deleting a lesson, folder, section or word. When the deletion
+/// leaves sentences or AI chats behind ([leftovers]), each kind gets a box to
+/// remove it too. The sentences' box starts ticked: they came with what is
+/// deleted, so they go with it. The chats' box starts unticked, as they are
+/// the person's own (#353). [owner] names what is deleted in those boxes
+/// ("this lesson"). Returns null if cancelled.
 Future<LeftoverChoice?> showDeleteWithLeftoversDialog(
   BuildContext context, {
   required String title,
@@ -50,7 +52,7 @@ class _DeleteWithLeftoversDialog extends StatefulWidget {
 
 class _DeleteWithLeftoversDialogState
     extends State<_DeleteWithLeftoversDialog> {
-  bool _removeSentences = false;
+  late bool _removeSentences = widget.leftovers.sentenceIds.isNotEmpty;
   bool _removeChats = false;
 
   @override

@@ -168,28 +168,59 @@ mixin _VocabArea on _AppProviderState {
     await saveState();
   }
 
-  // Delete vocabulary
-  Future<void> deleteVocab(String lessonId, VocabItem vocab) async {
+  /// Deletes the entry [vocab] from the lesson [lessonId]. The sentences it
+  /// leaves behind ([leftoversOfVocab]) stay unless [removeSentences].
+  Future<void> deleteVocab(
+    String lessonId,
+    VocabItem vocab, {
+    bool removeSentences = false,
+  }) async {
     final lesson = _lessons.firstWhere((l) => l.id == lessonId);
     if (!lesson.vocabularies.contains(vocab)) return;
+    final leftovers = removeSentences
+        ? _leftoversOf(deletedVocab: [vocab])
+        : Leftovers.none;
     // Another copy of the word, in this lesson or another, keeps the
     // progress they share.
     lesson.vocabularies.remove(vocab);
+    await _removeLeftovers(leftovers, sentences: removeSentences, chats: false);
     await saveState();
   }
 
   /// Removes [vocab] from every lesson that has it. Returns how many lessons
-  /// it was removed from.
-  Future<int> deleteVocabEverywhere(VocabItem vocab) async {
+  /// it was removed from. The sentences it leaves behind
+  /// ([leftoversOfVocabEverywhere]) stay unless [removeSentences].
+  Future<int> deleteVocabEverywhere(
+    VocabItem vocab, {
+    bool removeSentences = false,
+  }) async {
+    final leftovers = removeSentences
+        ? _leftoversOf(deletedVocab: _copiesOf(vocab))
+        : Leftovers.none;
     var removed = 0;
     for (final lesson in _lessons) {
       final before = lesson.vocabularies.length;
       lesson.vocabularies.removeWhere((item) => item.id == vocab.id);
       if (lesson.vocabularies.length != before) removed++;
     }
-    if (removed > 0) await saveState();
+    if (removed > 0) {
+      await _removeLeftovers(
+        leftovers,
+        sentences: removeSentences,
+        chats: false,
+      );
+      await saveState();
+    }
     return removed;
   }
+
+  /// Every entry of [vocab], in any lesson: those with its id.
+  @override
+  List<VocabItem> _copiesOf(VocabItem vocab) => [
+    for (final lesson in _lessons)
+      for (final item in lesson.vocabularies)
+        if (item.id == vocab.id) item,
+  ];
 
   /// Deletes the section [sectionPath] of the lesson [lessonId] and its
   /// words, nested sections included. As with [deleteLesson], the sentences

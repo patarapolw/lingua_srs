@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lingua_srs/models/lesson.dart';
+import 'package:lingua_srs/models/sentence.dart';
 import 'package:lingua_srs/models/srs_card.dart';
 import 'package:lingua_srs/models/vocab_item.dart';
 import 'package:lingua_srs/providers/app_provider.dart';
@@ -116,6 +117,60 @@ void main() {
     expect(find.byType(VocabEditDialog), findsNothing);
     expect(vocab.translation, 'sushi');
   });
+
+  // The phone, the foldable unfolded and on its side, and a desktop window.
+  for (final size in const [
+    Size(360, 640),
+    Size(750, 832),
+    Size(832, 750),
+    Size(1440, 900),
+  ]) {
+    for (final keep in [false, true]) {
+      testWidgets('Delete… ${keep ? 'keeps' : 'removes'} the sentences only '
+          'the word used, its box ${keep ? 'unticked' : 'left ticked'}, at '
+          '${size.width.toInt()} dp', (tester) async {
+        tester.view.physicalSize = size;
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(tester.view.reset);
+        final provider = await pumpApp(tester);
+        final (:lesson, :vocab) = addSushi(provider);
+        final sentence = Sentence(
+          targetText: '寿司を食べます。',
+          translationText: 'I eat sushi.',
+          lessonId: lesson.id,
+        );
+        await tester.runAsync(() => provider.addSentenceToPool(sentence));
+        vocab.sentenceIds.add(sentence.id);
+        await open(tester, vocab, lesson.id);
+
+        await openMenu(tester);
+        await tester.tap(find.text('Delete…'));
+        await tester.pumpAndSettle();
+
+        final box = find.text('1 sentence used only by this word');
+        await tester.ensureVisible(box);
+        await tester.pumpAndSettle();
+        expect(
+          tester.widget<CheckboxListTile>(find.byType(CheckboxListTile)).value,
+          isTrue,
+        );
+        expect(
+          tester.renderObject<RenderParagraph>(box).didExceedMaxLines,
+          isFalse,
+        );
+        expect(tester.takeException(), isNull);
+        if (keep) {
+          await tester.tap(box);
+          await tester.pump();
+        }
+        await tester.tap(find.text('Delete vocabulary'));
+        await tester.pumpAndSettle();
+
+        expect(lesson.vocabularies, isEmpty);
+        expect(provider.sentences, keep ? [sentence] : isEmpty);
+      });
+    }
+  }
 
   testWidgets('a study session gets no Reset SRS, Delete or Ask AI', (
     tester,

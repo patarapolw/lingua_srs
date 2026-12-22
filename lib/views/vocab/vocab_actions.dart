@@ -7,6 +7,7 @@ import 'package:provider/provider.dart';
 
 import '../../models/vocab_item.dart';
 import '../../providers/app_provider.dart';
+import '../../widgets/lesson/delete_with_leftovers_dialog.dart';
 
 /// Asks, then resets both cards of [vocab] to New, with a snack bar saying
 /// so. Completes with true when it was reset.
@@ -40,37 +41,30 @@ Future<bool> confirmResetVocabSrs(BuildContext context, VocabItem vocab) async {
   return true;
 }
 
-/// Asks, then removes [vocab] from the lesson [lessonId]. Completes with
-/// true when it was deleted.
+/// Asks, then removes [vocab] from the lesson [lessonId], with the sentences
+/// only it used unless their box is unticked. Completes with true when it was
+/// deleted.
 Future<bool> confirmDeleteVocab(
   BuildContext context,
   String lessonId,
   VocabItem vocab,
 ) async {
-  final confirmed = await showDialog<bool>(
-    context: context,
-    builder: (ctx) => AlertDialog(
-      title: Text('Delete "${vocab.targetWord}"?'),
-      content: const Text(
+  final provider = context.read<AppProvider>();
+  final choice = await showDeleteWithLeftoversDialog(
+    context,
+    title: 'Delete "${vocab.targetWord}"?',
+    message:
         'This vocabulary entry will be removed. Its SRS progress will be '
         'reset for any other entries sharing the same vocabulary ID.',
-      ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(ctx, false),
-          child: const Text('Cancel'),
-        ),
-        FilledButton(
-          style: FilledButton.styleFrom(
-            backgroundColor: Theme.of(ctx).colorScheme.error,
-          ),
-          onPressed: () => Navigator.pop(ctx, true),
-          child: const Text('Delete vocabulary'),
-        ),
-      ],
-    ),
+    confirmLabel: 'Delete vocabulary',
+    owner: 'this word',
+    leftovers: provider.leftoversOfVocab(vocab),
   );
-  if (confirmed != true || !context.mounted) return false;
-  await context.read<AppProvider>().deleteVocab(lessonId, vocab);
+  if (choice == null || !context.mounted) return false;
+  await provider.deleteVocab(
+    lessonId,
+    vocab,
+    removeSentences: choice.removeSentences,
+  );
   return true;
 }

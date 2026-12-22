@@ -21,6 +21,15 @@ mixin _CleanupArea on _AppProviderState {
     return _leftoversOf(deletedVocab: _vocabInSection(lesson, sectionPath));
   }
 
+  /// The sentences deleting the entry [vocab] from its lesson would leave
+  /// behind. Its AI chats are not offered.
+  Leftovers leftoversOfVocab(VocabItem vocab) =>
+      _leftoversOf(deletedVocab: [vocab]).sentencesOnly;
+
+  /// [leftoversOfVocab] for deleting [vocab] from every lesson that has it.
+  Leftovers leftoversOfVocabEverywhere(VocabItem vocab) =>
+      _leftoversOf(deletedVocab: _copiesOf(vocab)).sentencesOnly;
+
   /// What is already left behind: sentences of lessons that are gone and
   /// that no word uses, and chats about words or lessons that are gone. See
   /// [LeftoverData.orphaned].

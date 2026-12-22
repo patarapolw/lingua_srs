@@ -386,6 +386,32 @@ void main() {
         expect(find.text('마시다'), findsOneWidget);
       });
 
+      testWidgets('confirming Delete removes the sentences only the word '
+          'used', (tester) async {
+        final provider = await seeded(tester);
+        final copies = copiesOf(provider, '먹다');
+        final sentence = Sentence(
+          targetText: '밥을 먹어요.',
+          translationText: 'I eat rice.',
+          lessonId: provider.lessons.first.id,
+        );
+        await tester.runAsync(() => provider.addSentenceToPool(sentence));
+        for (final copy in copies) {
+          copy.sentenceIds.add(sentence.id);
+        }
+        await pumpWith(tester, provider, const VocabPoolView());
+
+        await swipe(tester, '먹다');
+        await tester.tap(panelDelete);
+        await tester.pumpAndSettle();
+        expect(find.text('1 sentence used only by this word'), findsOneWidget);
+        await tester.tap(find.widgetWithText(FilledButton, 'Delete'));
+        await tester.pumpAndSettle();
+
+        expect(copiesOf(provider, '먹다'), isEmpty);
+        expect(provider.sentences, isNot(contains(sentence)));
+      });
+
       testWidgets('a single-lesson word says it leaves that lesson', (
         tester,
       ) async {

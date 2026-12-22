@@ -205,6 +205,70 @@ void main() {
     expect(sentenceTexts(), {'他是老師。', '我學中文。'});
   });
 
+  test('deleting a word can remove the sentences only it used, and keeps '
+      'its chats and those added by hand', () async {
+    final taiwan = await provider.importYaml(_taiwan);
+    final study = taiwan.vocabularies.firstWhere((v) => v.targetWord == '學');
+    final byHand = await provider.addSentenceToPool(
+      Sentence(targetText: '他學日文。', translationText: 'He studies Japanese.'),
+    );
+    study.sentenceIds.add(byHand.id);
+    await chat(AiDiscussionIds.forVocab(study.id));
+
+    final offered = provider.leftoversOfVocab(study);
+    expect(offered.sentenceIds, hasLength(1));
+    expect(offered.discussionIds, isEmpty);
+
+    await provider.deleteVocab(taiwan.id, study, removeSentences: true);
+
+    expect(sentenceTexts(), {'他是老師。', '他學日文。'});
+    expect(provider.aiDiscussions.keys, {AiDiscussionIds.forVocab(study.id)});
+  });
+
+  test('a word deleted without removal keeps its sentences', () async {
+    final taiwan = await provider.importYaml(_taiwan);
+
+    await provider.deleteVocab(taiwan.id, taiwan.vocabularies.last);
+    await provider.deleteVocabEverywhere(taiwan.vocabularies.single);
+
+    expect(sentenceTexts(), {'他是老師。', '我學中文。'});
+  });
+
+  test('a word in two lessons takes its sentences only with its last '
+      'copy', () async {
+    final taiwan = await provider.importYaml(_taiwan);
+    final taiwanTwo = await provider.importYaml(_taiwanTwo);
+    final teacher = taiwan.vocabularies.first;
+    final copy = taiwanTwo.vocabularies.single;
+    copy.sentenceIds
+      ..clear()
+      ..addAll(teacher.sentenceIds);
+
+    expect(
+      provider.leftoversOfVocabEverywhere(teacher).sentenceIds,
+      teacher.sentenceIds.toSet(),
+    );
+
+    await provider.deleteVocab(taiwan.id, teacher, removeSentences: true);
+    expect(sentenceTexts(), contains('他是老師。'));
+
+    await provider.deleteVocab(taiwanTwo.id, copy, removeSentences: true);
+    expect(sentenceTexts(), {'我學中文。'});
+  });
+
+  test('deleting a word everywhere can remove its sentences', () async {
+    final taiwan = await provider.importYaml(_taiwan);
+    await provider.importYaml(_taiwanTwo);
+
+    final removed = await provider.deleteVocabEverywhere(
+      taiwan.vocabularies.first,
+      removeSentences: true,
+    );
+
+    expect(removed, 2);
+    expect(sentenceTexts(), {'我學中文。'});
+  });
+
   test('removeOrphanedData removes sentences and chats separately', () async {
     await provider.importYaml(_korean);
     final taiwan = await provider.importYaml(_taiwan);

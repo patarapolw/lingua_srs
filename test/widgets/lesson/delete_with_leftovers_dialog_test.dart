@@ -94,7 +94,7 @@ void main() {
     expect(result, (removeSentences: false, removeChats: false));
   });
 
-  testWidgets('offers sentences and chats, unticked', (tester) async {
+  testWidgets('offers sentences, ticked, and chats, unticked', (tester) async {
     LeftoverChoice? result;
     await open(tester, both, (choice) => result = choice);
 
@@ -102,17 +102,27 @@ void main() {
     expect(find.textContaining('2 KB.'), findsOneWidget);
     expect(find.text('1 AI chat on words in no other lesson'), findsOneWidget);
     expect(find.textContaining('300 B.'), findsOneWidget);
-    for (final box in tester.widgetList<CheckboxListTile>(
-      find.byType(CheckboxListTile),
-    )) {
-      expect(box.value, isFalse);
-    }
+    expect(
+      tester
+          .widgetList<CheckboxListTile>(find.byType(CheckboxListTile))
+          .map((box) => box.value),
+      [true, false],
+    );
+
+    await tester.tap(find.text('Delete lesson'));
+    await tester.pumpAndSettle();
+    expect(result, (removeSentences: true, removeChats: false));
+  });
+
+  testWidgets('the sentences can be kept', (tester) async {
+    LeftoverChoice? result;
+    await open(tester, both, (choice) => result = choice);
 
     await tester.tap(find.text('2 sentences used only by this lesson'));
     await tester.pump();
     await tester.tap(find.text('Delete lesson'));
     await tester.pumpAndSettle();
-    expect(result, (removeSentences: true, removeChats: false));
+    expect(result, (removeSentences: false, removeChats: false));
   });
 
   testWidgets('only the kinds left behind get a box', (tester) async {
