@@ -15,6 +15,7 @@ void main() {
     String language = 'ko',
     TypedQuestionScope scope = TypedQuestionScope.word,
     SuggestedQuestionSource source = SuggestedQuestionSource.fixed,
+    SuggestedQuestionTurn turn = SuggestedQuestionTurn.first,
     DateTime? now,
   }) => SuggestedQuestionTaps.recordTap(
     counts,
@@ -23,6 +24,7 @@ void main() {
     language: language,
     scope: scope,
     source: source,
+    turn: turn,
     now: now ?? first,
   );
 
@@ -88,6 +90,148 @@ void main() {
       'ja:word:ai',
       'ko:lesson:ai',
       'ko:word:fixed:why',
+    });
+  });
+
+  group('turns (#340)', () {
+    final mnemonic = AiQuestionSuggestions.mnemonic('사과');
+    const similar = AiQuestionSuggestions.similarIdea;
+
+    test('counts first questions and follow-ups apart', () {
+      var counts = tap({}, mnemonic);
+      counts = tap(counts, mnemonic, turn: SuggestedQuestionTurn.followUp);
+      counts = tap(
+        counts,
+        'Why?',
+        source: SuggestedQuestionSource.ai,
+        turn: SuggestedQuestionTurn.followUp,
+      );
+
+      expect(counts.keys, hasLength(3));
+      expect(counts.keys, contains('ko:word:ai:followUp'));
+      final firstKey = counts.keys.firstWhere(
+        (key) => key.startsWith('ko:word:fixed:') && !key.contains('followUp'),
+      );
+      expect(
+        counts.keys,
+        contains(firstKey.replaceFirst('fixed:', 'fixed:followUp:')),
+      );
+      expect(counts[firstKey]!.turn, SuggestedQuestionTurn.first);
+      expect(counts.values.map((count) => count.uses), [1, 1, 1]);
+    });
+
+    test('only first-question taps order the first questions', () {
+      var counts = <String, SuggestedQuestionTap>{};
+      // "Similar idea" tapped often after answers, the mnemonic once on
+      // a new chat: the mnemonic stays first.
+      for (var day = 10; day <= 14; day++) {
+        counts = tap(
+          counts,
+          similar,
+          turn: SuggestedQuestionTurn.followUp,
+          now: DateTime(2026, 12, day, 9),
+        );
+      }
+      expect(
+        SuggestedQuestionTaps.mostTappedFirst(
+          [mnemonic, similar],
+          counts,
+          subject: '사과',
+          language: 'ko',
+          scope: TypedQuestionScope.word,
+        ),
+        [mnemonic, similar],
+      );
+
+      counts = tap(counts, similar, now: DateTime(2026, 12, 15, 9));
+      expect(
+        SuggestedQuestionTaps.mostTappedFirst(
+          [mnemonic, similar],
+          counts,
+          subject: '사과',
+          language: 'ko',
+          scope: TypedQuestionScope.word,
+        ),
+        [similar, mnemonic],
+      );
+    });
+
+    test('a follow-up tap does not move the days of the first questions', () {
+      // The mnemonic was tapped first on 1 December; follow-up taps a
+      // month later don't push that out of the week the order reads.
+      var counts = tap({}, mnemonic, now: DateTime(2026, 12, 1, 9));
+      counts = tap(
+        counts,
+        similar,
+        turn: SuggestedQuestionTurn.followUp,
+        now: DateTime(2027, 1, 1, 9),
+      );
+      expect(
+        SuggestedQuestionTaps.mostTappedFirst(
+          [similar, mnemonic],
+          counts,
+          subject: '사과',
+          language: 'ko',
+          scope: TypedQuestionScope.word,
+        ),
+        [mnemonic, similar],
+      );
+    });
+
+    test('a count saved with no turn is a first question\'s, under its '
+        'old id', () {
+      final saved = {
+        'language': 'ko',
+        'scope': 'word',
+        'source': 'fixed',
+        'template': similar,
+        'uses': 4,
+        'lastUsed': '2026-12-14T09:00:00.000Z',
+        'daily': {'2026-12-14': 4},
+      };
+      final old = SuggestedQuestionTap.fromJson(saved);
+      expect(old.turn, SuggestedQuestionTurn.first);
+      final oldId = SuggestedQuestionTaps.id(
+        language: 'ko',
+        scope: TypedQuestionScope.word,
+        source: SuggestedQuestionSource.fixed,
+        template: similar,
+      );
+      // The id as it was before turns were counted apart.
+      expect(oldId, startsWith('ko:word:fixed:'));
+      expect(oldId, isNot(contains('first')));
+
+      final counts = {oldId: old};
+      expect(
+        SuggestedQuestionTaps.mostTappedFirst(
+          [mnemonic, similar],
+          counts,
+          subject: '사과',
+          language: 'ko',
+          scope: TypedQuestionScope.word,
+        ),
+        [similar, mnemonic],
+      );
+      // A new first-question tap goes on adding to it.
+      final next = tap(counts, similar, now: DateTime(2026, 12, 15, 9));
+      expect(next.keys.single, oldId);
+      expect(next.values.single.uses, 5);
+      expect(next.values.single.toJson()['turn'], 'first');
+    });
+
+    test('the turn reads back from JSON; an unknown one is rejected', () {
+      final count = tap(
+        {},
+        mnemonic,
+        turn: SuggestedQuestionTurn.followUp,
+      ).values.single;
+      final json = count.toJson();
+      expect(json['turn'], 'followUp');
+      expect(SuggestedQuestionTap.fromJson(json).turn, count.turn);
+      expect(
+        () => SuggestedQuestionTap.fromJson({...json, 'turn': 'second'}),
+        throwsFormatException,
+      );
     });
   });
 

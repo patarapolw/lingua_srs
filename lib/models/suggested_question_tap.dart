@@ -10,6 +10,15 @@ enum SuggestedQuestionSource {
   ai,
 }
 
+/// Which turn of an AI chat a tapped question was offered on (#340).
+enum SuggestedQuestionTurn {
+  /// Among a new chat's first questions, before anything was asked.
+  first,
+
+  /// Among the follow-ups offered after an answer.
+  followUp,
+}
+
 /// How often a question the app offered was tapped and sent as it was.
 ///
 /// Counted to learn which suggestions are used, and to put the fixed questions
@@ -17,7 +26,9 @@ enum SuggestedQuestionSource {
 /// question is counted on its own, with the word or lesson title as
 /// [scope]'s placeholder. The AI's questions are worded differently each
 /// time, so they share one count per language and chat kind, with no
-/// [template]. See `SuggestedQuestionTaps`.
+/// [template]. Taps on a new chat's first questions and on follow-ups after
+/// an answer are counted apart ([turn]), since only the first ones order the
+/// first questions. See `SuggestedQuestionTaps`.
 class SuggestedQuestionTap {
   const SuggestedQuestionTap({
     required this.language,
@@ -26,6 +37,7 @@ class SuggestedQuestionTap {
     required this.template,
     required this.uses,
     required this.lastUsed,
+    this.turn = SuggestedQuestionTurn.first,
     this.daily = const {},
   });
 
@@ -43,6 +55,10 @@ class SuggestedQuestionTap {
   final String language;
   final TypedQuestionScope scope;
   final SuggestedQuestionSource source;
+
+  /// The turn the question was tapped on. A count saved before turns were
+  /// counted apart has none, and is read as [SuggestedQuestionTurn.first].
+  final SuggestedQuestionTurn turn;
 
   /// The fixed question, with the word or lesson title as [scope]'s
   /// placeholder. Null for [SuggestedQuestionSource.ai].
@@ -107,6 +123,7 @@ class SuggestedQuestionTap {
     language: language,
     scope: scope,
     source: source,
+    turn: turn,
     template: template ?? this.template,
     uses: uses ?? this.uses,
     lastUsed: lastUsed ?? this.lastUsed,
@@ -117,6 +134,7 @@ class SuggestedQuestionTap {
     'language': language,
     'scope': scope.name,
     'source': source.name,
+    'turn': turn.name,
     if (template != null) 'template': template,
     'uses': uses,
     'lastUsed': savedTime(lastUsed),
@@ -134,6 +152,13 @@ class SuggestedQuestionTap {
     final source = SuggestedQuestionSource.values
         .where((value) => value.name == json['source'])
         .firstOrNull;
+    final turn = switch (json['turn']) {
+      null => SuggestedQuestionTurn.first,
+      final Object name =>
+        SuggestedQuestionTurn.values
+            .where((value) => value.name == name)
+            .firstOrNull,
+    };
     final parsedLastUsed = lastUsed is String ? tryLoadedTime(lastUsed) : null;
     final daily = _parseDaily(json['daily']);
     final validTemplate = switch (source) {
@@ -146,6 +171,7 @@ class SuggestedQuestionTap {
         language.isEmpty ||
         scope == null ||
         source == null ||
+        turn == null ||
         !validTemplate ||
         uses is! int ||
         uses < 1 ||
@@ -157,6 +183,7 @@ class SuggestedQuestionTap {
       language: language,
       scope: scope,
       source: source,
+      turn: turn,
       template: template as String?,
       uses: uses,
       lastUsed: parsedLastUsed,

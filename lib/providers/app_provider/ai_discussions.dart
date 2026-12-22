@@ -58,15 +58,16 @@ mixin _AiDiscussionsArea on _AppProviderState {
   Map<String, SuggestedQuestionTap> get suggestedQuestionTaps =>
       Map.unmodifiable(_suggestedQuestionTaps);
 
-  /// Counts [question], offered from [source], as tapped and sent unchanged
-  /// in an AI chat about [subject] (a word, or a lesson's title). Saved on the
-  /// device only; nothing is shown and nothing syncs.
+  /// Counts [question], offered from [source] on [turn], as tapped and sent
+  /// unchanged in an AI chat about [subject] (a word, or a lesson's title).
+  /// Saved on the device only; nothing is shown and nothing syncs.
   Future<void> recordSuggestedQuestionTap({
     required String question,
     required String subject,
     required String language,
     required TypedQuestionScope scope,
     required SuggestedQuestionSource source,
+    required SuggestedQuestionTurn turn,
     DateTime? now,
   }) async {
     final next = SuggestedQuestionTaps.recordTap(
@@ -76,6 +77,7 @@ mixin _AiDiscussionsArea on _AppProviderState {
       language: language,
       scope: scope,
       source: source,
+      turn: turn,
       now: now ?? DateTime.now(),
     );
     if (identical(next, _suggestedQuestionTaps)) return;

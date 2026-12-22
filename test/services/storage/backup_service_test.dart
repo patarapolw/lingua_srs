@@ -320,18 +320,22 @@ void main() {
         language: 'ko',
         scope: TypedQuestionScope.word,
         source: SuggestedQuestionSource.ai,
+        turn: SuggestedQuestionTurn.followUp,
         template: null,
         uses: 3,
         lastUsed: DateTime.utc(2026, 12, 1),
       );
-      await StorageService.saveSuggestedQuestionTaps({'ko:word:ai': tap});
+      await StorageService.saveSuggestedQuestionTaps({
+        'ko:word:ai:followUp': tap,
+      });
       final backup = await BackupService.createBackup();
       await StorageService.saveSuggestedQuestionTaps({});
 
       await BackupService.restoreBackup(backup);
 
       final restored = await StorageService.loadSuggestedQuestionTaps();
-      expect(restored.keys, ['ko:word:ai']);
+      expect(restored.keys, ['ko:word:ai:followUp']);
+      expect(restored.values.single.turn, SuggestedQuestionTurn.followUp);
       expect(restored.values.single.toJson(), tap.toJson());
     },
   );
