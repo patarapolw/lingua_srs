@@ -2,22 +2,32 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// Lets a finger scroll the page from selectable text on the platforms where
-/// that text takes drags in any direction: Linux, macOS and Windows (#583).
+/// Lets a finger scroll what selectable text is in, where the text would
+/// take the drag to select, or for nothing (#583).
 ///
-/// The web demo runs as one of them on a phone whose browser asks for the
-/// desktop site. There a quick flick passes the distance that starts a
-/// selection and the one that starts a scroll in a single move, and the text,
-/// being the innermost, wins. This lies over [child] to see the finger first,
-/// and passes a vertical drag to the vertical scroll view around it. A mouse
+/// Text takes a drag along the scroll view's [axis] once it has moved as far
+/// as the scroll view needs, and being the innermost, wins. Two cases, both
+/// in the web demo on a phone:
+///
+/// - Sideways ([Axis.horizontal], a code block): on Android and iOS too,
+///   text takes sideways drags. The Android app only scrolls because the
+///   phone tells it a shorter distance for scrolls, which a browser does not.
+/// - Up and down ([Axis.vertical], the page): text takes these on Linux,
+///   macOS and Windows, one of which a phone's browser reports when it asks
+///   for the desktop site. Elsewhere this is only [child].
+///
+/// This lies over [child] to see the finger first, and passes its drags
+/// along [axis] to the nearest scroll view around it with that axis. A mouse
 /// still selects, as do a long press and a double tap, and taps go through.
-///
-/// On Android and iOS selectable text leaves vertical drags alone, so there
-/// it is only [child].
 class TouchScrollOverText extends StatefulWidget {
   final Widget child;
+  final Axis axis;
 
-  const TouchScrollOverText({super.key, required this.child});
+  const TouchScrollOverText({
+    super.key,
+    this.axis = Axis.vertical,
+    required this.child,
+  });
 
   @override
   State<TouchScrollOverText> createState() => _TouchScrollOverTextState();
@@ -26,14 +36,18 @@ class TouchScrollOverText extends StatefulWidget {
 class _TouchScrollOverTextState extends State<TouchScrollOverText> {
   Drag? _drag;
 
+  ScrollPosition? get _position =>
+      Scrollable.maybeOf(context, axis: widget.axis)?.position;
+
+  /// False when everything fits, so that the text keeps the drag.
+  bool _canScroll() {
+    final position = _position;
+    return position != null &&
+        position.physics.shouldAcceptUserOffset(position);
+  }
+
   void _start(DragStartDetails details) {
-    final position = Scrollable.maybeOf(context, axis: Axis.vertical)?.position;
-    // As a scroll view does with its own drags when everything fits.
-    if (position == null ||
-        !position.physics.shouldAcceptUserOffset(position)) {
-      return;
-    }
-    _drag = position.drag(details, () => _drag = null);
+    _drag = _position?.drag(details, () => _drag = null);
   }
 
   @override
@@ -46,20 +60,39 @@ class _TouchScrollOverTextState extends State<TouchScrollOverText> {
     super.dispose();
   }
 
-  @override
-  Widget build(BuildContext context) {
-    final textTakesAnyDrag = switch (defaultTargetPlatform) {
-      TargetPlatform.linux ||
-      TargetPlatform.macOS ||
-      TargetPlatform.windows => true,
-      _ => false,
-    };
-    if (!textTakesAnyDrag ||
-        Scrollable.maybeOf(context, axis: Axis.vertical) == null) {
-      return widget.child;
-    }
+  GestureRecognizerFactory _factory<T extends DragGestureRecognizer>(
+    T Function() create,
+  ) {
     final velocityTracker = ScrollConfiguration.of(context)
         .velocityTrackerBuilder(context);
+    final gestureSettings = MediaQuery.maybeGestureSettingsOf(context);
+    return GestureRecognizerFactoryWithHandlers<T>(
+      create,
+      (recognizer) => recognizer
+        ..onStart = _start
+        ..onUpdate = ((details) => _drag?.update(details))
+        ..onEnd = ((details) => _drag?.end(details))
+        ..onCancel = (() => _drag?.cancel())
+        ..gestureSettings = gestureSettings
+        ..velocityTrackerBuilder = velocityTracker,
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final sideways = widget.axis == Axis.horizontal;
+    final textTakesDrag =
+        sideways ||
+        switch (defaultTargetPlatform) {
+          TargetPlatform.linux ||
+          TargetPlatform.macOS ||
+          TargetPlatform.windows => true,
+          _ => false,
+        };
+    if (!textTakesDrag ||
+        Scrollable.maybeOf(context, axis: widget.axis) == null) {
+      return widget.child;
+    }
     return Stack(
       fit: StackFit.passthrough,
       children: [
@@ -70,18 +103,14 @@ class _TouchScrollOverTextState extends State<TouchScrollOverText> {
             behavior: HitTestBehavior.translucent,
             excludeFromSemantics: true,
             gestures: {
-              _MostlyVerticalDragRecognizer:
-                  GestureRecognizerFactoryWithHandlers<
-                    _MostlyVerticalDragRecognizer
-                  >(
-                    () => _MostlyVerticalDragRecognizer(debugOwner: this),
-                    (recognizer) => recognizer
-                      ..onStart = _start
-                      ..onUpdate = ((details) => _drag?.update(details))
-                      ..onEnd = ((details) => _drag?.end(details))
-                      ..onCancel = (() => _drag?.cancel())
-                      ..velocityTrackerBuilder = velocityTracker,
-                  ),
+              if (sideways)
+                _SidewaysDrag: _factory(
+                  () => _SidewaysDrag(_canScroll, debugOwner: this),
+                )
+              else
+                _UpDownDrag: _factory(
+                  () => _UpDownDrag(_canScroll, debugOwner: this),
+                ),
             },
           ),
         ),
@@ -90,34 +119,58 @@ class _TouchScrollOverTextState extends State<TouchScrollOverText> {
   }
 }
 
-/// A finger's vertical drag, leaving one that goes more sideways to what is
-/// below, such as a code block that scrolls sideways.
-class _MostlyVerticalDragRecognizer extends VerticalDragGestureRecognizer {
-  _MostlyVerticalDragRecognizer({super.debugOwner})
-    : super(supportedDevices: const {PointerDeviceKind.touch});
-
-  Offset _moved = Offset.zero;
+/// How far the finger has moved in both directions, so that a drag along one
+/// axis leaves a drag that goes more the other way to that way's scroll view.
+mixin _Moved on OneSequenceGestureRecognizer {
+  Offset moved = Offset.zero;
 
   @override
   void addAllowedPointer(PointerDownEvent event) {
-    _moved = Offset.zero;
+    moved = Offset.zero;
     super.addAllowedPointer(event);
   }
 
   @override
   void handleEvent(PointerEvent event) {
-    if (event is PointerMoveEvent) _moved += event.delta;
+    if (event is PointerMoveEvent) moved += event.delta;
     super.handleEvent(event);
   }
+}
+
+class _SidewaysDrag extends HorizontalDragGestureRecognizer with _Moved {
+  final bool Function() canScroll;
+
+  _SidewaysDrag(this.canScroll, {super.debugOwner})
+    : super(supportedDevices: const {PointerDeviceKind.touch});
 
   @override
   bool hasSufficientGlobalDistanceToAccept(
     PointerDeviceKind pointerDeviceKind,
     double? deviceTouchSlop,
   ) =>
-      _moved.dy.abs() >= _moved.dx.abs() &&
+      moved.dx.abs() > moved.dy.abs() &&
       super.hasSufficientGlobalDistanceToAccept(
         pointerDeviceKind,
         deviceTouchSlop,
-      );
+      ) &&
+      canScroll();
+}
+
+class _UpDownDrag extends VerticalDragGestureRecognizer with _Moved {
+  final bool Function() canScroll;
+
+  _UpDownDrag(this.canScroll, {super.debugOwner})
+    : super(supportedDevices: const {PointerDeviceKind.touch});
+
+  @override
+  bool hasSufficientGlobalDistanceToAccept(
+    PointerDeviceKind pointerDeviceKind,
+    double? deviceTouchSlop,
+  ) =>
+      moved.dy.abs() >= moved.dx.abs() &&
+      super.hasSufficientGlobalDistanceToAccept(
+        pointerDeviceKind,
+        deviceTouchSlop,
+      ) &&
+      canScroll();
 }

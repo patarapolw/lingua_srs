@@ -159,24 +159,45 @@ void main() {
     expect(selected(tester), isNotEmpty);
   }, variant: platforms);
 
-  testWidgets('a slow sideways drag still scrolls a code block sideways', (
-    tester,
-  ) async {
-    final page = await pump(tester, MarkdownContent(content: code));
+  // The test view, like a browser, gives no touch distance of its own, which
+  // is what kept the ends of long lines out of reach.
+  for (final (name, step, moves) in [
+    ('slow drag', const Offset(-6, -3), 20),
+    ('quick flick', const Offset(-50, -20), 3),
+  ]) {
+    testWidgets('a sideways $name scrolls a code block to the end of its '
+        'lines (#583)', (tester) async {
+      final page = await pump(tester, MarkdownContent(content: code));
+      final block = tester
+          .stateList<ScrollableState>(find.byType(Scrollable))
+          .singleWhere((s) => s.axisDirection == AxisDirection.right)
+          .position;
 
-    final gesture = await tester.startGesture(start);
-    for (var i = 0; i < 20; i++) {
-      await gesture.moveBy(const Offset(-6, -3));
-      await tester.pump(const Duration(milliseconds: 16));
-    }
+      var drags = 0;
+      while (block.pixels < block.maxScrollExtent && drags++ < 100) {
+        final gesture = await tester.startGesture(start);
+        for (var i = 0; i < moves; i++) {
+          await gesture.moveBy(step);
+          await tester.pump(const Duration(milliseconds: 16));
+        }
+        await gesture.up();
+        await tester.pumpAndSettle();
+      }
 
-    final block = tester
-        .stateList<ScrollableState>(find.byType(Scrollable))
-        .singleWhere((s) => s.axisDirection == AxisDirection.right);
-    expect(block.position.pixels, greaterThan(50));
-    expect(page.offset, 0);
-    await gesture.up();
-  }, variant: desktop);
+      expect(block.maxScrollExtent, greaterThan(0));
+      expect(block.pixels, block.maxScrollExtent);
+      expect(page.offset, 0);
+      expect(selected(tester), isEmpty);
+    }, variant: platforms);
+  }
+
+  testWidgets('a mouse drag sideways still selects code', (tester) async {
+    await pump(tester, MarkdownContent(content: code));
+
+    await flick(tester, const Offset(-30, 0), kind: PointerDeviceKind.mouse);
+
+    expect(selected(tester), isNotEmpty);
+  }, variant: platforms);
 
   testWidgets('a link in the text still opens on a tap', (tester) async {
     String? opened;

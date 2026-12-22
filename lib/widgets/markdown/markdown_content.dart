@@ -11,6 +11,7 @@ import '../../languages/note_formats.dart';
 import '../audio/audio_button.dart';
 import '../touch_scroll_over_text.dart';
 import 'cached_markdown_image.dart';
+import 'markdown_code_block.dart';
 import 'markdown_details.dart';
 import 'markdown_heading.dart';
 import 'markdown_inline_html.dart';
@@ -343,6 +344,7 @@ class MarkdownContent extends StatelessWidget {
       inlineSyntaxes: inlineHtmlSyntaxes(),
       builders: {
         ...InlineHtmlBuilder.all(theme),
+        if (selectable) 'pre': MarkdownCodeBlockBuilder(styleSheet: mdStyle),
         'h1': headingBuilder(mdStyle.h1Padding),
         'h2': headingBuilder(mdStyle.h2Padding),
         'h3': headingBuilder(mdStyle.h3Padding),
