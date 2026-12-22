@@ -221,6 +221,7 @@ class AppProvider extends _AppProviderState
     _maxNewCards24h = results.$9;
     // Records only have `.wait` up to nine fields, so this loads on its own.
     _showAi = await StorageService.loadShowAi();
+    _kanaInput = await StorageService.loadKanaInput();
     _aiInstructions = await StorageService.loadAiInstructions();
     _languageAiInstructions = _currentInstructions(
       await StorageService.loadLanguageAiInstructions(),

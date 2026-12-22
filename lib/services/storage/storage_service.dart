@@ -60,6 +60,7 @@ class StorageService {
       'lingua_srs_suggested_question_taps';
   static const String _keyAutoplay = 'lingua_srs_autoplay';
   static const String _keyShowAi = 'lingua_srs_show_ai';
+  static const String _keyKanaInput = 'lingua_srs_kana_input';
   static const String _keyAiInstructions = 'lingua_srs_ai_instructions';
   static const String _keyLanguageAiInstructions =
       'lingua_srs_language_ai_instructions';
@@ -830,6 +831,18 @@ class StorageService {
   static Future<void> saveShowAi(bool value) async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setBool(_keyShowAi, value);
+  }
+
+  /// Whether Latin letters typed in a reading card's answer turn into kana
+  /// as they are typed (this device only; on by default).
+  static Future<bool> loadKanaInput() async {
+    final prefs = await SharedPreferences.getInstance();
+    return prefs.getBool(_keyKanaInput) ?? true;
+  }
+
+  static Future<void> saveKanaInput(bool value) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool(_keyKanaInput, value);
   }
 
   /// The learner's own instructions for the AI tutor (this device only).

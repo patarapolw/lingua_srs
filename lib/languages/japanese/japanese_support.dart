@@ -1,5 +1,7 @@
 import '../language_support.dart';
 import 'japanese_conjugation.dart';
+import 'romaji_input.dart';
+import '../reading_input.dart';
 
 /// Japanese: kana readings of words written in kanji, and the kanji of words
 /// written in kana.
@@ -8,6 +10,11 @@ class JapaneseSupport extends LanguageSupport {
 
   /// Whether [text] has hiragana or katakana in it.
   static bool isWrittenIn(String text) => Scripts.kana.hasMatch(text);
+
+  /// Romaji typed in a reading card's answer turns into kana as it is
+  /// typed (`taberu` is `たべる`).
+  @override
+  ReadingInput get readingInput => const RomajiInput();
 
   /// A typed reading is compared in hiragana, so katakana typed for it is
   /// right too (しょく for ショク), and without the dot that marks where a

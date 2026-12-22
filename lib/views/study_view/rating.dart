@@ -46,6 +46,10 @@ mixin _RatingArea on _StudyViewStateBase {
 
   @override
   void _revealAnswer() {
+    // Letters still waiting to turn into kana are turned (`hon` is `ほん`).
+    if (_currentIndex < _queue.length) {
+      _finishTypedAnswer(_queue[_currentIndex]);
+    }
     setState(() {
       _isAnswerRevealed = true;
       if (_currentIndex < _queue.length) _revealedItem = _queue[_currentIndex];

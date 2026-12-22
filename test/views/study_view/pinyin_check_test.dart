@@ -231,7 +231,7 @@ vocabulary:
       // From the box's title to its field.
       double gap() =>
           tester.getTopLeft(field).dy -
-          tester.getTopLeft(find.text('Your answer')).dy;
+          tester.getTopLeft(find.byKey(const ValueKey('answer-title'))).dy;
       await tester.enterText(field, 'xue3sheng');
       await tester.pump();
       final before = gap();
@@ -241,7 +241,7 @@ vocabulary:
       await tester.ensureVisible(field);
       await tester.pumpAndSettle();
       expect(find.textContaining('Wrong'), findsOneWidget);
-      expect(gap(), before);
+      expect(gap(), closeTo(before, 0.01));
       // The verdict is under the field.
       expect(
         tester.getTopLeft(find.byKey(const ValueKey('typed-verdict'))).dy,

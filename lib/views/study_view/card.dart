@@ -335,6 +335,28 @@ mixin _CardArea on _StudyViewStateBase {
     );
   }
 
+  /// Romaji typed in a Japanese reading card's answer turned into kana as
+  /// it is typed (`LanguageSupport.readingInput`), in katakana on an
+  /// on'yomi card, with the answer box's button to turn it off on this
+  /// device; null for a card whose answer is typed as it is.
+  TypedConversion? _conversionOf(StudyCardItem item) {
+    final input = _readingInputOf(item);
+    if (input == null) return null;
+    final katakana = item.card.direction.answer == CardAnswer.onyomi;
+    final provider = context.read<AppProvider>();
+    return TypedConversion(
+      label: input.label,
+      name: input.name,
+      on: provider.kanaInput,
+      onChanged: (on) async {
+        await provider.setKanaInput(on);
+        if (mounted) setState(() {});
+      },
+      convert: (value) => input.convert(value, katakana: katakana),
+      finish: (text) => input.finish(text, katakana: katakana),
+    );
+  }
+
   /// The answer box of [item], the same on its front and back. A reading
   /// card opens it to type in, with a keyboard's focus on desktop and web.
   @override
@@ -354,6 +376,7 @@ mixin _CardArea on _StudyViewStateBase {
       typed: reading,
       autofocus: _hasKeyboardAtHand,
       initialText: _typedAnswers[key] ?? '',
+      conversion: _conversionOf(item),
       onTextChanged: (text) {
         _typedAnswers[key] = text;
         // The back shows it checked, and the grade it suggests.

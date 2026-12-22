@@ -5,6 +5,35 @@ import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 
+/// Letters typed in the answer box turned into another script as they are
+/// typed (romaji into kana), with a button in its title row to turn that
+/// off and on.
+class TypedConversion {
+  const TypedConversion({
+    required this.label,
+    required this.name,
+    required this.on,
+    required this.onChanged,
+    required this.convert,
+    required this.finish,
+  });
+
+  /// The button's text (`あ`) and what it does, as its tooltip names it.
+  final String label;
+  final String name;
+
+  /// Whether letters are turned as they are typed.
+  final bool on;
+  final ValueChanged<bool> onChanged;
+
+  /// The field after an edit, its letters turned, those not decided yet
+  /// left as typed.
+  final TextEditingValue Function(TextEditingValue value) convert;
+
+  /// The text with every letter turned, once the answer is given.
+  final String Function(String text) finish;
+}
+
 class AnswerWorkspace extends StatefulWidget {
   final VoidCallback onSubmit;
 
@@ -42,6 +71,10 @@ class AnswerWorkspace extends StatefulWidget {
   /// is typed, such as a reading, on the back of its card too.
   final bool typed;
 
+  /// Letters typed turned into another script as they are typed, with a
+  /// button to turn it off; null for none.
+  final TypedConversion? conversion;
+
   const AnswerWorkspace({
     super.key,
     required this.onSubmit,
@@ -54,6 +87,7 @@ class AnswerWorkspace extends StatefulWidget {
     this.result,
     this.resultColor,
     this.typed = false,
+    this.conversion,
   });
 
   @override
@@ -150,6 +184,14 @@ class _AnswerWorkspaceState extends State<AnswerWorkspace>
   @override
   void didUpdateWidget(AnswerWorkspace old) {
     super.didUpdateWidget(old);
+    // The screen finished what was typed when it turned the card over.
+    if (widget.initialText != old.initialText &&
+        widget.initialText != _textController.text) {
+      _textController.value = TextEditingValue(
+        text: widget.initialText,
+        selection: TextSelection.collapsed(offset: widget.initialText.length),
+      );
+    }
     if (widget.result != null && old.result == null) _showInFull();
   }
 
@@ -246,6 +288,7 @@ class _AnswerWorkspaceState extends State<AnswerWorkspace>
   @override
   Widget build(BuildContext context) {
     const title = 'Your answer';
+    const shortTitle = 'Answer';
 
     if (!_expanded) {
       return Align(
@@ -278,7 +321,60 @@ class _AnswerWorkspaceState extends State<AnswerWorkspace>
         children: [
           Row(
             children: [
-              Expanded(child: Text(title, style: theme.textTheme.labelLarge)),
+              // On one line, so the field below never moves: `Answer` where
+              // `Your answer` doesn't fit beside the buttons (a phone with
+              // the kana button), and smaller still before it wraps.
+              Expanded(
+                child: LayoutBuilder(
+                  builder: (context, constraints) {
+                    final style = theme.textTheme.labelLarge;
+                    final full = TextPainter(
+                      text: TextSpan(text: title, style: style),
+                      textDirection: Directionality.of(context),
+                      textScaler: MediaQuery.textScalerOf(context),
+                      maxLines: 1,
+                    )..layout();
+                    final fits = full.width <= constraints.maxWidth;
+                    full.dispose();
+                    return FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: Alignment.centerLeft,
+                      child: Text(
+                        fits ? title : shortTitle,
+                        key: const ValueKey('answer-title'),
+                        maxLines: 1,
+                        style: style,
+                      ),
+                    );
+                  },
+                ),
+              ),
+              if (widget.conversion case final conversion?
+                  when _mode == _AnswerMode.type)
+                IconButton(
+                  key: const ValueKey('answer-conversion'),
+                  tooltip:
+                      '${conversion.name}: ${conversion.on ? 'on' : 'off'}',
+                  visualDensity: VisualDensity.compact,
+                  isSelected: conversion.on,
+                  icon: Text(
+                    conversion.label,
+                    style: theme.textTheme.titleMedium?.copyWith(
+                      color: conversion.on
+                          ? theme.colorScheme.primary
+                          : theme.colorScheme.onSurfaceVariant,
+                      decoration: conversion.on
+                          ? null
+                          : TextDecoration.lineThrough,
+                    ),
+                  ),
+                  onPressed: () {
+                    final on = !conversion.on;
+                    conversion.onChanged(on);
+                    // Turned on, what is typed already is turned too.
+                    if (on) _convert(conversion.convert);
+                  },
+                ),
               IconButton(
                 tooltip: 'Draw',
                 visualDensity: VisualDensity.compact,
@@ -317,7 +413,32 @@ class _AnswerWorkspaceState extends State<AnswerWorkspace>
                 minLines: 1,
                 maxLines: widget.typeFirst ? 1 : 3,
                 textInputAction: widget.typeFirst ? TextInputAction.done : null,
-                onSubmitted: widget.typeFirst ? (_) => widget.onSubmit() : null,
+                inputFormatters: [
+                  if (widget.conversion case final conversion?
+                      when conversion.on)
+                    TextInputFormatter.withFunction(
+                      (old, value) => old.text == value.text
+                          ? value
+                          : conversion.convert(value),
+                    ),
+                ],
+                onSubmitted: widget.typeFirst
+                    ? (_) {
+                        if (widget.conversion case final conversion?
+                            when conversion.on) {
+                          _convert((value) {
+                            final text = conversion.finish(value.text);
+                            return TextEditingValue(
+                              text: text,
+                              selection: TextSelection.collapsed(
+                                offset: text.length,
+                              ),
+                            );
+                          });
+                        }
+                        widget.onSubmit();
+                      }
+                    : null,
                 decoration: InputDecoration(
                   hintText: widget.hintText ?? 'Type your answer…',
                   border: const OutlineInputBorder(),
@@ -386,6 +507,15 @@ class _AnswerWorkspaceState extends State<AnswerWorkspace>
         ],
       ),
     );
+  }
+
+  /// Turns what is typed with [convert], and tells the screen.
+  void _convert(TextEditingValue Function(TextEditingValue) convert) {
+    final value = convert(_textController.value);
+    if (value.text == _textController.text) return;
+    _textController.value = value;
+    widget.onTextChanged?.call(value.text);
+    setState(() {});
   }
 
   Future<void> _openDrawing() =>

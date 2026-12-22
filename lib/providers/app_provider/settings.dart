@@ -102,6 +102,17 @@ mixin _SettingsArea on _AppProviderState {
     notifyListeners();
   }
 
+  /// Whether Latin letters typed in a reading card's answer turn into
+  /// kana as they are typed. Kept on this device only.
+  bool get kanaInput => _kanaInput;
+
+  Future<void> setKanaInput(bool value) async {
+    if (_kanaInput == value) return;
+    _kanaInput = value;
+    await StorageService.saveKanaInput(value);
+    notifyListeners();
+  }
+
   Future<void> setShowAi(bool value) async {
     if (_showAi == value) return;
     _showAi = value;
