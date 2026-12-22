@@ -680,6 +680,27 @@ void main() {
       });
     });
 
+    test('a sentence seen on another device counts here', () async {
+      final sentence = await addSentence('安心的小狗。');
+      final language = lesson.languageKey;
+      final seen = SeenSentence(lastShown: DateTime(2026, 12, 22), count: 1);
+      expect(newWords(provider.getStudyQueue()), ['心安']);
+
+      await provider.apply('device-a', {
+        SyncRecordKey(
+          SyncKinds.seenSentence,
+          SyncKinds.seenSentenceId(language, sentence.id),
+        ): seen
+            .toJson(),
+      });
+
+      expect(newWords(provider.getStudyQueue()), ['小狗']);
+      expect(provider.seenSentencesOf(language), {sentence.id: seen});
+      expect(await StorageService.loadSeenSentences(), {
+        language: {sentence.id: seen},
+      });
+    });
+
     test('each language keeps its own seen sentences', () async {
       final taiwan = Lesson(
         targetLanguage: 'zh-TW',

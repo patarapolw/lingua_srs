@@ -120,8 +120,8 @@ abstract class _AppProviderState extends ChangeNotifier
   Map<String, NewCardLesson> _newCardLessons = {};
 
   /// The sentences review cards have shown, by the language of the card's
-  /// lesson ([Lesson.languageKey]), then by sentence id (#584). Per device:
-  /// kept in backups, not synced yet.
+  /// lesson ([Lesson.languageKey]), then by sentence id (#584). Synced as one
+  /// record per language and sentence.
   Map<String, Map<String, SeenSentence>> _seenSentences = {};
 
   bool _syncing = false;

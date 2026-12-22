@@ -5,7 +5,7 @@ import 'saved_time.dart';
 /// first among new cards.
 ///
 /// Kept per language (`Lesson.languageKey` of the card's lesson) and sentence
-/// id, on this device and in its backups; not synced yet.
+/// id, and synced as one `seen_sentence` record each.
 class SeenSentence {
   const SeenSentence({required this.lastShown, required this.count});
 
@@ -22,6 +22,15 @@ class SeenSentence {
   SeenSentence joinedWith(SeenSentence other) => SeenSentence(
     lastShown: other.lastShown.isAfter(lastShown) ? other.lastShown : lastShown,
     count: count + other.count,
+  );
+
+  /// This record and [other], another device's of the same sentence: the
+  /// later time and the larger count. Not the sum, since each device's count
+  /// goes on from what it pulled; cards shown on both between two syncs are
+  /// counted on one of them.
+  SeenSentence syncedWith(SeenSentence other) => SeenSentence(
+    lastShown: other.lastShown.isAfter(lastShown) ? other.lastShown : lastShown,
+    count: other.count > count ? other.count : count,
   );
 
   Map<String, dynamic> toJson() => {

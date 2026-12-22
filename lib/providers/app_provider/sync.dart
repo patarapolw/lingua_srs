@@ -188,6 +188,7 @@ mixin _SyncArea on _AppProviderState {
       languageAiInstructions: {..._languageAiInstructions},
       remoteActivity: {..._remoteActivity},
       newCardLessons: {..._newCardLessons},
+      seenSentences: _seenSentences,
     );
     final changed = {...SyncApplier.apply(data, changes, firstSync: firstSync)};
 
@@ -209,6 +210,8 @@ mixin _SyncArea on _AppProviderState {
     _languageAiInstructions = _currentInstructions(data.languageAiInstructions);
     _remoteActivity = data.remoteActivity;
     _newCardLessons = data.newCardLessons;
+    // Before duplicates are merged below, which moves these along.
+    _seenSentences = data.seenSentences;
     // A pulled sentence's text may have been edited on another device, while
     // its words' emphasis came in an older lesson record (one edited here won
     // the conflict). Fit the emphasis to the text, as an edit here would.
@@ -281,6 +284,9 @@ mixin _SyncArea on _AppProviderState {
     if (changed.contains(SyncAppPart.newCardLessons)) {
       await StorageService.saveNewCardLessons(_newCardLessons);
     }
+    if (changed.contains(SyncAppPart.seenSentences)) {
+      await StorageService.saveSeenSentences(_seenSentences);
+    }
     if (changed.contains(SyncAppPart.remoteActivity)) {
       await StorageService.saveSyncRemoteActivity(_remoteActivity);
     }
@@ -315,6 +321,7 @@ mixin _SyncArea on _AppProviderState {
         reviewTimestamps: _reviewTimestamps24h,
         languageActivity: _languageActivity,
         newCardLessons: _newCardLessons,
+        seenSentences: _seenSentences,
         deviceId: deviceId,
       );
 

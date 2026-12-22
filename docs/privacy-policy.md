@@ -48,7 +48,7 @@ When you create a sync account, the server stores:
 
 ### Your synced data
 
-While you are signed in, the app syncs your lessons, words, sentences, progress, study activity, AI chats, typed questions, lesson order and some settings. Everything is encrypted on your device before it is sent (end-to-end encryption), with a key that never leaves your devices. The server stores it, but cannot read it.
+While you are signed in, the app syncs your lessons, words, sentences, progress, study activity, AI chats, typed questions, which example sentences your review cards have shown, lesson order and some settings. Everything is encrypted on your device before it is sent (end-to-end encryption), with a key that never leaves your devices. The server stores it, but cannot read it.
 
 What the server can see:
 

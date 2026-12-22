@@ -1142,8 +1142,7 @@ class StorageService {
   }
 
   /// The sentences review cards have shown, by language (a
-  /// `Lesson.languageKey`) and sentence id. Kept on the device and in
-  /// backups; not synced.
+  /// `Lesson.languageKey`) and sentence id.
   static Future<Map<String, Map<String, SeenSentence>>>
   loadSeenSentences() async {
     final prefs = await SharedPreferences.getInstance();
