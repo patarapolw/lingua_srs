@@ -3,6 +3,7 @@ import 'english/english_support.dart';
 import 'japanese/japanese_support.dart';
 import 'language_ai_questions.dart';
 import 'reading_check.dart';
+import 'reading_input.dart';
 import 'korean/korean_support.dart';
 import 'mandarin/mandarin_support.dart';
 
@@ -198,6 +199,11 @@ class LanguageSupport {
   /// default, lowercase, without spaces or punctuation
   /// ([ReadingCheck.plain]).
   String normalizeReading(String reading) => ReadingCheck.plain(reading);
+
+  /// How Latin letters typed in a reading card's answer turn into this
+  /// language's script as they are typed (romaji into kana for Japanese),
+  /// when the learner leaves it on; null when they are typed as they are.
+  ReadingInput? get readingInput => null;
 
   /// What [typed], a reading being typed in a lesson of [language], reads
   /// as, shown under the answer box while it is typed (`xue2` as `xué`).

@@ -14,6 +14,13 @@ abstract class _AppProviderState extends ChangeNotifier
   /// Whether AI features are shown. A device-only preference, not synced.
   bool _showAi = true;
 
+  /// Whether Latin letters typed in a reading card's answer turn into kana
+  /// as they are typed, where the language converts them
+  /// (`LanguageSupport.readingInput`). A device-only preference, not synced
+  /// or backed up: a computer with a Japanese IME may want it off, a phone
+  /// on.
+  bool _kanaInput = true;
+
   String _aiInstructions = '';
 
   /// The learner's AI instructions for one language each, by

@@ -5,6 +5,35 @@ import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 
+/// Letters typed in the answer box turned into another script as they are
+/// typed (romaji into kana), with a button in its title row to turn that
+/// off and on.
+class TypedConversion {
+  const TypedConversion({
+    required this.label,
+    required this.name,
+    required this.on,
+    required this.onChanged,
+    required this.convert,
+    required this.finish,
+  });
+
+  /// The button's text (`あ`) and what it does, as its tooltip names it.
+  final String label;
+  final String name;
+
+  /// Whether letters are turned as they are typed.
+  final bool on;
+  final ValueChanged<bool> onChanged;
+
+  /// The field after an edit, its letters turned, those not decided yet
+  /// left as typed.
+  final TextEditingValue Function(TextEditingValue value) convert;
+
+  /// The text with every letter turned, once the answer is given.
+  final String Function(String text) finish;
+}
+
 class AnswerWorkspace extends StatefulWidget {
   final VoidCallback onSubmit;
 
@@ -42,6 +71,17 @@ class AnswerWorkspace extends StatefulWidget {
   /// is typed, such as a reading, on the back of its card too.
   final bool typed;
 
+  /// Letters typed turned into another script as they are typed, with a
+  /// button to turn it off; null for none.
+  final TypedConversion? conversion;
+
+  /// Whether the keyboard may correct what is typed. Off for a reading,
+  /// where it would turn romaji or pinyin into English words (`taberu`
+  /// into "tablet"). Suggestions stay on: on Android, Flutter can only turn
+  /// them off by asking for a password keyboard, which leaves Gboard with
+  /// Latin letters alone (#570).
+  final bool autocorrect;
+
   const AnswerWorkspace({
     super.key,
     required this.onSubmit,
@@ -54,6 +94,8 @@ class AnswerWorkspace extends StatefulWidget {
     this.result,
     this.resultColor,
     this.typed = false,
+    this.conversion,
+    this.autocorrect = true,
   });
 
   @override
@@ -150,6 +192,14 @@ class _AnswerWorkspaceState extends State<AnswerWorkspace>
   @override
   void didUpdateWidget(AnswerWorkspace old) {
     super.didUpdateWidget(old);
+    // The screen finished what was typed when it turned the card over.
+    if (widget.initialText != old.initialText &&
+        widget.initialText != _textController.text) {
+      _textController.value = TextEditingValue(
+        text: widget.initialText,
+        selection: TextSelection.collapsed(offset: widget.initialText.length),
+      );
+    }
     if (widget.result != null && old.result == null) _showInFull();
   }
 
@@ -246,6 +296,7 @@ class _AnswerWorkspaceState extends State<AnswerWorkspace>
   @override
   Widget build(BuildContext context) {
     const title = 'Your answer';
+    const shortTitle = 'Answer';
 
     if (!_expanded) {
       return Align(
@@ -278,7 +329,70 @@ class _AnswerWorkspaceState extends State<AnswerWorkspace>
         children: [
           Row(
             children: [
-              Expanded(child: Text(title, style: theme.textTheme.labelLarge)),
+              // On one line, so the field below never moves: `Answer` where
+              // `Your answer` doesn't fit beside the buttons (a phone with
+              // the kana button), and smaller still before it wraps.
+              Expanded(
+                child: LayoutBuilder(
+                  builder: (context, constraints) {
+                    final style = theme.textTheme.labelLarge;
+                    final full = TextPainter(
+                      text: TextSpan(text: title, style: style),
+                      textDirection: Directionality.of(context),
+                      textScaler: MediaQuery.textScalerOf(context),
+                      maxLines: 1,
+                    )..layout();
+                    final fits = full.width <= constraints.maxWidth;
+                    full.dispose();
+                    return FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: Alignment.centerLeft,
+                      child: Text(
+                        fits ? title : shortTitle,
+                        key: const ValueKey('answer-title'),
+                        maxLines: 1,
+                        style: style,
+                      ),
+                    );
+                  },
+                ),
+              ),
+              if (widget.conversion case final conversion?
+                  when _mode == _AnswerMode.type)
+                IconButton(
+                  key: const ValueKey('answer-conversion'),
+                  tooltip:
+                      '${conversion.name}: ${conversion.on ? 'on' : 'off'}',
+                  visualDensity: VisualDensity.compact,
+                  isSelected: conversion.on,
+                  icon: CustomPaint(
+                    key: const ValueKey('answer-conversion-label'),
+                    size: const Size.square(24),
+                    painter: _LabelPainter(
+                      label: conversion.label,
+                      off: !conversion.on,
+                      style: theme.textTheme.titleMedium!.copyWith(
+                        fontSize: 21,
+                        // Bold as the icons' strokes when on; off, it is
+                        // regular, as a turned-off button needn't stand out.
+                        fontWeight: conversion.on
+                            ? FontWeight.w700
+                            : FontWeight.w400,
+                        height: 1,
+                        leadingDistribution: TextLeadingDistribution.even,
+                        color: conversion.on
+                            ? theme.colorScheme.primary
+                            : theme.colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                  ),
+                  onPressed: () {
+                    final on = !conversion.on;
+                    conversion.onChanged(on);
+                    // Turned on, what is typed already is turned too.
+                    if (on) _convert(conversion.convert);
+                  },
+                ),
               IconButton(
                 tooltip: 'Draw',
                 visualDensity: VisualDensity.compact,
@@ -313,11 +427,37 @@ class _AnswerWorkspaceState extends State<AnswerWorkspace>
                 focusNode: _fieldFocus,
                 scrollPadding: _scrollPadding,
                 controller: _textController,
+                autocorrect: widget.autocorrect,
                 autofocus: widget.typeFirst && widget.autofocus,
                 minLines: 1,
                 maxLines: widget.typeFirst ? 1 : 3,
                 textInputAction: widget.typeFirst ? TextInputAction.done : null,
-                onSubmitted: widget.typeFirst ? (_) => widget.onSubmit() : null,
+                inputFormatters: [
+                  if (widget.conversion case final conversion?
+                      when conversion.on)
+                    TextInputFormatter.withFunction(
+                      (old, value) => old.text == value.text
+                          ? value
+                          : conversion.convert(value),
+                    ),
+                ],
+                onSubmitted: widget.typeFirst
+                    ? (_) {
+                        if (widget.conversion case final conversion?
+                            when conversion.on) {
+                          _convert((value) {
+                            final text = conversion.finish(value.text);
+                            return TextEditingValue(
+                              text: text,
+                              selection: TextSelection.collapsed(
+                                offset: text.length,
+                              ),
+                            );
+                          });
+                        }
+                        widget.onSubmit();
+                      }
+                    : null,
                 decoration: InputDecoration(
                   hintText: widget.hintText ?? 'Type your answer…',
                   border: const OutlineInputBorder(),
@@ -386,6 +526,15 @@ class _AnswerWorkspaceState extends State<AnswerWorkspace>
         ],
       ),
     );
+  }
+
+  /// Turns what is typed with [convert], and tells the screen.
+  void _convert(TextEditingValue Function(TextEditingValue) convert) {
+    final value = convert(_textController.value);
+    if (value.text == _textController.text) return;
+    _textController.value = value;
+    widget.onTextChanged?.call(value.text);
+    setState(() {});
   }
 
   Future<void> _openDrawing() =>
@@ -553,4 +702,65 @@ class _AnswerPainter extends CustomPainter {
   @override
   bool shouldRepaint(_AnswerPainter oldDelegate) =>
       !identical(strokes, oldDelegate.strokes);
+}
+
+/// A button's text drawn as an icon is: in the icons' 24-pixel square and
+/// centred as they are (kana sit low in their
+/// line, so it is raised to the icons' middle), and when [off], slashed as
+/// Material's "off" icons are, with a gap cut out beside the slash so it
+/// stands apart from the strokes it crosses.
+class _LabelPainter extends CustomPainter {
+  const _LabelPainter({
+    required this.label,
+    required this.off,
+    required this.style,
+  });
+
+  final String label;
+  final bool off;
+  final TextStyle style;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final text = TextPainter(
+      text: TextSpan(text: label, style: style),
+      textDirection: TextDirection.ltr,
+    )..layout();
+    final bounds = Offset.zero & size;
+    canvas.saveLayer(bounds, Paint());
+    text.paint(
+      canvas,
+      Offset(
+        (size.width - text.width) / 2,
+        (size.height - text.height) / 2 - 1.5,
+      ),
+    );
+    if (off) {
+      final from = Offset(size.width * 0.12, size.height * 0.12);
+      final to = Offset(size.width * 0.88, size.height * 0.88);
+      // The gap, a little below the slash, cut out of the text.
+      canvas.drawLine(
+        from.translate(-1, 2),
+        to.translate(-1, 2),
+        Paint()
+          ..blendMode = BlendMode.clear
+          ..strokeWidth = 2.5,
+      );
+      canvas.drawLine(
+        from,
+        to,
+        Paint()
+          ..color = style.color!
+          ..strokeWidth = 2
+          ..strokeCap = StrokeCap.round,
+      );
+    }
+    canvas.restore();
+  }
+
+  @override
+  bool shouldRepaint(_LabelPainter oldDelegate) =>
+      label != oldDelegate.label ||
+      off != oldDelegate.off ||
+      style != oldDelegate.style;
 }

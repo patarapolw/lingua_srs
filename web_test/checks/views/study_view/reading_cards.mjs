@@ -389,7 +389,105 @@ async function readingCantonese(app) {
   expect(cut.length === 0, `past the screen's edge:\n  ${[...new Set(cut)].join('\n  ')}`);
 }
 
+/// Romaji typed on a Japanese reading card turns into kana in the box:
+/// `oyogu` is およぐ on the word's card, and `ei` エイ on the kanji's
+/// on'yomi card. The あ button turns it off (`oyogu` stays as typed) and on
+/// again. Screenshots each, and fails if the box shows anything else or
+/// anything reaches past the window's edge.
+async function kanaInput(app) {
+  await app.importLessons([
+    {
+      name: 'web-check-kana.md',
+      text:
+        '---\ntarget: ja\nmeaning: en\ncards: [reading, onyomi]\nvocabulary:\n' +
+        '  kanji:\n    - target: 泳\n      onyomi: エイ\n      meaning: swim\n' +
+        '  verbs:\n    - target: 泳ぐ\n      reading: およぐ\n      meaning: to swim\n' +
+        '---\n\n# Web check kana\n',
+    },
+  ]);
+  await app.button('Web check kana').waitFor();
+  await app.page.getByRole('button', { name: 'Study', exact: true }).last().click();
+  await app.page.waitForTimeout(1500);
+  const shows = async (pattern) =>
+    app.page.evaluate(
+      (source) =>
+        [...document.querySelectorAll('flt-semantics')].some((e) => {
+          const label = e.getAttribute('aria-label') ?? e.textContent ?? '';
+          return new RegExp(source).test(label) && e.getBoundingClientRect().height > 0;
+        }),
+      pattern.source,
+    );
+  const field = () => app.page.getByRole('textbox').last();
+  const type = async (text) => {
+    // Tapped where it is on screen, as a finger: a tooltip left by the あ
+    // button can lie over it in the semantics tree.
+    const box = await field().boundingBox();
+    const [x, y] = [box.x + box.width / 3, box.y + box.height / 2];
+    if (app.touch) await app.page.touchscreen.tap(x, y);
+    else await app.page.mouse.click(x, y);
+    await app.page.waitForTimeout(300);
+    await app.page.keyboard.press('ControlOrMeta+a');
+    await app.page.keyboard.press('Backspace');
+    await app.page.keyboard.type(text, { delay: 60 });
+    await app.page.waitForTimeout(500);
+    return field().inputValue();
+  };
+  const toggle = async () => {
+    await app.page.getByRole('button', { name: /^Romaji to kana/ }).first().click();
+    // Off the button, so its tooltip doesn't stay over the next screenshot.
+    await app.page.mouse.move(1, 1);
+    await app.page.waitForTimeout(1800);
+  };
+  const cut = [];
+  const seen = new Set();
+  for (let card = 0; card < 6 && seen.size < 2; card++) {
+    await app.page.waitForTimeout(600);
+    if (await shows(/Session Complete/)) break;
+    if (!seen.has('word') && (await shows(/JA ➔ Reading/))) {
+      seen.add('word');
+      const on = await type('oyogu');
+      expect(on === 'およぐ', `oyogu typed as ${on}`);
+      await app.shot('word-kana');
+      cut.push(...(await app.overflowing()));
+      await toggle();
+      const off = await type('oyogu');
+      expect(off === 'oyogu', `oyogu typed, turned off, as ${off}`);
+      await app.shot('word-off');
+      await toggle();
+      // The page's input has the field's text once it has focus again.
+      const box = await field().boundingBox();
+      await app.page.mouse.click(box.x + box.width / 3, box.y + box.height / 2);
+      await app.page.waitForTimeout(400);
+      const again = await field().inputValue();
+      expect(again === 'およぐ', `turned on, oyogu is ${again}`);
+    } else if (!seen.has('onyomi') && (await shows(/JA ➔ On'yomi/))) {
+      seen.add('onyomi');
+      const on = await type('ei');
+      expect(on === 'エイ', `ei typed as ${on}`);
+      await app.shot('onyomi-katakana');
+      cut.push(...(await app.overflowing()));
+      // ア, slashed when off.
+      await toggle();
+      const off = await type('ei');
+      expect(off === 'ei', `ei typed, turned off, as ${off}`);
+      await app.shot('onyomi-off');
+      await toggle();
+    }
+    await app.tap(/^Show Answer/, { settle: 900 });
+    const good = app.page.getByRole('button', { name: /^Good/ }).first();
+    if (app.touch) await good.tap();
+    else await good.click();
+  }
+  expect(seen.size === 2, `cards seen: ${[...seen]}`);
+  expect(cut.length === 0, `past the screen's edge:\n  ${[...new Set(cut)].join('\n  ')}`);
+}
+
 export const checks = {
+  ...Object.fromEntries(
+    ['phone', 'fold', 'fold-side', 'desktop'].flatMap((size) =>
+      ['', 'dark-'].map((dark) => [`${size}-${dark}kana-input`, kanaInput]),
+    ),
+  ),
   'phone-reading-cards': readingCards,
   'fold-reading-cards': readingCards,
   'fold-side-reading-cards': readingCards,

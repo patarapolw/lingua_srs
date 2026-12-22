@@ -107,6 +107,31 @@ abstract class _StudyViewStateBase extends State<StudyView> {
     );
   }
 
+  /// How letters typed in [item]'s answer turn into its reading's script
+  /// (`LanguageSupport.readingInput`), for a reading card whose answer is
+  /// in its lesson's own script; null otherwise.
+  ReadingInput? _readingInputOf(StudyCardItem item) {
+    final answer = item.card.direction.answer;
+    if (!item.card.direction.isReading) return null;
+    return LanguageSupport.of(
+      VocabItem.answerLanguage(answer, item.lesson.targetLanguage),
+    ).readingInput;
+  }
+
+  /// [item]'s typed answer with every letter turned (`hon` is `ほん`), when
+  /// they are turned as they are typed: once the card is turned over.
+  void _finishTypedAnswer(StudyCardItem item) {
+    final input = _readingInputOf(item);
+    final key = _answerKeyOf(item);
+    final typed = _typedAnswers[key];
+    if (input == null || typed == null) return;
+    if (!context.read<AppProvider>().kanaInput) return;
+    _typedAnswers[key] = input.finish(
+      typed,
+      katakana: item.card.direction.answer == CardAnswer.onyomi,
+    );
+  }
+
   /// Whether the answer on screen is a typed reading checked wrong: Again
   /// is then the suggested grade, and Enter presses it.
   bool get _suggestsAgain =>
