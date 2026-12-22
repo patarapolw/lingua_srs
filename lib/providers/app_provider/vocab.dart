@@ -168,33 +168,41 @@ mixin _VocabArea on _AppProviderState {
     await saveState();
   }
 
-  /// Deletes the entry [vocab] from the lesson [lessonId]. The sentences it
-  /// leaves behind ([leftoversOfVocab]) stay unless [removeSentences].
+  /// Deletes the entry [vocab] from the lesson [lessonId]. The sentences and
+  /// AI chats it leaves behind ([leftoversOfVocab]) stay unless
+  /// [removeSentences] or [removeChats] says otherwise.
   Future<void> deleteVocab(
     String lessonId,
     VocabItem vocab, {
     bool removeSentences = false,
+    bool removeChats = false,
   }) async {
     final lesson = _lessons.firstWhere((l) => l.id == lessonId);
     if (!lesson.vocabularies.contains(vocab)) return;
-    final leftovers = removeSentences
+    final leftovers = removeSentences || removeChats
         ? _leftoversOf(deletedVocab: [vocab])
         : Leftovers.none;
     // Another copy of the word, in this lesson or another, keeps the
     // progress they share.
     lesson.vocabularies.remove(vocab);
-    await _removeLeftovers(leftovers, sentences: removeSentences, chats: false);
+    await _removeLeftovers(
+      leftovers,
+      sentences: removeSentences,
+      chats: removeChats,
+    );
     await saveState();
   }
 
   /// Removes [vocab] from every lesson that has it. Returns how many lessons
-  /// it was removed from. The sentences it leaves behind
-  /// ([leftoversOfVocabEverywhere]) stay unless [removeSentences].
+  /// it was removed from. The sentences and AI chats it leaves
+  /// behind ([leftoversOfVocabEverywhere]) stay unless [removeSentences] or
+  /// [removeChats] says otherwise.
   Future<int> deleteVocabEverywhere(
     VocabItem vocab, {
     bool removeSentences = false,
+    bool removeChats = false,
   }) async {
-    final leftovers = removeSentences
+    final leftovers = removeSentences || removeChats
         ? _leftoversOf(deletedVocab: _copiesOf(vocab))
         : Leftovers.none;
     var removed = 0;
@@ -207,7 +215,7 @@ mixin _VocabArea on _AppProviderState {
       await _removeLeftovers(
         leftovers,
         sentences: removeSentences,
-        chats: false,
+        chats: removeChats,
       );
       await saveState();
     }

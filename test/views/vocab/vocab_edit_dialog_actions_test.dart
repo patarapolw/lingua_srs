@@ -2,11 +2,13 @@ import 'dart:async';
 
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:lingua_srs/models/ai_discussion_message.dart';
 import 'package:lingua_srs/models/lesson.dart';
 import 'package:lingua_srs/models/sentence.dart';
 import 'package:lingua_srs/models/srs_card.dart';
 import 'package:lingua_srs/models/vocab_item.dart';
 import 'package:lingua_srs/providers/app_provider.dart';
+import 'package:lingua_srs/services/ai/ai_discussion_search.dart';
 import 'package:lingua_srs/views/vocab/vocab_edit_dialog.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -126,9 +128,10 @@ void main() {
     Size(1440, 900),
   ]) {
     for (final keep in [false, true]) {
-      testWidgets('Delete… ${keep ? 'keeps' : 'removes'} the sentences only '
-          'the word used, its box ${keep ? 'unticked' : 'left ticked'}, at '
-          '${size.width.toInt()} dp', (tester) async {
+      // With [keep], both boxes are tapped: the sentences stay, the chat goes.
+      testWidgets('Delete… by default removes the sentences only the word '
+          'used and keeps its chat${keep ? ', and the reverse when tapped' : ''}'
+          ', at ${size.width.toInt()} dp', (tester) async {
         tester.view.physicalSize = size;
         tester.view.devicePixelRatio = 1.0;
         addTearDown(tester.view.reset);
@@ -141,6 +144,12 @@ void main() {
         );
         await tester.runAsync(() => provider.addSentenceToPool(sentence));
         vocab.sentenceIds.add(sentence.id);
+        await tester.runAsync(
+          () => provider.addAiDiscussionMessage(
+            AiDiscussionIds.forVocab(vocab.id),
+            const AiDiscussionMessage(role: 'user', content: 'Why?'),
+          ),
+        );
         await open(tester, vocab, lesson.id);
 
         await openMenu(tester);
@@ -150,24 +159,40 @@ void main() {
         final box = find.text('1 sentence used only by this word');
         await tester.ensureVisible(box);
         await tester.pumpAndSettle();
+        final chatBox = find.text('1 AI chat about this word');
         expect(
-          tester.widget<CheckboxListTile>(find.byType(CheckboxListTile)).value,
-          isTrue,
+          tester
+              .widgetList<CheckboxListTile>(find.byType(CheckboxListTile))
+              .map((tile) => tile.value),
+          [true, false],
         );
         expect(
-          tester.renderObject<RenderParagraph>(box).didExceedMaxLines,
-          isFalse,
+          find.textContaining('other lessons keep their progress'),
+          findsOneWidget,
         );
+        for (final text in [box, chatBox]) {
+          expect(
+            tester.renderObject<RenderParagraph>(text).didExceedMaxLines,
+            isFalse,
+          );
+        }
         expect(tester.takeException(), isNull);
         if (keep) {
           await tester.tap(box);
+          await tester.ensureVisible(chatBox);
+          await tester.pumpAndSettle();
+          await tester.tap(chatBox);
           await tester.pump();
         }
-        await tester.tap(find.text('Delete vocabulary'));
+        await tester.runAsync(() async {
+          await tester.tap(find.text('Delete vocabulary'));
+          await Future<void>.delayed(const Duration(milliseconds: 50));
+        });
         await tester.pumpAndSettle();
 
         expect(lesson.vocabularies, isEmpty);
         expect(provider.sentences, keep ? [sentence] : isEmpty);
+        expect(provider.aiDiscussions, hasLength(keep ? 0 : 1));
       });
     }
   }

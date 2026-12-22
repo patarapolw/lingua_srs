@@ -39,10 +39,6 @@ class Leftovers {
   final int discussionBytes;
 
   bool get isEmpty => sentenceIds.isEmpty && discussionIds.isEmpty;
-
-  /// These without the AI chats.
-  Leftovers get sentencesOnly =>
-      Leftovers(sentenceIds: sentenceIds, sentenceBytes: sentenceBytes);
 }
 
 /// Pool sentences no word uses that [LeftoverData.orphaned] does not offer:

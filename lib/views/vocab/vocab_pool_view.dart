@@ -63,12 +63,14 @@ class _VocabPoolViewState extends State<VocabPoolView> {
           '${titles.map((title) => '• $title').join('\n')}',
       confirmLabel: 'Delete',
       owner: 'this word',
+      ofWord: true,
       leftovers: provider.leftoversOfVocabEverywhere(vocab),
     );
     if (choice == null) return;
     await provider.deleteVocabEverywhere(
       vocab,
       removeSentences: choice.removeSentences,
+      removeChats: choice.removeChats,
     );
   }
 

@@ -42,8 +42,8 @@ Future<bool> confirmResetVocabSrs(BuildContext context, VocabItem vocab) async {
 }
 
 /// Asks, then removes [vocab] from the lesson [lessonId], with the sentences
-/// only it used unless their box is unticked. Completes with true when it was
-/// deleted.
+/// only it used unless their box is unticked, and its AI chats if theirs is
+/// ticked. Completes with true when it was deleted.
 Future<bool> confirmDeleteVocab(
   BuildContext context,
   String lessonId,
@@ -54,10 +54,11 @@ Future<bool> confirmDeleteVocab(
     context,
     title: 'Delete "${vocab.targetWord}"?',
     message:
-        'This vocabulary entry will be removed. Its SRS progress will be '
-        'reset for any other entries sharing the same vocabulary ID.',
+        'This vocabulary entry will be removed. Copies of this word in other '
+        'lessons keep their progress.',
     confirmLabel: 'Delete vocabulary',
     owner: 'this word',
+    ofWord: true,
     leftovers: provider.leftoversOfVocab(vocab),
   );
   if (choice == null || !context.mounted) return false;
@@ -65,6 +66,7 @@ Future<bool> confirmDeleteVocab(
     lessonId,
     vocab,
     removeSentences: choice.removeSentences,
+    removeChats: choice.removeChats,
   );
   return true;
 }

@@ -11,7 +11,8 @@ typedef LeftoverChoice = ({bool removeSentences, bool removeChats});
 /// remove it too. The sentences' box starts ticked: they came with what is
 /// deleted, so they go with it. The chats' box starts unticked, as they are
 /// the person's own (#353). [owner] names what is deleted in those boxes
-/// ("this lesson"). Returns null if cancelled.
+/// ("this lesson"); [ofWord] words the chats' box for a single word. Returns
+/// null if cancelled.
 Future<LeftoverChoice?> showDeleteWithLeftoversDialog(
   BuildContext context, {
   required String title,
@@ -19,6 +20,7 @@ Future<LeftoverChoice?> showDeleteWithLeftoversDialog(
   required String confirmLabel,
   required String owner,
   required Leftovers leftovers,
+  bool ofWord = false,
 }) => showDialog<LeftoverChoice>(
   context: context,
   builder: (_) => _DeleteWithLeftoversDialog(
@@ -27,6 +29,7 @@ Future<LeftoverChoice?> showDeleteWithLeftoversDialog(
     confirmLabel: confirmLabel,
     owner: owner,
     leftovers: leftovers,
+    ofWord: ofWord,
   ),
 );
 
@@ -37,6 +40,7 @@ class _DeleteWithLeftoversDialog extends StatefulWidget {
     required this.confirmLabel,
     required this.owner,
     required this.leftovers,
+    required this.ofWord,
   });
 
   final String title;
@@ -44,6 +48,7 @@ class _DeleteWithLeftoversDialog extends StatefulWidget {
   final String confirmLabel;
   final String owner;
   final Leftovers leftovers;
+  final bool ofWord;
 
   @override
   State<_DeleteWithLeftoversDialog> createState() =>
@@ -98,11 +103,11 @@ class _DeleteWithLeftoversDialogState
                     setState(() => _removeChats = value ?? false),
                 title: Text(
                   '$chatCount AI ${chatCount == 1 ? 'chat' : 'chats'} '
-                  'on words in no other lesson',
+                  '${widget.ofWord ? 'about this word' : 'on words in no other lesson'}',
                 ),
                 subtitle: Text(
                   '${formatDataSize(leftovers.discussionBytes)}. Kept, they '
-                  'come back with the words if you import them again.',
+                  'come back with the ${widget.ofWord ? 'word if you import it' : 'words if you import them'} again.',
                 ),
               ),
           ],

@@ -101,6 +101,35 @@ void main() {
     expect(remove.onPressed, isNull);
   });
 
+  testWidgets('what a deleted word left is offered, its chat ticked and its '
+      'sentence, whose lesson stays, unticked', (tester) async {
+    final provider = await loadedProvider(tester);
+    await tester.runAsync(() async {
+      final lesson = await provider.importYaml(_lesson);
+      final word = lesson.vocabularies.single;
+      await provider.addAiDiscussionMessage(
+        AiDiscussionIds.forVocab(word.id),
+        const AiDiscussionMessage(role: 'user', content: 'Why?'),
+      );
+      await provider.deleteVocab(lesson.id, word);
+    });
+    await open(tester, provider, (_) {});
+
+    bool? ticked(String title) => tester
+        .widget<CheckboxListTile>(find.widgetWithText(CheckboxListTile, title))
+        .value;
+    expect(ticked('1 unlinked sentence of current lessons'), isFalse);
+    expect(ticked('1 AI chat about deleted words or lessons'), isTrue);
+
+    await tester.runAsync(() async {
+      await tester.tap(find.text('Remove selected'));
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+    });
+    await tester.pumpAndSettle();
+    expect(provider.sentences, hasLength(1));
+    expect(provider.aiDiscussions, isEmpty);
+  });
+
   testWidgets('offers unlinked sentences unticked, and removes them when '
       'ticked', (tester) async {
     final provider = await loadedProvider(tester);
