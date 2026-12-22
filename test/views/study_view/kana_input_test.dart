@@ -64,15 +64,21 @@ vocabulary:
   String typed(WidgetTester tester) =>
       tester.widget<TextField>(field).controller!.text;
 
+  /// The kana button's text, and whether it is slashed as off.
+  (String, {bool off}) label(WidgetTester tester) {
+    final paint = tester.widget<CustomPaint>(
+      find.byKey(const ValueKey('answer-conversion-label')),
+    );
+    final painter = paint.painter as dynamic;
+    return (painter.label as String, off: painter.off as bool);
+  }
+
   testWidgets('romaji turns into kana in the box, and is checked as kana', (
     tester,
   ) async {
     await openOnly(tester, lesson('食べる', 'たべる'), CardDirection.wordToReading);
 
-    expect(
-      find.descendant(of: toggle, matching: find.text('あ')),
-      findsOneWidget,
-    );
+    expect(label(tester), ('あ', off: false));
     await tester.enterText(field, 'taberu');
     await tester.pump();
     expect(typed(tester), 'たべる');
@@ -108,10 +114,7 @@ vocabulary:
 ''', CardDirection.wordToOnyomi);
 
     // Its button says what it turns letters into.
-    expect(
-      find.descendant(of: toggle, matching: find.text('ア')),
-      findsOneWidget,
-    );
+    expect(label(tester), ('ア', off: false));
     await tester.enterText(field, 'shoku');
     await tester.pump();
     expect(typed(tester), 'ショク');
@@ -129,6 +132,7 @@ vocabulary:
     await tester.pumpAndSettle();
     expect(provider.kanaInput, isFalse);
     expect(await tester.runAsync(StorageService.loadKanaInput), isFalse);
+    expect(label(tester), ('あ', off: true));
     await tester.enterText(field, 'taberu');
     await tester.pump();
     expect(typed(tester), 'taberu');
@@ -137,6 +141,7 @@ vocabulary:
     await tester.pumpAndSettle();
     expect(provider.kanaInput, isTrue);
     expect(typed(tester), 'たべる');
+    expect(label(tester), ('あ', off: false));
   });
 
   for (final (name, size) in const [

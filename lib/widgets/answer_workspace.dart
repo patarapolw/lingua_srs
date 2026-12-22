@@ -365,15 +365,25 @@ class _AnswerWorkspaceState extends State<AnswerWorkspace>
                       '${conversion.name}: ${conversion.on ? 'on' : 'off'}',
                   visualDensity: VisualDensity.compact,
                   isSelected: conversion.on,
-                  icon: Text(
-                    conversion.label,
-                    style: theme.textTheme.titleMedium?.copyWith(
-                      color: conversion.on
-                          ? theme.colorScheme.primary
-                          : theme.colorScheme.onSurfaceVariant,
-                      decoration: conversion.on
-                          ? null
-                          : TextDecoration.lineThrough,
+                  icon: CustomPaint(
+                    key: const ValueKey('answer-conversion-label'),
+                    size: const Size.square(24),
+                    painter: _LabelPainter(
+                      label: conversion.label,
+                      off: !conversion.on,
+                      style: theme.textTheme.titleMedium!.copyWith(
+                        fontSize: 21,
+                        // Bold as the icons' strokes when on; off, it is
+                        // regular, as a turned-off button needn't stand out.
+                        fontWeight: conversion.on
+                            ? FontWeight.w700
+                            : FontWeight.w400,
+                        height: 1,
+                        leadingDistribution: TextLeadingDistribution.even,
+                        color: conversion.on
+                            ? theme.colorScheme.primary
+                            : theme.colorScheme.onSurfaceVariant,
+                      ),
                     ),
                   ),
                   onPressed: () {
@@ -692,4 +702,65 @@ class _AnswerPainter extends CustomPainter {
   @override
   bool shouldRepaint(_AnswerPainter oldDelegate) =>
       !identical(strokes, oldDelegate.strokes);
+}
+
+/// A button's text drawn as an icon is: in the icons' 24-pixel square and
+/// centred as they are (kana sit low in their
+/// line, so it is raised to the icons' middle), and when [off], slashed as
+/// Material's "off" icons are, with a gap cut out beside the slash so it
+/// stands apart from the strokes it crosses.
+class _LabelPainter extends CustomPainter {
+  const _LabelPainter({
+    required this.label,
+    required this.off,
+    required this.style,
+  });
+
+  final String label;
+  final bool off;
+  final TextStyle style;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final text = TextPainter(
+      text: TextSpan(text: label, style: style),
+      textDirection: TextDirection.ltr,
+    )..layout();
+    final bounds = Offset.zero & size;
+    canvas.saveLayer(bounds, Paint());
+    text.paint(
+      canvas,
+      Offset(
+        (size.width - text.width) / 2,
+        (size.height - text.height) / 2 - 1.5,
+      ),
+    );
+    if (off) {
+      final from = Offset(size.width * 0.12, size.height * 0.12);
+      final to = Offset(size.width * 0.88, size.height * 0.88);
+      // The gap, a little below the slash, cut out of the text.
+      canvas.drawLine(
+        from.translate(-1, 2),
+        to.translate(-1, 2),
+        Paint()
+          ..blendMode = BlendMode.clear
+          ..strokeWidth = 2.5,
+      );
+      canvas.drawLine(
+        from,
+        to,
+        Paint()
+          ..color = style.color!
+          ..strokeWidth = 2
+          ..strokeCap = StrokeCap.round,
+      );
+    }
+    canvas.restore();
+  }
+
+  @override
+  bool shouldRepaint(_LabelPainter oldDelegate) =>
+      label != oldDelegate.label ||
+      off != oldDelegate.off ||
+      style != oldDelegate.style;
 }

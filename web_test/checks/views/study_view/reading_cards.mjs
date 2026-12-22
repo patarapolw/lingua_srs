@@ -466,6 +466,12 @@ async function kanaInput(app) {
       expect(on === 'エイ', `ei typed as ${on}`);
       await app.shot('onyomi-katakana');
       cut.push(...(await app.overflowing()));
+      // ア, slashed when off.
+      await toggle();
+      const off = await type('ei');
+      expect(off === 'ei', `ei typed, turned off, as ${off}`);
+      await app.shot('onyomi-off');
+      await toggle();
     }
     await app.tap(/^Show Answer/, { settle: 900 });
     const good = app.page.getByRole('button', { name: /^Good/ }).first();
