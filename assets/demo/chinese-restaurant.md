@@ -49,4 +49,4 @@ Point and ask **这个多少钱？** "How much is this?" <TTS>这个多少钱？
 
 Quiz yourself: how do you say *I'd like some tea*? <Spoiler>我想喝茶。</Spoiler>
 
-Back to [[Polite words]].
+Back to [[Polite words]]. Next: [[Reading pinyin]].

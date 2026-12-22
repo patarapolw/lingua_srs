@@ -47,3 +47,5 @@ The kanji of the words in [[Meeting people]] and [[Eating out]], each studied on
 The back of the card shows its readings, the **on'yomi** (from Chinese, written in katakana: ショク) and the **kun'yomi** (native Japanese, in hiragana: た.べる, where the dot marks where the ending starts), and the words of your Japanese lessons written with it.
 
 Tap a word's characters on the back of its card to zoom in: under them are the meaning and readings of each of these kanji.
+
+Next: [[Reading kanji]].

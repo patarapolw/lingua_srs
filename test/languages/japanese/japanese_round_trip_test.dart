@@ -213,6 +213,7 @@ void main() {
       'japanese-meeting-people',
       'japanese-eating-out',
       'japanese-kanji',
+      'japanese-reading',
     ]) {
       final parsed = YamlParserService.parseLessonYaml(
         File('assets/demo/$name.md').readAsStringSync(),

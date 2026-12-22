@@ -89,6 +89,9 @@ abstract final class WebDemo {
     ),
     (asset: 'assets/demo/japanese-eating-out.md', folder: 'Japanese basics'),
     (asset: 'assets/demo/japanese-kanji.md', folder: 'Japanese basics'),
+    (asset: 'assets/demo/japanese-reading.md', folder: 'Japanese basics'),
+    (asset: 'assets/demo/chinese-reading.md', folder: 'Chinese basics'),
+    (asset: 'assets/demo/korean-reading.md', folder: 'Korean basics'),
   ];
 
   /// The samples the demo had when it only remembered that they were added
