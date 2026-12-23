@@ -225,9 +225,10 @@ class SrsCard {
   /// Every review that changes the schedule counts once the card has been
   /// studied, the 1 h relearning step included: a card failed again and
   /// again while relearning needs help as much as one that keeps lapsing.
-  /// Only the first review of a new card is left out, as failing a word
-  /// never learned is not forgetting it (#424). Per card, saved, backed up
-  /// and synced with its progress.
+  /// Only the first review of a new card is left out, and its Agains until
+  /// it is first answered right, as failing a word never learned is not
+  /// forgetting it (#424). Per card, saved, backed up and synced with its
+  /// progress.
   ///
   /// Null until the card's first such review since this was kept: its
   /// history then starts from [lapses] ([recentHistory]).
