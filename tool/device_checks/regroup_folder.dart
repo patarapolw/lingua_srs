@@ -9,9 +9,9 @@
 //    the next one, so *Ready* can hold seen words, and *Seen* reviewed
 //    ones.)
 // 2. Studies a new card of *Ready 1* (or of *Seen 1*, in a folder without
-//    *Ready*, as in any language but Chinese), then undoes the regroup: the folder's
-//    lessons come back with their ids, titles, text and words in order, and
-//    the card keeps its progress.
+//    *Ready*, as in any language but Chinese), then undoes the regroup: the
+//    folder's lessons come back with their ids, titles, text and words in
+//    order, and the card keeps its progress.
 // 3. Regroups again twice and undoes the newest: the first's lessons come
 //    back as they were. Undo works only once.
 // 4. With PLECO_XML, reads that export as the import screen does, imports

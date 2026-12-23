@@ -281,10 +281,10 @@ class LanguageSupport {
   /// How to find [form], one way a word is written, in the sentences review
   /// cards have shown (`SentenceWords`): a sentence has it when any of these
   /// finds it. A new word found there comes first among new cards, and goes
-  /// in the *Seen* lessons of *Regroup words* (#584), so a miss costs little, while a false match puts a word first that the
-  /// learner hasn't met: rules here are stricter than [inflectedForms], which
-  /// marks a word in a sentence known to have it. By default, the whole word,
-  /// ignoring case.
+  /// in the *Seen* lessons of *Regroup words* (#584), so a miss costs little,
+  /// while a false match puts a word first that the learner hasn't met: rules
+  /// here are stricter than [inflectedForms], which marks a word in a
+  /// sentence known to have it. By default, the whole word, ignoring case.
   Iterable<WordInSentence> findInSentences(String form) => [
     if (form.trim().isNotEmpty) WordInSentence.wholeWord(form),
   ];
