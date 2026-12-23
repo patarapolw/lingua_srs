@@ -1,7 +1,8 @@
 /// How *Regroup words* sorts the words of a folder of lessons into new
-/// lessons: by how ready each word is to learn, from the pieces of it the
-/// learner knows (Chinese characters), in lessons of [LessonRegroup.minSize]
-/// to [LessonRegroup.maxSize] words.
+/// lessons: by how ready each word is to learn, from the sentences review
+/// cards have shown (#584) and, in a language that has them, the pieces of
+/// it the learner knows (Chinese characters), in lessons of
+/// [LessonRegroup.minSize] to [LessonRegroup.maxSize] words.
 library;
 
 import '../../models/vocab_item.dart';
@@ -13,13 +14,18 @@ enum RegroupTier {
   /// Words with a reviewed card.
   reviewed('reviewed', 'Reviewed'),
 
+  /// New words in a sentence a review card has shown, whatever share of
+  /// their pieces is known.
+  seen('seen', 'Seen'),
+
   /// New words whose pieces are all known.
   ready('ready', 'Ready'),
 
   /// New words with some of their pieces known.
   someKnown('some', 'Some known'),
 
-  /// New words with none of their pieces known, or with no pieces.
+  /// New words with none of their pieces known, or with no pieces: every
+  /// word left in a language without them.
   newPieces('new-pieces', 'New'),
 
   /// Words an import brought into a regrouped folder after the regroup.
@@ -67,34 +73,43 @@ abstract final class LessonRegroup {
 
   /// [tier]'s lesson name, with the name of the language's pieces
   /// ([piecesName], `characters`) where it says which: `New characters`.
-  static String tierName(RegroupTier tier, String piecesName) =>
-      tier == RegroupTier.newPieces ? 'New $piecesName' : tier.label;
+  /// Null for a language without pieces: `New`.
+  static String tierName(RegroupTier tier, String? piecesName) =>
+      tier == RegroupTier.newPieces && piecesName != null
+      ? 'New $piecesName'
+      : tier.label;
 
   /// The lessons [words] are regrouped into, in their tiers' order. A word
-  /// is in [RegroupTier.reviewed] when [isReviewed]; otherwise by the share
-  /// of its pieces ([piecesOf]) in [known]. Within a tier, words with the
+  /// is in [RegroupTier.reviewed] when [isReviewed]; otherwise in
+  /// [RegroupTier.seen] when [isInSeenSentence]; otherwise by the share of
+  /// its pieces ([piecesOf]) in [known]. Within a tier, words with the
   /// larger share come first, as new cards do (`pickNewCards`); of those, new
   /// words with a sentence whose other pieces are all known
-  /// ([sentencePiecesOf], [hasKnownSentence]); then in the order of [words].
+  /// ([sentencePiecesOf], [hasKnownSentence]); then in the order of [words],
+  /// which is all that orders words without pieces.
   /// A word is in one lesson however many times it is in [words] (by
   /// [VocabItem.id]).
-  /// [piecesName] names the pieces in the tier of new ones.
+  /// [piecesName] names the pieces in the tier of new ones, and is null for
+  /// a language without pieces.
   static List<RegroupLesson> plan(
     Iterable<VocabItem> words, {
     required Set<String> Function(VocabItem word) piecesOf,
     required Set<String> known,
     required Iterable<Set<String>> Function(VocabItem word) sentencePiecesOf,
     required bool Function(VocabItem word) isReviewed,
-    required String piecesName,
+    required bool Function(VocabItem word) isInSeenSentence,
+    required String? piecesName,
   }) {
-    final seen = <String>{};
+    final placed = <String>{};
     final byTier = <RegroupTier, List<(VocabItem, double, int)>>{};
     for (final word in words) {
-      if (!seen.add(word.id)) continue;
+      if (!placed.add(word.id)) continue;
       final pieces = piecesOf(word);
       final share = knownShare(pieces, known);
       final tier = isReviewed(word)
           ? RegroupTier.reviewed
+          : isInSeenSentence(word)
+          ? RegroupTier.seen
           : share == 1
           ? RegroupTier.ready
           : share > 0

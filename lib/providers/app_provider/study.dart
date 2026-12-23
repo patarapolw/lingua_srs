@@ -448,6 +448,16 @@ mixin _StudyArea on _AppProviderState {
         _formsInSentences(vocab, support).expand(support.findInSentences),
       );
 
+  /// Whether a word of [language] is in a sentence seen on its review cards
+  /// ([_isInSeenSentence]), for checking many words: the sentences are gone
+  /// over once, here.
+  @override
+  bool Function(VocabItem vocab) _inSeenSentencesOf(String? language) {
+    final support = LanguageSupport.of(language);
+    final seen = SentenceWords(_seenSentenceTextsOf(language));
+    return (vocab) => _isInSeenSentence(vocab, support, seen);
+  }
+
   /// The first [count] of [items], new cards of a lesson of [language], as
   /// [pickNewCards] orders them with [known] ([_knownPiecesOf]) and [inSeen]
   /// ([_isInSeenSentence]).
@@ -486,10 +496,6 @@ mixin _StudyArea on _AppProviderState {
     final all = getStudyQueue(lessonId: lessonId, dueOnly: false);
     final count = learnableNewCardCount(lessonId);
     final language = all.firstOrNull?.lesson.languageKey;
-    final support = LanguageSupport.of(language);
-    final seenWords = SentenceWords(
-      count == 0 ? const [] : _seenSentenceTextsOf(language),
-    );
     final newCards = count == 0 || language == null
         ? const <StudyCardItem>[]
         : _pickNewCards(
@@ -497,7 +503,7 @@ mixin _StudyArea on _AppProviderState {
             count: count,
             language: language,
             known: _knownPiecesOf(language),
-            inSeen: (vocab) => _isInSeenSentence(vocab, support, seenWords),
+            inSeen: _inSeenSentencesOf(language),
             rand: Random(),
           );
     if (newCards.isEmpty) return const [];

@@ -26,13 +26,16 @@ void main() {
     Iterable<VocabItem> words,
     Set<String> known, {
     Map<VocabItem, String> sentences = const {},
+    Iterable<VocabItem> seen = const [],
+    bool hasPieces = true,
   }) => LessonRegroup.plan(
     words,
-    piecesOf: (word) => word.targetWord.split('').toSet(),
+    piecesOf: (word) => hasPieces ? word.targetWord.split('').toSet() : {},
     known: known,
     sentencePiecesOf: (word) => [?sentences[word]?.split('').toSet()],
     isReviewed: (word) => !word.cardTargetToNative.isNewCard,
-    piecesName: 'characters',
+    isInSeenSentence: seen.contains,
+    piecesName: hasPieces ? 'characters' : null,
   );
 
   test('words go by tier: reviewed, then by the share of pieces known', () {
@@ -59,6 +62,103 @@ void main() {
       ready,
       some,
       none,
+    ]);
+  });
+
+  test('new words of seen sentences come after the reviewed ones, whatever '
+      'share of their pieces is known', () {
+    final reviewed = many(25, '学生', reviewed: true);
+    final ready = many(25, '安心');
+    final some = many(30, '安猫');
+    final none = many(20, '猫狗');
+    final seenNone = many(10, '猫狗');
+    final seenSome = word('安猫');
+    final seenSomeWithSentence = word('安狗');
+    final seenReady = many(10, '安心');
+    final lessons = plan(
+      [
+        ...none,
+        ...seenNone,
+        ...some,
+        seenSome,
+        seenSomeWithSentence,
+        ...ready,
+        ...seenReady,
+        ...reviewed,
+      ],
+      {'安', '心'},
+      // A reviewed word in a seen sentence stays with the reviewed ones.
+      seen: {
+        ...seenNone,
+        seenSome,
+        seenSomeWithSentence,
+        ...seenReady,
+        reviewed.first,
+      },
+      sentences: {seenSome: '安猫很心', seenSomeWithSentence: '心安狗'},
+    );
+
+    expect(lessons.map((lesson) => (lesson.name, lesson.tier)), [
+      ('Reviewed', RegroupTier.reviewed),
+      ('Seen', RegroupTier.seen),
+      ('Ready', RegroupTier.ready),
+      ('Some known', RegroupTier.someKnown),
+      ('New characters', RegroupTier.newPieces),
+    ]);
+    expect(lessons.map((lesson) => lesson.words), [
+      reviewed,
+      [...seenReady, seenSomeWithSentence, seenSome, ...seenNone],
+      ready,
+      some,
+      none,
+    ]);
+  });
+
+  test('fewer than 20 seen words go to the front of the next tier', () {
+    final seen = many(19, '猫狗');
+    final ready = many(25, '安心');
+    final lessons = plan([...ready, ...seen], {'安', '心'}, seen: seen);
+
+    expect(lessons.single.name, 'Ready');
+    expect(lessons.single.words, [...seen, ...ready]);
+  });
+
+  test('fewer than 20 reviewed words go to the front of the seen ones', () {
+    final reviewed = many(3, '安', reviewed: true);
+    final seen = many(20, '猫狗');
+    final lessons = plan([...seen, ...reviewed], {'安'}, seen: seen);
+
+    expect(lessons.single.name, 'Seen');
+    expect(lessons.single.words, [...reviewed, ...seen]);
+  });
+
+  test('without pieces: Reviewed, Seen and New, in the given order', () {
+    final words = many(450, '가방');
+    final seen = [
+      for (final (i, word) in words.indexed)
+        if (i.isEven) word,
+    ];
+    final fresh = [
+      for (final (i, word) in words.indexed)
+        if (i.isOdd) word,
+    ];
+    final reviewed = many(20, '학생', reviewed: true);
+    final lessons = plan(
+      [...words, ...reviewed],
+      const {},
+      seen: seen,
+      hasPieces: false,
+    );
+
+    expect(lessons.map((lesson) => lesson.name), [
+      'Reviewed',
+      for (var i = 1; i <= 3; i++) 'Seen $i/3',
+      for (var i = 1; i <= 3; i++) 'New $i/3',
+    ]);
+    expect(lessons.expand((lesson) => lesson.words), [
+      ...reviewed,
+      ...seen,
+      ...fresh,
     ]);
   });
 

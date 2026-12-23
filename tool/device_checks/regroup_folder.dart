@@ -2,10 +2,14 @@
 // steps of the PR's manual checks, done through the provider.
 //
 // 1. Regroups the folder (REGROUP_FOLDER, `Level 7-9` by default) and times
-//    it: every word once, its progress and due cards as before, *Ready*
+//    it: every word once, its progress and due cards as before, new words
+//    of sentences seen on review cards in *Seen* and no others, *Ready*
 //    words made of known characters, and Learn New Words of *Ready 1*
-//    picking only such words.
-// 2. Studies a new card of *Ready 1*, then undoes the regroup: the folder's
+//    picking only such words. (A tier of under 20 words is at the front of
+//    the next one, so *Ready* can hold seen words, and *Seen* reviewed
+//    ones.)
+// 2. Studies a new card of *Ready 1* (or of *Seen 1*, in a folder without
+//    *Ready*, as in any language but Chinese), then undoes the regroup: the folder's
 //    lessons come back with their ids, titles, text and words in order, and
 //    the card keeps its progress.
 // 3. Regroups again twice and undoes the newest: the first's lessons come
@@ -42,6 +46,7 @@ import 'package:lingua_srs/providers/app_provider.dart';
 import 'package:lingua_srs/services/audio/audio_service.dart';
 import 'package:lingua_srs/services/storage/coalescing_preferences_store.dart';
 import 'package:lingua_srs/services/storage/storage_service.dart';
+import 'package:lingua_srs/services/study/word_readiness.dart';
 import 'package:lingua_srs/services/sync/sync_engine.dart';
 import 'package:lingua_srs/views/yaml_import_view.dart';
 import 'package:provider/provider.dart';
@@ -164,6 +169,24 @@ void main() {
                 word.cardNativeToTarget.status != SrsStatus.isNew)
               ...support.knownPieces(pieceForms(word)),
     };
+    final sentenceText = {
+      for (final sentence in provider.sentences)
+        sentence.id: sentence.targetText,
+    };
+    final seenSentences = SentenceWords([
+      for (final id in provider.seenSentencesOf(language).keys)
+        ?sentenceText[id],
+    ]);
+    // Found as the study queue finds it.
+    bool isSeen(VocabItem word) =>
+        !word.isReviewed &&
+        seenSentences.hasAny(
+          [
+            ...pieceForms(word),
+            if (support.formFields.contains(WordForm.kanji)) word.kanji,
+            if (support.formFields.contains(WordForm.hanja)) word.hanja,
+          ].expand(support.findInSentences),
+        );
     // The lessons in the folder: ids, titles, text and word ids in order.
     String shape(List<Lesson> lessons) => jsonEncode([
       for (final lesson in lessons)
@@ -197,7 +220,14 @@ void main() {
         for (final word in lesson.vocabularies)
           if (isDue(word)) word.id,
     };
+    final seenWords = {
+      for (final lesson in original)
+        for (final word in lesson.vocabularies)
+          if (isSeen(word)) word.id,
+    };
     report['before'] = {
+      'seenSentences': provider.seenSentencesOf(language).length,
+      'seenWords': seenWords.length,
       'lessons': original.length,
       'withText': provider.lessonsWithTextIn(folder).length,
       'entries': original.fold(0, (sum, l) => sum + l.vocabularies.length),
@@ -209,6 +239,11 @@ void main() {
     };
 
     // 1. Regroup.
+    expect(
+      provider.canRegroup(folder),
+      isTrue,
+      reason: 'without characters, needs new words in seen sentences',
+    );
     final plan = provider.regroupPlan(folder)!;
     final (first, firstMs) = await timed(
       'regroup',
@@ -247,16 +282,35 @@ void main() {
         if (dueBefore.contains(word.id) && !isDue(word)) fail('1: due lost');
       }
     }
+    final seenPlaced = {
+      for (final lesson in first)
+        if (lesson.regroup == 'seen')
+          for (final word in lesson.vocabularies)
+            if (!word.isReviewed) word.id,
+    };
+    if (seenPlaced.isNotEmpty && !seenPlaced.containsAll(seenWords)) {
+      fail('1: seen word outside Seen');
+    }
+    // Under 20 seen words, they are in the next tier.
+    if (seenPlaced.isEmpty && seenWords.length >= 20) fail('1: no Seen');
+    // The last tier, when small, goes to the end of the one before.
+    if (first.last.regroup != 'seen' && !seenWords.containsAll(seenPlaced)) {
+      fail('1: word in Seen without a seen sentence');
+    }
     final knownNow = known();
     for (final lesson in first.where((l) => l.regroup == 'ready')) {
       for (final word in lesson.vocabularies) {
+        if (seenWords.contains(word.id)) continue;
         final pieces = support.knownPieces(pieceForms(word));
         if (pieces.isEmpty || !knownNow.containsAll(pieces)) {
           fail('1: Ready word with a new character');
         }
       }
     }
-    final ready1 = first.firstWhere((l) => l.regroup == 'ready');
+    final ready1 = first.firstWhere(
+      (l) => l.regroup == 'ready',
+      orElse: () => first.firstWhere((l) => l.regroup == 'seen'),
+    );
     final learn = provider
         .getLearnNewQueue(ready1.id)
         .where((item) => item.card.isNewCard)
@@ -268,13 +322,15 @@ void main() {
       'learnNewPicked': learn.length,
     };
     for (final item in learn) {
-      if (!knownNow.containsAll(support.knownPieces(pieceForms(item.vocab)))) {
+      if (ready1.regroup == 'ready' &&
+          !seenWords.contains(item.vocab.id) &&
+          !knownNow.containsAll(support.knownPieces(pieceForms(item.vocab)))) {
         fail('1: Learn New picked a word with a new character');
       }
     }
 
     // 2. Study a new card of Ready 1, then undo.
-    expect(learn, isNotEmpty, reason: 'Ready 1 has new cards to study');
+    expect(learn, isNotEmpty, reason: 'the lesson has new cards to study');
     final studied = learn.first;
     await provider.recordCardReview(
       studied.card,
