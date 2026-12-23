@@ -10,6 +10,7 @@ import 'package:provider/provider.dart';
 import 'providers/app_provider.dart';
 import 'services/audio/audio_service.dart';
 import 'services/http/app_http_client.dart';
+import 'services/monospace_font.dart';
 import 'services/perf_log.dart';
 import 'services/storage/coalescing_preferences_store.dart';
 import 'services/storage/timed_preferences_store.dart';
@@ -35,6 +36,8 @@ void _main() {
   installWebPreferencesStore();
   // In front of the others, so it times them.
   TimedPreferencesStore.install();
+  // Not waited for: code is drawn again when it arrives.
+  unawaited(MonospaceFont.load());
   runApp(
     MultiProvider(
       providers: [

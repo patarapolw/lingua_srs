@@ -1,6 +1,6 @@
 # LinguaSRS privacy policy
 
-Effective date: 22 December 2026
+Effective date: 23 December 2026
 
 This policy explains what the LinguaSRS app and its optional sync server do with your data. It covers the app on Android, released as APKs on GitHub Releases, the [web demo](#web-demo) and the hosted sync server. Sync is not in the released app yet. Where the app behaves differently on other platforms, this policy says so, for builds made from the source code.
 
@@ -123,7 +123,7 @@ The web demo at <https://lingua-srs.polv.cc/> is the app in a browser, without s
 - **Hosting.** Cloudflare serves the demo's files. Like any web host, Cloudflare receives your IP address and request details when your browser loads them. Request logs and analytics are not turned on for the demo. [Cloudflare privacy policy](https://www.cloudflare.com/privacypolicy/)
 - **AI features** work as in the app, with your own DeepSeek API key: your browser sends each request straight to DeepSeek, with the content listed under [DeepSeek](#deepseek-ai-features-optional). We never see it. The key is kept in the browser's storage for the demo's site, encrypted, but together with the key that decrypts it, so anyone who can use that browser can use your key. *Remove API key* (the bin beside the key in *Settings → AI features*) or clearing the site's data deletes it. Backups leave it out.
 - **Text-to-speech** uses your browser's voices (the Web Speech API), not Google Translate. Some browsers offer online voices that send the text to their provider, such as Google's voices in Chrome. That is handled by your browser.
-- **Fonts.** To show characters such as Korean, Chinese or Japanese, the demo downloads fonts from Google Fonts (fonts.gstatic.com), which receives your IP address. [Google privacy policy](https://policies.google.com/privacy)
+- **Fonts.** To show code, and characters such as Korean, Chinese or Japanese, the demo downloads fonts from Google Fonts (fonts.gstatic.com), which receives your IP address. [Google privacy policy](https://policies.google.com/privacy)
 - **Media in lessons** is loaded as described under [Media in lessons](#media-in-lessons).
 
 ## No ads, analytics or tracking
