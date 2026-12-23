@@ -3,6 +3,51 @@
 
 import { expect } from '../../support/app.mjs';
 
+async function codeFont(app) {
+  const narrow = 'i'.repeat(20);
+  const wide = 'W'.repeat(20);
+  const notes = [
+    '```yaml',
+    'examples:',
+    '  - target: "선물 주셔서 **감사합니다**."',
+    '    meaning: "**Thank you** for the gift."',
+    '```',
+    '',
+    '```',
+    narrow,
+    '```',
+    '',
+    '```',
+    wide,
+    '```',
+  ];
+  await app.importLessons([
+    {
+      name: 'code.md',
+      text:
+        '---\ntarget: ko\nmeaning: en\nvocabulary:\n  nouns:\n' +
+        '    - target: 코드\n      meaning: code\n      notes: |\n' +
+        notes.map((line) => `        ${line}\n`).join('') +
+        '---\n\n# Code font\n',
+    },
+  ]);
+  await app.lesson('Code font');
+  await app.tap('Code font', { settle: 1500 });
+  if (await app.button('View Vocabulary').count()) {
+    await app.tap('View Vocabulary', { settle: 1500 });
+  }
+  await app.shot('code');
+  // Each block is a text field to the page: empty, but as wide as its text.
+  const blocks = await app.page.locator('textarea[data-semantics-role="text-field"]').all();
+  expect(blocks.length === 3, `${blocks.length} code blocks shown, not 3`);
+  const widths = [];
+  for (const block of blocks.slice(1)) widths.push((await block.boundingBox()).width);
+  expect(
+    Math.abs(widths[0] - widths[1]) < 1,
+    `code is not in a monospace font: ${narrow} is ${widths[0]} wide, ${wide} ${widths[1]}`,
+  );
+}
+
 export const checks = {
   /// The sample lessons' Korean and Chinese text is drawn in its own font
   /// from the first frame that shows it, after each page load: never as
@@ -77,6 +122,11 @@ export const checks = {
       if (await app.button('Back').count()) await app.tap('Back');
     }
   },
+  /// Code is in a monospace font, as on Android: a block of narrow letters
+  /// is as wide as one of as many wide letters. Screenshots a word's notes
+  /// with code like an AI answer's.
+  'phone-code-font': codeFont,
+  'phone-dark-code-font': codeFont,
 };
 
 /// The checks CI runs: what only a browser can show (#562). The others
@@ -84,4 +134,5 @@ export const checks = {
 export const ci = [
   'phone-no-tofu',
   'phone-han-fonts',
+  'phone-code-font',
 ];
