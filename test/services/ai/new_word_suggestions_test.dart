@@ -31,7 +31,10 @@ void main() {
 
   group('NewWordSuggestions.fromAnswer', () {
     test('reads the block at the end of an answer', () {
-      final suggestion = NewWordSuggestions.fromAnswer(answer)!;
+      final suggestion = NewWordSuggestions.fromAnswer(
+        answer,
+        targetLanguage: 'zh-CN',
+      )!;
 
       expect(suggestion.word, '行');
       expect(suggestion.meaning, 'row; line of business');
@@ -49,6 +52,7 @@ void main() {
       expect(WordAiPrompt.examplesYaml(answer), isEmpty);
       expect(
         NewWordSuggestions.fromAnswer(
+          targetLanguage: 'zh-CN',
           '```yaml\nexamples:\n  - zh: "**行**。"\n    en: "OK."\n```\n',
         ),
         isNull,
@@ -56,13 +60,25 @@ void main() {
     });
 
     test('finds nothing in a block without a word or a meaning', () {
-      expect(NewWordSuggestions.fromAnswer('行 means to walk.'), isNull);
       expect(
-        NewWordSuggestions.fromAnswer('```yaml\nnew_word:\n  zh: "行"\n```\n'),
+        NewWordSuggestions.fromAnswer(
+          targetLanguage: 'zh-CN',
+          '行 means to walk.',
+        ),
         isNull,
       );
       expect(
-        NewWordSuggestions.fromAnswer('```yaml\nnew_word: "行"\n```\n'),
+        NewWordSuggestions.fromAnswer(
+          targetLanguage: 'zh-CN',
+          '```yaml\nnew_word:\n  zh: "行"\n```\n',
+        ),
+        isNull,
+      );
+      expect(
+        NewWordSuggestions.fromAnswer(
+          targetLanguage: 'zh-CN',
+          '```yaml\nnew_word: "行"\n```\n',
+        ),
         isNull,
       );
     });
@@ -227,7 +243,10 @@ void main() {
     test('keeps only the picked examples and clears what tells senses '
         'apart', () {
       final word = walk();
-      final suggestion = NewWordSuggestions.fromAnswer(answer)!;
+      final suggestion = NewWordSuggestions.fromAnswer(
+        answer,
+        targetLanguage: 'zh-CN',
+      )!;
 
       final split = NewWordSuggestions.newWord(
         word,
@@ -333,6 +352,7 @@ void main() {
 
     test('reads each sense of the reply, as a new_word block reads', () {
       final senses = NewWordSuggestions.parseOtherSenses(
+        targetLanguage: 'zh-CN',
         '{"new_words": [{"zh": "行", "en": "row; firm", "reading": "hang2", '
         '"notes": "Read háng.", "examples_of_this_word": [2], '
         '"examples": [{"zh": "这家银**行**很大。", "en": "This **bank** is '
@@ -351,6 +371,7 @@ void main() {
 
     test('leaves out the saved meaning, and takes at most four', () {
       final senses = NewWordSuggestions.parseOtherSenses(
+        targetLanguage: 'zh-CN',
         '{"new_words": ['
         '{"zh": "行", "en": "To walk; to go"}, '
         '{"zh": "行", "en": "a"}, {"zh": "行", "en": "b"}, '
@@ -363,6 +384,7 @@ void main() {
     test('no senses is an empty list; another reply is an error', () {
       expect(
         NewWordSuggestions.parseOtherSenses(
+          targetLanguage: 'zh-CN',
           '{"new_words": []}',
           translation: 'x',
         ),
@@ -370,6 +392,7 @@ void main() {
       );
       expect(
         () => NewWordSuggestions.parseOtherSenses(
+          targetLanguage: 'zh-CN',
           '{"words": 1}',
           translation: 'x',
         ),

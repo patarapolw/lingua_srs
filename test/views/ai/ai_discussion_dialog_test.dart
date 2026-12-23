@@ -713,7 +713,10 @@ vocabulary:
           original: xing,
           word: hang,
           lessonId: lesson.id,
-          suggestion: NewWordSuggestions.fromAnswer(answer),
+          suggestion: NewWordSuggestions.fromAnswer(
+            answer,
+            targetLanguage: 'zh-CN',
+          ),
         );
       });
       await openChat(tester, provider, xing);

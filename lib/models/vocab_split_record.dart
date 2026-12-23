@@ -53,6 +53,10 @@ class SplitSense {
       other.meaning == meaning &&
       other.reading == reading;
 
+  /// This sense without its reading.
+  SplitSense withoutReading() =>
+      SplitSense(word: word, meaning: meaning, forms: forms);
+
   Map<String, dynamic> toJson() => {
     'word': word,
     'meaning': meaning,
@@ -127,6 +131,18 @@ class SplitOriginalUpdate {
 
   /// The examples removed from the original, kept on the new word.
   final List<String> movedSentenceIds;
+
+  /// This update with [before] and [after] changed by [change].
+  SplitOriginalUpdate mapSenses(SplitSense Function(SplitSense sense) change) =>
+      SplitOriginalUpdate(
+        before: change(before),
+        after: change(after),
+        ttsBefore: ttsBefore,
+        ttsAfter: ttsAfter,
+        detailsBefore: detailsBefore,
+        detailsAfter: detailsAfter,
+        movedSentenceIds: movedSentenceIds,
+      );
 
   Map<String, dynamic> toJson() => {
     'before': before.toJson(),
@@ -230,6 +246,22 @@ class VocabSplitRecord {
         suggested: suggested,
         addedSentenceIds: addedSentenceIds,
         originalUpdate: update,
+      );
+
+  /// This record with every sense it keeps changed by [change].
+  VocabSplitRecord mapSenses(SplitSense Function(SplitSense sense) change) =>
+      VocabSplitRecord(
+        id: id,
+        createdAt: createdAt,
+        source: source,
+        originalId: originalId,
+        original: change(original),
+        newId: newId,
+        lessonId: lessonId,
+        saved: change(saved),
+        suggested: suggested == null ? null : change(suggested!),
+        addedSentenceIds: addedSentenceIds,
+        originalUpdate: originalUpdate?.mapSenses(change),
       );
 
   bool get isAi => source == sourceAi;

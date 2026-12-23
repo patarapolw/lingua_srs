@@ -574,12 +574,15 @@ class _AiDiscussionDialogState extends State<AiDiscussionDialog> {
   /// another sense of [vocab] as a new word gets a button that opens it in
   /// the word editor, as a copy of [vocab] to edit and save in its lesson.
   Widget _withNewWord(Widget child, VocabItem vocab, String content) {
-    final suggestion = _newWords.containsKey(content)
-        ? _newWords[content]
-        : _newWords[content] = NewWordSuggestions.fromAnswer(content);
-    if (suggestion == null) return child;
     final lesson = _lessonOf(vocab);
     if (lesson == null) return child;
+    final suggestion = _newWords.containsKey(content)
+        ? _newWords[content]
+        : _newWords[content] = NewWordSuggestions.fromAnswer(
+            content,
+            targetLanguage: lesson.targetLanguage,
+          );
+    if (suggestion == null) return child;
     // Added in this chat, or split off before, as when it is opened again.
     final added =
         _addedNewWords.contains(content) ||

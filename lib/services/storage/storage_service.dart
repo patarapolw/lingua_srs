@@ -92,6 +92,8 @@ class StorageService {
   static const String _keySeenSentences = 'lingua_srs_seen_sentences';
   static const String _keyNewCardLessonsGuessed =
       'lingua_srs_new_card_lessons_guessed';
+  static const String _keyRomanizedReadingsCleared =
+      'lingua_srs_romanized_readings_cleared';
 
   /// Defaults for the rolling 24-hour limits.
   static const int defaultMaxReviews24h = 100;
@@ -1208,6 +1210,18 @@ class StorageService {
   static Future<void> saveNewCardLessonsGuessed() async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setBool(_keyNewCardLessonsGuessed, true);
+  }
+
+  /// Whether the romanized readings saved before #586 were cleared, once.
+  /// Kept in backups, so restoring one from before it clears them again.
+  static Future<bool> loadRomanizedReadingsCleared() async {
+    final prefs = await SharedPreferences.getInstance();
+    return prefs.getBool(_keyRomanizedReadingsCleared) ?? false;
+  }
+
+  static Future<void> saveRomanizedReadingsCleared() async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool(_keyRomanizedReadingsCleared, true);
   }
 
   /// A count per day, saved as `{"YYYY-MM-DD": count}`.

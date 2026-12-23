@@ -255,7 +255,12 @@ class VocabularySectionMove {
   ) {
     final target = lesson.targetLanguage;
     final native = lesson.aiMeaningLanguage;
-    final forms = LanguageSupport.of(target).aiLessonWordFields;
+    final language = LanguageSupport.of(target);
+    final forms = language.aiLessonWordFields;
+    // Asked for one, the AI romanizes a word that has none (#586).
+    final reading = language.formFields.contains(WordForm.reading)
+        ? '"reading": "…", '
+        : '';
     return [
       AiDiscussionMessage(
         role: 'system',
@@ -265,7 +270,7 @@ class VocabularySectionMove {
             'language "$target" to speakers of "$native"; if its text is '
             'clearly about another language, use that one. Reply with only '
             'a JSON object: {"words": [{"section": "nouns", "word": "…", '
-            '"meaning": "…", "reading": "…", "simplified": "…", '
+            '"meaning": "…", $reading"simplified": "…", '
             '"traditional": "…", "hanja": "…", "kanji": "…", '
             '"notes": ["…"], '
             '"examples": [{"sentence": "…", "translation": "…"}]}], '
@@ -338,9 +343,16 @@ class VocabularySectionMove {
     ];
   }
 
-  /// The words of an AI's answer to [prompt]. Throws a [FormatException]
-  /// when it is not the JSON asked for.
-  static VocabularySectionReading parseReply(String reply) {
+  /// The words of an AI's answer to [prompt] or [lessonPrompt]. Throws a
+  /// [FormatException] when it is not the JSON asked for. With
+  /// [suggestedLanguage], the lesson's language when the words are the AI's
+  /// own suggestion ([lessonPrompt]), a word that has no reading gets none
+  /// ([LanguageSupport.hasReading]), nor does any word a romanization; without it, readings are the section's
+  /// and are kept.
+  static VocabularySectionReading parseReply(
+    String reply, {
+    String? suggestedLanguage,
+  }) {
     final Object? decoded;
     try {
       decoded = jsonDecode(reply);
@@ -361,6 +373,18 @@ class VocabularySectionMove {
       ];
     }
 
+    final support = suggestedLanguage == null
+        ? null
+        : LanguageSupport.of(suggestedLanguage);
+    String reading(Map entry) {
+      final given = field(entry, 'reading');
+      if (support == null) return given;
+      return support.hasReading(field(entry, 'word')) &&
+              !support.isRomanized(given)
+          ? given
+          : '';
+    }
+
     final words = [
       for (final entry in list)
         if (entry is Map &&
@@ -370,7 +394,7 @@ class VocabularySectionMove {
             section: _sectionName(field(entry, 'section')),
             word: field(entry, 'word'),
             meaning: field(entry, 'meaning'),
-            reading: field(entry, 'reading'),
+            reading: reading(entry),
             forms: {
               for (final key in YamlParserService.sectionFormKeys)
                 if (field(entry, key).isNotEmpty) key: field(entry, key),

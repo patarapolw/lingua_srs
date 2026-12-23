@@ -286,6 +286,7 @@ class AppProvider extends _AppProviderState
       await StorageService.saveLessons(_lessons);
     }
     _linkSharedVocabProgress();
+    await _clearRomanizedReadingsOnce();
     await _guessNewCardLessonsOnce();
     if (_canonicalizeAiDiscussions() || merged.chats) {
       await StorageService.saveAiDiscussions(_aiDiscussions);
