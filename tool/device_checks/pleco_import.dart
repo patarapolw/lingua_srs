@@ -52,17 +52,12 @@ import 'package:lingua_srs/providers/app_provider.dart';
 import 'package:lingua_srs/services/audio/audio_service.dart';
 import 'package:lingua_srs/services/storage/coalescing_preferences_store.dart';
 import 'package:lingua_srs/services/storage/timed_preferences_store.dart';
-import 'package:lingua_srs/services/sync/sync_engine.dart';
 import 'package:lingua_srs/views/lesson/lesson_list_view.dart';
 import 'package:lingua_srs/views/yaml_import_view.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:provider/provider.dart';
 
-/// The app's provider with sync turned off.
-class _NoSyncProvider extends AppProvider {
-  @override
-  Future<SyncResult?> syncNow() async => null;
-}
+import 'check_provider.dart';
 
 /// The path of the Pleco export to import: `--dart-define=PLECO_XML=…`.
 const _xmlPath = String.fromEnvironment('PLECO_XML');
@@ -74,7 +69,7 @@ void main() {
     expect(_xmlPath, isNotEmpty, reason: 'give --dart-define=PLECO_XML=');
     CoalescingPreferencesStore.install();
     TimedPreferencesStore.install();
-    final provider = _NoSyncProvider();
+    final provider = DeviceCheckProvider();
     await tester.pumpWidget(
       MultiProvider(
         providers: [

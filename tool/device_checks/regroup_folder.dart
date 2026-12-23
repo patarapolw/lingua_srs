@@ -47,15 +47,10 @@ import 'package:lingua_srs/services/audio/audio_service.dart';
 import 'package:lingua_srs/services/storage/coalescing_preferences_store.dart';
 import 'package:lingua_srs/services/storage/storage_service.dart';
 import 'package:lingua_srs/services/study/word_readiness.dart';
-import 'package:lingua_srs/services/sync/sync_engine.dart';
 import 'package:lingua_srs/views/yaml_import_view.dart';
 import 'package:provider/provider.dart';
 
-/// The app's provider with sync turned off.
-class _NoSyncProvider extends AppProvider {
-  @override
-  Future<SyncResult?> syncNow() async => null;
-}
+import 'check_provider.dart';
 
 const _xmlPath = String.fromEnvironment('PLECO_XML');
 const _folderName = String.fromEnvironment(
@@ -68,7 +63,7 @@ void main() {
 
   testWidgets('Regroup words on the real library', (tester) async {
     CoalescingPreferencesStore.install();
-    final provider = _NoSyncProvider();
+    final provider = DeviceCheckProvider();
     await tester.pumpWidget(
       MultiProvider(
         providers: [
