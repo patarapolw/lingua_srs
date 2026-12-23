@@ -7,7 +7,6 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart' show kIsWeb;
 
 import 'package:file_picker/file_picker.dart';
-import 'package:flutter/gestures.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:qr_flutter/qr_flutter.dart';
@@ -28,6 +27,7 @@ import '../services/sync/sync_pairing.dart';
 import '../services/sync/sync_password_policy.dart';
 import '../services/update/update_check.dart';
 import '../services/web_demo.dart';
+import '../widgets/ai/ai_key_intro.dart';
 import '../widgets/ai/ai_settings_fields.dart';
 import '../widgets/dialog_messenger.dart';
 import '../widgets/icon_switch.dart';
@@ -2251,7 +2251,7 @@ class _SettingsViewState extends State<SettingsView> {
         'the AI suggestion buttons. Saved discussions are kept.',
       ),
     if (provider.showAi) ...[
-      const _AiKeyIntro(),
+      const AiKeyIntro(),
       // Where the key is kept (#443): the browser has no keychain.
       if (WebDemo.enabled) ...[
         const SizedBox(height: 8),
@@ -2270,54 +2270,6 @@ class _SettingsViewState extends State<SettingsView> {
       ),
     ],
   ];
-}
-
-/// What the DeepSeek API key is for, with a link to where to get one.
-class _AiKeyIntro extends StatefulWidget {
-  const _AiKeyIntro();
-
-  @override
-  State<_AiKeyIntro> createState() => _AiKeyIntroState();
-}
-
-class _AiKeyIntroState extends State<_AiKeyIntro> {
-  static final _platformUrl = Uri.parse('https://platform.deepseek.com/');
-
-  final _openPlatform = TapGestureRecognizer()
-    ..onTap = () =>
-        launchUrl(_platformUrl, mode: LaunchMode.externalApplication);
-
-  @override
-  void dispose() {
-    _openPlatform.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final color = Theme.of(context).colorScheme.primary;
-    return Text.rich(
-      TextSpan(
-        children: [
-          const TextSpan(text: 'Add your '),
-          TextSpan(
-            text: 'DeepSeek API key',
-            style: TextStyle(
-              color: color,
-              decoration: TextDecoration.underline,
-              decorationColor: color,
-            ),
-            recognizer: _openPlatform,
-          ),
-          const TextSpan(
-            text:
-                ' to ask questions about vocabulary and example sentences '
-                'during quizzes.',
-          ),
-        ],
-      ),
-    );
-  }
 }
 
 /// A newer version on GitHub (#355), at the top of Settings until it is

@@ -40,6 +40,7 @@ import { serve } from './support/server.mjs';
 
 import * as fonts from './checks/demo/fonts.mjs';
 import * as site from './checks/demo/site.mjs';
+import * as aiSettings from './checks/views/ai/ai_settings_dialog.mjs';
 import * as lessonDetail from './checks/views/lesson/lesson_detail_view.mjs';
 import * as lessonList from './checks/views/lesson/lesson_list_view.mjs';
 import * as lessonReader from './checks/views/lesson/lesson_reader_view.mjs';
@@ -56,6 +57,7 @@ import * as yamlImport from './checks/views/yaml_import_view.mjs';
 const files = {
   'checks/demo/fonts.mjs': fonts,
   'checks/demo/site.mjs': site,
+  'checks/views/ai/ai_settings_dialog.mjs': aiSettings,
   'checks/views/lesson/lesson_detail_view.mjs': lessonDetail,
   'checks/views/lesson/lesson_list_view.mjs': lessonList,
   'checks/views/lesson/lesson_reader_view.mjs': lessonReader,

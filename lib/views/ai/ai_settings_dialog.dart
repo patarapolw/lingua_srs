@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import '../../services/ai/ai_question_suggestions.dart';
 import '../../providers/app_provider.dart';
 import '../../widgets/language_selector.dart';
+import '../../widgets/ai/ai_key_intro.dart';
 import '../../widgets/ai/ai_settings_fields.dart';
 import '../../widgets/dialog_messenger.dart';
 import '../../widgets/dialog_save_shortcuts.dart';
@@ -131,17 +132,26 @@ class _AiSettingsDialogState extends State<_AiSettingsDialogBody> {
         content: SizedBox(
           width: 480,
           child: SingleChildScrollView(
-            child: AiSettingsFields(
-              apiKeyController: _apiKeyController,
-              instructionsController: _instructionsController,
-              languageInstructionsController: _languageInstructionsController,
-              languageName: _language == null
-                  ? ''
-                  : LanguageSelector.nameOf(
-                      AiQuestionSuggestions.learnerKey(_language!),
-                    ),
-              onRemoveApiKey: hasKey ? _removeApiKey : null,
-              enabled: !_saving,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const AiKeyIntro(),
+                const SizedBox(height: 16),
+                AiSettingsFields(
+                  apiKeyController: _apiKeyController,
+                  instructionsController: _instructionsController,
+                  languageInstructionsController:
+                      _languageInstructionsController,
+                  languageName: _language == null
+                      ? ''
+                      : LanguageSelector.nameOf(
+                          AiQuestionSuggestions.learnerKey(_language!),
+                        ),
+                  onRemoveApiKey: hasKey ? _removeApiKey : null,
+                  enabled: !_saving,
+                ),
+              ],
             ),
           ),
         ),
