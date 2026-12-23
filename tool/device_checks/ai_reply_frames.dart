@@ -39,21 +39,13 @@ import 'package:lingua_srs/services/ai/deepseek_service.dart';
 import 'package:lingua_srs/services/audio/audio_service.dart';
 import 'package:lingua_srs/services/storage/coalescing_preferences_store.dart';
 import 'package:lingua_srs/services/storage/timed_preferences_store.dart';
-import 'package:lingua_srs/services/sync/sync_engine.dart';
 import 'package:lingua_srs/views/ai/ai_discussion_dialog.dart';
 import 'package:lingua_srs/views/lesson/lesson_list_view.dart';
 import 'package:lingua_srs/views/study_view.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
-/// The app's provider with sync turned off, and a key for the fake AI.
-class _NoSyncProvider extends AppProvider {
-  @override
-  Future<SyncResult?> syncNow() async => null;
-
-  @override
-  String get deepSeekApiKey => 'fake-key-for-the-check';
-}
+import 'check_provider.dart';
 
 /// Whether to record a timeline, with every widget's build:
 /// `--dart-define=TRACE=true`.
@@ -137,7 +129,9 @@ void main() {
   testWidgets('AI reply frames on the real library', (tester) async {
     CoalescingPreferencesStore.install();
     TimedPreferencesStore.install();
-    final provider = _NoSyncProvider();
+    final provider = DeviceCheckProvider(
+      fakeDeepSeekApiKey: 'fake-key-for-the-check',
+    );
     await tester.pumpWidget(
       MultiProvider(
         providers: [

@@ -18,20 +18,12 @@ import 'package:lingua_srs/providers/app_provider.dart';
 import 'package:lingua_srs/services/audio/audio_service.dart';
 import 'package:lingua_srs/services/storage/coalescing_preferences_store.dart';
 import 'package:lingua_srs/services/storage/timed_preferences_store.dart';
-import 'package:lingua_srs/services/sync/sync_engine.dart';
 import 'package:lingua_srs/views/lesson/lesson_list_view.dart';
 import 'package:lingua_srs/views/study_view.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
-/// The app's provider with sync turned off.
-class _NoSyncProvider extends AppProvider {
-  @override
-  Future<SyncResult?> syncNow() async => null;
-
-  /// Tells the screens to rebuild, as the end of a sync or an edit does.
-  void notifyAsAfterSync() => notifyListeners();
-}
+import 'check_provider.dart';
 
 void main() {
   final binding = IntegrationTestWidgetsFlutterBinding.ensureInitialized();
@@ -39,7 +31,7 @@ void main() {
   testWidgets('lesson list frames on the real library', (tester) async {
     CoalescingPreferencesStore.install();
     TimedPreferencesStore.install();
-    final provider = _NoSyncProvider();
+    final provider = DeviceCheckProvider();
     await tester.pumpWidget(
       MultiProvider(
         providers: [

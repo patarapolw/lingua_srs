@@ -31,15 +31,10 @@ import 'package:lingua_srs/models/vocab_item.dart';
 import 'package:lingua_srs/providers/app_provider.dart';
 import 'package:lingua_srs/services/audio/audio_service.dart';
 import 'package:lingua_srs/services/storage/coalescing_preferences_store.dart';
-import 'package:lingua_srs/services/sync/sync_engine.dart';
 import 'package:lingua_srs/views/yaml_import_view.dart';
 import 'package:provider/provider.dart';
 
-/// The app's provider with sync turned off.
-class _NoSyncProvider extends AppProvider {
-  @override
-  Future<SyncResult?> syncNow() async => null;
-}
+import 'check_provider.dart';
 
 /// The path of the Pleco export to import: `--dart-define=PLECO_XML=…`.
 const _xmlPath = String.fromEnvironment('PLECO_XML');
@@ -67,7 +62,7 @@ void main() {
   testWidgets('Pleco re-import keeps the directions set', (tester) async {
     expect(_xmlPath, isNotEmpty, reason: 'give --dart-define=PLECO_XML=');
     CoalescingPreferencesStore.install();
-    final provider = _NoSyncProvider();
+    final provider = DeviceCheckProvider();
     await tester.pumpWidget(
       MultiProvider(
         providers: [
