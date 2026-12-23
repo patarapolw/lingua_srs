@@ -239,13 +239,16 @@ void main() {
   });
 
   group('Recent Agains (#565)', () {
-    test('every review but a new card\'s first goes into the history', () {
+    test('every review but a new card\'s first goes into the history, and '
+        'no Again before it is first answered right', () {
       final card = SrsCard(direction: CardDirection.targetToNative);
       SrsService.processReview(card, SrsRating.again); // new: left out
       expect(card.againHistory, isNull);
-      SrsService.processReview(card, SrsRating.again); // learning it
-      SrsService.processReview(card, SrsRating.good);
-      expect(card.againHistory, '10');
+      SrsService.processReview(card, SrsRating.again); // not learned yet
+      SrsService.processReview(card, SrsRating.again); // not learned yet
+      expect(card.againHistory, isNull);
+      SrsService.processReview(card, SrsRating.good); // first right answer
+      expect(card.againHistory, '0');
 
       SrsService.processReview(card, SrsRating.good);
       SrsService.processReview(card, SrsRating.hard);
@@ -253,12 +256,13 @@ void main() {
       SrsService.processReview(card, SrsRating.again); // relearning, no lapse
       SrsService.processReview(card, SrsRating.good);
       SrsService.processReview(card, SrsRating.easy);
-      expect(card.againHistory, '10001100');
-      // Agains in relearning count, unlike in the total.
-      expect(card.recentAgains, 3);
+      expect(card.againHistory, '0001100');
+      // Once learned, Agains in relearning count, unlike in the total.
+      expect(card.recentAgains, 2);
       expect(card.lapses, 1);
       SrsService.processReview(card, SrsRating.good);
-      expect(card.againHistory, '00011000');
+      SrsService.processReview(card, SrsRating.good);
+      expect(card.againHistory, '00110000');
     });
 
     test('a card from before starts its history from its total', () {

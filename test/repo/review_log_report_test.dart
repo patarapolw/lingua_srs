@@ -125,18 +125,22 @@ void main() {
   });
 
   test('replays the leech rule: every scheduled rating but a new card\'s '
-      'first, from the total for a card from before', () {
+      'first and its Agains until it is learned, from the total for a card '
+      'from before', () {
     final histories = replayAgainHistories([
       entry('new', 'again', status: 'isNew'),
       entry('new', 'again', status: 'learning', interval: 0),
       entry('new', 'good', status: 'learning', interval: 0),
+      // Once learned, Again in relearning counts.
+      entry('new', 'again', interval: 1, repetitions: 1),
+      entry('new', 'again', status: 'learning', interval: 0, lapses: 1),
       // A repeat and an import never count.
       entry('new', 'again', scheduled: false),
       imported('new'),
       entry('old', 'good', lapses: 10),
       entry('few', 'again', lapses: 2),
     ]);
-    expect(histories['new'], '10');
+    expect(histories['new'], '011');
     expect(histories['old'], '11111110');
     expect(histories['few'], '10000001');
     expect(againsIn(histories['old']!), 7);

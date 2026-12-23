@@ -113,6 +113,13 @@ class SrsService {
   static bool isRelearning(SrsCard card) =>
       card.status == SrsStatus.learning && card.interval == 0;
 
+  /// Whether [card] has never been answered right: new, or failed on first
+  /// sight and every time since. Only forgetting a learned card counts a
+  /// lapse, so a relearning card without one has never been learned.
+  static bool isUnlearned(SrsCard card) =>
+      card.status == SrsStatus.isNew ||
+      (isRelearning(card) && card.lapses == 0);
+
   /// Applies the SM-2 algorithm to update an SRS card based on user rating.
   ///
   /// Again and Hard are rescheduled within 24 h ([againDelay], [hardDelay]).
@@ -129,11 +136,13 @@ class SrsService {
   ///
   /// Every review but a new card's first, relearning included, records
   /// whether it was Again in [SrsCard.againHistory], which the leech list
-  /// reads
-  /// (#565).
+  /// reads (#565). Again on a card not learned yet ([isUnlearned]) is left
+  /// out too: failing a word a few times while first learning it is normal,
+  /// not a sign it needs a new approach.
   static void processReview(SrsCard card, SrsRating rating) {
     final now = DateTime.now();
     final wasNew = card.status == SrsStatus.isNew;
+    final unlearned = isUnlearned(card);
     final noLapse = isRelearning(card) || wasNew;
     card.lastReviewed = now;
     card.lastRating = rating;
@@ -176,6 +185,9 @@ class SrsService {
         card.dueDate = now.add(Duration(days: card.interval));
         break;
     }
-    if (!wasNew) card.recordReviewOutcome(again: rating == SrsRating.again);
+    final again = rating == SrsRating.again;
+    if (!wasNew && !(unlearned && again)) {
+      card.recordReviewOutcome(again: again);
+    }
   }
 }

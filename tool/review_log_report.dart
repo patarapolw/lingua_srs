@@ -163,15 +163,19 @@ Map<String, List<double>> hardAgainstGood(Iterable<Entry> entries) {
 
 /// Each card's recent-Again history replayed from the log, oldest first, as
 /// `SrsCard.againHistory` would hold it (#565): every scheduled rating but a
-/// new card's first, starting, for a card with lapses before its first
-/// entry, from its total as the app does.
+/// new card's first and its Agains until it is first answered right,
+/// starting, for a card with lapses before its first entry, from its total
+/// as the app does.
 Map<String, String> replayAgainHistories(Iterable<Entry> entries) {
   final histories = <String, String>{};
   for (final e in entries.where(isScheduled)) {
     final card = e['cardId'] as String;
     final history =
         histories[card] ?? historyFromTotal(_before(e)['lapses'] as int);
-    if (wasNew(e)) {
+    // Not learned yet: relearning without a lapse, as
+    // `SrsService.isUnlearned`.
+    final unlearned = wasRelearning(e) && _before(e)['lapses'] == 0;
+    if (wasNew(e) || (unlearned && !recalled(e))) {
       histories[card] = history;
       continue;
     }
