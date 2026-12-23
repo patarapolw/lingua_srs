@@ -34,13 +34,18 @@ abstract final class KoreanSentenceForms {
       required String unless,
     }) => WordInSentence.pattern(
       '$before$literal'.replaceAll(' ', ''),
-      '$_start${RegExp.escape(before).replaceAll(' ', r'\s+')}'
+      '$_start${before.isEmpty ? _notPhrases : ''}'
+      '${RegExp.escape(before).replaceAll(' ', r'\s+')}'
       '${before.isEmpty && literal.length == 1 ? '(?!$unless)' : ''}'
       '${RegExp.escape(literal)}(?:$rest)$_end',
     );
     return [
       find(word, _particlesOf(word, single: before.isEmpty), unless: _notNouns),
-      if (word.length > 1 && word.endsWith('다') && _hangul.hasMatch(word))
+      // 마다 (each) is a particle: 마세요 is 말다.
+      if (word.length > 1 &&
+          word != '마다' &&
+          word.endsWith('다') &&
+          _hangul.hasMatch(word))
         for (final MapEntry(key: literal, value: endings) in _verbForms(
           word.substring(0, word.length - 1),
           phrase: before.isNotEmpty,
@@ -50,12 +55,17 @@ abstract final class KoreanSentenceForms {
   }
 
   /// Common words that look like a verb of one syllable with an ending: 감기
-  /// (a cold) isn't 감다, nor is 나는 (I) 나다.
-  static const _notVerbs = '감기|잡지|(?:나야|나는|너는|저는|비는|배는|이는)$_end';
+  /// (a cold) isn't 감다, nor is 나는 (I) 나다. 물은 and 물을 can be 묻다 (to
+  /// ask), but are far more often water.
+  static const _notVerbs = '감기|잡지|(?:나야|나는|너는|저는|비는|배는|이는|물은|물을)$_end';
 
   /// Common words that look like a noun of one syllable with a particle: 낮은
-  /// (low) isn't 낮 (day), nor is 사는 (living) 사 (four).
-  static const _notNouns = '(?:낮은|적은|남은|사는|오는)$_end';
+  /// (low) isn't 낮 (day), nor is 사는 (living) or 사랑을 (love) 사 (four).
+  static const _notNouns = '(?:낮은|적은|남은|사는|오는)$_end|사랑|자랑|노랑|파랑|만들';
+
+  /// Grammar that looks like a noun: 수도 있다 (it may be) isn't 수도 (a
+  /// capital).
+  static const _notPhrases = r'(?!수도\s+[있없])';
 
   // Particles.
 
@@ -132,8 +142,8 @@ abstract final class KoreanSentenceForms {
 
   /// Verbs whose last consonant changes before a vowel. The other verbs with
   /// ㄷ and ㅅ are regular, and so are the ones listed with ㅂ, so that 받다
-  /// isn't looked for as 발아.
-  static const _irregularD = '듣걷묻싣닫긷붇컫';
+  /// isn't looked for as 발아, nor 닫다 as 달을 (the moon).
+  static const _irregularD = '듣걷묻싣긷붇컫';
   static const _irregularS = '짓낫붓긋잇젓';
   static const _regularB = '입잡씹뽑집접업좁꼽';
   static const _irregularH = '렇떻얗갛맣옇멓겋';
@@ -254,8 +264,8 @@ abstract final class KoreanSentenceForms {
           : stem;
       addConsonantBase(base);
       addInfinitive('$base$a');
-      // 묻다 (to bury) and 닫다 are regular.
-      if (base != stem && '묻닫'.contains(last)) {
+      // 묻다 (to bury) is regular.
+      if (base != stem && last == '묻') {
         addConsonantBase(stem);
         addInfinitive('$stem$a');
       }
