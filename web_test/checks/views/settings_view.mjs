@@ -1,11 +1,34 @@
-// Settings (lib/views/settings_view.dart): backup and restore.
+// Settings (lib/views/settings_view.dart): backup and restore, and AI features.
 
 import fs from 'node:fs';
 import path from 'node:path';
 import { expect } from '../../support/app.mjs';
 import { out } from '../../support/profiles.mjs';
 
+/// AI features, with the link to where to get a DeepSeek API key.
+async function aiFeatures(app) {
+  await app.tap('Settings');
+  // Flutter's <a> for a link in a text has no href, so it has no link role.
+  const link = app.page.locator('a', { hasText: 'DeepSeek API key' });
+  const { height } = app.page.viewportSize();
+  const shown = async () => {
+    const box = (await link.count()) ? await link.first().boundingBox() : null;
+    return box !== null && box.y > 0 && box.y + box.height < height * 0.7;
+  };
+  for (let i = 0; i < 30 && !(await shown()); i++) await app.scroll(height * 0.3);
+  expect(await shown(), 'no link to the DeepSeek platform');
+  await app.shot('ai-features');
+  const cut = await app.overflowing();
+  expect(cut.length === 0, `past the screen's edge:\n  ${cut.join('\n  ')}`);
+}
+
 export const checks = {
+  ...Object.fromEntries(
+    ['phone', 'fold', 'fold-side', 'desktop'].flatMap((size) =>
+      ['', 'dark-'].map((dark) => [`${size}-${dark}ai-features`, aiFeatures]),
+    ),
+  ),
+
   /// #285: a backup made on a phone restores into a browser with no data.
   async 'phone-backup-restore'(app, { newApp }) {
     await app.importLessons([

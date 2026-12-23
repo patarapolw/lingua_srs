@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:async';
 
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:lingua_srs/models/vocab_item.dart';
 import 'package:lingua_srs/providers/app_provider.dart';
@@ -67,6 +68,49 @@ void main() {
       // Merging without AI stays.
       expect(find.text('Undo last merge'), findsOneWidget);
     });
+
+    for (final size in const [
+      Size(360, 640),
+      Size(750, 832),
+      Size(832, 750),
+      Size(1440, 900),
+    ]) {
+      testWidgets('links to where to get a DeepSeek API key at '
+          '${size.width.toInt()} × ${size.height.toInt()}', (tester) async {
+        tester.view.physicalSize = size;
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.reset);
+        const channel = MethodChannel('plugins.flutter.io/url_launcher');
+        final launches = <MethodCall>[];
+        final messenger = tester.binding.defaultBinaryMessenger;
+        messenger.setMockMethodCallHandler(channel, (call) async {
+          launches.add(call);
+          return true;
+        });
+        addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+        await pumpApp(tester);
+        await tester.tap(find.byTooltip('Settings'));
+        await tester.pumpAndSettle();
+
+        final intro = find.textContaining(
+          'Add your DeepSeek API key to ask',
+          findRichText: true,
+        );
+        await tester.ensureVisible(intro);
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull);
+        await tester.tapOnText(
+          find.textRange.ofSubstring('DeepSeek API key', descendentOf: intro),
+        );
+        await tester.pumpAndSettle();
+
+        final launch = launches.singleWhere((call) => call.method == 'launch');
+        expect(
+          (launch.arguments as Map)['url'],
+          'https://platform.deepseek.com/',
+        );
+      });
+    }
 
     testWidgets('hides the edit dialog AI buttons even with a key', (
       tester,
