@@ -2,7 +2,7 @@ import 'saved_time.dart';
 
 /// How often review cards showed one sentence with their answer, and when
 /// they last did (#584). New words found in such sentences come first
-/// among new cards.
+/// among new cards, and have lessons of their own in *Regroup words*.
 ///
 /// Kept per language (`Lesson.languageKey` of the card's lesson) and sentence
 /// id, and synced as one `seen_sentence` record each.

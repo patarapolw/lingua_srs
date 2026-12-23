@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lingua_srs/models/lesson.dart';
+import 'package:lingua_srs/models/sentence.dart';
 import 'package:lingua_srs/models/srs_card.dart';
 import 'package:lingua_srs/providers/app_provider.dart';
 import 'package:lingua_srs/services/yaml_parser_service.dart';
@@ -132,9 +133,7 @@ vocabulary:
 
       expect(find.text('Regroup words in "Level 7-9"?'), findsOneWidget);
       expect(
-        find.textContaining(
-          'Sorts the 120 words of 2 lessons by the characters',
-        ),
+        find.textContaining('then the rest by the characters you know.'),
         findsOneWidget,
       );
       expect(find.text('Ready: 60 words in 1 lesson'), findsOneWidget);
@@ -229,8 +228,9 @@ vocabulary:
     expect(provider.lessons, before);
   });
 
-  testWidgets('a folder without lessons of its own, or of a language '
-      'without characters, has no Regroup', (tester) async {
+  testWidgets('a folder without lessons of its own has no Regroup, and one '
+      'of a language without characters only once new words are in seen '
+      'sentences', (tester) async {
     final provider = await library(tester);
     await show(tester, provider, const Size(1440, 900));
 
@@ -261,5 +261,33 @@ vocabulary:
     await tester.pumpAndSettle();
     expect(find.text('Rename folder'), findsOneWidget);
     expect(find.text('Regroup words...'), findsNothing);
+    await tester.tapAt(Offset.zero);
+    await tester.pumpAndSettle();
+
+    await tester.runAsync(
+      () async => provider.recordSentenceShown(
+        await provider.addSentenceToPool(
+          Sentence(targetText: '학생이에요.', translationText: 'A student.'),
+        ),
+        language: 'ko',
+      ),
+    );
+    await tester.tap(find.byTooltip('Manage Korean'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Regroup words...'));
+    await tester.pumpAndSettle();
+    expect(find.text('Seen: 1 word in 1 lesson'), findsOneWidget);
+    expect(find.textContaining('then the rest. Progress'), findsOneWidget);
+    expect(find.textContaining('characters'), findsNothing);
+    await tester.tap(find.text('Regroup into 1 lesson'));
+    await waitForText(tester, 'Regrouped "Korean" into 1 lesson.');
+    await tester.pumpAndSettle();
+    expect(
+      [
+        for (final lesson in provider.lessons)
+          if (lesson.languageKey == 'ko') lesson.displayTitle,
+      ],
+      ['Seen'],
+    );
   });
 }
