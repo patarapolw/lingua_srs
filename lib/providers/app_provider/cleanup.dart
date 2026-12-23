@@ -5,6 +5,50 @@ part of '../app_provider.dart';
 /// sentences no word uses, and keeping the language of the sentences that
 /// stay.
 mixin _CleanupArea on _AppProviderState {
+  /// Clears the romanized readings saved on words that should have none
+  /// (들다 "deulda", which an AI gave before #586), in every lesson: a word
+  /// with one is missed as a duplicate of the same word without it. Only the
+  /// reading goes; progress, notes and the word's chats stay. The splits
+  /// that keep such a reading lose it too, or undoing one would call its
+  /// word edited, or bring the reading back.
+  ///
+  /// Once, for the library from before the fix: a romanization the learner
+  /// writes later is theirs.
+  Future<void> _clearRomanizedReadingsOnce() async {
+    if (await StorageService.loadRomanizedReadingsCleared()) return;
+    final languageOf = <String, LanguageSupport>{};
+    var cleared = false;
+    for (final lesson in _lessons) {
+      final support = LanguageSupport.of(lesson.targetLanguage);
+      for (final vocab in lesson.vocabularies) {
+        languageOf[vocab.id] = support;
+        if (!support.isRomanized(vocab.reading)) continue;
+        vocab.reading = '';
+        cleared = true;
+      }
+    }
+    if (cleared) await StorageService.saveLessons(_lessons);
+
+    var splitsCleared = false;
+    final splits = [
+      for (final record in _splitHistory)
+        record.mapSenses((sense) {
+          final support =
+              languageOf[record.newId] ?? languageOf[record.originalId];
+          if (support == null || !support.isRomanized(sense.reading)) {
+            return sense;
+          }
+          splitsCleared = true;
+          return sense.withoutReading();
+        }),
+    ];
+    if (splitsCleared) {
+      _splitHistory = splits;
+      await StorageService.saveSplitHistory(_splitHistory);
+    }
+    await StorageService.saveRomanizedReadingsCleared();
+  }
+
   /// The sentences and AI chats that deleting the lessons [lessonIds] would
   /// leave behind. See [LeftoverData.ofDeletion].
   Leftovers leftoversOfLessons(Set<String> lessonIds) =>

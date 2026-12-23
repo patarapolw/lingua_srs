@@ -207,6 +207,45 @@ void main() {
     expect(provider.typedQuestions, isEmpty);
   });
 
+  testWidgets('a flick on a question or on the code in an answer scrolls the '
+      'chat (#583)', (tester) async {
+    final provider = await loadedProvider(tester);
+    final code = [for (var i = 0; i < 40; i++) '  notes: 寿司 $i'].join('\n');
+    await tester.runAsync(() async {
+      await provider.addAiDiscussionMessage(
+        'v-apple:new',
+        AiDiscussionMessage(role: 'user', content: 'Question\n' * 40),
+      );
+      await provider.addAiDiscussionMessage(
+        'v-apple:new',
+        AiDiscussionMessage(role: 'assistant', content: '```yaml\n$code\n```'),
+      );
+    });
+    await openDialog(tester, provider, size: const Size(360, 640));
+
+    final chat = tester
+        .widget<ListView>(
+          find.descendant(
+            of: find.byType(AiDiscussionDialog),
+            matching: find.byType(ListView),
+          ),
+        )
+        .controller!;
+    final middle = tester.getCenter(find.byType(ListView));
+    for (final from in [chat.position.maxScrollExtent - 100, 100.0]) {
+      chat.jumpTo(from);
+      await tester.pumpAndSettle();
+      final gesture = await tester.startGesture(middle);
+      for (var i = 0; i < 2; i++) {
+        await gesture.moveBy(const Offset(0, 40));
+        await tester.pump(const Duration(milliseconds: 16));
+      }
+      expect(chat.offset, lessThan(from - 30));
+      await gesture.up();
+      await tester.pumpAndSettle();
+    }
+  }, variant: TargetPlatformVariant.only(TargetPlatform.linux));
+
   testWidgets('a suggestion tapped after an answer counts as a follow-up '
       '(#340)', (tester) async {
     final provider = await loadedProvider(tester);
@@ -674,7 +713,10 @@ vocabulary:
           original: xing,
           word: hang,
           lessonId: lesson.id,
-          suggestion: NewWordSuggestions.fromAnswer(answer),
+          suggestion: NewWordSuggestions.fromAnswer(
+            answer,
+            targetLanguage: 'zh-CN',
+          ),
         );
       });
       await openChat(tester, provider, xing);

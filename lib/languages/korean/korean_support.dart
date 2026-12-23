@@ -17,6 +17,22 @@ class KoreanSupport extends LanguageSupport {
   @override
   Set<WordForm> get formFields => const {WordForm.hanja};
 
+  /// Hangul is its own reading; a word with Hanja, Latin letters or digits
+  /// in it has another (學生 is 학생, 3개 is 세 개).
+  @override
+  bool hasReading(String word) =>
+      _hanja.hasMatch(word) ||
+      Scripts.latin.hasMatch(word) ||
+      _digits.hasMatch(word);
+
+  static final _digits = RegExp(r'\p{Nd}', unicode: true);
+
+  /// A Korean reading is written in Hangul; one in Latin letters alone is a
+  /// romanization.
+  @override
+  bool isRomanized(String reading) =>
+      Scripts.latin.hasMatch(reading) && !isWrittenIn(reading);
+
   /// A Korean word's Hanja to the word itself, its Hangul reading (學生 to
   /// 학생): the reverse of a Japanese word in kanji, since the word is
   /// written in Hangul and its Hanja is a form. A word written in Hanja

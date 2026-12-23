@@ -157,6 +157,7 @@ vocabulary:
 
     test('a suggested new word in kana gets its kanji', () {
       final suggestion = NewWordSuggestions.fromAnswer(
+        targetLanguage: 'ja',
         '${NewWordSuggestions.summaryTag}\n\n'
         '```yaml\n'
         'new_word:\n'
@@ -186,6 +187,7 @@ vocabulary:
 
     test('a split-off sense reads its kanji', () {
       final [sense] = NewWordSuggestions.parseOtherSenses(
+        targetLanguage: 'ja',
         jsonEncode({
           'new_words': [
             {'target': 'すし', 'meaning': 'vinegared rice', 'kanji': '鮨'},
@@ -198,6 +200,7 @@ vocabulary:
 
     test('a new word without kanji keeps none from another word', () {
       final suggestion = NewWordSuggestions.fromAnswer(
+        targetLanguage: 'ja',
         '```yaml\nnew_word:\n  target: "ゆく"\n  meaning: "to go (literary)"\n```',
       )!;
       expect(suggestion.kanji, isNull);
