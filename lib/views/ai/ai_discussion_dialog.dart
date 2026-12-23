@@ -28,6 +28,7 @@ import '../../widgets/ai/ai_question_chip.dart';
 import '../../widgets/emphasis_text.dart';
 import '../../widgets/markdown/markdown_content.dart';
 import '../../widgets/markdown/streaming_markdown.dart';
+import '../../widgets/touch_scroll_over_text.dart';
 import '../../widgets/unsaved_changes_scope.dart';
 import 'ai_settings_dialog.dart';
 import 'all_questions_sheet.dart';
@@ -1555,7 +1556,9 @@ class _AiDiscussionDialogState extends State<AiDiscussionDialog> {
                                   borderRadius: BorderRadius.circular(14),
                                 ),
                                 child: isUser
-                                    ? SelectableText(message.content)
+                                    ? TouchScrollOverText(
+                                        child: SelectableText(message.content),
+                                      )
                                     : _answer(message.content),
                               ),
                             );
