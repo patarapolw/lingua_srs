@@ -5,6 +5,8 @@
 /// and the lessons of *Regroup words* (`LessonRegroup`).
 library;
 
+import '../../languages/word_in_sentence.dart';
+
 /// The share of [pieces] in [known], from 0 to 1; 0 without pieces.
 double knownShare(Set<String> pieces, Set<String> known) =>
     pieces.isEmpty ? 0 : pieces.where(known.contains).length / pieces.length;
@@ -24,8 +26,8 @@ bool hasKnownSentence(
       ),
 );
 
-/// Finds words in a set of sentences by their plain text, as fits a language
-/// written without spaces or inflection, such as Chinese.
+/// A set of sentences to look for words in, as each language finds them
+/// (`LanguageSupport.findInSentences`).
 ///
 /// Sentences are looked up by a word's rarest character, so that checking
 /// each new word of a lesson doesn't go over every sentence.
@@ -35,27 +37,31 @@ class SentenceWords {
   }
 
   void add(String sentence) {
-    for (final character in sentence.runes.toSet()) {
-      _byCharacter.putIfAbsent(character, () => []).add(sentence);
+    final entry = (text: sentence, lowercase: sentence.toLowerCase());
+    for (final character in entry.lowercase.runes.toSet()) {
+      _byCharacter.putIfAbsent(character, () => []).add(entry);
     }
   }
 
-  final Map<int, List<String>> _byCharacter = {};
+  /// By lowercase character, whether or not a word is looked for by case.
+  final Map<int, List<({String text, String lowercase})>> _byCharacter = {};
 
-  /// Whether a sentence has one of [forms], a word's written forms. Forms of
-  /// one character are never found: most of the time the character is only
-  /// part of another word there, as 人 is in 人民.
-  bool hasAny(Iterable<String> forms) => forms.any(_has);
+  /// Whether a sentence has a word, which any of [ways] finds.
+  bool hasAny(Iterable<WordInSentence> ways) => ways.any(_has);
 
-  bool _has(String form) {
-    final characters = form.trim().runes.toList();
-    if (characters.length < 2) return false;
-    var fewest = _byCharacter[characters.first] ?? const <String>[];
-    for (final character in characters.skip(1)) {
-      final sentences = _byCharacter[character] ?? const <String>[];
-      if (sentences.length < fewest.length) fewest = sentences;
+  bool _has(WordInSentence way) {
+    List<({String text, String lowercase})>? fewest;
+    for (final character in way.characters.toLowerCase().runes) {
+      final sentences = _byCharacter[character];
+      if (sentences == null) return false;
+      if (fewest == null || sentences.length < fewest.length) {
+        fewest = sentences;
+      }
     }
-    final word = form.trim();
-    return fewest.any((sentence) => sentence.contains(word));
+    return fewest?.any(
+          (sentence) =>
+              way.isIn(way.ignoresCase ? sentence.lowercase : sentence.text),
+        ) ??
+        false;
   }
 }

@@ -182,14 +182,17 @@ class KoreanTextSearch {
   // Jamo indices used by _irregularStems
   static const _jongSsang = 20; // ㅆ final
 
-  static List<int>? _decompose(String ch) {
+  /// The jamo indices (initial, medial, final) of [ch], a Hangul syllable, or
+  /// null when it isn't one.
+  static List<int>? decompose(String ch) {
     final r = ch.runes.first;
     if (r < 0xac00 || r > 0xd7a3) return null;
     final code = r - 0xac00;
     return [code ~/ 588, (code % 588) ~/ 28, code % 28];
   }
 
-  static String _compose(int initial, int medial, int tail) =>
+  /// The syllable of three jamo indices, as [decompose] gives them.
+  static String compose(int initial, int medial, int tail) =>
       String.fromCharCode(0xac00 + initial * 588 + medial * 28 + tail);
 
   /// Restores dictionary stems of irregular verbs (ㄷ, ㅂ, 르, 으, ㅎ and
@@ -200,10 +203,10 @@ class KoreanTextSearch {
     // ㅂ irregular attributive: 추운→춥, 아름다운→아름답
     if (word.endsWith('운') && word.runes.length > 1) {
       final head = word.substring(0, word.length - 1);
-      final last = _decompose(head.substring(head.length - 1));
+      final last = decompose(head.substring(head.length - 1));
       if (last != null && last[2] == 0) {
         stems.add(
-          '${head.substring(0, head.length - 1)}${_compose(last[0], last[1], 17)}',
+          '${head.substring(0, head.length - 1)}${compose(last[0], last[1], 17)}',
         );
       }
     }
@@ -211,7 +214,7 @@ class KoreanTextSearch {
     for (final suffix in _irregularSuffixes) {
       if (!word.endsWith(suffix) || word.length <= suffix.length) continue;
       final head = word.substring(0, word.length - suffix.length);
-      final last = _decompose(head.substring(head.length - 1));
+      final last = decompose(head.substring(head.length - 1));
       if (last == null) continue;
       final initial = last[0], medial = last[1];
       var tail = last[2];
@@ -222,19 +225,19 @@ class KoreanTextSearch {
       final pre = head.substring(0, head.length - 1);
       final prev = pre.isEmpty
           ? null
-          : _decompose(pre.substring(pre.length - 1));
+          : decompose(pre.substring(pre.length - 1));
       final preOfPre = pre.isEmpty ? '' : pre.substring(0, pre.length - 1);
 
-      if (droppedSsang) stems.add('$pre${_compose(initial, medial, tail)}');
+      if (droppedSsang) stems.add('$pre${compose(initial, medial, tail)}');
       // ㄷ irregular: 들→듣, 걸→걷
-      if (tail == 8) stems.add('$pre${_compose(initial, medial, 7)}');
+      if (tail == 8) stems.add('$pre${compose(initial, medial, 7)}');
       // ㅂ irregular: 추워→춥, 도와→돕
       if (initial == 11 &&
           tail == 0 &&
           (medial == 9 || medial == 14) &&
           prev != null &&
           prev[2] == 0) {
-        stems.add('$preOfPre${_compose(prev[0], prev[1], 17)}');
+        stems.add('$preOfPre${compose(prev[0], prev[1], 17)}');
       }
       // 르 irregular: 몰라→모르
       if (initial == 5 &&
@@ -243,25 +246,25 @@ class KoreanTextSearch {
           prev != null &&
           prev[2] == 8) {
         stems.add(
-          '$preOfPre${_compose(prev[0], prev[1], 0)}${_compose(5, 18, 0)}',
+          '$preOfPre${compose(prev[0], prev[1], 0)}${compose(5, 18, 0)}',
         );
       }
       // 으 drop: 써→쓰, 아파→아프
       if (initial != 11 && tail == 0 && (medial == 0 || medial == 4)) {
-        stems.add('$pre${_compose(initial, 18, 0)}');
+        stems.add('$pre${compose(initial, 18, 0)}');
       }
       // ㅎ irregular: 그래→그렇
       if (tail == 0 && medial == 1) {
-        stems.add('$pre${_compose(initial, 4, 27)}');
+        stems.add('$pre${compose(initial, 4, 27)}');
       }
       if (tail == 0 && medial == 3) {
-        stems.add('$pre${_compose(initial, 2, 27)}');
+        stems.add('$pre${compose(initial, 2, 27)}');
       }
       // vowel contraction: 봐→보, 줘→주, 돼→되, 마셔→마시
       if (tail == 0) {
         const contractions = {9: 8, 14: 13, 10: 11, 6: 20};
         final m = contractions[medial];
-        if (m != null) stems.add('$pre${_compose(initial, m, 0)}');
+        if (m != null) stems.add('$pre${compose(initial, m, 0)}');
       }
     }
     return stems;

@@ -1,5 +1,7 @@
 import '../language_support.dart';
+import '../word_in_sentence.dart';
 import 'japanese_conjugation.dart';
+import 'japanese_sentence_forms.dart';
 import 'romaji_input.dart';
 import '../reading_input.dart';
 
@@ -87,6 +89,12 @@ class JapaneseSupport extends LanguageSupport {
   /// conjugated forms ([JapaneseConjugation]).
   @override
   RegExp? inflectedForms(String word) => JapaneseConjugation.patternOf(word);
+
+  /// By its plain text or conjugated, and a short word in kana only where it
+  /// looks like a word of its own ([JapaneseSentenceForms]).
+  @override
+  Iterable<WordInSentence> findInSentences(String form) =>
+      JapaneseSentenceForms.of(form);
 
   /// A verb or い-adjective and one of its conjugated forms ([JapaneseConjugation]),
   /// written alike: 食べる and 食べました, たべる and たべました.

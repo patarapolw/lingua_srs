@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:lingua_srs/languages/language_support.dart';
 import 'package:lingua_srs/services/study/word_readiness.dart';
 
 void main() {
@@ -25,14 +26,53 @@ void main() {
     );
   });
 
-  test('SentenceWords finds words of two characters or more, in any form', () {
-    final words = SentenceWords(['人民很安静。', '他們有小狗。', '静安']);
+  test('SentenceWords finds a word in any of its forms, as its language '
+      'does', () {
+    bool has(SentenceWords words, String language, List<String> forms) => words
+        .hasAny(forms.expand(LanguageSupport.of(language).findInSentences));
+    final chinese = SentenceWords(['人民很安静。', '他們有小狗。', '静安', '买T恤']);
 
-    expect(words.hasAny(['人民']), isTrue);
-    expect(words.hasAny(['小猫', '小狗']), isTrue);
-    expect(words.hasAny(['人']), isFalse, reason: 'part of 人民');
-    expect(words.hasAny(['民人']), isFalse, reason: 'both characters, apart');
-    expect(words.hasAny(['', ' ']), isFalse);
-    expect(SentenceWords(const []).hasAny(['人民']), isFalse);
+    expect(has(chinese, 'zh-CN', ['人民']), isTrue);
+    expect(has(chinese, 'zh-CN', ['小猫', '小狗']), isTrue);
+    expect(has(chinese, 'yue', ['小狗']), isTrue);
+    expect(has(chinese, 'zh-CN', ['T恤']), isTrue);
+    expect(has(chinese, 'zh-CN', ['人']), isFalse, reason: 'part of 人民');
+    expect(has(chinese, 'zh-CN', ['民人']), isFalse, reason: 'apart');
+    expect(has(chinese, 'zh-CN', ['', ' ']), isFalse);
+    expect(has(SentenceWords(), 'zh-CN', ['人民']), isFalse);
+
+    // The same sentences, looked up as another language does.
+    final mixed = SentenceWords(['Der HUND schläft.', '집에 가요.', '本を読んだ。']);
+    expect(has(mixed, 'de', ['Hund']), isTrue);
+    expect(has(mixed, 'ko', ['가다']), isTrue);
+    expect(has(mixed, 'ja', ['読む']), isTrue);
+    expect(has(mixed, 'de', ['가다', '読む', 'Hun']), isFalse);
+  });
+
+  test('looking for a lesson of words in 3,000 sentences stays quick', () {
+    // A bound with a wide margin, to catch going over every sentence for each
+    // word or form, not to time it.
+    const sentences = {
+      'ko': '친구와 같이 학교에 가서 점심을 먹었어요',
+      'ja': '友達といっしょに学校へ行って、昼ごはんを食べました',
+      'es': 'Voy a la escuela con mi amigo y comemos juntos',
+    };
+    const words = {
+      'ko': ['가르치다', '어렵다', '도서관', '모르다', '듣다'],
+      'ja': ['教える', 'むずかしい', '図書館', 'いす', 'わかる'],
+      'es': ['enseñar', 'difícil', 'biblioteca', 'saber', 'oír'],
+    };
+    for (final language in sentences.keys) {
+      final support = LanguageSupport.of(language);
+      final watch = Stopwatch()..start();
+      final seen = SentenceWords([
+        for (var i = 0; i < 3000; i++) '${sentences[language]} $i.',
+      ]);
+      for (var i = 0; i < 100; i++) {
+        final word = words[language]![i % 5];
+        expect(seen.hasAny(support.findInSentences(word)), isFalse);
+      }
+      expect(watch.elapsed, lessThan(const Duration(seconds: 3)));
+    }
   });
 }
