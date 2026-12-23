@@ -27,6 +27,7 @@ import '../services/sync/sync_pairing.dart';
 import '../services/sync/sync_password_policy.dart';
 import '../services/update/update_check.dart';
 import '../services/web_demo.dart';
+import '../widgets/ai/ai_key_intro.dart';
 import '../widgets/ai/ai_settings_fields.dart';
 import '../widgets/dialog_messenger.dart';
 import '../widgets/icon_switch.dart';
@@ -2250,9 +2251,7 @@ class _SettingsViewState extends State<SettingsView> {
         'the AI suggestion buttons. Saved discussions are kept.',
       ),
     if (provider.showAi) ...[
-      const Text(
-        'Add your DeepSeek API key to ask questions about vocabulary and example sentences during quizzes.',
-      ),
+      const AiKeyIntro(),
       // Where the key is kept (#443): the browser has no keychain.
       if (WebDemo.enabled) ...[
         const SizedBox(height: 8),
