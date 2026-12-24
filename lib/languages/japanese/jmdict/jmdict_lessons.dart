@@ -2,6 +2,7 @@
 library;
 
 import 'dart:convert';
+import 'dart:math';
 
 import '../../../models/lesson.dart';
 import '../../../models/vocab_item.dart';
@@ -33,17 +34,28 @@ abstract final class JmdictLessons {
     ];
   }
 
-  /// The number of the first new lesson in [path], after those [lessons]
-  /// already has there.
-  static int nextNumber(List<String> path, Iterable<Lesson> lessons) {
+  /// The most lessons a folder of tags holds, and words a lesson: hard
+  /// limits, whatever the page asks for.
+  static const maxLessons = 50;
+  static const maxWords = 100;
+
+  /// The numbers new lessons in [path] can have: those from 1 to
+  /// [maxLessons] that none of [lessons] has there, and no more of them than
+  /// the folder has room for, counting its lessons of any name.
+  static List<int> freeNumbers(List<String> path, Iterable<Lesson> lessons) {
     final name = joinHierarchyPath(path);
-    var last = 0;
-    for (final lesson in lessons) {
-      if (joinHierarchyPath(lesson.folderPath) != name) continue;
-      final number = _number.firstMatch(lesson.displayTitle)?[1];
-      if (number != null && int.parse(number) > last) last = int.parse(number);
-    }
-    return last + 1;
+    final titles = [
+      for (final lesson in lessons)
+        if (joinHierarchyPath(lesson.folderPath) == name) lesson.displayTitle,
+    ];
+    final taken = {
+      for (final title in titles)
+        if (_number.firstMatch(title)?[1] case final number?) int.parse(number),
+    };
+    return [
+      for (var number = 1; number <= maxLessons; number++)
+        if (!taken.contains(number)) number,
+    ].take(max(0, maxLessons - titles.length)).toList();
   }
 
   static final _number = RegExp(r'^Lesson (\d+)$');
@@ -95,38 +107,41 @@ abstract final class JmdictLessons {
         newWords(entries, codes: codes, tags: tags, saved: saved, limit: limit),
   );
 
-  /// Lessons of [perLesson] words each, in order, numbered from
-  /// [firstNumber] in the folder [path].
+  /// Lessons of [perLesson] words each, in order, one for each of [numbers]
+  /// ([freeNumbers]) in the folder [path]; words past the last are left
+  /// out. Never over [maxLessons] lessons or [maxWords] words in one.
   static List<GeneratedLesson> write(
     List<(JmdictEntry, JmdictSense)> words, {
     required List<String> path,
-    required int firstNumber,
+    required List<int> numbers,
     required int perLesson,
     required List<JmdictTag> tags,
   }) {
     final labels = {for (final tag in tags) tag.code: tag.label};
+    final size = min(perLesson, maxWords);
     return [
-      for (var start = 0; start < words.length; start += perLesson)
-        () {
-          final title = 'Lesson ${firstNumber + start ~/ perLesson}';
-          final vocabulary = <String, List<Map<String, Object>>>{};
-          for (final (entry, sense) in words.skip(start).take(perLesson)) {
-            (vocabulary[section(sense)] ??= []).add(
-              _yaml(entry, sense, labels),
+      for (final (place, number) in numbers.take(maxLessons).indexed)
+        if (place * size < words.length)
+          () {
+            final title = 'Lesson $number';
+            final vocabulary = <String, List<Map<String, Object>>>{};
+            for (final (entry, sense) in words.skip(place * size).take(size)) {
+              (vocabulary[section(sense)] ??= []).add(
+                _yaml(entry, sense, labels),
+              );
+            }
+            final frontMatter = const JsonEncoder.withIndent('  ').convert({
+              'unit': joinHierarchyPath(path),
+              'title': title,
+              'target': 'ja',
+              'meaning': 'en',
+              'vocabulary': vocabulary,
+            });
+            return GeneratedLesson(
+              path: [...path, title],
+              contents: '---\n$frontMatter\n---\n',
             );
-          }
-          final frontMatter = const JsonEncoder.withIndent('  ').convert({
-            'unit': joinHierarchyPath(path),
-            'title': title,
-            'target': 'ja',
-            'meaning': 'en',
-            'vocabulary': vocabulary,
-          });
-          return GeneratedLesson(
-            path: [...path, title],
-            contents: '---\n$frontMatter\n---\n',
-          );
-        }(),
+          }(),
     ];
   }
 

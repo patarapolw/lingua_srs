@@ -39,11 +39,15 @@ async function offerDictionary(app) {
     }));
 }
 
-async function openPage(app) {
+/// From the lesson list to the page. Screenshots the button that leads there
+/// and its menu when [shots].
+async function openPage(app, { shots = false } = {}) {
   await app.tap('Add Lessons');
   await app.tap(/^Language/, { settle: 800 });
   await app.tap(/^Japanese/, { role: 'menuitem', settle: 800 });
+  if (shots) await app.shot('button');
   await app.tap('Import from', { settle: 800 });
+  if (shots) await app.shot('menu');
   await app.tap('JMdict', { settle: 1000 });
 }
 
@@ -59,7 +63,7 @@ async function pick(app, name) {
 /// network refusing it. Screenshots every state.
 async function jmdict(app) {
   await offerDictionary(app);
-  await openPage(app);
+  await openPage(app, { shots: true });
   const cut = [];
   const shot = async (name) => {
     await app.shot(name);
@@ -74,9 +78,13 @@ async function jmdict(app) {
   console.log(`${app.check}: downloaded and read in ${Date.now() - started} ms`);
   await app.page.waitForTimeout(500);
   await shot('downloaded');
-  expect(!(await tag(app, /^noun ·/).count()), 'nouns can be picked');
+  // The biggest tag there is, held to the limit.
+  await pick(app, /^noun ·/);
+  await app.text(/makes .*lesson/);
+  await shot('noun');
+  await app.tap(/^noun ·/, { role: 'checkbox' });
   await pick(app, /^food, cooking/);
-  await app.text(/lessons? in all/);
+  await app.text(/makes .*lesson/);
   await shot('picked');
   await app.tap('Create', { settle: 0 });
   await app.button('Check all').waitFor({ timeout: 60000 });

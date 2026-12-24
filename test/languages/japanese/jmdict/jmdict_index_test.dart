@@ -21,10 +21,10 @@ void main() {
     expect(found({}), isEmpty);
   });
 
-  test('nouns and する nouns make no lessons, alone or with other tags', () {
-    expect(found({'n'}), isEmpty);
-    expect(found({'vs', 'n'}), isEmpty);
-    expect(found({'n', 'food'}), found({'food'}));
+  test('nouns and する nouns are tags like any other', () {
+    expect(found({'n'}), [1004, 1002, 1003, 1005]);
+    expect(found({'vs'}), [1004]);
+    expect(found({'vs', 'food'}), isEmpty);
   });
 
   test('all the tags are of one sense, whose meaning is taken', () {

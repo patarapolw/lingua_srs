@@ -36,13 +36,12 @@ class JmdictIndex {
   /// The words with a sense that has a tag picked of each kind picked: (food
   /// or medicine) and noun. All of one sense, so that the meaning a lesson
   /// gives is the one the tags are about. By their place in the file, the
-  /// most common first; none when nothing is picked. A tag that can't be
-  /// picked ([JmdictTag.canPick]) counts as not picked.
+  /// most common first; none when nothing is picked.
   List<int> matching(Set<String> codes) {
     final kindOf = Uint8List(header.tags.length);
     var wanted = 0;
     for (final (index, tag) in header.tags.indexed) {
-      if (!codes.contains(tag.code) || !tag.canPick) continue;
+      if (!codes.contains(tag.code)) continue;
       wanted |= kindOf[index] = 1 << tag.kind.index;
     }
     if (wanted == 0) return const [];
@@ -81,7 +80,7 @@ class JmdictIndex {
   ) {
     final byKind = <JmdictTagKind, Set<String>>{};
     for (final tag in tags) {
-      if (codes.contains(tag.code) && tag.canPick) {
+      if (codes.contains(tag.code)) {
         (byKind[tag.kind] ??= {}).add(tag.code);
       }
     }

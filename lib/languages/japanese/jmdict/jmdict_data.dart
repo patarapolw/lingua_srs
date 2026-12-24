@@ -58,14 +58,6 @@ class JmdictTag {
     label: 'adjective (any)',
   );
 
-  /// Tags no lessons are made of: nouns (`n`, 190,000 of JMdict's 220,000
-  /// words) and する nouns (`vs`, 14,000). They say how a word is used, not
-  /// what it is about, and would fill thousands of lessons.
-  static const tooBroad = {'n', 'vs'};
-
-  /// Whether lessons can be made of its words ([tooBroad]).
-  bool get canPick => !tooBroad.contains(code);
-
   static final _verb = RegExp(r'^v(1|2|4|5|k$|n$|r$|z$|s-|-unspec)');
 
   /// Whether the part of speech [code] is a verb's, conjugated as one.

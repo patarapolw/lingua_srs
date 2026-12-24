@@ -10,7 +10,6 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../../../providers/app_provider.dart';
 import '../../language_support.dart';
-import '../../mandarin/pleco_flashcards.dart';
 import 'jmdict_data.dart';
 import 'jmdict_index.dart';
 import 'jmdict_lessons.dart';
@@ -31,14 +30,12 @@ class JmdictView extends StatefulWidget {
   /// The tags of a kind shown before *Show all*.
   static const shownTags = 8;
 
-  /// How many lessons to make at most; [allLessons], the default, makes
-  /// them of every word, as a Pleco import does of a category. The import
-  /// preview then asks which to add.
-  static const lessonCounts = [allLessons, 1, 5, 10, 20, 50];
-  static const allLessons = 0;
+  /// How many lessons to make at most. The most, the default, is all that
+  /// a folder can hold; the import preview then asks which to add.
+  static const lessonCounts = [1, 5, 10, 20, JmdictLessons.maxLessons];
 
   /// Up to as many as a lesson of a Pleco import has, the default.
-  static const lessonSizes = [20, 50, PlecoFlashcards.partSize];
+  static const lessonSizes = [20, 50, JmdictLessons.maxWords];
 
   @override
   State<JmdictView> createState() => _JmdictViewState();
@@ -63,8 +60,8 @@ class _JmdictViewState extends State<JmdictView> {
   final _picked = <String>{};
   final _expanded = <JmdictTagKind>{};
   List<int> _matching = const [];
-  int _lessons = JmdictView.allLessons;
-  int _perLesson = PlecoFlashcards.partSize;
+  int _lessons = JmdictLessons.maxLessons;
+  int _perLesson = JmdictLessons.maxWords;
 
   bool get _working => _busy || _downloaded != null;
 
@@ -188,9 +185,12 @@ class _JmdictViewState extends State<JmdictView> {
     try {
       final tags = _index!.header.tags;
       final saved = provider.vocabGroupsIn('ja');
-      final limit = _lessons == JmdictView.allLessons
-          ? _matching.length
-          : _lessons * _perLesson;
+      final path = JmdictLessons.folderPath(_pickedTags);
+      final numbers = JmdictLessons.freeNumbers(
+        path,
+        provider.lessonsIn('ja'),
+      ).take(_lessons).toList();
+      final limit = numbers.length * _perLesson;
       // Enough that the words already saved can all be passed over: read a
       // few times as many when they share more entries than that.
       var words = <(JmdictEntry, JmdictSense)>[];
@@ -211,12 +211,11 @@ class _JmdictViewState extends State<JmdictView> {
         );
         return;
       }
-      final path = JmdictLessons.folderPath(_pickedTags);
       Navigator.of(context).pop(
         JmdictLessons.write(
           words,
           path: path,
-          firstNumber: JmdictLessons.nextNumber(path, provider.lessonsIn('ja')),
+          numbers: numbers,
           perLesson: _perLesson,
           tags: tags,
         ),
@@ -393,7 +392,7 @@ class _JmdictViewState extends State<JmdictView> {
     final byKind = <JmdictTagKind, List<(JmdictTag, int)>>{};
     for (final (place, tag) in index.header.tags.indexed) {
       final count = index.counts[place];
-      if (count == 0 || !tag.canPick) continue;
+      if (count == 0) continue;
       if (query.isNotEmpty &&
           !tag.label.toLowerCase().contains(query) &&
           tag.code != query) {
@@ -487,7 +486,13 @@ class _JmdictViewState extends State<JmdictView> {
   Widget _bottomBar(BuildContext context) {
     final theme = Theme.of(context);
     final found = _matching.length;
-    final inAll = (found / _perLesson).ceil();
+    final room = found == 0
+        ? 0
+        : JmdictLessons.freeNumbers(
+            JmdictLessons.folderPath(_pickedTags),
+            context.watch<AppProvider>().lessonsIn('ja'),
+          ).length;
+    final made = min(min(_lessons, room), (found / _perLesson).ceil());
     return Material(
       elevation: 3,
       color: theme.colorScheme.surfaceContainer,
@@ -509,8 +514,13 @@ class _JmdictViewState extends State<JmdictView> {
                             ? 'Pick tags to find words.'
                             : found == 0
                             ? 'No word has all of these tags.'
-                            : '${_plural(found, 'word')}, '
-                                  '${_plural(inAll, 'lesson')} in all'),
+                            : room == 0
+                            ? 'These tags already have '
+                                  '${JmdictLessons.maxLessons} lessons, the '
+                                  'most they can.'
+                            : '${_plural(found, 'word')}: makes '
+                                  '${made * _perLesson < found ? 'the first ' : ''}'
+                                  '${_plural(made, 'lesson')}'),
                     key: const ValueKey('jmdict-found'),
                     style: theme.textTheme.titleSmall,
                   ),
@@ -537,7 +547,7 @@ class _JmdictViewState extends State<JmdictView> {
                       const SizedBox(width: 8),
                       FilledButton(
                         key: const ValueKey('jmdict-create'),
-                        onPressed: found == 0 || _working ? null : _create,
+                        onPressed: room == 0 || _working ? null : _create,
                         child: const Text('Create'),
                       ),
                     ],
@@ -567,10 +577,7 @@ class _JmdictViewState extends State<JmdictView> {
     ),
     items: [
       for (final choice in choices)
-        DropdownMenuItem(
-          value: choice,
-          child: Text(choice == JmdictView.allLessons ? 'All' : '$choice'),
-        ),
+        DropdownMenuItem(value: choice, child: Text('$choice')),
     ],
     onChanged: _working ? null : (picked) => setState(() => onPicked(picked!)),
   );

@@ -146,6 +146,7 @@ abstract final class JmdictXml {
   /// Names learners know, for JMdict's longer ones.
   static const _names = {
     'n': 'noun',
+    'vs': 'noun used with する',
     'adj-i': 'い-adjective',
     'adj-na': 'な-adjective',
     'adj-no': 'noun used with の',

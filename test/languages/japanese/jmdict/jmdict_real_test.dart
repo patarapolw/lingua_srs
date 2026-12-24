@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:math';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lingua_srs/languages/japanese/jmdict/jmdict_data.dart';
@@ -31,10 +32,6 @@ void main() {
       for (final (place, tag) in tags.indexed) {
         final codes = {tag.code};
         final found = index.matching(codes);
-        if (!tag.canPick) {
-          expect(found, isEmpty, reason: tag.code);
-          continue;
-        }
         expect(found, hasLength(index.counts[place]), reason: tag.code);
         watch.reset();
         final entries = [for (final place in found) every[place]];
@@ -49,7 +46,7 @@ void main() {
         final files = JmdictLessons.write(
           words,
           path: JmdictLessons.folderPath([tag]),
-          firstNumber: 1,
+          numbers: JmdictLessons.freeNumbers(const [], const []),
           perLesson: 100,
           tags: tags,
         );
@@ -61,7 +58,8 @@ void main() {
           total += lesson.vocabularies.length;
           expect(lesson.folderPath, file.path.take(2), reason: tag.code);
         }
-        expect(total, found.length, reason: tag.code);
+        expect(total, min(found.length, 5000), reason: tag.code);
+        expect(files.length, lessThanOrEqualTo(50), reason: tag.code);
         report.add((
           found.length,
           '${tag.code} [${tag.label}] ${files.length} lessons; made $made, parsed ${watch.elapsedMilliseconds} ms: '

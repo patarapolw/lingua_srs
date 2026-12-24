@@ -48,6 +48,12 @@ void main() {
   }
 
   Future<void> pick(WidgetTester tester, String code) async {
+    // From the top: the search below only goes down.
+    tester
+        .state<ScrollableState>(find.byType(Scrollable).first)
+        .position
+        .jumpTo(0);
+    await tester.pumpAndSettle();
     await tester.scrollUntilVisible(
       tag(code),
       100,
@@ -72,9 +78,9 @@ void main() {
 
     expect(tester.widget<FilledButton>(create).onPressed, isNull);
     await pick(tester, 'food');
-    expect(find.text('3 words, 1 lesson in all'), findsOneWidget);
+    expect(find.text('3 words: makes 1 lesson'), findsOneWidget);
     await pick(tester, 'common');
-    expect(find.text('1 word, 1 lesson in all'), findsOneWidget);
+    expect(find.text('1 word: makes 1 lesson'), findsOneWidget);
     await pick(tester, 'common');
     await tester.tap(create);
     await work(tester, () => shows(find.text('Check all')));
@@ -124,20 +130,42 @@ void main() {
     expect(find.textContaining('can\'t be read'), findsNothing);
   });
 
-  testWidgets('nouns can\'t be picked, and lessons default to all words, '
-      '100 each', (tester) async {
+  testWidgets('nouns can be picked, and lessons default to the most, '
+      '50 of 100 words', (tester) async {
     JmdictStore.instance = MemoryJmdictStore(kept: jmdictSampleFile());
     await openPage(tester, const Size(1440, 900));
     await work(tester, () => shows(version));
     expect(tag('any-verb'), findsOneWidget);
-    expect(tag('n'), findsNothing);
-    expect(tag('vs'), findsNothing);
-    await tester.enterText(find.byKey(const ValueKey('jmdict-search')), 'noun');
-    await tester.pumpAndSettle();
-    expect(tag('n'), findsNothing);
-    expect(tag('vs'), findsNothing);
-    expect(find.text('All'), findsOneWidget);
+    expect(tag('vs'), findsOneWidget);
+    await pick(tester, 'n');
+    expect(find.text('4 words: makes 1 lesson'), findsOneWidget);
+    expect(find.text('50'), findsOneWidget);
     expect(find.text('100'), findsOneWidget);
+  });
+
+  testWidgets('a full folder of 50 lessons takes no more', (tester) async {
+    JmdictStore.instance = MemoryJmdictStore(kept: jmdictSampleFile());
+    final provider = await openPage(tester, const Size(360, 640));
+    await tester.runAsync(() async {
+      for (var i = 1; i <= 50; i++) {
+        await provider.importYaml('''
+target: ja
+unit: 'JMdict::food, cooking'
+title: Lesson $i
+vocabulary:
+  nouns:
+    - target: 語$i
+      meaning: word $i
+''');
+      }
+    });
+    await work(tester, () => shows(version));
+    await pick(tester, 'food');
+    expect(find.textContaining('already have 50 lessons'), findsOneWidget);
+    expect(tester.widget<FilledButton>(create).onPressed, isNull);
+    // Another choice of tags is another folder.
+    await pick(tester, 'common');
+    expect(tester.widget<FilledButton>(create).onPressed, isNotNull);
   });
 
   testWidgets('says so when every word is already in a lesson', (tester) async {
