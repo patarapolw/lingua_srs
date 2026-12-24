@@ -42,6 +42,19 @@ class CantoneseSupport extends MandarinSupport {
   };
 
   @override
+  LessonExample lessonExample(String language) => const LessonExample(
+    school: '學校 (hok6 haau6)',
+    schoolSentence: '我去學校。',
+    student: '學生 (hok6 saang1)',
+    go: '去 (heoi3)',
+    goSentence: '我去公園。',
+  );
+
+  /// Its Han characters alone read as Chinese.
+  @override
+  Set<String> get detectedAs => const {'zh'};
+
+  @override
   String get readingLabel => 'Jyutping';
 
   @override
@@ -55,10 +68,6 @@ class CantoneseSupport extends MandarinSupport {
 
   @override
   String get otherReadingKey => 'pinyin';
-
-  /// Pleco's flashcard export makes Mandarin lessons.
-  @override
-  String? get appExport => null;
 
   /// Jyutping's tone numbers are how it is written (`nei5 hou2`): it is
   /// shown as it is.

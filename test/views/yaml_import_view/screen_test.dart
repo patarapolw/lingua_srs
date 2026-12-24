@@ -1,7 +1,10 @@
+import 'dart:convert';
+import 'dart:typed_data';
+
+import 'package:file_picker/file_picker.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lingua_srs/providers/app_provider.dart';
-import 'package:lingua_srs/services/yaml_parser_service.dart';
 import 'package:lingua_srs/views/yaml_import_view.dart';
 import 'package:lingua_srs/widgets/markdown/markdown_text_field.dart';
 import 'package:provider/provider.dart';
@@ -33,11 +36,12 @@ void main() {
     // Narrower than 700, as a phone: the file button is an icon, its tooltip
     // seen on long press.
     Future<void> open(WidgetTester tester, String? shown) async {
-      await tester.binding.setSurfaceSize(const Size(600, 800));
+      tester.view.physicalSize = const Size(600, 800);
+      tester.view.devicePixelRatio = 1;
       YamlImportView.debugSupportsFolderImport = false;
       addTearDown(() {
         YamlImportView.debugSupportsFolderImport = null;
-        tester.binding.setSurfaceSize(null);
+        tester.view.reset();
       });
       SharedPreferences.setMockInitialValues({
         'lingua_srs_windows_legacy_migration_complete': true,
@@ -64,28 +68,50 @@ void main() {
       'Import Markdown, YAML, or ZIP files, or a Pleco export (Chinese)',
     );
 
-    testWidgets('is named under the editor while Mandarin is shown', (
+    testWidgets('is in the Import from menu while Mandarin is shown', (
       tester,
     ) async {
+      final picker = _FakePicker();
+      FilePickerPlatform.instance = picker;
       await open(tester, 'zh-tw');
 
-      expect(hint, findsOneWidget);
       expect(
         tester.widget<Text>(hint).data,
-        'Or pick a Pleco flashcard export (.xml) with the file button above.',
+        'Or use Import from, above, for Pleco flashcards (.xml).',
       );
       expect(tooltip, findsOneWidget);
+      await tester.tap(find.text('Import from'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Pleco flashcards (.xml)'));
+      await tester.pumpAndSettle();
+      expect(picker.extensions, ['xml']);
     });
 
     testWidgets('is only in the tooltip for another language, or none', (
       tester,
     ) async {
-      for (final shown in ['ko', null]) {
+      for (final shown in ['ko', 'yue', null]) {
         await open(tester, shown);
 
         expect(hint, findsNothing, reason: '$shown');
+        expect(find.text('Import from'), findsNothing, reason: '$shown');
         expect(tooltip, findsOneWidget, reason: '$shown');
       }
+    });
+
+    testWidgets('shows once Mandarin is picked, with no Chinese lessons', (
+      tester,
+    ) async {
+      await open(tester, null);
+      expect(find.text('Detect from the text'), findsOneWidget);
+
+      await pickLanguage(tester, 'zh-CN');
+
+      expect(find.text('Mandarin (Mainland)'), findsOneWidget);
+      expect(find.text('Import from'), findsOneWidget);
+      expect(hint, findsOneWidget);
+      await pickLanguage(tester, 'ja');
+      expect(find.text('Import from'), findsNothing);
     });
 
     testWidgets('is not offered when adding vocabulary to a lesson', (
@@ -97,6 +123,209 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(hint, findsNothing);
+      expect(find.byKey(const ValueKey('import-language')), findsNothing);
+    });
+  });
+
+  group('the import language', () {
+    const latin = '# Saludos\n\n## Vocabulary\n\n- hola — hello\n';
+    const han = '# 水\n\n## Vocabulary\n\n- 水 — water\n';
+
+    // Reads what was typed or picked: storage and an isolate, a few times
+    // over, while the screen shows its progress.
+    Future<void> parse(WidgetTester tester) async {
+      await tester.pump(const Duration(milliseconds: 301));
+      for (var i = 0; i < 20; i++) {
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 50)),
+        );
+        await tester.pump(const Duration(milliseconds: 50));
+      }
+      await tester.pumpAndSettle();
+    }
+
+    Future<_ShownLanguage> open(
+      WidgetTester tester,
+      String? shown,
+      Size size,
+    ) async {
+      tester.view.physicalSize = size;
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      SharedPreferences.setMockInitialValues({
+        'lingua_srs_windows_legacy_migration_complete': true,
+      });
+      final provider = _ShownLanguage(shown);
+      addTearDown(provider.dispose);
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 100)),
+      );
+      await tester.pumpWidget(
+        ChangeNotifierProvider<AppProvider>.value(
+          value: provider,
+          child: const MaterialApp(home: YamlImportView()),
+        ),
+      );
+      await tester.pumpAndSettle();
+      return provider;
+    }
+
+    String languages(WidgetTester tester) => tester
+        .widget<Text>(find.byKey(const ValueKey('preview-languages')))
+        .data!;
+
+    testWidgets('fits at every size, with the longest name', (tester) async {
+      for (final size in const [
+        Size(360, 640),
+        Size(750, 832),
+        Size(832, 750),
+        Size(1440, 900),
+      ]) {
+        await open(tester, 'zh-tw', size);
+        expect(tester.takeException(), isNull, reason: '$size');
+        final field = tester.getRect(
+          find.byKey(const ValueKey('import-language')),
+        );
+        final from = tester.getRect(find.byKey(const ValueKey('import-from')));
+        final name = tester.getRect(find.text('e.g. Unit 2::Lesson 1'));
+        expect(field.bottom, lessThan(name.top), reason: '$size');
+        // A phone has no room for the full name beside the menu.
+        expect(
+          find.text(
+            size.width < 700
+                ? 'Mandarin (Taiwan)'
+                : 'Mandarin Chinese (Taiwan)',
+          ),
+          findsOneWidget,
+          reason: '$size',
+        );
+        expect(from.left, greaterThan(field.right), reason: '$size');
+        expect(from.right, lessThanOrEqualTo(size.width), reason: '$size');
+        await tester.pumpWidget(const SizedBox());
+      }
+    });
+
+    testWidgets('reads kanji alone as the language shown, and again as the '
+        'one picked, leaving the app\'s', (tester) async {
+      final provider = await open(tester, 'ja', const Size(1440, 900));
+      await tester.enterText(find.byType(TextField).last, han);
+      await parse(tester);
+      expect(languages(tester), startsWith('JA · '));
+
+      await pickLanguage(tester, 'zh-TW');
+      await parse(tester);
+
+      expect(languages(tester), startsWith('ZH-TW · '));
+      expect(provider.activeLanguage, 'ja');
+    });
+
+    testWidgets('is asked for when the text cannot be in the one shown', (
+      tester,
+    ) async {
+      await open(tester, 'ja', const Size(1440, 900));
+      await tester.enterText(find.byType(TextField).last, latin);
+      await parse(tester);
+      expect(
+        find.byKey(const ValueKey('unknown-language-banner')),
+        findsOneWidget,
+      );
+
+      await pickLanguage(tester, 'es');
+      await parse(tester);
+
+      expect(languages(tester), startsWith('ES · '));
+    });
+
+    testWidgets('lists the official languages first, learned or not', (
+      tester,
+    ) async {
+      const official = ['ko', 'ja', 'zh-CN', 'zh-TW'];
+      for (final (learned, next) in [
+        (<String>[], ['es', 'fr']),
+        (['zh-tw', 'nl', 'es'], ['nl', 'es', 'fr']),
+      ]) {
+        final provider = await open(tester, null, const Size(360, 640));
+        provider.learned = learned;
+        // Built again with them.
+        await pickLanguage(tester, 'ja');
+        await tester.tap(find.byKey(const ValueKey('import-language')));
+        await tester.pumpAndSettle();
+        final items = [
+          for (final item in tester.widgetList<PopupMenuItem<String>>(
+            find.byWidgetPredicate(
+              (widget) => widget is PopupMenuItem<String>,
+              skipOffstage: false,
+            ),
+          ))
+            item.value!,
+        ];
+        expect(items.take(4 + next.length), [...official, ...next]);
+        expect(items.toSet(), hasLength(items.length));
+        await tester.pumpWidget(const SizedBox());
+      }
+    });
+
+    testWidgets('decides the example in the empty editor', (tester) async {
+      await open(tester, 'ja', const Size(1440, 900));
+      String hint() => tester
+          .widget<TextField>(find.byType(TextField).last)
+          .decoration!
+          .hintText!;
+      expect(hint(), contains('- 学校 (がっこう) - school\n'));
+      await pickLanguage(tester, 'zh-TW');
+      expect(hint(), contains('- 學校 (xuéxiào) - school\n'));
+      await pickLanguage(tester, 'es');
+      expect(hint(), contains('- word - school\n'));
+    });
+
+    testWidgets('can be one given by its code', (tester) async {
+      await open(tester, 'ja', const Size(360, 640));
+      await pickLanguage(tester, 'other');
+      expect(find.text('Import language'), findsOneWidget);
+      await tester.enterText(
+        find.byKey(const ValueKey('lesson-language-other')),
+        'nl',
+      );
+      await tester.tap(find.text('Use code'));
+      await tester.pumpAndSettle();
+      expect(find.text('Dutch'), findsOneWidget);
+    });
+
+    testWidgets('applies to picked files that do not state theirs, read '
+        'again when another is picked', (tester) async {
+      FilePickerPlatform.instance = _FakePicker({
+        'han.md': han,
+        'stated.md':
+            '---\ntarget: ko\nvocabulary:\n  a:\n    - target: 물\n'
+            '      meaning: water\n---\n# Stated\n',
+        'latin.md': latin,
+      });
+      await open(tester, 'ja', const Size(1440, 900));
+      await pickLanguage(tester, 'zh-TW');
+      void expectRead(String han, String latin) {
+        for (final (title, language) in [
+          ('水', han),
+          ('Saludos', latin),
+          ('Stated', 'KO'),
+        ]) {
+          final tile = tester.widget<ListTile>(
+            find.ancestor(
+              of: find.text(title),
+              matching: find.byType(ListTile),
+            ),
+          );
+          expect((tile.subtitle! as Text).data, startsWith('$language · '));
+        }
+      }
+
+      await tester.tap(find.text('Files'));
+      await parse(tester);
+      expectRead('ZH-TW', 'ZH-TW');
+
+      await pickLanguage(tester, 'ja');
+      await parse(tester);
+      expectRead('JA', 'JA');
+      expect(tester.takeException(), isNull);
     });
   });
 
@@ -156,22 +385,8 @@ void main() {
     );
     // Pasted HTML is converted, as in the lesson editor.
     expect(find.byType(MarkdownTextField), findsOneWidget);
-    final parsedHint = YamlParserService.parseLessonYaml(hint);
-    expect(parsedHint.wordsFromSection, isTrue);
-    expect(parsedHint.lesson.title, 'Lesson 1');
-    expect(parsedHint.lesson.targetLanguage, 'ko');
-    expect(
-      parsedHint.lesson.vocabularies.map((v) => '${v.pos}|${v.targetWord}'),
-      ['nouns|학교', 'nouns|학생', 'verbs|가다'],
-    );
-    final school = parsedHint.lesson.vocabularies.first;
-    expect(school.notes, 'Optional notes about the word.');
-    expect(parsedHint.lesson.vocabularies[1].hanja, '學生');
-    expect(parsedHint.sentences, hasLength(2));
-    expect(
-      parsedHint.sentences.first.notes,
-      'Optional notes about the sentence.',
-    );
+    // With no language known, it says what goes where.
+    expect(hint, contains('- word (reading) - student\n'));
     expect(find.text('Enter Markdown to see preview'), findsOneWidget);
 
     final importButton = tester.widget<FilledButton>(
@@ -871,12 +1086,75 @@ vocabulary:
   });
 }
 
+/// Picks [tag] (or `other`) in the Language field.
+Future<void> pickLanguage(WidgetTester tester, String tag) async {
+  await tester.tap(find.byKey(const ValueKey('import-language')));
+  await tester.pumpAndSettle();
+  final item = find.byKey(ValueKey('import-language-$tag'));
+  await tester.ensureVisible(item);
+  await tester.pumpAndSettle();
+  await tester.tap(item);
+  // Not settled: picked files are being read again, with their progress.
+  await tester.pump();
+  await tester.pump(const Duration(milliseconds: 400));
+}
+
 /// The app showing the lessons of [shown], a language key.
 class _ShownLanguage extends AppProvider {
   _ShownLanguage(this.shown);
 
   final String? shown;
+  List<String> learned = const [];
 
   @override
   String? get activeLanguage => shown;
+
+  @override
+  List<String> get languages => learned;
+}
+
+/// Picks [files], texts by name, and keeps the [extensions] asked for.
+class _FakePicker extends FilePickerPlatform {
+  _FakePicker([this.files = const {}]);
+
+  final Map<String, String> files;
+  List<String>? extensions;
+
+  @override
+  Future<List<PlatformFile>> pickFiles({
+    String? dialogTitle,
+    String? initialDirectory,
+    FileType type = FileType.any,
+    List<String>? allowedExtensions,
+    Function(FilePickerStatus)? onFileLoading,
+    int compressionQuality = 0,
+    AndroidOptions androidOptions = const AndroidOptions(),
+    DarwinOptions darwinOptions = const DarwinOptions(),
+    WindowsOptions windowsOptions = const WindowsOptions(),
+    LinuxOptions linuxOptions = const LinuxOptions(),
+    WebOptions webOptions = const WebOptions(),
+  }) async {
+    extensions = allowedExtensions;
+    return [
+      for (final MapEntry(key: name, value: text) in files.entries)
+        _PickedFile(name, text),
+    ];
+  }
+}
+
+final class _PickedFile extends PlatformFile {
+  _PickedFile(this.name, this.text);
+
+  @override
+  final String name;
+  final String text;
+
+  @override
+  Uri get uri => Uri.parse('content://picked/$name');
+
+  @override
+  Future<Uint8List> readAsBytes() async => utf8.encode(text);
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }

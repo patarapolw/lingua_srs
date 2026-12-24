@@ -118,6 +118,51 @@ void main() {
     });
   });
 
+  group('a script several languages share', () {
+    const han = 'vocabulary:\n  words:\n    - word: 水\n';
+    const section = '# 学校\n\n## Vocabulary\n\n- 学校 — school\n';
+
+    test('is read as the language passed when it is one of them', () {
+      for (final language in ['ja', 'zh-TW', 'yue']) {
+        expect(languageOf(han, language: language), language);
+        expect(languageOf(section, language: language), language);
+      }
+      // The same language in the switch: words keep the ids they had.
+      expect(languageOf(han, language: 'zh-CN'), 'zh');
+      for (final language in ['ko', 'es', null]) {
+        expect(languageOf(han, language: language), 'zh');
+      }
+      // Kana is Japanese alone.
+      expect(
+        languageOf(
+          'vocabulary:\n  words:\n    - word: みず\n',
+          language: 'zh-TW',
+        ),
+        'ja',
+      );
+    });
+
+    test('a language only shown is not taken for text without its script', () {
+      const latin = 'vocabulary:\n  words:\n    - word: hola\n';
+      String shown(String language) => YamlParserService.parseLessonYaml(
+        latin,
+        language: language,
+        languagePicked: false,
+      ).lesson.targetLanguage;
+      expect(() => shown('ja'), throwsA(isA<LessonLanguageUnknownException>()));
+      expect(shown('es'), 'es');
+      expect(languageOf(latin, language: 'ja'), 'ja');
+    });
+
+    test('is reported, for files to be read again', () {
+      bool fromScript(String text) =>
+          YamlParserService.parseLessonYaml(text).languageFromScript;
+      expect(fromScript(han), isTrue);
+      expect(fromScript(section), isTrue);
+      expect(fromScript('target: zh-CN\n$han'), isFalse);
+    });
+  });
+
   group('a ## Vocabulary section without frontmatter', () {
     const latin = '# Saludos\n\n## Vocabulary\n\n- hola — hello\n';
 

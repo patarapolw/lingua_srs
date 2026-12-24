@@ -25,6 +25,7 @@ import '../services/study/imported_review.dart';
 import '../services/lesson/vocabulary_section_move.dart';
 import '../services/perf_log.dart';
 import '../services/yaml_parser_service.dart';
+import '../widgets/lesson/import_language_row.dart';
 import '../widgets/lesson/import_preview_list.dart';
 import '../widgets/lesson/lesson_clash_dialog.dart';
 import '../widgets/lesson/lesson_language_dialog.dart';

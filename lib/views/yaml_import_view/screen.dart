@@ -20,11 +20,9 @@ mixin _ScreenArea on _YamlImportViewStateBase {
   Widget _screen(BuildContext context) {
     final theme = Theme.of(context);
     final compactBar = MediaQuery.sizeOf(context).width < 700;
-    // Another app's export the language shown can be imported from (a
-    // Pleco export for Mandarin): named only then, to keep the screen quiet.
-    final appExport = LanguageSupport.of(
-      context.read<AppProvider?>()?.activeLanguage,
-    ).appExport;
+    // Other formats the import language has (a Pleco export for Mandarin):
+    // named only then, to keep the screen quiet.
+    final formats = LanguageSupport.of(_importLanguage).importFormats;
     final vocabularyOnly = widget.vocabularyOnly;
 
     return Scaffold(
@@ -44,7 +42,7 @@ mixin _ScreenArea on _YamlImportViewStateBase {
             IconButton(
               icon: const Icon(Icons.file_open_outlined),
               tooltip: _pickFilesTooltip,
-              onPressed: _isParsing ? null : _pickFiles,
+              onPressed: _isParsing ? null : () => _pickFiles(),
             ),
             // Folders are for VitePress-compatible lesson folders, which
             // only exist on desktop.
@@ -60,7 +58,7 @@ mixin _ScreenArea on _YamlImportViewStateBase {
               child: TextButton.icon(
                 icon: const Icon(Icons.file_open_outlined),
                 label: const Text('Files'),
-                onPressed: _isParsing ? null : _pickFiles,
+                onPressed: _isParsing ? null : () => _pickFiles(),
               ),
             ),
             if (_supportsFolderImport)
@@ -112,27 +110,14 @@ mixin _ScreenArea on _YamlImportViewStateBase {
           final hint = vocabularyOnly
               ? 'vocabulary:\n'
                     '  nouns:  # Replace with a part of speech\n'
-                    '    - ko: "Korean word"\n'
-                    '      en: "English meaning"\n'
+                    '    - target: "Word"\n'
+                    '      meaning: "Meaning"\n'
                     '      examples:\n'
-                    '        - ko: "Sentence with **word**"\n'
-                    '          en: "Translated sentence with **meaning**"'
-              : '# Lesson 1\n'
-                    '\n'
-                    'Lesson contents go **here**.\n'
-                    '\n'
-                    '## Vocabulary\n'
-                    '\n'
-                    '### Nouns\n'
-                    '- 학교 - school\n'
-                    '  - Note: Optional notes about the word.\n'
-                    '  - 저는 학교에 가요. - I go to school.\n'
-                    '    - Note: Optional notes about the sentence.\n'
-                    '- 학생 (學生) - student\n'
-                    '\n'
-                    '### Verbs\n'
-                    '- 가다 - to go\n'
-                    '  - 집에 가요. - I\'m going home.';
+                    '        - target: "Sentence with **word**"\n'
+                    '          meaning: "Translated sentence with **meaning**"'
+              : LanguageSupport.of(_importLanguage)
+                    .lessonExample(_importLanguage ?? '')
+                    .markdown;
           final editor = Padding(
             padding: const EdgeInsets.all(16),
             child: Column(
@@ -145,6 +130,19 @@ mixin _ScreenArea on _YamlImportViewStateBase {
                     value: _progressTotal == 0
                         ? null
                         : _progressCurrent / _progressTotal,
+                  ),
+                  const SizedBox(height: 12),
+                ],
+                // Vocabulary added to a lesson is in the lesson's language.
+                if (!vocabularyOnly) ...[
+                  ImportLanguageRow(
+                    language: _importLanguage,
+                    learned:
+                        context.read<AppProvider?>()?.languages ?? const [],
+                    formats: formats,
+                    enabled: !_isParsing && !_movingSection,
+                    onLanguage: _setLanguage,
+                    onFormat: _pickFiles,
                   ),
                   const SizedBox(height: 12),
                 ],
@@ -209,10 +207,10 @@ mixin _ScreenArea on _YamlImportViewStateBase {
                                   'works too.',
                                   style: theme.textTheme.bodySmall,
                                 ),
-                              if (!vocabularyOnly && appExport != null)
+                              if (!vocabularyOnly && formats.isNotEmpty)
                                 Text(
-                                  'Or pick $appExport with the file button '
-                                  'above.',
+                                  'Or use Import from, above, for '
+                                  '${formats.map((f) => f.label).join(', ')}.',
                                   key: const ValueKey('import-app-export'),
                                   style: theme.textTheme.bodySmall,
                                 ),
@@ -510,6 +508,9 @@ mixin _ScreenArea on _YamlImportViewStateBase {
                                   ),
                                   title: Text(lesson.displayTitle),
                                   subtitle: Text(
+                                    // Its language, which the Language
+                                    // field can decide.
+                                    '${lesson.targetLanguage.toUpperCase()} · '
                                     '${lesson.effectiveUnitTitle ?? file.path} · '
                                     '${lesson.vocabularies.length} vocabulary items'
                                     '${switch (file.wordsWithoutMeaning.length) {
@@ -757,6 +758,6 @@ mixin _ScreenArea on _YamlImportViewStateBase {
 
 /// What the file button picks, for its tooltip. Pleco is named whatever
 /// language is shown, so that someone with no Chinese lessons yet can find
-/// it too; the screen's text names it only for Mandarin.
+/// it too; *Import from* lists it only for Mandarin.
 const _pickFilesTooltip =
     'Import Markdown, YAML, or ZIP files, or a Pleco export (Chinese)';

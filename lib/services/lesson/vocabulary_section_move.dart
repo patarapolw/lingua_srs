@@ -196,17 +196,22 @@ class VocabularySectionMove {
   /// [markdown], Markdown with no source of words
   /// ([YamlParserService.needsVocabulary]), with an empty `vocabulary:` so it
   /// imports as a lesson, and a `target:` naming the language guessed from
-  /// its text ([YamlParserService.guessSectionLanguage]), else [language],
-  /// when it has none. Frontmatter it already has is kept as written;
+  /// its text ([YamlParserService.guessSectionLanguage]) or [language]
+  /// ([LanguageSupport.settle]) when it has none. Frontmatter it already has is kept as written;
   /// Markdown without any gets one. Throws a [LessonLanguageUnknownException]
   /// when it needs a `target:` that neither its text nor [language] gives,
   /// and a [FormatException] when the result still can't be read as a
   /// lesson.
-  static String addVocabularyKey(String markdown, {String? language}) {
-    final chosen = language?.trim();
-    final guessed =
-        YamlParserService.guessSectionLanguage(markdown) ??
-        (chosen == null || chosen.isEmpty ? null : chosen);
+  static String addVocabularyKey(
+    String markdown, {
+    String? language,
+    bool languagePicked = true,
+  }) {
+    final guessed = LanguageSupport.settle(
+      YamlParserService.guessSectionLanguage(markdown),
+      language,
+      picked: languagePicked,
+    );
     final span = YamlParserService.frontmatterSpan(markdown);
     Object? doc;
     if (span != null) {

@@ -449,7 +449,19 @@ class _MarkdownWebEditorState extends State<MarkdownWebEditor> {
     if (oldWidget.enabled != widget.enabled && _loaded) {
       _web.runJavaScript(MarkdownEditorHtml.setDisabled(!widget.enabled));
     }
+    if (_loaded) _showHint();
     if (widget.focusRequest > oldWidget.focusRequest && _loaded) _focus();
+  }
+
+  /// The hint the page has.
+  String? _shownHint;
+
+  /// Shows the hint again when it changed: the import screen's follows the
+  /// lesson's language.
+  void _showHint() {
+    if (_shownHint == widget.hintText) return;
+    _shownHint = widget.hintText;
+    _web.runJavaScript(MarkdownEditorHtml.setPlaceholder(_shownHint ?? ''));
   }
 
   static bool get _isAndroid =>
@@ -542,6 +554,7 @@ class _MarkdownWebEditorState extends State<MarkdownWebEditor> {
       selectionEnd: selection.isValid ? selection.end : 0,
     );
     _pageText = text;
+    _shownHint = widget.hintText;
     _loading = true;
     try {
       await _web.setBackgroundColor(background);
@@ -563,7 +576,8 @@ class _MarkdownWebEditorState extends State<MarkdownWebEditor> {
     if (injection != null) _web.runJavaScript(injection);
     _loading = false;
     _loaded = true;
-    // A new theme, or text set in code, while the page loaded.
+    // A new theme, hint, or text set in code, while the page loaded.
+    _showHint();
     final css = _css();
     if (css != _shownCss) {
       _shownCss = css;
@@ -713,6 +727,9 @@ textarea:disabled { opacity: 0.6; }
     ta.setSelectionRange(Math.min(start, text.length), Math.min(end, text.length));
     if (focus) ta.focus();
   };
+  window.linguaEditorSetPlaceholder = function (placeholder) {
+    ta.placeholder = placeholder;
+  };
   window.linguaEditorSetText = function (text) {
     if (ta.value === text) return;
     var start = ta.selectionStart, end = ta.selectionEnd;
@@ -775,6 +792,9 @@ textarea:disabled { opacity: 0.6; }
 
   /// Replaces the editor's text with [text], made in the app.
   static String setText(String text) => 'linguaEditorSetText(${_json(text)});';
+
+  static String setPlaceholder(String placeholder) =>
+      'linguaEditorSetPlaceholder(${_json(placeholder)});';
 
   static String setDisabled(bool disabled) =>
       'linguaEditorSetDisabled(${_json(disabled)});';

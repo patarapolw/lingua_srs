@@ -206,6 +206,11 @@ class MarkdownDirectoryResult {
   /// once and reads them again with it as their `languages` (#296).
   final List<UnknownLanguageFile> unknownLanguage;
 
+  /// The files of [imports] that don't state their language, by the one
+  /// their script shows: the language picked in the import screen is taken
+  /// instead when it shares that script ([LanguageSupport.settle]).
+  final List<ScriptLanguageFile> scriptLanguage;
+
   const MarkdownDirectoryResult({
     required this.imports,
     required this.errors,
@@ -216,6 +221,7 @@ class MarkdownDirectoryResult {
     this.unchangedKeys = const [],
     this.unchangedFiles = const [],
     this.unknownLanguage = const [],
+    this.scriptLanguage = const [],
   });
 }
 
@@ -223,6 +229,14 @@ class MarkdownDirectoryResult {
 /// its [sourceKey], and the lesson it is without its vocabulary
 /// ([YamlParserService.lessonFileInfo]), to find a lesson saved from it.
 typedef UnknownLanguageFile = ({String path, String sourceKey, Lesson? file});
+
+/// A lesson file whose [language] only its script shows, with its
+/// [sourceKey] and [file] as in [UnknownLanguageFile].
+typedef ScriptLanguageFile = ({
+  String language,
+  String sourceKey,
+  Lesson? file,
+});
 
 /// A lesson typed into the import screen, parsed, with what its banners
 /// need, so none of it is worked out again when the screen rebuilds.
@@ -256,6 +270,7 @@ Future<_TypedPreview> _parseLessonInBackground(
   String? unitTitle, {
   bool allowMarkdown = true,
   String? language,
+  bool languagePicked = true,
 }) => _inBackground(() {
   final result = YamlParserService.parseLessonYaml(
     text,
@@ -263,6 +278,7 @@ Future<_TypedPreview> _parseLessonInBackground(
     defaultUnitTitle: unitTitle,
     allowMarkdown: allowMarkdown,
     language: language,
+    languagePicked: languagePicked,
   );
   final sectionText = result.vocabularySection;
   final section = sectionText == null
@@ -345,6 +361,7 @@ MarkdownDirectoryResult parsePickedMarkdownSources(
   Map<String, String> languages = const {},
 }) {
   final unknownLanguage = <UnknownLanguageFile>[];
+  final scriptLanguage = <ScriptLanguageFile>[];
   final imports = <MarkdownImportFile>[];
   final errors = <String>[];
   var skipped = 0;
@@ -402,6 +419,17 @@ MarkdownDirectoryResult parsePickedMarkdownSources(
         sourcePath: hierarchyPath ?? path,
         language: languages[sourceKey],
       );
+      if (preview.languageFromScript) {
+        scriptLanguage.add((
+          language: preview.lesson.targetLanguage,
+          sourceKey: sourceKey,
+          file: YamlParserService.lessonFileInfo(
+            contents,
+            sourcePath: hierarchyPath ?? path,
+            defaultUnitTitle: unit,
+          ),
+        ));
+      }
       imports.add(
         MarkdownImportFile(
           path: path,
@@ -496,6 +524,7 @@ MarkdownDirectoryResult parsePickedMarkdownSources(
     unchangedLessons: unchangedLessons,
     unchangedKeys: unchangedKeys,
     unknownLanguage: unknownLanguage,
+    scriptLanguage: scriptLanguage,
   );
 }
 
@@ -511,6 +540,7 @@ MarkdownDirectoryResult parseMarkdownFiles(
   Map<String, String> languages = const {},
 }) {
   final unknownLanguage = <UnknownLanguageFile>[];
+  final scriptLanguage = <ScriptLanguageFile>[];
   final imports = <MarkdownImportFile>[];
   final errors = <String>[];
   var skipped = 0;
@@ -578,6 +608,17 @@ MarkdownDirectoryResult parseMarkdownFiles(
         sourcePath: relativePath,
         language: languages[markdownSourceKey(path)],
       );
+      if (preview.languageFromScript) {
+        scriptLanguage.add((
+          language: preview.lesson.targetLanguage,
+          sourceKey: markdownSourceKey(path),
+          file: YamlParserService.lessonFileInfo(
+            contents,
+            sourcePath: relativePath,
+            defaultUnitTitle: _unitTitleForPath(relativePath),
+          ),
+        ));
+      }
       imports.add(
         MarkdownImportFile(
           path: relativePath,
@@ -611,6 +652,7 @@ MarkdownDirectoryResult parseMarkdownFiles(
     unchangedKeys: unchangedKeys,
     unchangedFiles: unchangedFiles,
     unknownLanguage: unknownLanguage,
+    scriptLanguage: scriptLanguage,
   );
 }
 
@@ -626,6 +668,7 @@ MarkdownDirectoryResult _combineMarkdownDirectoryResults(
   unchangedKeys: [for (final result in results) ...result.unchangedKeys],
   unchangedFiles: [for (final result in results) ...result.unchangedFiles],
   unknownLanguage: [for (final result in results) ...result.unknownLanguage],
+  scriptLanguage: [for (final result in results) ...result.scriptLanguage],
 );
 
 /// The key a ZIP entry's fingerprint is saved under, to skip it when it is

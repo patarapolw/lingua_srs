@@ -8,8 +8,45 @@ import 'package:lingua_srs/languages/language_support.dart';
 import 'package:lingua_srs/models/lesson.dart';
 import 'package:lingua_srs/models/sentence.dart';
 import 'package:lingua_srs/services/search/text_search.dart';
+import 'package:lingua_srs/services/yaml_parser_service.dart';
 
 void main() {
+  test('the example lesson reads as a lesson of its language', () {
+    for (final (language, words, reading, hanja) in [
+      ('ko', ['학교', '학생', '가다'], '', '學生'),
+      ('ja', ['学校', '学生', '行く'], 'がくせい', ''),
+      ('zh-CN', ['学校', '学生', '去'], 'xuésheng', ''),
+      ('zh-TW', ['學校', '學生', '去'], 'xuésheng', ''),
+      ('yue', ['學校', '學生', '去'], 'hok6 saang1', ''),
+      ('es', ['word', 'word', 'verb'], 'reading', ''),
+    ]) {
+      final parsed = YamlParserService.parseLessonYaml(
+        LanguageSupport.of(language).lessonExample(language).markdown,
+        language: language,
+      );
+      final lesson = parsed.lesson;
+      expect(lesson.languageKey, Lesson.languageKeyOf(language));
+      expect(lesson.title, 'Lesson 1');
+      expect(lesson.vocabularies.map((v) => v.targetWord), words);
+      expect(lesson.vocabularies.map((v) => v.pos), [
+        'nouns',
+        'nouns',
+        'verbs',
+      ]);
+      expect(lesson.vocabularies.first.notes, 'Optional notes about the word.');
+      if (language != 'es') {
+        expect(lesson.vocabularies[1].reading, reading, reason: language);
+      }
+      expect(lesson.vocabularies[1].hanja, hanja);
+      // The word is found in each example, so none is left as a note.
+      expect(parsed.sentences, hasLength(2), reason: language);
+      expect(
+        parsed.sentences.first.notes,
+        'Optional notes about the sentence.',
+      );
+    }
+  });
+
   group('LanguageSupport.of', () {
     test('finds a language by its code, with or without a region', () {
       expect(LanguageSupport.of('ko'), isA<KoreanSupport>());

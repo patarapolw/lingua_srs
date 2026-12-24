@@ -71,6 +71,26 @@ class MandarinSupport extends LanguageSupport {
   };
 
   @override
+  LessonExample lessonExample(String language) => isTraditional(language)
+      ? const LessonExample(
+          school: '學校 (xuéxiào)',
+          schoolSentence: '我去學校。',
+          student: '學生 (xuésheng)',
+          go: '去 (qù)',
+          goSentence: '我去公園。',
+        )
+      : const LessonExample(
+          school: '学校 (xuéxiào)',
+          schoolSentence: '我去学校。',
+          student: '学生 (xuésheng)',
+          go: '去 (qù)',
+          goSentence: '我去公园。',
+        );
+
+  @override
+  Set<String> get detectedAs => const {'zh'};
+
+  @override
   String get readingLabel => 'Pinyin';
 
   @override
@@ -84,7 +104,9 @@ class MandarinSupport extends LanguageSupport {
 
   /// Pleco's flashcard export makes Mandarin lessons (`PlecoFlashcards`).
   @override
-  String? get appExport => 'a Pleco flashcard export (.xml)';
+  List<ImportFormat> get importFormats => const [
+    ImportFormat(name: 'Pleco flashcards', extensions: ['xml']),
+  ];
 
   /// The key a Cantonese reading is written under in a Mandarin lesson: it
   /// is kept as the word's Jyutping, not its reading.
