@@ -523,6 +523,70 @@ Text of $name.
     });
   }
 
+  test('a Korean folder is regrouped by the Hanja of its words, those '
+      'without going with those of new Hanja', () async {
+    const folder = ['Course', 'Words'];
+    String entry(String word, String hanja) =>
+        '    - target: $word\n      en: meaning of $word'
+        '${hanja.isEmpty ? '' : '\n      hanja: $hanja'}';
+    final known = _pairs('學生校長先後', 20);
+    final some = _pairs('學電話時間食', 30).where((w) => w.contains('學'));
+    final fresh = _pairs('電話時間食', 11);
+    // Hangul for each word: only the Hanja say what is known.
+    final hanjaOf = <String, String>{
+      for (final (i, hanja) in [...fresh, ...some, ...known].indexed)
+        '단어${String.fromCharCode(0xAC00 + i * 28)}': hanja,
+    };
+    final native = _korean.fresh.take(20).toList();
+    final [lesson, old] = await provider.importParsedLessons([
+      for (final (title, unit, words) in [
+        (
+          'Words',
+          joinHierarchyPath(folder),
+          [
+            for (final word in native) entry(word, ''),
+            for (final MapEntry(:key, :value) in hanjaOf.entries)
+              entry(key, value),
+          ],
+        ),
+        ('Old', 'Elsewhere', [entry('옛말', '學生校長先後')]),
+      ])
+        YamlParserService.parseLessonYaml('''
+---
+target: ko
+meaning: en
+vocabulary:
+  nouns:
+${words.join('\n')}
+---
+
+# $title
+''', defaultUnitTitle: unit),
+    ]);
+    old.vocabularies.single.cardTargetToNative
+      ..status = SrsStatus.review
+      ..dueDate = DateTime.now().add(const Duration(days: 3));
+    await provider.setActiveLanguage(lesson.languageKey);
+
+    expect(provider.canRegroup(folder), isTrue);
+    expect(provider.regroupPiecesName(folder), 'Hanja');
+    final plan = provider.regroupPlan(folder)!;
+
+    // Ten words of some known Hanja are too few for a lesson, so they go
+    // to the front of the next tier.
+    expect(some, hasLength(10));
+    expect(plan.map((l) => (l.name, l.tier)), [
+      ('Ready', RegroupTier.ready),
+      ('New Hanja', RegroupTier.newPieces),
+    ]);
+    expect(plan.first.words.map((w) => w.hanja), known);
+    expect(plan.last.words.map((w) => w.hanja), [
+      ...some,
+      for (final _ in native) '',
+      ...fresh,
+    ]);
+  });
+
   test('a folder with lessons in two languages is regrouped by the one '
       'shown', () async {
     const folder = ['Mixed'];

@@ -16,17 +16,28 @@ mixin _RegroupArea on _AppProviderState {
   }
 
   /// Whether [folderPath] can be regrouped ([regroupPlan]): it holds
-  /// lessons of the language shown, with words. In a language without
-  /// pieces to know (`LanguageSupport.hasKnownPieces`), also a new word in a
-  /// sentence its review cards have shown (#584): otherwise a regroup would
-  /// only split reviewed words from new ones.
+  /// lessons of the language shown, with a word that has pieces to know
+  /// (`LanguageSupport.knownPieces`) or a new word in a sentence its review
+  /// cards have shown (#584): otherwise, as in a folder of Korean words
+  /// without Hanja, a regroup would only split reviewed words from new ones.
   bool canRegroup(List<String> folderPath) {
     final lessons = _lessonsInFolder(folderPath);
     if (lessons.isEmpty) return false;
-    final words = lessons.expand((lesson) => lesson.vocabularies);
-    return LanguageSupport.of(lessons.first.targetLanguage).hasKnownPieces
-        ? words.isNotEmpty
-        : words.any(_inSeenSentencesOf(lessons.first.languageKey));
+    return _havePieces(lessons) ||
+        lessons
+            .expand((lesson) => lesson.vocabularies)
+            .any(_inSeenSentencesOf(lessons.first.languageKey));
+  }
+
+  /// Whether a word of [lessons], all of one language, has pieces to know.
+  bool _havePieces(List<Lesson> lessons) {
+    final support = LanguageSupport.of(lessons.firstOrNull?.targetLanguage);
+    return support.hasKnownPieces &&
+        lessons.any(
+          (lesson) => lesson.vocabularies.any(
+            (word) => _piecesOf(word, support).isNotEmpty,
+          ),
+        );
   }
 
   /// The lessons regrouping [folderPath] would make, or null when it can't
@@ -38,11 +49,7 @@ mixin _RegroupArea on _AppProviderState {
     final support = LanguageSupport.of(lessons.first.targetLanguage);
     return LessonRegroup.plan(
       [for (final lesson in lessons) ...lesson.vocabularies],
-      piecesOf: (word) => support.knownPieces([
-        word.targetWord,
-        word.simplified,
-        word.traditional,
-      ]),
+      piecesOf: (word) => _piecesOf(word, support),
       known: _knownPiecesOf(language),
       sentencePiecesOf: (word) => _sentencePiecesOf(word, support),
       isReviewed: (word) => word.isReviewed,
@@ -52,12 +59,13 @@ mixin _RegroupArea on _AppProviderState {
   }
 
   /// What the pieces the regroup of [folderPath] sorts by are called
-  /// (`characters`; `LanguageSupport.knownPiecesName`), or null when its
-  /// language has none.
+  /// (`characters`; `LanguageSupport.knownPiecesName`), or null when none
+  /// of its words has any.
   String? regroupPiecesName(List<String> folderPath) {
     final lessons = _lessonsInFolder(folderPath);
-    final support = LanguageSupport.of(lessons.firstOrNull?.targetLanguage);
-    return support.hasKnownPieces ? support.knownPiecesName : null;
+    return _havePieces(lessons)
+        ? LanguageSupport.of(lessons.first.targetLanguage).knownPiecesName
+        : null;
   }
 
   /// How many lessons [regroupFolder] replaces in [folderPath].

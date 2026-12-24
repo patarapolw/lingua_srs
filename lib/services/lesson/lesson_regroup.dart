@@ -1,7 +1,7 @@
 /// How *Regroup words* sorts the words of a folder of lessons into new
 /// lessons: by how ready each word is to learn, from the sentences review
 /// cards have shown (#584) and, in a language that has them, the pieces of
-/// it the learner knows (Chinese characters), in lessons of
+/// it the learner knows (Chinese characters, Hanja), in lessons of
 /// [LessonRegroup.minSize] to [LessonRegroup.maxSize] words.
 library;
 
@@ -73,7 +73,7 @@ abstract final class LessonRegroup {
 
   /// [tier]'s lesson name, with the name of the language's pieces
   /// ([piecesName], `characters`) where it says which: `New characters`.
-  /// Null for a language without pieces: `New`.
+  /// Null for words without pieces: `New`.
   static String tierName(RegroupTier tier, String? piecesName) =>
       tier == RegroupTier.newPieces && piecesName != null
       ? 'New $piecesName'
@@ -90,7 +90,7 @@ abstract final class LessonRegroup {
   /// A word is in one lesson however many times it is in [words] (by
   /// [VocabItem.id]).
   /// [piecesName] names the pieces in the tier of new ones, and is null for
-  /// a language without pieces.
+  /// words without pieces.
   static List<RegroupLesson> plan(
     Iterable<VocabItem> words, {
     required Set<String> Function(VocabItem word) piecesOf,

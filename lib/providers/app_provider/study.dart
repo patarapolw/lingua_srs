@@ -233,7 +233,7 @@ mixin _StudyArea on _AppProviderState {
     // Continue from the lesson whose new cards the user last started
     // directly, not necessarily the topmost one. Each lesson's new cards are
     // shuffled, interleaved across parts of speech, with words of sentences
-    // already seen and of known pieces (Chinese characters) first
+    // already seen and of known pieces (Chinese characters, Hanja) first
     // ([pickNewCards]).
     final newCardLimit = remainingNewCards24hOf(language);
     yield null;
@@ -344,10 +344,10 @@ mixin _StudyArea on _AppProviderState {
 
   /// The pieces of the words of [language] that have a reviewed card, in
   /// any of its lessons, as its [LanguageSupport.knownPieces] says: for
-  /// Chinese, the characters the learner has met. Worked out from the cards
-  /// each time, so a word learned today counts for the next new cards, and
-  /// progress imported from another app (Pleco) counts too. Empty for a
-  /// language without pieces.
+  /// Chinese, the characters the learner has met; for Korean, the Hanja.
+  /// Worked out from the cards each time, so a word learned today counts for
+  /// the next new cards, and progress imported from another app (Pleco)
+  /// counts too. Empty for a language without pieces.
   @override
   Set<String> _knownPiecesOf(String? language) {
     final support = LanguageSupport.of(language);
@@ -357,17 +357,29 @@ mixin _StudyArea on _AppProviderState {
       for (final vocab in lesson.vocabularies) {
         // Reviewed, even if the card was turned off since.
         if (!vocab.isReviewed) continue;
-        known.addAll(support.knownPieces(_writtenForms(vocab)));
+        known.addAll(_piecesOf(vocab, support));
       }
     }
     return known;
   }
 
-  static List<String> _writtenForms(VocabItem vocab) => [
-    vocab.targetWord,
-    vocab.simplified,
-    vocab.traditional,
-  ];
+  /// The ways [vocab] is written, for its pieces ([_piecesOf]) and for
+  /// finding it in sentences: the word, its simplified and traditional
+  /// forms, and its kanji or Hanja in a language that has them.
+  static List<String> _writtenForms(VocabItem vocab, LanguageSupport support) =>
+      [
+        vocab.targetWord,
+        vocab.simplified,
+        vocab.traditional,
+        if (support.formFields.contains(WordForm.kanji)) vocab.kanji,
+        if (support.formFields.contains(WordForm.hanja)) vocab.hanja,
+      ];
+
+  /// The pieces of [vocab], a word of the language of [support]
+  /// ([LanguageSupport.knownPieces]), in any way it is written.
+  @override
+  Set<String> _piecesOf(VocabItem vocab, LanguageSupport support) =>
+      support.knownPieces(_writtenForms(vocab, support));
 
   /// The pieces of each sentence linked to [vocab]. Not those of other pool
   /// sentences with the word, which a review falls back to: finding them
@@ -423,17 +435,6 @@ mixin _StudyArea on _AppProviderState {
       ?getSentenceById(id)?.targetText,
   ];
 
-  /// The ways [vocab] is written that sentences are searched for: those of
-  /// [_writtenForms], and its kanji or Hanja in a language that has them.
-  static List<String> _formsInSentences(
-    VocabItem vocab,
-    LanguageSupport support,
-  ) => [
-    ..._writtenForms(vocab),
-    if (support.formFields.contains(WordForm.kanji)) vocab.kanji,
-    if (support.formFields.contains(WordForm.hanja)) vocab.hanja,
-  ];
-
   /// Whether [vocab], a new word, is in a sentence of [seen]
   /// ([_seenSentenceTextsOf]). Another new card of a word already reviewed
   /// isn't put first for being in a seen sentence: its own sentence was
@@ -445,7 +446,7 @@ mixin _StudyArea on _AppProviderState {
   ) =>
       !vocab.isReviewed &&
       seen.hasAny(
-        _formsInSentences(vocab, support).expand(support.findInSentences),
+        _writtenForms(vocab, support).expand(support.findInSentences),
       );
 
   /// Whether a word of [language] is in a sentence seen on its review cards
@@ -473,7 +474,7 @@ mixin _StudyArea on _AppProviderState {
     return pickNewCards(
       items,
       count: count,
-      piecesOf: (item) => support.knownPieces(_writtenForms(item.vocab)),
+      piecesOf: (item) => _piecesOf(item.vocab, support),
       known: known,
       sentencePiecesOf: (item) => _sentencePiecesOf(item.vocab, support),
       inSeenSentence: (item) => inSeen(item.vocab),

@@ -230,6 +230,7 @@ abstract class _AppProviderState extends ChangeNotifier
   void _reuseExistingVocabProgress(List<VocabItem> imported, String lessonId);
   List<Lesson> _orderedLessons();
   Set<String> _knownPiecesOf(String? language);
+  Set<String> _piecesOf(VocabItem vocab, LanguageSupport support);
   bool Function(VocabItem vocab) _inSeenSentencesOf(String? language);
   Iterable<Set<String>> _sentencePiecesOf(
     VocabItem vocab,

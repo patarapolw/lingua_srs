@@ -162,7 +162,7 @@ void main() {
           for (final word in lesson.vocabularies)
             if (word.cardTargetToNative.status != SrsStatus.isNew ||
                 word.cardNativeToTarget.status != SrsStatus.isNew)
-              ...support.knownPieces(pieceForms(word)),
+              ...support.knownPieces(pieceForms(word, support)),
     };
     final sentenceText = {
       for (final sentence in provider.sentences)
@@ -177,9 +177,8 @@ void main() {
         !word.isReviewed &&
         seenSentences.hasAny(
           [
-            ...pieceForms(word),
+            ...pieceForms(word, support),
             if (support.formFields.contains(WordForm.kanji)) word.kanji,
-            if (support.formFields.contains(WordForm.hanja)) word.hanja,
           ].expand(support.findInSentences),
         );
     // The lessons in the folder: ids, titles, text and word ids in order.
@@ -296,7 +295,7 @@ void main() {
     for (final lesson in first.where((l) => l.regroup == 'ready')) {
       for (final word in lesson.vocabularies) {
         if (seenWords.contains(word.id)) continue;
-        final pieces = support.knownPieces(pieceForms(word));
+        final pieces = support.knownPieces(pieceForms(word, support));
         if (pieces.isEmpty || !knownNow.containsAll(pieces)) {
           fail('1: Ready word with a new character');
         }
@@ -319,7 +318,9 @@ void main() {
     for (final item in learn) {
       if (ready1.regroup == 'ready' &&
           !seenWords.contains(item.vocab.id) &&
-          !knownNow.containsAll(support.knownPieces(pieceForms(item.vocab)))) {
+          !knownNow.containsAll(
+            support.knownPieces(pieceForms(item.vocab, support)),
+          )) {
         fail('1: Learn New picked a word with a new character');
       }
     }
@@ -455,8 +456,9 @@ void main() {
 }
 
 /// The written forms of [word] its pieces are read from, as the app does.
-List<String> pieceForms(VocabItem word) => [
+List<String> pieceForms(VocabItem word, LanguageSupport support) => [
   word.targetWord,
   word.simplified,
   word.traditional,
+  if (support.formFields.contains(WordForm.hanja)) word.hanja,
 ];

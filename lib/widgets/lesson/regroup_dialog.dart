@@ -8,8 +8,8 @@ import '../../services/lesson/lesson_regroup.dart';
 /// Asks whether to regroup the [lessonCount] lessons of [folderPath] into
 /// [plan]'s, saying how many words each tier has, in how many lessons, and
 /// that the text of [lessonsWithText] of them is not kept. [piecesName]
-/// names what is known (`characters`), and is null for a language that has no
-/// such pieces. True to go on.
+/// names what is known (`characters`), and is null for words that have no such
+/// pieces. True to go on.
 Future<bool> showRegroupDialog(
   BuildContext context, {
   required List<String> folderPath,
