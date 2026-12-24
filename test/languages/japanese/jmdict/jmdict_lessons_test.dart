@@ -4,6 +4,7 @@ import 'package:lingua_srs/languages/japanese/jmdict/jmdict_lessons.dart';
 import 'package:lingua_srs/models/lesson.dart';
 import 'package:lingua_srs/models/vocab_item.dart';
 import 'package:lingua_srs/models/vocab_merge_record.dart';
+import 'package:lingua_srs/services/lesson/dictionary_lessons.dart';
 import 'package:lingua_srs/services/yaml_parser_service.dart';
 
 import '../../../support/jmdict_sample.dart';
@@ -86,6 +87,50 @@ void main() {
     expect(file.contents, contains('昨日、寿司を**食べた**。'));
     // A word whose sense has none gets none.
     expect(lessons({'food'}).single.vocabularies.first.sentenceIds, isEmpty);
+  });
+
+  test('keeps a meaning short, as every dictionary, the rest in the notes', () {
+    const long = JmdictEntry(
+      id: 9001,
+      kanji: '仕舞う',
+      kana: 'しまう',
+      rank: JmdictRank.unmarked,
+      senses: [
+        JmdictSense(
+          tags: ['v5u', 'any-verb'],
+          glosses: [
+            'to finish',
+            'to stop',
+            'to end',
+            'to put an end to',
+            'to bring to a close and be done with it entirely',
+          ],
+        ),
+      ],
+    );
+    final file = JmdictLessons.write(
+      [(long, long.senses.single)],
+      path: const ['JMdict', 'test'],
+      numbers: const [1],
+      perLesson: 20,
+      tags: tags,
+    ).single;
+    final word = YamlParserService.parseLessonYaml(file.contents)
+        .lesson
+        .vocabularies
+        .single;
+    expect(
+      word.translation,
+      DictionaryLessons.shortMeaning(long.senses.single.glosses),
+    );
+    expect(word.translation, isNot(contains('entirely')));
+    expect(word.notes, contains('to bring to a close and be done with it'));
+    // A word with no part of speech the lessons know goes where every
+    // dictionary puts it.
+    expect(
+      JmdictLessons.section(const JmdictSense(tags: ['exp-x'], glosses: [])),
+      DictionaryLessons.fallbackSection,
+    );
   });
 
   test('writes kanji with its reading, and kana with its kanji', () {

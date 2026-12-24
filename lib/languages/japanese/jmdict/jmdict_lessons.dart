@@ -7,6 +7,7 @@ import 'dart:math';
 import '../../../models/lesson.dart';
 import '../../../models/vocab_item.dart';
 import '../../../models/vocab_merge_record.dart';
+import '../../../services/lesson/dictionary_lessons.dart';
 import '../../../services/lesson/import_duplicates.dart';
 import '../../language_support.dart';
 import 'jmdict_data.dart';
@@ -37,7 +38,7 @@ abstract final class JmdictLessons {
   /// The most lessons a folder of tags holds, and words a lesson: hard
   /// limits, whatever the page asks for.
   static const maxLessons = 50;
-  static const maxWords = 100;
+  static const maxWords = DictionaryLessons.partSize;
 
   /// The numbers new lessons in [path] can have: those from 1 to
   /// [maxLessons] that none of [lessons] has there, and no more of them than
@@ -165,7 +166,9 @@ abstract final class JmdictLessons {
   static bool _inKana(JmdictEntry entry, JmdictSense sense) =>
       entry.kanji.isEmpty || sense.tags.contains('uk');
 
-  static String _meaning(JmdictSense sense) => sense.glosses.join('; ');
+  /// Short, as every dictionary's: the rest go in the notes ([_yaml]).
+  static String _meaning(JmdictSense sense) =>
+      DictionaryLessons.shortMeaning(sense.glosses);
 
   static VocabItem _vocabItem(String id, JmdictEntry entry, JmdictSense sense) {
     final kana = _inKana(entry, sense);
@@ -202,9 +205,11 @@ abstract final class JmdictLessons {
       'meaning': _meaning(sense),
       // Names the source on each word, also in a lesson that is exported.
       'notes': [
-        'JMdict',
-        if (described.isNotEmpty) described.join('; '),
-      ].join(': '),
+        ['JMdict', if (described.isNotEmpty) described.join('; ')].join(': '),
+        // The whole meaning, when the card's was cut short.
+        if (_meaning(sense) != sense.glosses.join('; '))
+          sense.glosses.join('; '),
+      ].join('\n\n'),
       if (sense.examples.isNotEmpty)
         'examples': [
           for (final example in sense.examples)
@@ -234,7 +239,7 @@ abstract final class JmdictLessons {
       if (JmdictTag.isAdjective(tag)) return 'adjectives';
       if (_sections[tag] case final section?) return section;
     }
-    return 'others';
+    return DictionaryLessons.fallbackSection;
   }
 
   static const _sections = {
