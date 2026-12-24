@@ -22,7 +22,8 @@ mixin _ScreenArea on _YamlImportViewStateBase {
     final compactBar = MediaQuery.sizeOf(context).width < 700;
     // Other formats the import language has (a Pleco export for Mandarin):
     // named only then, to keep the screen quiet.
-    final formats = LanguageSupport.of(_importLanguage).importFormats;
+    final formats = LanguageSupport.of(_importLanguage)
+        .importFormats(_importLanguage ?? '');
     final vocabularyOnly = widget.vocabularyOnly;
 
     return Scaffold(

@@ -78,10 +78,16 @@ class ImportFormat {
   /// The extensions of its files, without a dot (`xml`).
   final List<String> extensions;
 
-  const ImportFormat({required this.name, required this.extensions});
+  /// How it is imported for this language (`Traditional`), or null when
+  /// there is nothing to say.
+  final String? note;
 
-  /// [name] with its extensions: `Pleco flashcards (.xml)`.
-  String get label => '$name (${extensions.map((e) => '.$e').join(', ')})';
+  const ImportFormat({required this.name, required this.extensions, this.note});
+
+  /// [name] with its [note] and extensions: `Pleco flashcards (.xml)`,
+  /// `Pleco flashcards (Traditional, .xml)`.
+  String get label =>
+      '$name (${[?note, for (final e in extensions) '.$e'].join(', ')})';
 }
 
 /// Scripts that tell languages apart, for [LanguageSupport.detect] and the
@@ -284,7 +290,9 @@ class LanguageSupport {
   /// The formats lessons of this language can be imported from besides
   /// lesson files, such as another app's export (Pleco's for Mandarin): the
   /// import screen lists them under *Import from*. By default none.
-  List<ImportFormat> get importFormats => const [];
+  /// [language] is a tag of this language: Taiwan Mandarin's say that they
+  /// import Traditional characters.
+  List<ImportFormat> importFormats(String language) => const [];
 
   /// [reading], a word's reading as its lesson writes it, as it is shown in
   /// a lesson of [language] (`zh-TW`, a tag of this language). By default

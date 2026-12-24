@@ -104,8 +104,13 @@ class MandarinSupport extends LanguageSupport {
 
   /// Pleco's flashcard export makes Mandarin lessons (`PlecoFlashcards`).
   @override
-  List<ImportFormat> get importFormats => const [
-    ImportFormat(name: 'Pleco flashcards', extensions: ['xml']),
+  List<ImportFormat> importFormats(String language) => [
+    ImportFormat(
+      name: 'Pleco flashcards',
+      extensions: const ['xml'],
+      // Its words are then the traditional headwords.
+      note: switchKey(language) == 'zh-tw' ? 'Traditional' : null,
+    ),
   ];
 
   /// The key a Cantonese reading is written under in a Mandarin lesson: it

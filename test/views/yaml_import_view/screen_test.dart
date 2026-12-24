@@ -77,12 +77,12 @@ void main() {
 
       expect(
         tester.widget<Text>(hint).data,
-        'Or use Import from, above, for Pleco flashcards (.xml).',
+        'Or use Import from, above, for Pleco flashcards (Traditional, .xml).',
       );
       expect(tooltip, findsOneWidget);
       await tester.tap(find.text('Import from'));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Pleco flashcards (.xml)'));
+      await tester.tap(find.text('Pleco flashcards (Traditional, .xml)'));
       await tester.pumpAndSettle();
       expect(picker.extensions, ['xml']);
     });
@@ -111,7 +111,7 @@ void main() {
 
       await tester.tap(find.text('Import from'));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Pleco flashcards (.xml)'));
+      await tester.tap(find.text('Pleco flashcards (Traditional, .xml)'));
       await read();
       expect(find.textContaining('ZH-TW · Pleco (Taiwan) · '), findsOneWidget);
 
@@ -120,6 +120,12 @@ void main() {
       await pickLanguage(tester, 'zh-CN');
       await read();
       expect(find.textContaining('ZH-CN · Pleco · '), findsOneWidget);
+      await tester.tap(find.text('Editor'));
+      await tester.pumpAndSettle();
+      expect(
+        tester.widget<Text>(hint).data,
+        'Or use Import from, above, for Pleco flashcards (.xml).',
+      );
     });
 
     testWidgets('is only in the tooltip for another language, or none', (
@@ -131,6 +137,8 @@ void main() {
         expect(hint, findsNothing, reason: '$shown');
         expect(find.text('Import from'), findsNothing, reason: '$shown');
         expect(tooltip, findsOneWidget, reason: '$shown');
+        // A new screen for each: the same one isn't built again.
+        await tester.pumpWidget(const SizedBox());
       }
     });
 
