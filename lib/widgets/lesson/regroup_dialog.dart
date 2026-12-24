@@ -51,7 +51,7 @@ class RegroupDialog extends StatelessWidget {
     final theme = Theme.of(context);
     final tiers = <String, (int words, int lessons)>{};
     for (final lesson in plan) {
-      final name = LessonRegroup.tierName(lesson.tier, piecesName);
+      final name = lesson.tierName;
       final (words, lessons) = tiers[name] ?? (0, 0);
       tiers[name] = (words + lesson.words.length, lessons + 1);
     }

@@ -49,14 +49,17 @@ enum RegroupTier {
   }
 }
 
-/// One lesson a regroup makes: its [name], [tier] and [words].
+/// One lesson a regroup makes: its [name], [tier] and [words], and the name
+/// its tier's lessons share, without a number ([tierName]).
 class RegroupLesson {
   final String name;
+  final String tierName;
   final RegroupTier tier;
   final List<VocabItem> words;
 
   const RegroupLesson({
     required this.name,
+    required this.tierName,
     required this.tier,
     required this.words,
   });
@@ -73,7 +76,7 @@ abstract final class LessonRegroup {
 
   /// [tier]'s lesson name, with the name of the language's pieces
   /// ([piecesName], `characters`) where it says which: `New characters`.
-  /// Null for words without pieces: `New`.
+  /// Null for lessons not named after them: `New`.
   static String tierName(RegroupTier tier, String? piecesName) =>
       tier == RegroupTier.newPieces && piecesName != null
       ? 'New $piecesName'
@@ -90,7 +93,7 @@ abstract final class LessonRegroup {
   /// A word is in one lesson however many times it is in [words] (by
   /// [VocabItem.id]).
   /// [piecesName] names the pieces in the tier of new ones, and is null for
-  /// words without pieces.
+  /// lessons not named after them.
   static List<RegroupLesson> plan(
     Iterable<VocabItem> words, {
     required Set<String> Function(VocabItem word) piecesOf,
@@ -169,6 +172,7 @@ abstract final class LessonRegroup {
           final count = (tierWords.length / maxSize).ceil();
           return RegroupLesson(
             name: count == 1 ? name : '$name ${index + 1}/$count',
+            tierName: name,
             tier: tier,
             words: partWords,
           );

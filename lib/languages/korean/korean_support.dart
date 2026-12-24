@@ -118,6 +118,9 @@ class KoreanSupport extends LanguageSupport {
   @override
   String get knownPiecesName => 'Hanja';
 
+  @override
+  bool get someWordsLackPieces => true;
+
   /// Korean keyboards type a character with several readings as a different
   /// code point for each (金 is U+91D1 as 김, U+F90A as 금), which NFC makes
   /// one again.

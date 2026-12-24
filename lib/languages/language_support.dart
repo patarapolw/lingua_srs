@@ -420,8 +420,13 @@ class LanguageSupport {
   bool get hasKnownPieces => false;
 
   /// What [knownPieces] are called, as *Regroup words* names its lessons
-  /// (`New characters`, `New Hanja`).
+  /// (`New characters`), unless [someWordsLackPieces].
   String get knownPiecesName => 'pieces';
+
+  /// Whether many words have no [knownPieces], as native Korean words have
+  /// no Hanja. *Regroup words* puts them with the words of new pieces, so it
+  /// then names those lessons `New`, not after the pieces.
+  bool get someWordsLackPieces => false;
 
   /// Other forms of [word] to look for when marking it in an example
   /// sentence, such as the stem of a Korean `-다` word.

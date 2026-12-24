@@ -329,7 +329,7 @@ vocabulary:
         find.textContaining('then the rest by the Hanja you know.'),
         findsOneWidget,
       );
-      expect(find.text('New Hanja: 2 words in 1 lesson'), findsOneWidget);
+      expect(find.text('New: 2 words in 1 lesson'), findsOneWidget);
       expect(tester.takeException(), isNull);
 
       await tester.tap(find.text('Regroup into 1 lesson'));
@@ -340,7 +340,7 @@ vocabulary:
           for (final lesson in provider.lessons)
             if (lesson.languageKey == 'ko') lesson.displayTitle,
         ],
-        ['New Hanja'],
+        ['New'],
       );
     });
   }

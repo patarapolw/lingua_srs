@@ -577,7 +577,7 @@ ${words.join('\n')}
     expect(some, hasLength(10));
     expect(plan.map((l) => (l.name, l.tier)), [
       ('Ready', RegroupTier.ready),
-      ('New Hanja', RegroupTier.newPieces),
+      ('New', RegroupTier.newPieces),
     ]);
     expect(plan.first.words.map((w) => w.hanja), known);
     expect(plan.last.words.map((w) => w.hanja), [
