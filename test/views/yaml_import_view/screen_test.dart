@@ -4,8 +4,10 @@ import 'dart:typed_data';
 import 'package:file_picker/file_picker.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:lingua_srs/languages/language_support.dart';
 import 'package:lingua_srs/providers/app_provider.dart';
 import 'package:lingua_srs/views/yaml_import_view.dart';
+import 'package:lingua_srs/widgets/lesson/import_language_row.dart';
 import 'package:lingua_srs/widgets/markdown/markdown_text_field.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -430,6 +432,176 @@ void main() {
       expectRead('JA', 'JA');
       expect(tester.takeException(), isNull);
     });
+  });
+
+  group('the lessons checked at first', () {
+    const pleco =
+        '// A\n学生[學生]\txue2sheng5\tnoun student\n'
+        '// B\n老师[老師]\tlao3shi1\tnoun teacher\n';
+    const markdown = {
+      'a.md': '# A\n\n## Vocabulary\n\n- 水 - water\n',
+      'b.md': '# B\n\n## Vocabulary\n\n- 茶 - tea\n',
+    };
+
+    Future<void> open(
+      WidgetTester tester,
+      Size size,
+      Map<String, String> files,
+    ) async {
+      tester.view.physicalSize = size;
+      tester.view.devicePixelRatio = 1;
+      // The test font is about twice as wide as a phone's.
+      tester.platformDispatcher.textScaleFactorTestValue = 0.5;
+      addTearDown(tester.view.reset);
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      FilePickerPlatform.instance = _FakePicker(files);
+      SharedPreferences.setMockInitialValues({
+        'lingua_srs_windows_legacy_migration_complete': true,
+      });
+      final provider = _ShownLanguage('zh-cn');
+      addTearDown(provider.dispose);
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 100)),
+      );
+      await tester.pumpWidget(
+        ChangeNotifierProvider<AppProvider>.value(
+          value: provider,
+          child: const MaterialApp(home: YamlImportView()),
+        ),
+      );
+      await tester.pumpAndSettle();
+    }
+
+    final checkAll = find.widgetWithText(TextButton, 'Check all');
+    final uncheckAll = find.widgetWithText(TextButton, 'Uncheck all');
+
+    Future<void> read(WidgetTester tester) async {
+      for (var i = 0; i < 100 && checkAll.evaluate().isEmpty; i++) {
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 50)),
+        );
+        await tester.pump(const Duration(milliseconds: 50));
+      }
+      await tester.pumpAndSettle();
+    }
+
+    // How many of the two lessons are checked, with the buttons to match.
+    void expectChecked(WidgetTester tester, Size size, int count) {
+      expect(
+        [
+          for (final box in tester.widgetList<Checkbox>(find.byType(Checkbox)))
+            box.value,
+        ].where((checked) => checked!),
+        hasLength(count),
+      );
+      expect(find.byType(Checkbox), findsNWidgets(2));
+      expect(
+        find.text(size.width < 700 ? 'Save $count' : 'Import $count Lessons'),
+        findsOneWidget,
+      );
+      expect(tester.widget<TextButton>(checkAll).enabled, count < 2);
+      expect(tester.widget<TextButton>(uncheckAll).enabled, count > 0);
+      expect(tester.takeException(), isNull);
+    }
+
+    Future<void> tapOn(WidgetTester tester, Finder finder) async {
+      await tester.tap(finder);
+      await tester.pumpAndSettle();
+    }
+
+    Finder filesButton(Size size) => size.width < 700
+        ? find.byTooltip(
+            'Import Markdown, YAML, or ZIP files, or a Pleco export (Chinese)',
+          )
+        : find.text('Files');
+
+    for (final size in const [Size(360, 640), Size(1440, 900)]) {
+      testWidgets('are all of them from an Import from file, at $size', (
+        tester,
+      ) async {
+        await open(tester, size, {'flash.txt': pleco});
+        await tapOn(tester, find.text('Import from'));
+        await tester.tap(find.text('Pleco flashcards (.txt)'));
+        await read(tester);
+        expectChecked(tester, size, 2);
+
+        await tapOn(tester, find.byType(Checkbox).first);
+        expectChecked(tester, size, 1);
+        await tapOn(tester, uncheckAll);
+        expectChecked(tester, size, 0);
+        await tapOn(tester, checkAll);
+        expectChecked(tester, size, 2);
+
+        // Another language reads the export again: still from the menu.
+        if (size.width < 700) await tapOn(tester, find.text('Editor'));
+        await pickLanguage(tester, 'zh-TW');
+        await read(tester);
+        expectChecked(tester, size, 2);
+      });
+
+      // By how the import was started, not by the app or the file type.
+      testWidgets('are all of them from any other entry, at $size', (
+        tester,
+      ) async {
+        await open(tester, size, markdown);
+        tester
+            .widget<ImportLanguageRow>(find.byType(ImportLanguageRow))
+            .onFormat(
+              const ImportFormat(
+                app: 'Another app',
+                name: 'Another app',
+                extensions: ['md'],
+              ),
+            );
+        await read(tester);
+        expectChecked(tester, size, 2);
+      });
+
+      testWidgets('are none from the file button, at $size', (tester) async {
+        for (final files in [
+          {'flash.txt': pleco},
+          markdown,
+        ]) {
+          await open(tester, size, files);
+          await tester.tap(filesButton(size));
+          await read(tester);
+          expectChecked(tester, size, 0);
+          await tester.pumpWidget(const SizedBox());
+        }
+      });
+
+      testWidgets('cannot be changed by the buttons while files are read or '
+          'imported, at $size', (tester) async {
+        await open(tester, size, markdown);
+        await tester.tap(filesButton(size));
+        await tester.pump();
+        await tester.pump();
+        // The list and its buttons come once the files are read.
+        if (size.width >= 700) {
+          // A phone shows it on the Editor tab.
+          expect(find.byType(LinearProgressIndicator), findsOneWidget);
+        }
+        expect(checkAll, findsNothing);
+        expect(uncheckAll, findsNothing);
+        await read(tester);
+
+        // With one checked, both would be enabled if not for the import.
+        await tapOn(tester, find.byType(Checkbox).first);
+        expectChecked(tester, size, 1);
+        await tester.tap(
+          find.text(size.width < 700 ? 'Save 1' : 'Import 1 Lessons'),
+        );
+        await tester.pump();
+        expect(tester.widget<TextButton>(checkAll).enabled, isFalse);
+        expect(tester.widget<TextButton>(uncheckAll).enabled, isFalse);
+        for (var i = 0; i < 10; i++) {
+          await tester.runAsync(
+            () => Future<void>.delayed(const Duration(milliseconds: 50)),
+          );
+          await tester.pump(const Duration(milliseconds: 50));
+        }
+      });
+    }
   });
 
   testWidgets('hides folder import where there are no desktop folders', (

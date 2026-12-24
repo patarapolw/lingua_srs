@@ -56,6 +56,14 @@ abstract class _YamlImportViewStateBase extends State<YamlImportView>
 
   final Set<String> _selectedDirectoryPaths = {};
 
+  bool get _allFilesChecked => _directoryFiles.every(
+    (file) => _selectedDirectoryPaths.contains(file.sourceKey),
+  );
+
+  void _checkAllFiles() => _selectedDirectoryPaths.addAll(
+    _directoryFiles.map((file) => file.sourceKey),
+  );
+
   List<String> _directoryErrors = [];
 
   int _directorySkipped = 0;
