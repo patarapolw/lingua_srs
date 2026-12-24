@@ -281,7 +281,67 @@ async function importLanguage(app) {
   expect(cut.length === 0, `past the screen's edge:\n  ${[...new Set(cut)].join('\n  ')}`);
 }
 
+/// A typed lesson with a verb that has no sentence, whose card is previewed
+/// as the import leaves it: word to meaning, not the cloze card. Then a
+/// picked dictionary export (Pleco's text, the one a file can be) with words
+/// it has no meaning for: the note naming them, and the count on the
+/// lesson's line. Screenshots both, and fails if one never shows or
+/// anything reaches past the window's edge.
+async function dictionaryRules(app) {
+  const narrow = app.page.viewportSize().width < 700;
+  await app.tap('Add Lessons');
+  const opener = app.button('Tap to write Markdown');
+  const at = await opener.boundingBox();
+  await app.tap('Tap to write Markdown');
+  if (app.touch) await app.page.touchscreen.tap(at.x + 40, at.y + 40);
+  else await app.page.mouse.click(at.x + 40, at.y + 40);
+  await app.page.waitForTimeout(300);
+  // Words no sample has, nor any sample's sentence.
+  await app.page.keyboard.insertText(
+    '---\ntarget: ja\nmeaning: en\nvocabulary:\n  verbs:\n' +
+      '    - target: 羽ばたく\n      reading: はばたく\n      meaning: to flap wings\n' +
+      '    - target: 囁く\n      reading: ささやく\n      meaning: to whisper\n' +
+      '      examples:\n        - target: "耳元で**囁いた**。"\n' +
+      '          meaning: "She **whispered** in my ear."\n' +
+      '---\n# Cards\n',
+  );
+  await app.page.waitForTimeout(1500);
+  if (narrow) await app.tap('Words', { role: 'tab', exact: true, settle: 1000 });
+  await app.text('Card: JA ➔ EN');
+  await app.text('Card: EN ➔ JA');
+  await app.shot('cards');
+  const cut = await app.overflowing();
+
+  const [chooser] = await Promise.all([
+    app.page.waitForEvent('filechooser'),
+    app.tap(narrow ? 'Import Markdown, YAML' : 'Files'),
+  ]);
+  await chooser.setFiles([
+    {
+      name: 'flash.txt',
+      mimeType: 'text/plain',
+      buffer: Buffer.from(
+        '// Verbs\n采取[採取]\tcai3qu3\tverb adopt; take\n' +
+          '畅谈[暢談]\tchang4tan2\t\n孕育[孕育]\tyun4yu4\t\n',
+      ),
+    },
+  ]);
+  await app.page.waitForTimeout(1500);
+  // The note can be selected, so the browser gets no text for it: its words
+  // are checked in test/views/yaml_import_view/screen_test.dart.
+  await app.page.getByLabel(/2 without a meaning/).first().waitFor();
+  await app.shot('note');
+  cut.push(...(await app.overflowing()));
+  expect(cut.length === 0, `past the screen's edge:\n  ${[...new Set(cut)].join('\n  ')}`);
+}
+
 export const checks = {
+  'phone-dictionary-rules': dictionaryRules,
+  'phone-dark-dictionary-rules': dictionaryRules,
+  'fold-dictionary-rules': dictionaryRules,
+  'fold-side-dictionary-rules': dictionaryRules,
+  'desktop-dictionary-rules': dictionaryRules,
+  'desktop-dark-dictionary-rules': dictionaryRules,
   'phone-import-language': importLanguage,
   'phone-dark-import-language': importLanguage,
   'fold-import-language': importLanguage,

@@ -282,6 +282,7 @@ mixin _ScreenArea on _YamlImportViewStateBase {
               ? ImportPreviewList(
                   preview: _previewResult!,
                   savedWords: _savedWords,
+                  withoutCloze: _withoutCloze,
                   leading: [
                     // A phone's tab already names it.
                     if (!narrow) ...[
