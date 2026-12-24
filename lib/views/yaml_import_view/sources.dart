@@ -118,6 +118,7 @@ mixin _SourcesArea on _YamlImportViewStateBase {
       var parseResult = await _parsePickedMarkdownSourcesInBackground(
         sources,
         importedSources,
+        exportLanguage: _importLanguage,
       );
       if (!mounted) return;
       final lessonless = _lessonlessFiles(
@@ -128,6 +129,7 @@ mixin _SourcesArea on _YamlImportViewStateBase {
         parseResult = await _parsePickedMarkdownSourcesInBackground(
           sources,
           importedSources,
+          exportLanguage: _importLanguage,
           reimport: lessonless,
         );
       }
@@ -137,6 +139,7 @@ mixin _SourcesArea on _YamlImportViewStateBase {
         parseResult = await _parsePickedMarkdownSourcesInBackground(
           sources,
           importedSources,
+          exportLanguage: _importLanguage,
           reimport: lessonless,
           languages: languages,
         );
@@ -322,6 +325,7 @@ mixin _SourcesArea on _YamlImportViewStateBase {
         await _parsePickedMarkdownSourcesInBackground(
           files,
           importedSources,
+          exportLanguage: _importLanguage,
           reimport: reimport,
           languages: languages,
         ),

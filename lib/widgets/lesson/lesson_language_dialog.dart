@@ -28,6 +28,8 @@ class LessonLanguageDialog extends StatefulWidget {
 
   /// The languages offered first. Korean, Japanese and Chinese are listed
   /// though their script usually decides, for text that doesn't show it.
+  /// Languages written right to left (Arabic, Hebrew) are left out, since
+  /// the app doesn't lay them out yet (#12); their codes can be entered.
   static const choices = [
     'es',
     'fr',
@@ -39,11 +41,11 @@ class LessonLanguageDialog extends StatefulWidget {
     'vi',
     'id',
     'tr',
-    'ar',
     'ko',
     'ja',
     'zh-CN',
     'zh-TW',
+    'yue',
   ];
 
   /// [code] cleaned up as a language tag (`zh-tw` → `zh-TW`), or null when

@@ -322,6 +322,7 @@ Future<MarkdownDirectoryResult> _parsePickedMarkdownSourcesInBackground(
   Map<String, String> importedSources, {
   Set<String> reimport = const {},
   Map<String, String> languages = const {},
+  String? exportLanguage,
 }) => PerfLog.time(
   'import.read',
   () => _inBackground(
@@ -330,6 +331,7 @@ Future<MarkdownDirectoryResult> _parsePickedMarkdownSourcesInBackground(
       importedSources,
       reimport: reimport,
       languages: languages,
+      exportLanguage: exportLanguage,
     ),
   ),
   always: true,
@@ -353,12 +355,15 @@ Set<String> _lessonlessFiles(
 /// ([PlecoFlashcards]) that were picked or dropped. A file
 /// that has not changed since it was imported is counted, not offered,
 /// unless its source key is in [reimport]. [languages] gives the language,
-/// by source key, of files that don't say or show their own.
+/// by source key, of files that don't say or show their own, and
+/// [exportLanguage] the one the import screen shows, which says the region
+/// of another app's export.
 MarkdownDirectoryResult parsePickedMarkdownSources(
   List<PickedMarkdownSource> sources,
   Map<String, String> importedSources, {
   Set<String> reimport = const {},
   Map<String, String> languages = const {},
+  String? exportLanguage,
 }) {
   final unknownLanguage = <UnknownLanguageFile>[];
   final scriptLanguage = <ScriptLanguageFile>[];
@@ -485,7 +490,10 @@ MarkdownDirectoryResult parsePickedMarkdownSources(
             'Only Pleco flashcard exports can be imported from XML.',
           );
         }
-        for (final file in PlecoFlashcards.read(text)) {
+        for (final file in PlecoFlashcards.read(
+          text,
+          language: exportLanguage,
+        )) {
           parseMarkdown(
             '${source.name}/${file.path}',
             plecoSourceKey(file.path),

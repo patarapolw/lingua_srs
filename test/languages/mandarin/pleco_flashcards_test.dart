@@ -46,6 +46,43 @@ void main() {
     expect(PlecoFlashcards.isExport('<rss></rss>'), isFalse);
   });
 
+  test('for Taiwan, the word is the traditional headword, apart from the '
+      'Mainland one', () {
+    final export = _export([
+      _card(
+        '学生',
+        'xue2sheng5',
+        'noun student',
+        traditional: '學生',
+        scoreinfo:
+            '<scoreinfo score="400" difficulty="100" history="5" reviewed="1" '
+            'firstreviewedtime="1790000000" lastreviewedtime="1790000000"/>',
+      ),
+    ]);
+    final taiwan = PlecoFlashcards.read(export, language: 'zh-TW').single;
+    expect(taiwan.path, 'Pleco (Taiwan)/Uncategorized.md');
+    expect(taiwan.folders, ['Pleco (Taiwan)']);
+    final lesson = YamlParserService.parseLessonYaml(taiwan.contents).lesson;
+    expect(lesson.languageKey, 'zh-tw');
+    final word = lesson.vocabularies.single;
+    expect(word.targetWord, '學生');
+    expect(word.simplified, '学生');
+    expect(word.reading, 'xuésheng');
+    // Its progress is found by its own id.
+    expect(taiwan.reviews.single.vocabId, word.id);
+
+    // Any other language, and none, is Mainland Mandarin as before.
+    for (final language in [null, 'zh-CN', 'zh-SG', 'yue', 'zh-HK', 'ko']) {
+      final mainland = PlecoFlashcards.read(export, language: language).single;
+      expect(mainland.path, 'Pleco/Uncategorized.md', reason: '$language');
+      final entry = _only(mainland);
+      expect(entry['target'], '学生');
+      expect(entry['traditional'], '學生');
+      expect(entry['id'], isNot(word.id));
+      expect(mainland.contents, contains('"zh-CN"'));
+    }
+  });
+
   group('lessons', () {
     test('one per category, in a Pleco folder', () {
       final files = PlecoFlashcards.read(

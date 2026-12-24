@@ -87,6 +87,41 @@ void main() {
       expect(picker.extensions, ['xml']);
     });
 
+    testWidgets('is read for the region picked, again when it changes', (
+      tester,
+    ) async {
+      FilePickerPlatform.instance = _FakePicker({
+        'flash.xml':
+            '<plecoflash><cards><card><entry>'
+            '<headword charset="sc">学生</headword>'
+            '<headword charset="tc">學生</headword>'
+            '<pron>xue2sheng5</pron><defn>noun student</defn>'
+            '</entry></card></cards></plecoflash>',
+      });
+      await open(tester, 'zh-tw');
+      Future<void> read() async {
+        for (var i = 0; i < 20; i++) {
+          await tester.runAsync(
+            () => Future<void>.delayed(const Duration(milliseconds: 50)),
+          );
+          await tester.pump(const Duration(milliseconds: 50));
+        }
+        await tester.pumpAndSettle();
+      }
+
+      await tester.tap(find.text('Import from'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Pleco flashcards (.xml)'));
+      await read();
+      expect(find.textContaining('ZH-TW · Pleco (Taiwan) · '), findsOneWidget);
+
+      await tester.tap(find.text('Editor'));
+      await tester.pumpAndSettle();
+      await pickLanguage(tester, 'zh-CN');
+      await read();
+      expect(find.textContaining('ZH-CN · Pleco · '), findsOneWidget);
+    });
+
     testWidgets('is only in the tooltip for another language, or none', (
       tester,
     ) async {
@@ -261,6 +296,9 @@ void main() {
         ];
         expect(items.take(4 + next.length), [...official, ...next]);
         expect(items.toSet(), hasLength(items.length));
+        expect(items, contains('yue'));
+        // Not laid out right to left yet: by its code only.
+        expect(items, isNot(contains('ar')));
         await tester.pumpWidget(const SizedBox());
       }
     });

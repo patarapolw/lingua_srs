@@ -3,6 +3,7 @@ import 'dart:math';
 
 import 'package:xml/xml.dart';
 
+import '../../models/lesson.dart';
 import '../../models/srs_card.dart';
 import '../../services/study/imported_review.dart';
 import 'pinyin.dart';
@@ -20,6 +21,12 @@ abstract final class PlecoFlashcards {
   /// The folder all the lessons go in.
   static const folder = 'Pleco';
 
+  /// The folder of Taiwan Mandarin's lessons. Apart from [folder], as their
+  /// words' ids are from the others' ([PlecoCard.fromXml]): the regions are
+  /// learned apart, so importing for one leaves the other's lessons and
+  /// progress as they are.
+  static const taiwanFolder = 'Pleco (Taiwan)';
+
   /// Hashed with each lesson made from an export, and changed when importing
   /// one does more than before, so the lessons of an export imported before
   /// are offered again: picking the same export once more brings the
@@ -36,8 +43,14 @@ abstract final class PlecoFlashcards {
   /// The lesson files of the export [xmlText], in the order of its
   /// categories as they first come up, then the cards in no category.
   ///
+  /// [language] is the one lessons are imported in. For Taiwan Mandarin
+  /// they are `zh-TW`, with the traditional headwords; for any other they
+  /// are `zh-CN`, with the simplified ones.
+  ///
   /// Throws a [FormatException] when it is not a Pleco export.
-  static List<PlecoLessonFile> read(String xmlText) {
+  static List<PlecoLessonFile> read(String xmlText, {String? language}) {
+    final taiwan =
+        language != null && Lesson.languageKeyOf(language) == 'zh-tw';
     final XmlDocument document;
     try {
       document = XmlDocument.parse(xmlText);
@@ -51,7 +64,7 @@ abstract final class PlecoFlashcards {
     final byCategory = <String, List<PlecoCard>>{};
     final uncategorized = <PlecoCard>[];
     for (final element in root.findAllElements('card')) {
-      final card = PlecoCard.fromXml(element);
+      final card = PlecoCard.fromXml(element, taiwan: taiwan);
       if (card == null) continue;
       if (card.categories.isEmpty) uncategorized.add(card);
       for (final category in card.categories) {
@@ -60,9 +73,9 @@ abstract final class PlecoFlashcards {
     }
     return [
       for (final entry in byCategory.entries)
-        ..._lessonFiles(entry.key.split('/'), entry.value),
+        ..._lessonFiles(entry.key.split('/'), entry.value, taiwan: taiwan),
       if (uncategorized.isNotEmpty)
-        ..._lessonFiles(const ['Uncategorized'], uncategorized),
+        ..._lessonFiles(const ['Uncategorized'], uncategorized, taiwan: taiwan),
     ];
   }
 
@@ -70,8 +83,10 @@ abstract final class PlecoFlashcards {
   /// holding [cards].
   static List<PlecoLessonFile> _lessonFiles(
     List<String> path,
-    List<PlecoCard> cards,
-  ) {
+    List<PlecoCard> cards, {
+    required bool taiwan,
+  }) {
+    final folder = taiwan ? taiwanFolder : PlecoFlashcards.folder;
     final parts = [
       for (final part in path)
         if (part.trim().isNotEmpty) part.trim(),
@@ -84,6 +99,7 @@ abstract final class PlecoFlashcards {
           fileName: name,
           title: name,
           cards: cards,
+          taiwan: taiwan,
         ),
       ];
     }
@@ -100,6 +116,7 @@ abstract final class PlecoFlashcards {
                 '${first.padLeft(width, '0')}-${last.padLeft(width, '0')}',
             title: '$name ($first–$last)',
             cards: cards.sublist(start, end),
+            taiwan: taiwan,
           );
         }(),
     ];
@@ -113,6 +130,7 @@ abstract final class PlecoFlashcards {
     required String fileName,
     required String title,
     required List<PlecoCard> cards,
+    required bool taiwan,
   }) {
     final vocabulary = <String, List<Map<String, Object>>>{};
     for (final card in cards) {
@@ -120,7 +138,7 @@ abstract final class PlecoFlashcards {
     }
     final frontMatter = const JsonEncoder.withIndent('  ').convert({
       'title': title,
-      'target': 'zh-CN',
+      'target': taiwan ? 'zh-TW' : 'zh-CN',
       // Pleco's definitions are in English.
       'meaning': 'en',
       'vocabulary': vocabulary,
@@ -192,6 +210,10 @@ class PlecoCard {
 
   final ImportedReview? review;
 
+  /// Whether it is for a Taiwan Mandarin lesson, whose word is the
+  /// traditional headword.
+  final bool taiwan;
+
   PlecoCard({
     required this.simplified,
     required this.traditional,
@@ -201,10 +223,13 @@ class PlecoCard {
     required this.id,
     required this.categories,
     this.review,
+    this.taiwan = false,
   });
 
-  /// The card [element] (`<card>`), or null when it has no headword.
-  static PlecoCard? fromXml(XmlElement element) {
+  /// The card [element] (`<card>`), or null when it has no headword. With
+  /// [taiwan] its id is another than the same card's in a Mainland lesson:
+  /// words with one id are one word, with one way of writing it.
+  static PlecoCard? fromXml(XmlElement element, {bool taiwan = false}) {
     final entry = element.getElement('entry');
     if (entry == null) return null;
     String? headword(String charset) => entry
@@ -221,9 +246,10 @@ class PlecoCard {
     final dictref = element.getElement('dictref');
     final dictId = dictref?.getAttribute('dictid');
     final entryId = dictref?.getAttribute('entryid');
+    final idPrefix = taiwan ? 'pleco-tw' : 'pleco';
     final id = dictId != null && entryId != null
-        ? 'pleco-$dictId-$entryId'
-        : 'pleco-$simplified-${pron.replaceAll('//', '')}';
+        ? '$idPrefix-$dictId-$entryId'
+        : '$idPrefix-$simplified-${pron.replaceAll('//', '')}';
     final rawDefinition = (entry.getElement('defn')?.innerText ?? '')
         .replaceAll('\r', '')
         .trim();
@@ -245,6 +271,7 @@ class PlecoCard {
             category.trim(),
       ],
       review: _review(id, element.getElement('scoreinfo')),
+      taiwan: taiwan,
     );
   }
 
@@ -253,12 +280,17 @@ class PlecoCard {
 
   Map<String, Object> toYaml() => {
     'id': id,
-    'target': simplified,
+    'target': taiwan ? traditional : simplified,
     if (pinyin.isNotEmpty) 'pinyin': pinyin,
-    if (traditional != simplified) 'traditional': traditional,
+    if (traditional != simplified)
+      if (taiwan) 'simplified': simplified else 'traditional': traditional,
     'meaning': definition.meaning,
     if (rawDefinition.isNotEmpty)
-      'notes': PlecoDefinition.note(rawDefinition, {simplified, traditional}),
+      'notes': PlecoDefinition.note(rawDefinition, {
+        if (taiwan) traditional,
+        simplified,
+        traditional,
+      }),
     if (definition.examples.isNotEmpty)
       'examples': [
         for (final example in definition.examples)
