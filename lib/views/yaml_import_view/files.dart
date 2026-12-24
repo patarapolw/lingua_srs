@@ -30,6 +30,18 @@ class MarkdownImportFile {
     this.fromExport = false,
   });
 
+  /// This file with [reviews] in place of its own.
+  MarkdownImportFile withReviews(List<ImportedReview> reviews) =>
+      MarkdownImportFile(
+        path: path,
+        sourceKey: sourceKey,
+        sourceHash: sourceHash,
+        preview: preview,
+        filePath: filePath,
+        reviews: reviews,
+        fromExport: fromExport,
+      );
+
   /// The words of an export that came without a meaning: the export had no
   /// definition for them (#412).
   List<VocabItem> get wordsWithoutMeaning => fromExport
@@ -351,8 +363,8 @@ Set<String> _lessonlessFiles(
       result.unchangedKeys[index],
 };
 
-/// Reads Markdown files, ZIP archives and Pleco flashcard exports
-/// ([PlecoFlashcards]) that were picked or dropped. A file
+/// Reads Markdown files, ZIP archives and Pleco flashcard exports, as XML or
+/// text ([PlecoFlashcards]), that were picked or dropped. A file
 /// that has not changed since it was imported is counted, not offered,
 /// unless its source key is in [reimport]. [languages] gives the language,
 /// by source key, of files that don't say or show their own, and
@@ -460,6 +472,27 @@ MarkdownDirectoryResult parsePickedMarkdownSources(
     }
   }
 
+  void addExport(
+    PickedMarkdownSource source,
+    List<PlecoLessonFile> files,
+    String Function(String path) keyOf,
+  ) {
+    for (final file in files) {
+      parseMarkdown(
+        '${source.name}/${file.path}',
+        keyOf(file.path),
+        file.contents,
+        defaultTitle: null,
+        requireLessonMarkdown: true,
+        hierarchyPath: file.path,
+        unitTitle: joinHierarchyPath(file.folders),
+        hashed: '${PlecoFlashcards.importVersion}${file.reviewsDigest}',
+        reviews: file.reviews,
+        fromExport: true,
+      );
+    }
+  }
+
   for (final source in sources) {
     try {
       if (source.name.toLowerCase().endsWith('.zip')) {
@@ -490,23 +523,21 @@ MarkdownDirectoryResult parsePickedMarkdownSources(
             'Only Pleco flashcard exports can be imported from XML.',
           );
         }
-        for (final file in PlecoFlashcards.read(
-          text,
-          language: exportLanguage,
-        )) {
-          parseMarkdown(
-            '${source.name}/${file.path}',
-            plecoSourceKey(file.path),
-            file.contents,
-            defaultTitle: null,
-            requireLessonMarkdown: true,
-            hierarchyPath: file.path,
-            unitTitle: joinHierarchyPath(file.folders),
-            hashed: '${PlecoFlashcards.importVersion}${file.reviewsDigest}',
-            reviews: file.reviews,
-            fromExport: true,
-          );
-        }
+        addExport(
+          source,
+          PlecoFlashcards.read(text, language: exportLanguage),
+          plecoSourceKey,
+        );
+      } else if (source.name.toLowerCase().endsWith('.txt') &&
+          PlecoText.isExport(_decodedText(source.bytes))) {
+        addExport(
+          source,
+          PlecoFlashcards.readText(
+            utf8.decode(source.bytes),
+            language: exportLanguage,
+          ),
+          plecoTextSourceKey,
+        );
       } else {
         final pathParts = source.name.split(RegExp(r'[/\\]'));
         final filename = pathParts.last;
@@ -693,6 +724,11 @@ String zipEntrySourceKey(String path) => 'zip:${path.replaceAll('\\', '/')}';
 /// later export of the same cards is skipped where nothing changed.
 String plecoSourceKey(String path) => 'pleco:$path';
 
+/// [plecoSourceKey] for a Pleco text export, whose lessons are the same but
+/// for what the format leaves out: kept apart, so that importing one format
+/// doesn't offer the other again.
+String plecoTextSourceKey(String path) => 'pleco-text:$path';
+
 /// The key a folder file's import is remembered by: its path with `/`
 /// between folders, and lowercase on Windows, where names ignore case.
 String markdownSourceKey(String path) {
@@ -788,3 +824,37 @@ List<String> exportedWordIds(Iterable<MarkdownImportFile> files) => [
     if (file.fromExport)
       for (final vocab in file.preview.lesson.vocabularies) vocab.id,
 ];
+
+/// Gives the words of [imports] that came from another app's export the ids
+/// they were saved with, from its other format
+/// ([AppProvider.matchExportedWords]), and their reviews with them.
+void matchExportedWords(
+  AppProvider provider,
+  List<MarkdownImportFile> imports,
+) {
+  final ids = provider.matchExportedWords([
+    for (final file in imports)
+      if (file.fromExport) file.preview,
+  ]);
+  if (ids.isEmpty) return;
+  for (final (index, file) in imports.indexed) {
+    if (file.reviews.isEmpty) continue;
+    imports[index] = file.withReviews([
+      for (final review in file.reviews)
+        if (ids[review.vocabId] case final id?) review.forWord(id) else review,
+    ]);
+  }
+}
+
+/// The text of [bytes], a `.txt` file, or a [FormatException] that says what
+/// to do when it isn't UTF-8: Pleco exports other encodings too.
+String _decodedText(List<int> bytes) {
+  try {
+    return utf8.decode(bytes);
+  } on FormatException {
+    throw const FormatException(
+      'The file is not UTF-8 text. Save or export it again as UTF-8 (in '
+      'Pleco, under Text encoding).',
+    );
+  }
+}

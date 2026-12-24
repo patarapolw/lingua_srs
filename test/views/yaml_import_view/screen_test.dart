@@ -77,12 +77,24 @@ void main() {
 
       expect(
         tester.widget<Text>(hint).data,
-        'Or use Import from, above, for Pleco flashcards (Traditional, .xml).',
+        'Or use Import from, above, for Pleco.',
       );
       expect(tooltip, findsOneWidget);
       await tester.tap(find.text('Import from'));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Pleco flashcards (Traditional, .xml)'));
+      // The text first; the XML says it is the one with progress.
+      final text = find.text('Pleco flashcards (Traditional, .txt)');
+      final xml = find.text(
+        'Pleco flashcards with progress (Traditional, .xml)',
+      );
+      expect(tester.getTopLeft(text).dy, lessThan(tester.getTopLeft(xml).dy));
+      await tester.tap(text);
+      await tester.pumpAndSettle();
+      expect(picker.extensions, ['txt']);
+
+      await tester.tap(find.text('Import from'));
+      await tester.pumpAndSettle();
+      await tester.tap(xml);
       await tester.pumpAndSettle();
       expect(picker.extensions, ['xml']);
     });
@@ -111,7 +123,9 @@ void main() {
 
       await tester.tap(find.text('Import from'));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Pleco flashcards (Traditional, .xml)'));
+      await tester.tap(
+        find.text('Pleco flashcards with progress (Traditional, .xml)'),
+      );
       await read();
       expect(find.textContaining('ZH-TW · Pleco (Taiwan) · '), findsOneWidget);
 
@@ -124,7 +138,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(
         tester.widget<Text>(hint).data,
-        'Or use Import from, above, for Pleco flashcards (.xml).',
+        'Or use Import from, above, for Pleco.',
       );
     });
 

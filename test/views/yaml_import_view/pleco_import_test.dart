@@ -100,6 +100,18 @@ void main() {
     expect(exportedWordIds(markdown.imports), isEmpty);
   });
 
+  test('a text export that is not UTF-8 says how to export it', () {
+    final result = parsePickedMarkdownSources([
+      const PickedMarkdownSource(
+        name: 'flash.txt',
+        sourceKey: 'file:///flash.txt',
+        bytes: [0xFF, 0xFE, 0x66, 0x5B], // UTF-16
+      ),
+    ], const {});
+    expect(result.imports, isEmpty);
+    expect(result.errors.single, contains('again as UTF-8'));
+  });
+
   test('a later export is skipped where neither words nor reviews changed', () {
     final first = parsePickedMarkdownSources([
       _export([
@@ -272,6 +284,132 @@ void main() {
         ]);
       },
     );
+
+    group('the text export and the XML of the same cards', () {
+      PickedMarkdownSource text([String more = '']) => PickedMarkdownSource(
+        name: 'flash.txt',
+        sourceKey: 'file:///flash.txt',
+        bytes: utf8.encode(
+          '\uFEFF// A\r\n'
+          '学生[学生]\txue2sheng5\tnoun student\r\n'
+          '老师[老师]\tlao3shi1\tnoun teacher\r\n$more',
+        ),
+      );
+      PickedMarkdownSource xml({String student = 'noun student'}) => _export([
+        ('学生', 'xue2sheng5', student, 'A', null),
+        ('老师', 'lao3shi1', 'noun teacher', 'A', reviewed),
+      ]);
+
+      Future<void> importFrom(
+        AppProvider provider,
+        PickedMarkdownSource source, {
+        String? language,
+      }) async {
+        final result = parsePickedMarkdownSources(
+          [source],
+          const {},
+          exportLanguage: language,
+        );
+        expect(result.errors, isEmpty);
+        final files = result.imports;
+        matchExportedWords(provider, files);
+        // Nothing to ask about: they are the words saved before.
+        expect(
+          await provider.duplicatesBeforeImport([
+            for (final file in files) file.preview,
+          ]),
+          isEmpty,
+        );
+        await provider.importLessonFiles(
+          [for (final file in files) file.preview],
+          reviews: [for (final file in files) ...file.reviews],
+          exported: exportedWordIds(files),
+        );
+      }
+
+      List<(String, int)> words(AppProvider provider) => [
+        for (final lesson in provider.lessons)
+          for (final word in lesson.vocabularies)
+            (word.targetWord, word.cardTargetToNative.repetitions),
+      ];
+
+      test('are the same words: the text after the XML keeps the progress and '
+          'adds the new ones', () async {
+        final provider = await loaded();
+        // Pleco's dictionary has changed the definition since.
+        await importFrom(provider, xml(student: 'noun pupil'));
+        expect(words(provider), [('学生', 0), ('老师', 1)]);
+
+        await importFrom(
+          provider,
+          text('冷静[冷静]\tleng3jing4\tadjective calm\r\n'),
+        );
+
+        expect(provider.lessons, hasLength(1));
+        expect(words(provider), [('学生', 0), ('老师', 1), ('冷静', 0)]);
+        expect(
+          provider.lessons.single.vocabularies.first.translation,
+          'student',
+        );
+      });
+
+      test('the XML after the text brings the progress to its words', () async {
+        final provider = await loaded();
+        await importFrom(provider, text());
+        expect(words(provider), [('学生', 0), ('老师', 0)]);
+
+        await importFrom(provider, xml());
+
+        expect(words(provider), [('学生', 0), ('老师', 1)]);
+      });
+
+      test('a word read another way, or of the other region, is another '
+          'word', () async {
+        final provider = await loaded();
+        await importFrom(
+          provider,
+          _export([
+            ('行', 'hang2', 'noun row', 'A', reviewed),
+            ('有趣', 'you3qu4', 'adjective interesting', 'A', reviewed),
+          ]),
+        );
+        PickedMarkdownSource other(String line) => PickedMarkdownSource(
+          name: 'flash.txt',
+          sourceKey: 'file:///flash.txt',
+          bytes: utf8.encode('// A\n$line\n'),
+        );
+
+        await importFrom(provider, other('行[行]\txing2\tverb go'));
+        expect(words(provider), [('行', 1), ('有趣', 1), ('行', 0)]);
+
+        await importFrom(
+          provider,
+          other('有趣[有趣]\tyou3qu4\tadjective interesting'),
+          language: 'zh-TW',
+        );
+        expect(provider.lessons.map((lesson) => lesson.languageKey), [
+          'zh-cn',
+          'zh-tw',
+        ]);
+        expect(words(provider).last, ('有趣', 0));
+      });
+
+      test('are remembered apart, so neither offers the other again', () {
+        final saved = {
+          for (final source in [text(), xml()])
+            for (final file in parsePickedMarkdownSources([
+              source,
+            ], const {}).imports)
+              file.sourceKey: file.sourceHash,
+        };
+        expect(saved, hasLength(2));
+        for (final source in [text(), xml()]) {
+          final again = parsePickedMarkdownSources([source], saved);
+          expect(again.imports, isEmpty);
+          expect(again.unchanged, 1);
+        }
+      });
+    });
 
     test('a fresh import makes lessons with no text, so Regroup words loses '
         'none; a lesson that has text keeps it', () async {
