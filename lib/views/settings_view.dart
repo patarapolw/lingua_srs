@@ -14,6 +14,7 @@ import 'package:provider/provider.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../languages/japanese/jmdict/jmdict_store.dart';
+import '../languages/korean/krdict/krdict_store.dart';
 import '../providers/app_provider.dart';
 import '../services/perf_log.dart';
 import '../services/storage/backup_schedule.dart';
@@ -2262,6 +2263,20 @@ class _SettingsViewState extends State<SettingsView> {
       trailing: const Icon(Icons.open_in_new),
       onTap: () => launchUrl(
         Uri.parse(JmdictStore.examplesLicenceUrl),
+        mode: LaunchMode.externalApplication,
+      ),
+    ),
+    ListTile(
+      key: const ValueKey('krdict-credit'),
+      contentPadding: EdgeInsets.zero,
+      title: const Text('Korean Basic Dictionary (한국어기초사전)'),
+      subtitle: const Text(
+        'By the National Institute of Korean Language, used under CC BY-SA '
+        '2.0 KR.',
+      ),
+      trailing: const Icon(Icons.open_in_new),
+      onTap: () => launchUrl(
+        Uri.parse(KrdictStore.licenceUrl),
         mode: LaunchMode.externalApplication,
       ),
     ),

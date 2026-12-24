@@ -7,6 +7,8 @@ import 'korean_ai_questions.dart';
 import 'korean_sentence_forms.dart';
 import 'korean_text_search.dart';
 import 'korean_word_forms.dart';
+import 'krdict/krdict_lessons.dart';
+import 'krdict/krdict_view.dart';
 
 /// Korean: a word's Hangul is how it is read, and its Hanja how a
 /// Sino-Korean word is written.
@@ -15,6 +17,16 @@ class KoreanSupport extends LanguageSupport {
 
   /// Whether [text] has Hangul in it.
   static bool isWrittenIn(String text) => Scripts.hangul.hasMatch(text);
+
+  /// The Korean Basic Dictionary makes lessons of the words that have the
+  /// tags picked ([KrdictView]).
+  @override
+  List<ImportFormat> importFormats(String language) => const [
+    ImportFormat.dictionary(
+      name: KrdictLessons.folder,
+      generate: KrdictView.open,
+    ),
+  ];
 
   @override
   LessonExample lessonExample(String language) => const LessonExample(

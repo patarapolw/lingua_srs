@@ -2,7 +2,7 @@ import 'dart:io';
 
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:lingua_srs/languages/japanese/jmdict/jmdict_platform.dart'
+import 'package:lingua_srs/services/dictionary/dictionary_platform.dart'
     as platform;
 import 'package:lingua_srs/languages/japanese/jmdict/jmdict_store.dart';
 

@@ -73,7 +73,7 @@ flutter run -d <device id>        # Android; windows; chrome (web demo)
 
 ## Credits
 
-Japanese lessons can be made from [JMdict](https://www.edrdg.org/wiki/index.php/JMdict-EDICT_Dictionary_Project), the property of the [Electronic Dictionary Research and Development Group](https://www.edrdg.org/edrdg/licence.html), used under the Group's licence (CC BY-SA 4.0). The example sentences in those lessons are from the [Tatoeba Project](https://tatoeba.org/en/terms_of_use), used under CC BY 2.0 FR; each links to its page there, which names its author. The app's own code is under the [MIT License](LICENSE).
+Japanese lessons can be made from [JMdict](https://www.edrdg.org/wiki/index.php/JMdict-EDICT_Dictionary_Project), the property of the [Electronic Dictionary Research and Development Group](https://www.edrdg.org/edrdg/licence.html), used under the Group's licence (CC BY-SA 4.0). The example sentences in those lessons are from the [Tatoeba Project](https://tatoeba.org/en/terms_of_use), used under CC BY 2.0 FR; each links to its page there, which names its author. Korean lessons can be made from the [Korean Basic Dictionary](https://krdict.korean.go.kr/) (한국어기초사전) of the National Institute of Korean Language, used under [CC BY-SA 2.0 KR](https://krdict.korean.go.kr/kor/kboardPolicy/copyRightTermsInfo). The app's own code is under the [MIT License](LICENSE).
 
 ## Docs
 

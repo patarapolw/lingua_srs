@@ -844,6 +844,28 @@ vocabulary:
       findsOneWidget,
     );
   });
+
+  testWidgets('About credits the Korean Basic Dictionary, as its licence '
+      'asks', (tester) async {
+    final provider = await loadedProvider(tester);
+    await pumpWith(tester, provider, const SettingsView());
+    final credit = find.byKey(const ValueKey('krdict-credit'));
+    await tester.scrollUntilVisible(
+      credit,
+      300,
+      scrollable: find.byType(Scrollable).first,
+    );
+    for (final text in [
+      'Korean Basic Dictionary',
+      'National Institute of Korean Language',
+      'CC BY-SA 2.0 KR',
+    ]) {
+      expect(
+        find.descendant(of: credit, matching: find.textContaining(text)),
+        findsOneWidget,
+      );
+    }
+  });
 }
 
 class _NoSink implements PerfLogSink {

@@ -59,15 +59,17 @@ Flutter draws the whole page itself with CanvasKit, with its own fonts, so a pho
 
 Flutter puts its widgets in the page as elements with a role and a name (its semantics) once asked to: the script clicks its hidden *Enable accessibility* element, or taps it on a phone. Buttons are found by name, as a screen reader would.
 
-## The dictionary it hosts
+## The dictionaries it hosts
 
 The apps and the demo download JMdict from the demo's site, `https://lingua-srs.polv.cc/dictionaries/`: a browser can't read it from JMdict's own, so the apps use the demo's copy too. `tool/jmdict/fetch.sh` downloads the newest from `www.edrdg.org` at each deploy, in the edition with example sentences (`JMdict_e_examp.gz`), and converts it with `tool/jmdict/build.dart` to `jmdict.jsonl.gz` (about 10 MB), with its date, size and SHA-256 in `jmdict.json`. When JMdict's site is down, it keeps the copy already deployed; with neither, the deploy fails rather than take the dictionary away. A download it can't convert fails the deploy too, rather than keep the old copy and hide the bug. JMdict's [licence](https://www.edrdg.org/edrdg/licence.html) (CC BY-SA 4.0) asks for the newest version at least once a month, so `web-demo.yml` also deploys every Monday. It covers the converted files and the lessons made from them, not the app's code, which stays under the MIT licence. It also asks for the credit on the JMdict page, in *Settings → About* and in the README.
 
 The example sentences are from the Tatoeba Project, under CC BY 2.0 FR, which asks for each sentence's author to be named. They are credited in the same three places, and each sentence in a lesson links to its page on Tatoeba, which names its author.
 
-A local build has none until the script is run on it.
+The Korean Basic Dictionary (krdict) is hosted the same way. `tool/krdict/fetch.sh` downloads its full export at each deploy, the JSON of *사전 전체 내려받기* on `krdict.korean.go.kr` (about 85 MB zipped, no key or sign-in), and converts it with `tool/krdict/build.dart` to `krdict.jsonl.gz` (about 11 MB), with `krdict.json` beside it. It keeps English meanings, Korean and English definitions, up to three example sentences a meaning, Hanja, conjugated forms and the entry's tags, and leaves out the forms that only point to their word for lookup. When krdict's site can't be read, it keeps the copy already deployed; with neither, it deploys without krdict rather than fail the deploy, since there is nothing to take away, and its page says it can't download. A download it can't convert fails the deploy. Its [licence](https://krdict.korean.go.kr/kor/kboardPolicy/copyRightTermsInfo), CC BY-SA 2.0 KR, asks for its author and source wherever it is used, so it is credited on its page, in *Settings → About* and in the README; it covers the converted files and the lessons made from them. Its tags are in Korean only, even on its English site, so their English names (`krdict_names.dart`) are the app's.
 
-`JMDICT_FILE=<jmdict.jsonl.gz> flutter test test/languages/japanese/jmdict/jmdict_real_test.dart` makes lessons of every tag of the whole dictionary. Run it after changing how they are made.
+A local build has neither until the scripts are run on it.
+
+`JMDICT_FILE=<jmdict.jsonl.gz> flutter test test/languages/japanese/jmdict/jmdict_real_test.dart` makes lessons of every tag of the whole dictionary, and `KRDICT_FILE=<krdict.jsonl.gz> flutter test test/languages/korean/krdict/krdict_real_test.dart` does the same for krdict. Run them after changing how lessons are made.
 
 ## Deploying it
 

@@ -7,59 +7,31 @@ import 'dart:math';
 import '../../../models/lesson.dart';
 import '../../../models/vocab_item.dart';
 import '../../../models/vocab_merge_record.dart';
+import '../../../services/dictionary/dictionary_platform.dart';
 import '../../../services/lesson/dictionary_lessons.dart';
 import '../../../services/lesson/import_duplicates.dart';
 import '../../language_support.dart';
 import 'jmdict_data.dart';
 import 'jmdict_index.dart';
-import 'jmdict_platform.dart';
 
 abstract final class JmdictLessons {
   /// The folder the lessons' folders go in, one per choice of tags.
   static const folder = 'JMdict';
 
   /// The folder of the lessons of [tags]: *JMdict*, then *food, cooking +
-  /// noun (common)*.
-  static List<String> folderPath(Iterable<JmdictTag> tags) {
-    final byKind = <JmdictTagKind, List<String>>{};
-    for (final tag in tags) {
-      // `::` would start another folder.
-      (byKind[tag.kind] ??= []).add(tag.label.replaceAll('::', ':'));
-    }
-    return [
-      folder,
-      [
-        for (final kind in JmdictTagKind.values)
-          if (byKind[kind] case final labels?) labels.join(' / '),
-      ].join(' + '),
-    ];
-  }
+  /// noun (common)* ([DictionaryLessons.folderPath]).
+  static List<String> folderPath(Iterable<JmdictTag> tags) =>
+      DictionaryLessons.folderPath(folder, tags);
 
   /// The most lessons a folder of tags holds, and words a lesson: hard
   /// limits, whatever the page asks for.
-  static const maxLessons = 50;
+  static const maxLessons = DictionaryLessons.maxLessons;
   static const maxWords = DictionaryLessons.partSize;
 
-  /// The numbers new lessons in [path] can have: those from 1 to
-  /// [maxLessons] that none of [lessons] has there, and no more of them than
-  /// the folder has room for, counting its lessons of any name.
-  static List<int> freeNumbers(List<String> path, Iterable<Lesson> lessons) {
-    final name = joinHierarchyPath(path);
-    final titles = [
-      for (final lesson in lessons)
-        if (joinHierarchyPath(lesson.folderPath) == name) lesson.displayTitle,
-    ];
-    final taken = {
-      for (final title in titles)
-        if (_number.firstMatch(title)?[1] case final number?) int.parse(number),
-    };
-    return [
-      for (var number = 1; number <= maxLessons; number++)
-        if (!taken.contains(number)) number,
-    ].take(max(0, maxLessons - titles.length)).toList();
-  }
-
-  static final _number = RegExp(r'^Lesson (\d+)$');
+  /// The numbers new lessons in [path] can have
+  /// ([DictionaryLessons.freeNumbers]).
+  static List<int> freeNumbers(List<String> path, Iterable<Lesson> lessons) =>
+      DictionaryLessons.freeNumbers(path, lessons);
 
   /// The first [limit] of [entries] that aren't [saved] yet, each with the
   /// sense that has the tags [codes]: not a word added from JMdict before,

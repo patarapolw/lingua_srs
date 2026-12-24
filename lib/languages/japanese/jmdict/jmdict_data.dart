@@ -6,6 +6,8 @@ library;
 import 'dart:convert';
 import 'dart:typed_data';
 
+import '../../../services/dictionary/dictionary_file.dart';
+
 /// The kinds of tag a sense has, in the order the tag page lists them.
 enum JmdictTagKind {
   commonness('How common'),
@@ -21,14 +23,19 @@ enum JmdictTagKind {
 }
 
 /// A tag of JMdict's senses, such as `food` (*food, cooking*).
-class JmdictTag {
+class JmdictTag implements DictionaryTag {
   /// JMdict's own code for it (`v5k`), or one of [JmdictTag.common],
   /// [JmdictTag.anyVerb] and [JmdictTag.anyAdjective].
+  @override
   final String code;
   final JmdictTagKind kind;
 
   /// What it means, as JMdict describes it.
+  @override
   final String label;
+
+  @override
+  int get kindIndex => kind.index;
 
   const JmdictTag({
     required this.code,
@@ -193,11 +200,10 @@ class JmdictHeader {
   });
 }
 
-/// Reads and writes the file: a header line, then lines of up to
-/// [lineEntries] entries each, all JSON. The web has no isolate to read it
-/// in, so it reads a line at a time and lets the page draw in between.
+/// Reads and writes the file, laid out as every dictionary's
+/// ([DictionaryFile]).
 abstract final class JmdictFormat {
-  static const lineEntries = 1000;
+  static const lineEntries = DictionaryFile.lineEntries;
 
   static Iterable<String> encode(
     JmdictHeader header,
@@ -241,17 +247,7 @@ abstract final class JmdictFormat {
   }
 
   /// The lines of [bytes], the file once unzipped.
-  static Iterable<String> lines(Uint8List bytes) sync* {
-    var start = 0;
-    while (start < bytes.length) {
-      var end = bytes.indexOf(0x0a, start);
-      if (end < 0) end = bytes.length;
-      if (end > start) {
-        yield utf8.decode(Uint8List.sublistView(bytes, start, end));
-      }
-      start = end + 1;
-    }
-  }
+  static Iterable<String> lines(Uint8List bytes) => DictionaryFile.lines(bytes);
 
   /// Throws a [FormatException] for a file of another format.
   static JmdictHeader header(String line) {
@@ -275,8 +271,7 @@ abstract final class JmdictFormat {
   }
 
   /// The entries of a [line] after the header, as JSON: [entry] reads one.
-  static List<List<Object?>> rows(String line) =>
-      (jsonDecode(line) as List).cast<List<Object?>>();
+  static List<List<Object?>> rows(String line) => DictionaryFile.rows(line);
 
   static int rank(List<Object?> row) => row[3]! as int;
 

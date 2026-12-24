@@ -1,5 +1,5 @@
-/// Where the apps keep JMdict: a file in the app's support folder, which
-/// stays until it is removed or the app is. Android's backup leaves it out
+/// Where the apps keep a downloaded dictionary: a file in the app's support
+/// folder, which stays until it is removed or the app is. Android's backup leaves it out
 /// (`data_extraction_rules.xml` names what it takes).
 library;
 
@@ -10,7 +10,7 @@ import 'dart:typed_data';
 import 'package:path_provider/path_provider.dart';
 
 /// The address its files are downloaded from: the web demo's site.
-Uri jmdictSource() => Uri.parse('https://lingua-srs.polv.cc/dictionaries/');
+Uri dictionarySource() => Uri.parse('https://lingua-srs.polv.cc/dictionaries/');
 
 Future<File> _file(String name) async {
   final folder = await getApplicationSupportDirectory();

@@ -18,7 +18,7 @@ The app keeps these on your device only:
 
 - **Lessons and study data**: lessons and their Markdown, words, sentences, notes, study progress and review history, merge history, the questions you typed in AI chats, how often you tapped each suggested question, which example sentences your review cards have shown, and your settings.
 - **AI chats**: the conversations you have with the AI, saved so you can come back to them.
-- **The JMdict dictionary**, if you download it. It holds nothing about you.
+- **The JMdict and Korean Basic Dictionary dictionaries**, if you download them. They hold nothing about you.
 - **Audio and image caches**: copies of audio and images downloaded for your lessons, so they play and show offline.
 - **Your DeepSeek API key, sync sign-in and the sync encryption keys**: kept in the device's secure storage (the system keychain or its equivalent). The web demo has no keychain: see [Web demo](#web-demo).
 
@@ -30,7 +30,7 @@ They stay until you delete them in the app, clear the app's data, or uninstall i
 
 ### Android device backup
 
-If backup is turned on in your Android settings, Android copies your lessons, progress, AI chats and settings to your Google account backup, and to a new phone when you transfer your data to it. That backup is handled by Google under your Google account, not by us. Your DeepSeek key, sync sign-in and sync keys are never included: they stay on the device. The audio and image caches and the JMdict dictionary are not included either.
+If backup is turned on in your Android settings, Android copies your lessons, progress, AI chats and settings to your Google account backup, and to a new phone when you transfer your data to it. That backup is handled by Google under your Google account, not by us. Your DeepSeek key, sync sign-in and sync keys are never included: they stay on the device. The audio and image caches and the downloaded dictionaries are not included either.
 
 To move to a new phone without Android's backup, or if it did not bring your lessons (Google limits each app's backup to 25 MB, so a large collection may be left out), save a backup file on the old phone and restore it on the new one, or sign in to sync on the new phone. However your data arrives, enter the DeepSeek key again on the new phone, and sign in to sync again if you use it.
 
@@ -104,9 +104,9 @@ DeepSeek's use of this data is governed by its own terms and your agreement with
 
 Once a day, the Android and Windows apps ask GitHub for the latest release of LinguaSRS, to tell you in Settings when a newer version is available. The request carries nothing about you or your lessons: GitHub receives only your IP address and the usual request details, such as the app's user agent. Turn it off with *Check for new versions* under *About* in Settings. [GitHub privacy statement](https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement)
 
-### JMdict dictionary (optional)
+### Dictionaries (optional)
 
-When you open the JMdict page (*Import from* in Add Lessons, for Japanese) without having the dictionary, or update it there, the app downloads it from the web demo's site, `lingua-srs.polv.cc`, which runs on Cloudflare. The request carries nothing about you, your lessons or the tags you pick: Cloudflare receives only your IP address and the usual request details. The dictionary is then kept on your device and used there.
+When you open the JMdict page (*Import from* in Add Lessons, for Japanese) or the Korean Basic Dictionary page (for Korean) without having that dictionary, or update it there, the app downloads it from the web demo's site, `lingua-srs.polv.cc`, which runs on Cloudflare. The request carries nothing about you, your lessons or the tags you pick: Cloudflare receives only your IP address and the usual request details. The dictionary is then kept on your device and used there.
 
 ### Text-to-speech
 
