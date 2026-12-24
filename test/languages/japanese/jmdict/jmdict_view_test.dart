@@ -146,6 +146,28 @@ void main() {
     expect(find.text('100'), findsOneWidget);
   });
 
+  testWidgets('a tag of another kind changes the counts, and back', (
+    tester,
+  ) async {
+    JmdictStore.instance = MemoryJmdictStore(kept: jmdictSampleFile());
+    await openPage(tester, const Size(1440, 900));
+    await work(tester, () => shows(version));
+    Finder counted(String code, int count) => find.descendant(
+      of: tag(code),
+      matching: find.textContaining(RegExp(' · $count\$')),
+    );
+    // Common words, ticked to start with, narrow the nouns down.
+    expect(counted('n', 2), findsOneWidget);
+    await pick(tester, 'common');
+    expect(counted('n', 4), findsOneWidget);
+    await pick(tester, 'food');
+    expect(counted('n', 3), findsOneWidget);
+    // Food and medicine are one kind: ticking food leaves medicine as it was.
+    expect(counted('med', 1), findsOneWidget);
+    await pick(tester, 'food');
+    expect(counted('n', 4), findsOneWidget);
+  });
+
   testWidgets('tags with over 50 lessons of words can\'t be created', (
     tester,
   ) async {

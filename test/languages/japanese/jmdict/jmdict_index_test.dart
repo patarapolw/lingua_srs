@@ -37,6 +37,38 @@ void main() {
     expect(sense({'v1', 'food'}), isNull);
   });
 
+  test('counts each tag as if ticked alone among its kind', () {
+    for (final picked in [
+      <String>{},
+      {'food'},
+      {'common'},
+      {'food', 'med'},
+      {'food', 'common'},
+      {'food', 'med', 'common', 'n'},
+      {'uk', 'v1'},
+    ]) {
+      final counts = index.countsWith(picked);
+      for (final (place, tag) in header.tags.indexed) {
+        final others = {
+          for (final other in header.tags)
+            if (other.kind != tag.kind && picked.contains(other.code))
+              other.code,
+        };
+        expect(
+          counts[place],
+          picked.isEmpty
+              ? index.counts[place]
+              : index.matching({...others, tag.code}).length,
+          reason: '${tag.code} with $picked',
+        );
+      }
+    }
+    // Food narrows nouns down, and unticking it widens them again.
+    final noun = header.tags.indexWhere((tag) => tag.code == 'n');
+    expect(index.countsWith({'food'})[noun], 3);
+    expect(index.countsWith({})[noun], 4);
+  });
+
   test('counts the words of each tag, not its senses', () {
     int count(String code) =>
         index.counts[header.tags.indexWhere((tag) => tag.code == code)];

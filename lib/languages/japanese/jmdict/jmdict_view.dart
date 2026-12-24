@@ -59,6 +59,10 @@ class _JmdictViewState extends State<JmdictView> {
   final _expanded = <JmdictTagKind>{};
   List<int> _matching = const [];
 
+  /// How many words each tag would find with the tags picked of other
+  /// kinds ([JmdictIndex.countsWith]).
+  List<int> _counts = const [];
+
   /// How many words the tags have without *common words*, when none of them
   /// is common; else 0.
   int _uncommon = 0;
@@ -164,6 +168,7 @@ class _JmdictViewState extends State<JmdictView> {
         _index = null;
         _picked.clear();
         _matching = const [];
+        _counts = const [];
       });
     } catch (error) {
       _update(() => _error = 'Couldn\'t remove JMdict: $error');
@@ -174,6 +179,7 @@ class _JmdictViewState extends State<JmdictView> {
 
   void _match(JmdictIndex index) {
     _matching = index.matching(_picked);
+    _counts = index.countsWith(_picked);
     _uncommon = _matching.isEmpty && _picked.contains(JmdictTag.common.code)
         ? index.matching({..._picked}..remove(JmdictTag.common.code)).length
         : 0;
@@ -418,16 +424,19 @@ class _JmdictViewState extends State<JmdictView> {
   List<Widget> _tagPicker(BuildContext context, JmdictIndex index) {
     final theme = Theme.of(context);
     final query = _search.text.trim().toLowerCase();
-    final byKind = <JmdictTagKind, List<(JmdictTag, int)>>{};
+    final byKind = <JmdictTagKind, List<(JmdictTag, int, int)>>{};
     for (final (place, tag) in index.header.tags.indexed) {
-      final count = index.counts[place];
-      if (count == 0) continue;
+      // Kept in place by its total, while the count shown follows the
+      // tags picked of other kinds.
+      final total = index.counts[place];
+      if (total == 0) continue;
       if (query.isNotEmpty &&
           !tag.label.toLowerCase().contains(query) &&
           tag.code != query) {
         continue;
       }
-      (byKind[tag.kind] ??= []).add((tag, count));
+      final count = place < _counts.length ? _counts[place] : total;
+      (byKind[tag.kind] ??= []).add((tag, total, count));
     }
     return [
       TextField(
@@ -467,7 +476,7 @@ class _JmdictViewState extends State<JmdictView> {
   List<Widget> _kindSection(
     ThemeData theme,
     JmdictTagKind kind,
-    List<(JmdictTag, int)> tags, {
+    List<(JmdictTag, int, int)> tags, {
     required bool searching,
   }) {
     tags.sort((a, b) => b.$2.compareTo(a.$2));
@@ -481,7 +490,7 @@ class _JmdictViewState extends State<JmdictView> {
         spacing: 8,
         runSpacing: 4,
         children: [
-          for (final (place, (tag, count)) in tags.indexed)
+          for (final (place, (tag, _, count)) in tags.indexed)
             // One picked stays in sight when the rest are folded away.
             if (all ||
                 place < JmdictView.shownTags ||

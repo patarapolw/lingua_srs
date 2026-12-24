@@ -72,6 +72,45 @@ class JmdictIndex {
     return [for (final (_, entry) in found) entry];
   }
 
+  /// How many words each tag would find, by its place in
+  /// [JmdictHeader.tags], with the tags of [codes] of other kinds than its
+  /// own: what [matching] would find with it ticked and the rest of its kind
+  /// unticked. With nothing of another kind picked, [counts].
+  List<int> countsWith(Set<String> codes) {
+    final tags = header.tags;
+    final kindOf = Uint8List(tags.length);
+    final kindBit = Uint8List(tags.length);
+    var wanted = 0;
+    for (final (index, tag) in tags.indexed) {
+      kindBit[index] = 1 << tag.kind.index;
+      if (codes.contains(tag.code)) wanted |= kindOf[index] = kindBit[index];
+    }
+    if (wanted == 0) return counts;
+    final result = List.filled(tags.length, 0);
+    final lastCounted = List.filled(tags.length, -1);
+    for (var sense = 0; sense < _senseEntries.length; sense++) {
+      final start = _tagStarts[sense];
+      final end = _tagStarts[sense + 1];
+      var has = 0;
+      for (var at = start; at < end; at++) {
+        has |= kindOf[_tags[at]];
+      }
+      final missing = wanted & ~has;
+      // Two kinds or more missing: no tag of this sense makes up for both.
+      if (missing & (missing - 1) != 0) continue;
+      final entry = _senseEntries[sense];
+      for (var at = start; at < end; at++) {
+        final tag = _tags[at];
+        final bit = kindBit[tag];
+        if (missing != 0 && missing != bit) continue;
+        if (lastCounted[tag] == entry) continue;
+        lastCounted[tag] = entry;
+        result[tag]++;
+      }
+    }
+    return result;
+  }
+
   /// The first sense of [entry] that [matching] finds [codes] in.
   static JmdictSense? senseOf(
     JmdictEntry entry,
