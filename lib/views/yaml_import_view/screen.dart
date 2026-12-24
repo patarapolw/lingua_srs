@@ -368,21 +368,14 @@ mixin _ScreenArea on _YamlImportViewStateBase {
                               ),
                             ),
                             TextButton(
-                              onPressed: _isParsing
+                              onPressed: _isParsing || _allFilesChecked
                                   ? null
-                                  : () => setState(() {
-                                      _selectedDirectoryPaths
-                                        ..clear()
-                                        ..addAll(
-                                          _directoryFiles.map(
-                                            (file) => file.sourceKey,
-                                          ),
-                                        );
-                                    }),
+                                  : () => setState(_checkAllFiles),
                               child: const Text('Check all'),
                             ),
                             TextButton(
-                              onPressed: _isParsing
+                              onPressed:
+                                  _isParsing || _selectedDirectoryPaths.isEmpty
                                   ? null
                                   : () =>
                                         setState(_selectedDirectoryPaths.clear),
