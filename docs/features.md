@@ -56,7 +56,7 @@ Full feature reference. For a short overview see the [README](../README.md).
    - Each card dynamically selects a **random example sentence** from the vocabulary's pool to display on the front.
    - For **KO ➔ EN** cards: Displays the target word and the Korean example sentence.
    - For **EN ➔ KO** cards: Displays the English translation prompt and the random sentence with **Cloze Deletion** (e.g. `저는 (___)를 위해 문을 열었어요`), handling bold tags and conjugated verbs and adjectives: Korean stems (`도착하다` in `도착했어요`), and Japanese verbs and い-adjectives (`食べる` in `食べました`, `飲む` in `飲んだ`, `高い` in `高かった`). A form the rules miss is marked with `**` by hand.
-   - The user can flip back and forth between front and back anytime (via `Space`, `Enter`, `F`, or tapping the front). A [reading card](lesson-format.md#reading-cards) is not flipped by a tap, so a tap that misses its answer box doesn't show the answer; use **Show Answer** or the keys.
+   - The user can flip back and forth between front and back anytime (via `Space`, `Enter`, `F`, or tapping the front). A [reading card](lesson-format.md#reading-cards) is not flipped by a tap, and neither is an **EN ➔ KO** card while its *Your answer* is open, so a tap that misses the answer box doesn't show the answer; use **Show Answer** or the keys.
 
 5. **Sentence Pooling**:
    - Sentences from all lessons are indexed into a central **Sentence Pool**.

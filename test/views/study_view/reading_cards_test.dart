@@ -476,6 +476,28 @@ vocabulary:
     });
   }
 
+  testWidgets('a tap on a meaning card turns it over only while its answer '
+      'box is closed', (tester) async {
+    final provider = await loadedProvider(tester);
+    final lesson = await seed(tester, provider, 'L', 'nouns', '単語', 'word');
+    only(lesson).cardTargetToNative.isEnabled = false;
+    only(lesson).cardNativeToTarget.isEnabled = true;
+    await pumpWith(tester, provider, StudyView(lessonId: lesson.id));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Your answer'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('word'));
+    await tester.pumpAndSettle();
+    expect(find.text('BACK'), findsNothing);
+
+    await tester.tap(find.byTooltip('Hide scratchpad'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('word'));
+    await tester.pumpAndSettle();
+    expect(find.text('BACK'), findsOneWidget);
+  });
+
   testWidgets('a tap on the front of another card turns it over', (
     tester,
   ) async {
