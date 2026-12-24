@@ -532,8 +532,20 @@ void main() {
       expect(chinese.knownPieces(['卡拉OK', '3D', '']), {'卡', '拉'});
     });
 
+    test('a Korean word\'s pieces are its Hanja', () {
+      final korean = LanguageSupport.of('ko');
+      expect(korean.hasKnownPieces, isTrue);
+      expect(korean.knownPiecesName, 'Hanja');
+      expect(korean.knownPieces(['학생', '學生']), {'學', '生'});
+      expect(korean.knownPieces(['국', '國 / 国']), {'國', '国'});
+      // Native words and loanwords have none.
+      expect(korean.knownPieces(['나무', '', '커피', 'PC방']), isEmpty);
+      // 金 as Korean keyboards type it for 금, and for 김.
+      expect(korean.knownPieces(['\u{F90A}']), {'\u{91D1}'});
+    });
+
     test('other languages have none: their new cards are shuffled', () {
-      for (final language in ['ja', 'ko', 'en', null]) {
+      for (final language in ['ja', 'en', null]) {
         final support = LanguageSupport.of(language);
         expect(support.hasKnownPieces, isFalse, reason: '$language');
         expect(support.knownPieces(['学生']), isEmpty, reason: '$language');

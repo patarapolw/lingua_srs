@@ -1,3 +1,5 @@
+import 'package:unorm_dart/unorm_dart.dart' as unorm;
+
 import '../language_ai_questions.dart';
 import '../language_support.dart';
 import '../word_in_sentence.dart';
@@ -105,6 +107,28 @@ class KoreanSupport extends LanguageSupport {
     }
     return null;
   }
+
+  /// The Hanja of [forms], a word's `hanja` field among them. Most have one
+  /// Sino-Korean reading, so a reviewed 학생 (學生) teaches 學 as 학 in 학교
+  /// (學校); the few with more (樂, 金) count as one piece. A native Korean
+  /// word or a loanword has none.
+  @override
+  bool get hasKnownPieces => true;
+
+  @override
+  String get knownPiecesName => 'Hanja';
+
+  @override
+  bool get someWordsLackPieces => true;
+
+  /// Korean keyboards type a character with several readings as a different
+  /// code point for each (金 is U+91D1 as 김, U+F90A as 금), which NFC makes
+  /// one again.
+  @override
+  Set<String> knownPieces(Iterable<String> forms) => {
+    for (final form in forms)
+      for (final match in Scripts.han.allMatches(form)) unorm.nfc(match[0]!),
+  };
 
   /// The stem of a `-다` word (`먹` for `먹다`, found in `먹어요`), and the
   /// part before `하다` of a `-하다` verb (`공부` for `공부하다`).

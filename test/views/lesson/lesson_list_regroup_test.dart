@@ -229,7 +229,7 @@ vocabulary:
   });
 
   testWidgets('a folder without lessons of its own has no Regroup, and one '
-      'of a language without characters only once new words are in seen '
+      'of Korean words without Hanja only once new words are in seen '
       'sentences', (tester) async {
     final provider = await library(tester);
     await show(tester, provider, const Size(1440, 900));
@@ -279,6 +279,7 @@ vocabulary:
     expect(find.text('Seen: 1 word in 1 lesson'), findsOneWidget);
     expect(find.textContaining('then the rest. Progress'), findsOneWidget);
     expect(find.textContaining('characters'), findsNothing);
+    expect(find.textContaining('Hanja'), findsNothing);
     await tester.tap(find.text('Regroup into 1 lesson'));
     await waitForText(tester, 'Regrouped "Korean" into 1 lesson.');
     await tester.pumpAndSettle();
@@ -290,4 +291,57 @@ vocabulary:
       ['Seen'],
     );
   });
+
+  for (final (name, size) in [
+    ('phone', const Size(360, 640)),
+    ('foldable unfolded', const Size(750, 832)),
+    ('foldable on its side', const Size(832, 750)),
+    ('desktop', const Size(1440, 900)),
+  ]) {
+    testWidgets('$name: a Korean folder with Hanja words is regrouped by '
+        'Hanja', (tester) async {
+      final provider = await library(tester);
+      await tester.runAsync(() async {
+        final [korean] = await provider.importParsedLessons([
+          YamlParserService.parseLessonYaml('''
+---
+target: ko
+vocabulary:
+  nouns:
+    - ko: 나무
+      en: tree
+    - ko: 학생
+      en: student
+      hanja: 學生
+---
+# One
+''', defaultUnitTitle: 'Korean'),
+        ]);
+        await provider.setActiveLanguage(korean.languageKey);
+      });
+      await show(tester, provider, size);
+
+      await tester.tap(find.byTooltip('Manage Korean'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Regroup words...'));
+      await tester.pumpAndSettle();
+      expect(
+        find.textContaining('then the rest by the Hanja you know.'),
+        findsOneWidget,
+      );
+      expect(find.text('New: 2 words in 1 lesson'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+
+      await tester.tap(find.text('Regroup into 1 lesson'));
+      await waitForText(tester, 'Regrouped "Korean" into 1 lesson.');
+      await tester.pumpAndSettle();
+      expect(
+        [
+          for (final lesson in provider.lessons)
+            if (lesson.languageKey == 'ko') lesson.displayTitle,
+        ],
+        ['New'],
+      );
+    });
+  }
 }

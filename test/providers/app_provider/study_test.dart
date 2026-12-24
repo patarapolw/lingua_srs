@@ -483,6 +483,74 @@ void main() {
     });
   });
 
+  test('new Korean words of known Hanja come first, and those without '
+      'Hanja are shuffled with those of new Hanja', () async {
+    SharedPreferences.setMockInitialValues({
+      'lingua_srs_windows_legacy_migration_complete': true,
+      'lingua_srs_max_new_cards_24h': 2,
+    });
+    final provider = AppProvider();
+    addTearDown(provider.dispose);
+    while (provider.isLoading) {
+      await Future<void>.delayed(const Duration(milliseconds: 10));
+    }
+    VocabItem noun(String word, [String hanja = '']) => VocabItem(
+      targetWord: word,
+      hanja: hanja,
+      translation: word,
+      pos: 'noun',
+    );
+    void review(VocabItem word) => word.cardTargetToNative
+      ..status = SrsStatus.review
+      ..lastReviewed = DateTime.now()
+      ..dueDate = DateTime.now().add(const Duration(days: 30));
+    final student = noun('학생', '學生');
+    review(student);
+    // A reviewed Chinese word: its characters are not known in Korean.
+    final chinese = noun('電話');
+    review(chinese);
+    final lesson = Lesson(
+      targetLanguage: 'ko',
+      title: 'New',
+      vocabularies: [
+        noun('나무'),
+        noun('전화', '電話'),
+        noun('학교', '學校'),
+        noun('생학', '生學'),
+      ],
+    );
+    provider.lessons.addAll([
+      Lesson(targetLanguage: 'ko', title: 'Old', vocabularies: [student]),
+      Lesson(targetLanguage: 'zh-TW', title: 'Zh', vocabularies: [chinese]),
+      lesson,
+    ]);
+    // Sentences in Hangul have no Hanja, so they say nothing of the words.
+    final sentence = await provider.addSentenceToPool(
+      Sentence(targetText: '나무가 있어요.', translationText: 'A tree.'),
+    );
+    await provider.linkSentenceToVocab(lesson.vocabularies.first, sentence.id);
+    await provider.saveState();
+    await provider.setActiveLanguage(lesson.languageKey);
+    List<String> newWords(List<StudyCardItem> queue) => [
+      for (final item in queue)
+        if (item.card.isNewCard) item.vocab.targetWord,
+    ];
+
+    for (var i = 0; i < 10; i++) {
+      expect(newWords(provider.getStudyQueue()), ['생학', '학교']);
+      expect(newWords(provider.getLearnNewQueue(lesson.id)), ['생학', '학교']);
+    }
+
+    await provider.setMaxNewCards24h(null);
+    final thirds = <String>{};
+    for (var i = 0; i < 60; i++) {
+      final words = newWords(provider.getStudyQueue());
+      expect(words.take(2), ['생학', '학교']);
+      thirds.add(words[2]);
+    }
+    expect(thirds, {'나무', '전화'});
+  });
+
   group('new Chinese words of known characters first', () {
     late AppProvider provider;
     late Lesson lesson;

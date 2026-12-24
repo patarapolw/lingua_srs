@@ -1,6 +1,6 @@
 /// How ready a new word is to learn, from what the learner knows: the share
-/// of its pieces (Chinese characters) that are known, whether one of its
-/// sentences has no other unknown piece, and whether it is in a sentence
+/// of its pieces (Chinese characters, Hanja) that are known, whether one of
+/// its sentences has no other unknown piece, and whether it is in a sentence
 /// already seen on a review card (#584). Orders new cards (`pickNewCards`)
 /// and the lessons of *Regroup words* (`LessonRegroup`).
 library;
