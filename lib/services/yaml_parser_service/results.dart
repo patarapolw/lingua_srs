@@ -26,6 +26,11 @@ class YamlParseResult {
   /// rather than from YAML.
   final bool wordsFromSection;
 
+  /// The lesson doesn't state its language, but its script shows one
+  /// ([LanguageSupport.detect]): another language may share it, as Japanese
+  /// and Taiwan Mandarin share Han characters.
+  final bool languageFromScript;
+
   YamlParseResult({
     required this.lesson,
     required this.sentences,
@@ -34,6 +39,7 @@ class YamlParseResult {
     this.vocabularyPath = const [],
     this.vocabularySection,
     this.wordsFromSection = false,
+    this.languageFromScript = false,
   });
 
   static const sectionSeparator = '\u0000';

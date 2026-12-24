@@ -98,9 +98,26 @@ abstract class _YamlImportViewStateBase extends State<YamlImportView>
   /// ([LessonLanguageUnknownException]): the preview asks for it (#296).
   bool _languageUnknown = false;
 
-  /// The language chosen for typed lessons that don't say or show theirs,
-  /// kept while the text is edited.
-  String? _chosenLanguage;
+  /// The language picked in the screen's Language field, a tag (`zh-TW`),
+  /// for lessons that don't state theirs. Null until one is picked: the
+  /// field then shows the app's language ([_importLanguage]). Per screen,
+  /// not saved, and the app's own language stays as it is.
+  String? _pickedLanguage;
+
+  /// Reads the picked files or folders again, for when another language is
+  /// picked. Null while the editor's text is what would be imported.
+  Future<void> Function()? _readSourcesAgain;
+
+  /// The language of lessons that don't state theirs: the one picked, else
+  /// the app's. Null when there are no lessons yet and none was picked.
+  String? get _importLanguage {
+    final picked = _pickedLanguage;
+    if (picked != null) return picked;
+    final shown = context.read<AppProvider?>()?.activeLanguage;
+    return shown == null
+        ? null
+        : LessonLanguageDialog.languageTag(shown) ?? shown;
+  }
 
   // Members one part calls on another, implemented in their parts.
   bool get _canWriteBack;
@@ -109,7 +126,8 @@ abstract class _YamlImportViewStateBase extends State<YamlImportView>
   void _parseCurrentYaml();
   Future<bool> _parseNow();
   Future<void> _pickDirectory();
-  Future<void> _pickFiles();
+  Future<void> _pickFiles([ImportFormat? format]);
+  void _setLanguage(String language);
   Widget _unknownLanguageBanner(ThemeData theme);
   Widget _vocabularySectionWarning(ThemeData theme, YamlParseResult preview);
   Future<LessonClashChoice> Function(LessonNameClash) _askAboutClash(

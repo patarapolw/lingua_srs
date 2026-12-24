@@ -42,6 +42,19 @@ class JapaneseSupport extends LanguageSupport {
     ),
   );
 
+  /// Words all in kanji read as Chinese.
+  @override
+  LessonExample lessonExample(String language) => const LessonExample(
+    school: '学校 (がっこう)',
+    schoolSentence: '学校に行きます。',
+    student: '学生 (がくせい)',
+    go: '行く (いく)',
+    goSentence: '公園に行きます。',
+  );
+
+  @override
+  Set<String> get detectedAs => const {'ja', 'zh'};
+
   @override
   Set<WordForm> get formFields => const {WordForm.reading, WordForm.kanji};
 

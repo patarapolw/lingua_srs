@@ -15,6 +15,18 @@ class KoreanSupport extends LanguageSupport {
   static bool isWrittenIn(String text) => Scripts.hangul.hasMatch(text);
 
   @override
+  LessonExample lessonExample(String language) => const LessonExample(
+    school: '학교',
+    schoolSentence: '저는 학교에 가요.',
+    student: '학생 (學生)',
+    go: '가다',
+    goSentence: '공원에 가요.',
+  );
+
+  @override
+  Set<String> get detectedAs => const {'ko'};
+
+  @override
   Set<WordForm> get formFields => const {WordForm.hanja};
 
   /// Hangul is its own reading; a word with Hanja, Latin letters or digits

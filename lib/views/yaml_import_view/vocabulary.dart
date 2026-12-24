@@ -18,12 +18,13 @@ mixin _VocabularyArea on _YamlImportViewStateBase {
     try {
       updated = VocabularySectionMove.addVocabularyKey(
         text,
-        language: _chosenLanguage,
+        language: _importLanguage,
+        languagePicked: _pickedLanguage != null,
       );
     } on LessonLanguageUnknownException {
       final language = await askLessonLanguage(context);
       if (language == null || !mounted) return;
-      setState(() => _chosenLanguage = language);
+      setState(() => _pickedLanguage = language);
       updated = VocabularySectionMove.addVocabularyKey(
         text,
         language: language,
@@ -74,8 +75,21 @@ mixin _VocabularyArea on _YamlImportViewStateBase {
   Future<void> _chooseLanguage() async {
     final language = await askLessonLanguage(context);
     if (language == null || !mounted) return;
-    setState(() => _chosenLanguage = language);
-    _parseCurrentYaml();
+    _setLanguage(language);
+  }
+
+  /// Takes [language] for lessons that don't state theirs, and reads what is
+  /// typed or picked again with it.
+  @override
+  void _setLanguage(String language) {
+    if (language == _pickedLanguage) return;
+    setState(() => _pickedLanguage = language);
+    final readAgain = _readSourcesAgain;
+    if (readAgain != null) {
+      unawaited(readAgain());
+    } else {
+      _parseCurrentYaml();
+    }
   }
 
   /// Says that the typed lesson doesn't say or show its language, with a
@@ -186,7 +200,7 @@ mixin _VocabularyArea on _YamlImportViewStateBase {
       final move = VocabularySectionMove.apply(
         text,
         reading,
-        language: _chosenLanguage,
+        language: preview.lesson.targetLanguage,
       );
       if (!mounted) return;
       if (_yamlController.text != text) {

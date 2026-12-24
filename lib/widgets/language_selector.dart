@@ -24,6 +24,11 @@ class LanguageSelector extends StatelessWidget {
         : name;
   }
 
+  /// [nameOf] where there is little room, so that the region isn't what is
+  /// cut off: `Mandarin (Taiwan)`.
+  static String shortNameOf(String language) =>
+      nameOf(language).replaceFirst('Mandarin Chinese (', 'Mandarin (');
+
   static const _names = {
     'zh': 'Mandarin Chinese',
     'zh-cn': 'Mandarin Chinese (Mainland)',

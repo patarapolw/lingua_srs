@@ -3,13 +3,15 @@ part of '../yaml_import_view.dart';
 /// Picking files and folders, reading them, and the notes about what was read.
 mixin _SourcesArea on _YamlImportViewStateBase {
   @override
-  Future<void> _pickFiles() async {
+  Future<void> _pickFiles([ImportFormat? format]) async {
     try {
       final files = await FilePicker.pickFiles(
-        dialogTitle:
-            'Select Markdown, YAML, or ZIP lesson files, or a Pleco export',
+        dialogTitle: format != null
+            ? 'Select ${format.label}'
+            : 'Select Markdown, YAML, or ZIP lesson files, or a Pleco export',
         type: FileType.custom,
-        allowedExtensions: ['yaml', 'yml', 'txt', 'md', 'zip', 'xml'],
+        allowedExtensions:
+            format?.extensions ?? ['yaml', 'yml', 'txt', 'md', 'zip', 'xml'],
       );
       if (files.isEmpty) return;
 
@@ -35,23 +37,35 @@ mixin _SourcesArea on _YamlImportViewStateBase {
     }
   }
 
-  /// The languages, by source key, of the files of [result] that don't say
-  /// or show theirs (#296), to read them again with: a file imported before
-  /// keeps its lesson's, and the others are asked about once, all together.
+  /// The languages, by source key, of the files of [result] that don't state
+  /// theirs, to read them again with: a file imported before keeps its
+  /// lesson's, and the others take the screen's ([LanguageSupport.settle]).
+  /// Those it doesn't settle are asked about once, all together (#296).
   /// Null when there is nothing to read again.
   Future<Map<String, String>?> _languagesForUnknown(
     MarkdownDirectoryResult result,
   ) async {
-    if (result.unknownLanguage.isEmpty) return null;
     final provider = context.read<AppProvider>();
     final languages = <String, String>{};
     final unasked = <UnknownLanguageFile>[];
+    final picked = _pickedLanguage != null;
+    String? savedLanguage(Lesson? file) =>
+        file == null ? null : provider.savedLanguageForFile(file);
+    for (final file in result.scriptLanguage) {
+      final language = LanguageSupport.settle(
+        file.language,
+        savedLanguage(file.file) ?? _importLanguage,
+      );
+      if (language != null && language != file.language) {
+        languages[file.sourceKey] = language;
+      }
+    }
     for (final file in result.unknownLanguage) {
-      final saved = file.file == null
-          ? null
-          : provider.savedLanguageForFile(file.file!);
-      if (saved != null) {
-        languages[file.sourceKey] = saved;
+      final language =
+          savedLanguage(file.file) ??
+          LanguageSupport.settle(null, _importLanguage, picked: picked);
+      if (language != null) {
+        languages[file.sourceKey] = language;
       } else {
         unasked.add(file);
       }
@@ -59,6 +73,7 @@ mixin _SourcesArea on _YamlImportViewStateBase {
     if (unasked.isNotEmpty) {
       final chosen = await askLessonLanguage(context, count: unasked.length);
       if (chosen != null) {
+        if (mounted) setState(() => _pickedLanguage = chosen);
         for (final file in unasked) {
           languages[file.sourceKey] = chosen;
         }
@@ -94,6 +109,7 @@ mixin _SourcesArea on _YamlImportViewStateBase {
     _lessonNameController.clear();
     _yamlController.clear();
     _importSourceLabel = label;
+    _readSourcesAgain = () => _importPickedSources(sources, label: label);
     _tabController.animateTo(1);
 
     try {
@@ -102,6 +118,7 @@ mixin _SourcesArea on _YamlImportViewStateBase {
       var parseResult = await _parsePickedMarkdownSourcesInBackground(
         sources,
         importedSources,
+        exportLanguage: _importLanguage,
       );
       if (!mounted) return;
       final lessonless = _lessonlessFiles(
@@ -112,6 +129,7 @@ mixin _SourcesArea on _YamlImportViewStateBase {
         parseResult = await _parsePickedMarkdownSourcesInBackground(
           sources,
           importedSources,
+          exportLanguage: _importLanguage,
           reimport: lessonless,
         );
       }
@@ -121,6 +139,7 @@ mixin _SourcesArea on _YamlImportViewStateBase {
         parseResult = await _parsePickedMarkdownSourcesInBackground(
           sources,
           importedSources,
+          exportLanguage: _importLanguage,
           reimport: lessonless,
           languages: languages,
         );
@@ -264,6 +283,8 @@ mixin _SourcesArea on _YamlImportViewStateBase {
     _lessonNameController.clear();
     _yamlController.clear();
     _importSourceLabel = label;
+    _readSourcesAgain = () =>
+        _importFromDirectories(directoryPaths, files: files, label: label);
     _tabController.animateTo(1);
 
     final markdownPaths = <String>[];
@@ -304,6 +325,7 @@ mixin _SourcesArea on _YamlImportViewStateBase {
         await _parsePickedMarkdownSourcesInBackground(
           files,
           importedSources,
+          exportLanguage: _importLanguage,
           reimport: reimport,
           languages: languages,
         ),

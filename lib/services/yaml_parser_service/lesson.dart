@@ -229,7 +229,16 @@ YamlParseResult _parseLessonYaml(
   bool allowMarkdown = true,
   String? sourcePath,
   String? language,
+  bool languagePicked = true,
 }) {
+  // Whether nothing in the lesson but its script says its language.
+  var languageFromScript = false;
+  String settle(String? detected) {
+    languageFromScript = detected != null;
+    return LanguageSupport.settle(detected, language, picked: languagePicked) ??
+        (throw const LessonLanguageUnknownException());
+  }
+
   final source = yamlString.trim();
   // Markdown without frontmatter is a lesson when it has a `## Vocabulary`
   // section: its words are read from the section.
@@ -251,13 +260,9 @@ YamlParseResult _parseLessonYaml(
     final vocabularySection = YamlParserService.vocabularySectionPattern;
     removedVocabularySection = _vocabularySectionOf(markdownBody);
     if (wordsFromSection) {
-      sectionLanguage =
-          _guessSectionLanguage(
-            removedVocabularySection ?? '',
-            context: source,
-          ) ??
-          _usableLanguage(language) ??
-          (throw const LessonLanguageUnknownException());
+      sectionLanguage = settle(
+        _guessSectionLanguage(removedVocabularySection ?? '', context: source),
+      );
       sectionReading = _parseVocabularySection(
         removedVocabularySection ?? '',
         targetLanguage: sectionLanguage,
@@ -366,18 +371,18 @@ YamlParseResult _parseLessonYaml(
     final hint = _entryLanguageHint(vocabularyDoc);
     targetLang =
         hint.key ??
-        _scriptLanguage(hint.words, context: source) ??
-        // Words still in a `## Vocabulary` section, which import leaves
-        // out of the lesson text.
-        (removedVocabularySection == null
-            ? null
-            : _guessSectionLanguage(
-                removedVocabularySection,
-                context: source,
-              )) ??
-        _scriptLanguage([markdownContent], context: source) ??
-        _usableLanguage(language) ??
-        (throw const LessonLanguageUnknownException());
+        settle(
+          _scriptLanguage(hint.words, context: source) ??
+              // Words still in a `## Vocabulary` section, which import leaves
+              // out of the lesson text.
+              (removedVocabularySection == null
+                  ? null
+                  : _guessSectionLanguage(
+                      removedVocabularySection,
+                      context: source,
+                    )) ??
+              _scriptLanguage([markdownContent], context: source),
+        );
   }
   final keys = _LessonKeys(
     targetLanguage: targetLang,
@@ -764,10 +769,10 @@ YamlParseResult _parseLessonYaml(
     vocabularyPath: vocabularyPath,
     vocabularySection: removedVocabularySection,
     wordsFromSection: wordsFromSection,
+    languageFromScript: languageFromScript,
   );
 }
 
-/// [language] when it names one.
 /// The reading cards a `cards:` key turns on (#470): a name or a list of
 /// them. `reading` is every card that asks for a reading from the word as
 /// written (a kanji's on'yomi and kun'yomi too), `meaning-reading` the one
@@ -780,11 +785,6 @@ Set<CardDirection> _cardsOf(Object? value) {
     for (final name in names)
       ...?YamlParserService.cardNames[name?.toString().trim().toLowerCase()],
   };
-}
-
-String? _usableLanguage(String? language) {
-  final trimmed = language?.trim();
-  return trimmed == null || trimmed.isEmpty ? null : trimmed;
 }
 
 /// What the entries under [vocabulary] say about their language before

@@ -5,6 +5,7 @@ mixin _PreviewArea on _YamlImportViewStateBase {
   @override
   void _parseCurrentYaml() {
     _parseTimer?.cancel();
+    _readSourcesAgain = null;
     final generation = ++_parseGeneration;
     final text = _yamlController.text.trim();
     // Typing over a scanned folder's results clears them: show that now.
@@ -64,7 +65,8 @@ mixin _PreviewArea on _YamlImportViewStateBase {
         title,
         unitTitle,
         allowMarkdown: !widget.vocabularyOnly,
-        language: _chosenLanguage,
+        language: _importLanguage,
+        languagePicked: _pickedLanguage != null,
       );
       if (!mounted || generation != _parseGeneration) return;
       final savedWords =

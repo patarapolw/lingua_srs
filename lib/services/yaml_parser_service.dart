@@ -92,9 +92,12 @@ class YamlParserService {
   ///
   /// The lesson's language is its `target:`, else its entries' language key,
   /// else the one the script of its words, then of its text, shows
-  /// ([scriptLanguage]), else [language]: the one chosen when asked, or that
-  /// of the lesson being edited or imported again. With none of them it
-  /// throws a [LessonLanguageUnknownException] (#296).
+  /// ([scriptLanguage]), else [language]: the one picked for it, or that of
+  /// the lesson being edited or imported again. A script shared by languages
+  /// (Han) is read as [language] when that is one of them; [languagePicked]
+  /// false says [language] is only the one the app shows
+  /// ([LanguageSupport.settle]). With none of them it throws a
+  /// [LessonLanguageUnknownException] (#296).
   static YamlParseResult parseLessonYaml(
     String yamlString, {
     String? defaultTitle,
@@ -102,6 +105,7 @@ class YamlParserService {
     bool allowMarkdown = true,
     String? sourcePath,
     String? language,
+    bool languagePicked = true,
   }) => _parseLessonYaml(
     yamlString,
     defaultTitle: defaultTitle,
@@ -109,6 +113,7 @@ class YamlParserService {
     allowMarkdown: allowMarkdown,
     sourcePath: sourcePath,
     language: language,
+    languagePicked: languagePicked,
   );
 
   /// Whether [markdown], text without frontmatter, is a lesson read from

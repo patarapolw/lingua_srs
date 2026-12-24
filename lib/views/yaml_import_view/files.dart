@@ -206,6 +206,11 @@ class MarkdownDirectoryResult {
   /// once and reads them again with it as their `languages` (#296).
   final List<UnknownLanguageFile> unknownLanguage;
 
+  /// The files of [imports] that don't state their language, by the one
+  /// their script shows: the language picked in the import screen is taken
+  /// instead when it shares that script ([LanguageSupport.settle]).
+  final List<ScriptLanguageFile> scriptLanguage;
+
   const MarkdownDirectoryResult({
     required this.imports,
     required this.errors,
@@ -216,6 +221,7 @@ class MarkdownDirectoryResult {
     this.unchangedKeys = const [],
     this.unchangedFiles = const [],
     this.unknownLanguage = const [],
+    this.scriptLanguage = const [],
   });
 }
 
@@ -223,6 +229,14 @@ class MarkdownDirectoryResult {
 /// its [sourceKey], and the lesson it is without its vocabulary
 /// ([YamlParserService.lessonFileInfo]), to find a lesson saved from it.
 typedef UnknownLanguageFile = ({String path, String sourceKey, Lesson? file});
+
+/// A lesson file whose [language] only its script shows, with its
+/// [sourceKey] and [file] as in [UnknownLanguageFile].
+typedef ScriptLanguageFile = ({
+  String language,
+  String sourceKey,
+  Lesson? file,
+});
 
 /// A lesson typed into the import screen, parsed, with what its banners
 /// need, so none of it is worked out again when the screen rebuilds.
@@ -256,6 +270,7 @@ Future<_TypedPreview> _parseLessonInBackground(
   String? unitTitle, {
   bool allowMarkdown = true,
   String? language,
+  bool languagePicked = true,
 }) => _inBackground(() {
   final result = YamlParserService.parseLessonYaml(
     text,
@@ -263,6 +278,7 @@ Future<_TypedPreview> _parseLessonInBackground(
     defaultUnitTitle: unitTitle,
     allowMarkdown: allowMarkdown,
     language: language,
+    languagePicked: languagePicked,
   );
   final sectionText = result.vocabularySection;
   final section = sectionText == null
@@ -306,6 +322,7 @@ Future<MarkdownDirectoryResult> _parsePickedMarkdownSourcesInBackground(
   Map<String, String> importedSources, {
   Set<String> reimport = const {},
   Map<String, String> languages = const {},
+  String? exportLanguage,
 }) => PerfLog.time(
   'import.read',
   () => _inBackground(
@@ -314,6 +331,7 @@ Future<MarkdownDirectoryResult> _parsePickedMarkdownSourcesInBackground(
       importedSources,
       reimport: reimport,
       languages: languages,
+      exportLanguage: exportLanguage,
     ),
   ),
   always: true,
@@ -337,14 +355,18 @@ Set<String> _lessonlessFiles(
 /// ([PlecoFlashcards]) that were picked or dropped. A file
 /// that has not changed since it was imported is counted, not offered,
 /// unless its source key is in [reimport]. [languages] gives the language,
-/// by source key, of files that don't say or show their own.
+/// by source key, of files that don't say or show their own, and
+/// [exportLanguage] the one the import screen shows, which says the region
+/// of another app's export.
 MarkdownDirectoryResult parsePickedMarkdownSources(
   List<PickedMarkdownSource> sources,
   Map<String, String> importedSources, {
   Set<String> reimport = const {},
   Map<String, String> languages = const {},
+  String? exportLanguage,
 }) {
   final unknownLanguage = <UnknownLanguageFile>[];
+  final scriptLanguage = <ScriptLanguageFile>[];
   final imports = <MarkdownImportFile>[];
   final errors = <String>[];
   var skipped = 0;
@@ -402,6 +424,17 @@ MarkdownDirectoryResult parsePickedMarkdownSources(
         sourcePath: hierarchyPath ?? path,
         language: languages[sourceKey],
       );
+      if (preview.languageFromScript) {
+        scriptLanguage.add((
+          language: preview.lesson.targetLanguage,
+          sourceKey: sourceKey,
+          file: YamlParserService.lessonFileInfo(
+            contents,
+            sourcePath: hierarchyPath ?? path,
+            defaultUnitTitle: unit,
+          ),
+        ));
+      }
       imports.add(
         MarkdownImportFile(
           path: path,
@@ -457,7 +490,10 @@ MarkdownDirectoryResult parsePickedMarkdownSources(
             'Only Pleco flashcard exports can be imported from XML.',
           );
         }
-        for (final file in PlecoFlashcards.read(text)) {
+        for (final file in PlecoFlashcards.read(
+          text,
+          language: exportLanguage,
+        )) {
           parseMarkdown(
             '${source.name}/${file.path}',
             plecoSourceKey(file.path),
@@ -496,6 +532,7 @@ MarkdownDirectoryResult parsePickedMarkdownSources(
     unchangedLessons: unchangedLessons,
     unchangedKeys: unchangedKeys,
     unknownLanguage: unknownLanguage,
+    scriptLanguage: scriptLanguage,
   );
 }
 
@@ -511,6 +548,7 @@ MarkdownDirectoryResult parseMarkdownFiles(
   Map<String, String> languages = const {},
 }) {
   final unknownLanguage = <UnknownLanguageFile>[];
+  final scriptLanguage = <ScriptLanguageFile>[];
   final imports = <MarkdownImportFile>[];
   final errors = <String>[];
   var skipped = 0;
@@ -578,6 +616,17 @@ MarkdownDirectoryResult parseMarkdownFiles(
         sourcePath: relativePath,
         language: languages[markdownSourceKey(path)],
       );
+      if (preview.languageFromScript) {
+        scriptLanguage.add((
+          language: preview.lesson.targetLanguage,
+          sourceKey: markdownSourceKey(path),
+          file: YamlParserService.lessonFileInfo(
+            contents,
+            sourcePath: relativePath,
+            defaultUnitTitle: _unitTitleForPath(relativePath),
+          ),
+        ));
+      }
       imports.add(
         MarkdownImportFile(
           path: relativePath,
@@ -611,6 +660,7 @@ MarkdownDirectoryResult parseMarkdownFiles(
     unchangedKeys: unchangedKeys,
     unchangedFiles: unchangedFiles,
     unknownLanguage: unknownLanguage,
+    scriptLanguage: scriptLanguage,
   );
 }
 
@@ -626,6 +676,7 @@ MarkdownDirectoryResult _combineMarkdownDirectoryResults(
   unchangedKeys: [for (final result in results) ...result.unchangedKeys],
   unchangedFiles: [for (final result in results) ...result.unchangedFiles],
   unknownLanguage: [for (final result in results) ...result.unknownLanguage],
+  scriptLanguage: [for (final result in results) ...result.scriptLanguage],
 );
 
 /// The key a ZIP entry's fingerprint is saved under, to skip it when it is

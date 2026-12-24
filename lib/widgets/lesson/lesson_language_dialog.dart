@@ -20,10 +20,16 @@ Future<String?> askLessonLanguage(BuildContext context, {int count = 1}) =>
 class LessonLanguageDialog extends StatefulWidget {
   final int count;
 
-  const LessonLanguageDialog({super.key, this.count = 1});
+  /// Whether it is asked because a lesson doesn't say its language, which it
+  /// then explains. False when the person opened it to pick one.
+  final bool explain;
+
+  const LessonLanguageDialog({super.key, this.count = 1, this.explain = true});
 
   /// The languages offered first. Korean, Japanese and Chinese are listed
   /// though their script usually decides, for text that doesn't show it.
+  /// Languages written right to left (Arabic, Hebrew) are left out, since
+  /// the app doesn't lay them out yet (#12); their codes can be entered.
   static const choices = [
     'es',
     'fr',
@@ -35,11 +41,11 @@ class LessonLanguageDialog extends StatefulWidget {
     'vi',
     'id',
     'tr',
-    'ar',
     'ko',
     'ja',
     'zh-CN',
     'zh-TW',
+    'yue',
   ];
 
   /// [code] cleaned up as a language tag (`zh-tw` → `zh-TW`), or null when
@@ -88,7 +94,9 @@ class _LessonLanguageDialogState extends State<LessonLanguageDialog> {
     final count = widget.count;
     return AlertDialog(
       title: Text(
-        count == 1
+        !widget.explain
+            ? 'Import language'
+            : count == 1
             ? 'Which language is this lesson in?'
             : 'Which language are these $count lessons in?',
       ),
@@ -99,17 +107,19 @@ class _LessonLanguageDialogState extends State<LessonLanguageDialog> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(
-                count == 1
-                    ? "It has no target: and its words don't show the "
-                          'language. Add target: to the file to skip this '
-                          'question next time.'
-                    : "They have no target: and their words don't show the "
-                          'language. The language chosen is used for all of '
-                          'them. Add target: to the files to skip this '
-                          'question next time.',
-              ),
-              const SizedBox(height: 16),
+              if (widget.explain) ...[
+                Text(
+                  count == 1
+                      ? "It has no target: and its words don't show the "
+                            'language. Add target: to the file to skip this '
+                            'question next time.'
+                      : "They have no target: and their words don't show the "
+                            'language. The language chosen is used for all of '
+                            'them. Add target: to the files to skip this '
+                            'question next time.',
+                ),
+                const SizedBox(height: 16),
+              ],
               Wrap(
                 spacing: 8,
                 runSpacing: 8,

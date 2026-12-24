@@ -22,12 +22,13 @@ void main() {
     bool allowPreview = true,
     String Function(String)? previewMarkdown,
     ValueChanged<String>? onChanged,
+    String hintText = '# Lesson 1',
   }) => MaterialApp(
     home: Scaffold(
       body: MarkdownEditor(
         controller: controller,
         enabled: enabled,
-        hintText: '# Lesson 1',
+        hintText: hintText,
         startInPreview: startInPreview,
         allowPreview: allowPreview,
         previewMarkdown: previewMarkdown,
@@ -84,6 +85,23 @@ void main() {
     final page = webview.controller.html!;
     expect(page, contains('<textarea id="editor"'));
     expect(page, contains('linguaEditorStart("", "# Lesson 1", false, true'));
+  });
+
+  testWidgets('shows a hint changed while the empty editor is open', (
+    tester,
+  ) async {
+    final controller = TextEditingController();
+    await tester.pumpWidget(host(controller));
+    await tester.tap(find.text('Tap to write Markdown'));
+    await tester.pumpAndSettle();
+    webview.controller.finish();
+
+    await tester.pumpWidget(host(controller, hintText: '# 学校'));
+
+    expect(
+      webview.controller.scripts.last,
+      'linguaEditorSetPlaceholder("# 学校");',
+    );
   });
 
   testWidgets('starts the WebView when text is put in by the app', (

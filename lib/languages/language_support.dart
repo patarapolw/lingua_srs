@@ -1,3 +1,4 @@
+import '../models/lesson.dart';
 import 'cantonese/cantonese_support.dart';
 import 'english/english_support.dart';
 import 'japanese/japanese_support.dart';
@@ -22,6 +23,71 @@ enum WordForm {
   pinyin,
   jyutping,
   zhuyin,
+}
+
+/// The words and sentences of the example lesson in the import screen's empty
+/// editor ([LanguageSupport.lessonExample]), as a `## Vocabulary` list
+/// writes them: a word with its reading or other form in brackets.
+class LessonExample {
+  /// "school", and "I go to school."
+  final String school, schoolSentence;
+
+  /// "student".
+  final String student;
+
+  /// "to go", and "I'm going to the park."
+  final String go, goSentence;
+
+  const LessonExample({
+    required this.school,
+    required this.schoolSentence,
+    required this.student,
+    required this.go,
+    required this.goSentence,
+  });
+
+  /// The lesson: a title, some text and a `## Vocabulary` list with notes
+  /// and example sentences, in Markdown alone.
+  String get markdown =>
+      '''
+# Lesson 1
+
+Lesson contents go **here**.
+
+## Vocabulary
+
+### Nouns
+- $school - school
+  - Note: Optional notes about the word.
+  - $schoolSentence - I go to school.
+    - Note: Optional notes about the sentence.
+- $student - student
+
+### Verbs
+- $go - to go
+  - $goSentence - I'm going to the park.''';
+}
+
+/// A file format of another app or a dictionary that lessons of one language
+/// can be imported from ([LanguageSupport.importFormats]).
+class ImportFormat {
+  /// Its name in the import screen's *Import from* menu (`Pleco
+  /// flashcards`).
+  final String name;
+
+  /// The extensions of its files, without a dot (`xml`).
+  final List<String> extensions;
+
+  /// How it is imported for this language (`Traditional`), or null when
+  /// there is nothing to say.
+  final String? note;
+
+  const ImportFormat({required this.name, required this.extensions, this.note});
+
+  /// [name] with its [note] and extensions: `Pleco flashcards (.xml)`,
+  /// `Pleco flashcards (Traditional, .xml)`.
+  String get label =>
+      '$name (${[?note, for (final e in extensions) '.$e'].join(', ')})';
 }
 
 /// Scripts that tell languages apart, for [LanguageSupport.detect] and the
@@ -60,6 +126,11 @@ class LanguageSupport {
     CantoneseSupport(),
     JapaneseSupport(),
   ];
+
+  /// The languages the app officially supports (#12), as tags, in the order
+  /// pickers list them: first, and whether or not they are being learned.
+  /// Others can be learned too, some with rules of their own.
+  static const official = ['ko', 'ja', 'zh-CN', 'zh-TW'];
 
   /// The support for [language], a code such as `ko`, `zh-TW` or `ja_JP`.
   /// [neutral] when it is null, empty or a language with no rules of its
@@ -124,6 +195,46 @@ class LanguageSupport {
     return null;
   }
 
+  /// The words of the example lesson in the import screen's empty editor,
+  /// for a lesson in [language], a tag of this language: Traditional for
+  /// `zh-TW`. By default none is known, and the example says what goes where.
+  LessonExample lessonExample(String language) => const LessonExample(
+    school: 'word',
+    schoolSentence: 'Sentence with the word.',
+    student: 'word (reading)',
+    go: 'verb',
+    goSentence: 'Sentence with the verb.',
+  );
+
+  /// What [detect] can say of a lesson that is in this language: `zh` as
+  /// well as `ja` for Japanese, whose words can be all in kanji. Empty for a
+  /// language it never names, such as one in Latin letters.
+  Set<String> get detectedAs => const {};
+
+  /// The language of a lesson that doesn't state one: [language], the one
+  /// picked for it or shown, unless the script says otherwise. [detected] is
+  /// what [detect] says of it. Characters shared by several languages (Han)
+  /// are read as [language]; Hangul stays Korean whatever [language] is.
+  ///
+  /// With [picked] false, [language] is only what the app was showing, so it
+  /// is not taken for text without the script it would have: a lesson in
+  /// Latin letters isn't Korean because Korean was on screen. Null when
+  /// nothing decides.
+  static String? settle(
+    String? detected,
+    String? language, {
+    bool picked = true,
+  }) {
+    final given = language?.trim() ?? '';
+    if (given.isEmpty) return detected;
+    final scripts = of(given).detectedAs;
+    if (detected == null) return picked || scripts.isEmpty ? given : null;
+    return scripts.contains(detected) &&
+            Lesson.languageKeyOf(given) != Lesson.languageKeyOf(detected)
+        ? given
+        : detected;
+  }
+
   /// The forms the edit dialog offers a field for. A field that already has
   /// text is shown whatever the language; *Also written* is always shown.
   Set<WordForm> get formFields => const {WordForm.reading};
@@ -176,10 +287,12 @@ class LanguageSupport {
     return (front: front, answer: reading);
   }
 
-  /// Another app's export that lessons of this language can be imported
-  /// from, as the import screen names it (`a Pleco flashcard export
-  /// (.xml)` for Chinese), or null when there is none.
-  String? get appExport => null;
+  /// The formats lessons of this language can be imported from besides
+  /// lesson files, such as another app's export (Pleco's for Mandarin): the
+  /// import screen lists them under *Import from*. By default none.
+  /// [language] is a tag of this language: Taiwan Mandarin's say that they
+  /// import Traditional characters.
+  List<ImportFormat> importFormats(String language) => const [];
 
   /// [reading], a word's reading as its lesson writes it, as it is shown in
   /// a lesson of [language] (`zh-TW`, a tag of this language). By default

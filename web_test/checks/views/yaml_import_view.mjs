@@ -245,7 +245,49 @@ async function importOtherStates(app) {
   expect(cut.length === 0, `past the screen's edge:\n  ${[...new Set(cut)].join('\n  ')}`);
 }
 
+/// The Language field over the lesson name, on the language shown, then its
+/// menu, then Mandarin picked, which has Import from beside it
+/// with a Pleco export in it. Screenshots each, and fails if one never
+/// shows or anything reaches past the window's edge.
+async function importLanguage(app) {
+  await app.tap('Add Lessons');
+  await app.shot('language');
+  const cut = await app.overflowing();
+  await app.tap(/^Language/, { settle: 800 });
+  await app.shot('language-menu');
+  cut.push(...(await app.overflowing()));
+  // The menu is taller than a phone: its end, then back to the top.
+  const { height } = app.page.viewportSize();
+  const ratio = profiles[app.kind].deviceScaleFactor ?? 1;
+  const scrollMenu = async (dy) => {
+    await app.page.mouse.move(120, height / 2);
+    await app.page.mouse.wheel(0, dy * ratio * ratio);
+    await app.page.waitForTimeout(500);
+  };
+  await scrollMenu(1000);
+  await app.button('Other language', { role: 'menuitem' }).waitFor();
+  await app.shot('language-menu-end');
+  cut.push(...(await app.overflowing()));
+  await scrollMenu(-1000);
+  await app.tap('Mandarin Chinese (Taiwan)', { role: 'menuitem', settle: 800 });
+  await app.button('Import from').waitFor();
+  await app.shot('mandarin');
+  cut.push(...(await app.overflowing()));
+  await app.tap('Import from', { settle: 800 });
+    await app.button('Pleco flashcards (Traditional, .xml)').waitFor();
+  await app.shot('import-from');
+  cut.push(...(await app.overflowing()));
+  expect(cut.length === 0, `past the screen's edge:\n  ${[...new Set(cut)].join('\n  ')}`);
+}
+
 export const checks = {
+  'phone-import-language': importLanguage,
+  'phone-dark-import-language': importLanguage,
+  'fold-import-language': importLanguage,
+  'fold-side-import-language': importLanguage,
+  'desktop-import-language': importLanguage,
+  'desktop-dark-import-language': importLanguage,
+
   /// #501: on a phone, a lesson with a saved word (the same word, reading
   /// and meaning) lists it before anything is saved; the list fits the
   /// screen, and the pair, ticked, is one word once imported.
