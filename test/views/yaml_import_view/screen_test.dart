@@ -190,7 +190,7 @@ void main() {
     testWidgets('is only in the tooltip for another language, or none', (
       tester,
     ) async {
-      for (final shown in ['ko', 'yue', null]) {
+      for (final shown in ['yue', null]) {
         await open(tester, shown);
 
         expect(hint, findsNothing, reason: '$shown');
@@ -212,13 +212,18 @@ void main() {
       expect(find.text('Mandarin (Mainland)'), findsOneWidget);
       expect(find.text('Import from'), findsOneWidget);
       expect(hint, findsOneWidget);
-      await pickLanguage(tester, 'ko');
+      await pickLanguage(tester, 'yue');
       expect(find.text('Import from'), findsNothing);
-      // Japanese has a dictionary in its place.
+      // Japanese and Korean have a dictionary in its place.
       await pickLanguage(tester, 'ja');
       expect(
         tester.widget<Text>(hint).data,
         'Or use Import from, above, for JMdict.',
+      );
+      await pickLanguage(tester, 'ko');
+      expect(
+        tester.widget<Text>(hint).data,
+        'Or use Import from, above, for Korean Basic Dictionary.',
       );
     });
 

@@ -11,6 +11,7 @@ lingua_srs/
 │   │   ├── japanese/                  # Kana readings, kanji of words written in kana, conjugated verbs and い-adjectives
 │   │   │   └── jmdict/                # The JMdict dictionary: its file, its tags and the lessons made from them
 │   │   ├── korean/                    # Hanja, stems for search, forms of a word, AI chat questions, romanization and IPA
+│   │   │   └── krdict/                # The Korean Basic Dictionary: its file, its tags and their English names, and the lessons made from them
 │   │   └── mandarin/                  # Mandarin: pinyin readings and tone numbers, Simplified and Traditional forms, AI chat questions, Pleco flashcard import
 │   ├── models/                        # Lessons, words, sentences, SRS cards and the other saved data
 │   ├── providers/                     # AppProvider (app_provider.dart)
@@ -58,6 +59,7 @@ lingua_srs/
 │   ├── app_icon/                      # Generates the app icon for every platform from one design (generate.py)
 │   ├── device_checks/                 # Automated checks on the real app and data, with backup and restore (AGENTS.md)
 │   ├── jmdict/                        # Downloads JMdict and converts it for the apps, at each deploy; see web-demo.md
+│   ├── krdict/                        # Downloads the Korean Basic Dictionary and converts it for the apps, at each deploy; see web-demo.md
 │   └── web_demo/                      # Cloudflare config the web demo deploys with; see web-demo.md
 ├── assets/demo/                       # Sample lessons the web demo starts with; see web-demo.md
 ├── docs/                              # These documents; vitepress-theme/ previews lessons (vitepress.md)
