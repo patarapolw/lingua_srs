@@ -77,12 +77,13 @@ void main() {
     await work(tester, () => shows(version));
     expect(store.kept, isNotNull);
 
-    expect(tester.widget<FilledButton>(create).onPressed, isNull);
+    // Common words are ticked to start with, and can be unticked.
+    expect(tester.widget<FilterChip>(tag('common')).selected, isTrue);
+    expect(find.text('3 words, 1 lesson'), findsOneWidget);
     await pick(tester, 'food');
-    expect(find.text('3 words: makes 1 lesson'), findsOneWidget);
+    expect(find.text('1 word, 1 lesson'), findsOneWidget);
     await pick(tester, 'common');
-    expect(find.text('1 word: makes 1 lesson'), findsOneWidget);
-    await pick(tester, 'common');
+    expect(find.text('3 words, 1 lesson'), findsOneWidget);
     await tester.tap(create);
     await work(tester, () => shows(find.text('Check all')));
     expect(find.textContaining('JMdict'), findsWidgets);
@@ -107,6 +108,7 @@ void main() {
     );
     await openPage(tester, const Size(360, 640));
     await work(tester, () => shows(version));
+    expect(tester.widget<FilterChip>(tag('common')).selected, isTrue);
     expect(downloadButton, findsNothing);
     expect(find.byKey(const ValueKey('jmdict-error')), findsNothing);
 
@@ -131,20 +133,20 @@ void main() {
     expect(find.textContaining('can\'t be read'), findsNothing);
   });
 
-  testWidgets('nouns can be picked, and lessons default to the most, '
-      '50 of 100 words', (tester) async {
+  testWidgets('nouns can be picked, and lessons default to '
+      '100 words', (tester) async {
     JmdictStore.instance = MemoryJmdictStore(kept: jmdictSampleFile());
     await openPage(tester, const Size(1440, 900));
     await work(tester, () => shows(version));
     expect(tag('any-verb'), findsOneWidget);
     expect(tag('vs'), findsOneWidget);
+    await pick(tester, 'common');
     await pick(tester, 'n');
-    expect(find.text('4 words: makes 1 lesson'), findsOneWidget);
-    expect(find.text('50'), findsOneWidget);
+    expect(find.text('4 words, 1 lesson'), findsOneWidget);
     expect(find.text('100'), findsOneWidget);
   });
 
-  testWidgets('counts the lessons only when all the words fit in 50', (
+  testWidgets('tags with over 50 lessons of words can\'t be created', (
     tester,
   ) async {
     JmdictStore.instance = MemoryJmdictStore(
@@ -167,12 +169,54 @@ void main() {
     await openPage(tester, const Size(360, 640));
     await work(tester, () => shows(version));
     await pick(tester, 'food');
-    expect(find.text('5,000 words: makes 50 lessons'), findsOneWidget);
+    expect(find.text('5,000 words, 50 lessons'), findsOneWidget);
     await pick(tester, 'food');
     await pick(tester, 'n');
-    expect(find.text('5,001 words'), findsOneWidget);
-    expect(find.textContaining('makes'), findsNothing);
+    expect(find.textContaining('5,001 words: too many'), findsOneWidget);
+    expect(find.textContaining(RegExp(r'\d lessons')), findsNothing);
+    expect(tester.widget<FilledButton>(create).onPressed, isNull);
+    // Narrowed by another kind of tag, they fit.
+    await pick(tester, 'food');
+    expect(find.text('5,000 words, 50 lessons'), findsOneWidget);
     expect(tester.widget<FilledButton>(create).onPressed, isNotNull);
+  });
+
+  testWidgets('words that need more room than the folder has make none', (
+    tester,
+  ) async {
+    JmdictStore.instance = MemoryJmdictStore(
+      kept: jmdictFile([
+        for (var i = 1; i <= 101; i++)
+          JmdictEntry(
+            id: i,
+            kanji: '語$i',
+            kana: 'ご',
+            rank: JmdictRank.unmarked,
+            senses: [
+              JmdictSense(tags: const ['food'], glosses: ['word $i']),
+            ],
+          ),
+      ]),
+    );
+    final provider = await openPage(tester, const Size(360, 640));
+    await tester.runAsync(() async {
+      for (var i = 1; i <= 49; i++) {
+        await provider.importYaml('''
+target: ja
+unit: 'JMdict::food, cooking'
+title: Lesson $i
+vocabulary:
+  nouns:
+    - target: 物$i
+      meaning: thing $i
+''');
+      }
+    });
+    await work(tester, () => shows(version));
+    await pick(tester, 'food');
+    await tester.tap(create);
+    await work(tester, () => shows(find.textContaining('room for 1 more')));
+    expect(create, findsOneWidget);
   });
 
   testWidgets('a full folder of 50 lessons takes no more', (tester) async {
@@ -192,6 +236,7 @@ vocabulary:
       }
     });
     await work(tester, () => shows(version));
+    await pick(tester, 'common');
     await pick(tester, 'food');
     expect(find.textContaining('already have 50 lessons'), findsOneWidget);
     expect(tester.widget<FilledButton>(create).onPressed, isNull);
@@ -205,6 +250,7 @@ vocabulary:
     final provider = await openPage(tester, const Size(1440, 900));
     await seed(tester, provider, 'Mine', 'adjectives', 'しんどい', 'tired');
     await work(tester, () => shows(version));
+    await pick(tester, 'common');
     await pick(tester, 'ksb');
     await tester.tap(create);
     await work(

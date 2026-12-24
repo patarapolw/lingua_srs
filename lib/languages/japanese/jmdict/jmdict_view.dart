@@ -30,10 +30,6 @@ class JmdictView extends StatefulWidget {
   /// The tags of a kind shown before *Show all*.
   static const shownTags = 8;
 
-  /// How many lessons to make at most. The most, the default, is all that
-  /// a folder can hold; the import preview then asks which to add.
-  static const lessonCounts = [1, 5, 10, 20, JmdictLessons.maxLessons];
-
   /// Up to as many as a lesson of a Pleco import has, the default.
   static const lessonSizes = [20, 50, JmdictLessons.maxWords];
 
@@ -57,10 +53,11 @@ class _JmdictViewState extends State<JmdictView> {
   int? _downloaded;
   bool _cancelled = false;
 
+  /// The codes of the tags picked. Common words to start with
+  /// ([_pickCommon]).
   final _picked = <String>{};
   final _expanded = <JmdictTagKind>{};
   List<int> _matching = const [];
-  int _lessons = JmdictLessons.maxLessons;
   int _perLesson = JmdictLessons.maxWords;
 
   bool get _working => _busy || _downloaded != null;
@@ -85,7 +82,10 @@ class _JmdictViewState extends State<JmdictView> {
   Future<void> _load() async {
     try {
       final index = await _store.load();
-      _update(() => _index = index);
+      _update(() {
+        _index = index;
+        if (index != null) _pickCommon(index);
+      });
     } catch (_) {
       // Damaged, or of a format an older version kept: download it again.
       _update(
@@ -137,9 +137,12 @@ class _JmdictViewState extends State<JmdictView> {
       if (index == null) return;
       _update(() {
         _index = index;
+        if (had == null) {
+          _pickCommon(index);
+          return;
+        }
         // A tag the new version doesn't have can't stay picked.
-        final codes = {for (final tag in index.header.tags) tag.code};
-        _picked.retainAll(codes);
+        _picked.retainAll({for (final tag in index.header.tags) tag.code});
         _matching = index.matching(_picked);
       });
     } catch (error) {
@@ -165,6 +168,19 @@ class _JmdictViewState extends State<JmdictView> {
     if (_release == null && mounted) await _findRelease();
   }
 
+  /// Starts with common words ticked: most of a tag's words are rare ones,
+  /// and with them ticked, picking a subject gives its common words.
+  void _pickCommon(JmdictIndex index) {
+    final place = index.header.tags.indexWhere(
+      (tag) => tag.code == JmdictTag.common.code,
+    );
+    _picked.clear();
+    if (place >= 0 && index.counts[place] > 0) {
+      _picked.add(JmdictTag.common.code);
+    }
+    _matching = index.matching(_picked);
+  }
+
   void _toggle(JmdictTag tag) => setState(() {
     if (!_picked.remove(tag.code)) _picked.add(tag.code);
     _notice = null;
@@ -186,28 +202,28 @@ class _JmdictViewState extends State<JmdictView> {
       final tags = _index!.header.tags;
       final saved = provider.vocabGroupsIn('ja');
       final path = JmdictLessons.folderPath(_pickedTags);
-      final numbers = JmdictLessons.freeNumbers(
-        path,
-        provider.lessonsIn('ja'),
-      ).take(_lessons).toList();
-      final limit = numbers.length * _perLesson;
-      // Enough that the words already saved can all be passed over: read a
-      // few times as many when they share more entries than that.
-      var words = <(JmdictEntry, JmdictSense)>[];
-      for (var read = limit + saved.length; ; read *= 2) {
-        words = await JmdictLessons.newWordsInBackground(
-          await _store.entries(_matching.take(read).toList()),
-          codes: {..._picked},
-          tags: tags,
-          saved: saved,
-          limit: limit,
-        );
-        if (words.length == limit || read >= _matching.length) break;
-      }
+      // Only the lessons already in the folder can leave too little room.
+      final numbers = JmdictLessons.freeNumbers(path, provider.lessonsIn('ja'));
+      final words = await JmdictLessons.newWordsInBackground(
+        await _store.entries(_matching),
+        codes: {..._picked},
+        tags: tags,
+        saved: saved,
+        limit: _matching.length,
+      );
       if (!mounted) return;
       if (words.isEmpty) {
         setState(
           () => _notice = 'Your lessons already have all of these words.',
+        );
+        return;
+      }
+      final needed = _lessonsFor(words.length);
+      if (needed > numbers.length) {
+        setState(
+          () => _notice =
+              'The new words need ${_plural(needed, 'lesson')}, and there is '
+              'room for ${numbers.length} more.',
         );
         return;
       }
@@ -226,6 +242,8 @@ class _JmdictViewState extends State<JmdictView> {
       _update(() => _busy = false);
     }
   }
+
+  int _lessonsFor(int words) => (words / _perLesson).ceil();
 
   static String _count(int count) =>
       '$count'.replaceAllMapped(RegExp(r'\B(?=(\d{3})+$)'), (_) => ',');
@@ -481,8 +499,9 @@ class _JmdictViewState extends State<JmdictView> {
     ];
   }
 
-  /// How many words the tags have, how many lessons to make of them, and
-  /// the button that makes them.
+  /// How many words the tags have, and how many lessons if they all fit in
+  /// a folder, with the button that makes them. Tags with more words make
+  /// none: a part of them would pass for the whole.
   Widget _bottomBar(BuildContext context) {
     final theme = Theme.of(context);
     final found = _matching.length;
@@ -492,8 +511,8 @@ class _JmdictViewState extends State<JmdictView> {
             JmdictLessons.folderPath(_pickedTags),
             context.watch<AppProvider>().lessonsIn('ja'),
           ).length;
-    final needed = (found / _perLesson).ceil();
-    final made = min(min(_lessons, room), needed);
+    final lessons = _lessonsFor(found);
+    final fits = lessons <= JmdictLessons.maxLessons;
     return Material(
       elevation: 3,
       color: theme.colorScheme.surfaceContainer,
@@ -519,13 +538,11 @@ class _JmdictViewState extends State<JmdictView> {
                             ? 'These tags already have '
                                   '${JmdictLessons.maxLessons} lessons, the '
                                   'most they can.'
-                            // More than a folder holds: no lesson count,
-                            // as it would not be of all the words.
-                            : needed > JmdictLessons.maxLessons
-                            ? _plural(found, 'word')
-                            : '${_plural(found, 'word')}: makes '
-                                  '${made * _perLesson < found ? 'the first ' : ''}'
-                                  '${_plural(made, 'lesson')}'),
+                            : fits
+                            ? '${_plural(found, 'word')}, '
+                                  '${_plural(lessons, 'lesson')}'
+                            : '${_plural(found, 'word')}: too many. Add '
+                                  'tags of another kind.'),
                     key: const ValueKey('jmdict-found'),
                     style: theme.textTheme.titleSmall,
                   ),
@@ -534,16 +551,7 @@ class _JmdictViewState extends State<JmdictView> {
                     children: [
                       Expanded(
                         child: _number(
-                          'Lessons',
-                          _lessons,
-                          JmdictView.lessonCounts,
-                          (value) => _lessons = value,
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: _number(
-                          'Words each',
+                          'Words per lesson',
                           _perLesson,
                           JmdictView.lessonSizes,
                           (value) => _perLesson = value,
@@ -552,7 +560,9 @@ class _JmdictViewState extends State<JmdictView> {
                       const SizedBox(width: 8),
                       FilledButton(
                         key: const ValueKey('jmdict-create'),
-                        onPressed: room == 0 || _working ? null : _create,
+                        onPressed: room == 0 || !fits || _working
+                            ? null
+                            : _create,
                         child: const Text('Create'),
                       ),
                     ],

@@ -78,13 +78,13 @@ async function jmdict(app) {
   console.log(`${app.check}: downloaded and read in ${Date.now() - started} ms`);
   await app.page.waitForTimeout(500);
   await shot('downloaded');
-  // The biggest tag there is, held to the limit.
+  // The biggest tag there is: with the real dictionary, too many words.
   await pick(app, /^noun ·/);
   await app.text(/words/);
   await shot('noun');
   await app.tap(/^noun ·/, { role: 'checkbox' });
   await pick(app, /^food, cooking/);
-  await app.text(/makes .*lesson/);
+  await app.text(/words, .*lesson/);
   await shot('picked');
   await app.tap('Create', { settle: 0 });
   await app.button('Check all').waitFor({ timeout: 60000 });
