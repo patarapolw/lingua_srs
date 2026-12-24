@@ -9,7 +9,7 @@ lingua_srs/
 │   │   ├── cantonese/                 # Cantonese (yue, zh-HK, zh-MO): Jyutping readings, on top of Mandarin's support
 │   │   ├── english/                   # English meanings: full-text search, senses compared without "to" or articles
 │   │   ├── japanese/                  # Kana readings, kanji of words written in kana, conjugated verbs and い-adjectives
-│   │   │   └── jmdict/                # The JMdict dictionary: its download, its tags and the lessons made from them
+│   │   │   └── jmdict/                # The JMdict dictionary: its file, its tags and the lessons made from them
 │   │   ├── korean/                    # Hanja, stems for search, forms of a word, AI chat questions, romanization and IPA
 │   │   └── mandarin/                  # Mandarin: pinyin readings and tone numbers, Simplified and Traditional forms, AI chat questions, Pleco flashcard import
 │   ├── models/                        # Lessons, words, sentences, SRS cards and the other saved data
@@ -19,6 +19,7 @@ lingua_srs/
 │   │   ├── yaml_parser_service/       # The lesson parser's parts (yaml_parser_service.dart forwards to them): lesson files, sections, duplicates
 │   │   ├── ai/                        # AI chats, prompts and suggestions; the DeepSeek client
 │   │   ├── audio/                     # Playback, TTS text and device voices
+│   │   ├── dictionary/                # Dictionaries downloaded to make lessons from their tags (JMdict, krdict): download and storage, the tag index
 │   │   ├── http/                      # HTTPS for the whole app: on Windows, lets the system fetch a missing root certificate and retries
 │   │   ├── lesson/                    # Lesson files: export, writing words back, links, Markdown storage, word matching
 │   │   ├── search/                    # Language-neutral search: words, the Vocab Pool, the merge picker
