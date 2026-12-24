@@ -172,7 +172,10 @@ void main() {
     expect(find.text('5,000 words, 50 lessons'), findsOneWidget);
     await pick(tester, 'food');
     await pick(tester, 'n');
-    expect(find.textContaining('5,001 words: too many'), findsOneWidget);
+    expect(
+      find.text('5,001 words. Add other kinds of tags to reduce them.'),
+      findsOneWidget,
+    );
     expect(find.textContaining(RegExp(r'\d lessons')), findsNothing);
     expect(tester.widget<FilledButton>(create).onPressed, isNull);
     // Narrowed by another kind of tag, they fit.

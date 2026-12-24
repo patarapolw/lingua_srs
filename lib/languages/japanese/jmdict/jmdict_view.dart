@@ -541,8 +541,8 @@ class _JmdictViewState extends State<JmdictView> {
                             : fits
                             ? '${_plural(found, 'word')}, '
                                   '${_plural(lessons, 'lesson')}'
-                            : '${_plural(found, 'word')}: too many. Add '
-                                  'tags of another kind.'),
+                            : '${_plural(found, 'word')}. Add other kinds of '
+                                  'tags to reduce them.'),
                     key: const ValueKey('jmdict-found'),
                     style: theme.textTheme.titleSmall,
                   ),
