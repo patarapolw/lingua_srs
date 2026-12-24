@@ -15,7 +15,9 @@ mixin _CardArea on _StudyViewStateBase {
         child: Container(
           constraints: const BoxConstraints(maxWidth: 720),
           child: InkWell(
-            onTap: _isAnswerRevealed ? null : _toggleFlip,
+            // A reading card's answer is typed: a tap that misses the answer
+            // box must not show the answer. Show Answer and the keys do.
+            onTap: _isAnswerRevealed || reading ? null : _toggleFlip,
             borderRadius: BorderRadius.circular(20),
             child: Card(
               key: reading ? const ValueKey('reading-card') : null,

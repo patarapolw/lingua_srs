@@ -454,6 +454,41 @@ vocabulary:
     });
   }
 
+  for (final direction in [
+    CardDirection.wordToReading,
+    CardDirection.meaningToReading,
+  ]) {
+    testWidgets('a tap on the front does not turn the card over, and Show '
+        'Answer does (${direction.name})', (tester) async {
+      await openReading(tester, direction);
+      await tester.enterText(find.byKey(const ValueKey('answer-text')), 'たべ');
+
+      await tester.tap(find.byKey(const ValueKey('reading-band')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.textContaining('パンを').first);
+      await tester.pumpAndSettle();
+      expect(find.text('BACK'), findsNothing);
+      expect(find.text('たべ'), findsOneWidget);
+
+      await tester.tap(find.textContaining('Show Answer'));
+      await tester.pumpAndSettle();
+      expect(find.text('BACK'), findsOneWidget);
+    });
+  }
+
+  testWidgets('a tap on the front of another card turns it over', (
+    tester,
+  ) async {
+    final provider = await loadedProvider(tester);
+    final lesson = await seed(tester, provider, 'L', 'nouns', '単語', 'word');
+    await pumpWith(tester, provider, StudyView(lessonId: lesson.id));
+    await tester.pumpAndSettle();
+    expect(find.text('BACK'), findsNothing);
+    await tester.tap(find.text('単語'));
+    await tester.pumpAndSettle();
+    expect(find.text('BACK'), findsOneWidget);
+  });
+
   testWidgets('the other cards have no reading band', (tester) async {
     final provider = await loadedProvider(tester);
     final lesson = await seed(
