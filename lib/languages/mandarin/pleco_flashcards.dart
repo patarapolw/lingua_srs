@@ -5,6 +5,7 @@ import 'package:xml/xml.dart';
 
 import '../../models/lesson.dart';
 import '../../models/srs_card.dart';
+import '../../services/lesson/dictionary_lessons.dart';
 import '../../services/study/imported_review.dart';
 import 'pinyin.dart';
 import 'pleco_text.dart';
@@ -17,7 +18,7 @@ abstract final class PlecoFlashcards {
   /// How many cards a lesson holds at most. A category with more is split
   /// into parts, in Pleco's order, so a card added to it later goes into the
   /// last part and the other parts stay as they were.
-  static const partSize = 100;
+  static const partSize = DictionaryLessons.partSize;
 
   /// The folder all the lessons go in.
   static const folder = 'Pleco';
@@ -570,7 +571,7 @@ class PlecoDefinition {
       if (meaning.isEmpty && glosses.isNotEmpty) {
         meaning = [
           if (labels.isNotEmpty) '(${labels.join(', ')})',
-          _shortened({...glosses}),
+          DictionaryLessons.shortMeaning({...glosses}),
         ].join(' ');
       }
     }
@@ -578,26 +579,13 @@ class PlecoDefinition {
       meaning: meaning,
       notes: notes,
       examples: examples,
-      section: section ?? 'words',
+      section: section ?? DictionaryLessons.fallbackSection,
     );
   }
 
   /// About how long a meaning gets: senses after the first are left out
   /// once it is longer. The notes have them all.
-  static const meaningLength = 80;
-
-  /// [glosses] joined by `; `, as many as fit in [meaningLength], and at
-  /// least the first.
-  static String _shortened(Iterable<String> glosses) {
-    final kept = <String>[];
-    var length = 0;
-    for (final gloss in glosses) {
-      if (kept.isNotEmpty && length + 2 + gloss.length > meaningLength) break;
-      kept.add(gloss);
-      length += (kept.length > 1 ? 2 : 0) + gloss.length;
-    }
-    return kept.join('; ');
-  }
+  static const meaningLength = DictionaryLessons.meaningLength;
 
   /// [text] with Pleco's marks taken out: a link to another entry becomes
   /// that entry's headword, bold marks go, and so does every other

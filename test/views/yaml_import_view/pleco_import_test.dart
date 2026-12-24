@@ -198,14 +198,14 @@ void main() {
     );
     // In both lessons, as the same Pleco entry would be; these are two.
     final note = wordsWithoutMeaningNote(result.imports)!;
-    expect(note, startsWith('2 words have no meaning in the export: '));
+    expect(note, startsWith('2 words have no meaning in the dictionary: '));
     expect('畅谈 chàngtán'.allMatches(note), hasLength(2));
 
     // A card in two categories is the same word in both lessons.
     final first = result.imports.first;
     expect(
       wordsWithoutMeaningNote([first, first])!,
-      startsWith('1 word has no meaning in the export: 畅谈 chàngtán.'),
+      startsWith('1 word has no meaning in the dictionary: 畅谈 chàngtán.'),
     );
   });
 

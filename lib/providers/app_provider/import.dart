@@ -30,6 +30,11 @@ mixin _ImportArea on _AppProviderState {
   /// lesson saved without a file name, the older `Lesson N` match) is a
   /// [LessonNameClash]: [onClash] picks which lesson is kept, and without
   /// it the imported lesson overwrites the saved one.
+  ///
+  /// A word new to the app with nothing for its native-to-target card to
+  /// show comes in with that card off, and with its target-to-native card on
+  /// if it would have none ([_setUpClozeCard]). The words the app had keep
+  /// their cards.
   Future<List<Lesson>> importParsedLessons(
     List<YamlParseResult> parsedLessons, {
     void Function(int current, int total)? onProgress,
@@ -66,6 +71,9 @@ mixin _ImportArea on _AppProviderState {
     }
     final vocabIndex = _newVocabProgressIndex();
     final idsBefore = _currentVocabIds();
+    final knownIds = {...idsBefore.values};
+    final knownWords = HashSet<SharedVocab>.identity()
+      ..addAll(idsBefore.keys.map((vocab) => vocab.shared));
     _importSentenceSet = HashSet<Sentence>.identity()..addAll(_sentences);
     try {
       for (var index = 0; index < parsedLessons.length; index++) {
@@ -123,11 +131,101 @@ mixin _ImportArea on _AppProviderState {
     }
     if (parsedLessons.isNotEmpty) {
       _linkSharedVocabProgress();
+      await _setUpNewWords(knownIds, knownWords);
       await _followVocabIdChanges(idsBefore);
       await _saveImportedLessons();
       notifyListeners();
     }
     return importedLessons;
+  }
+
+  /// Sets up the native-to-target cards ([_setUpClozeCard]) of the words an
+  /// import has just added: those whose id is not of [knownIds] and whose
+  /// progress is not of [knownWords], the words the app had before. The id
+  /// alone doesn't tell, since a word edited in its file can get a new one.
+  Future<void> _setUpNewWords(
+    Set<String> knownIds,
+    Set<SharedVocab> knownWords,
+  ) async {
+    final added = LinkedHashMap<SharedVocab, List<VocabItem>>.identity();
+    for (final vocab in _lessons.expand((lesson) => lesson.vocabularies)) {
+      if (knownIds.contains(vocab.id) || knownWords.contains(vocab.shared)) {
+        continue;
+      }
+      (added[vocab.shared] ??= []).add(vocab);
+    }
+    final watch = Stopwatch()..start();
+    for (final entries in added.values) {
+      await _breatheAfter(watch);
+      _setUpClozeCard(entries, isNew: true);
+    }
+  }
+
+  /// Lets a frame be drawn once [watch] has run for a while: looking for a
+  /// word's sentence can go over the whole pool, for each word.
+  Future<void> _breatheAfter(Stopwatch watch) async {
+    if (watch.elapsedMilliseconds <= 8) return;
+    await Future<void>.delayed(Duration.zero);
+    watch.reset();
+  }
+
+  /// Turns off the native-to-target (cloze) card of an imported word, given
+  /// by its [entries] in the lessons, when it was never reviewed and none of
+  /// them has both a meaning and a sentence a review could show
+  /// ([hasSentenceForVocab]): the card's front would be the meaning alone,
+  /// or nothing. Returns how many cards changed.
+  ///
+  /// A word that [isNew] to the app and left with neither card has its
+  /// target-to-native card turned on. Another word gets no card turned on,
+  /// and keeps its cloze card when that is its last.
+  int _setUpClozeCard(List<VocabItem> entries, {required bool isNew}) {
+    final cloze = entries.first.cardNativeToTarget;
+    final forward = entries.first.cardTargetToNative;
+    var changed = 0;
+    if (cloze.isEnabled &&
+        cloze.status == SrsStatus.isNew &&
+        (isNew || forward.isEnabled) &&
+        !entries.any(
+          (vocab) =>
+              vocab.translation.trim().isNotEmpty && hasSentenceForVocab(vocab),
+        )) {
+      cloze.isEnabled = false;
+      changed++;
+    }
+    if (isNew && !cloze.isEnabled && !forward.isEnabled) {
+      forward.isEnabled = true;
+      changed++;
+    }
+    return changed;
+  }
+
+  /// The ids of the words of [parsed], a lesson not imported yet, whose
+  /// native-to-target card the import would turn off ([_setUpClozeCard]),
+  /// for its preview. [saved] has the ids of the words the app has
+  /// ([savedWordsAmong]), which keep their cards.
+  Set<String> newWordsWithoutCloze(
+    YamlParseResult parsed, {
+    required Set<String> saved,
+  }) {
+    final own = {for (final sentence in parsed.sentences) sentence.id};
+    bool hasCloze(VocabItem vocab) =>
+        vocab.translation.trim().isNotEmpty &&
+        (vocab.sentenceIds.any(own.contains) ||
+            parsed.sentences.any(
+              (sentence) => sentence.targetText.contains(vocab.targetWord),
+            ) ||
+            hasSentenceForVocab(vocab));
+    final without = <String>{};
+    final having = <String>{};
+    for (final vocab in parsed.lesson.vocabularies) {
+      if (saved.contains(vocab.id) ||
+          having.contains(vocab.id) ||
+          !vocab.cardNativeToTarget.isEnabled) {
+        continue;
+      }
+      (hasCloze(vocab) ? having : without).add(vocab.id);
+    }
+    return without.difference(having);
   }
 
   /// Gives the words of [parsedLessons], read from another app's export, the
@@ -335,12 +433,9 @@ mixin _ImportArea on _AppProviderState {
   ///   turned on: a word reviewed there is reviewed here the same way,
   ///   whatever its part of speech gives it. Its native-to-target card is
   ///   turned off while it is new.
-  /// - Of the words [exported], those whose native-to-target card was never
-  ///   reviewed have it turned off when the word has no meaning or no
-  ///   sentence a review could show ([hasSentenceForVocab]): the card's
-  ///   front would be the meaning alone, which for an export is often a
-  ///   dictionary's list of senses. A new word left with neither card on
-  ///   has its target-to-native card turned on.
+  /// - The words [exported] have their native-to-target card set up as every
+  ///   import does for new words ([_setUpClozeCard]). For an export, the
+  ///   words the app had before are set up too, within the limits above.
   ///
   /// While [ReviewLog.enabled], each card of [reviews] gets one entry for
   /// them in the review log ([ReviewLogEntry.fromImport], #426), whether or
@@ -448,34 +543,19 @@ mixin _ImportArea on _AppProviderState {
       }
     }
     if (logChanged) await StorageService.saveReviewLog(_reviewLog);
-    // Looking for a sentence can go over the whole pool for each word: let
-    // a frame be drawn now and then.
+    final entriesOf = <String, List<VocabItem>>{};
+    for (final vocab in _lessons.expand((lesson) => lesson.vocabularies)) {
+      (entriesOf[vocab.id] ??= []).add(vocab);
+    }
     final watch = Stopwatch()..start();
     for (final id in {...exported}) {
-      if (watch.elapsedMilliseconds > 8) {
-        await Future<void>.delayed(Duration.zero);
-        watch.reset();
-      }
+      await _breatheAfter(watch);
       final vocab = byId[id];
       if (vocab == null) continue;
-      final card = vocab.cardNativeToTarget;
-      final forward = vocab.cardTargetToNative;
-      final isNewWord = !known.contains(vocab.id);
-      // A word imported before keeps a card when it is its last: the import
-      // turns no card on for it.
-      if (card.isEnabled &&
-          card.status == SrsStatus.isNew &&
-          (isNewWord || forward.isEnabled) &&
-          (vocab.translation.trim().isEmpty || !hasSentenceForVocab(vocab))) {
-        card.isEnabled = false;
-        changed++;
-      }
-      // Never no direction: a new word left with none is studied target to
-      // native, as a word of most parts of speech is.
-      if (isNewWord && !card.isEnabled && !forward.isEnabled) {
-        forward.isEnabled = true;
-        changed++;
-      }
+      changed += _setUpClozeCard(
+        entriesOf[vocab.id]!,
+        isNew: !known.contains(vocab.id),
+      );
     }
     if (changed > 0) await saveState();
     return changed;

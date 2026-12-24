@@ -23,6 +23,7 @@ class ImportPreviewList extends StatelessWidget {
     super.key,
     required this.preview,
     required this.savedWords,
+    this.withoutCloze = const {},
     this.leading = const [],
   });
 
@@ -32,6 +33,10 @@ class ImportPreviewList extends StatelessWidget {
   /// the import links to them rather than adds them, and they keep their
   /// progress and cards.
   final Map<String, VocabItem> savedWords;
+
+  /// The ids of the new words the import turns the cloze card off for
+  /// (`AppProvider.newWordsWithoutCloze`).
+  final Set<String> withoutCloze;
 
   /// Shown first, scrolling with the rest.
   final List<Widget> leading;
@@ -57,6 +62,7 @@ class ImportPreviewList extends StatelessWidget {
               vocab: vocab,
               sentences: [for (final id in vocab.sentenceIds) ?sentences[id]],
               saved: savedWords[vocab.id],
+              withoutCloze: withoutCloze.contains(vocab.id),
             ),
         ],
       ],
@@ -297,6 +303,7 @@ class _WordRow extends StatelessWidget {
     required this.vocab,
     required this.sentences,
     required this.saved,
+    required this.withoutCloze,
   });
 
   final Lesson lesson;
@@ -305,6 +312,10 @@ class _WordRow extends StatelessWidget {
 
   /// The saved word this one is, if any: its cards are kept.
   final VocabItem? saved;
+
+  /// Whether it comes in with its cloze card off, and so studied from the
+  /// word to its meaning.
+  final bool withoutCloze;
 
   @override
   Widget build(BuildContext context) {
@@ -325,6 +336,11 @@ class _WordRow extends StatelessWidget {
         for (final card in vocab.shared.readingCards.values)
           if (card.isEnabled) card.direction,
     };
+    if (withoutCloze) {
+      directions
+        ..remove(CardDirection.nativeToTarget)
+        ..add(CardDirection.targetToNative);
+    }
     final cards = [
       for (final direction in CardDirection.values)
         if (directions.contains(direction)) lesson.cardLabel(direction),

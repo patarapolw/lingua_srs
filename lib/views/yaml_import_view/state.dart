@@ -42,6 +42,10 @@ abstract class _YamlImportViewStateBase extends State<YamlImportView>
   /// Words tab marks the others as new.
   Map<String, VocabItem> _savedWords = const {};
 
+  /// The new words of [_previewResult] that come in with their cloze card
+  /// off ([AppProvider.newWordsWithoutCloze]), worked out with the preview.
+  Set<String> _withoutCloze = const {};
+
   /// A heading such as `## Vocabularies` in the parsed text
   /// ([YamlParserService.nearMissVocabularyHeading]).
   String? _nearMissHeading;

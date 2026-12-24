@@ -142,6 +142,49 @@ void main() {
       );
     });
 
+    testWidgets('names the words the dictionary has no meaning for, whole at '
+        'every size', (tester) async {
+      FilePickerPlatform.instance = _FakePicker({
+        'flash.txt':
+            '// Verbs\n采取[採取]\tcai3qu3\tverb adopt\n'
+            '畅谈[暢談]\tchang4tan2\t\n孕育[孕育]\tyun4yu4\t\n',
+      });
+      for (final size in const [
+        Size(360, 640),
+        Size(750, 832),
+        Size(832, 750),
+        Size(1440, 900),
+      ]) {
+        await open(tester, 'zh-cn');
+        tester.view.physicalSize = size;
+        // About a phone's normal text: the test font is twice as wide.
+        tester.platformDispatcher.textScaleFactorTestValue = 0.5;
+        addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Import from'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Pleco flashcards (.txt)'));
+        final note = find.text(
+          '2 words have no meaning in the dictionary: 畅谈 chàngtán, 孕育 yùnyù. '
+          'They are imported without one, for you to fill in later.',
+        );
+        for (var i = 0; i < 40 && note.evaluate().isEmpty; i++) {
+          await tester.runAsync(
+            () => Future<void>.delayed(const Duration(milliseconds: 50)),
+          );
+          await tester.pump(const Duration(milliseconds: 50));
+        }
+        await tester.pumpAndSettle();
+
+        expect(note, findsOneWidget, reason: '$size');
+        expect(tester.takeException(), isNull, reason: '$size');
+        final box = tester.getRect(note);
+        expect(box.left, greaterThanOrEqualTo(0), reason: '$size');
+        expect(box.right, lessThanOrEqualTo(size.width), reason: '$size');
+        await tester.pumpWidget(const SizedBox());
+      }
+    });
+
     testWidgets('is only in the tooltip for another language, or none', (
       tester,
     ) async {
