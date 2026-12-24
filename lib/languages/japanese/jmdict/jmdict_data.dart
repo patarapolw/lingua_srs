@@ -58,6 +58,14 @@ class JmdictTag {
     label: 'adjective (any)',
   );
 
+  /// Tags no lessons are made of: nouns (`n`, 190,000 of JMdict's 220,000
+  /// words) and する nouns (`vs`, 14,000). They say how a word is used, not
+  /// what it is about, and would fill thousands of lessons.
+  static const tooBroad = {'n', 'vs'};
+
+  /// Whether lessons can be made of its words ([tooBroad]).
+  bool get canPick => !tooBroad.contains(code);
+
   static final _verb = RegExp(r'^v(1|2|4|5|k$|n$|r$|z$|s-|-unspec)');
 
   /// Whether the part of speech [code] is a verb's, conjugated as one.
@@ -103,12 +111,15 @@ class JmdictEntry {
   bool get isCommon => rank < JmdictRank.uncommon;
 }
 
-/// How common a word is, from JMdict's priority marks: the words it calls
-/// common, then others with a mark, then the rest. In each, by newspaper
+/// How common a word is, from JMdict's priority marks. First the common
+/// words that are in the vocabulary book *Ichimango goi bunruishuu*
+/// (`ichi1`), then its other common words, many of them newspaper words
+/// (安保), then others with a mark, then the rest. In each, by newspaper
 /// frequency (`nf01` for the first 500 words, to `nf48`).
 abstract final class JmdictRank {
+  static const otherCommon = 50;
   static const uncommon = 100;
-  static const unmarked = 200;
+  static const unmarked = 150;
 
   /// What JMdict counts as a common word.
   static const _common = {'news1', 'ichi1', 'spec1', 'spec2', 'gai1'};
@@ -121,7 +132,25 @@ abstract final class JmdictRank {
       final band = int.tryParse(mark.substring(2));
       if (band != null && band < frequency) frequency = band;
     }
-    return (marks.any(_common.contains) ? 0 : uncommon) + frequency;
+    final group = marks.contains('ichi1')
+        ? 0
+        : marks.any(_common.contains)
+        ? otherCommon
+        : uncommon;
+    return group + frequency;
+  }
+
+  /// Where a word of [rank] goes, lower first, when the meaning found is its
+  /// first or a [laterSense]. The marks are of the word, not of a meaning:
+  /// 爆弾 is a common word, but not as food. So such a word goes after the
+  /// others that are as common.
+  static int order(int rank, {required bool laterSense}) {
+    final group = rank < uncommon
+        ? 0
+        : rank < unmarked
+        ? 1
+        : 2;
+    return group * 1000 + (laterSense ? 500 : 0) + rank;
   }
 }
 

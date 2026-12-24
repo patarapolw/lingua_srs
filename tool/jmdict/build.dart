@@ -40,6 +40,9 @@ void main(List<String> arguments) {
     jsonEncode({
       'format': JmdictHeader.format,
       'date': header.date,
+      'source': 'JMdict, converted for LinguaSRS',
+      'copyright': 'Electronic Dictionary Research and Development Group',
+      'licence': 'CC BY-SA 4.0, https://www.edrdg.org/edrdg/licence.html',
       'entries': entries.length,
       'bytes': bytes.length,
       'sha256': sha256.convert(bytes).toString(),

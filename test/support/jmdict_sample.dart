@@ -19,6 +19,7 @@ const jmdictSampleXml = '''
 <!ENTITY vt "transitive verb">
 <!ENTITY vs "noun or participle which takes the aux. verb suru">
 <!ENTITY adj-i "adjective (keiyoushi)">
+<!ENTITY v2w-s "Nidan verb (lower class) with 'u' ending and 'we' conjugation (archaic)">
 <!ENTITY food "food, cooking">
 <!ENTITY med "medicine">
 <!ENTITY uk "word usually written using kana alone">
@@ -130,6 +131,10 @@ const jmdictSampleXml = '''
 <pos>&adj-i;</pos>
 <dial>&ksb;</dial>
 <gloss>tired</gloss>
+</sense>
+<sense>
+<pos>&v2w-s;</pos>
+<gloss>to be tired</gloss>
 </sense>
 </entry>
 </JMdict>

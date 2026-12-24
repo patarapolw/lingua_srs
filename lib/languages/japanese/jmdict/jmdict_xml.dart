@@ -109,7 +109,7 @@ abstract final class JmdictXml {
             () => JmdictTag(
               code: code,
               kind: kind,
-              label: descriptions[code] ?? code,
+              label: _label(code, descriptions[code] ?? code),
             ),
           );
           (name == 'pos' ? sense!.partsOfSpeech : sense!.others).add(code);
@@ -131,6 +131,26 @@ abstract final class JmdictXml {
       entries,
     );
   }
+
+  /// JMdict's names of its grammar terms in romaji, `(futsuumeishi)`.
+  static final _romaji = RegExp(
+    r' \((?:futsuumeishi|keiyoushi|keiyodoshi|fukushi|rentaishi|kandoushi|'
+    r'sonkeigo|teineigo|kenjougo)\)',
+  );
+
+  /// JMdict's description of a tag, without the romaji. Its *noun (common)*
+  /// is an ordinary noun, not a common word: just a noun here.
+  static String _label(String code, String description) =>
+      _names[code] ?? description.replaceAll(_romaji, '');
+
+  /// Names learners know, for JMdict's longer ones.
+  static const _names = {
+    'n': 'noun',
+    'adj-i': 'い-adjective',
+    'adj-na': 'な-adjective',
+    'adj-no': 'noun used with の',
+    'uk': 'usually written in kana',
+  };
 
   /// `&v5k;` as `v5k`.
   static String _code(String text) => text.startsWith('&') && text.endsWith(';')

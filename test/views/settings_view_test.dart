@@ -14,6 +14,9 @@ import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../support/fake_backup_folder.dart';
+
+import 'package:lingua_srs/views/settings_view.dart';
+
 import '../support/app_harness.dart';
 
 void main() {
@@ -809,6 +812,24 @@ vocabulary:
       expect(find.byType(BackButton), findsNothing);
       expect(provider.maxReviews24hOf('ko'), 7);
     });
+  });
+
+  testWidgets('About credits JMdict, as its licence asks', (tester) async {
+    final provider = await loadedProvider(tester);
+    await pumpWith(tester, provider, const SettingsView());
+    final credit = find.byKey(const ValueKey('jmdict-credit'));
+    await tester.scrollUntilVisible(
+      credit,
+      300,
+      scrollable: find.byType(Scrollable).first,
+    );
+    expect(
+      find.descendant(
+        of: credit,
+        matching: find.textContaining('Electronic Dictionary Research'),
+      ),
+      findsOneWidget,
+    );
   });
 }
 

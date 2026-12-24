@@ -51,6 +51,9 @@ class JmdictStore {
   /// The store the app uses. Tests replace it.
   static JmdictStore instance = JmdictStore();
 
+  /// The licence of JMdict, which its page and Settings link to.
+  static const licenceUrl = 'https://www.edrdg.org/edrdg/licence.html';
+
   static const fileName = 'jmdict.jsonl.gz';
   static const releaseName = 'jmdict.json';
 

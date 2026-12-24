@@ -70,9 +70,25 @@ void main() {
 
   test('common words rank first, by newspaper frequency', () {
     final byRank = [...entries]..sort((a, b) => a.rank.compareTo(b.rank));
-    expect(byRank.take(3).map((e) => e.id), [1004, 1001, 1002]);
+    expect(byRank.take(3).map((e) => e.id), [1001, 1004, 1002]);
     expect(byRank.take(3).every((e) => e.isCommon), isTrue);
     expect(entry(1003).isCommon, isFalse);
+    // A newspaper word after the vocabulary book's, however frequent.
+    expect(
+      JmdictRank.of(['news1', 'nf01']),
+      greaterThan(JmdictRank.of(['ichi1', 'nf40'])),
+    );
+    // 爆弾 is common, but not as food: after 塩, before 粥.
+    final bomb = JmdictRank.order(
+      JmdictRank.of(['ichi1', 'nf01']),
+      laterSense: true,
+    );
+    final salt = JmdictRank.of(['news1', 'nf40']);
+    expect(bomb, greaterThan(JmdictRank.order(salt, laterSense: false)));
+    expect(
+      bomb,
+      lessThan(JmdictRank.order(JmdictRank.unmarked, laterSense: false)),
+    );
     expect(JmdictRank.of(['news2', 'nf30']), greaterThan(JmdictRank.uncommon));
   });
 

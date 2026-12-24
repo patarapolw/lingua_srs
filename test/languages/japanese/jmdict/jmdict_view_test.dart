@@ -1,3 +1,4 @@
+import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lingua_srs/languages/japanese/jmdict/jmdict_store.dart';
 import 'package:lingua_srs/providers/app_provider.dart';
@@ -30,12 +31,15 @@ void main() {
   final create = find.byKey(const ValueKey('jmdict-create'));
 
   Future<AppProvider> openPage(WidgetTester tester, Size size) async {
-    tester.view.physicalSize = size;
-    tester.view.devicePixelRatio = 1;
-    addTearDown(tester.view.reset);
     final provider = await loadedProvider(tester);
     await seed(tester, provider, 'Food', 'nouns', '水', 'water');
     await pumpWith(tester, provider, const YamlImportView());
+    // After pumpWith, which sets a size of its own.
+    tester.view.physicalSize = size;
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpAndSettle();
+    expect(MediaQuery.sizeOf(tester.element(find.byType(Scaffold))), size);
     await tester.tap(find.text('Import from'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('JMdict'));
@@ -58,12 +62,13 @@ void main() {
   testWidgets('downloads once, then makes lessons to preview and import', (
     tester,
   ) async {
-    final store = JmdictStore.instance = MemoryJmdictStore();
+    final store = MemoryJmdictStore();
+    JmdictStore.instance = store;
     final provider = await openPage(tester, const Size(1440, 900));
     await work(tester, () => shows(find.textContaining('MB)')));
     await tester.tap(downloadButton);
     await work(tester, () => shows(version));
-    expect((store as MemoryJmdictStore).kept, isNotNull);
+    expect(store.kept, isNotNull);
 
     expect(tester.widget<FilledButton>(create).onPressed, isNull);
     await pick(tester, 'food');
@@ -119,6 +124,22 @@ void main() {
     expect(find.textContaining('can\'t be read'), findsNothing);
   });
 
+  testWidgets('nouns can\'t be picked, and lessons default to all words, '
+      '100 each', (tester) async {
+    JmdictStore.instance = MemoryJmdictStore(kept: jmdictSampleFile());
+    await openPage(tester, const Size(1440, 900));
+    await work(tester, () => shows(version));
+    expect(tag('any-verb'), findsOneWidget);
+    expect(tag('n'), findsNothing);
+    expect(tag('vs'), findsNothing);
+    await tester.enterText(find.byKey(const ValueKey('jmdict-search')), 'noun');
+    await tester.pumpAndSettle();
+    expect(tag('n'), findsNothing);
+    expect(tag('vs'), findsNothing);
+    expect(find.text('All'), findsOneWidget);
+    expect(find.text('100'), findsOneWidget);
+  });
+
   testWidgets('says so when every word is already in a lesson', (tester) async {
     JmdictStore.instance = MemoryJmdictStore(kept: jmdictSampleFile());
     final provider = await openPage(tester, const Size(1440, 900));
@@ -132,7 +153,7 @@ void main() {
     );
   });
 
-  testWidgets('fits every size, large text and dark mode', (tester) async {
+  testWidgets('fits every size, and large text', (tester) async {
     JmdictStore.instance = MemoryJmdictStore(kept: jmdictSampleFile());
     for (final (size, scale) in const [
       (Size(360, 640), 1.0),
@@ -148,6 +169,18 @@ void main() {
       await pick(tester, 'food');
       final reason = '$size at $scale';
       expect(tester.takeException(), isNull, reason: reason);
+      for (final label in tester.renderObjectList<RenderParagraph>(
+        find.descendant(
+          of: find.byType(FilterChip),
+          matching: find.byType(RichText),
+        ),
+      )) {
+        expect(
+          label.didExceedMaxLines,
+          isFalse,
+          reason: '${label.text.toPlainText()} at $reason',
+        );
+      }
       final button = tester.getRect(create);
       expect(button.right, lessThanOrEqualTo(size.width), reason: reason);
       expect(button.bottom, lessThanOrEqualTo(size.height), reason: reason);

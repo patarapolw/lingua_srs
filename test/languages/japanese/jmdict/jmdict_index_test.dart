@@ -21,6 +21,12 @@ void main() {
     expect(found({}), isEmpty);
   });
 
+  test('nouns and する nouns make no lessons, alone or with other tags', () {
+    expect(found({'n'}), isEmpty);
+    expect(found({'vs', 'n'}), isEmpty);
+    expect(found({'n', 'food'}), found({'food'}));
+  });
+
   test('all the tags are of one sense, whose meaning is taken', () {
     // 食べる is a verb in both senses, but only in one is it in kana.
     final eat = entries.first;
@@ -35,7 +41,9 @@ void main() {
     int count(String code) =>
         index.counts[header.tags.indexWhere((tag) => tag.code == code)];
     expect(count('n'), 4);
-    expect(count('any-verb'), 1);
+    // 食べる, a verb in both its senses, and しんどい's made-up archaic one.
+    expect(count('any-verb'), 2);
+    expect(count('v1'), 1);
     expect(count('common'), 3);
   });
 

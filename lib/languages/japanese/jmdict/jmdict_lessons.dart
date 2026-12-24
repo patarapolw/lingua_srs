@@ -10,6 +10,7 @@ import '../../../services/lesson/import_duplicates.dart';
 import '../../language_support.dart';
 import 'jmdict_data.dart';
 import 'jmdict_index.dart';
+import 'jmdict_platform.dart';
 
 abstract final class JmdictLessons {
   /// The folder the lessons' folders go in, one per choice of tags.
@@ -68,13 +69,7 @@ abstract final class JmdictLessons {
         saved: saved,
         incoming: [
           for (final MapEntry(key: id, value: (entry, sense)) in words.entries)
-            if (!savedIds.contains(id))
-              VocabGroup(
-                id: id,
-                entry: _vocabItem(id, entry, sense),
-                reviews: 0,
-                language: 'ja',
-              ),
+            if (!savedIds.contains(id)) group(entry, sense),
         ],
         language: 'ja',
         meaningLanguage: {for (final id in words.keys) id: 'en'},
@@ -86,6 +81,19 @@ abstract final class JmdictLessons {
         if (!savedIds.contains(id) && !duplicates.contains(id)) word,
     ].take(limit).toList();
   }
+
+  /// [newWords] off the UI: comparing 20,000 words with a big library takes
+  /// seconds on a phone.
+  static Future<List<(JmdictEntry, JmdictSense)>> newWordsInBackground(
+    List<JmdictEntry> entries, {
+    required Set<String> codes,
+    required List<JmdictTag> tags,
+    required List<VocabGroup> saved,
+    required int limit,
+  }) => inBackground(
+    () async =>
+        newWords(entries, codes: codes, tags: tags, saved: saved, limit: limit),
+  );
 
   /// Lessons of [perLesson] words each, in order, numbered from
   /// [firstNumber] in the folder [path].
@@ -127,6 +135,17 @@ abstract final class JmdictLessons {
   static String wordId(JmdictEntry entry, JmdictSense sense) =>
       'jmdict-${entry.id}-${entry.senses.indexOf(sense) + 1}';
 
+  /// The word as the duplicate check compares it.
+  static VocabGroup group(JmdictEntry entry, JmdictSense sense) {
+    final id = wordId(entry, sense);
+    return VocabGroup(
+      id: id,
+      entry: _vocabItem(id, entry, sense),
+      reviews: 0,
+      language: 'ja',
+    );
+  }
+
   /// Whether [sense] is usually written in kana (`uk`).
   static bool _inKana(JmdictEntry entry, JmdictSense sense) =>
       entry.kanji.isEmpty || sense.tags.contains('uk');
@@ -166,7 +185,11 @@ abstract final class JmdictLessons {
       if (!kana) 'reading': entry.kana,
       if (kana && entry.kanji.isNotEmpty) 'kanji': entry.kanji,
       'meaning': _meaning(sense),
-      if (described.isNotEmpty) 'notes': 'JMdict: ${described.join('; ')}',
+      // Names the source on each word, also in a lesson that is exported.
+      'notes': [
+        'JMdict',
+        if (described.isNotEmpty) described.join('; '),
+      ].join(': '),
     };
   }
 

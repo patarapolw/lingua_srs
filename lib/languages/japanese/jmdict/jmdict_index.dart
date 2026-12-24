@@ -36,30 +36,41 @@ class JmdictIndex {
   /// The words with a sense that has a tag picked of each kind picked: (food
   /// or medicine) and noun. All of one sense, so that the meaning a lesson
   /// gives is the one the tags are about. By their place in the file, the
-  /// most common first; none when nothing is picked.
+  /// most common first; none when nothing is picked. A tag that can't be
+  /// picked ([JmdictTag.canPick]) counts as not picked.
   List<int> matching(Set<String> codes) {
     final kindOf = Uint8List(header.tags.length);
     var wanted = 0;
     for (final (index, tag) in header.tags.indexed) {
-      if (!codes.contains(tag.code)) continue;
+      if (!codes.contains(tag.code) || !tag.canPick) continue;
       wanted |= kindOf[index] = 1 << tag.kind.index;
     }
     if (wanted == 0) return const [];
-    final found = <int>[];
+    final found = <(int, int)>[];
+    var lastFound = -1;
+    var lastEntry = -1;
     for (var sense = 0; sense < _senseEntries.length; sense++) {
       final entry = _senseEntries[sense];
-      if (found.isNotEmpty && found.last == entry) continue;
+      final laterSense = entry == lastEntry;
+      lastEntry = entry;
+      if (entry == lastFound) continue;
       var has = 0;
       for (var at = _tagStarts[sense]; at < _tagStarts[sense + 1]; at++) {
         has |= kindOf[_tags[at]];
       }
-      if (has == wanted) found.add(entry);
+      if (has != wanted) continue;
+      lastFound = entry;
+      found.add((
+        JmdictRank.order(_ranks[entry], laterSense: laterSense),
+        entry,
+      ));
     }
     // By place in the file among equals: `sort` alone doesn't keep it.
-    return found..sort((a, b) {
-      final byRank = _ranks[a].compareTo(_ranks[b]);
-      return byRank != 0 ? byRank : a.compareTo(b);
+    found.sort((a, b) {
+      final byOrder = a.$1.compareTo(b.$1);
+      return byOrder != 0 ? byOrder : a.$2.compareTo(b.$2);
     });
+    return [for (final (_, entry) in found) entry];
   }
 
   /// The first sense of [entry] that [matching] finds [codes] in.
@@ -70,7 +81,9 @@ class JmdictIndex {
   ) {
     final byKind = <JmdictTagKind, Set<String>>{};
     for (final tag in tags) {
-      if (codes.contains(tag.code)) (byKind[tag.kind] ??= {}).add(tag.code);
+      if (codes.contains(tag.code) && tag.canPick) {
+        (byKind[tag.kind] ??= {}).add(tag.code);
+      }
     }
     return entry.senses
         .where(

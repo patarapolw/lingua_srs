@@ -59,10 +59,7 @@ void main() {
     final made = lessons({'food', 'n'}, perLesson: 2, firstNumber: 6);
     expect([for (final l in made) l.displayTitle], ['Lesson 6', 'Lesson 7']);
     expect([for (final l in made) l.vocabularies.length], [2, 1]);
-    expect(made.first.folderPath, [
-      'JMdict',
-      'noun (common) (futsuumeishi) + food, cooking',
-    ]);
+    expect(made.first.folderPath, ['JMdict', 'noun + food, cooking']);
     expect(made.first.targetLanguage, 'ja');
     expect(made.first.meaningLanguage, 'en');
   });
