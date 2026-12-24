@@ -71,6 +71,10 @@ flutter devices                   # find your phone's device id
 flutter run -d <device id>        # Android; windows; chrome (web demo)
 ```
 
+## Credits
+
+Japanese lessons can be made from [JMdict](https://www.edrdg.org/wiki/index.php/JMdict-EDICT_Dictionary_Project), the property of the [Electronic Dictionary Research and Development Group](https://www.edrdg.org/edrdg/licence.html), used under the Group's licence (CC BY-SA 4.0). The example sentences in those lessons are from the [Tatoeba Project](https://tatoeba.org/en/terms_of_use), used under CC BY 2.0 FR; each links to its page there, which names its author. The app's own code is under the [MIT License](LICENSE).
+
 ## Docs
 
 - [Features](docs/features.md)
@@ -78,7 +82,5 @@ flutter run -d <device id>        # Android; windows; chrome (web demo)
 - [Keyboard shortcuts](docs/hotkeys.md)
 - [Feedback and testing](docs/feedback.md): what helps, and what the app records
 - [Privacy policy](docs/privacy-policy.md)
-- [Issues](https://github.com/patarapolw/lingua_srs/issues): bugs, ideas and plans
-- [Using sync](docs/sync-guide.md)
 - [Architecture](docs/architecture.md), and [building a release](docs/release.md)
 - [AGENTS.md](AGENTS.md): conventions for contributors and coding agents

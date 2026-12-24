@@ -137,6 +137,10 @@ jobs:
         working-directory: web_test
       - run: node run.mjs
         working-directory: web_test
+      # Only for the deploy, so that a pull request doesn't need JMdict's site.
+      - name: Add the JMdict dictionary the apps and the demo download
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        run: tool/jmdict/fetch.sh build/web/dictionaries
       - name: Keep the build for the deploy job
         if: github.event_name == 'push'
         uses: actions/upload-artifact@v7

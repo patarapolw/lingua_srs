@@ -2,6 +2,7 @@ import '../language_support.dart';
 import '../word_in_sentence.dart';
 import 'japanese_conjugation.dart';
 import 'japanese_sentence_forms.dart';
+import 'jmdict/jmdict_view.dart';
 import 'romaji_input.dart';
 import '../reading_input.dart';
 
@@ -54,6 +55,13 @@ class JapaneseSupport extends LanguageSupport {
 
   @override
   Set<String> get detectedAs => const {'ja', 'zh'};
+
+  /// JMdict makes lessons of the words that have the tags picked
+  /// ([JmdictView]).
+  @override
+  List<ImportFormat> importFormats(String language) => const [
+    ImportFormat.dictionary(name: 'JMdict', generate: JmdictView.open),
+  ];
 
   @override
   Set<WordForm> get formFields => const {WordForm.reading, WordForm.kanji};

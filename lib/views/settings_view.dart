@@ -13,6 +13,7 @@ import 'package:qr_flutter/qr_flutter.dart';
 import 'package:provider/provider.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../languages/japanese/jmdict/jmdict_store.dart';
 import '../providers/app_provider.dart';
 import '../services/perf_log.dart';
 import '../services/storage/backup_schedule.dart';
@@ -2235,6 +2236,35 @@ class _SettingsViewState extends State<SettingsView> {
         value: provider.updateCheckOn,
         onChanged: provider.setUpdateCheckOn,
       ),
+    // Its licence asks apps for this on a screen that is always there.
+    ListTile(
+      key: const ValueKey('jmdict-credit'),
+      contentPadding: EdgeInsets.zero,
+      title: const Text('JMdict dictionary'),
+      subtitle: const Text(
+        'By the Electronic Dictionary Research and Development Group, used '
+        'under its licence (CC BY-SA 4.0).',
+      ),
+      trailing: const Icon(Icons.open_in_new),
+      onTap: () => launchUrl(
+        Uri.parse(JmdictStore.licenceUrl),
+        mode: LaunchMode.externalApplication,
+      ),
+    ),
+    ListTile(
+      key: const ValueKey('tatoeba-credit'),
+      contentPadding: EdgeInsets.zero,
+      title: const Text('Example sentences in JMdict lessons'),
+      subtitle: const Text(
+        'From the Tatoeba Project, used under CC BY 2.0 FR. Each sentence '
+        'links to its page there, which names its author.',
+      ),
+      trailing: const Icon(Icons.open_in_new),
+      onTap: () => launchUrl(
+        Uri.parse(JmdictStore.examplesLicenceUrl),
+        mode: LaunchMode.externalApplication,
+      ),
+    ),
   ];
 
   List<Widget> _aiSection(ThemeData theme, AppProvider provider) => [

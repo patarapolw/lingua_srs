@@ -59,6 +59,16 @@ Flutter draws the whole page itself with CanvasKit, with its own fonts, so a pho
 
 Flutter puts its widgets in the page as elements with a role and a name (its semantics) once asked to: the script clicks its hidden *Enable accessibility* element, or taps it on a phone. Buttons are found by name, as a screen reader would.
 
+## The dictionary it hosts
+
+The apps and the demo download JMdict from the demo's site, `https://lingua-srs.polv.cc/dictionaries/`: a browser can't read it from JMdict's own, so the apps use the demo's copy too. `tool/jmdict/fetch.sh` downloads the newest from `www.edrdg.org` at each deploy, in the edition with example sentences (`JMdict_e_examp.gz`), and converts it with `tool/jmdict/build.dart` to `jmdict.jsonl.gz` (about 10 MB), with its date, size and SHA-256 in `jmdict.json`. When JMdict's site is down, it keeps the copy already deployed; with neither, the deploy fails rather than take the dictionary away. JMdict's [licence](https://www.edrdg.org/edrdg/licence.html) (CC BY-SA 4.0) asks for the newest version at least once a month, so `web-demo.yml` also deploys every Monday. It covers the converted files and the lessons made from them, not the app's code, which stays under the MIT licence. It also asks for the credit on the JMdict page, in *Settings → About* and in the README.
+
+The example sentences are from the Tatoeba Project, under CC BY 2.0 FR, which asks for each sentence's author to be named. They are credited in the same three places, and each sentence in a lesson links to its page on Tatoeba, which names its author.
+
+A local build has none until the script is run on it.
+
+`JMDICT_FILE=<jmdict.jsonl.gz> flutter test test/languages/japanese/jmdict/jmdict_real_test.dart` makes lessons of every tag of the whole dictionary. Run it after changing how they are made.
+
 ## Deploying it
 
 The demo is a Cloudflare Worker with static assets only, configured in `tool/web_demo/wrangler.jsonc`: Cloudflare serves the files of `build/web` and runs no code. On every push to `main`, the `deploy` job of `.github/workflows/ci.yml` deploys it with Wrangler, once every CI job has passed, with the very build the `web` job ran the checks on: a red CI never reaches the demo. `.github/workflows/web-demo.yml` builds `main` and deploys it without the checks: when a release is published, and by hand (*Actions → Web demo → Run workflow*), as for the first deploy. The release's commit has usually been deployed already, but by a build from before its tag existed, so *About* showed the commit after the previous release (`LinguaSRS 1.1.0 (v1.0.0-73-gbe90eb8)`); the build on publishing finds the tag and shows the version alone. It builds `main`, not the tag, so a release of an older commit never rolls the demo back. Cloudflare's own build, which has no Flutter, is not used.

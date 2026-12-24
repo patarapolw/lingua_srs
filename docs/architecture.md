@@ -9,6 +9,7 @@ lingua_srs/
 │   │   ├── cantonese/                 # Cantonese (yue, zh-HK, zh-MO): Jyutping readings, on top of Mandarin's support
 │   │   ├── english/                   # English meanings: full-text search, senses compared without "to" or articles
 │   │   ├── japanese/                  # Kana readings, kanji of words written in kana, conjugated verbs and い-adjectives
+│   │   │   └── jmdict/                # The JMdict dictionary: its download, its tags and the lessons made from them
 │   │   ├── korean/                    # Hanja, stems for search, forms of a word, AI chat questions, romanization and IPA
 │   │   └── mandarin/                  # Mandarin: pinyin readings and tone numbers, Simplified and Traditional forms, AI chat questions, Pleco flashcard import
 │   ├── models/                        # Lessons, words, sentences, SRS cards and the other saved data
@@ -45,6 +46,7 @@ lingua_srs/
 │   ├── support/                       # What the checks share: browser profiles, the server, the App helper, sample lessons
 │   └── checks/                        # Checks in files following lib/
 │       ├── demo/                      # The site itself: loading, fonts, a returning visitor's data, links, icons
+│       ├── languages/japanese/        # Checks of lib/languages/japanese/: the JMdict page
 │       └── views/                     # Checks of lib/views/, in its folders (lesson/, study_view/, vocab/)
 ├── worker/                            # Cloudflare Worker (D1) for sync; see sync.md
 │   ├── src/                           # The Worker: accounts, auth, changes, the dictionary inbox, mail, quotas
@@ -54,6 +56,7 @@ lingua_srs/
 ├── tool/                              # Scripts that install the Dart or Flutter SDK, for sessions without one (AGENTS.md), package the Windows release (docs/release.md), and report on an exported review log
 │   ├── app_icon/                      # Generates the app icon for every platform from one design (generate.py)
 │   ├── device_checks/                 # Automated checks on the real app and data, with backup and restore (AGENTS.md)
+│   ├── jmdict/                        # Downloads JMdict and converts it for the apps, at each deploy; see web-demo.md
 │   └── web_demo/                      # Cloudflare config the web demo deploys with; see web-demo.md
 ├── assets/demo/                       # Sample lessons the web demo starts with; see web-demo.md
 ├── docs/                              # These documents; vitepress-theme/ previews lessons (vitepress.md)
