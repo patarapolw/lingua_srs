@@ -102,16 +102,27 @@ class MandarinSupport extends LanguageSupport {
   @override
   String get readingKey => 'pinyin';
 
-  /// Pleco's flashcard export makes Mandarin lessons (`PlecoFlashcards`).
+  /// Pleco's flashcard exports make Mandarin lessons (`PlecoFlashcards`):
+  /// its text (`PlecoText`), and its XML, which has the review progress too.
   @override
-  List<ImportFormat> importFormats(String language) => [
-    ImportFormat(
-      name: 'Pleco flashcards',
-      extensions: const ['xml'],
-      // Its words are then the traditional headwords.
-      note: switchKey(language) == 'zh-tw' ? 'Traditional' : null,
-    ),
-  ];
+  List<ImportFormat> importFormats(String language) {
+    // Its words are then the traditional headwords.
+    final note = switchKey(language) == 'zh-tw' ? 'Traditional' : null;
+    return [
+      ImportFormat(
+        app: 'Pleco',
+        name: 'Pleco flashcards',
+        extensions: const ['txt'],
+        note: note,
+      ),
+      ImportFormat(
+        app: 'Pleco',
+        name: 'Pleco flashcards with progress',
+        extensions: const ['xml'],
+        note: note,
+      ),
+    ];
+  }
 
   /// The key a Cantonese reading is written under in a Mandarin lesson: it
   /// is kept as the word's Jyutping, not its reading.

@@ -7,9 +7,10 @@ import '../../models/lesson.dart';
 import '../../models/srs_card.dart';
 import '../../services/study/imported_review.dart';
 import 'pinyin.dart';
+import 'pleco_text.dart';
 
 /// Reads a Pleco flashcard export (the XML Pleco's *Export Cards* writes,
-/// `<plecoflash>`) as lesson files: one lesson per Pleco category, in parts
+/// `<plecoflash>`, or its text, [PlecoText]) as lesson files: one lesson per Pleco category, in parts
 /// of [PlecoFlashcards.partSize] cards for a big one, with each card's
 /// review history to put on its word's card (#209).
 abstract final class PlecoFlashcards {
@@ -61,11 +62,49 @@ abstract final class PlecoFlashcards {
     if (root.name.local != 'plecoflash') {
       throw const FormatException('Not a Pleco flashcard export.');
     }
+    return _lessons([
+      for (final element in root.findAllElements('card'))
+        ?PlecoCard.fromXml(element, taiwan: taiwan),
+    ], taiwan: taiwan);
+  }
+
+  /// The lesson files of the text export [text] ([PlecoText]): the lessons
+  /// [read] makes of the XML of the same cards, without their progress, and
+  /// with other ids. [language] is as for [read].
+  static List<PlecoLessonFile> readText(String text, {String? language}) {
+    final taiwan =
+        language != null && Lesson.languageKeyOf(language) == 'zh-tw';
+    // Two cards can be one word with two definitions, from two dictionaries.
+    final ids = <String, int>{};
+    return _lessons([
+      for (final card in PlecoText.cards(text))
+        () {
+          final id = PlecoCard.wordId(
+            card.simplified,
+            card.pinyin,
+            taiwan: taiwan,
+          );
+          final count = ids[id] = (ids[id] ?? 0) + 1;
+          return PlecoCard.read(
+            simplified: card.simplified,
+            traditional: card.traditional,
+            pron: card.pinyin,
+            rawDefinition: PlecoDefinition.withLineBreaks(card.definition),
+            id: count == 1 ? id : '$id-$count',
+            categories: card.categories,
+            taiwan: taiwan,
+          );
+        }(),
+    ], taiwan: taiwan);
+  }
+
+  static List<PlecoLessonFile> _lessons(
+    List<PlecoCard> cards, {
+    required bool taiwan,
+  }) {
     final byCategory = <String, List<PlecoCard>>{};
     final uncategorized = <PlecoCard>[];
-    for (final element in root.findAllElements('card')) {
-      final card = PlecoCard.fromXml(element, taiwan: taiwan);
-      if (card == null) continue;
+    for (final card in cards) {
       if (card.categories.isEmpty) uncategorized.add(card);
       for (final category in card.categories) {
         byCategory.putIfAbsent(category, () => []).add(card);
@@ -242,26 +281,20 @@ class PlecoCard {
     if (simplified == null || simplified.isEmpty) return null;
     final traditional = headword('tc') ?? simplified;
     final pron = entry.getElement('pron')?.innerText.trim() ?? '';
-    final pinyin = Pinyin.toToneMarks(pron.replaceAll('//', ''));
     final dictref = element.getElement('dictref');
     final dictId = dictref?.getAttribute('dictid');
     final entryId = dictref?.getAttribute('entryid');
     final idPrefix = taiwan ? 'pleco-tw' : 'pleco';
     final id = dictId != null && entryId != null
         ? '$idPrefix-$dictId-$entryId'
-        : '$idPrefix-$simplified-${pron.replaceAll('//', '')}';
+        : wordId(simplified, pron, taiwan: taiwan);
     final rawDefinition = (entry.getElement('defn')?.innerText ?? '')
         .replaceAll('\r', '')
         .trim();
-    final definition = PlecoDefinition.parse(
-      rawDefinition,
-      headwords: {simplified, traditional},
-    );
-    return PlecoCard(
+    return PlecoCard.read(
       simplified: simplified,
       traditional: traditional,
-      pinyin: pinyin,
-      definition: definition,
+      pron: pron,
       rawDefinition: rawDefinition,
       id: id,
       categories: [
@@ -274,6 +307,42 @@ class PlecoCard {
       taiwan: taiwan,
     );
   }
+
+  /// A card as an export writes it: [pron], its pinyin with tone numbers, and
+  /// its definition [rawDefinition].
+  factory PlecoCard.read({
+    required String simplified,
+    required String traditional,
+    required String pron,
+    required String rawDefinition,
+    required String id,
+    required List<String> categories,
+    ImportedReview? review,
+    required bool taiwan,
+  }) => PlecoCard(
+    simplified: simplified,
+    traditional: traditional,
+    pinyin: Pinyin.toToneMarks(pron.replaceAll('//', '')),
+    definition: PlecoDefinition.parse(
+      rawDefinition,
+      headwords: {simplified, traditional},
+    ),
+    rawDefinition: rawDefinition,
+    id: id,
+    categories: categories,
+    review: review,
+    taiwan: taiwan,
+  );
+
+  /// The id of a card with no dictionary entry to take one from: its
+  /// headword and [pron], its pinyin with tone numbers.
+  static String wordId(
+    String simplified,
+    String pron, {
+    required bool taiwan,
+  }) =>
+      '${taiwan ? 'pleco-tw' : 'pleco'}-$simplified-'
+      '${pron.replaceAll('//', '')}';
 
   /// The section the entry goes in: its first part of speech.
   String get section => definition.section;
@@ -534,6 +603,8 @@ class PlecoDefinition {
   /// that entry's headword, bold marks go, and so does every other
   /// private-use character.
   static String _clean(String text) => text
+      // A sense's number on a new line, as CC-CEDICT's are.
+      .replaceAll('\uEAB1', ' ')
       .replaceAllMapped(
         RegExp(
           '[^]*([^]*)[^]*'
@@ -544,6 +615,19 @@ class PlecoDefinition {
       .replaceAll(RegExp('[-]'), '')
       .replaceAll(' ', ' ')
       .replaceAll('\r', '');
+
+  /// [text], a definition from a text export, with the line breaks the export
+  /// wrote as spaces: Pleco puts each part of speech on a line, after a
+  /// space, so one after two spaces started a line (`bodyguard  verb …`).
+  /// After a comma they are the spaces of an example's pinyin.
+  static String withLineBreaks(String text) =>
+      text.replaceAll(_flattenedLine, ' \n');
+
+  static final _flattenedLine = RegExp(
+    '(?<!,)  (?=(?:(?:${_labels.join('|')}) )*'
+    '(?:${[..._posNames, 'affix', 'meaningful bound form', 'meaningless bound form', 'VARIANT OF'].map(RegExp.escape).join('|')})'
+    r'(?: |$))',
+  );
 
   /// The part of speech at the start of [line], with the labels after it
   /// (`literary`, `sports`), and the rest.

@@ -144,6 +144,8 @@ mixin _SourcesArea on _YamlImportViewStateBase {
           languages: languages,
         );
       }
+      if (!mounted) return;
+      matchExportedWords(context.read<AppProvider>(), parseResult.imports);
       _reportUnknownLanguage(parseResult);
       parseResult.imports.sort(
         (first, second) =>
@@ -337,6 +339,8 @@ mixin _SourcesArea on _YamlImportViewStateBase {
     if (!mounted) return;
     final languages = await _languagesForUnknown(result);
     if (languages != null) result = await read(lessonless, languages);
+    if (!mounted) return;
+    matchExportedWords(context.read<AppProvider>(), result.imports);
     _reportUnknownLanguage(result);
     result.imports.sort(
       (first, second) =>

@@ -75,6 +75,9 @@ class ImportFormat {
   /// flashcards`).
   final String name;
 
+  /// The app or dictionary it is from (`Pleco`), which can have several.
+  final String app;
+
   /// The extensions of its files, without a dot (`xml`).
   final List<String> extensions;
 
@@ -82,7 +85,12 @@ class ImportFormat {
   /// there is nothing to say.
   final String? note;
 
-  const ImportFormat({required this.name, required this.extensions, this.note});
+  const ImportFormat({
+    required this.app,
+    required this.name,
+    required this.extensions,
+    this.note,
+  });
 
   /// [name] with its [note] and extensions: `Pleco flashcards (.xml)`,
   /// `Pleco flashcards (Traditional, .xml)`.

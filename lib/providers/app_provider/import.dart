@@ -130,6 +130,82 @@ mixin _ImportArea on _AppProviderState {
     return importedLessons;
   }
 
+  /// Gives the words of [parsedLessons], read from another app's export, the
+  /// ids of the words saved from an earlier export of that app, so that the
+  /// import updates those and keeps their progress. Returns the ids changed,
+  /// from old to new.
+  ///
+  /// An app's formats can name the same card differently: Pleco's XML gives
+  /// its dictionary entry, its text only the word. A word is the saved one
+  /// when it is written the same, in every form, and read the same, in the
+  /// same language. Of several, the one with the same meaning is taken first.
+  /// Only words that came from the same app are looked at, by how their ids
+  /// start (`pleco-`): any other is for [duplicatesBeforeImport] to ask
+  /// about.
+  Map<String, String> matchExportedWords(
+    Iterable<YamlParseResult> parsedLessons,
+  ) {
+    String appOf(String id) => id.split('-').first;
+    String keyOf(String app, VocabItem vocab, Lesson lesson) => [
+      app,
+      lesson.languageKey,
+      vocab.targetWord.trim(),
+      vocab.simplified.trim(),
+      vocab.traditional.trim(),
+      LanguageSupport.of(lesson.targetLanguage).normalizeReading(vocab.reading),
+    ].join('\u0000');
+
+    final apps = {
+      for (final parsed in parsedLessons)
+        for (final vocab in parsed.lesson.vocabularies)
+          if (vocab.idIsExplicit) appOf(vocab.id),
+    };
+    final savedIds = <String>{};
+    final saved = <String, List<VocabItem>>{};
+    for (final lesson in _lessons) {
+      for (final vocab in lesson.vocabularies) {
+        final ids = [vocab.id, ...vocab.mergedFromIds];
+        if (!savedIds.add(vocab.id)) continue;
+        savedIds.addAll(vocab.mergedFromIds);
+        for (final app in ids.map(appOf).toSet().intersection(apps)) {
+          (saved[keyOf(app, vocab, lesson)] ??= []).add(vocab);
+        }
+      }
+    }
+    // Saved words the export names itself are not another word's.
+    final taken = {
+      for (final parsed in parsedLessons)
+        for (final vocab in parsed.lesson.vocabularies)
+          if (savedIds.contains(vocab.id)) vocab.id,
+    };
+    final changed = <String, String>{};
+    for (final parsed in parsedLessons) {
+      for (final vocab in parsed.lesson.vocabularies) {
+        if (!vocab.idIsExplicit || savedIds.contains(vocab.id)) continue;
+        var id = changed[vocab.id];
+        if (id == null) {
+          final free = [
+            for (final word
+                in saved[keyOf(appOf(vocab.id), vocab, parsed.lesson)] ??
+                    const <VocabItem>[])
+              if (!taken.contains(word.id) &&
+                  !word.mergedFromIds.any(taken.contains))
+                word,
+          ];
+          if (free.isEmpty) continue;
+          final match = free.firstWhere(
+            (word) => _sameVocabMeaning(word, vocab),
+            orElse: () => free.first,
+          );
+          id = changed[vocab.id] = match.id;
+          taken.add(id);
+        }
+        vocab.id = id;
+      }
+    }
+    return changed;
+  }
+
   /// Words of [parsedLessons] that are words already saved, or each other,
   /// found before they are imported, so that the person can say which to
   /// merge (#501): a merge after the import would be harder to take back.

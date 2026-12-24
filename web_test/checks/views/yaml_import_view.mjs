@@ -274,7 +274,8 @@ async function importLanguage(app) {
   await app.shot('mandarin');
   cut.push(...(await app.overflowing()));
   await app.tap('Import from', { settle: 800 });
-    await app.button('Pleco flashcards (Traditional, .xml)').waitFor();
+    await app.button('Pleco flashcards (Traditional, .txt)').waitFor();
+    await app.button('Pleco flashcards with progress (Traditional, .xml)').waitFor();
   await app.shot('import-from');
   cut.push(...(await app.overflowing()));
   expect(cut.length === 0, `past the screen's edge:\n  ${[...new Set(cut)].join('\n  ')}`);

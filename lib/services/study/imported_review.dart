@@ -57,6 +57,22 @@ class ImportedReview {
     this.grades = const [],
   });
 
+  /// This progress for the word with the id [vocabId].
+  ImportedReview forWord(String vocabId) => ImportedReview(
+    vocabId: vocabId,
+    firstReviewed: firstReviewed,
+    lastReviewed: lastReviewed,
+    dueDate: dueDate,
+    interval: interval,
+    easeFactor: easeFactor,
+    repetitions: repetitions,
+    lapses: lapses,
+    lastRating: lastRating,
+    lastMistake: lastMistake,
+    source: source,
+    grades: grades,
+  );
+
   /// Puts this progress on [card] unless the card was reviewed in this app
   /// after [lastReviewed]: progress made in the app since is kept, while
   /// reviews made in the other app since the last import are taken.
