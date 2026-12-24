@@ -184,6 +184,27 @@ void main() {
     expect(tester.widget<FilledButton>(create).onPressed, isNotNull);
   });
 
+  testWidgets('says to untick common words when no word is common', (
+    tester,
+  ) async {
+    JmdictStore.instance = MemoryJmdictStore(kept: jmdictSampleFile());
+    await openPage(tester, const Size(360, 640));
+    await work(tester, () => shows(version));
+    // しんどい is the only Kansai word, and isn't marked common.
+    await pick(tester, 'ksb');
+    expect(
+      find.text('No common words here. Untick common words to see 1.'),
+      findsOneWidget,
+    );
+    expect(tester.widget<FilledButton>(create).onPressed, isNull);
+    await pick(tester, 'common');
+    expect(find.text('1 word, 1 lesson'), findsOneWidget);
+    // No word at all has these, common or not.
+    await pick(tester, 'common');
+    await pick(tester, 'food');
+    expect(find.text('No word has all of these tags.'), findsOneWidget);
+  });
+
   testWidgets('words that need more room than the folder has make none', (
     tester,
   ) async {

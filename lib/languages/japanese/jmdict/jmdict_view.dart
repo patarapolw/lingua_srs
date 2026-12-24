@@ -58,6 +58,10 @@ class _JmdictViewState extends State<JmdictView> {
   final _picked = <String>{};
   final _expanded = <JmdictTagKind>{};
   List<int> _matching = const [];
+
+  /// How many words the tags have without *common words*, when none of them
+  /// is common; else 0.
+  int _uncommon = 0;
   int _perLesson = JmdictLessons.maxWords;
 
   bool get _working => _busy || _downloaded != null;
@@ -143,7 +147,7 @@ class _JmdictViewState extends State<JmdictView> {
         }
         // A tag the new version doesn't have can't stay picked.
         _picked.retainAll({for (final tag in index.header.tags) tag.code});
-        _matching = index.matching(_picked);
+        _match(index);
       });
     } catch (error) {
       _update(() => _error = _describe(error));
@@ -168,6 +172,13 @@ class _JmdictViewState extends State<JmdictView> {
     if (_release == null && mounted) await _findRelease();
   }
 
+  void _match(JmdictIndex index) {
+    _matching = index.matching(_picked);
+    _uncommon = _matching.isEmpty && _picked.contains(JmdictTag.common.code)
+        ? index.matching({..._picked}..remove(JmdictTag.common.code)).length
+        : 0;
+  }
+
   /// Starts with common words ticked: most of a tag's words are rare ones,
   /// and with them ticked, picking a subject gives its common words.
   void _pickCommon(JmdictIndex index) {
@@ -178,13 +189,13 @@ class _JmdictViewState extends State<JmdictView> {
     if (place >= 0 && index.counts[place] > 0) {
       _picked.add(JmdictTag.common.code);
     }
-    _matching = index.matching(_picked);
+    _match(index);
   }
 
   void _toggle(JmdictTag tag) => setState(() {
     if (!_picked.remove(tag.code)) _picked.add(tag.code);
     _notice = null;
-    _matching = _index!.matching(_picked);
+    _match(_index!);
   });
 
   List<JmdictTag> get _pickedTags => [
@@ -533,7 +544,10 @@ class _JmdictViewState extends State<JmdictView> {
                         (_picked.isEmpty
                             ? 'Pick tags to find words.'
                             : found == 0
-                            ? 'No word has all of these tags.'
+                            ? _uncommon > 0
+                                  ? 'No common words here. Untick common '
+                                        'words to see ${_count(_uncommon)}.'
+                                  : 'No word has all of these tags.'
                             : room == 0
                             ? 'These tags already have '
                                   '${JmdictLessons.maxLessons} lessons, the '
