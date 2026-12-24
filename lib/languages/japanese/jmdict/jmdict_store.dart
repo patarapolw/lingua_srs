@@ -54,6 +54,10 @@ class JmdictStore {
   /// The licence of JMdict, which its page and Settings link to.
   static const licenceUrl = 'https://www.edrdg.org/edrdg/licence.html';
 
+  /// The terms of the Tatoeba Project, whose sentences the dictionary has
+  /// as examples (CC BY 2.0 FR).
+  static const examplesLicenceUrl = 'https://tatoeba.org/en/terms_of_use';
+
   static const fileName = 'jmdict.jsonl.gz';
   static const releaseName = 'jmdict.json';
 

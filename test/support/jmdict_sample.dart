@@ -43,6 +43,17 @@ const jmdictSampleXml = '''
 <pos>&v1;</pos>
 <pos>&vt;</pos>
 <gloss>to eat</gloss>
+<example>
+<ex_srce exsrc_type="tat">101</ex_srce>
+<ex_text>食べた</ex_text>
+<ex_sent xml:lang="jpn">昨日、寿司を食べた。</ex_sent>
+<ex_sent xml:lang="eng">I ate sushi yesterday.</ex_sent>
+</example>
+<example>
+<ex_srce exsrc_type="tat">102</ex_srce>
+<ex_text>食べる</ex_text>
+<ex_sent xml:lang="jpn">何を食べる？</ex_sent>
+</example>
 </sense>
 <sense>
 <misc>&uk;</misc>
@@ -173,7 +184,7 @@ class MemoryJmdictStore extends JmdictStore {
                ? http.Response.bytes(file, 200)
                : http.Response(
                    jsonEncode({
-                     'format': 1,
+                     'format': JmdictHeader.format,
                      'date': date,
                      'bytes': file.length,
                      'sha256': sha ?? sha256.convert(file).toString(),

@@ -2251,6 +2251,20 @@ class _SettingsViewState extends State<SettingsView> {
         mode: LaunchMode.externalApplication,
       ),
     ),
+    ListTile(
+      key: const ValueKey('tatoeba-credit'),
+      contentPadding: EdgeInsets.zero,
+      title: const Text('Example sentences in JMdict lessons'),
+      subtitle: const Text(
+        'From the Tatoeba Project, used under CC BY 2.0 FR. Each sentence '
+        'links to its page there, which names its author.',
+      ),
+      trailing: const Icon(Icons.open_in_new),
+      onTap: () => launchUrl(
+        Uri.parse(JmdictStore.examplesLicenceUrl),
+        mode: LaunchMode.externalApplication,
+      ),
+    ),
   ];
 
   List<Widget> _aiSection(ThemeData theme, AppProvider provider) => [

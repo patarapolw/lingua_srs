@@ -417,7 +417,29 @@ class _JmdictViewState extends State<JmdictView> {
                   ),
                 ),
               ),
-              const TextSpan(text: ', used under its licence (CC BY-SA 4.0).'),
+              const TextSpan(
+                text:
+                    ', used under its licence (CC BY-SA 4.0). Its example '
+                    'sentences are from the ',
+              ),
+              WidgetSpan(
+                alignment: PlaceholderAlignment.baseline,
+                baseline: TextBaseline.alphabetic,
+                child: InkWell(
+                  onTap: () => launchUrl(
+                    Uri.parse(JmdictStore.examplesLicenceUrl),
+                    mode: LaunchMode.externalApplication,
+                  ),
+                  child: Text(
+                    'Tatoeba Project',
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: theme.colorScheme.primary,
+                      decoration: TextDecoration.underline,
+                    ),
+                  ),
+                ),
+              ),
+              const TextSpan(text: ' (CC BY 2.0 FR).'),
             ],
           ),
           style: theme.textTheme.bodySmall,

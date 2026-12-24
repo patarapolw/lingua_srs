@@ -24,6 +24,20 @@ void main() {
     expect(eat.senses.first.tags, isNot(contains('uk')));
   });
 
+  test('keeps a sense\'s example sentences that a lesson can use', () {
+    final eat = entry(1001);
+    // The one with no translation is left out.
+    expect(eat.senses.first.examples, hasLength(1));
+    final example = eat.senses.first.examples.single;
+    expect(example.tatoeba, 101);
+    // The word as the sentence has it, conjugated.
+    expect(example.word, '食べた');
+    expect(example.japanese, '昨日、寿司を食べた。');
+    expect(example.english, 'I ate sushi yesterday.');
+    expect(example.url, 'https://tatoeba.org/en/sentences/show/101');
+    expect(eat.senses.last.examples, isEmpty);
+  });
+
   test('takes the first usual spelling, and decodes XML text', () {
     expect(entry(1002).kanji, '寿司');
     expect(entry(1003).senses.single.glosses, [

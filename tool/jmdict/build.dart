@@ -1,7 +1,7 @@
 // Makes the JMdict files the app downloads from JMdict's own, for the web
 // demo's site (docs/web-demo.md):
 //
-//   dart run tool/jmdict/build.dart JMdict_e.gz build/web/dictionaries
+//   dart run tool/jmdict/build.dart JMdict_e_examp.gz build/web/dictionaries
 //
 // It writes jmdict.jsonl.gz (JmdictFormat) and jmdict.json, which says its
 // date, size and SHA-256.
@@ -19,7 +19,9 @@ const _fewest = 150000;
 void main(List<String> arguments) {
   final paths = arguments.where((a) => !a.startsWith('--')).toList();
   if (paths.length != 2) {
-    stderr.writeln('Usage: build.dart [--any-size] <JMdict_e.gz> <folder>');
+    stderr.writeln(
+      'Usage: build.dart [--any-size] <JMdict_e_examp.gz> <folder>',
+    );
     exit(64);
   }
   final [source, folder] = paths;
@@ -43,6 +45,9 @@ void main(List<String> arguments) {
       'source': 'JMdict, converted for LinguaSRS',
       'copyright': 'Electronic Dictionary Research and Development Group',
       'licence': 'CC BY-SA 4.0, https://www.edrdg.org/edrdg/licence.html',
+      'examples':
+          'Tatoeba Project, CC BY 2.0 FR, '
+          'https://tatoeba.org/en/terms_of_use',
       'entries': entries.length,
       'bytes': bytes.length,
       'sha256': sha256.convert(bytes).toString(),

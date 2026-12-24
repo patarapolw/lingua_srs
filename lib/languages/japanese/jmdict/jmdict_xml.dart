@@ -1,5 +1,5 @@
-/// Reads JMdict's own XML (`JMdict_e`, with English meanings) into the
-/// entries the app keeps. Plain Dart: `tool/jmdict/build.dart` runs it when
+/// Reads JMdict's own XML (`JMdict_e_examp`, with English meanings and
+/// example sentences) into the entries the app keeps. Plain Dart: `tool/jmdict/build.dart` runs it when
 /// the web demo is deployed, so no phone has to read 60 MB of XML.
 library;
 
@@ -45,6 +45,7 @@ abstract final class JmdictXml {
     _Entry? entry;
     _Form? form;
     _Sense? sense;
+    _Example? example;
 
     for (final raw in lines) {
       final line = raw.trim();
@@ -83,6 +84,13 @@ abstract final class JmdictXml {
         case '<re_nokanji/>':
           form!.noKanji = true;
           continue;
+        case '<example>':
+          example = _Example();
+          continue;
+        case '</example>':
+          if (example!.build() case final built?) sense!.examples.add(built);
+          example = null;
+          continue;
       }
       final match = _element.firstMatch(line);
       if (match == null) continue;
@@ -113,6 +121,15 @@ abstract final class JmdictXml {
             ),
           );
           (name == 'pos' ? sense!.partsOfSpeech : sense!.others).add(code);
+        case 'ex_srce':
+          example?.tatoeba = int.tryParse(text);
+        case 'ex_text':
+          example?.word = _xmlText.decode(text);
+        // The Japanese is marked; a translation is English by default.
+        case 'ex_sent' when line.contains('xml:lang="jpn"'):
+          example?.japanese = _xmlText.decode(text);
+        case 'ex_sent':
+          example?.english ??= _xmlText.decode(text);
         case 'gloss':
           if (sense!.glosses.length < maxGlosses) {
             sense.glosses.add(_xmlText.decode(text));
@@ -176,6 +193,29 @@ class _Sense {
   /// The ways of writing or reading the word it is only for, or empty.
   final onlyFor = <String>[];
   final glosses = <String>[];
+  final examples = <JmdictExample>[];
+}
+
+class _Example {
+  int? tatoeba;
+  String word = '';
+  String japanese = '';
+  String? english;
+
+  /// The example, or null when a lesson couldn't use it: with no number to
+  /// credit it by, no translation, or a sentence without its word.
+  JmdictExample? build() {
+    final number = tatoeba;
+    final translation = english;
+    if (number == null || translation == null || word.isEmpty) return null;
+    if (!japanese.contains(word)) return null;
+    return JmdictExample(
+      tatoeba: number,
+      word: word,
+      japanese: japanese,
+      english: translation,
+    );
+  }
 }
 
 class _Entry {
@@ -217,6 +257,7 @@ class _Entry {
               ...sense.others,
             }.toList(),
             glosses: sense.glosses,
+            examples: sense.examples,
           ),
     ];
     if (kept.isEmpty) return null;

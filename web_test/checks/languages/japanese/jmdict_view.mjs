@@ -8,7 +8,8 @@ import { expect } from '../../../support/app.mjs';
 import { root } from '../../../support/profiles.mjs';
 
 /// Offers a dictionary of 2,500 made-up words, over three lines of the file,
-/// where the build has no real one (tool/jmdict/fetch.sh puts it there).
+/// every tenth with an example sentence, where the build has no real one
+/// (tool/jmdict/fetch.sh puts it there).
 async function offerDictionary(app) {
   if (fs.existsSync(path.join(root, 'dictionaries', 'jmdict.json'))) return;
   const tags = [
@@ -21,9 +22,13 @@ async function offerDictionary(app) {
     ['ksb', 'dialect', 'Kansai-ben'],
   ];
   const words = Array.from({ length: 2500 }, (_, i) => [
-    i + 1, `食${i}`, 'しょく', i % 200, [[0, 2, 3 + (i % 4)], `made-up word ${i}`],
+    i + 1, `食${i}`, 'しょく', i % 200, [
+      [0, 2, 3 + (i % 4)], `made-up word ${i}`,
+      ...(i % 10 === 0 ? [[i + 1, `食${i}`, `食${i}を食べた。`, `I ate made-up word ${i}.`]] : []),
+    ],
   ]);
-  const lines = [{ format: 1, date: '2026-12-24', entries: words.length, tags }];
+  // JmdictHeader.format, which also names the version below.
+  const lines = [{ format: 2, date: '2026-12-24', entries: words.length, tags }];
   for (let i = 0; i < words.length; i += 1000) lines.push(words.slice(i, i + 1000));
   const file = zlib.gzipSync(lines.map((line) => JSON.stringify(line)).join('\n'));
   await app.page.route('**/dictionaries/jmdict.jsonl.gz', (route) =>
@@ -31,7 +36,7 @@ async function offerDictionary(app) {
   await app.page.route('**/dictionaries/jmdict.json', (route) =>
     route.fulfill({
       json: {
-        format: 1,
+        format: 2,
         date: '2026-12-24',
         bytes: file.length,
         sha256: crypto.createHash('sha256').update(file).digest('hex'),

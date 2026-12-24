@@ -814,7 +814,9 @@ vocabulary:
     });
   });
 
-  testWidgets('About credits JMdict, as its licence asks', (tester) async {
+  testWidgets('About credits JMdict and its sentences, as their licences ask', (
+    tester,
+  ) async {
     final provider = await loadedProvider(tester);
     await pumpWith(tester, provider, const SettingsView());
     final credit = find.byKey(const ValueKey('jmdict-credit'));
@@ -828,6 +830,17 @@ vocabulary:
         of: credit,
         matching: find.textContaining('Electronic Dictionary Research'),
       ),
+      findsOneWidget,
+    );
+    // And its example sentences, from Tatoeba, whose licence asks for it.
+    final tatoeba = find.byKey(const ValueKey('tatoeba-credit'));
+    await tester.scrollUntilVisible(
+      tatoeba,
+      300,
+      scrollable: find.byType(Scrollable).first,
+    );
+    expect(
+      find.descendant(of: tatoeba, matching: find.textContaining('Tatoeba')),
       findsOneWidget,
     );
   });

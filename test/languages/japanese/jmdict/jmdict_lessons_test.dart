@@ -64,6 +64,30 @@ void main() {
     expect(made.first.meaningLanguage, 'en');
   });
 
+  test('gives a word its sense\'s example sentences, credited', () {
+    final file = JmdictLessons.write(
+      words({'v1'}),
+      path: JmdictLessons.folderPath(tagsOf({'v1'})),
+      numbers: const [1],
+      perLesson: 20,
+      tags: tags,
+    ).single;
+    final parsed = YamlParserService.parseLessonYaml(file.contents);
+    final eat = parsed.lesson.vocabularies.single;
+    final sentence = parsed.sentences.single;
+    expect(sentence.targetText, contains('昨日、寿司を食べた。'));
+    expect(sentence.translationText, 'I ate sushi yesterday.');
+    expect(
+      sentence.notes,
+      '[Tatoeba](https://tatoeba.org/en/sentences/show/101), CC BY 2.0 FR',
+    );
+    expect(eat.sentenceIds, [sentence.id]);
+    // The conjugated form is what the cloze hides.
+    expect(file.contents, contains('昨日、寿司を**食べた**。'));
+    // A word whose sense has none gets none.
+    expect(lessons({'food'}).single.vocabularies.first.sentenceIds, isEmpty);
+  });
+
   test('writes kanji with its reading, and kana with its kanji', () {
     final food = lessons({'food'}).single.vocabularies;
     final sushi = food.singleWhere((word) => word.targetWord == 'すし');

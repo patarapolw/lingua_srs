@@ -92,6 +92,6 @@ void main() {
     final short = JmdictIndexBuilder()
       ..add(JmdictFormat.encode(header, entries).first);
     expect(short.build, throwsFormatException);
-    expect(() => JmdictFormat.header('{"format":2}'), throwsFormatException);
+    expect(() => JmdictFormat.header('{"format":99}'), throwsFormatException);
   });
 }

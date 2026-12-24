@@ -70,12 +70,41 @@ class JmdictTag {
       const {'adj-i', 'adj-ix', 'adj-na', 'adj-t'}.contains(code);
 }
 
-/// One meaning of an entry: the codes of its tags and its English meanings.
+/// One meaning of an entry: the codes of its tags, its English meanings and
+/// its example sentences.
 class JmdictSense {
   final List<String> tags;
   final List<String> glosses;
+  final List<JmdictExample> examples;
 
-  const JmdictSense({required this.tags, required this.glosses});
+  const JmdictSense({
+    required this.tags,
+    required this.glosses,
+    this.examples = const [],
+  });
+}
+
+/// An example sentence of a meaning, from the Tatoeba Project, which JMdict
+/// links to the meaning it uses (CC BY 2.0 FR; [JmdictExample.url] names
+/// its author).
+class JmdictExample {
+  /// Tatoeba's number for the Japanese sentence.
+  final int tatoeba;
+
+  /// The word as the sentence writes it, conjugated or not: `食べた`.
+  final String word;
+  final String japanese;
+  final String english;
+
+  const JmdictExample({
+    required this.tatoeba,
+    required this.word,
+    required this.japanese,
+    required this.english,
+  });
+
+  /// The sentence's page on Tatoeba, which names who wrote it.
+  String get url => 'https://tatoeba.org/en/sentences/show/$tatoeba';
 }
 
 /// A word of JMdict, in the one way of writing and reading it that a lesson
@@ -148,8 +177,9 @@ abstract final class JmdictRank {
 
 /// The first line of the file: which version of JMdict it is, and its tags.
 class JmdictHeader {
-  /// The version of the file's format. A file of another is not read.
-  static const format = 1;
+  /// The version of the file's format. A file of another is not read: 2
+  /// added example sentences.
+  static const format = 2;
 
   /// The date JMdict was made, `2026-12-24`.
   final String date;
@@ -196,6 +226,14 @@ abstract final class JmdictFormat {
               [
                 [for (final tag in sense.tags) codes[tag]!],
                 ...sense.glosses,
+                // Lists, where the glosses are strings.
+                for (final example in sense.examples)
+                  [
+                    example.tatoeba,
+                    example.word,
+                    example.japanese,
+                    example.english,
+                  ],
               ],
           ],
       ]);
@@ -256,7 +294,16 @@ abstract final class JmdictFormat {
           for (final sense in row.skip(4).cast<List<Object?>>())
             JmdictSense(
               tags: [for (final tag in sense.first! as List) tags[tag].code],
-              glosses: sense.skip(1).cast<String>().toList(),
+              glosses: sense.skip(1).whereType<String>().toList(),
+              examples: [
+                for (final example in sense.skip(1).whereType<List<Object?>>())
+                  JmdictExample(
+                    tatoeba: example[0]! as int,
+                    word: example[1]! as String,
+                    japanese: example[2]! as String,
+                    english: example[3]! as String,
+                  ),
+              ],
             ),
         ],
       );

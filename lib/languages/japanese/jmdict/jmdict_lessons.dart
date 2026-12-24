@@ -205,8 +205,26 @@ abstract final class JmdictLessons {
         'JMdict',
         if (described.isNotEmpty) described.join('; '),
       ].join(': '),
+      if (sense.examples.isNotEmpty)
+        'examples': [
+          for (final example in sense.examples)
+            {
+              // The word as the sentence has it, conjugated or not, for the
+              // cloze to hide.
+              'target': example.japanese.replaceFirst(
+                example.word,
+                '**${example.word}**',
+              ),
+              'meaning': example.english,
+              // Tatoeba's licence asks for its author, whom its page names.
+              'notes': '[Tatoeba](${example.url}), $exampleLicence',
+            },
+        ],
     };
   }
+
+  /// The licence of the example sentences, credited on each.
+  static const exampleLicence = 'CC BY 2.0 FR';
 
   /// The lesson section a word goes in, by its sense's first part of speech
   /// that has one.
