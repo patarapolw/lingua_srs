@@ -1,7 +1,10 @@
 // Makes the JMdict files the app downloads from JMdict's own, for the web
 // demo's site (docs/web-demo.md):
 //
-//   dart run tool/jmdict/build.dart JMdict_e_examp.gz build/web/dictionaries
+//   dart tool/jmdict/build.dart JMdict_e_examp.gz build/web/dictionaries
+//
+// With `dart`, not `dart run`, which would first build every dependency's
+// native code (super_clipboard's Rust) that the converter doesn't need.
 //
 // It writes jmdict.jsonl.gz (JmdictFormat) and jmdict.json, which says its
 // date, size and SHA-256.
