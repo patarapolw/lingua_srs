@@ -57,6 +57,10 @@ class _JmdictViewState extends State<JmdictView> {
   /// ([_pickCommon]).
   final _picked = <String>{};
   final _expanded = <JmdictTagKind>{};
+
+  /// The codes of the tags ticked or unticked during the search typed, which
+  /// stay in sight until it is cleared, so that one can be ticked again.
+  final _touched = <String>{};
   List<int> _matching = const [];
 
   /// How many words each tag would find with the tags picked of other
@@ -199,6 +203,7 @@ class _JmdictViewState extends State<JmdictView> {
   }
 
   void _toggle(JmdictTag tag) => setState(() {
+    if (_search.text.trim().isNotEmpty) _touched.add(tag.code);
     if (!_picked.remove(tag.code)) _picked.add(tag.code);
     _notice = null;
     _match(_index!);
@@ -430,7 +435,11 @@ class _JmdictViewState extends State<JmdictView> {
       // tags picked of other kinds.
       final total = index.counts[place];
       if (total == 0) continue;
+      // A ticked tag stays in sight, so that it can be unticked mid-search,
+      // and one unticked then, so that it can be ticked again.
       if (query.isNotEmpty &&
+          !_picked.contains(tag.code) &&
+          !_touched.contains(tag.code) &&
           !tag.label.toLowerCase().contains(query) &&
           tag.code != query) {
         continue;
@@ -452,10 +461,15 @@ class _JmdictViewState extends State<JmdictView> {
               : IconButton(
                   tooltip: 'Clear',
                   icon: const Icon(Icons.clear),
-                  onPressed: () => setState(_search.clear),
+                  onPressed: () => setState(() {
+                    _search.clear();
+                    _touched.clear();
+                  }),
                 ),
         ),
-        onChanged: (_) => setState(() {}),
+        onChanged: (text) => setState(() {
+          if (text.trim().isEmpty) _touched.clear();
+        }),
       ),
       const SizedBox(height: 8),
       Text(
@@ -555,7 +569,7 @@ class _JmdictViewState extends State<JmdictView> {
                             : found == 0
                             ? _uncommon > 0
                                   ? 'No common words here. Untick common '
-                                        'words to see ${_count(_uncommon)}.'
+                                        'words to see ${_uncommon == 1 ? 'one' : _count(_uncommon)}.'
                                   : 'No word has all of these tags.'
                             : room == 0
                             ? 'These tags already have '

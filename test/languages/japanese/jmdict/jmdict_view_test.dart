@@ -215,7 +215,7 @@ void main() {
     // しんどい is the only Kansai word, and isn't marked common.
     await pick(tester, 'ksb');
     expect(
-      find.text('No common words here. Untick common words to see 1.'),
+      find.text('No common words here. Untick common words to see one.'),
       findsOneWidget,
     );
     expect(tester.widget<FilledButton>(create).onPressed, isNull);
@@ -225,6 +225,59 @@ void main() {
     await pick(tester, 'common');
     await pick(tester, 'food');
     expect(find.text('No word has all of these tags.'), findsOneWidget);
+  });
+
+  testWidgets('a ticked tag stays in sight during a search', (tester) async {
+    JmdictStore.instance = MemoryJmdictStore(kept: jmdictSampleFile());
+    await openPage(tester, const Size(360, 640));
+    await work(tester, () => shows(version));
+    await tester.enterText(find.byKey(const ValueKey('jmdict-search')), 'ksb');
+    await tester.pump();
+    await pick(tester, 'ksb');
+    // The hint names common words, which have to be there to untick.
+    expect(
+      find.text('No common words here. Untick common words to see one.'),
+      findsOneWidget,
+    );
+    await pick(tester, 'common');
+    expect(find.text('1 word, 1 lesson'), findsOneWidget);
+    expect(find.byKey(const ValueKey('jmdict-tag-food')), findsNothing);
+    // Unticked, it stays, to be ticked again.
+    expect(tag('common'), findsOneWidget);
+    await pick(tester, 'common');
+    expect(
+      find.text('No common words here. Untick common words to see one.'),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('a tag unticked during a search stays until it is cleared', (
+    tester,
+  ) async {
+    JmdictStore.instance = MemoryJmdictStore(kept: jmdictSampleFile());
+    await openPage(tester, const Size(1440, 900));
+    await work(tester, () => shows(version));
+    Future<void> type(String text) async {
+      // The search is at the top, out of the list once a tag is scrolled to.
+      tester
+          .state<ScrollableState>(find.byType(Scrollable).first)
+          .position
+          .jumpTo(0);
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byKey(const ValueKey('jmdict-search')), text);
+      await tester.pump();
+    }
+
+    await pick(tester, 'n');
+    await type('food');
+    await pick(tester, 'food');
+    await pick(tester, 'n');
+    expect(tag('n'), findsOneWidget);
+    // A new search starts afresh: noun is unticked, and doesn't match it.
+    await type('');
+    await type('food');
+    expect(tag('n'), findsNothing);
+    expect(tag('food'), findsOneWidget);
   });
 
   testWidgets('words that need more room than the folder has make none', (
