@@ -83,6 +83,9 @@ abstract class _StudyViewStateBase extends State<StudyView> {
   // over, or coming back to it, keeps it. For this session only.
   final Map<String, String> _typedAnswers = {};
 
+  // Whether the answer box on screen is open, as it last said.
+  bool _answerBoxOpen = false;
+
   /// Names the answer box of [item] at [_currentIndex], front and back
   /// alike.
   String _answerKeyOf(StudyCardItem item) => '$_currentIndex-${item.card.id}';

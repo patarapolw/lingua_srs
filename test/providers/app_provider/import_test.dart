@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lingua_srs/models/review_log_entry.dart';
 import 'package:lingua_srs/models/srs_card.dart';
+import 'package:lingua_srs/models/vocab_item.dart';
 import 'package:lingua_srs/providers/app_provider.dart';
 import 'package:lingua_srs/services/lesson/import_duplicates.dart';
 import 'package:lingua_srs/services/storage/storage_service.dart';
@@ -534,6 +535,141 @@ vocabulary:
 
       expect(newMeaning.vocabularies.single.shared, same(big.shared));
       provider.dispose();
+    });
+
+    group('the cloze card of a new word', () {
+      late AppProvider provider;
+      setUp(() async => provider = await loaded());
+      tearDown(() => provider.dispose());
+
+      YamlParseResult verbs(String title, String entries, {String? path}) =>
+          YamlParserService.parseLessonYaml(
+            '---\ntarget: ja\nmeaning: en\nvocabulary:\n  verbs:\n$entries'
+            '---\n# $title\n',
+            sourcePath: path,
+          );
+      const swim =
+          '    - target: 泳ぐ\n      reading: およぐ\n      meaning: to swim\n';
+      const swam =
+          '$swim'
+          '      examples:\n'
+          '        - target: "海で**泳いだ**。"\n'
+          '          meaning: "I **swam** in the sea."\n';
+
+      (bool, bool) cardsOf(VocabItem word) => (
+        word.cardTargetToNative.isEnabled,
+        word.cardNativeToTarget.isEnabled,
+      );
+
+      test('goes off without a sentence, and is saved so', () async {
+        await provider.importParsedLessons([verbs('Sea', swim)]);
+        final saved = await StorageService.loadLessons();
+        expect(cardsOf(saved.single.vocabularies.single), (true, false));
+      });
+
+      test('stays when the pool has a sentence with the word', () async {
+        await provider.importParsedLessons([
+          verbs(
+            'Pool',
+            '    - target: 行く\n      meaning: to go\n      examples:\n'
+                '        - target: "泳ぐために海へ**行く**。"\n'
+                '          meaning: "I **go** to the sea to swim."\n',
+          ),
+        ]);
+        final sea = await provider.importParsedLessons([verbs('Sea', swim)]);
+        expect(cardsOf(sea.single.vocabularies.single), (false, true));
+      });
+
+      test('stays when only a later lesson of the import has its '
+          'sentence', () async {
+        final [first, second] = await provider.importParsedLessons([
+          verbs('Sea', swim),
+          verbs('Beach', swam),
+        ]);
+        expect(
+          first.vocabularies.single.shared,
+          same(second.vocabularies.single.shared),
+        );
+        expect(cardsOf(first.vocabularies.single), (false, true));
+      });
+
+      test('is left alone in a word the app had, in another lesson too, '
+          'while new words beside it are set up', () async {
+        final sea = await provider.importParsedLessons([verbs('Sea', swim)]);
+        final word = sea.single.vocabularies.single;
+        // The person's choice.
+        word.cardTargetToNative.isEnabled = false;
+        word.cardNativeToTarget.isEnabled = true;
+
+        final [again] = await provider.importParsedLessons([
+          verbs(
+            'Sports',
+            '$swim    - target: 走る\n      reading: はしる\n'
+                '      meaning: to run\n',
+          ),
+        ]);
+
+        expect(again.vocabularies.first.shared, same(word.shared));
+        expect(cardsOf(again.vocabularies.first), (false, true));
+        expect(cardsOf(again.vocabularies.last), (true, false));
+      });
+
+      test('is left alone in a word whose file changed its meaning, and so '
+          'its id', () async {
+        final [sea] = await provider.importParsedLessons([
+          verbs('Sea', swim, path: 'sea.md'),
+        ]);
+        final word = sea.vocabularies.single;
+        final id = word.id;
+        word.cardTargetToNative.isEnabled = false;
+        word.cardNativeToTarget.isEnabled = true;
+
+        final [edited] = await provider.importParsedLessons([
+          verbs(
+            'Sea',
+            swim.replaceFirst('to swim', 'to swim; to float'),
+            path: 'sea.md',
+          ),
+        ]);
+
+        final after = edited.vocabularies.single;
+        expect(after.translation, 'to swim; to float');
+        expect(after.id, isNot(id));
+        expect(cardsOf(after), (false, true));
+      });
+
+      test('is previewed as the import leaves it', () async {
+        await provider.importParsedLessons([
+          verbs('Saved', '    - target: 食べる\n      meaning: to eat\n'),
+        ]);
+        final parsed = verbs(
+          'Sea',
+          '$swam    - target: 食べる\n      meaning: to eat\n'
+              '    - target: 走る\n      meaning: to run\n'
+              '    - target: 浮く\n      meaning: ""\n',
+        );
+        final saved = {
+          ...provider.savedWordsAmong(parsed.lesson.vocabularies).keys,
+        };
+
+        final without = provider.newWordsWithoutCloze(parsed, saved: saved);
+
+        expect(
+          [
+            for (final word in parsed.lesson.vocabularies)
+              if (without.contains(word.id)) word.targetWord,
+          ],
+          ['走る', '浮く'],
+        );
+        final [sea] = await provider.importParsedLessons([parsed]);
+        expect(
+          {
+            for (final word in sea.vocabularies)
+              word.targetWord: word.cardNativeToTarget.isEnabled,
+          },
+          {'泳ぐ': true, '食べる': false, '走る': false, '浮く': false},
+        );
+      });
     });
   });
 

@@ -9,15 +9,20 @@ mixin _SourcesArea on _YamlImportViewStateBase {
       final lessons = await generate(context);
       if (lessons == null || lessons.isEmpty) return;
       // Read like picked files, so they are previewed before any is saved.
-      await _importPickedSources([
-        for (final lesson in lessons)
-          PickedMarkdownSource(
-            name: '${lesson.path.last}.md',
-            sourceKey:
-                'generated:${format!.name}/${joinHierarchyPath(lesson.path)}',
-            bytes: utf8.encode(lesson.contents),
-          ),
-      ], label: format!.name);
+      await _importPickedSources(
+        [
+          for (final lesson in lessons)
+            PickedMarkdownSource(
+              name: '${lesson.path.last}.md',
+              sourceKey:
+                  'generated:${format!.name}/${joinHierarchyPath(lesson.path)}',
+              bytes: utf8.encode(lesson.contents),
+              fromDictionary: true,
+            ),
+        ],
+        label: format!.name,
+        checkAll: true,
+      );
       return;
     }
     try {
@@ -41,7 +46,11 @@ mixin _SourcesArea on _YamlImportViewStateBase {
           ),
         );
       }
-      await _importPickedSources(sources, label: 'Selected files');
+      await _importPickedSources(
+        sources,
+        label: 'Selected files',
+        checkAll: format != null,
+      );
     } catch (error) {
       if (mounted) {
         setState(() {
@@ -98,9 +107,13 @@ mixin _SourcesArea on _YamlImportViewStateBase {
     return languages.isEmpty ? null : languages;
   }
 
+  /// Reads [sources] and lists their lessons, all checked at first with
+  /// [checkAll] and none without: *Import from* checks them all, whatever
+  /// its entry is, and picked files none, whatever their format is.
   Future<void> _importPickedSources(
     List<PickedMarkdownSource> sources, {
     required String label,
+    required bool checkAll,
   }) async {
     if (sources.isEmpty || !mounted) return;
     _parseTimer?.cancel();
@@ -125,7 +138,8 @@ mixin _SourcesArea on _YamlImportViewStateBase {
     _lessonNameController.clear();
     _yamlController.clear();
     _importSourceLabel = label;
-    _readSourcesAgain = () => _importPickedSources(sources, label: label);
+    _readSourcesAgain = () =>
+        _importPickedSources(sources, label: label, checkAll: checkAll);
     _tabController.animateTo(1);
 
     try {
@@ -176,6 +190,7 @@ mixin _SourcesArea on _YamlImportViewStateBase {
       setState(() {
         _directoryFiles = parseResult.imports;
         _selectedDirectoryPaths.clear();
+        if (checkAll) _checkAllFiles();
         _directoryErrors = parseResult.errors;
         _directorySkipped = parseResult.skipped;
         _directorySkippedPaths = parseResult.skippedPaths;

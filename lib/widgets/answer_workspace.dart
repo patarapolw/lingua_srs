@@ -52,6 +52,10 @@ class AnswerWorkspace extends StatefulWidget {
 
   final ValueChanged<String>? onTextChanged;
 
+  /// Told whether the box is open, after the frame it is first built in and
+  /// each time it is opened or hidden.
+  final ValueChanged<bool>? onExpandedChanged;
+
   /// The hint in the typed field; `Type your answer…` when null.
   final String? hintText;
 
@@ -89,6 +93,7 @@ class AnswerWorkspace extends StatefulWidget {
     this.autofocus = false,
     this.initialText = '',
     this.onTextChanged,
+    this.onExpandedChanged,
     this.hintText,
     this.previewOf,
     this.result,
@@ -187,6 +192,14 @@ class _AnswerWorkspaceState extends State<AnswerWorkspace>
       if (_fieldFocus.hasFocus) _showInFull();
     });
     if (widget.result != null) _showInFull();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) widget.onExpandedChanged?.call(_expanded);
+    });
+  }
+
+  void _setExpanded(bool expanded) {
+    setState(() => _expanded = expanded);
+    widget.onExpandedChanged?.call(expanded);
   }
 
   @override
@@ -308,7 +321,7 @@ class _AnswerWorkspaceState extends State<AnswerWorkspace>
           ),
           icon: const Icon(Icons.edit_note, size: 18),
           label: const Text(title),
-          onPressed: () => setState(() => _expanded = true),
+          onPressed: () => _setExpanded(true),
         ),
       );
     }
@@ -414,7 +427,7 @@ class _AnswerWorkspaceState extends State<AnswerWorkspace>
                 tooltip: 'Hide scratchpad',
                 visualDensity: VisualDensity.compact,
                 icon: const Icon(Icons.expand_less),
-                onPressed: () => setState(() => _expanded = false),
+                onPressed: () => _setExpanded(false),
               ),
             ],
           ),

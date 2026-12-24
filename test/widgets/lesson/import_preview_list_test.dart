@@ -47,6 +47,30 @@ vocabulary:
 ''';
 
 void main() {
+  testWidgets('a new word whose cloze card the import turns off shows the '
+      'card it gets', (tester) async {
+    final preview = YamlParserService.parseLessonYaml(
+      'target: ja\nmeaning: en\nvocabulary:\n  verbs:\n'
+      '    - target: 泳ぐ\n      reading: およぐ\n      meaning: to swim\n',
+    );
+    Future<void> pump(Set<String> withoutCloze) => tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: ImportPreviewList(
+            preview: preview,
+            savedWords: const {},
+            withoutCloze: withoutCloze,
+          ),
+        ),
+      ),
+    );
+
+    await pump(const {});
+    expect(find.text('Card: EN ➔ JA', findRichText: true), findsOneWidget);
+    await pump({preview.lesson.vocabularies.single.id});
+    expect(find.text('Card: JA ➔ EN', findRichText: true), findsOneWidget);
+  });
+
   late YamlParseResult preview;
   late VocabItem saved;
 

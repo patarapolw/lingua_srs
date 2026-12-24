@@ -20,6 +20,12 @@ class MarkdownImportFile {
   /// ([AppProvider.applyImportedReviews]).
   final bool fromExport;
 
+  /// Whether the file is a lesson made from a dictionary, whatever the
+  /// dictionary: another app's export ([fromExport]) or one the app made
+  /// ([PickedMarkdownSource.fromDictionary]). The import screen names its
+  /// words without a meaning ([wordsWithoutMeaning]).
+  final bool fromDictionary;
+
   const MarkdownImportFile({
     required this.path,
     required this.sourceKey,
@@ -28,7 +34,8 @@ class MarkdownImportFile {
     this.filePath,
     this.reviews = const [],
     this.fromExport = false,
-  });
+    bool fromDictionary = false,
+  }) : fromDictionary = fromDictionary || fromExport;
 
   /// This file with [reviews] in place of its own.
   MarkdownImportFile withReviews(List<ImportedReview> reviews) =>
@@ -40,11 +47,12 @@ class MarkdownImportFile {
         filePath: filePath,
         reviews: reviews,
         fromExport: fromExport,
+        fromDictionary: fromDictionary,
       );
 
-  /// The words of an export that came without a meaning: the export had no
-  /// definition for them (#412).
-  List<VocabItem> get wordsWithoutMeaning => fromExport
+  /// The words of a dictionary's lesson that came without a meaning: the
+  /// dictionary had no definition for them (#412).
+  List<VocabItem> get wordsWithoutMeaning => fromDictionary
       ? [
           for (final vocab in preview.lesson.vocabularies)
             if (vocab.translation.trim().isEmpty) vocab,
@@ -184,10 +192,17 @@ class PickedMarkdownSource {
   final String sourceKey;
   final List<int> bytes;
 
+  /// Whether its lessons were made from a dictionary, to be imported as
+  /// every dictionary's are ([MarkdownImportFile.fromDictionary]). Set by
+  /// what makes them; a picked file doesn't say, and a Pleco export is known
+  /// by its text.
+  final bool fromDictionary;
+
   const PickedMarkdownSource({
     required this.name,
     required this.sourceKey,
     required this.bytes,
+    this.fromDictionary = false,
   });
 }
 
@@ -399,6 +414,7 @@ MarkdownDirectoryResult parsePickedMarkdownSources(
     String hashed = '',
     List<ImportedReview> reviews = const [],
     bool fromExport = false,
+    bool fromDictionary = false,
   }) {
     final unit = unitTitle ?? _unitTitleForPath(hierarchyPath ?? path);
     try {
@@ -455,6 +471,7 @@ MarkdownDirectoryResult parsePickedMarkdownSources(
           preview: preview,
           reviews: reviews,
           fromExport: fromExport,
+          fromDictionary: fromDictionary,
         ),
       );
     } on LessonLanguageUnknownException {
@@ -514,6 +531,7 @@ MarkdownDirectoryResult parsePickedMarkdownSources(
             legacySourceKey: markdownSourceKey(
               '${source.sourceKey}!/${file.path}',
             ),
+            fromDictionary: source.fromDictionary,
           );
         }
       } else if (source.name.toLowerCase().endsWith('.xml')) {
@@ -547,6 +565,7 @@ MarkdownDirectoryResult parsePickedMarkdownSources(
           utf8.decode(source.bytes),
           defaultTitle: null,
           requireLessonMarkdown: filename.toLowerCase().endsWith('.md'),
+          fromDictionary: source.fromDictionary,
         );
       }
     } catch (error) {
@@ -794,8 +813,8 @@ String describeImportErrors(String headline, List<String> errors) {
   return '$headline\n${errors.join('\n')}$hint';
 }
 
-/// What the import screen says about the words of [files] that came from an
-/// export without a meaning ([MarkdownImportFile.wordsWithoutMeaning]),
+/// What the import screen says about the words of [files] that came from a
+/// dictionary without a meaning ([MarkdownImportFile.wordsWithoutMeaning]),
 /// each named once, with its reading: they are imported for the meaning to
 /// be filled in later (#412). Null when there are none.
 String? wordsWithoutMeaningNote(Iterable<MarkdownImportFile> files) {
@@ -811,9 +830,8 @@ String? wordsWithoutMeaningNote(Iterable<MarkdownImportFile> files) {
       [vocab.targetWord, if (vocab.reading.isNotEmpty) vocab.reading].join(' '),
   ].join(', ');
   final count = words.length == 1 ? '1 word has' : '${words.length} words have';
-  return '$count no meaning in the export: $names. They are imported with '
-      'their reading, for the meaning to be filled in later, with their '
-      'cloze card off.';
+  return '$count no meaning in the dictionary: $names. They are imported '
+      'without one, for you to fill in later.';
 }
 
 /// The ids of the words of [files] made from another app's export

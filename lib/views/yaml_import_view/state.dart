@@ -42,6 +42,10 @@ abstract class _YamlImportViewStateBase extends State<YamlImportView>
   /// Words tab marks the others as new.
   Map<String, VocabItem> _savedWords = const {};
 
+  /// The new words of [_previewResult] that come in with their cloze card
+  /// off ([AppProvider.newWordsWithoutCloze]), worked out with the preview.
+  Set<String> _withoutCloze = const {};
+
   /// A heading such as `## Vocabularies` in the parsed text
   /// ([YamlParserService.nearMissVocabularyHeading]).
   String? _nearMissHeading;
@@ -51,6 +55,14 @@ abstract class _YamlImportViewStateBase extends State<YamlImportView>
   List<MarkdownImportFile> _directoryFiles = [];
 
   final Set<String> _selectedDirectoryPaths = {};
+
+  bool get _allFilesChecked => _directoryFiles.every(
+    (file) => _selectedDirectoryPaths.contains(file.sourceKey),
+  );
+
+  void _checkAllFiles() => _selectedDirectoryPaths.addAll(
+    _directoryFiles.map((file) => file.sourceKey),
+  );
 
   List<String> _directoryErrors = [];
 
