@@ -15,7 +15,7 @@ mixin _CardArea on _StudyViewStateBase {
         child: Container(
           constraints: const BoxConstraints(maxWidth: 720),
           child: InkWell(
-            onTap: _tapFlips(item) ? _toggleFlip : null,
+            onTap: _tapFlips ? _toggleFlip : null,
             borderRadius: BorderRadius.circular(20),
             child: Card(
               key: reading ? const ValueKey('reading-card') : null,
@@ -73,12 +73,10 @@ mixin _CardArea on _StudyViewStateBase {
     );
   }
 
-  /// Whether a tap on the card shows the answer. Not where the answer is
-  /// being written, so that a tap that misses the answer box doesn't give it
-  /// away: on a reading card, and on any other card while its box is open.
+  /// Whether a tap on the card shows the answer. Not while its answer box is
+  /// open, so that a tap that misses the box doesn't give the answer away.
   /// Show Answer and the keys still do.
-  bool _tapFlips(StudyCardItem item) =>
-      !_isAnswerRevealed && !item.card.direction.isReading && !_answerBoxOpen;
+  bool get _tapFlips => !_isAnswerRevealed && !_answerBoxOpen;
 
   /// The colours of reading cards (#470): a teal scheme of the theme's
   /// brightness, apart from the primary colour of the other cards and the

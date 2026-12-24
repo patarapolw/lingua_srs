@@ -458,8 +458,8 @@ vocabulary:
     CardDirection.wordToReading,
     CardDirection.meaningToReading,
   ]) {
-    testWidgets('a tap on the front does not turn the card over, and Show '
-        'Answer does (${direction.name})', (tester) async {
+    testWidgets('a tap on the front turns the card over only once its answer '
+        'box is hidden (${direction.name})', (tester) async {
       await openReading(tester, direction);
       await tester.enterText(find.byKey(const ValueKey('answer-text')), 'たべ');
 
@@ -470,7 +470,9 @@ vocabulary:
       expect(find.text('BACK'), findsNothing);
       expect(find.text('たべ'), findsOneWidget);
 
-      await tester.tap(find.textContaining('Show Answer'));
+      await tester.tap(find.byTooltip('Hide scratchpad'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('reading-band')));
       await tester.pumpAndSettle();
       expect(find.text('BACK'), findsOneWidget);
     });
