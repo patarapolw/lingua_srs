@@ -13,9 +13,7 @@ trap 'rm -rf "$work"' EXIT
 get() { curl -fsSL --retry 3 --max-time 300 -o "$2" "$1"; }
 
 if get "$source" "$work/JMdict_e_examp.gz"; then
-  # `dart`, not `dart run`: `dart run` first runs every dependency's build
-  # hook, and super_clipboard's compiles Rust against GTK, which this job
-  # doesn't install. The converter is plain Dart and needs none of them.
+  # Plain `dart`, not `dart run` (AGENTS.md, Commands).
   dart tool/jmdict/build.dart "$work/JMdict_e_examp.gz" "$out"
   exit 0
 fi

@@ -3,9 +3,6 @@
 //
 //   dart tool/jmdict/build.dart JMdict_e_examp.gz build/web/dictionaries
 //
-// With `dart`, not `dart run`, which would first build every dependency's
-// native code (super_clipboard's Rust) that the converter doesn't need.
-//
 // It writes jmdict.jsonl.gz (JmdictFormat) and jmdict.json, which says its
 // date, size and SHA-256.
 import 'dart:convert';
