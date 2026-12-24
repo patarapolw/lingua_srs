@@ -1,5 +1,6 @@
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:lingua_srs/languages/japanese/jmdict/jmdict_data.dart';
 import 'package:lingua_srs/languages/japanese/jmdict/jmdict_store.dart';
 import 'package:lingua_srs/providers/app_provider.dart';
 import 'package:lingua_srs/views/yaml_import_view.dart';
@@ -141,6 +142,37 @@ void main() {
     expect(find.text('4 words: makes 1 lesson'), findsOneWidget);
     expect(find.text('50'), findsOneWidget);
     expect(find.text('100'), findsOneWidget);
+  });
+
+  testWidgets('counts the lessons only when all the words fit in 50', (
+    tester,
+  ) async {
+    JmdictStore.instance = MemoryJmdictStore(
+      kept: jmdictFile([
+        for (var i = 1; i <= 5001; i++)
+          JmdictEntry(
+            id: i,
+            kanji: '語$i',
+            kana: 'ご',
+            rank: JmdictRank.unmarked,
+            senses: [
+              JmdictSense(
+                tags: ['n', if (i <= 5000) 'food'],
+                glosses: ['word $i'],
+              ),
+            ],
+          ),
+      ]),
+    );
+    await openPage(tester, const Size(360, 640));
+    await work(tester, () => shows(version));
+    await pick(tester, 'food');
+    expect(find.text('5,000 words: makes 50 lessons'), findsOneWidget);
+    await pick(tester, 'food');
+    await pick(tester, 'n');
+    expect(find.text('5,001 words'), findsOneWidget);
+    expect(find.textContaining('makes'), findsNothing);
+    expect(tester.widget<FilledButton>(create).onPressed, isNotNull);
   });
 
   testWidgets('a full folder of 50 lessons takes no more', (tester) async {

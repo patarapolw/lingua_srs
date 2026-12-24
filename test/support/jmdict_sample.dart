@@ -145,14 +145,16 @@ final (JmdictHeader, List<JmdictEntry>) jmdictSample = JmdictXml.read(
 );
 
 /// The sample as the file the app downloads.
-Uint8List jmdictSampleFile() {
-  final (header, entries) = jmdictSample;
-  return Uint8List.fromList(
-    gzip.encode(
-      utf8.encode('${JmdictFormat.encode(header, entries).join('\n')}\n'),
+Uint8List jmdictSampleFile() => jmdictFile(jmdictSample.$2);
+
+/// [entries], with the sample's tags, as the file the app downloads.
+Uint8List jmdictFile(List<JmdictEntry> entries) => Uint8List.fromList(
+  gzip.encode(
+    utf8.encode(
+      '${JmdictFormat.encode(jmdictSample.$1, entries).join('\n')}\n',
     ),
-  );
-}
+  ),
+);
 
 /// A store that keeps its file in memory, and downloads [offered] with no
 /// network.

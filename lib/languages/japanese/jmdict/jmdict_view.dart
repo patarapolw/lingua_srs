@@ -492,7 +492,8 @@ class _JmdictViewState extends State<JmdictView> {
             JmdictLessons.folderPath(_pickedTags),
             context.watch<AppProvider>().lessonsIn('ja'),
           ).length;
-    final made = min(min(_lessons, room), (found / _perLesson).ceil());
+    final needed = (found / _perLesson).ceil();
+    final made = min(min(_lessons, room), needed);
     return Material(
       elevation: 3,
       color: theme.colorScheme.surfaceContainer,
@@ -518,6 +519,10 @@ class _JmdictViewState extends State<JmdictView> {
                             ? 'These tags already have '
                                   '${JmdictLessons.maxLessons} lessons, the '
                                   'most they can.'
+                            // More than a folder holds: no lesson count,
+                            // as it would not be of all the words.
+                            : needed > JmdictLessons.maxLessons
+                            ? _plural(found, 'word')
                             : '${_plural(found, 'word')}: makes '
                                   '${made * _perLesson < found ? 'the first ' : ''}'
                                   '${_plural(made, 'lesson')}'),

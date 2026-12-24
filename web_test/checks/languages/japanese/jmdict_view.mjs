@@ -80,7 +80,7 @@ async function jmdict(app) {
   await shot('downloaded');
   // The biggest tag there is, held to the limit.
   await pick(app, /^noun ·/);
-  await app.text(/makes .*lesson/);
+  await app.text(/words/);
   await shot('noun');
   await app.tap(/^noun ·/, { role: 'checkbox' });
   await pick(app, /^food, cooking/);
