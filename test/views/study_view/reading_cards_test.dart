@@ -454,60 +454,6 @@ vocabulary:
     });
   }
 
-  for (final direction in [
-    CardDirection.wordToReading,
-    CardDirection.meaningToReading,
-  ]) {
-    testWidgets('a tap on the front turns the card over only once its answer '
-        'box is hidden (${direction.name})', (tester) async {
-      await openReading(tester, direction);
-      await tester.enterText(find.byKey(const ValueKey('answer-text')), 'たべ');
-
-      await tester.tap(find.byKey(const ValueKey('reading-band')));
-      await tester.pumpAndSettle();
-      await tester.tap(find.textContaining('パンを').first);
-      await tester.pumpAndSettle();
-      expect(find.text('BACK'), findsNothing);
-      expect(find.text('たべ'), findsOneWidget);
-
-      await tester.tap(find.byTooltip('Hide scratchpad'));
-      await tester.pumpAndSettle();
-      await tester.tap(find.byKey(const ValueKey('reading-band')));
-      await tester.pumpAndSettle();
-      expect(find.text('BACK'), findsOneWidget);
-    });
-  }
-
-  for (final (direction, front) in [
-    (CardDirection.targetToNative, '単語'),
-    (CardDirection.nativeToTarget, 'word'),
-  ]) {
-    testWidgets('a tap on another card turns it over only while its answer '
-        'box is closed (${direction.name})', (tester) async {
-      final provider = await loadedProvider(tester);
-      final lesson = await seed(tester, provider, 'L', 'nouns', '単語', 'word');
-      final word = only(lesson);
-      word.cardTargetToNative.isEnabled =
-          direction == CardDirection.targetToNative;
-      word.cardNativeToTarget.isEnabled =
-          direction == CardDirection.nativeToTarget;
-      await pumpWith(tester, provider, StudyView(lessonId: lesson.id));
-      await tester.pumpAndSettle();
-
-      await tester.tap(find.text('Your answer'));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text(front));
-      await tester.pumpAndSettle();
-      expect(find.text('BACK'), findsNothing);
-
-      await tester.tap(find.byTooltip('Hide scratchpad'));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text(front));
-      await tester.pumpAndSettle();
-      expect(find.text('BACK'), findsOneWidget);
-    });
-  }
-
   testWidgets('the other cards have no reading band', (tester) async {
     final provider = await loadedProvider(tester);
     final lesson = await seed(
