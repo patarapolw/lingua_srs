@@ -75,13 +75,10 @@ mixin _CardArea on _StudyViewStateBase {
 
   /// Whether a tap on the card shows the answer. Not where the answer is
   /// being written, so that a tap that misses the answer box doesn't give it
-  /// away: on a reading card, and on a meaning card while its box is open.
+  /// away: on a reading card, and on any other card while its box is open.
   /// Show Answer and the keys still do.
-  bool _tapFlips(StudyCardItem item) {
-    final direction = item.card.direction;
-    if (_isAnswerRevealed || direction.isReading) return false;
-    return !(direction.front == CardFront.meaning && _answerBoxOpen);
-  }
+  bool _tapFlips(StudyCardItem item) =>
+      !_isAnswerRevealed && !item.card.direction.isReading && !_answerBoxOpen;
 
   /// The colours of reading cards (#470): a teal scheme of the theme's
   /// brightness, apart from the primary colour of the other cards and the

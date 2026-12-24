@@ -476,40 +476,35 @@ vocabulary:
     });
   }
 
-  testWidgets('a tap on a meaning card turns it over only while its answer '
-      'box is closed', (tester) async {
-    final provider = await loadedProvider(tester);
-    final lesson = await seed(tester, provider, 'L', 'nouns', '単語', 'word');
-    only(lesson).cardTargetToNative.isEnabled = false;
-    only(lesson).cardNativeToTarget.isEnabled = true;
-    await pumpWith(tester, provider, StudyView(lessonId: lesson.id));
-    await tester.pumpAndSettle();
+  for (final (direction, front) in [
+    (CardDirection.targetToNative, '単語'),
+    (CardDirection.nativeToTarget, 'word'),
+  ]) {
+    testWidgets('a tap on another card turns it over only while its answer '
+        'box is closed (${direction.name})', (tester) async {
+      final provider = await loadedProvider(tester);
+      final lesson = await seed(tester, provider, 'L', 'nouns', '単語', 'word');
+      final word = only(lesson);
+      word.cardTargetToNative.isEnabled =
+          direction == CardDirection.targetToNative;
+      word.cardNativeToTarget.isEnabled =
+          direction == CardDirection.nativeToTarget;
+      await pumpWith(tester, provider, StudyView(lessonId: lesson.id));
+      await tester.pumpAndSettle();
 
-    await tester.tap(find.text('Your answer'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('word'));
-    await tester.pumpAndSettle();
-    expect(find.text('BACK'), findsNothing);
+      await tester.tap(find.text('Your answer'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(front));
+      await tester.pumpAndSettle();
+      expect(find.text('BACK'), findsNothing);
 
-    await tester.tap(find.byTooltip('Hide scratchpad'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('word'));
-    await tester.pumpAndSettle();
-    expect(find.text('BACK'), findsOneWidget);
-  });
-
-  testWidgets('a tap on the front of another card turns it over', (
-    tester,
-  ) async {
-    final provider = await loadedProvider(tester);
-    final lesson = await seed(tester, provider, 'L', 'nouns', '単語', 'word');
-    await pumpWith(tester, provider, StudyView(lessonId: lesson.id));
-    await tester.pumpAndSettle();
-    expect(find.text('BACK'), findsNothing);
-    await tester.tap(find.text('単語'));
-    await tester.pumpAndSettle();
-    expect(find.text('BACK'), findsOneWidget);
-  });
+      await tester.tap(find.byTooltip('Hide scratchpad'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(front));
+      await tester.pumpAndSettle();
+      expect(find.text('BACK'), findsOneWidget);
+    });
+  }
 
   testWidgets('the other cards have no reading band', (tester) async {
     final provider = await loadedProvider(tester);
