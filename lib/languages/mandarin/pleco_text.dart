@@ -3,12 +3,14 @@
 /// a script.
 library;
 
+import 'pinyin.dart';
+
 /// A card of a Pleco text export, as written.
 class PlecoTextCard {
   final String simplified;
   final String traditional;
 
-  /// The pinyin with tone numbers (`mei2//shi4`).
+  /// The pinyin, with tone numbers (`mei2//shi4`) or tone marks, or empty.
   final String pinyin;
   final String definition;
 
@@ -25,7 +27,10 @@ class PlecoTextCard {
 
 /// The format: `刺猬[刺蝟]`, a tab, `ci4wei5`, a tab and the definition, on
 /// one line. A line `// HSK 3.0 (2026)/Level 1` is the category of the cards
-/// under it. The traditional form and the definition can be missing.
+/// under it. The traditional form, the pinyin and the definition can be
+/// missing, and the pinyin can have tone marks. Pleco's manual describes it
+/// (*Flashcards*, *Import / Export File Format*); it leaves the XML
+/// undocumented.
 ///
 /// It has no review progress and no link to the dictionary entry a card is
 /// from, which the XML has.
@@ -39,30 +44,48 @@ abstract final class PlecoText {
 
   static final _lineEnd = RegExp(r'\r\n?|\n');
 
+  static bool _isPinyin(String text) {
+    if (_pinyin.hasMatch(text)) return true;
+    final words = text.split(RegExp(r"[\s/'’·,-]+")).where((w) => w.isNotEmpty);
+    return words.isNotEmpty &&
+        words.every((word) => Pinyin.syllableCount(word) != null);
+  }
+
   /// Whether [text] is such an export rather than YAML, going by its first
-  /// lines: each a category or a card, and one card at least.
+  /// lines: each a category or a card, with a card that has pinyin, or a
+  /// category and a card without.
   static bool isExport(String text) {
-    var cards = 0;
+    var pinyin = false;
+    var words = false;
+    var categories = false;
     for (final line
         in text
             .split(_lineEnd)
             .where((line) => line.trim().isNotEmpty)
             .take(50)) {
-      if (line.startsWith('//')) continue;
+      if (line.startsWith('//')) {
+        categories = true;
+        continue;
+      }
       final fields = line.split('\t');
-      if (fields.length < 2 ||
-          !_han.hasMatch(fields[0]) ||
-          !_pinyin.hasMatch(fields[1].trim())) {
+      if (!_han.hasMatch(fields[0])) {
+        // An English to Chinese card: `word`, a tab and its definition.
+        if (categories && fields.length == 2) continue;
         return false;
       }
-      cards++;
+      words = true;
+      final reading = fields.length > 1 ? fields[1].trim() : '';
+      if (reading.isEmpty) continue;
+      if (!_isPinyin(reading)) return false;
+      pinyin = true;
     }
-    return cards > 0;
+    return pinyin || categories && words;
   }
 
   /// The cards of [text], each once, in the order they first come up: the
   /// order of the XML export of the same cards, so that both make the same
-  /// lessons. A card in several categories is listed under each.
+  /// lessons. A card in several categories is listed under each. English to
+  /// Chinese cards, whose headword isn't Chinese, are left out.
   static List<PlecoTextCard> cards(String text) {
     final cards = <String, PlecoTextCard>{};
     String? category;
@@ -75,7 +98,7 @@ abstract final class PlecoText {
       }
       final fields = line.split('\t');
       final headword = fields[0].trim();
-      if (headword.isEmpty) continue;
+      if (!_han.hasMatch(headword)) continue;
       final forms = _headword.firstMatch(headword);
       final card = cards.putIfAbsent(
         line.trim(),

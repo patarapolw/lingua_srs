@@ -529,7 +529,7 @@ MarkdownDirectoryResult parsePickedMarkdownSources(
           plecoSourceKey,
         );
       } else if (source.name.toLowerCase().endsWith('.txt') &&
-          PlecoText.isExport(utf8.decode(source.bytes))) {
+          PlecoText.isExport(_decodedText(source.bytes))) {
         addExport(
           source,
           PlecoFlashcards.readText(
@@ -843,5 +843,18 @@ void matchExportedWords(
       for (final review in file.reviews)
         if (ids[review.vocabId] case final id?) review.forWord(id) else review,
     ]);
+  }
+}
+
+/// The text of [bytes], a `.txt` file, or a [FormatException] that says what
+/// to do when it isn't UTF-8: Pleco exports other encodings too.
+String _decodedText(List<int> bytes) {
+  try {
+    return utf8.decode(bytes);
+  } on FormatException {
+    throw const FormatException(
+      'The file is not UTF-8 text. Save or export it again as UTF-8 (in '
+      'Pleco, under Text encoding).',
+    );
   }
 }

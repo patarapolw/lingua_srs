@@ -100,6 +100,18 @@ void main() {
     expect(exportedWordIds(markdown.imports), isEmpty);
   });
 
+  test('a text export that is not UTF-8 says how to export it', () {
+    final result = parsePickedMarkdownSources([
+      const PickedMarkdownSource(
+        name: 'flash.txt',
+        sourceKey: 'file:///flash.txt',
+        bytes: [0xFF, 0xFE, 0x66, 0x5B], // UTF-16
+      ),
+    ], const {});
+    expect(result.imports, isEmpty);
+    expect(result.errors.single, contains('again as UTF-8'));
+  });
+
   test('a later export is skipped where neither words nor reviews changed', () {
     final first = parsePickedMarkdownSources([
       _export([

@@ -27,6 +27,28 @@ void main() {
       expect(PlecoText.isExport(export), isTrue);
       // Written by hand: one form of the word, and no definition.
       expect(PlecoText.isExport('// Mine\n\n学生\txue2sheng5\n'), isTrue);
+      expect(PlecoText.isExport('学生\txuésheng\tstudent\n'), isTrue);
+    });
+
+    test('takes what Pleco\'s manual allows: pinyin or a definition left out, '
+        'and English to Chinese cards', () {
+      const text =
+          '//My Flashcards\n你好\tni3hao3\tHello!\n再见\tzai4jian4\n'
+          'cat\t猫\n'
+          '//My Other Flashcards\n我们[我們]\two3men3\n早上好\t\tGood morning!\n'
+          '晚上好\n';
+      expect(PlecoText.isExport(text), isTrue);
+      expect(
+        PlecoText.cards(text)
+            .map((card) => (card.simplified, card.pinyin, card.definition)),
+        [
+          ('你好', 'ni3hao3', 'Hello!'),
+          ('再见', 'zai4jian4', ''),
+          ('我们', 'wo3men3', ''),
+          ('早上好', '', 'Good morning!'),
+          ('晚上好', '', ''),
+        ],
+      );
     });
 
     test('from YAML, other lists and text', () {
@@ -37,6 +59,8 @@ void main() {
         '食べる\tたべる\tto eat\n',
         '학교\thak1gyo\tschool\n',
         '学生 xue2sheng5 student\n',
+        '学校\tgakkō\tschool\n',
+        '学生\n学校\n',
         '学生\txue2sheng5\tstudent\nand some text\n',
       ]) {
         expect(PlecoText.isExport(text), isFalse, reason: text);
