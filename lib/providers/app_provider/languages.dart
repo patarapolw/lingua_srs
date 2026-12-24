@@ -113,6 +113,17 @@ mixin _LanguagesArea on _AppProviderState {
       ? _lessons
       : _lessons.where((lesson) => lesson.languageKey == language);
 
+  /// The lessons in [language], whichever the switch shows, and none when
+  /// it isn't being learned: for making new lessons in it.
+  List<Lesson> lessonsIn(String language) {
+    final key = Lesson.languageKeyOf(language);
+    return _lessons.where((lesson) => lesson.languageKey == key).toList();
+  }
+
+  /// The words of [lessonsIn] a language, each once.
+  List<VocabGroup> vocabGroupsIn(String language) =>
+      _vocabGroupsIn(lessonsIn(language), null);
+
   /// The language that takes the reviews recorded without one: the one
   /// settled on while it still has lessons, else the first there is.
   @override

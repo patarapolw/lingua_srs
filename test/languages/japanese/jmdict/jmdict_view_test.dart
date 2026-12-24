@@ -1,0 +1,161 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:lingua_srs/languages/japanese/jmdict/jmdict_store.dart';
+import 'package:lingua_srs/providers/app_provider.dart';
+import 'package:lingua_srs/views/yaml_import_view.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../../../support/app_harness.dart';
+import '../../../support/jmdict_sample.dart';
+
+void main() {
+  setUpAppHarness();
+  tearDown(() => JmdictStore.instance = JmdictStore());
+
+  /// Lets reading in another isolate end, and what follows show.
+  Future<void> work(WidgetTester tester, bool Function() done) async {
+    for (var i = 0; i < 200 && !done(); i++) {
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 25)),
+      );
+      await tester.pump(const Duration(milliseconds: 50));
+    }
+    expect(done(), isTrue, reason: 'never finished');
+    await tester.pumpAndSettle();
+  }
+
+  bool shows(Finder finder) => finder.evaluate().isNotEmpty;
+  final version = find.byKey(const ValueKey('jmdict-version'));
+  final downloadButton = find.byKey(const ValueKey('jmdict-download'));
+  Finder tag(String code) => find.byKey(ValueKey('jmdict-tag-$code'));
+  final create = find.byKey(const ValueKey('jmdict-create'));
+
+  Future<AppProvider> openPage(WidgetTester tester, Size size) async {
+    tester.view.physicalSize = size;
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final provider = await loadedProvider(tester);
+    await seed(tester, provider, 'Food', 'nouns', '水', 'water');
+    await pumpWith(tester, provider, const YamlImportView());
+    await tester.tap(find.text('Import from'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('JMdict'));
+    await tester.pump();
+    return provider;
+  }
+
+  Future<void> pick(WidgetTester tester, String code) async {
+    await tester.scrollUntilVisible(
+      tag(code),
+      100,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.ensureVisible(tag(code));
+    await tester.pumpAndSettle();
+    await tester.tap(tag(code));
+    await tester.pumpAndSettle();
+  }
+
+  testWidgets('downloads once, then makes lessons to preview and import', (
+    tester,
+  ) async {
+    final store = JmdictStore.instance = MemoryJmdictStore();
+    final provider = await openPage(tester, const Size(1440, 900));
+    await work(tester, () => shows(find.textContaining('MB)')));
+    await tester.tap(downloadButton);
+    await work(tester, () => shows(version));
+    expect((store as MemoryJmdictStore).kept, isNotNull);
+
+    expect(tester.widget<FilledButton>(create).onPressed, isNull);
+    await pick(tester, 'food');
+    expect(find.text('3 words, 1 lesson in all'), findsOneWidget);
+    await pick(tester, 'common');
+    expect(find.text('1 word, 1 lesson in all'), findsOneWidget);
+    await pick(tester, 'common');
+    await tester.tap(create);
+    await work(tester, () => shows(find.text('Check all')));
+    expect(find.textContaining('JMdict'), findsWidgets);
+
+    // Nothing is saved before the person says so.
+    expect(provider.lessonsIn('ja'), hasLength(1));
+    await tester.tap(find.text('Check all'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Import 1 Lessons'));
+    await work(tester, () => provider.lessonsIn('ja').length == 2);
+    final made = provider.lessonsIn('ja').last;
+    expect(made.folderPath, ['JMdict', 'food, cooking']);
+    expect(made.vocabularies, hasLength(3));
+  });
+
+  testWidgets('a later visit opens the kept dictionary with no network', (
+    tester,
+  ) async {
+    JmdictStore.instance = MemoryJmdictStore(
+      kept: jmdictSampleFile(),
+      offline: true,
+    );
+    await openPage(tester, const Size(360, 640));
+    await work(tester, () => shows(version));
+    expect(downloadButton, findsNothing);
+    expect(find.byKey(const ValueKey('jmdict-error')), findsNothing);
+
+    // Updating fails, and keeps it.
+    await tester.tap(find.text('Update'));
+    await work(tester, () => shows(find.byKey(const ValueKey('jmdict-error'))));
+    expect(version, findsOneWidget);
+
+    await tester.tap(find.text('Remove'));
+    await work(tester, () => shows(downloadButton));
+  });
+
+  testWidgets('a damaged file can be downloaded again', (tester) async {
+    JmdictStore.instance = MemoryJmdictStore(
+      kept: jmdictSampleFile().sublist(0, 200),
+    );
+    await openPage(tester, const Size(360, 640));
+    await work(tester, () => shows(find.textContaining('MB)')));
+    expect(find.textContaining('can\'t be read'), findsOneWidget);
+    await tester.tap(downloadButton);
+    await work(tester, () => shows(version));
+    expect(find.textContaining('can\'t be read'), findsNothing);
+  });
+
+  testWidgets('says so when every word is already in a lesson', (tester) async {
+    JmdictStore.instance = MemoryJmdictStore(kept: jmdictSampleFile());
+    final provider = await openPage(tester, const Size(1440, 900));
+    await seed(tester, provider, 'Mine', 'adjectives', 'しんどい', 'tired');
+    await work(tester, () => shows(version));
+    await pick(tester, 'ksb');
+    await tester.tap(create);
+    await work(
+      tester,
+      () => shows(find.text('Your lessons already have all of these words.')),
+    );
+  });
+
+  testWidgets('fits every size, large text and dark mode', (tester) async {
+    JmdictStore.instance = MemoryJmdictStore(kept: jmdictSampleFile());
+    for (final (size, scale) in const [
+      (Size(360, 640), 1.0),
+      (Size(360, 640), 1.3),
+      (Size(750, 832), 1.0),
+      (Size(832, 750), 1.0),
+      (Size(1440, 900), 1.0),
+    ]) {
+      tester.platformDispatcher.textScaleFactorTestValue = scale;
+      addTearDown(tester.platformDispatcher.clearAllTestValues);
+      await openPage(tester, size);
+      await work(tester, () => shows(version));
+      await pick(tester, 'food');
+      final reason = '$size at $scale';
+      expect(tester.takeException(), isNull, reason: reason);
+      final button = tester.getRect(create);
+      expect(button.right, lessThanOrEqualTo(size.width), reason: reason);
+      expect(button.bottom, lessThanOrEqualTo(size.height), reason: reason);
+      final search = find.byKey(const ValueKey('jmdict-search'));
+      if (shows(search)) {
+        expect(tester.getSize(search).width, lessThanOrEqualTo(720));
+      }
+      await tester.pumpWidget(const SizedBox());
+    }
+  });
+}

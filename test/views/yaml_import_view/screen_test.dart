@@ -167,8 +167,14 @@ void main() {
       expect(find.text('Mandarin (Mainland)'), findsOneWidget);
       expect(find.text('Import from'), findsOneWidget);
       expect(hint, findsOneWidget);
-      await pickLanguage(tester, 'ja');
+      await pickLanguage(tester, 'ko');
       expect(find.text('Import from'), findsNothing);
+      // Japanese has a dictionary in its place.
+      await pickLanguage(tester, 'ja');
+      expect(
+        tester.widget<Text>(hint).data,
+        'Or use Import from, above, for JMdict.',
+      );
     });
 
     testWidgets('is not offered when adding vocabulary to a lesson', (

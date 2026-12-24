@@ -4,6 +4,22 @@ part of '../yaml_import_view.dart';
 mixin _SourcesArea on _YamlImportViewStateBase {
   @override
   Future<void> _pickFiles([ImportFormat? format]) async {
+    final generate = format?.generate;
+    if (generate != null) {
+      final lessons = await generate(context);
+      if (lessons == null || lessons.isEmpty) return;
+      // Read like picked files, so they are previewed before any is saved.
+      await _importPickedSources([
+        for (final lesson in lessons)
+          PickedMarkdownSource(
+            name: '${lesson.path.last}.md',
+            sourceKey:
+                'generated:${format!.name}/${joinHierarchyPath(lesson.path)}',
+            bytes: utf8.encode(lesson.contents),
+          ),
+      ], label: format!.name);
+      return;
+    }
     try {
       final files = await FilePicker.pickFiles(
         dialogTitle: format != null

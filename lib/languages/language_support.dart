@@ -1,3 +1,5 @@
+import 'package:material_ui/material_ui.dart' show BuildContext;
+
 import '../models/lesson.dart';
 import 'cantonese/cantonese_support.dart';
 import 'english/english_support.dart';
@@ -68,8 +70,26 @@ Lesson contents go **here**.
   - $goSentence - I'm going to the park.''';
 }
 
-/// A file format of another app or a dictionary that lessons of one language
-/// can be imported from ([LanguageSupport.importFormats]).
+/// A lesson made in the app, as from a dictionary's words
+/// ([ImportFormat.generate]), to be read and previewed like a picked file.
+class GeneratedLesson {
+  /// The folders it goes in, then its title.
+  final List<String> path;
+
+  /// The lesson as a Markdown file, which says its folder and title too.
+  final String contents;
+
+  const GeneratedLesson({required this.path, required this.contents});
+}
+
+/// Opens a screen that makes lessons, and returns them, or null when it was
+/// left without making any.
+typedef GenerateLessons = Future<List<GeneratedLesson>?> Function(
+  BuildContext context,
+);
+
+/// A file format of another app, or a dictionary, that lessons of one
+/// language can be imported from ([LanguageSupport.importFormats]).
 class ImportFormat {
   /// Its name in the import screen's *Import from* menu (`Pleco
   /// flashcards`).
@@ -85,17 +105,30 @@ class ImportFormat {
   /// there is nothing to say.
   final String? note;
 
+  /// For a dictionary, which has no files to pick: opens the screen that
+  /// downloads it and makes lessons of its words. Null for a file format.
+  final GenerateLessons? generate;
+
   const ImportFormat({
     required this.app,
     required this.name,
     required this.extensions,
     this.note,
-  });
+  }) : generate = null;
+
+  /// The dictionary [name].
+  const ImportFormat.dictionary({
+    required this.name,
+    required GenerateLessons this.generate,
+  }) : app = name,
+       extensions = const [],
+       note = null;
 
   /// [name] with its [note] and extensions: `Pleco flashcards (.xml)`,
   /// `Pleco flashcards (Traditional, .xml)`.
-  String get label =>
-      '$name (${[?note, for (final e in extensions) '.$e'].join(', ')})';
+  String get label => extensions.isEmpty
+      ? name
+      : '$name (${[?note, for (final e in extensions) '.$e'].join(', ')})';
 }
 
 /// Scripts that tell languages apart, for [LanguageSupport.detect] and the
