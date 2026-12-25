@@ -1,6 +1,7 @@
 /// English names for the tags of the Korean Basic Dictionary (krdict),
-/// whose own are in Korean only, also on its English site. Written for the
-/// app, not by krdict: a name a later export adds that isn't here is shown
+/// whose own are in Korean only, also on its English site. Translated by AI
+/// for the app, not by krdict, as the dictionary's page says
+/// (docs/ai-content.md): a name a later export adds that isn't here is shown
 /// in Korean alone ([KrdictJson]).
 library;
 

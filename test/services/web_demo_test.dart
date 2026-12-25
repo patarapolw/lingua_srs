@@ -3,12 +3,14 @@ import 'dart:io';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:lingua_srs/models/lesson.dart';
 import 'package:lingua_srs/models/srs_card.dart';
 import 'package:lingua_srs/providers/app_provider.dart';
 import 'package:lingua_srs/services/lesson/lesson_markdown_store.dart';
 import 'package:lingua_srs/services/storage/storage_service.dart';
 import 'package:lingua_srs/services/sync/sync_pairing.dart';
 import 'package:lingua_srs/services/web_demo.dart';
+import 'package:lingua_srs/services/yaml_parser_service.dart';
 import 'package:lingua_srs/views/settings_view.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
@@ -103,6 +105,88 @@ void main() {
         ['Korean basics'],
       ],
     );
+  });
+
+  test('every sample lesson says under its title that AI wrote it', () {
+    for (final (:asset, folder: _) in WebDemo.sampleLessons) {
+      final text = File(asset).readAsStringSync();
+      expect(
+        text,
+        matches(
+          RegExp(
+            '^# .+\\n\\n${RegExp.escape(WebDemo.aiNote)}\$',
+            multiLine: true,
+          ),
+        ),
+        reason: asset,
+      );
+    }
+  });
+
+  testWidgets('samples from before the AI note get it on the next visit, with '
+      'the visitor\'s edits kept', (tester) async {
+    WebDemo.debugEnabled = true;
+    Future<AppProvider> visit() async {
+      final provider = AppProvider();
+      for (var i = 0; i < 200 && provider.isLoading; i++) {
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 20)),
+        );
+        await tester.pump(const Duration(milliseconds: 20));
+      }
+      return provider;
+    }
+
+    final old = await loadedProvider(tester, WebDemo.allSamplesAdded);
+    final samples = (await tester.runAsync(WebDemo.loadSamples))!;
+    for (final sample in samples) {
+      final lesson = sample.lesson;
+      lesson.markdownContent = lesson.markdownContent.replaceFirst(
+        '${WebDemo.aiNote}\n\n',
+        '',
+      );
+    }
+    await tester.runAsync(() => old.importParsedLessons(samples));
+    Lesson titled(AppProvider provider, String title) =>
+        provider.lessons.singleWhere((lesson) => lesson.displayTitle == title);
+    final greetings = titled(old, 'Greetings');
+    final edited = '${greetings.markdownContent}\n\nMy own line.';
+    await tester.runAsync(() => old.updateLessonMarkdown(greetings.id, edited));
+    final own = (await tester.runAsync(
+      () => old.importParsedLessons([
+        YamlParserService.parseLessonYaml(
+          '# Mine\n\nMy text.\n\n## Vocabulary\n\n- 집 - house\n',
+          language: 'ko',
+        ),
+      ]),
+    ))!.single;
+    final ownText = own.markdownContent;
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.remove('web_demo_samples_ai_noted');
+
+    final back = await visit();
+    addTearDown(back.dispose);
+    for (final lesson in back.lessons) {
+      if (lesson.displayTitle == 'Mine') continue;
+      expect(
+        WebDemo.aiNote.allMatches(lesson.markdownContent),
+        hasLength(1),
+        reason: lesson.displayTitle,
+      );
+    }
+    expect(
+      titled(back, 'Greetings').markdownContent,
+      edited.replaceFirst('# Greetings', '# Greetings\n\n${WebDemo.aiNote}'),
+    );
+    expect(titled(back, 'Mine').markdownContent, ownText);
+
+    // Once: a visitor who takes the line out doesn't get it back.
+    await tester.runAsync(
+      () => back.updateLessonMarkdown(titled(back, 'Greetings').id, edited),
+    );
+    final again = await visit();
+    addTearDown(again.dispose);
+    expect(titled(again, 'Greetings').markdownContent, edited);
   });
 
   test('the samples are written as docs/lesson-format.md shows (#352)', () {

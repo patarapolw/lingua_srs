@@ -54,6 +54,8 @@ vocabulary:
 
 # Reading kanji
 
+*This sample lesson was written with AI to show the app, and may have mistakes.*
+
 The words in this lesson have a third flashcard, a **reading card**: it shows the word in kanji and asks how it is read. Press **Study** on this lesson to try them.
 
 ## Type the reading

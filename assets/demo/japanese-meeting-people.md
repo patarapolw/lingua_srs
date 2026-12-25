@@ -43,6 +43,8 @@ vocabulary:
 
 # Meeting people
 
+*This sample lesson was written with AI to show the app, and may have mistakes.*
+
 Words written in kanji have their kana `reading`, shown on the back of the card with the word. Press **Study** on the lesson list to start.
 
 ## Saying hello

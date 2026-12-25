@@ -42,6 +42,8 @@ vocabulary:
 
 # Kanji
 
+*This sample lesson was written with AI to show the app, and may have mistakes.*
+
 The kanji of the words in [[Meeting people]] and [[Eating out]], each studied on its own: its card goes from the kanji to its meaning.
 
 The back of the card shows its readings, the **on'yomi** (from Chinese, written in katakana: ショク) and the **kun'yomi** (native Japanese, in hiragana: た.べる, where the dot marks where the ending starts), and the words of your Japanese lessons written with it.

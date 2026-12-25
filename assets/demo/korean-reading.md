@@ -44,6 +44,8 @@ vocabulary:
 
 # Reading Hanja
 
+*This sample lesson was written with AI to show the app, and may have mistakes.*
+
 Many Korean words come from Chinese and can be written in **Hanja**, Chinese characters. The words in this lesson have a third flashcard, a **reading card**: it shows the Hanja and asks for the word in Hangul. Press **Study** on this lesson to try them.
 
 ## Type the word

@@ -76,6 +76,8 @@ void main() {
       find.textContaining('National Institute of Korean Language'),
       findsOneWidget,
     );
+    // The names of its tags are not krdict's.
+    expect(find.textContaining('were translated by AI'), findsOneWidget);
     await tester.tap(downloadButton);
     await work(tester, () => shows(version));
     expect(store.kept, isNotNull);

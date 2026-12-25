@@ -41,6 +41,8 @@ vocabulary:
 
 # At the restaurant
 
+*This sample lesson was written with AI to show the app, and may have mistakes.*
+
 The sentence 我想喝茶 is an example of two words, 茶 and 喝. The Sentence Pool keeps it once; each word blanks its own part.
 
 ## Asking the price

@@ -1,0 +1,42 @@
+# AI-made content
+
+Where LinguaSRS shows language content written by AI, and how to tell. It covers words, translations and grammar you might learn from. The app's code and docs are also mostly written with an AI coding agent (Claude Code), and aren't listed.
+
+## The rule
+
+The app has no AI-written list of what words mean, how they are read or how common they are. Those come from your own lessons, from a [dictionary](features.md), or from an AI suggestion you asked for.
+
+**The web demo's sample lessons are an exception**: they are there to try the app, not to learn from.
+
+## Built into the app
+
+These were written with AI and come with the app. None of them changes your lessons' words or meanings.
+
+| Content | Where you see it | If it is wrong |
+| --- | --- | --- |
+| Sample lessons (`assets/demo/`): words, readings, meanings and example sentences in Korean, Chinese and Japanese | Only the [web demo](web-demo.md) starts with them. Each says so under its title | A sample teaches something wrong |
+| English names of the Korean Basic Dictionary's tags (`krdict_names.dart`), such as *psychology* for 심리. The dictionary names its tags only in Korean | The dictionary's page, which says so, and the folder names and notes of lessons made there | A tag's name misleads. The Korean name is beside it on the page, and the words, meanings and definitions are the dictionary's own |
+| Korean irregular verbs and adjectives, as short lists of syllables (`korean_sentence_forms.dart`) | Not shown: they find a word in its example sentence, such as 듣다 in 들어요 | A word isn't found in a sentence, or is found where it isn't. Mark it with `**` in the lesson |
+| Korean and Japanese endings and particles, for finding conjugated words | Not shown: they are used in search and to find words in sentences | As above |
+| The example lesson in the empty Markdown editor of Add Lessons | As a placeholder, never imported | An example is unnatural |
+
+The Korean and Japanese lists are grammar rules, used in place of a morphological analyzer with a dictionary, such as MeCab with mecab-ko-dic for Korean, which would make the app much larger. They are short because the irregular forms are few, and what they miss can be marked by hand.
+
+## Made when you ask
+
+These need **AI features** switched on in Settings and your own DeepSeek API key. Without a key, nothing here runs.
+
+| Feature | Marked as AI's |
+| --- | --- |
+| *Generate vocabulary list with AI*, for a lesson with no words | A note on each word: *Suggested by AI: check this word…* |
+| Words, senses and example sentences added from an AI chat, and *Split off another sense…* | A note on each new word and each new sentence |
+| *Move with AI*, which reads a `## Vocabulary` section you wrote | Not marked: the words are meant to be yours. Check the preview |
+| Hints that tell similar words apart, merge suggestions, and *Suggest changes* after a split | Not marked once you accept them |
+| AI chats | The whole chat is AI's |
+
+Your own words and sentences don't get a note when AI suggests them again. You can edit or delete a note like any other.
+
+## Not AI
+
+- The words, readings, meanings and example sentences of JMdict, the Korean Basic Dictionary and Wiktionary, and of files you import.
+- Filling in [words without a meaning](lesson-format.md#words-without-a-meaning): the meaning is looked up in a dictionary. Which of its meanings comes first is chosen by rules, not by AI.

@@ -294,6 +294,7 @@ class AppProvider extends _AppProviderState
 
     final samples = await WebDemo.samplesToAdd(hasLessons: _lessons.isNotEmpty);
     if (samples.isNotEmpty) await _addDemoSamples(samples);
+    if (await WebDemo.needsAiNotes()) await _noteDemoSamples();
 
     if (_lessons.isNotEmpty) {
       _selectedLessonId = _lessons.first.id;
@@ -380,6 +381,22 @@ class AppProvider extends _AppProviderState
       await WebDemo.markSamplesAdded(samples);
     } catch (error) {
       debugPrint('Could not add the demo lessons: $error');
+    }
+  }
+
+  /// Puts [WebDemo.aiNote] in the samples a returning visitor got before they
+  /// had it. If it fails, the next visit tries again.
+  Future<void> _noteDemoSamples() async {
+    try {
+      if (_lessons.isNotEmpty) {
+        final samples = await WebDemo.loadSamples();
+        if (WebDemo.addAiNotes(_lessons, samples.map((s) => s.lesson))) {
+          await StorageService.saveLessons(_lessons);
+        }
+      }
+      await WebDemo.markAiNoted();
+    } catch (error) {
+      debugPrint('Could not note the demo lessons: $error');
     }
   }
 

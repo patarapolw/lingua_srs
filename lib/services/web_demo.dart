@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../models/lesson.dart';
 import 'yaml_parser_service.dart';
 
 /// The web build is a demo (#277): flashcards, lessons and, with the
@@ -156,6 +157,60 @@ abstract final class WebDemo {
       for (final sample in samples) sample.asset,
     ]);
     await prefs.remove(_legacySeededKey);
+  }
+
+  /// What every sample lesson says under its title (docs/ai-content.md).
+  static const aiNote =
+      '*This sample lesson was written with AI to show the app, and may have '
+      'mistakes.*';
+
+  /// Set once the samples of an earlier visit have [aiNote].
+  static const _aiNotedKey = 'web_demo_samples_ai_noted';
+
+  /// Whether samples added before they had [aiNote] may still be without it:
+  /// a sample is added to a browser once, so a later edit to its file doesn't
+  /// reach a returning visitor.
+  static Future<bool> needsAiNotes() async =>
+      enabled &&
+      (await SharedPreferences.getInstance()).getBool(_aiNotedKey) != true;
+
+  static Future<void> markAiNoted() async =>
+      (await SharedPreferences.getInstance()).setBool(_aiNotedKey, true);
+
+  /// Puts [aiNote] under the title of each of [lessons] that is one of
+  /// [samples], and leaves the rest of its text as the visitor has it. True
+  /// when any changed.
+  static bool addAiNotes(Iterable<Lesson> lessons, Iterable<Lesson> samples) {
+    var changed = false;
+    for (final lesson in lessons) {
+      final text = lesson.markdownContent;
+      if (text.contains(aiNote) || !samples.any((s) => _isSample(lesson, s))) {
+        continue;
+      }
+      final title = RegExp(r'^# .*$', multiLine: true).firstMatch(text);
+      lesson.markdownContent = title == null
+          ? '$aiNote\n\n$text'
+          : text.replaceRange(title.end, title.end, '\n\n$aiNote');
+      changed = true;
+    }
+    return changed;
+  }
+
+  /// Whether [lesson] is [sample] as added: by its folder and title, or, once
+  /// renamed or moved, by its first paragraph.
+  static bool _isSample(Lesson lesson, Lesson sample) {
+    if (lesson.languageKey != sample.languageKey) return false;
+    if (lesson.displayTitle == sample.displayTitle &&
+        listEquals(lesson.folderPath, sample.folderPath)) {
+      return true;
+    }
+    final intro = sample.markdownContent
+        .split('\n')
+        .where(
+          (line) => line.isNotEmpty && !line.startsWith('#') && line != aiNote,
+        )
+        .firstOrNull;
+    return intro != null && lesson.markdownContent.contains(intro);
   }
 
   /// Reads [samples] ([sampleLessons] by default) from [bundle] (the app's
