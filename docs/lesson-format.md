@@ -152,6 +152,13 @@ vocabulary:
       meaning: "to eat"
 ```
 
+In a `## Vocabulary` list, the same kanji is an entry under `### Kanji`, its on'yomi in katakana and its kun'yomi in hiragana:
+
+```md
+### Kanji
+- 食 (ショク, た.べる, く.う) - eat, food
+```
+
 - A kanji gets one card, from the kanji to its meaning. Its on'yomi and kun'yomi can be asked too, once turned on, each from the kanji and from its meaning (see [Reading cards](#reading-cards)).
 - The back of the card shows its readings (*On: ショク*, *Kun: た.べる / く.う*) and the words in your lessons of the same language that are written with it, with their meanings (*食べる to eat*). A word counts when the kanji is in the word, its `kanji` or its `variants`.
 - Zooming into a word's characters draws its kanji alone, each apart (食べる as 食; すし with `kanji: [寿司, 鮨]` as 寿 司 and 鮨), with the word and its reading above them. It needs no `kanji` section: a word's zoom shows nothing from it.
@@ -411,6 +418,7 @@ An entry with an `id:` is imported as it is, even with no meaning.
   - In a Mandarin lesson, Latin text with tone marks or tone numbers (`xuésheng`, `xue2sheng`) is the `pinyin`; in a Cantonese one, Latin text with Jyutping's tone numbers (`hok6 saang1`) is the `jyutping`. In a Markdown section these name the reading alone: a reading in the other system needs the frontmatter's `pinyin:` or `jyutping:`. Han characters are the other script: `traditional` in a Simplified lesson, `simplified` when `target:` is `zh-TW`, `zh-HK`, `zh-MO` or `zh-Hant`.
   - In a Korean lesson, Han characters are the `hanja` (`선생님 (先生님)`).
   - In a Japanese lesson, kana is the `reading` of a word written in kanji, and Han characters are the `kanji` of a word written in kana (`すし (寿司)`).
+  - Under a `### Kanji` (or `### 漢字`) heading in a Japanese lesson, kana is the kanji's [readings](#kanji), told apart by their script as dictionaries write them: katakana is `onyomi`, hiragana is `kunyomi`. They go in one group or several, separated by `,`, `、`, `/` or `;`: `食 (ショク, た.べる, く.う) - eat, food`.
   - A label picks the field in any lesson: `pinyin:`/`拼音:`/`jyutping:`/`粵拼:`/`reading:` for the reading, `trad:`/`繁:`, `simp:`/`简:`, `hanja:`/`한자:`, `kanji:` (and `漢字:` in a Japanese lesson; in any other it is `hanja`), and `also:`/`variant:` for `variants`, which needs its colon: `(also used in …)` stays a note.
   - Any other group, such as `(formal)`, becomes a note of the word.
 - **Notes and examples.** List items or lines indented under a word belong to it:
@@ -422,6 +430,7 @@ An entry with an `id:` is imported as it is, even with no meaning.
 - **Tables.** A table with a header row (a `|---|` line under it) is read by its column names. Matching ignores case and looks for the name anywhere in the header:
   - word: `word`, `term`, `vocab`, `Korean`, `Chinese`, `hanzi`, `汉字`, `词`, `단어` or the language code
   - `pinyin`/`拼音`/`jyutping`/`粵拼`/`reading`/`kana`
+  - a kanji's readings: `on`/`on'yomi`/`音読み` and `kun`/`kun'yomi`/`訓読み`. When no column is named for the word and the first is `kanji`, that is the word
   - `traditional`/`繁`, `simplified`/`简`, `hanja`/`한자`, `kanji` (`漢字` in a Japanese lesson), `variants`/`also written`
   - meaning: `meaning`, `translation`, `English`, `definition`, `意思`, `뜻`
   - an example: `example`, `sentence`, `例句`, `예문`

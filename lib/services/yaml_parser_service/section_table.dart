@@ -26,6 +26,15 @@ List<String?> _tableRoles(List<String> headers, String language) {
       return 'exampleTranslation';
     }
     if (aboutExample) return 'example';
+    // Before the reading, whose names are in theirs (音読み).
+    if (['on', 'on readings'].contains(h) ||
+        any(["on'yomi", 'onyomi', '音読み'])) {
+      return VocabSource.onyomiField;
+    }
+    if (['kun', 'kun readings'].contains(h) ||
+        any(["kun'yomi", 'kunyomi', '訓読み'])) {
+      return VocabSource.kunyomiField;
+    }
     if (any([
       'pinyin',
       '拼音',
@@ -84,6 +93,10 @@ List<String?> _tableRoles(List<String> headers, String language) {
   }
 
   final roles = headers.map(role).toList();
+  // A list of kanji, not of words with their kanji.
+  if (!roles.contains('word') && roles.firstOrNull == 'kanji') {
+    roles[0] = 'word';
+  }
   // The first columns are the word and its meaning unless named otherwise.
   if (!roles.contains('word') && roles.isNotEmpty && roles[0] == null) {
     roles[0] = 'word';
@@ -124,7 +137,7 @@ SectionWord? _tableRow(
       values.putIfAbsent(role, () => value);
     }
   }
-  final head = _wordAndForms(values['word'] ?? '', language);
+  final head = _wordAndForms(values['word'] ?? '', language, section);
   final meaning = _plainSectionText(values['meaning'] ?? '');
   if (head.word.isEmpty ||
       (meaning.isEmpty && !_inScriptOf(language, head.word))) {

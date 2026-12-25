@@ -290,7 +290,8 @@ class SectionWord {
   final String reading;
 
   /// Its other written forms, by frontmatter key: `simplified`,
-  /// `traditional`, `hanja`, `kanji` or `variants`
+  /// `traditional`, `hanja`, `kanji` or `variants`, or a kanji's `onyomi` and
+  /// `kunyomi`
   /// ([YamlParserService.sectionFormKeys]).
   final Map<String, String> forms;
 

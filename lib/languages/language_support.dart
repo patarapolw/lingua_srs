@@ -44,12 +44,17 @@ class LessonExample {
   /// "to go", and "I'm going to the park."
   final String go, goSentence;
 
+  /// A `### Kanji` entry with its readings and meaning, for a language that
+  /// studies characters on their own; null for the others.
+  final String? kanji;
+
   const LessonExample({
     required this.school,
     required this.schoolSentence,
     required this.student,
     required this.go,
     required this.goSentence,
+    this.kanji,
   });
 
   /// The lesson: a title, some text and a `## Vocabulary` list with notes
@@ -80,7 +85,7 @@ $about### Nouns
 
 ### Verbs
 - $go - to go
-  - $goSentence - I'm going to the park.''';
+  - $goSentence - I'm going to the park.${kanji == null ? '' : '\n\n### Kanji\n- $kanji'}''';
 }
 
 /// A lesson made in the app, as from a dictionary's words
@@ -405,6 +410,11 @@ class LanguageSupport {
   /// as, shown under the answer box while it is typed (`xue2` as `xué`).
   /// Null when it reads as it is typed. By default, always.
   String? typedReadingPreview(String typed, String language) => null;
+
+  /// The on'yomi and kun'yomi in [text], the readings a `## Vocabulary` list
+  /// or table gives an entry of its kanji section, each with its
+  /// alternatives. Null when [text] is something else. By default, always.
+  ({String onyomi, String kunyomi})? kanjiReadings(String text) => null;
 
   /// How a word of this language is told apart from words written alike,
   /// from the word as a lesson writes it ([word]) and its `reading` and

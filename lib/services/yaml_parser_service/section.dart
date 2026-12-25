@@ -7,6 +7,17 @@ Map<String, Object> _sectionWordYaml(
   required String targetLanguage,
 }) {
   final language = targetLanguage.toLowerCase();
+  // A kanji's readings are its on'yomi and kun'yomi, not how a word is read.
+  final kanji = _isKanjiSection([word.section])
+      ? LanguageSupport.of(targetLanguage).kanjiReadings(word.reading)
+      : null;
+  final forms = {
+    ...word.forms,
+    if (kanji != null) ...{
+      if (kanji.onyomi.isNotEmpty) VocabSource.onyomiField: kanji.onyomi,
+      if (kanji.kunyomi.isNotEmpty) VocabSource.kunyomiField: kanji.kunyomi,
+    },
+  };
   final notes = [...word.notes];
   final examples = <Map<String, Object>>[];
   for (final example in word.examples) {
@@ -31,9 +42,9 @@ Map<String, Object> _sectionWordYaml(
   }
   return {
     'target': word.word,
-    if (word.reading.isNotEmpty)
+    if (word.reading.isNotEmpty && kanji == null)
       LanguageSupport.of(targetLanguage).readingKey: _formYaml(word.reading),
-    for (final MapEntry(:key, :value) in word.forms.entries)
+    for (final MapEntry(:key, :value) in forms.entries)
       if (value.isNotEmpty && value != word.word) key: _formYaml(value),
     if (word.meaning.isNotEmpty) 'meaning': word.meaning,
     'notes': ?_sectionNotesValue(notes),
@@ -126,7 +137,8 @@ VocabularySectionReading _parseVocabularySection(
       LanguageSupport.of(language),
       isKanji: _isKanjiSection([word.section]),
     );
-    if (asked == null) return false;
+    // A kanji with its readings, which is imported without a meaning.
+    if (asked == null) return true;
     if (takeBare?.call(asked) ?? false) return true;
     withoutMeaning.add(asked);
     return false;
@@ -318,7 +330,11 @@ String? _labelled(RegExp label, String text) {
 SectionWord? _entryLine(String text, String section, String language) {
   final separator = _outsideBrackets(_wordSeparator, text);
   if (separator == null) return null;
-  final head = _wordAndForms(text.substring(0, separator.start), language);
+  final head = _wordAndForms(
+    text.substring(0, separator.start),
+    language,
+    section,
+  );
   final meaning = _plainSectionText(text.substring(separator.end));
   if (head.word.isEmpty || meaning.isEmpty) return null;
   return SectionWord(
@@ -338,6 +354,7 @@ SectionWord? _bareWord(String text, String section, String language) {
   final head = _wordAndForms(
     text.replaceFirst(RegExp(r'(?:\s*[—–：]|\s+[=-]|\s*:)+\s*$'), ''),
     language,
+    section,
   );
   if (head.word.isEmpty ||
       RegExp(r'[。！？!?]|\.$').hasMatch(head.word) ||
@@ -382,7 +399,7 @@ bool _isOwnWord(
 /// A word and the bracketed groups after it, sorted into its reading,
 /// other written forms and notes.
 ({String word, String reading, Map<String, String> forms, List<String> notes})
-_wordAndForms(String text, String language) {
+_wordAndForms(String text, String language, String section) {
   var word = _plainSectionText(text);
   final groups = <String>[];
   for (
@@ -404,7 +421,12 @@ _wordAndForms(String text, String language) {
     if (form == null) {
       notes.add(group);
     } else if (form.key == 'reading') {
-      if (reading.isEmpty) reading = form.value;
+      if (reading.isEmpty) {
+        reading = form.value;
+      } else if (_isKanjiSection([section])) {
+        // Its on'yomi in one bracket and its kun'yomi in another.
+        reading += '${VocabItem.variantsSeparator}${form.value}';
+      }
     } else if (form.value != word) {
       forms.putIfAbsent(form.key, () => form.value);
     }
