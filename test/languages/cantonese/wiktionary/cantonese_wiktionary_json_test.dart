@@ -123,6 +123,26 @@ void main() {
     expect(example.reading, 'ce1 ngo5 heoi2');
   });
 
+  test('leaves out a sentence marked Jyutping but read in pinyin', () {
+    final (_, entries) = readWiktionary([
+      entry(
+        '打',
+        [
+          sound('daa²', ['Cantonese', 'Jyutping']),
+        ],
+        [
+          {
+            'glosses': ['to type'],
+            'examples': [
+              example('點打？', 'dī', ['Jyutping'], [1, 2]),
+            ],
+          },
+        ],
+      ),
+    ], CantoneseWiktionaryJson());
+    expect(entries.single.senses.single.examples, isEmpty);
+  });
+
   test('touching marks are one', () {
     final (_, entries) = readWiktionary([
       entry(

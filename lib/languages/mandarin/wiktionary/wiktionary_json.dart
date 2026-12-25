@@ -7,6 +7,7 @@ import 'dart:convert';
 
 import '../../../services/dictionary/wiktionary/wiktionary_data.dart';
 import '../../../services/dictionary/wiktionary/wiktionary_reader.dart';
+import '../pinyin.dart';
 import 'wiktionary_names.dart';
 
 /// The Mandarin words, and what Cantonese's (`CantoneseWiktionaryJson`),
@@ -204,16 +205,53 @@ class MandarinWiktionaryJson extends WiktionaryReader {
   /// Mandarin, whose tags say them.
   String labelledOf(Map<String, Object?> json) => '';
 
-  /// Whether an example with [tags], read as [romanization], is in the
-  /// language.
-  bool isOurExample(Set<String> tags, String romanization) =>
-      // Another variety's romanisation (`⁶la-shi`), though not tagged.
-      !_toneNumber.hasMatch(romanization) &&
+  /// Whether the example [text] with [tags], read as [romanization], is in
+  /// the language. For Mandarin, only when it is read in pinyin: Wiktionary
+  /// has Hokkien, Wu and others among them, not always tagged.
+  bool isOurExample(Set<String> tags, String text, String romanization) =>
       tags.difference(const {
         'Traditional-Chinese',
         'Simplified-Chinese',
         'Pinyin',
-      }).isEmpty;
+      }).isEmpty &&
+      isPinyin(romanization, text);
+
+  /// Whether every word of [romanization] is pinyin, but for the Latin
+  /// letters in [text] too (`Chrome`, the `OK` of `kǎlāOK`).
+  static bool isPinyin(String romanization, String text) {
+    if (_notPinyin.hasMatch(romanization)) return false;
+    final latin = [for (final word in _latin.allMatches(text)) word[0]!];
+    bool isWord(String word) =>
+        _interjection.hasMatch(word) || Pinyin.syllables(word) != null;
+    final words = [
+      for (final word in _latin.allMatches(
+        romanization
+            // Some have the IPA's g.
+            .replaceAll('\u0261', 'g')
+            .replaceAll(RegExp(r'\([^)]*\)'), ''),
+      ))
+        if (!latin.contains(word[0])) word[0]!,
+    ];
+    return words.isNotEmpty &&
+        words.every(
+          (word) =>
+              isWord(word) ||
+              isWord(latin.fold(word, (rest, l) => rest.replaceAll(l, ''))),
+        );
+  }
+
+  /// What pinyin has besides its syllables: 欸 `ế`, 呣 `m̀`, 嗯 `ńg`.
+  static final _interjection = RegExp(
+    r'^(?:h?[mnńňǹḿ][\u0300-\u030C]?g?|[êếềḗ][\u0300-\u030C]?)$',
+    caseSensitive: false,
+  );
+
+  /// Tone numbers, and marks of other romanizations: Hokkien's `ⁿ`, `o͘`,
+  /// `a̍` and `â` (pinyin has only `ê`).
+  static final _notPinyin = RegExp(
+    '[0-9⁰¹²³⁴-⁹₀-₉ⁿᴺ\u0358\u030D\u0302ÂÎÔÛâîôûåẤấ]',
+  );
+  static final _latin = RegExp(r'[\p{Script=Latin}\p{M}]+', unicode: true);
 
   /// An example's [romanization] as lessons write it.
   String readingOf(String romanization) => romanization;
@@ -227,7 +265,11 @@ class MandarinWiktionaryJson extends WiktionaryReader {
       final english = example['translation'] ?? example['english'];
       if (example['type'] != 'example' ||
           english is! String ||
-          !isOurExample(tags, '${example['roman'] ?? ''}')) {
+          !isOurExample(
+            tags,
+            '${example['text']}',
+            '${example['roman'] ?? ''}',
+          )) {
         continue;
       }
       final text = '${example['text']}';
@@ -261,6 +303,4 @@ class MandarinWiktionaryJson extends WiktionaryReader {
     }
     return found;
   }
-
-  static final _toneNumber = RegExp('[0-9⁰¹²³⁴-⁹₀-₉]');
 }

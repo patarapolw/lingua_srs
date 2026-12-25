@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:lingua_srs/languages/mandarin/wiktionary/wiktionary_json.dart';
 import 'package:lingua_srs/services/dictionary/wiktionary/wiktionary_data.dart';
 
 import '../../../support/wiktionary_sample.dart';
@@ -49,6 +50,40 @@ void main() {
     final litter = entry('垃圾').senses.first.examples.single;
     expect(litter.text, '扔**垃圾**');
     expect(litter.simplified, '');
+  });
+
+  test('keeps only examples read in pinyin', () {
+    for (final (text, reading) in const [
+      ('我吃蘋果。', 'Wǒ chī píngguǒ.'),
+      ('Chrome吃內存。', 'Chrome chī nèicún.'),
+      ('去卡拉OK吧', 'Qù kǎlāOK ba'),
+      ('欸，嗯。', 'Ế, ńg.'),
+      ('地殼', 'dìqiào (Mainland), dìké (Taiwan)'),
+      ('中舉', 'zhònɡjǔ'),
+    ]) {
+      expect(
+        MandarinWiktionaryJson.isPinyin(reading, text),
+        isTrue,
+        reason: reading,
+      );
+    }
+    // Hokkien, Hakka, Wu and Cantonese, none, or only what the text has.
+    for (final (text, reading) in const [
+      ('今仔日真熱。', 'Kim-á-li̍t chin loa̍h.'),
+      ('聖誕節快樂！', 'Sèng-tàn-cheh khoài-lo̍k!'),
+      ('好彩', 'hó-chhói'),
+      ('客話', 'Hak-fa'),
+      ('垃圾食品', '⁶la-shi'),
+      ('車我去', 'ce1 ngo5 heoi3'),
+      ('儂勿講道理', ''),
+      ('OK', 'OK'),
+    ]) {
+      expect(
+        MandarinWiktionaryJson.isPinyin(reading, text),
+        isFalse,
+        reason: reading,
+      );
+    }
   });
 
   test('a nested meaning keeps what it is under apart', () {

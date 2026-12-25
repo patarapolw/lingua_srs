@@ -52,8 +52,10 @@ class CantoneseWiktionaryJson extends MandarinWiktionaryJson {
 
   /// Only sentences read in Jyutping: the others are Mandarin's.
   @override
-  bool isOurExample(Set<String> tags, String romanization) =>
+  bool isOurExample(Set<String> tags, String text, String romanization) =>
       tags.contains('Jyutping') &&
+      // One marked so is read in pinyin.
+      _syllable.hasMatch(readingOf(romanization)) &&
       tags.difference(const {
         'Traditional-Chinese',
         'Simplified-Chinese',
@@ -73,5 +75,6 @@ class CantoneseWiktionaryJson extends MandarinWiktionaryJson {
     return text.trim().replaceAllMapped(_changed, (match) => match[1]!);
   }
 
+  static final _syllable = RegExp('[a-z][1-6]');
   static final _changed = RegExp('[1-6][⁻-]([1-6])');
 }

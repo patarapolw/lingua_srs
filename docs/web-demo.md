@@ -92,6 +92,9 @@ credited on its page, in *Settings → About* and in the README, and each word l
 which names its authors. Quotations from published works keep their own copyright, so the converter
 leaves them out.
 
+Chinese examples are kept only with a reading of the language: pinyin for Mandarin, Jyutping for
+Cantonese. Over a hundred others under Mandarin are Hokkien, Wu and such, and not tagged so.
+
 Most characters have no simplified form in Kaikki's data, so the converter takes the one they have
 in most words (馬 from 騎馬, 骑马). It is wrong for a few readings, such as 乾 *qián*, given as 干.
 
