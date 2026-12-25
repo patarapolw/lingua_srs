@@ -6,6 +6,7 @@ import '../../languages/language_support.dart';
 import '../../models/vocab_merge_record.dart';
 import 'dictionary_file.dart';
 import 'dictionary_store.dart';
+import 'word_fill.dart';
 
 /// A piece of a dictionary's credit, linked to [url] when it has one.
 typedef CreditPart = ({String text, String? url});
@@ -50,6 +51,15 @@ abstract class TagDictionary<I extends DictionaryIndex, W> {
   List<CreditPart> get credits;
 
   DictionaryStore<Object?, I, Object?> get store;
+
+  /// The language of its meanings, a code: it can't fill in the words of a
+  /// lesson whose meanings are in another.
+  String get meaningLanguage => 'en';
+
+  /// What the dictionary has for each of [words], by [WordToFill.key], the
+  /// likeliest meaning first; empty for a word it doesn't have. Null when it
+  /// isn't downloaded.
+  Future<Map<String, List<WordFill>>?> lookUp(List<WordToFill> words);
 
   /// The words of the entries at [places] ([DictionaryIndex.matching]) that
   /// lessons can have: not in [saved] yet, nor duplicates of a saved word.

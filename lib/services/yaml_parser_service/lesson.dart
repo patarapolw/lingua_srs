@@ -230,7 +230,9 @@ YamlParseResult _parseLessonYaml(
   String? sourcePath,
   String? language,
   bool languagePicked = true,
+  Map<String, WordFill>? fills,
 }) {
+  final wordsToFill = <String, WordToFill>{};
   // Whether nothing in the lesson but its script says its language.
   var languageFromScript = false;
   String settle(String? detected) {
@@ -266,7 +268,11 @@ YamlParseResult _parseLessonYaml(
       sectionReading = _parseVocabularySection(
         removedVocabularySection ?? '',
         targetLanguage: sectionLanguage,
+        takeBare: fills == null ? null : (word) => fills.containsKey(word.key),
       );
+      for (final word in sectionReading.withoutMeaning) {
+        wordsToFill[word.key] = word;
+      }
     }
     markdownContent = _withVocabularyNotes(
       markdownBody,
@@ -393,6 +399,8 @@ YamlParseResult _parseLessonYaml(
   final List<MissingEmphasis> missingEmphasis = [];
   final locations = <VocabEntryLocation>[];
   final sentenceById = <String, Sentence>{};
+  final filledWords = <String, String>{};
+  var writtenMeanings = false;
   final sections = <String, VocabSectionLocation>{};
   final vocabularyPath = <Object?>[
     if (isMarkdown || vocabulary is Map) 'vocabulary',
@@ -425,8 +433,43 @@ YamlParseResult _parseLessonYaml(
     );
 
     for (var itemIndex = 0; itemIndex < value.length; itemIndex++) {
-      final item = value[itemIndex];
+      // By the file's `target:` when it has one: a `zh:` entry key in a
+      // `target: zh-HK` lesson is Cantonese.
+      final wordSupport = LanguageSupport.of(statedTargetLang ?? targetLang);
+      var item = value[itemIndex];
+      var entrySection = sectionPath;
+      // `- 食べる` alone, under `vocabulary:`; elsewhere in plain YAML, a list
+      // of text may be anything.
+      final bare = item is String && vocabulary is Map
+          ? _bareWord(item, sectionName, statedTargetLang ?? targetLang)
+          : null;
+      if (bare != null) {
+        item = _sectionWordYaml(
+          bare,
+          targetLanguage: statedTargetLang ?? targetLang,
+        );
+      }
       if (item is! Map) continue;
+      final asked = _wordToFillOf(
+        item,
+        keys,
+        wordSupport,
+        isKanji: _isKanjiSection(sectionPath),
+      );
+      if (asked != null) {
+        wordsToFill[asked.key] = asked;
+        if (fills != null) {
+          final fill = fills[asked.key];
+          if (fill == null) continue;
+          filledWords[fill.id] = asked.key;
+          item = _filledEntry(item, fill);
+          // Listed under no part of speech: the dictionary's.
+          if (sectionPath.length == 1 && sectionName.toLowerCase() == 'words') {
+            entrySection = [fill.section];
+          }
+        }
+      }
+      if (bare != null && fills == null) continue;
       Object? targetKey;
       Object? translationKey;
       Object? ttsKey;
@@ -552,9 +595,6 @@ YamlParseResult _parseLessonYaml(
       // A reading in the system the lesson keeps apart is that field, not
       // the reading: `jyutping:` in a Mandarin lesson, `pinyin:` in a
       // Cantonese one. The first of each with text wins.
-      // By the file's `target:` when it has one: a `zh:` entry key in a
-      // `target: zh-HK` lesson is Cantonese.
-      final wordSupport = LanguageSupport.of(statedTargetLang ?? targetLang);
       final otherField = wordSupport.otherReadingKey;
       for (final (key, yamlKey, text) in readingFields) {
         if (text.isEmpty) continue;
@@ -632,6 +672,7 @@ YamlParseResult _parseLessonYaml(
       }
 
       if (targetWord.isNotEmpty || translation.isNotEmpty) {
+        if (asked == null && translation.isNotEmpty) writtenMeanings = true;
         // By the language's code, whatever the key: `zh:` and `target:`
         // in a `target: zh-TW` lesson give one id.
         final id =
@@ -657,8 +698,8 @@ YamlParseResult _parseLessonYaml(
           pinyin: pinyin,
           jyutping: jyutping,
           zhuyin: zhuyin,
-          pos: sectionPath.last,
-          sectionPath: sectionPath,
+          pos: entrySection.last,
+          sectionPath: entrySection,
           audioUrl: vocabAudio,
           ttsText: ttsText,
           notes: notes,
@@ -687,11 +728,12 @@ YamlParseResult _parseLessonYaml(
           pinyin: pinyin,
           jyutping: jyutping,
           zhuyin: zhuyin,
-          sectionPath: sectionPath,
+          sectionPath: entrySection,
           examples: [
             for (final id in itemSentenceIds)
               vocab.exampleKey(sentenceById[id]!),
           ],
+          fromDictionary: filledWords.containsKey(id),
         );
         vocabList.add(vocab);
         locations.add(
@@ -743,7 +785,12 @@ YamlParseResult _parseLessonYaml(
     title: title,
     unitTitle: unitTitle,
     targetLanguage: lessonTargetLang,
-    meaningLanguage: statedMeaningLang ?? keys.meaningLanguage ?? '',
+    // Dictionaries give English meanings; ones the lesson wrote beside them
+    // may be in another language.
+    meaningLanguage:
+        statedMeaningLang ??
+        keys.meaningLanguage ??
+        (filledWords.isNotEmpty && !writtenMeanings ? 'en' : ''),
     vocabularies: vocabList,
     markdownContent: markdownContent,
     fileName: _markdownFileName(sourcePath),
@@ -770,7 +817,92 @@ YamlParseResult _parseLessonYaml(
     vocabularySection: removedVocabularySection,
     wordsFromSection: wordsFromSection,
     languageFromScript: languageFromScript,
+    wordsToFill: wordsToFill.values.toList(),
+    skippedWords: [
+      if (fills != null)
+        for (final word in wordsToFill.values)
+          if (!fills.containsKey(word.key)) word,
+    ],
+    filledWords: filledWords,
   );
+}
+
+/// The word of [item], an entry with a word and no meaning, for a dictionary
+/// to fill in. Null for any other: one with an `id` was written by the app
+/// or another tool, meaning or not, and one that [isKanji] can be studied by
+/// its on'yomi and kun'yomi alone.
+WordToFill? _wordToFillOf(
+  Map item,
+  _LessonKeys keys,
+  LanguageSupport support, {
+  required bool isKanji,
+}) {
+  var word = '';
+  var reading = '';
+  final forms = <String, String>{};
+  for (final field in item.entries) {
+    final key = field.key.toString().trim().toLowerCase();
+    final role = keys.roleOf(key);
+    if (role == _KeyRole.word) {
+      if (word.isEmpty) word = field.value?.toString().trim() ?? '';
+      continue;
+    }
+    final text = _formText(field.value);
+    if (text.isEmpty) continue;
+    if (role == _KeyRole.meaning ||
+        const ['id', 'vocab_id', 'vocabid'].contains(key) ||
+        (isKanji &&
+            (YamlParserService.onyomiKeys.contains(key) ||
+                YamlParserService.kunyomiKeys.contains(key)))) {
+      return null;
+    }
+    if (YamlParserService.readingKeys.contains(key)) {
+      final other = switch (support.otherReadingKey) {
+        VocabSource.pinyinField => YamlParserService.pinyinKeys,
+        VocabSource.jyutpingField => YamlParserService.jyutpingKeys,
+        _ => const <String>[],
+      };
+      if (reading.isEmpty && !other.contains(key)) reading = text;
+    } else if (YamlParserService.sectionFormKeys.contains(key) &&
+        key != VocabSource.variantsField) {
+      forms[key] = text;
+    }
+  }
+  return word.isEmpty
+      ? null
+      : WordToFill(word, reading: reading, forms: forms, isKanji: isKanji);
+}
+
+/// Whether the entries of the section at [path] are kanji
+/// ([VocabItem.isKanjiEntry]).
+bool _isKanjiSection(Iterable<String> path) => path.any(
+  (name) => VocabItem.kanjiSections.contains(name.trim().toLowerCase()),
+);
+
+/// [item], an entry without a meaning, with what [fill] says of its word.
+/// What the lesson says stays: its reading, forms, and its notes and
+/// examples before the dictionary's.
+Map<Object?, Object?> _filledEntry(Map item, WordFill fill) {
+  final given = {
+    for (final field in item.entries)
+      if (field.value != null && field.value.toString().trim().isNotEmpty)
+        field.key.toString().trim().toLowerCase(),
+  };
+  final hasReading = given.any(YamlParserService.readingKeys.contains);
+  List<Object?> listOf(Object? value) => switch (value) {
+    null => const [],
+    final List list => list,
+    _ => [value],
+  };
+  return {
+    ...item,
+    for (final MapEntry(:key, :value) in fill.entry.entries)
+      if (key == 'notes' || key == 'examples')
+        key: [...listOf(item[key]), ...listOf(value)]
+      else if (!given.contains(key) &&
+          !(hasReading && YamlParserService.readingKeys.contains(key)))
+        key: value,
+  };
 }
 
 /// The reading cards a `cards:` key turns on (#470): a name or a list of

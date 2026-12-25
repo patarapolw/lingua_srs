@@ -44,6 +44,11 @@ class KrdictStore
   KrdictEntry Function(List<Object?> row, KrdictHeader header) get readEntry =>
       _entry;
 
+  @override
+  Iterable<String> Function(List<Object?> row) get readWords => _words;
+
+  static Iterable<String> _words(List<Object?> row) => [row[2]! as String];
+
   static KrdictEntry _entry(List<Object?> row, KrdictHeader header) =>
       KrdictFormat.entry(row, header.tags);
 }

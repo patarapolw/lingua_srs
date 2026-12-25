@@ -103,6 +103,17 @@ mixin _ImportArea on _YamlImportViewStateBase {
     return true;
   }
 
+  /// Whether words of [preview] were skipped for want of a dictionary that
+  /// can be downloaded.
+  bool _needsDictionary(YamlParseResult preview) =>
+      preview.skippedWords.any((word) => !word.isKanji) &&
+      _fillings.any(
+        (filling) =>
+            filling.isFor(preview) &&
+            filling.dictionary != null &&
+            !filling.onDevice,
+      );
+
   Future<void> _executeDirectoryImport() async {
     final selectedFiles = _directoryFiles
         .where((file) => _selectedDirectoryPaths.contains(file.sourceKey))
@@ -151,6 +162,8 @@ mixin _ImportArea on _YamlImportViewStateBase {
       final importedSources =
           await StorageService.loadImportedMarkdownSources();
       for (final file in selectedFiles) {
+        // Offered again once the dictionary its skipped words need is here.
+        if (_needsDictionary(file.preview)) continue;
         importedSources[file.sourceKey] = file.sourceHash;
       }
       await StorageService.saveImportedMarkdownSources(importedSources);

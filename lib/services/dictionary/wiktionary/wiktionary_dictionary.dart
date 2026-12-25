@@ -6,6 +6,7 @@ import '../../../languages/language_support.dart';
 import '../../../models/vocab_merge_record.dart';
 import '../../../views/dictionary_tags_view.dart';
 import '../tag_dictionary.dart';
+import '../word_fill.dart';
 import 'wiktionary_data.dart';
 import 'wiktionary_index.dart';
 import 'wiktionary_lessons.dart';
@@ -85,6 +86,17 @@ class WiktionaryDictionary
 
   @override
   late final WiktionaryStore store = WiktionaryStore.of(lessons.source);
+
+  @override
+  Future<Map<String, List<WordFill>>?> lookUp(List<WordToFill> words) async {
+    final found = await store.find({for (final word in words) word.word});
+    if (found == null) return null;
+    final (header, entries) = found;
+    return {
+      for (final word in words)
+        word.key: lessons.fills(word, entries, header.tags),
+    };
+  }
 
   @override
   Future<List<WiktionaryWord>> newWords(

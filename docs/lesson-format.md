@@ -156,6 +156,7 @@ vocabulary:
 - The back of the card shows its readings (*On: ショク*, *Kun: た.べる / く.う*) and the words in your lessons of the same language that are written with it, with their meanings (*食べる to eat*). A word counts when the kanji is in the word, its `kanji` or its `variants`.
 - Zooming into a word's characters draws its kanji alone, each apart (食べる as 食; すし with `kanji: [寿司, 鮨]` as 寿 司 and 鮨), with the word and its reading above them. It needs no `kanji` section: a word's zoom shows nothing from it.
 - The vocabulary editor has *On'yomi* and *Kun'yomi* fields for an entry in a `kanji` section. They are exported, backed up, synced and written back to the lesson file like other readings.
+- Outside a `kanji` section, an entry with `onyomi` or `kunyomi` is a word like any other: they are kept and shown, but no card asks for them, and the import preview warns about it. A word's own reading is its `reading`.
 
 ## Reading cards
 
@@ -359,10 +360,53 @@ When Markdown typed or pasted into **Add Lessons** has a `## Vocabulary` section
 
 A file or folder being imported is listed with a note when it has the section. To move its words, paste the file into **Add Lessons**.
 
+### Words without a meaning
+
+A lesson can list words alone, and leave the rest to a dictionary the app can download:
+
+```markdown
+# 食事
+
+## Vocabulary
+
+- 食べる
+- すし
+- 水 - water
+```
+
+In frontmatter, the same words are entries with no `meaning:`, or the words themselves:
+
+```yaml
+target: ja
+vocabulary:
+  words:
+    - 食べる
+    - target: すし
+```
+
+| Lesson's language | Dictionary |
+| --- | --- |
+| Japanese | JMdict |
+| Korean | Korean Basic Dictionary |
+| Mandarin, Cantonese, Spanish, French, German, Italian, Portuguese, Russian, Vietnamese | Wiktionary, a download for each |
+| any other | none |
+
+- **What is filled in.** The meaning, the reading, the other written forms, the part of speech (for a word under no heading, or under `words:`), a note naming the dictionary, and its example sentences. What the lesson says about the word stays: its own reading and forms are kept, and its notes and examples come before the dictionary's.
+- **When.** While the lesson is previewed in **Add Lessons**, typed or from files. If the dictionary isn't on the device yet, the preview offers to download it.
+- **Words with several meanings** get the likeliest. **Change meaning** under the word in the preview lists the others. A reading or form in brackets narrows them down: `行 (háng)`, `배 (倍)`, `はし (箸)`. Picked files list no words, so the preview names those with other meanings; paste the file into the editor to choose.
+- **する verbs.** A Japanese verb such as `勉強する` that JMdict has no entry for gets the meaning of its noun, when JMdict marks that meaning as taking する, and the example sentences that use it as a verb.
+- **Skipped words.** A word the dictionary doesn't have is not imported, nor is any word without a meaning when there is no dictionary for the lesson's language, when its `meaning:` is a language other than English, or when the dictionary isn't downloaded. The preview names each one. Those of a lesson without frontmatter stay in its text, under `## Vocabulary notes`. To import such a word, write its meaning.
+- **Importing the file again** keeps the meaning the word has in the saved lesson. A file imported before its dictionary was downloaded is offered again. A meaning written in the file later replaces the dictionary's.
+- **Writing the app's words back to the files** leaves these entries as short as they are.
+
+An entry with an `id:` is imported as it is, even with no meaning.
+
+[Kanji](#kanji) listed alone in a `kanji` section are skipped and named: these dictionaries have words, and 食 the character is not 食 the word. A kanji with `onyomi:` or `kunyomi:` is imported without a meaning.
+
 ### Reading a Vocabulary section
 
 - **Parts of speech.** A `###` heading names the frontmatter section of the words under it, in lowercase: `### Nouns` gives `nouns:`, `### 名词` gives `名词:`. Words above any heading go in `words:`.
-- **Words.** A top-level list item (`-`, `*`, `+` or `1.`) is a word: `WORD — MEANING`. The separator can be `—` or `–` (with or without spaces), ` - ` or ` = ` (with spaces), `: `, a full-width `：` (with or without spaces) or a tab; separators inside brackets don't count. `**` and backticks around the word are dropped. A list item with no separator, or with nothing on one side of it, is not a word. It is kept under `## Vocabulary notes`, and the warning counts it.
+- **Words.** A top-level list item (`-`, `*`, `+` or `1.`) is a word: `WORD — MEANING`. The separator can be `—` or `–` (with or without spaces), ` - ` or ` = ` (with spaces), `: `, a full-width `：` (with or without spaces) or a tab; separators inside brackets don't count. `**` and backticks around the word are dropped. A word alone (`- 食べる`, `- 行 (háng)`), with no meaning, is [filled in from a dictionary](#words-without-a-meaning). Other list items with no separator, such as a sentence, are not words: they are kept under `## Vocabulary notes`, and the warning counts them.
 - **Readings and forms.** Bracketed groups right after the word, `(…)`, `（…）`, `[…]` or `【…】`, say more about it:
   - In a Mandarin lesson, Latin text with tone marks or tone numbers (`xuésheng`, `xue2sheng`) is the `pinyin`; in a Cantonese one, Latin text with Jyutping's tone numbers (`hok6 saang1`) is the `jyutping`. In a Markdown section these name the reading alone: a reading in the other system needs the frontmatter's `pinyin:` or `jyutping:`. Han characters are the other script: `traditional` in a Simplified lesson, `simplified` when `target:` is `zh-TW`, `zh-HK`, `zh-MO` or `zh-Hant`.
   - In a Korean lesson, Han characters are the `hanja` (`선생님 (先生님)`).

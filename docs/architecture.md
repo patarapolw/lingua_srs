@@ -23,7 +23,7 @@ lingua_srs/
 │   │   ├── yaml_parser_service/       # The lesson parser's parts (yaml_parser_service.dart forwards to them): lesson files, sections, duplicates
 │   │   ├── ai/                        # AI chats, prompts and suggestions; the DeepSeek client
 │   │   ├── audio/                     # Playback, TTS text and device voices
-│   │   ├── dictionary/                # Dictionaries downloaded to make lessons from their tags (JMdict, krdict, Wiktionary): download and storage, the tag index
+│   │   ├── dictionary/                # Dictionaries downloaded to make lessons from their tags, and to fill in words a lesson lists without a meaning (JMdict, krdict, Wiktionary): download and storage, the tag index
 │   │   │   └── wiktionary/            # Wiktionary's words of every language it is used for: their file, reading them from Kaikki's extracts, their page and lessons
 │   │   ├── http/                      # HTTPS for the whole app: on Windows, lets the system fetch a missing root certificate and retries
 │   │   ├── lesson/                    # Lesson files: export, writing words back, links, Markdown storage, word matching

@@ -8,6 +8,7 @@ import '../../../models/lesson.dart';
 import '../../../models/vocab_item.dart';
 import '../../../models/vocab_merge_record.dart';
 import '../../../services/dictionary/dictionary_platform.dart';
+import '../../../services/dictionary/word_fill.dart';
 import '../../../services/lesson/dictionary_lessons.dart';
 import '../../../services/lesson/import_duplicates.dart';
 import '../../language_support.dart';
@@ -120,11 +121,37 @@ abstract final class KrdictLessons {
 
   /// The meaning lessons give: the first, krdict's main one, as its tags
   /// are the entry's.
-  static KrdictSense? _sense(KrdictEntry entry) => entry.senses.firstOrNull;
+  static KrdictSense? _sense(KrdictEntry entry, [int place = 0]) =>
+      entry.senses.elementAtOrNull(place);
 
   /// Short, as every dictionary's: the rest go in the notes ([_yaml]).
-  static String _meaning(KrdictEntry entry) =>
-      DictionaryLessons.shortMeaning(_sense(entry)?.glosses ?? const []);
+  static String _meaning(KrdictEntry entry, [int place = 0]) =>
+      DictionaryLessons.shortMeaning(_sense(entry, place)?.glosses ?? const []);
+
+  /// What [entries] have for [word], a word a lesson lists alone, the
+  /// likeliest meaning first: each word written so by learner level, then
+  /// their later meanings. Hanja the lesson gives has to be the word's.
+  static List<WordFill> fills(
+    WordToFill word,
+    List<KrdictEntry> entries,
+    List<KrdictTag> tags,
+  ) {
+    final labels = {for (final tag in tags) tag.code: _english(tag.label)};
+    final hanja = word.forms['hanja'] ?? '';
+    return DictionaryLessons.inOrder([
+      for (final entry in entries)
+        if (entry.word == word.word && (hanja.isEmpty || hanja == entry.hanja))
+          for (final place in entry.senses.indexed.map((sense) => sense.$1))
+            if (entry.senses[place].glosses.isNotEmpty)
+              (
+                entry.rank * 2 + (place > 0 ? 1 : 0),
+                WordFill(
+                  entry: _yaml(entry, labels, place: place)..remove('target'),
+                  section: section(entry),
+                ),
+              ),
+    ]);
+  }
 
   /// A tag's label without the Korean name in brackets: `noun`.
   static String _english(String label) {
@@ -132,12 +159,15 @@ abstract final class KrdictLessons {
     return bracket > 0 ? label.substring(0, bracket) : label;
   }
 
+  /// [entry] in its meaning at [place]. A later one is a word of its own,
+  /// with its number in its id.
   static Map<String, Object> _yaml(
     KrdictEntry entry,
-    Map<String, String> labels,
-  ) {
-    final sense = _sense(entry);
-    final meaning = _meaning(entry);
+    Map<String, String> labels, {
+    int place = 0,
+  }) {
+    final sense = _sense(entry, place);
+    final meaning = _meaning(entry, place);
     final glosses = sense?.glosses.join('; ') ?? '';
     final described = [for (final tag in entry.tags) labels[tag] ?? tag];
     final examples = [
@@ -145,7 +175,7 @@ abstract final class KrdictLessons {
         ?emphasized(example, entry),
     ].take(maxExamples);
     return {
-      'id': wordId(entry),
+      'id': place == 0 ? wordId(entry) : '${wordId(entry)}-${place + 1}',
       'target': entry.word,
       if (entry.hanja.isNotEmpty) 'hanja': entry.hanja,
       'meaning': meaning,
@@ -156,9 +186,10 @@ abstract final class KrdictLessons {
         if (meaning != glosses) glosses,
         if (sense != null && sense.english.isNotEmpty) sense.english,
         if (sense != null && sense.korean.isNotEmpty) sense.korean,
-        // krdict's other meanings, which lessons don't give.
-        for (final (place, other) in entry.senses.indexed.skip(1))
-          '${place + 1}. ${[if (other.glosses.isNotEmpty) other.glosses.join('; '), if (other.english.isNotEmpty) other.english].join(': ')}',
+        // krdict's other meanings, which this word doesn't have.
+        for (final (at, other) in entry.senses.indexed)
+          if (at != place)
+            '${at + 1}. ${[if (other.glosses.isNotEmpty) other.glosses.join('; '), if (other.english.isNotEmpty) other.english].join(': ')}',
       ].where((paragraph) => paragraph.isNotEmpty).join('\n\n'),
       if (examples.isNotEmpty)
         'examples': [

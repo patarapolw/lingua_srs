@@ -1,3 +1,4 @@
+import '../../services/dictionary/tag_dictionary.dart';
 import '../language_support.dart';
 import '../word_in_sentence.dart';
 import 'japanese_conjugation.dart';
@@ -55,6 +56,9 @@ class JapaneseSupport extends LanguageSupport {
 
   @override
   Set<String> get detectedAs => const {'ja', 'zh'};
+
+  @override
+  TagDictionary wordDictionary(String language) => JmdictDictionary();
 
   /// JMdict makes lessons of the words that have the tags picked
   /// ([JmdictView]).

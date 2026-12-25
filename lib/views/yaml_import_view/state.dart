@@ -135,7 +135,28 @@ abstract class _YamlImportViewStateBase extends State<YamlImportView>
         : LessonLanguageDialog.languageTag(shown) ?? shown;
   }
 
+  /// What a dictionary did, or could do, about the words without a meaning
+  /// of the lessons previewed: one for each language they are in.
+  List<_WordFilling> _fillings = const [];
+
+  /// Whether a dictionary is being downloaded: importing waits for it, as it
+  /// would leave out the words the download is for.
+  bool get _downloading => _downloaded != null;
+
+  /// The bytes downloaded so far, or null when nothing is.
+  int? _downloaded;
+
+  bool _downloadCancelled = false;
+
   // Members one part calls on another, implemented in their parts.
+  Future<List<_WordFilling>> _fillingsOf(Iterable<YamlParseResult> parsed);
+  Map<String, WordFill> _fillsFor(
+    YamlParseResult parsed,
+    List<_WordFilling> fillings,
+  );
+  List<Widget> _fillBanners({required bool canChange});
+  (int, int)? _fillPlaceOf(VocabItem vocab);
+  Future<void> _changeMeaning(VocabItem vocab);
   bool get _canWriteBack;
   Future<void> _executeImport();
   Widget _noVocabularyBanner(ThemeData theme);

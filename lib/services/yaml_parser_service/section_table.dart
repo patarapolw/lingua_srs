@@ -99,8 +99,8 @@ List<String?> _tableRoles(List<String> headers, String language) {
 }
 
 /// A word from a table row, with columns as [roles] says, or the word and
-/// its meaning in the first two columns without them. Null if the row has
-/// no word or no meaning.
+/// its meaning in the first two columns without them. Its meaning is empty
+/// when the row has none. Null if the row has no word.
 SectionWord? _tableRow(
   String line,
   List<String?>? roles,
@@ -126,7 +126,10 @@ SectionWord? _tableRow(
   }
   final head = _wordAndForms(values['word'] ?? '', language);
   final meaning = _plainSectionText(values['meaning'] ?? '');
-  if (head.word.isEmpty || meaning.isEmpty) return null;
+  if (head.word.isEmpty ||
+      (meaning.isEmpty && !_inScriptOf(language, head.word))) {
+    return null;
+  }
   final forms = {
     ...head.forms,
     for (final key in YamlParserService.sectionFormKeys)

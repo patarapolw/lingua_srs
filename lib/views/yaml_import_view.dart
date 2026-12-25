@@ -19,6 +19,9 @@ import '../models/lesson.dart';
 import '../models/vocab_item.dart';
 import '../providers/app_provider.dart';
 import '../services/ai/lesson_ai_prompt.dart';
+import '../services/dictionary/dictionary_store.dart';
+import '../services/dictionary/tag_dictionary.dart';
+import '../services/dictionary/word_fill.dart';
 import '../services/lesson/lesson_file_update.dart';
 import '../services/lesson/markdown_archive_service.dart';
 import '../services/storage/storage_service.dart';
@@ -26,16 +29,19 @@ import '../services/study/imported_review.dart';
 import '../services/lesson/vocabulary_section_move.dart';
 import '../services/perf_log.dart';
 import '../services/yaml_parser_service.dart';
+import '../widgets/lesson/dictionary_fill_banner.dart';
 import '../widgets/lesson/import_language_row.dart';
 import '../widgets/lesson/import_preview_list.dart';
 import '../widgets/lesson/lesson_clash_dialog.dart';
 import '../widgets/lesson/lesson_language_dialog.dart';
+import '../widgets/lesson/word_fill_picker.dart';
 import '../widgets/markdown/markdown_editor.dart';
 import '../widgets/markdown/markdown_text_field.dart';
 import '../widgets/unsaved_changes_scope.dart';
 import 'vocab/vocab_merge_dialogs.dart';
 
 part 'yaml_import_view/state.dart';
+part 'yaml_import_view/dictionary.dart';
 part 'yaml_import_view/preview.dart';
 part 'yaml_import_view/vocabulary.dart';
 part 'yaml_import_view/sources.dart';
@@ -83,7 +89,13 @@ class YamlImportView extends StatefulWidget {
 }
 
 class _YamlImportViewState extends _YamlImportViewStateBase
-    with _PreviewArea, _VocabularyArea, _SourcesArea, _ImportArea, _ScreenArea {
+    with
+        _DictionaryArea,
+        _PreviewArea,
+        _VocabularyArea,
+        _SourcesArea,
+        _ImportArea,
+        _ScreenArea {
   @override
   void initState() {
     super.initState();
@@ -109,6 +121,7 @@ class _YamlImportViewState extends _YamlImportViewStateBase
     _parseTimer?.cancel();
     _tabController.dispose();
     _parseGeneration++;
+    _downloadCancelled = true;
     super.dispose();
   }
 }

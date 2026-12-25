@@ -76,11 +76,14 @@ class CantoneseSupport extends MandarinSupport {
   @override
   List<ImportFormat> importFormats(String language) => [
     ...PlecoVariety.of(language).importFormats,
-    WiktionaryDictionary(
-      WiktionaryLessons(WiktionaryLanguage.cantonese, switchKey(language)),
-      readings: 'Jyutping',
-    ).importFormat,
+    wordDictionary(language).importFormat,
   ];
+
+  @override
+  WiktionaryDictionary wordDictionary(String language) => WiktionaryDictionary(
+    WiktionaryLessons(WiktionaryLanguage.cantonese, switchKey(language)),
+    readings: 'Jyutping',
+  );
 
   @override
   String get otherReadingKey => 'pinyin';

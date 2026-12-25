@@ -196,6 +196,7 @@ mixin _VocabularyArea on _YamlImportViewStateBase {
           : YamlParserService.parseVocabularySection(
               section,
               targetLanguage: preview.lesson.targetLanguage,
+              takeBare: _bareWordsOf(preview),
             );
       final move = VocabularySectionMove.apply(
         text,

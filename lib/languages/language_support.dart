@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart' show BuildContext;
 
 import '../models/lesson.dart';
+import '../services/dictionary/tag_dictionary.dart';
 import '../services/dictionary/wiktionary/wiktionary_dictionary.dart';
 import '../services/dictionary/wiktionary/wiktionary_language.dart';
 import '../services/dictionary/wiktionary/wiktionary_lessons.dart';
@@ -53,7 +54,16 @@ class LessonExample {
 
   /// The lesson: a title, some text and a `## Vocabulary` list with notes
   /// and example sentences, in Markdown alone.
-  String get markdown =>
+  String get markdown => _markdown('$student - student', '');
+
+  /// [markdown] with one word listed alone, saying that [dictionary] can fill
+  /// in the rest of it ([LanguageSupport.wordDictionary]).
+  String markdownWithBareWord(String dictionary) => _markdown(
+    student.split(' (').first,
+    'A word alone is enough: $dictionary can fill in the rest.\n\n',
+  );
+
+  String _markdown(String studentEntry, String about) =>
       '''
 # Lesson 1
 
@@ -61,12 +71,12 @@ Lesson contents go **here**.
 
 ## Vocabulary
 
-### Nouns
+$about### Nouns
 - $school - school
   - Note: Optional notes about the word.
   - $schoolSentence - I go to school.
     - Note: Optional notes about the sentence.
-- $student - student
+- $studentEntry
 
 ### Verbs
 - $go - to go
@@ -338,11 +348,22 @@ class LanguageSupport {
   /// ([WiktionaryLanguage.others]), and none for the rest. [language] is a tag of this language: Taiwan Mandarin's say that they
   /// import Traditional characters.
   List<ImportFormat> importFormats(String language) => [
-    if (WiktionaryLanguage.others[codeOf(language)] case final source?)
-      WiktionaryDictionary(
-        WiktionaryLessons(source, Lesson.languageKeyOf(language)),
-      ).importFormat,
+    if (wordDictionary(language) case final WiktionaryDictionary dictionary)
+      dictionary.importFormat,
   ];
+
+  /// The dictionary that fills in the words a lesson in [language], a tag of
+  /// this language, lists without a meaning, or null when the app has none:
+  /// the import then leaves those words out, and names them. By default
+  /// Wiktionary, for the languages in [WiktionaryLanguage.others].
+  TagDictionary? wordDictionary(String language) {
+    final source = WiktionaryLanguage.others[codeOf(language)];
+    return source == null
+        ? null
+        : WiktionaryDictionary(
+            WiktionaryLessons(source, Lesson.languageKeyOf(language)),
+          );
+  }
 
   /// [reading], a word's reading as its lesson writes it, as it is shown in
   /// a lesson of [language] (`zh-TW`, a tag of this language). By default

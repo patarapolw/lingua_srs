@@ -105,17 +105,20 @@ class MandarinSupport extends LanguageSupport {
   @override
   String get readingKey => 'pinyin';
 
+  @override
+  WiktionaryDictionary wordDictionary(String language) => WiktionaryDictionary(
+    MandarinWiktionaryLessons(switchKey(language)),
+    readings: 'pinyin',
+    examples: 'foods, medicine or chengyu',
+  );
+
   /// Pleco's flashcard exports ([PlecoVariety]), and Wiktionary, which makes
   /// lessons of the words that have the tags picked ([WiktionaryDictionary]),
   /// in the characters of the region.
   @override
   List<ImportFormat> importFormats(String language) => [
     ...PlecoVariety.of(language).importFormats,
-    WiktionaryDictionary(
-      MandarinWiktionaryLessons(switchKey(language)),
-      readings: 'pinyin',
-      examples: 'foods, medicine or chengyu',
-    ).importFormat,
+    wordDictionary(language).importFormat,
   ];
 
   /// The key a Cantonese reading is written under in a Mandarin lesson: it

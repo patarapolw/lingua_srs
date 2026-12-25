@@ -2,6 +2,7 @@
 library;
 
 import 'dart:convert';
+import 'dart:math';
 
 import '../../../languages/language_support.dart';
 import '../../../models/lesson.dart';
@@ -11,6 +12,7 @@ import '../../../widgets/language_selector.dart';
 import '../../lesson/dictionary_lessons.dart';
 import '../../lesson/import_duplicates.dart';
 import '../dictionary_platform.dart';
+import '../word_fill.dart';
 
 import 'wiktionary_data.dart';
 import 'wiktionary_index.dart';
@@ -162,6 +164,83 @@ class WiktionaryLessons {
       language: language,
     );
   }
+
+  /// What [entries] have for [word], a word a lesson lists alone, in
+  /// either script for Chinese, the likeliest meaning first. Of a character's
+  /// readings, the one with the most meanings comes first: Wiktionary has no
+  /// frequencies, and its levels can be on the rarer one (好 *hào*). Of a
+  /// longer word's, the one with the most example sentences does (东西
+  /// *dōngxi*, 告诉 *gàosu*), then the one with a level. A
+  /// reading the lesson gives has to be the word's ([readingKeys]).
+  List<WordFill> fills(
+    WordToFill word,
+    List<WiktionaryEntry> entries,
+    List<WiktionaryTag> tags,
+  ) {
+    final labels = {for (final tag in tags) tag.code: tag.label};
+    var read = [
+      for (final entry in entries)
+        if (word.word == entry.word || word.word == entry.simplified) entry,
+    ];
+    if (word.reading.isNotEmpty) {
+      final all = read;
+      read = const [];
+      for (final keyOf in readingKeys) {
+        if (read.isNotEmpty) break;
+        read = [
+          for (final entry in all)
+            if ({
+              keyOf(entry.reading),
+              keyOf(entry.otherReading),
+            }.contains(keyOf(word.reading)))
+              entry,
+        ];
+      }
+    }
+    // Two traditional words can share a simplified form (后 for 後 and 后):
+    // the one the lesson names, when it does.
+    final traditional = word.forms['traditional'] ?? '';
+    if (read.any((entry) => entry.word == traditional)) {
+      read = [
+        for (final entry in read)
+          if (entry.word == traditional) entry,
+      ];
+    }
+    return DictionaryLessons.inOrder([
+      for (final entry in read)
+        for (final (place, sense) in entry.senses.indexed)
+          (
+            (place > 0 ? 10000000 : 0) +
+                (word.word.runes.length > 1
+                    ? entry.rank * 1000 - min(_examples(entry), 99) * 10000
+                    : 0) -
+                min(entry.senses.length, 999),
+            WordFill(
+              entry: _yaml(entry, sense, labels)
+                ..remove('target')
+                ..remove('simplified')
+                ..remove('traditional')
+                ..addAll({
+                  if (entry.simplified.isNotEmpty)
+                    if (word.word == entry.word)
+                      'simplified': entry.simplified
+                    else
+                      'traditional': entry.word,
+                }),
+              section: section(sense),
+            ),
+          ),
+    ]);
+  }
+
+  static int _examples(WiktionaryEntry entry) =>
+      entry.senses.fold(0, (sum, sense) => sum + sense.examples.length);
+
+  /// How a reading a lesson gives is compared with a word's, the strictest
+  /// first; each later one is for when none was the same.
+  List<String Function(String reading)> get readingKeys => [
+    LanguageSupport.of(language).normalizeReading,
+  ];
 
   /// [entry] as the lessons write it.
   String wordOf(WiktionaryEntry entry) =>

@@ -184,7 +184,8 @@ Verbs end in 다.
 - 가다
 ''', targetLanguage: 'ko');
       expect(parsed.words.single.examples.single.sentence, '매일 **공부**해요.');
-      expect(parsed.unread, ['- 가다']);
+      expect(parsed.unread, isEmpty);
+      expect(parsed.withoutMeaning.single.word, '가다');
       expect(
         parsed.notes,
         'These words are about school.\n\n### Verbs\n\nVerbs end in 다.\n\n'

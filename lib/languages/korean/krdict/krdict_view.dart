@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../models/vocab_merge_record.dart';
 import '../../../services/dictionary/tag_dictionary.dart';
+import '../../../services/dictionary/word_fill.dart';
 import '../../../views/dictionary_tags_view.dart';
 import '../../language_support.dart';
 import 'krdict_data.dart';
@@ -71,6 +72,17 @@ class KrdictDictionary extends TagDictionary<KrdictIndex, KrdictEntry> {
 
   @override
   KrdictStore get store => KrdictStore.instance;
+
+  @override
+  Future<Map<String, List<WordFill>>?> lookUp(List<WordToFill> words) async {
+    final found = await store.find({for (final word in words) word.word});
+    if (found == null) return null;
+    final (header, entries) = found;
+    return {
+      for (final word in words)
+        word.key: KrdictLessons.fills(word, entries, header.tags),
+    };
+  }
 
   @override
   Future<List<KrdictEntry>> newWords(
