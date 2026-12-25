@@ -2,8 +2,8 @@
 /// dictionary (a Pleco export is one) and the language, so that they all
 /// import alike: how many words a lesson holds, how long a meaning gets, and
 /// the section of a word with no known part of speech; and for a dictionary
-/// whose tags lessons are made from (JMdict, krdict), the folder they go in
-/// and their numbers.
+/// whose tags lessons are made from (JMdict, krdict, Wiktionary), the folder
+/// they go in and their names.
 ///
 /// The import treats lessons as a dictionary's when their file says so
 /// (`PickedMarkdownSource.fromDictionary`).
@@ -23,8 +23,8 @@ abstract final class DictionaryLessons {
   /// page asks for.
   static const maxLessons = 50;
 
-  /// The folder of the lessons of [tags], in the folder of the dictionary
-  /// [name]: *JMdict*, then *food, cooking + noun (common)*, the tags of
+  /// The folder of the lessons of [tags], in the dictionary's folder [name]
+  /// (`TagDictionary.folder`): *JMdict*, then *food, cooking + noun (common)*, the tags of
   /// each kind in the order of the kinds.
   static List<String> folderPath(String name, Iterable<DictionaryTag> tags) {
     final byKind = <int, List<String>>{};
@@ -39,23 +39,23 @@ abstract final class DictionaryLessons {
     ];
   }
 
-  /// The numbers new lessons in [path] can have: those from 1 to
-  /// [maxLessons] that none of [lessons] has there, and no more of them than
-  /// the folder has room for, counting its lessons of any name.
-  static List<int> freeNumbers(List<String> path, Iterable<Lesson> lessons) {
-    final name = joinHierarchyPath(path);
-    final titles = [
-      for (final lesson in lessons)
-        if (joinHierarchyPath(lesson.folderPath) == name) lesson.displayTitle,
-    ];
-    final taken = {
-      for (final title in titles)
-        if (_number.firstMatch(title)?[1] case final number?) int.parse(number),
-    };
-    return [
-      for (var number = 1; number <= maxLessons; number++)
-        if (!taken.contains(number)) number,
-    ].take(max(0, maxLessons - titles.length)).toList();
+  /// How many more lessons the folder [path] has room for, counting those of
+  /// [lessons] in it of any name.
+  static int room(List<String> path, Iterable<Lesson> lessons) =>
+      max(0, maxLessons - _inFolder(path, lessons).length);
+
+  /// The number of the first word of the next lesson in [path] ([split]):
+  /// after the last one the names there count to, and after as many words as
+  /// its lessons have, as some may be named otherwise.
+  static int nextWord(List<String> path, Iterable<Lesson> lessons) {
+    var last = 0, words = 0;
+    for (final lesson in _inFolder(path, lessons)) {
+      words += lesson.vocabularies.length;
+      if (_range.firstMatch(lesson.displayTitle)?[1] case final end?) {
+        last = max(last, int.parse(end));
+      }
+    }
+    return max(last, words) + 1;
   }
 
   /// The fills of [scored], lowest score first, and in the order given among
@@ -69,7 +69,39 @@ abstract final class DictionaryLessons {
     return [for (final (_, (_, fill)) in sorted) fill];
   }
 
-  static final _number = RegExp(r'^Lesson (\d+)$');
+  static Iterable<Lesson> _inFolder(
+    List<String> path,
+    Iterable<Lesson> lessons,
+  ) {
+    final name = joinHierarchyPath(path);
+    return lessons.where((l) => joinHierarchyPath(l.folderPath) == name);
+  }
+
+  static final _range = RegExp(r'^(?:\d+–)?(\d+)$');
+
+  /// [words] in lessons of [perLesson] each, in order, named for the places
+  /// their words have in the folder: `1–100`, `101–200`, as the parts of a
+  /// Pleco category are. They count from [first] ([nextWord]). Never over
+  /// [maxLessons] lessons or [partSize] words in one: the rest is left out.
+  static List<(String title, List<W> words)> split<W>(
+    List<W> words, {
+    required int first,
+    required int perLesson,
+  }) {
+    final size = min(perLesson, partSize);
+    return [
+      for (
+        var start = 0;
+        start < min(words.length, maxLessons * size);
+        start += size
+      )
+        () {
+          final part = words.skip(start).take(size).toList();
+          final from = first + start, to = from + part.length - 1;
+          return (from == to ? '$from' : '$from–$to', part);
+        }(),
+    ];
+  }
 
   /// About how long a meaning gets, in characters ([shortMeaning]).
   static const meaningLength = 80;

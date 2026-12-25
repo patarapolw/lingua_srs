@@ -50,10 +50,11 @@ mixin _DictionaryArea on _YamlImportViewStateBase {
   /// which it is.
   final _pickedFills = <String, String>{};
 
-  /// What can be downloaded, by dictionary, once known.
+  /// What can be downloaded, by the dictionary's file, once known:
+  /// Wiktionary has one for each language.
   final _releases = <String, DictionaryRelease>{};
 
-  /// The dictionary being downloaded, or whose download failed.
+  /// The file of the dictionary being downloaded, or whose download failed.
   String? _downloadKey;
   String? _dictionaryError;
 
@@ -98,7 +99,7 @@ mixin _DictionaryArea on _YamlImportViewStateBase {
       );
     }
     String keyOf(WordToFill word) =>
-        _scoped(dictionary.key, language, word.key);
+        _scoped(dictionary.store.file, language, word.key);
     final unknown = [
       for (final word in words)
         if (!_lookedUp.containsKey(keyOf(word))) word,
@@ -117,7 +118,7 @@ mixin _DictionaryArea on _YamlImportViewStateBase {
         if (found?[word.key] case final fills?) _lookedUp[keyOf(word)] = fills;
       }
     }
-    if (!onDevice && !_releases.containsKey(dictionary.key)) {
+    if (!onDevice && !_releases.containsKey(dictionary.store.file)) {
       unawaited(_findRelease(dictionary));
     }
     return _WordFilling(
@@ -197,7 +198,7 @@ mixin _DictionaryArea on _YamlImportViewStateBase {
   Future<DictionaryRelease?> _findRelease(TagDictionary dictionary) async {
     try {
       final release = await dictionary.store.latest();
-      if (mounted) setState(() => _releases[dictionary.key] = release);
+      if (mounted) setState(() => _releases[dictionary.store.file] = release);
       return release;
     } catch (_) {
       return null;
@@ -207,7 +208,7 @@ mixin _DictionaryArea on _YamlImportViewStateBase {
   Future<void> _downloadDictionary(TagDictionary dictionary) async {
     if (_downloading) return;
     setState(() {
-      _downloadKey = dictionary.key;
+      _downloadKey = dictionary.store.file;
       _dictionaryError = null;
       _downloaded = 0;
       _downloadCancelled = false;
@@ -217,7 +218,7 @@ mixin _DictionaryArea on _YamlImportViewStateBase {
       // Asked again: a new version may have come out since.
       final release = await dictionary.store.latest();
       if (!mounted || _downloadCancelled) return;
-      setState(() => _releases[dictionary.key] = release);
+      setState(() => _releases[dictionary.store.file] = release);
       done =
           await dictionary.store.download(
             release,
@@ -283,11 +284,11 @@ mixin _DictionaryArea on _YamlImportViewStateBase {
                 if (word.reading.isNotEmpty) '(${word.reading})',
               ].join(' '),
         ],
-        size: _releases[filling.dictionary?.key]?.bytes,
-        downloaded: _downloadKey == filling.dictionary?.key
+        size: _releases[filling.dictionary?.store.file]?.bytes,
+        downloaded: _downloadKey == filling.dictionary?.store.file
             ? _downloaded
             : null,
-        error: _downloadKey == filling.dictionary?.key
+        error: _downloadKey == filling.dictionary?.store.file
             ? _dictionaryError
             : null,
         onDownload: _downloading || _isParsing

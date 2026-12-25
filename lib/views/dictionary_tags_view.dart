@@ -226,7 +226,7 @@ class _DictionaryTagsViewState<I extends DictionaryIndex, W>
   ];
 
   List<String> get _path =>
-      DictionaryLessons.folderPath(_dictionary.name, _pickedTags);
+      DictionaryLessons.folderPath(_dictionary.folder, _pickedTags);
 
   Future<void> _create() async {
     final provider = context.read<AppProvider>();
@@ -239,10 +239,8 @@ class _DictionaryTagsViewState<I extends DictionaryIndex, W>
       final language = _dictionary.language;
       final path = _path;
       // Only the lessons already in the folder can leave too little room.
-      final numbers = DictionaryLessons.freeNumbers(
-        path,
-        provider.lessonsIn(language),
-      );
+      final lessons = provider.lessonsIn(language);
+      final room = DictionaryLessons.room(path, lessons);
       final words = await _dictionary.newWords(
         index,
         {..._picked},
@@ -257,11 +255,11 @@ class _DictionaryTagsViewState<I extends DictionaryIndex, W>
         return;
       }
       final needed = _lessonsFor(words.length);
-      if (needed > numbers.length) {
+      if (needed > room) {
         setState(
           () => _notice =
               'The new words need ${_plural(needed, 'lesson')}, and there is '
-              'room for ${numbers.length} more.',
+              'room for $room more.',
         );
         return;
       }
@@ -270,7 +268,7 @@ class _DictionaryTagsViewState<I extends DictionaryIndex, W>
           index,
           words,
           path: path,
-          numbers: numbers,
+          first: DictionaryLessons.nextWord(path, lessons),
           perLesson: _perLesson,
         ),
       );
@@ -556,10 +554,10 @@ class _DictionaryTagsViewState<I extends DictionaryIndex, W>
     final found = _matching.length;
     final room = found == 0
         ? 0
-        : DictionaryLessons.freeNumbers(
+        : DictionaryLessons.room(
             _path,
             context.watch<AppProvider>().lessonsIn(_dictionary.language),
-          ).length;
+          );
     final lessons = _lessonsFor(found);
     final fits = lessons <= DictionaryLessons.maxLessons;
     return Material(

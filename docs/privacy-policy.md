@@ -106,7 +106,7 @@ Once a day, the Android and Windows apps ask GitHub for the latest release of Li
 
 ### Dictionaries (optional)
 
-When you open the JMdict page (*Import from* in Add Lessons, for Japanese), the Korean Basic Dictionary page (for Korean) or the Wiktionary page (for Mandarin) without having that dictionary, or update it there, the app downloads it from the web demo's site, `lingua-srs.polv.cc`, which runs on Cloudflare. The request carries nothing about you, your lessons or the tags you pick: Cloudflare receives only your IP address and the usual request details. The dictionary is then kept on your device and used there.
+When you open the JMdict page (*Import from* in Add Lessons, for Japanese), the Korean Basic Dictionary page (for Korean) or the Wiktionary page (for Mandarin, Cantonese, Spanish, French, German, Italian, Portuguese, Russian and Vietnamese) without having that dictionary, or update it there, the app downloads it from the web demo's site, `lingua-srs.polv.cc`, which runs on Cloudflare. The request carries nothing about you, your lessons or the tags you pick: Cloudflare receives only your IP address and the usual request details. The dictionary is then kept on your device and used there.
 
 ### Text-to-speech
 

@@ -7,13 +7,14 @@ lingua_srs/
 ├── lib/                               # The Flutter app; main.dart is its entry point
 │   ├── languages/                     # What each language does differently; language_support.dart looks them up by code, note_formats.dart shows notes kept in another app's format
 │   │   ├── cantonese/                 # Cantonese (yue, zh-HK, zh-MO): Jyutping readings, on top of Mandarin's support
+│   │   │   └── wiktionary/            # How Wiktionary's Cantonese words are read, on top of Mandarin's
 │   │   ├── english/                   # English meanings: full-text search, senses compared without "to" or articles
 │   │   ├── japanese/                  # Kana readings, kanji of words written in kana, conjugated verbs and い-adjectives
 │   │   │   └── jmdict/                # The JMdict dictionary: its file, its tags and the lessons made from them
 │   │   ├── korean/                    # Hanja, stems for search, forms of a word, AI chat questions, romanization and IPA
 │   │   │   └── krdict/                # The Korean Basic Dictionary: its file, its tags and their English names, and the lessons made from them
 │   │   ├── mandarin/                  # Mandarin: pinyin readings and tone numbers, Simplified and Traditional forms, AI chat questions
-│   │   │   └── wiktionary/            # Wiktionary's Mandarin words: their file, their tags and the names the app gives them, and the lessons made from them
+│   │   │   └── wiktionary/            # Wiktionary's Mandarin words: how they are read, the names the app gives their tags, and the lessons made from them
 │   │   └── pleco/                     # Pleco's flashcard exports, imported as Mandarin or Cantonese
 │   ├── models/                        # Lessons, words, sentences, SRS cards and the other saved data
 │   ├── providers/                     # AppProvider (app_provider.dart)
@@ -23,6 +24,7 @@ lingua_srs/
 │   │   ├── ai/                        # AI chats, prompts and suggestions; the DeepSeek client
 │   │   ├── audio/                     # Playback, TTS text and device voices
 │   │   ├── dictionary/                # Dictionaries downloaded to make lessons from their tags, and to fill in words a lesson lists without a meaning (JMdict, krdict, Wiktionary): download and storage, the tag index
+│   │   │   └── wiktionary/            # Wiktionary's words of every language it is used for: their file, reading them from Kaikki's extracts, their page and lessons
 │   │   ├── http/                      # HTTPS for the whole app: on Windows, lets the system fetch a missing root certificate and retries
 │   │   ├── lesson/                    # Lesson files: export, writing words back, links, Markdown storage, word matching
 │   │   ├── search/                    # Language-neutral search: words, the Vocab Pool, the merge picker
@@ -62,7 +64,7 @@ lingua_srs/
 │   ├── device_checks/                 # Automated checks on the real app and data, with backup and restore (AGENTS.md)
 │   ├── jmdict/                        # Downloads JMdict and converts it for the apps, at each deploy; see web-demo.md
 │   ├── krdict/                        # Downloads the Korean Basic Dictionary and converts it for the apps, at each deploy; see web-demo.md
-│   ├── wiktionary/                    # Converts Wiktionary's Mandarin words for the apps, at a deploy after they change; see web-demo.md
+│   ├── wiktionary/                    # Converts Wiktionary's words of nine languages for the apps, at a deploy after they change; see web-demo.md
 │   └── web_demo/                      # Cloudflare config the web demo deploys with; see web-demo.md
 ├── assets/demo/                       # Sample lessons the web demo starts with; see web-demo.md
 ├── docs/                              # These documents; vitepress-theme/ previews lessons (vitepress.md)

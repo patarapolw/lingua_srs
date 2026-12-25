@@ -1,5 +1,5 @@
+import '../../services/dictionary/wiktionary/wiktionary_dictionary.dart';
 import '../language_ai_questions.dart';
-import '../../services/dictionary/tag_dictionary.dart';
 import '../language_support.dart';
 import '../pleco/pleco_variety.dart';
 import '../reading_check.dart';
@@ -7,8 +7,7 @@ import '../word_in_sentence.dart';
 import 'chinese_ai_questions.dart';
 import 'pinyin.dart';
 import 'pinyin_check.dart';
-import 'wiktionary/wiktionary_lessons.dart';
-import 'wiktionary/wiktionary_view.dart';
+import 'wiktionary/mandarin_wiktionary_lessons.dart';
 
 /// Mandarin Chinese: pinyin readings, and Simplified and Traditional forms.
 class MandarinSupport extends LanguageSupport {
@@ -107,19 +106,19 @@ class MandarinSupport extends LanguageSupport {
   String get readingKey => 'pinyin';
 
   @override
-  TagDictionary? wordDictionary(String language) =>
-      WiktionaryDictionary(switchKey(language));
+  WiktionaryDictionary wordDictionary(String language) => WiktionaryDictionary(
+    MandarinWiktionaryLessons(switchKey(language)),
+    readings: 'pinyin',
+    examples: 'foods, medicine or chengyu',
+  );
 
   /// Pleco's flashcard exports ([PlecoVariety]), and Wiktionary, which makes
-  /// lessons of the words that have the tags picked ([WiktionaryView]), in
-  /// the characters of the region.
+  /// lessons of the words that have the tags picked ([WiktionaryDictionary]),
+  /// in the characters of the region.
   @override
   List<ImportFormat> importFormats(String language) => [
     ...PlecoVariety.of(language).importFormats,
-    ImportFormat.dictionary(
-      name: WiktionaryLessons.folder,
-      generate: (context) => WiktionaryView.open(context, switchKey(language)),
-    ),
+    wordDictionary(language).importFormat,
   ];
 
   /// The key a Cantonese reading is written under in a Mandarin lesson: it

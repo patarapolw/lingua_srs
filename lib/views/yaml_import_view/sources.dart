@@ -13,7 +13,8 @@ mixin _SourcesArea on _YamlImportViewStateBase {
         [
           for (final lesson in lessons)
             PickedMarkdownSource(
-              name: '${lesson.path.last}.md',
+              // With its folder, which tells it from other tags' lessons.
+              name: '${lesson.path.map(safePathSegment).join('/')}.md',
               sourceKey:
                   'generated:${format!.name}/${joinHierarchyPath(lesson.path)}',
               bytes: utf8.encode(lesson.contents),

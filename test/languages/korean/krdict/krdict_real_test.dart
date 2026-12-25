@@ -50,7 +50,7 @@ void main() {
         final files = KrdictLessons.write(
           words,
           path: DictionaryLessons.folderPath(KrdictLessons.folder, [tag]),
-          numbers: DictionaryLessons.freeNumbers(const [], const []),
+          first: 1,
           perLesson: 100,
           tags: tags,
         );

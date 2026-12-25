@@ -1,9 +1,9 @@
-/// Finds the Mandarin words of Wiktionary that have the tags picked, fast
+/// Finds the words of Wiktionary that have the tags picked, fast
 /// enough to count them at every tap ([TagIndex]).
 library;
 
-import '../../../services/dictionary/dictionary_file.dart';
-import '../../../services/dictionary/tag_index.dart';
+import '../dictionary_file.dart';
+import '../tag_index.dart';
 import 'wiktionary_data.dart';
 
 /// The tags of every sense, without the words. Words are found by their

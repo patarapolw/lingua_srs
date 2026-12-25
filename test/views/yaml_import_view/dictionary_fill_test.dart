@@ -169,15 +169,15 @@ void main() {
     await open(tester);
     await type(
       tester,
-      '---\ntarget: es\nvocabulary:\n  nouns:\n    - gato\n'
-      '    - target: perro\n      meaning: dog\n---\n# Animales\n',
+      '---\ntarget: nl\nvocabulary:\n  nouns:\n    - kat\n'
+      '    - target: hond\n      meaning: dog\n---\n# Dieren\n',
     );
     await until(tester, () => shows(banner));
     expect(
-      find.textContaining('the app has no dictionary of Spanish'),
+      find.textContaining('the app has no dictionary of Dutch'),
       findsOneWidget,
     );
-    expect(tester.widget<Text>(skipped).data, 'gato');
+    expect(tester.widget<Text>(skipped).data, 'kat');
     expect(download, findsNothing);
   });
 

@@ -44,12 +44,12 @@ void main() {
   List<Lesson> lessons(
     Set<String> codes, {
     int perLesson = 20,
-    List<int> numbers = const [1, 2, 3],
+    int first = 1,
   }) => [
     for (final file in JmdictLessons.write(
       words(codes),
       path: JmdictLessons.folderPath(tagsOf(codes)),
-      numbers: numbers,
+      first: first,
       perLesson: perLesson,
       tags: tags,
     ))
@@ -57,8 +57,8 @@ void main() {
   ];
 
   test('splits the words into lessons in a folder named for the tags', () {
-    final made = lessons({'food', 'n'}, perLesson: 2, numbers: [6, 9]);
-    expect([for (final l in made) l.displayTitle], ['Lesson 6', 'Lesson 9']);
+    final made = lessons({'food', 'n'}, perLesson: 2, first: 101);
+    expect([for (final l in made) l.displayTitle], ['101–102', '103']);
     expect([for (final l in made) l.vocabularies.length], [2, 1]);
     expect(made.first.folderPath, ['JMdict', 'noun + food, cooking']);
     expect(made.first.targetLanguage, 'ja');
@@ -69,7 +69,7 @@ void main() {
     final file = JmdictLessons.write(
       words({'v1'}),
       path: JmdictLessons.folderPath(tagsOf({'v1'})),
-      numbers: const [1],
+      first: 1,
       perLesson: 20,
       tags: tags,
     ).single;
@@ -111,7 +111,7 @@ void main() {
     final file = JmdictLessons.write(
       [(long, long.senses.single)],
       path: const ['JMdict', 'test'],
-      numbers: const [1],
+      first: 1,
       perLesson: 20,
       tags: tags,
     ).single;
@@ -163,43 +163,12 @@ void main() {
     expect(words({'food'}, limit: 2), hasLength(2));
   });
 
-  test('numbers new lessons where the folder has none, up to 50', () {
-    Lesson lesson(String title, String unit) =>
-        YamlParserService.parseLessonYaml('''
-target: ja
-unit: $unit
-title: $title
-vocabulary:
-  nouns:
-    - target: 水
-      meaning: water
-''').lesson;
-    final path = JmdictLessons.folderPath(tagsOf({'food'}));
-    expect(path, ['JMdict', 'food, cooking']);
-    // Lesson 1 is free, and Soup takes a place too.
-    final free = JmdictLessons.freeNumbers(path, [
-      lesson('Lesson 2', 'JMdict::food, cooking'),
-      lesson('Soup', 'JMdict::food, cooking'),
-      lesson('Lesson 9', 'JMdict::medicine'),
-    ]);
-    expect(free.take(3), [1, 3, 4]);
-    expect(free, hasLength(48));
-    expect(JmdictLessons.freeNumbers(path, []), hasLength(50));
-    expect(
-      JmdictLessons.freeNumbers(path, [
-        for (var i = 1; i <= 50; i++)
-          lesson('Lesson $i', 'JMdict::food, cooking'),
-      ]),
-      isEmpty,
-    );
-  });
-
   test('never makes over 50 lessons, or 100 words in one', () {
     final word = words({'food'}).first;
     final files = JmdictLessons.write(
       List.filled(12000, word),
       path: const ['JMdict', 'food'],
-      numbers: [for (var i = 1; i <= 80; i++) i],
+      first: 1,
       perLesson: 200,
       tags: tags,
     );

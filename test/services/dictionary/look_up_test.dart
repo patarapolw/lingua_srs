@@ -5,11 +5,16 @@ import 'package:lingua_srs/languages/japanese/jmdict/jmdict_store.dart';
 import 'package:lingua_srs/languages/korean/krdict/krdict_data.dart';
 import 'package:lingua_srs/languages/korean/krdict/krdict_lessons.dart';
 import 'package:lingua_srs/languages/language_support.dart';
-import 'package:lingua_srs/languages/mandarin/wiktionary/wiktionary_data.dart';
-import 'package:lingua_srs/languages/mandarin/wiktionary/wiktionary_lessons.dart';
+import 'package:lingua_srs/languages/mandarin/wiktionary/mandarin_wiktionary_lessons.dart';
+import 'package:lingua_srs/services/dictionary/wiktionary/wiktionary_data.dart';
+import 'package:lingua_srs/services/dictionary/wiktionary/wiktionary_language.dart';
+import 'package:lingua_srs/services/dictionary/wiktionary/wiktionary_lessons.dart';
+import 'package:lingua_srs/services/dictionary/wiktionary/wiktionary_store.dart';
 import 'package:lingua_srs/services/dictionary/word_fill.dart';
 
 import '../../support/jmdict_sample.dart';
+import '../../support/wiktionary_sample.dart';
+import '../../support/wiktionary_words_sample.dart';
 
 /// Looking words up in each dictionary, to fill in a lesson's.
 void main() {
@@ -23,8 +28,10 @@ void main() {
     expect(nameOf('ja'), 'JMdict');
     expect(nameOf('ko'), 'Korean Basic Dictionary');
     expect(nameOf('zh-TW'), 'Wiktionary');
-    expect(nameOf('zh-HK'), isNull);
-    expect(nameOf('es'), isNull);
+    expect(nameOf('zh-HK'), 'Wiktionary');
+    expect(nameOf('es-MX'), 'Wiktionary');
+    expect(nameOf('nl'), isNull);
+    expect(nameOf('en'), isNull);
   });
 
   group('JMdict', () {
@@ -209,27 +216,41 @@ void main() {
       String simplified,
       String pinyin,
       int rank,
-      List<String> glosses,
-    ) => WiktionaryEntry(
-      traditional: traditional,
+      List<String> glosses, {
+      int examples = 0,
+    }) => WiktionaryEntry(
+      word: traditional,
       simplified: simplified,
-      pinyin: pinyin,
-      taiwanPinyin: '',
+      reading: pinyin,
+      otherReading: '',
       rank: rank,
       senses: [
         for (final gloss in glosses)
-          WiktionarySense(tags: const [], gloss: gloss),
+          WiktionarySense(
+            tags: const [],
+            gloss: gloss,
+            examples: [
+              for (var i = 0; i < examples; i++)
+                const WiktionaryExample(
+                  text: '好**東西**',
+                  simplified: '好**东西**',
+                  reading: '',
+                  english: 'good things',
+                ),
+            ],
+          ),
       ],
     );
     final entries = [
       entry('好', '', 'hào', 0, ['to be fond of']),
       entry('好', '', 'hǎo', 4, ['good', 'fine']),
       entry('學生', '学生', 'xuéshēng', 0, ['student']),
-      entry('東西', '东西', 'dōngxī', 5, ['east and west', 'vicinity']),
-      entry('東西', '东西', 'dōngxi', 0, ['thing']),
+      // As Wiktionary has them: the level is on both.
+      entry('東西', '东西', 'dōngxī', 0, ['east and west', 'vicinity']),
+      entry('東西', '东西', 'dōngxi', 0, ['thing'], examples: 2),
     ];
     List<WordFill> of(WordToFill word) =>
-        WiktionaryLessons.fills(word, entries, 'zh-cn', const []);
+        const MandarinWiktionaryLessons('zh-cn').fills(word, entries, const []);
     expect(meanings(of(const WordToFill('好'))), [
       'good',
       'to be fond of',
@@ -244,5 +265,63 @@ void main() {
     expect(student.entry['traditional'], '學生');
     expect(of(const WordToFill('學生')).single.entry['simplified'], '学生');
     expect(of(const WordToFill('学生', reading: 'háng')), isEmpty);
+  });
+
+  group('Wiktionary in other languages', () {
+    final before = WiktionaryStore.of;
+    tearDown(() => WiktionaryStore.of = before);
+
+    test('looks a word up in the file of its own language', () async {
+      WiktionaryStore.of = (source) => MemoryWiktionaryStore(
+        source: source,
+        kept: wiktionarySampleFile(wordsSample(source.code)),
+      );
+      final fill = (await LanguageSupport.of('es').wordDictionary('es')!.lookUp(
+        const [WordToFill('xgo')],
+      ))!.values.single.single;
+      expect(fill.meaning, 'to go');
+      expect(fill.section, 'verbs');
+      expect(fill.entry.containsKey('reading'), isFalse);
+      expect(fill.entry['examples'], isNotEmpty);
+    });
+
+    WiktionaryEntry entry(String word, String reading, String gloss) =>
+        WiktionaryEntry(
+          word: word,
+          simplified: '',
+          reading: reading,
+          otherReading: '',
+          rank: 4,
+          senses: [WiktionarySense(tags: const [], gloss: gloss)],
+        );
+
+    test('Russian words apart by their stress', () {
+      const lessons = WiktionaryLessons(
+        WiktionaryLanguage('ru', 'Russian', fewest: 0),
+        'ru',
+      );
+      final entries = [
+        entry('замок', 'за́мок', 'castle'),
+        entry('замок', 'замо́к', 'lock'),
+      ];
+      List<String> of(String reading) => meanings(
+        lessons.fills(WordToFill('замок', reading: reading), entries, const []),
+      );
+      expect(of(''), ['castle', 'lock']);
+      expect(of('замо́к'), ['lock']);
+    });
+
+    test('Cantonese by its Jyutping', () {
+      const lessons = WiktionaryLessons(WiktionaryLanguage.cantonese, 'yue');
+      final entries = [
+        entry('行', 'haang4', 'to walk'),
+        entry('行', 'hong4', 'row'),
+      ];
+      final fill = lessons
+          .fills(const WordToFill('行', reading: 'hong4'), entries, const [])
+          .single;
+      expect(fill.meaning, 'row');
+      expect(fill.entry['jyutping'], 'hong4');
+    });
   });
 }

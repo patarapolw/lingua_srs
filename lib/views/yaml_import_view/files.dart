@@ -440,6 +440,7 @@ MarkdownDirectoryResult parsePickedMarkdownSources(
     required String? defaultTitle,
     required bool requireLessonMarkdown,
     String? hierarchyPath,
+    String? sourcePath,
     String? legacySourceKey,
     String? unitTitle,
     String hashed = '',
@@ -447,6 +448,8 @@ MarkdownDirectoryResult parsePickedMarkdownSources(
     bool fromExport = false,
     bool fromDictionary = false,
   }) {
+    // [sourcePath] says only which file it is: its lesson says its folder.
+    final file = sourcePath ?? hierarchyPath ?? path;
     final unit = unitTitle ?? _unitTitleForPath(hierarchyPath ?? path);
     try {
       // [hashed] is what else the file brings, such as study progress: when
@@ -461,7 +464,7 @@ MarkdownDirectoryResult parsePickedMarkdownSources(
         unchanged++;
         final lesson = YamlParserService.lessonFileInfo(
           contents,
-          sourcePath: hierarchyPath ?? path,
+          sourcePath: file,
           defaultUnitTitle: unit,
         );
         if (lesson != null) {
@@ -480,7 +483,7 @@ MarkdownDirectoryResult parsePickedMarkdownSources(
         contents,
         defaultTitle: defaultTitle,
         defaultUnitTitle: unit,
-        sourcePath: hierarchyPath ?? path,
+        sourcePath: file,
         language: languages[sourceKey],
         fills: fills[sourceKey],
       );
@@ -490,7 +493,7 @@ MarkdownDirectoryResult parsePickedMarkdownSources(
           sourceKey: sourceKey,
           file: YamlParserService.lessonFileInfo(
             contents,
-            sourcePath: hierarchyPath ?? path,
+            sourcePath: file,
             defaultUnitTitle: unit,
           ),
         ));
@@ -512,7 +515,7 @@ MarkdownDirectoryResult parsePickedMarkdownSources(
         sourceKey: sourceKey,
         file: YamlParserService.lessonFileInfo(
           contents,
-          sourcePath: hierarchyPath ?? path,
+          sourcePath: file,
           defaultUnitTitle: unit,
         ),
       ));
@@ -602,6 +605,9 @@ MarkdownDirectoryResult parsePickedMarkdownSources(
           utf8.decode(source.bytes),
           defaultTitle: null,
           requireLessonMarkdown: filename.toLowerCase().endsWith('.md'),
+          // A dictionary's lessons of other tags have the same names, and
+          // only their folders tell them apart.
+          sourcePath: source.fromDictionary ? source.name : null,
           fromDictionary: source.fromDictionary,
         );
       }

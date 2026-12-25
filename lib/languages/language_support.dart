@@ -2,6 +2,9 @@ import 'package:material_ui/material_ui.dart' show BuildContext;
 
 import '../models/lesson.dart';
 import '../services/dictionary/tag_dictionary.dart';
+import '../services/dictionary/wiktionary/wiktionary_dictionary.dart';
+import '../services/dictionary/wiktionary/wiktionary_language.dart';
+import '../services/dictionary/wiktionary/wiktionary_lessons.dart';
 import 'cantonese/cantonese_support.dart';
 import 'english/english_support.dart';
 import 'japanese/japanese_support.dart';
@@ -340,15 +343,27 @@ class LanguageSupport {
 
   /// The formats lessons of this language can be imported from besides
   /// lesson files, such as another app's export (Pleco's for Mandarin): the
-  /// import screen lists them under *Import from*. By default none.
-  /// [language] is a tag of this language: Taiwan Mandarin's say that they
+  /// import screen lists them under *Import from*. By default Wiktionary, for
+  /// the languages whose words the app has from it
+  /// ([WiktionaryLanguage.others]), and none for the rest. [language] is a tag of this language: Taiwan Mandarin's say that they
   /// import Traditional characters.
-  List<ImportFormat> importFormats(String language) => const [];
+  List<ImportFormat> importFormats(String language) => [
+    if (wordDictionary(language) case final WiktionaryDictionary dictionary)
+      dictionary.importFormat,
+  ];
 
   /// The dictionary that fills in the words a lesson in [language], a tag of
   /// this language, lists without a meaning, or null when the app has none:
-  /// the import then leaves those words out, and names them.
-  TagDictionary? wordDictionary(String language) => null;
+  /// the import then leaves those words out, and names them. By default
+  /// Wiktionary, for the languages in [WiktionaryLanguage.others].
+  TagDictionary? wordDictionary(String language) {
+    final source = WiktionaryLanguage.others[codeOf(language)];
+    return source == null
+        ? null
+        : WiktionaryDictionary(
+            WiktionaryLessons(source, Lesson.languageKeyOf(language)),
+          );
+  }
 
   /// [reading], a word's reading as its lesson writes it, as it is shown in
   /// a lesson of [language] (`zh-TW`, a tag of this language). By default

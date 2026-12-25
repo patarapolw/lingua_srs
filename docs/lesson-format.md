@@ -387,8 +387,8 @@ vocabulary:
 | --- | --- |
 | Japanese | JMdict |
 | Korean | Korean Basic Dictionary |
-| Mandarin | Wiktionary |
-| any other, Cantonese included | none |
+| Mandarin, Cantonese, Spanish, French, German, Italian, Portuguese, Russian, Vietnamese | Wiktionary, a download for each |
+| any other | none |
 
 - **What is filled in.** The meaning, the reading, the other written forms, the part of speech (for a word under no heading, or under `words:`), a note naming the dictionary, and its example sentences. What the lesson says about the word stays: its own reading and forms are kept, and its notes and examples come before the dictionary's.
 - **When.** While the lesson is previewed in **Add Lessons**, typed or from files. If the dictionary isn't on the device yet, the preview offers to download it.
