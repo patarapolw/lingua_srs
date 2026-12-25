@@ -60,6 +60,11 @@ class VocabSource {
   /// The word's examples in the file, as [VocabItem.exampleKey] names them.
   final List<String> examples;
 
+  /// Whether the file only named the word, and a dictionary gave the rest
+  /// when it was imported. A meaning written in the file later is then an
+  /// edit of this word, though the dictionary gave it an `id`.
+  final bool fromDictionary;
+
   const VocabSource({
     required this.targetWord,
     required this.translation,
@@ -76,11 +81,13 @@ class VocabSource {
     this.zhuyin = '',
     this.sectionPath = const [],
     this.examples = const [],
+    this.fromDictionary = false,
   });
 
   Map<String, dynamic> toJson() => {
     'targetWord': targetWord,
     'translation': translation,
+    if (fromDictionary) 'fromDictionary': true,
     if (reading.isNotEmpty) readingField: reading,
     if (simplified.isNotEmpty) simplifiedField: simplified,
     if (traditional.isNotEmpty) traditionalField: traditional,
@@ -118,6 +125,7 @@ class VocabSource {
       zhuyin: json[zhuyinField] as String? ?? '',
       sectionPath: strings(json['sectionPath']),
       examples: strings(json['examples']),
+      fromDictionary: json['fromDictionary'] == true,
     );
   }
 }

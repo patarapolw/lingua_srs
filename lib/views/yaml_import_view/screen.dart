@@ -25,6 +25,10 @@ mixin _ScreenArea on _YamlImportViewStateBase {
     final formats = LanguageSupport.of(_importLanguage)
         .importFormats(_importLanguage ?? '');
     final vocabularyOnly = widget.vocabularyOnly;
+    final dictionary = LanguageSupport.of(_importLanguage)
+        .wordDictionary(_importLanguage ?? '');
+    final example = LanguageSupport.of(_importLanguage)
+        .lessonExample(_importLanguage ?? '');
 
     return Scaffold(
       appBar: AppBar(
@@ -98,7 +102,8 @@ mixin _ScreenArea on _YamlImportViewStateBase {
                 (_previewResult != null ||
                         _selectedDirectoryPaths.isNotEmpty ||
                         (_writeBack && _staleFiles > 0)) &&
-                    !_isParsing
+                    !_isParsing &&
+                    !_downloading
                 ? _executeImport
                 : null,
           ),
@@ -116,9 +121,9 @@ mixin _ScreenArea on _YamlImportViewStateBase {
                     '      examples:\n'
                     '        - target: "Sentence with **word**"\n'
                     '          meaning: "Translated sentence with **meaning**"'
-              : LanguageSupport.of(_importLanguage)
-                    .lessonExample(_importLanguage ?? '')
-                    .markdown;
+              : dictionary == null
+              ? example.markdown
+              : example.markdownWithBareWord(dictionary.name);
           final editor = Padding(
             padding: const EdgeInsets.all(16),
             child: Column(
@@ -203,7 +208,9 @@ mixin _ScreenArea on _YamlImportViewStateBase {
                               if (!vocabularyOnly)
                                 Text(
                                   'List words under a ## Vocabulary '
-                                  'heading, as below. YAML frontmatter '
+                                  'heading, as below. '
+                                  '${dictionary == null || narrow ? '' : 'A word alone is enough: ${dictionary.name} can fill in the rest. '}'
+                                  'YAML frontmatter '
                                   'with vocabulary:, or plain YAML, '
                                   'works too.',
                                   style: theme.textTheme.bodySmall,
@@ -275,6 +282,47 @@ mixin _ScreenArea on _YamlImportViewStateBase {
             ),
           );
 
+          Widget fileTile(context, index) {
+            final file = _directoryFiles[index];
+            final skipped = file.preview.skippedWords.length;
+            final lesson = file.preview.lesson;
+            return Card(
+              margin: const EdgeInsets.symmetric(vertical: 4),
+              child: ListTile(
+                dense: true,
+                leading: Checkbox(
+                  value: _selectedDirectoryPaths.contains(file.sourceKey),
+                  onChanged: (checked) => setState(() {
+                    if (checked == true) {
+                      _selectedDirectoryPaths.add(file.sourceKey);
+                    } else {
+                      _selectedDirectoryPaths.remove(file.sourceKey);
+                    }
+                  }),
+                ),
+                title: Text(lesson.displayTitle),
+                subtitle: Text(
+                  // Its language, which the Language
+                  // field can decide.
+                  '${lesson.targetLanguage.toUpperCase()} · '
+                  '${lesson.effectiveUnitTitle ?? file.path} · '
+                  '${lesson.vocabularies.length} vocabulary items'
+                  '${switch (file.wordsWithoutMeaning.length) {
+                    0 => '',
+                    final count => ' · $count without a meaning',
+                  }}'
+                  '${skipped == 0 ? '' : ' · $skipped skipped'}'
+                  '${file.preview.wordsFromSection
+                      ? ' · no frontmatter: words read from ## Vocabulary'
+                      : file.preview.vocabularySection == null
+                      ? ''
+                      : ' · ## Vocabulary section will be removed; '
+                            'paste the file into the editor to move its words to the frontmatter'}',
+                ),
+              ),
+            );
+          }
+
           // A typed lesson's words scroll as one page, with its summary
           // and banners. Picked files, errors and an empty editor keep the
           // column below.
@@ -283,6 +331,8 @@ mixin _ScreenArea on _YamlImportViewStateBase {
                   preview: _previewResult!,
                   savedWords: _savedWords,
                   withoutCloze: _withoutCloze,
+                  fillPlaceOf: _fillPlaceOf,
+                  onChangeMeaning: _changeMeaning,
                   leading: [
                     // A phone's tab already names it.
                     if (!narrow) ...[
@@ -301,13 +351,16 @@ mixin _ScreenArea on _YamlImportViewStateBase {
                       _errorBox(theme, message),
                       const SizedBox(height: 12),
                     ],
+                    ..._fillBanners(canChange: true),
                     if (_previewResult!.vocabularySection != null)
                       _vocabularySectionWarning(theme, _previewResult!),
                   ],
                 )
-              : Padding(
-                  padding: const EdgeInsets.all(16),
-                  child: Column(
+              : _pageOf(
+                  // On a phone, what is said about the files can take the
+                  // whole screen: they scroll with it.
+                  tile: narrow && _directoryFiles.isNotEmpty ? fileTile : null,
+                  Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
@@ -360,6 +413,7 @@ mixin _ScreenArea on _YamlImportViewStateBase {
                         ),
 
                       if (_directoryFiles.isNotEmpty) ...[
+                        ..._fillBanners(canChange: false),
                         Row(
                           children: [
                             Expanded(
@@ -484,55 +538,13 @@ mixin _ScreenArea on _YamlImportViewStateBase {
                           ),
                         ),
                         const SizedBox(height: 8),
-                        Expanded(
-                          child: ListView.builder(
-                            itemCount: _directoryFiles.length,
-                            itemBuilder: (context, index) {
-                              final file = _directoryFiles[index];
-                              final lesson = file.preview.lesson;
-                              return Card(
-                                margin: const EdgeInsets.symmetric(vertical: 4),
-                                child: ListTile(
-                                  dense: true,
-                                  leading: Checkbox(
-                                    value: _selectedDirectoryPaths.contains(
-                                      file.sourceKey,
-                                    ),
-                                    onChanged: (checked) => setState(() {
-                                      if (checked == true) {
-                                        _selectedDirectoryPaths.add(
-                                          file.sourceKey,
-                                        );
-                                      } else {
-                                        _selectedDirectoryPaths.remove(
-                                          file.sourceKey,
-                                        );
-                                      }
-                                    }),
-                                  ),
-                                  title: Text(lesson.displayTitle),
-                                  subtitle: Text(
-                                    // Its language, which the Language
-                                    // field can decide.
-                                    '${lesson.targetLanguage.toUpperCase()} · '
-                                    '${lesson.effectiveUnitTitle ?? file.path} · '
-                                    '${lesson.vocabularies.length} vocabulary items'
-                                    '${switch (file.wordsWithoutMeaning.length) {
-                                      0 => '',
-                                      final count => ' · $count without a meaning',
-                                    }}'
-                                    '${file.preview.wordsFromSection
-                                        ? ' · no frontmatter: words read from ## Vocabulary'
-                                        : file.preview.vocabularySection == null
-                                        ? ''
-                                        : ' · ## Vocabulary section will be removed; '
-                                              'paste the file into the editor to move its words to the frontmatter'}',
-                                  ),
-                                ),
-                              );
-                            },
+                        if (!narrow)
+                          Expanded(
+                            child: ListView.builder(
+                              itemCount: _directoryFiles.length,
+                              itemBuilder: fileTile,
+                            ),
                           ),
-                        ),
                       ] else if (_previewResult != null) ...[
                         if (_previewResult!.vocabularySection != null)
                           _vocabularySectionWarning(theme, _previewResult!),
@@ -712,6 +724,30 @@ mixin _ScreenArea on _YamlImportViewStateBase {
       ),
     );
   }
+
+  /// [column] filling the page, or with [tile], scrolling with the picked
+  /// files' tiles under it.
+  Widget _pageOf(
+    Widget column, {
+    required Widget Function(BuildContext context, int index)? tile,
+  }) => tile == null
+      ? Padding(padding: const EdgeInsets.all(16), child: column)
+      : CustomScrollView(
+          key: const ValueKey('import-files-page'),
+          slivers: [
+            SliverPadding(
+              padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
+              sliver: SliverToBoxAdapter(child: column),
+            ),
+            SliverPadding(
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+              sliver: SliverList.builder(
+                itemCount: _directoryFiles.length,
+                itemBuilder: tile,
+              ),
+            ),
+          ],
+        );
 
   /// Says that [heading], such as `## Vocabularies`, is not read as a
   /// Vocabulary section.

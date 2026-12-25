@@ -770,6 +770,21 @@ mixin _ImportArea on _AppProviderState {
   bool hasLessonForFile(Lesson file) =>
       _importTarget(file).$1 != null || _regroupedLessonsFor(file).isNotEmpty;
 
+  /// The ids of the words in the saved lesson that importing [incoming]
+  /// would update. A dictionary fills a word in with the meaning it has
+  /// there, which may not be the likeliest one.
+  Set<String> savedWordIdsFor(Lesson incoming) {
+    final (lesson, _) = _importTarget(incoming);
+    return {
+      for (final lesson
+          in lesson == null ? _regroupedLessonsFor(incoming) : [lesson])
+        for (final vocab in lesson.vocabularies) ...[
+          vocab.id,
+          ...vocab.mergedFromIds,
+        ],
+    };
+  }
+
   /// The lessons *Regroup words* made from the folder [incoming] goes in,
   /// of its language when it says one ([Lesson.regroup]): those whose files were in its
   /// file folder, or with no file folder, those in its app folder. Empty

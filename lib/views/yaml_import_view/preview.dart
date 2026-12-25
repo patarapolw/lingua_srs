@@ -34,6 +34,7 @@ mixin _PreviewArea on _YamlImportViewStateBase {
         _sectionNewWords = const [];
         _nearMissHeading = null;
         _progressMessage = null;
+        _fillings = const [];
       });
       return;
     }
@@ -45,7 +46,7 @@ mixin _PreviewArea on _YamlImportViewStateBase {
     // Import stays enabled, and parses the text first if it is out of date
     // ([_parseNow]). Cleared folder results are the one thing to show now.
     _parsePending = true;
-    if (hadFiles) setState(() {});
+    if (hadFiles) setState(() => _fillings = const []);
     _parseTimer = Timer(
       const Duration(milliseconds: 300),
       () => _runParse(generation, text, nameParts.title, unitTitle),
@@ -61,15 +62,25 @@ mixin _PreviewArea on _YamlImportViewStateBase {
     String? unitTitle,
   ) async {
     try {
-      final parsed = await _parseLessonInBackground(
-        text,
-        title,
-        unitTitle,
-        allowMarkdown: !widget.vocabularyOnly,
-        language: _importLanguage,
-        languagePicked: _pickedLanguage != null,
-      );
+      Future<_TypedPreview> parse([Map<String, WordFill>? fills]) =>
+          _parseLessonInBackground(
+            text,
+            title,
+            unitTitle,
+            allowMarkdown: !widget.vocabularyOnly,
+            language: _importLanguage,
+            languagePicked: _pickedLanguage != null,
+            fills: fills,
+          );
+      var parsed = await parse();
       if (!mounted || generation != _parseGeneration) return;
+      var fillings = const <_WordFilling>[];
+      if (parsed.result.wordsToFill.isNotEmpty) {
+        fillings = await _fillingsOf([parsed.result]);
+        if (!mounted || generation != _parseGeneration) return;
+        parsed = await parse(_fillsFor(parsed.result, fillings));
+        if (!mounted || generation != _parseGeneration) return;
+      }
       final provider = context.read<AppProvider?>();
       final savedWords =
           provider?.savedWordsAmong(parsed.result.lesson.vocabularies) ??
@@ -82,6 +93,7 @@ mixin _PreviewArea on _YamlImportViewStateBase {
           const <String>{};
       setState(() {
         _markWordsUpdated();
+        _fillings = fillings;
         _savedWords = savedWords;
         _withoutCloze = withoutCloze;
         _errorMessage = null;
@@ -105,6 +117,7 @@ mixin _PreviewArea on _YamlImportViewStateBase {
           !needsVocabulary && error is LessonLanguageUnknownException;
       setState(() {
         _markWordsUpdated();
+        _fillings = const [];
         _needsVocabulary = needsVocabulary;
         _languageUnknown = languageUnknown;
         _errorMessage = needsVocabulary || languageUnknown

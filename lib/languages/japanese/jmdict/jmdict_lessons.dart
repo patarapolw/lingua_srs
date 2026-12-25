@@ -8,6 +8,7 @@ import '../../../models/lesson.dart';
 import '../../../models/vocab_item.dart';
 import '../../../models/vocab_merge_record.dart';
 import '../../../services/dictionary/dictionary_platform.dart';
+import '../../../services/dictionary/word_fill.dart';
 import '../../../services/lesson/dictionary_lessons.dart';
 import '../../../services/lesson/import_duplicates.dart';
 import '../../language_support.dart';
@@ -132,6 +133,50 @@ abstract final class JmdictLessons {
       reviews: 0,
       language: 'ja',
     );
+  }
+
+  /// What [entries] have for [word], a word a lesson lists alone, the
+  /// likeliest meaning first: the most common words, then their later
+  /// meanings. A word the lesson writes in kana can be one JMdict gives in
+  /// kanji (はし is 橋, 箸 or 端), after one usually written in kana that is
+  /// as common. A reading or kanji the lesson gives has to be the word's.
+  static List<WordFill> fills(
+    WordToFill word,
+    List<JmdictEntry> entries,
+    List<JmdictTag> tags,
+  ) {
+    final labels = {for (final tag in tags) tag.code: tag.label};
+    final normalize = LanguageSupport.of('ja').normalizeReading;
+    final kanji = word.forms['kanji'] ?? '';
+    final found = <(int, WordFill)>[];
+    for (final entry in entries) {
+      final inKanji = word.word == entry.kanji;
+      if (!inKanji && word.word != entry.kana) continue;
+      if (word.reading.isNotEmpty &&
+          normalize(word.reading) != normalize(entry.kana)) {
+        continue;
+      }
+      if (!inKanji && kanji.isNotEmpty && kanji != entry.kanji) continue;
+      for (final (place, sense) in entry.senses.indexed) {
+        final yaml = _yaml(entry, sense, labels)
+          ..remove('target')
+          ..remove('reading')
+          ..remove('kanji');
+        if (inKanji) {
+          yaml['reading'] = entry.kana;
+        } else if (entry.kanji.isNotEmpty) {
+          yaml['kanji'] = entry.kanji;
+        }
+        found.add((
+          JmdictRank.order(entry.rank, laterSense: place > 0) +
+              (inKanji || _inKana(entry, sense) ? 0 : 250) +
+              // 人 alone is a person, before the ending of 日本人.
+              (section(sense) == 'affixes' ? 250 : 0),
+          WordFill(entry: yaml, section: section(sense)),
+        ));
+      }
+    }
+    return DictionaryLessons.inOrder(found);
   }
 
   /// Whether [sense] is usually written in kana (`uk`).

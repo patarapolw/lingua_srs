@@ -1,4 +1,5 @@
 import '../language_ai_questions.dart';
+import '../../services/dictionary/tag_dictionary.dart';
 import '../language_support.dart';
 import '../pleco/pleco_variety.dart';
 import '../reading_check.dart';
@@ -104,6 +105,10 @@ class MandarinSupport extends LanguageSupport {
 
   @override
   String get readingKey => 'pinyin';
+
+  @override
+  TagDictionary? wordDictionary(String language) =>
+      WiktionaryDictionary(switchKey(language));
 
   /// Pleco's flashcard exports ([PlecoVariety]), and Wiktionary, which makes
   /// lessons of the words that have the tags picked ([WiktionaryView]), in

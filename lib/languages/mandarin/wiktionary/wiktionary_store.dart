@@ -44,6 +44,12 @@ class WiktionaryStore
   WiktionaryEntry Function(List<Object?> row, WiktionaryHeader header)
   get readEntry => _entry;
 
+  @override
+  Iterable<String> Function(List<Object?> row) get readWords => _words;
+
+  static Iterable<String> _words(List<Object?> row) =>
+      row.take(2).cast<String>();
+
   static WiktionaryEntry _entry(List<Object?> row, WiktionaryHeader header) =>
       WiktionaryFormat.entry(row, header.tags);
 }

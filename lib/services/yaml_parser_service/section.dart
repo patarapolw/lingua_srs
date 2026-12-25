@@ -35,7 +35,7 @@ Map<String, Object> _sectionWordYaml(
       LanguageSupport.of(targetLanguage).readingKey: _formYaml(word.reading),
     for (final MapEntry(:key, :value) in word.forms.entries)
       if (value.isNotEmpty && value != word.word) key: _formYaml(value),
-    'meaning': word.meaning,
+    if (word.meaning.isNotEmpty) 'meaning': word.meaning,
     'notes': ?_sectionNotesValue(notes),
     if (examples.isNotEmpty) 'examples': examples,
   };
@@ -86,10 +86,12 @@ String _vocabularySectionText(String match) => match
 VocabularySectionReading _parseVocabularySection(
   String section, {
   required String targetLanguage,
+  bool Function(WordToFill word)? takeBare,
 }) {
   final language = targetLanguage.trim().toLowerCase();
   final words = <SectionWord>[];
   final unread = <String>[];
+  final withoutMeaning = <WordToFill>[];
   final kept = <String>[];
   var current = 'words';
   String? heading;
@@ -107,16 +109,34 @@ VocabularySectionReading _parseVocabularySection(
 
   SectionWord? entry;
   var entryIndent = 0;
+  // Whether [entry] is a bare word that was not taken: the lines under it
+  // are kept with it.
+  var skipped = false;
   SectionExample? example;
   var exampleIndent = 0;
   List<String?>? columns;
   String? pendingHeader;
   var inTable = false;
 
+  /// Whether [word], which has no meaning, is to be read as a word.
+  bool takes(SectionWord word) {
+    final asked = _wordToFillOf(
+      _sectionWordYaml(word, targetLanguage: language),
+      _LessonKeys(),
+      LanguageSupport.of(language),
+    );
+    if (asked == null) return false;
+    if (takeBare?.call(asked) ?? false) return true;
+    withoutMeaning.add(asked);
+    return false;
+  }
+
   void addRow(String line, List<String?>? roles) {
     final row = _tableRow(line, roles, current, language);
     if (row == null) {
       unread.add(line);
+      keep(line);
+    } else if (row.meaning.isEmpty && !takes(row)) {
       keep(line);
     } else {
       words.add(row);
@@ -172,7 +192,13 @@ VocabularySectionReading _parseVocabularySection(
 
     final item = _listItem.firstMatch(line);
     final text = item?[1] ?? line;
-    if (entry != null && indent > entryIndent) {
+    if (entry != null &&
+        indent > entryIndent &&
+        !(item != null && _isOwnWord(entry, item[1]!, current, language))) {
+      if (skipped) {
+        keep(raw.trimRight());
+        continue;
+      }
       if (example != null && indent > exampleIndent) {
         final note = _labelled(_noteLabel, text);
         if (note == null && example.translation.isEmpty) {
@@ -189,13 +215,20 @@ VocabularySectionReading _parseVocabularySection(
     }
     entry = null;
     example = null;
+    skipped = false;
     final parsed = item == null
         ? null
-        : _entryLine(item[1]!, current, language);
+        : _entryLine(item[1]!, current, language) ??
+              _bareWord(item[1]!, current, language);
     if (parsed != null) {
-      words.add(parsed);
       entry = parsed;
       entryIndent = indent;
+      skipped = parsed.meaning.isEmpty && !takes(parsed);
+      if (skipped) {
+        keep(raw.trimRight());
+      } else {
+        words.add(parsed);
+      }
       continue;
     }
     if (item != null) unread.add(line);
@@ -205,6 +238,7 @@ VocabularySectionReading _parseVocabularySection(
   return VocabularySectionReading(
     words: words,
     unread: unread,
+    withoutMeaning: withoutMeaning,
     notes: kept.join('\n').trim(),
   );
 }
@@ -294,6 +328,54 @@ SectionWord? _entryLine(String text, String section, String language) {
     forms: head.forms,
     notes: head.notes,
   );
+}
+
+/// A list item with a word alone, `WORD (forms…)`, whose meaning is left to a
+/// dictionary. Null for prose: a sentence, or text that isn't in the script
+/// of [language] when it has one of its own.
+SectionWord? _bareWord(String text, String section, String language) {
+  final head = _wordAndForms(
+    text.replaceFirst(RegExp(r'(?:\s*[—–：]|\s+[=-]|\s*:)+\s*$'), ''),
+    language,
+  );
+  if (head.word.isEmpty ||
+      RegExp(r'[。！？!?]|\.$').hasMatch(head.word) ||
+      !_inScriptOf(language, head.word)) {
+    return null;
+  }
+  return SectionWord(
+    section: section,
+    word: head.word,
+    meaning: '',
+    reading: head.reading,
+    forms: head.forms,
+    notes: head.notes,
+  );
+}
+
+/// Whether [text] has the script of [language], or that language has none
+/// that tells it apart.
+bool _inScriptOf(String language, String text) =>
+    LanguageSupport.of(language).detectedAs.isEmpty ||
+    LanguageSupport.detect([text]) != null;
+
+/// Whether [text], a list item under the bare word [entry], is a word of its
+/// own, as in a list grouped under *Food*, rather than a note or an example
+/// of it.
+bool _isOwnWord(
+  SectionWord entry,
+  String text,
+  String section,
+  String language,
+) {
+  if (entry.meaning.isNotEmpty ||
+      _labelled(_noteLabel, text) != null ||
+      _labelled(_exampleLabel, text) != null ||
+      _exampleText(text, entry, language) != null) {
+    return false;
+  }
+  final own = _entryLine(text, section, language);
+  return own != null && _inScriptOf(language, own.word);
 }
 
 /// A word and the bracketed groups after it, sorted into its reading,

@@ -1,6 +1,8 @@
 // The import screen (lib/views/yaml_import_view.dart).
 
+import crypto from 'node:crypto';
 import fs from 'node:fs';
+import zlib from 'node:zlib';
 import { expect } from '../../support/app.mjs';
 import { profiles } from '../../support/profiles.mjs';
 
@@ -362,7 +364,102 @@ async function dictionaryRules(app) {
   expect(cut.length === 0, `past the screen's edge:\n  ${[...new Set(cut)].join('\n  ')}`);
 }
 
+/// Offers a JMdict of a few words, one of them (はし) three words written
+/// alike.
+async function offerWords(app) {
+  const tags = [['any-verb', 'partOfSpeech', 'verb (any)'], ['v1', 'partOfSpeech', 'Ichidan verb'], ['n', 'partOfSpeech', 'noun'], ['uk', 'usage', 'usually written in kana']];
+  const words = [
+    [1, '食べる', 'たべる', 25, [[0, 1], 'to eat', [101, '食べた', '昨日、寿司を食べた。', 'I ate sushi yesterday.']], [[0, 1], 'to live on (e.g. a salary); to live off; to subsist on']],
+    [2, '寿司', 'すし', 35, [[2, 3], 'sushi']],
+    [3, '橋', 'はし', 5, [[2], 'bridge']],
+    [4, '箸', 'はし', 19, [[2], 'chopsticks']],
+    [5, '端', 'はし', 20, [[2], 'end (e.g. of street)', 'tip', 'point', 'edge', 'margin'], [[2], 'beginning']],
+  ];
+  const file = zlib.gzipSync(
+    [{ format: 2, date: '2026-12-24', entries: words.length, tags }, words].map((line) => JSON.stringify(line)).join('\n'),
+  );
+  await app.page.route('**/dictionaries/jmdict.jsonl.gz', (route) =>
+    route.fulfill({ body: file, contentType: 'application/gzip' }));
+  await app.page.route('**/dictionaries/jmdict.json', (route) =>
+    route.fulfill({
+      json: {
+        format: 2,
+        date: '2026-12-24',
+        bytes: file.length,
+        sha256: crypto.createHash('sha256').update(file).digest('hex'),
+      },
+    }));
+}
+
+/// Words listed without a meaning: the placeholder that shows one, the
+/// banner offering JMdict, the words it fills in and the one skipped, the
+/// list of a word's meanings and another picked; then a file with such
+/// words, and a Spanish lesson, which has no dictionary. Screenshots each,
+/// and fails if one never shows or anything reaches past the window's edge.
+async function dictionaryFill(app) {
+  await offerWords(app);
+  const narrow = app.page.viewportSize().width < 700;
+  const cut = [];
+  const shot = async (name) => {
+    await app.page.waitForTimeout(500);
+    await app.shot(name);
+    cut.push(...(await app.overflowing()));
+  };
+  // Beside its scrolling list of words, the banner's text is a label.
+  const says = (text) =>
+    app.page.getByLabel(text).or(app.page.getByText(text)).first().waitFor({ timeout: 10000 });
+  await app.tap('Add Lessons');
+  await app.tap(/^Language/, { settle: 800 });
+  await app.tap(/^Japanese/, { role: 'menuitem', settle: 800 });
+  await shot('placeholder');
+  const opener = app.button('Tap to write Markdown');
+  const at = await opener.boundingBox();
+  const type = async (text) => {
+    if (app.touch) await app.page.touchscreen.tap(at.x + 40, at.y + 40);
+    else await app.page.mouse.click(at.x + 40, at.y + 40);
+    await app.page.waitForTimeout(500);
+    await app.page.keyboard.press('Control+A');
+    await app.page.keyboard.insertText(text);
+    await app.page.waitForTimeout(1500);
+    if (narrow) await app.tap('Words', { role: 'tab', exact: true, settle: 1000 });
+  };
+  await app.tap('Tap to write Markdown');
+  const lesson = '# 食事\n\n## Vocabulary\n\n- はし\n- 食べる\n- すし\n- 食事する\n- 水 - water\n';
+  await type(lesson);
+  await app.button(/^Download JMdict \(/).waitFor();
+  await shot('offered');
+  await app.tap(/^Download JMdict/, { settle: 0 });
+  await says(/3 words were filled in from JMdict/);
+  await shot('filled');
+  await app.tap('Change meaning (1 of 4)', { settle: 800 });
+  await app.text('Meaning of はし');
+  await shot('meanings');
+  await app.tap(/chopsticks/, { settle: 1500 });
+  await app.button('Change meaning (2 of 4)').waitFor();
+  await shot('changed');
+
+  if (narrow) await app.tap('Editor', { role: 'tab', exact: true, settle: 1000 });
+  await type('---\ntarget: es\nvocabulary:\n  nouns:\n    - gato\n    - target: perro\n      meaning: dog\n---\n# Animales\n');
+  await says(/no dictionary of Spanish/);
+  await shot('no-dictionary');
+
+  const [chooser] = await Promise.all([
+    app.page.waitForEvent('filechooser'),
+    app.tap(narrow ? 'Import Markdown, YAML' : 'Files'),
+  ]);
+  await chooser.setFiles([{ name: 'meal.md', mimeType: 'text/markdown', buffer: Buffer.from(lesson) }]);
+  await says(/likeliest meaning was taken/);
+  await shot('files');
+  expect(cut.length === 0, `past the screen's edge:\n  ${[...new Set(cut)].join('\n  ')}`);
+}
+
 export const checks = {
+  'phone-dictionary-fill': dictionaryFill,
+  'phone-dark-dictionary-fill': dictionaryFill,
+  'fold-dictionary-fill': dictionaryFill,
+  'fold-side-dictionary-fill': dictionaryFill,
+  'desktop-dictionary-fill': dictionaryFill,
+  'desktop-dark-dictionary-fill': dictionaryFill,
   'phone-dictionary-rules': dictionaryRules,
   'phone-dark-dictionary-rules': dictionaryRules,
   'fold-dictionary-rules': dictionaryRules,

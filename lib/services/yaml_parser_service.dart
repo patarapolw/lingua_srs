@@ -11,6 +11,7 @@ import '../models/lesson.dart';
 import '../models/vocab_item.dart';
 import '../models/sentence.dart';
 import '../models/srs_card.dart';
+import 'dictionary/word_fill.dart';
 import 'lesson/lesson_links.dart';
 
 part 'yaml_parser_service/results.dart';
@@ -98,6 +99,12 @@ class YamlParserService {
   /// false says [language] is only the one the app shows
   /// ([LanguageSupport.settle]). With none of them it throws a
   /// [LessonLanguageUnknownException] (#296).
+  ///
+  /// [fills] are a dictionary's entries for the words the lesson gives no
+  /// meaning ([YamlParseResult.wordsToFill]), by [WordToFill.key]: those
+  /// words are filled in, and the others without a meaning are left out.
+  /// Without [fills], frontmatter entries without a meaning are read as they
+  /// are, and bare words of a `## Vocabulary` section are not read.
   static YamlParseResult parseLessonYaml(
     String yamlString, {
     String? defaultTitle,
@@ -106,6 +113,7 @@ class YamlParserService {
     String? sourcePath,
     String? language,
     bool languagePicked = true,
+    Map<String, WordFill>? fills,
   }) => _parseLessonYaml(
     yamlString,
     defaultTitle: defaultTitle,
@@ -114,6 +122,7 @@ class YamlParserService {
     sourcePath: sourcePath,
     language: language,
     languagePicked: languagePicked,
+    fills: fills,
   );
 
   /// Whether [markdown], text without frontmatter, is a lesson read from
@@ -217,11 +226,18 @@ class YamlParserService {
   /// .vocabularySection]) without an AI, by the rules in
   /// docs/lesson-format.md (*Reading a Vocabulary section*): list items
   /// and table rows, with readings, other written forms, notes and examples. [targetLanguage] is the lesson's (`zh-TW`,
-  /// `ko`), which decides what a bracketed form after a word is.
+  /// `ko`), which decides what a bracketed form after a word is. A word
+  /// listed without a meaning is read as one only when [takeBare] says so,
+  /// as when a dictionary has it.
   static VocabularySectionReading parseVocabularySection(
     String section, {
     required String targetLanguage,
-  }) => _parseVocabularySection(section, targetLanguage: targetLanguage);
+    bool Function(WordToFill word)? takeBare,
+  }) => _parseVocabularySection(
+    section,
+    targetLanguage: targetLanguage,
+    takeBare: takeBare,
+  );
 
   /// [sentence] with the first place [word] (or one of its [alternatives]
   /// forms) is in it marked in `**`, or null when it is not in it. For a

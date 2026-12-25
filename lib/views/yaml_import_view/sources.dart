@@ -107,6 +107,30 @@ mixin _SourcesArea on _YamlImportViewStateBase {
     return languages.isEmpty ? null : languages;
   }
 
+  /// What a dictionary has for the words without a meaning of the files of
+  /// [result], by source key, to read those files again with. A lesson made
+  /// from a dictionary or another app's export is imported as it is (#412).
+  /// Null when there is nothing to read again; [_fillings] says what the
+  /// dictionaries did.
+  Future<Map<String, Map<String, WordFill>>?> _fillFiles(
+    MarkdownDirectoryResult result,
+  ) async {
+    final files = [
+      for (final file in result.imports)
+        if (!file.fromDictionary && file.preview.wordsToFill.isNotEmpty) file,
+    ];
+    if (files.isEmpty) return null;
+    final fillings = await _fillingsOf([
+      for (final file in files) file.preview,
+    ]);
+    if (!mounted) return null;
+    _fillings = fillings;
+    return {
+      for (final file in files)
+        file.sourceKey: _fillsFor(file.preview, fillings),
+    };
+  }
+
   /// Reads [sources] and lists their lessons, all checked at first with
   /// [checkAll] and none without: *Import from* checks them all, whatever
   /// its entry is, and picked files none, whatever their format is.
@@ -124,6 +148,7 @@ mixin _SourcesArea on _YamlImportViewStateBase {
       _previewText = null;
       _parsePending = false;
       _directoryFiles = [];
+      _fillings = const [];
       _directoryErrors = [];
       _directorySkipped = 0;
       _directorySkippedPaths = [];
@@ -173,6 +198,18 @@ mixin _SourcesArea on _YamlImportViewStateBase {
           exportLanguage: _importLanguage,
           reimport: lessonless,
           languages: languages,
+        );
+      }
+      if (!mounted) return;
+      final fills = await _fillFiles(parseResult);
+      if (fills != null) {
+        parseResult = await _parsePickedMarkdownSourcesInBackground(
+          sources,
+          importedSources,
+          exportLanguage: _importLanguage,
+          reimport: lessonless,
+          languages: languages ?? const {},
+          fills: fills,
         );
       }
       if (!mounted) return;
@@ -304,6 +341,7 @@ mixin _SourcesArea on _YamlImportViewStateBase {
       _previewText = null;
       _parsePending = false;
       _directoryFiles = [];
+      _fillings = const [];
       _directoryErrors = [];
       _directorySkipped = 0;
       _directorySkippedPaths = [];
@@ -348,6 +386,7 @@ mixin _SourcesArea on _YamlImportViewStateBase {
     Future<MarkdownDirectoryResult> read([
       Set<String> reimport = const {},
       Map<String, String> languages = const {},
+      Map<String, Map<String, WordFill>> fills = const {},
     ]) async => _combineMarkdownDirectoryResults([
       if (markdownPaths.isNotEmpty)
         await _parseMarkdownDirectoryInBackground(
@@ -356,6 +395,7 @@ mixin _SourcesArea on _YamlImportViewStateBase {
           importedSources,
           reimport: reimport,
           languages: languages,
+          fills: fills,
         ),
       if (files.isNotEmpty)
         await _parsePickedMarkdownSourcesInBackground(
@@ -364,6 +404,7 @@ mixin _SourcesArea on _YamlImportViewStateBase {
           exportLanguage: _importLanguage,
           reimport: reimport,
           languages: languages,
+          fills: fills,
         ),
     ]);
     var result = await read();
@@ -373,6 +414,11 @@ mixin _SourcesArea on _YamlImportViewStateBase {
     if (!mounted) return;
     final languages = await _languagesForUnknown(result);
     if (languages != null) result = await read(lessonless, languages);
+    if (!mounted) return;
+    final fills = await _fillFiles(result);
+    if (fills != null) {
+      result = await read(lessonless, languages ?? const {}, fills);
+    }
     if (!mounted) return;
     matchExportedWords(context.read<AppProvider>(), result.imports);
     _reportUnknownLanguage(result);

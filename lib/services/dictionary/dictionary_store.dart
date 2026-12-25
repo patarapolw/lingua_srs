@@ -78,6 +78,10 @@ abstract class DictionaryStore<H, I, E> {
   /// Reads an entry of the file, as JSON ([DictionaryFile.rows]).
   E Function(List<Object?> row, H header) get readEntry;
 
+  /// How an entry of the file writes its word, as JSON: in kanji and in
+  /// kana, say. A static function, as [readHeader] is.
+  Iterable<String> Function(List<Object?> row) get readWords;
+
   /// The kept file, or null when it isn't downloaded.
   @protected
   Future<Uint8List?> read() => platform.readDictionary(file);
@@ -156,7 +160,40 @@ abstract class DictionaryStore<H, I, E> {
     return _entries(bytes, places, readHeader, readEntry);
   }
 
+  /// The entries of [words], in the file's order, with the file's header, or
+  /// null when it isn't downloaded. Reads the whole file, however few the
+  /// words: ask for all of a lesson's at once.
+  Future<(H, List<E>)?> find(Set<String> words) async {
+    final bytes = await read();
+    if (bytes == null) return null;
+    return _find(bytes, words, readHeader, readEntry, readWords);
+  }
+
   // Static, so that the isolate they run in gets only what they are given.
+  static Future<(H, List<E>)> _find<H, E>(
+    Uint8List bytes,
+    Set<String> words,
+    H Function(String line) readHeader,
+    E Function(List<Object?> row, H header) readEntry,
+    Iterable<String> Function(List<Object?> row) readWords,
+  ) => platform.inBackground(() async {
+    final lines = DictionaryFile.lines(await platform.gunzip(bytes)).iterator;
+    if (!lines.moveNext()) {
+      throw const FormatException('The dictionary\'s file is empty.');
+    }
+    final header = readHeader(lines.current);
+    final found = <E>[];
+    while (lines.moveNext()) {
+      for (final row in DictionaryFile.rows(lines.current)) {
+        if (readWords(row).any(words.contains)) {
+          found.add(readEntry(row, header));
+        }
+      }
+      await _pause();
+    }
+    return (header, found);
+  });
+
   static Future<I> _index<I>(
     Uint8List bytes,
     DictionaryLines<I> Function() newIndex,

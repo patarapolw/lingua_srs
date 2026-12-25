@@ -9,10 +9,12 @@ import '../../../models/lesson.dart';
 import '../../../models/vocab_item.dart';
 import '../../../models/vocab_merge_record.dart';
 import '../../../services/dictionary/dictionary_platform.dart';
+import '../../../services/dictionary/word_fill.dart';
 import '../../../services/lesson/dictionary_lessons.dart';
 import '../../../services/lesson/import_duplicates.dart';
 import '../../language_support.dart';
 import '../mandarin_support.dart';
+import '../pinyin.dart';
 import 'wiktionary_data.dart';
 import 'wiktionary_index.dart';
 
@@ -165,6 +167,71 @@ abstract final class WiktionaryLessons {
       reviews: 0,
       language: language,
     );
+  }
+
+  /// What [entries] have for [word], a word a lesson in [language] lists
+  /// alone, in either script, the likeliest meaning first. Of a character's
+  /// readings, the one with the most meanings comes first: Wiktionary has no
+  /// frequencies, and its levels can be on the rarer one (好 *hào*). Of a
+  /// longer word's, the one with a level does (东西 *dōngxi*). Pinyin
+  /// the lesson gives has to be the word's, but for its tones when no
+  /// reading has the same (*xuésheng* for *xuéshēng*).
+  static List<WordFill> fills(
+    WordToFill word,
+    List<WiktionaryEntry> entries,
+    String language,
+    List<WiktionaryTag> tags,
+  ) {
+    final labels = {for (final tag in tags) tag.code: tag.label};
+    var read = [
+      for (final entry in entries)
+        if (word.word == entry.traditional || word.word == _simplified(entry))
+          entry,
+    ];
+    if (word.reading.isNotEmpty) {
+      List<WiktionaryEntry> matching(String Function(String pinyin) plain) => [
+        for (final entry in read)
+          if ({
+            plain(entry.pinyin),
+            plain(entry.taiwanPinyin),
+          }.contains(plain(word.reading)))
+            entry,
+      ];
+      final exact = matching(
+        (pinyin) =>
+            LanguageSupport.of('zh')
+                .normalizeReading(Pinyin.toToneMarks(pinyin)),
+      );
+      read = exact.isNotEmpty ? exact : matching(Pinyin.toneless);
+    }
+    // Two traditional words can share a simplified form (后 for 後 and 后):
+    // the one the lesson names, when it does.
+    final traditional = word.forms['traditional'] ?? '';
+    if (read.any((entry) => entry.traditional == traditional)) {
+      read.removeWhere((entry) => entry.traditional != traditional);
+    }
+    return DictionaryLessons.inOrder([
+      for (final entry in read)
+        for (final (place, sense) in entry.senses.indexed)
+          (
+            (place > 0 ? 10000 : 0) +
+                (word.word.runes.length > 1 ? entry.rank * 1000 : 0) -
+                min(entry.senses.length, 999),
+            WordFill(
+              entry: _yaml(entry, sense, language, labels)
+                ..remove('target')
+                ..remove('simplified')
+                ..remove('traditional')
+                ..addAll({
+                  if (word.word != entry.traditional)
+                    'traditional': entry.traditional
+                  else if (word.word != _simplified(entry))
+                    'simplified': _simplified(entry),
+                }),
+              section: section(sense),
+            ),
+          ),
+    ]);
   }
 
   static String _simplified(WiktionaryEntry entry) =>

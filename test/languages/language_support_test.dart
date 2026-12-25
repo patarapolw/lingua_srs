@@ -47,6 +47,19 @@ void main() {
     }
   });
 
+  test('with a dictionary, the import example lists one word alone', () {
+    for (final language in LanguageSupport.official) {
+      final support = LanguageSupport.of(language);
+      expect(support.wordDictionary(language), isNotNull, reason: language);
+      final parsed = YamlParserService.parseLessonYaml(
+        support.lessonExample(language).markdownWithBareWord('JMdict'),
+        language: language,
+      );
+      expect(parsed.wordsToFill, hasLength(1), reason: language);
+      expect(parsed.lesson.vocabularies, hasLength(2), reason: language);
+    }
+  });
+
   group('LanguageSupport.of', () {
     test('finds a language by its code, with or without a region', () {
       expect(LanguageSupport.of('ko'), isA<KoreanSupport>());

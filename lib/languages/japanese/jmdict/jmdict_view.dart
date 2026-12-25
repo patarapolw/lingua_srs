@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../models/vocab_merge_record.dart';
 import '../../../services/dictionary/tag_dictionary.dart';
+import '../../../services/dictionary/word_fill.dart';
 import '../../../views/dictionary_tags_view.dart';
 import '../../language_support.dart';
 import 'jmdict_data.dart';
@@ -79,6 +80,17 @@ class JmdictDictionary
 
   @override
   JmdictStore get store => JmdictStore.instance;
+
+  @override
+  Future<Map<String, List<WordFill>>?> lookUp(List<WordToFill> words) async {
+    final found = await store.find({for (final word in words) word.word});
+    if (found == null) return null;
+    final (header, entries) = found;
+    return {
+      for (final word in words)
+        word.key: JmdictLessons.fills(word, entries, header.tags),
+    };
+  }
 
   @override
   Future<List<(JmdictEntry, JmdictSense)>> newWords(

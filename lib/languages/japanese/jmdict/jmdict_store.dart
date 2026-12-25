@@ -46,6 +46,12 @@ class JmdictStore
   JmdictEntry Function(List<Object?> row, JmdictHeader header) get readEntry =>
       _entry;
 
+  @override
+  Iterable<String> Function(List<Object?> row) get readWords => _words;
+
+  static Iterable<String> _words(List<Object?> row) =>
+      row.take(3).skip(1).cast<String>();
+
   static JmdictEntry _entry(List<Object?> row, JmdictHeader header) =>
       JmdictFormat.entry(row, header.tags);
 }

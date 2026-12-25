@@ -303,6 +303,7 @@ Future<_TypedPreview> _parseLessonInBackground(
   bool allowMarkdown = true,
   String? language,
   bool languagePicked = true,
+  Map<String, WordFill>? fills,
 }) => _inBackground(() {
   final result = YamlParserService.parseLessonYaml(
     text,
@@ -311,6 +312,7 @@ Future<_TypedPreview> _parseLessonInBackground(
     allowMarkdown: allowMarkdown,
     language: language,
     languagePicked: languagePicked,
+    fills: fills,
   );
   final sectionText = result.vocabularySection;
   final section = sectionText == null
@@ -318,6 +320,7 @@ Future<_TypedPreview> _parseLessonInBackground(
       : YamlParserService.parseVocabularySection(
           sectionText,
           targetLanguage: result.lesson.targetLanguage,
+          takeBare: _bareWordsOf(result),
         );
   return _TypedPreview(
     result: result,
@@ -333,12 +336,28 @@ Future<_TypedPreview> _parseLessonInBackground(
   );
 });
 
+/// Which words without a meaning in the `## Vocabulary` section of [parsed]
+/// are read as words when the section is moved into the frontmatter. Those a
+/// dictionary filled in; or beside a frontmatter, whose lesson leaves the
+/// section out, all of them when their language has a dictionary to look
+/// them up in once they are moved.
+bool Function(WordToFill word) _bareWordsOf(YamlParseResult parsed) {
+  if (parsed.wordsFromSection) {
+    final skipped = {for (final word in parsed.skippedWords) word.key};
+    return (word) => !skipped.contains(word.key);
+  }
+  final language = parsed.lesson.targetLanguage;
+  final has = LanguageSupport.of(language).wordDictionary(language) != null;
+  return (_) => has;
+}
+
 Future<MarkdownDirectoryResult> _parseMarkdownDirectoryInBackground(
   List<String> paths,
   List<String> directoryPaths,
   Map<String, String> importedSources, {
   Set<String> reimport = const {},
   Map<String, String> languages = const {},
+  Map<String, Map<String, WordFill>> fills = const {},
 }) => _inBackground(
   () => parseMarkdownFiles(
     paths,
@@ -346,6 +365,7 @@ Future<MarkdownDirectoryResult> _parseMarkdownDirectoryInBackground(
     importedSources,
     reimport: reimport,
     languages: languages,
+    fills: fills,
   ),
 );
 
@@ -354,6 +374,7 @@ Future<MarkdownDirectoryResult> _parsePickedMarkdownSourcesInBackground(
   Map<String, String> importedSources, {
   Set<String> reimport = const {},
   Map<String, String> languages = const {},
+  Map<String, Map<String, WordFill>> fills = const {},
   String? exportLanguage,
 }) => PerfLog.time(
   'import.read',
@@ -363,6 +384,7 @@ Future<MarkdownDirectoryResult> _parsePickedMarkdownSourcesInBackground(
       importedSources,
       reimport: reimport,
       languages: languages,
+      fills: fills,
       exportLanguage: exportLanguage,
     ),
   ),
@@ -389,12 +411,15 @@ Set<String> _lessonlessFiles(
 /// unless its source key is in [reimport]. [languages] gives the language,
 /// by source key, of files that don't say or show their own, and
 /// [exportLanguage] the one the import screen shows, which says the region
-/// of another app's export.
+/// of another app's export. [fills] gives, by source key, what a dictionary
+/// has for a file's words without a meaning
+/// ([YamlParserService.parseLessonYaml]).
 MarkdownDirectoryResult parsePickedMarkdownSources(
   List<PickedMarkdownSource> sources,
   Map<String, String> importedSources, {
   Set<String> reimport = const {},
   Map<String, String> languages = const {},
+  Map<String, Map<String, WordFill>> fills = const {},
   String? exportLanguage,
 }) {
   final unknownLanguage = <UnknownLanguageFile>[];
@@ -457,6 +482,7 @@ MarkdownDirectoryResult parsePickedMarkdownSources(
         defaultUnitTitle: unit,
         sourcePath: hierarchyPath ?? path,
         language: languages[sourceKey],
+        fills: fills[sourceKey],
       );
       if (preview.languageFromScript) {
         scriptLanguage.add((
@@ -601,13 +627,15 @@ MarkdownDirectoryResult parsePickedMarkdownSources(
 /// Reads the Markdown files at [paths], found under [directoryPaths]. A file
 /// that has not changed since it was imported is counted, not offered,
 /// unless its source key is in [reimport]. [languages] gives the language,
-/// by source key, of files that don't say or show their own.
+/// by source key, of files that don't say or show their own, and [fills] what
+/// a dictionary has for their words, as in [parsePickedMarkdownSources].
 MarkdownDirectoryResult parseMarkdownFiles(
   List<String> paths,
   List<String> directoryPaths,
   Map<String, String> importedSources, {
   Set<String> reimport = const {},
   Map<String, String> languages = const {},
+  Map<String, Map<String, WordFill>> fills = const {},
 }) {
   final unknownLanguage = <UnknownLanguageFile>[];
   final scriptLanguage = <ScriptLanguageFile>[];
@@ -677,6 +705,7 @@ MarkdownDirectoryResult parseMarkdownFiles(
         defaultUnitTitle: _unitTitleForPath(relativePath),
         sourcePath: relativePath,
         language: languages[markdownSourceKey(path)],
+        fills: fills[markdownSourceKey(path)],
       );
       if (preview.languageFromScript) {
         scriptLanguage.add((

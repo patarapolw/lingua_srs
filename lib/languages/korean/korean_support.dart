@@ -1,6 +1,7 @@
 import 'package:unorm_dart/unorm_dart.dart' as unorm;
 
 import '../language_ai_questions.dart';
+import '../../services/dictionary/tag_dictionary.dart';
 import '../language_support.dart';
 import '../word_in_sentence.dart';
 import 'korean_ai_questions.dart';
@@ -17,6 +18,9 @@ class KoreanSupport extends LanguageSupport {
 
   /// Whether [text] has Hangul in it.
   static bool isWrittenIn(String text) => Scripts.hangul.hasMatch(text);
+
+  @override
+  TagDictionary wordDictionary(String language) => KrdictDictionary();
 
   /// The Korean Basic Dictionary makes lessons of the words that have the
   /// tags picked ([KrdictView]).

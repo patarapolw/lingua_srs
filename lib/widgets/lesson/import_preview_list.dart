@@ -24,6 +24,8 @@ class ImportPreviewList extends StatelessWidget {
     required this.preview,
     required this.savedWords,
     this.withoutCloze = const {},
+    this.fillPlaceOf,
+    this.onChangeMeaning,
     this.leading = const [],
   });
 
@@ -37,6 +39,13 @@ class ImportPreviewList extends StatelessWidget {
   /// The ids of the new words the import turns the cloze card off for
   /// (`AppProvider.newWordsWithoutCloze`).
   final Set<String> withoutCloze;
+
+  /// For a word a dictionary filled in, which of the dictionary's meanings it
+  /// has, from 1, and how many there are; null for any other word.
+  final (int, int)? Function(VocabItem vocab)? fillPlaceOf;
+
+  /// Picks another of those meanings.
+  final void Function(VocabItem vocab)? onChangeMeaning;
 
   /// Shown first, scrolling with the rest.
   final List<Widget> leading;
@@ -63,6 +72,8 @@ class ImportPreviewList extends StatelessWidget {
               sentences: [for (final id in vocab.sentenceIds) ?sentences[id]],
               saved: savedWords[vocab.id],
               withoutCloze: withoutCloze.contains(vocab.id),
+              fillPlace: fillPlaceOf?.call(vocab),
+              onChangeMeaning: onChangeMeaning,
             ),
         ],
       ],
@@ -304,6 +315,8 @@ class _WordRow extends StatelessWidget {
     required this.sentences,
     required this.saved,
     required this.withoutCloze,
+    this.fillPlace,
+    this.onChangeMeaning,
   });
 
   final Lesson lesson;
@@ -316,6 +329,10 @@ class _WordRow extends StatelessWidget {
   /// Whether it comes in with its cloze card off, and so studied from the
   /// word to its meaning.
   final bool withoutCloze;
+
+  /// [ImportPreviewList.fillPlaceOf] this word.
+  final (int, int)? fillPlace;
+  final void Function(VocabItem vocab)? onChangeMeaning;
 
   @override
   Widget build(BuildContext context) {
@@ -388,6 +405,16 @@ class _WordRow extends StatelessWidget {
                 _StatusBadge(saved: saved != null),
               ],
             ),
+            if (fillPlace case (final place, final count) when count > 1)
+              TextButton(
+                key: ValueKey('change-meaning-${vocab.targetWord}'),
+                style: TextButton.styleFrom(
+                  padding: const EdgeInsets.symmetric(horizontal: 4),
+                  alignment: Alignment.centerLeft,
+                ),
+                onPressed: () => onChangeMeaning?.call(vocab),
+                child: Text('Change meaning ($place of $count)'),
+              ),
             const SizedBox(height: 4),
             for (final form in vocab.otherForms)
               _Detail(label: form.label, text: form.forms.join(', ')),

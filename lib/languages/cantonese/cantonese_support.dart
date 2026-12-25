@@ -1,4 +1,5 @@
 import '../language_ai_questions.dart';
+import '../../services/dictionary/tag_dictionary.dart';
 import '../language_support.dart';
 import '../mandarin/mandarin_support.dart';
 import '../pleco/pleco_variety.dart';
@@ -72,6 +73,10 @@ class CantoneseSupport extends MandarinSupport {
   @override
   List<ImportFormat> importFormats(String language) =>
       PlecoVariety.of(language).importFormats;
+
+  /// Mandarin's dictionary has no Jyutping.
+  @override
+  TagDictionary? wordDictionary(String language) => null;
 
   @override
   String get otherReadingKey => 'pinyin';

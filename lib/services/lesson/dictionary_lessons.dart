@@ -13,6 +13,7 @@ import 'dart:math';
 
 import '../../models/lesson.dart';
 import '../dictionary/dictionary_file.dart';
+import '../dictionary/word_fill.dart';
 
 abstract final class DictionaryLessons {
   /// How many words a lesson holds at most. More are split into parts.
@@ -55,6 +56,17 @@ abstract final class DictionaryLessons {
       for (var number = 1; number <= maxLessons; number++)
         if (!taken.contains(number)) number,
     ].take(max(0, maxLessons - titles.length)).toList();
+  }
+
+  /// The fills of [scored], lowest score first, and in the order given among
+  /// equals.
+  static List<WordFill> inOrder(List<(int, WordFill)> scored) {
+    final sorted = scored.indexed.toList()
+      ..sort((a, b) {
+        final byScore = a.$2.$1.compareTo(b.$2.$1);
+        return byScore != 0 ? byScore : a.$1.compareTo(b.$1);
+      });
+    return [for (final (_, (_, fill)) in sorted) fill];
   }
 
   static final _number = RegExp(r'^Lesson (\d+)$');

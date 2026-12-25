@@ -31,6 +31,19 @@ class YamlParseResult {
   /// and Taiwan Mandarin share Han characters.
   final bool languageFromScript;
 
+  /// The words the lesson gives no meaning, for a dictionary to fill in,
+  /// each once: those filled in and those not. Not an entry with an `id`,
+  /// which the app or another tool wrote as it is, nor a kanji entry.
+  final List<WordToFill> wordsToFill;
+
+  /// Those of [wordsToFill] left out of [lesson], as the dictionary's entries
+  /// it was parsed with had none for them.
+  final List<WordToFill> skippedWords;
+
+  /// The [WordToFill.key] of each word of [lesson] that a dictionary filled
+  /// in, by the word's id.
+  final Map<String, String> filledWords;
+
   YamlParseResult({
     required this.lesson,
     required this.sentences,
@@ -40,6 +53,9 @@ class YamlParseResult {
     this.vocabularySection,
     this.wordsFromSection = false,
     this.languageFromScript = false,
+    this.wordsToFill = const [],
+    this.skippedWords = const [],
+    this.filledWords = const {},
   });
 
   static const sectionSeparator = '\u0000';
@@ -266,6 +282,8 @@ class SectionWord {
   /// as `nouns`.
   final String section;
   final String word;
+
+  /// Empty for a word listed alone, for a dictionary to fill in.
   final String meaning;
 
   /// How it is read: pinyin for Chinese, kana for Japanese. May be empty.
@@ -299,8 +317,12 @@ class VocabularySectionReading {
   final List<SectionWord> words;
 
   /// Lines that look like a word but could not be read as one, such as a
-  /// list item without a meaning. They are kept in [notes] too.
+  /// list item of prose. They are kept in [notes] too.
   final List<String> unread;
+
+  /// Words listed without a meaning that are not in [words]: a dictionary
+  /// has not filled them in. Their lines are kept in [notes] too.
+  final List<WordToFill> withoutMeaning;
 
   /// The Markdown of the section that is not about one word, such as text
   /// under a `###` heading, with the headings it is under. It cannot go into
@@ -310,6 +332,7 @@ class VocabularySectionReading {
   const VocabularySectionReading({
     required this.words,
     this.unread = const [],
+    this.withoutMeaning = const [],
     this.notes = '',
   });
 }

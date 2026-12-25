@@ -105,7 +105,7 @@ class LessonWordMatch {
     // the word or the translation, when neither could be paired with
     // anything else, are one entry that was edited.
     bool fromFile(VocabItem word) =>
-        !word.idIsExplicit &&
+        (!word.idIsExplicit || (word.source?.fromDictionary ?? false)) &&
         (word.source != null || word.id.startsWith('auto-'));
     final candidates = free().where(fromFile).toList();
     final entries = unmatched().where((word) => !word.idIsExplicit).toList();
