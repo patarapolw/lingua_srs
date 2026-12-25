@@ -866,6 +866,27 @@ vocabulary:
       );
     }
   });
+
+  testWidgets('About credits Wiktionary, as its licence asks', (tester) async {
+    final provider = await loadedProvider(tester);
+    await pumpWith(tester, provider, const SettingsView());
+    final credit = find.byKey(const ValueKey('wiktionary-credit'));
+    await tester.scrollUntilVisible(
+      credit,
+      300,
+      scrollable: find.byType(Scrollable).first,
+    );
+    for (final text in [
+      'Wiktionary (Mandarin words)',
+      'contributors of English Wiktionary, extracted by Kaikki',
+      'CC BY-SA 4.0',
+    ]) {
+      expect(
+        find.descendant(of: credit, matching: find.textContaining(text)),
+        findsOneWidget,
+      );
+    }
+  });
 }
 
 class _NoSink implements PerfLogSink {

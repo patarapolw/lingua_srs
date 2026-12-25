@@ -1,0 +1,122 @@
+/// The names the app gives the tags of Wiktionary's senses, and which of
+/// them it keeps: wiktextract has over 400, most of them on a few words.
+abstract final class WiktionaryNames {
+  /// Wiktionary's categories for the old HSK's levels, the easiest first.
+  static const levels = [
+    'Beginning Mandarin',
+    'Elementary Mandarin',
+    'Intermediate Mandarin',
+    'Advanced Mandarin',
+  ];
+
+  static const partsOfSpeech = {
+    'noun': 'noun',
+    'verb': 'verb',
+    'adj': 'adjective',
+    'adv': 'adverb',
+    'name': 'proper noun',
+    'character': 'character',
+    'phrase': 'phrase',
+    'proverb': 'proverb',
+    'intj': 'interjection',
+    'pron': 'pronoun',
+    'conj': 'conjunction',
+    'classifier': 'measure word',
+    'num': 'numeral',
+    'prep': 'preposition',
+    'postp': 'postposition',
+    'particle': 'particle',
+    'suffix': 'suffix',
+    'prefix': 'prefix',
+    'det': 'determiner',
+  };
+
+  static const usage = {
+    'chengyu': 'chengyu (four-character idiom)',
+    'idiomatic': 'idiomatic',
+    'literary': 'literary',
+    'figuratively': 'figurative',
+    'historical': 'historical',
+    'archaic': 'archaic',
+    'obsolete': 'obsolete',
+    'dated': 'dated',
+    'colloquial': 'colloquial',
+    'informal': 'informal',
+    'formal': 'formal',
+    'slang': 'slang',
+    'Internet': 'Internet',
+    'neologism': 'neologism',
+    'abbreviation': 'abbreviation',
+    'verb-object': 'verb-object (separable)',
+    'transitive': 'transitive',
+    'intransitive': 'intransitive',
+    'attributive': 'attributive',
+    'derogatory': 'derogatory',
+    'vulgar': 'vulgar',
+    'offensive': 'offensive',
+    'humorous': 'humorous',
+    'euphemistic': 'euphemistic',
+    'honorific': 'honorific',
+    'humble': 'humble',
+    'polite': 'polite',
+    'poetic': 'poetic',
+    'onomatopoeic': 'onomatopoeic',
+    'ideophonic': 'ideophonic',
+    'rare': 'rare',
+    'Classical': 'Classical Chinese',
+  };
+
+  static const regions = {
+    'Mainland-China': 'Mainland China',
+    'Taiwan': 'Taiwan',
+    'Taiwanese-Mandarin': 'Taiwanese Mandarin',
+    'Hong-Kong': 'Hong Kong',
+    'Macau': 'Macau',
+    'Singapore': 'Singapore',
+    'Malaysia': 'Malaysia',
+    'dialectal': 'dialectal',
+    'regional': 'regional',
+    'Beijing': 'Beijing',
+    'Northeastern': 'Northeastern',
+    'Northern': 'Northern',
+    'Southern': 'Southern',
+    'Sichuanese': 'Sichuanese',
+  };
+
+  /// Tags that say a meaning is Mandarin's too.
+  static const mandarin = {
+    'Mandarin',
+    'Taiwanese-Mandarin',
+    'Sichuanese',
+    'Beijing',
+    'Northeastern',
+    'Southwestern-Mandarin',
+    'Jianghuai-Mandarin',
+  };
+
+  static const otherVarieties = {
+    'Cantonese',
+    'Taishanese',
+    'Hokkien',
+    'Taiwanese-Hokkien',
+    'Zhangzhou-Hokkien',
+    'Penang-Hokkien',
+    'Teochew',
+    'Min',
+    'Min-Nan',
+    'Min-Dong',
+    'Puxian-Min',
+    'Leizhou-Min',
+    'Hainanese',
+    'Hakka',
+    'Wu',
+    'Jin',
+    'Xiang',
+    'Gan',
+    'Pinghua',
+    'Huizhou',
+    'Xiamen',
+    'Quanzhou',
+    'Zhangzhou',
+  };
+}

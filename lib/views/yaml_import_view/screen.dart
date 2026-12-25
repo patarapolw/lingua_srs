@@ -211,7 +211,7 @@ mixin _ScreenArea on _YamlImportViewStateBase {
                               if (!vocabularyOnly && formats.isNotEmpty)
                                 Text(
                                   'Or use Import from, above, for '
-                                  '${{for (final format in formats) format.app}.join(', ')}.',
+                                  '${{for (final format in formats) format.app}.join(' or ')}.',
                                   key: const ValueKey('import-app-export'),
                                   style: theme.textTheme.bodySmall,
                                 ),

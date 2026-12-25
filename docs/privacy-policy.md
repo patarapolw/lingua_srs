@@ -1,6 +1,6 @@
 # LinguaSRS privacy policy
 
-Effective date: 24 December 2026
+Effective date: 25 December 2026
 
 This policy explains what the LinguaSRS app and its optional sync server do with your data. It covers the app on Android, released as APKs on GitHub Releases, the [web demo](#web-demo) and the hosted sync server. Sync is not in the released app yet. Where the app behaves differently on other platforms, this policy says so, for builds made from the source code.
 
@@ -18,7 +18,7 @@ The app keeps these on your device only:
 
 - **Lessons and study data**: lessons and their Markdown, words, sentences, notes, study progress and review history, merge history, the questions you typed in AI chats, how often you tapped each suggested question, which example sentences your review cards have shown, and your settings.
 - **AI chats**: the conversations you have with the AI, saved so you can come back to them.
-- **The JMdict and Korean Basic Dictionary dictionaries**, if you download them. They hold nothing about you.
+- **The JMdict, Korean Basic Dictionary and Wiktionary dictionaries**, if you download them. They hold nothing about you.
 - **Audio and image caches**: copies of audio and images downloaded for your lessons, so they play and show offline.
 - **Your DeepSeek API key, sync sign-in and the sync encryption keys**: kept in the device's secure storage (the system keychain or its equivalent). The web demo has no keychain: see [Web demo](#web-demo).
 
@@ -106,7 +106,7 @@ Once a day, the Android and Windows apps ask GitHub for the latest release of Li
 
 ### Dictionaries (optional)
 
-When you open the JMdict page (*Import from* in Add Lessons, for Japanese) or the Korean Basic Dictionary page (for Korean) without having that dictionary, or update it there, the app downloads it from the web demo's site, `lingua-srs.polv.cc`, which runs on Cloudflare. The request carries nothing about you, your lessons or the tags you pick: Cloudflare receives only your IP address and the usual request details. The dictionary is then kept on your device and used there.
+When you open the JMdict page (*Import from* in Add Lessons, for Japanese), the Korean Basic Dictionary page (for Korean) or the Wiktionary page (for Mandarin) without having that dictionary, or update it there, the app downloads it from the web demo's site, `lingua-srs.polv.cc`, which runs on Cloudflare. The request carries nothing about you, your lessons or the tags you pick: Cloudflare receives only your IP address and the usual request details. The dictionary is then kept on your device and used there.
 
 ### Text-to-speech
 

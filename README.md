@@ -37,7 +37,6 @@ A personal project, made for and used in the maintainer's own study of Korean an
 - **Lessons as Markdown + YAML**, in any language you learn (see [lesson format](docs/lesson-format.md)):
   - Write lessons in the app, or import files, ZIPs, folders (on desktop) and Chinese flashcards from [Pleco](docs/lesson-format.md#importing-pleco-flashcards).
   - Group lessons into units and nested folders with `::`.
-  - Read the full Markdown lesson in-app.
   - Importing a lesson again updates it and keeps your progress.
 - **Smart cards**:
   - Verbs and adjectives are studied from their meaning by default, other words from the word; switch either direction (or both) on or off per word.
@@ -54,7 +53,6 @@ A personal project, made for and used in the maintainer's own study of Korean an
   - A rolling 24-hour review limit, and a daily new-card limit that refills 16 hours after a batch, each set per language; they never hold back the *Again* and *Hard* repeats.
   - Review recent mistakes from every lesson at any time.
 - **Review controls**:
-  - Flip cards, and go back through cards already answered.
   - Undo a rating, even after leaving the review.
   - Draw or type your answer before revealing it.
 - **Study activity**: a one-year review heatmap, cards by stage, and a list of leeches (8+ lapses).
@@ -73,7 +71,11 @@ flutter run -d <device id>        # Android; windows; chrome (web demo)
 
 ## Credits
 
-Japanese lessons can be made from [JMdict](https://www.edrdg.org/wiki/index.php/JMdict-EDICT_Dictionary_Project), the property of the [Electronic Dictionary Research and Development Group](https://www.edrdg.org/edrdg/licence.html), used under the Group's licence (CC BY-SA 4.0). The example sentences in those lessons are from the [Tatoeba Project](https://tatoeba.org/en/terms_of_use), used under CC BY 2.0 FR; each links to its page there, which names its author. Korean lessons can be made from the [Korean Basic Dictionary](https://krdict.korean.go.kr/) (한국어기초사전) of the National Institute of Korean Language, used under [CC BY-SA 2.0 KR](https://krdict.korean.go.kr/kor/kboardPolicy/copyRightTermsInfo). The app's own code is under the [MIT License](LICENSE).
+Japanese lessons can be made from [JMdict](https://www.edrdg.org/wiki/index.php/JMdict-EDICT_Dictionary_Project), the property of the [Electronic Dictionary Research and Development Group](https://www.edrdg.org/edrdg/licence.html), used under the Group's licence (CC BY-SA 4.0). The example sentences in those lessons are from the [Tatoeba Project](https://tatoeba.org/en/terms_of_use), used under CC BY 2.0 FR; each links to its page there, which names its author. Korean lessons can be made from the [Korean Basic Dictionary](https://krdict.korean.go.kr/) (한국어기초사전) of the National Institute of Korean Language, used under [CC BY-SA 2.0 KR](https://krdict.korean.go.kr/kor/kboardPolicy/copyRightTermsInfo).
+
+Mandarin lessons can be made from [English Wiktionary](https://en.wiktionary.org/), by its contributors, as extracted by [Kaikki](https://kaikki.org/dictionary/Chinese/) and converted for this app, used under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/); each word links to its page there.
+
+The app's own code is under the [MIT License](LICENSE).
 
 ## Docs
 

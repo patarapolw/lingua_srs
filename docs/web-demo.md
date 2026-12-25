@@ -67,9 +67,33 @@ The example sentences are from the Tatoeba Project, under CC BY 2.0 FR, which as
 
 The Korean Basic Dictionary (krdict) is hosted the same way. `tool/krdict/fetch.sh` downloads its full export at each deploy, the JSON of *사전 전체 내려받기* on `krdict.korean.go.kr` (about 85 MB zipped, no key or sign-in), and converts it with `tool/krdict/build.dart` to `krdict.jsonl.gz` (about 11 MB), with `krdict.json` beside it. It keeps English meanings, Korean and English definitions, up to three example sentences a meaning, Hanja, conjugated forms and the entry's tags, and leaves out the forms that only point to their word for lookup. When krdict's site can't be read, it keeps the copy already deployed; with neither, it deploys without krdict rather than fail the deploy, since there is nothing to take away, and its page says it can't download. A download it can't convert fails the deploy. Its [licence](https://krdict.korean.go.kr/kor/kboardPolicy/copyRightTermsInfo), CC BY-SA 2.0 KR, asks for its author and source wherever it is used, so it is credited on its page, in *Settings → About* and in the README; it covers the converted files and the lessons made from them. Its tags are in Korean only, even on its English site, so their English names (`krdict_names.dart`) are the app's.
 
-A local build has neither until the scripts are run on it.
+Wiktionary's Mandarin words are hosted too, from the Chinese entries of English Wiktionary as
+[Kaikki](https://kaikki.org/dictionary/Chinese/) extracts them. `tool/wiktionary/build.dart`
+converts them to `wiktionary-mandarin.jsonl.gz` (about 7 MB), with `wiktionary-mandarin.json` beside
+it.
 
-`JMDICT_FILE=<jmdict.jsonl.gz> flutter test test/languages/japanese/jmdict/jmdict_real_test.dart` makes lessons of every tag of the whole dictionary, and `KRDICT_FILE=<krdict.jsonl.gz> flutter test test/languages/korean/krdict/krdict_real_test.dart` does the same for krdict. Run them after changing how lessons are made.
+Kaikki's file is 156 MB and rebuilt about once a month, so `tool/wiktionary/fetch.sh` downloads it
+only when it or the converter has changed since the copy deployed, which `key` in the JSON file
+tells. Otherwise it puts the deployed copy back. It does so too when Kaikki can't be read, with a
+warning; with no copy either, it deploys without the dictionary. A download it can't convert fails
+the deploy.
+
+Kaikki means to [remove its files of one language](https://github.com/tatuylonen/wiktextract/issues/1178)
+in favour of its raw data of every language, 3 GB gzipped. If a deploy warns that the file is gone,
+the copy deployed stays, and the script needs the raw file: the converter reads both.
+
+Wiktionary's text is under [CC BY-SA 4.0](https://en.wiktionary.org/wiki/Wiktionary:Copyrights),
+which asks for credit, a link and a note of changes, but not for updates as JMdict's does. It is
+credited on its page, in *Settings → About* and in the README, and each word links to its own page,
+which names its authors. Quotations from published works keep their own copyright, so the converter
+leaves them out.
+
+Most characters have no simplified form in Kaikki's data, so the converter takes the one they have
+in most words (馬 from 騎馬, 骑马). It is wrong for a few readings, such as 乾 *qián*, given as 干.
+
+A local build has none of them until the scripts are run on it.
+
+`JMDICT_FILE=<jmdict.jsonl.gz> flutter test test/languages/japanese/jmdict/jmdict_real_test.dart` makes lessons of every tag of the whole dictionary, and `KRDICT_FILE=<krdict.jsonl.gz> flutter test test/languages/korean/krdict/krdict_real_test.dart` does the same for krdict, as `WIKTIONARY_FILE=<wiktionary-mandarin.jsonl.gz> flutter test test/languages/mandarin/wiktionary/wiktionary_real_test.dart` does for Wiktionary. Run them after changing how lessons are made.
 
 ## Deploying it
 
