@@ -31,7 +31,10 @@ mixin _ImportArea on _YamlImportViewStateBase {
       if (widget.aiSuggested) {
         LessonAiPrompt.addAiNotes(
           preview,
-          isNew: (sentence) => !provider.hasSentenceLike(sentence),
+          isNew: (sentence) => !provider.hasSentenceLike(
+            sentence,
+            language: preview.lesson.languageKey,
+          ),
         );
       }
       if (widget.vocabularyOnly) {

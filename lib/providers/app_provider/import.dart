@@ -75,6 +75,7 @@ mixin _ImportArea on _AppProviderState {
     final knownWords = HashSet<SharedVocab>.identity()
       ..addAll(idsBefore.keys.map((vocab) => vocab.shared));
     _importSentenceSet = HashSet<Sentence>.identity()..addAll(_sentences);
+    _importSentenceCodes = _sentenceCodes();
     try {
       for (var index = 0; index < parsedLessons.length; index++) {
         final parsed = parsedLessons[index];
@@ -128,6 +129,7 @@ mixin _ImportArea on _AppProviderState {
       }
     } finally {
       _importSentenceSet = null;
+      _importSentenceCodes = null;
     }
     if (parsedLessons.isNotEmpty) {
       _linkSharedVocabProgress();
@@ -155,10 +157,12 @@ mixin _ImportArea on _AppProviderState {
       (added[vocab.shared] ??= []).add(vocab);
     }
     final watch = Stopwatch()..start();
-    for (final entries in added.values) {
-      await _breatheAfter(watch);
-      _setUpClozeCard(entries, isNew: true);
-    }
+    await _lookingUpSentences(() async {
+      for (final entries in added.values) {
+        await _breatheAfter(watch);
+        _setUpClozeCard(entries, isNew: true);
+      }
+    });
   }
 
   /// Lets a frame be drawn once [watch] has run for a while: looking for a
@@ -214,7 +218,7 @@ mixin _ImportArea on _AppProviderState {
             parsed.sentences.any(
               (sentence) => sentence.targetText.contains(vocab.targetWord),
             ) ||
-            hasSentenceForVocab(vocab));
+            hasSentenceForVocab(vocab, language: parsed.lesson.languageKey));
     final without = <String>{};
     final having = <String>{};
     for (final vocab in parsed.lesson.vocabularies) {
@@ -548,15 +552,17 @@ mixin _ImportArea on _AppProviderState {
       (entriesOf[vocab.id] ??= []).add(vocab);
     }
     final watch = Stopwatch()..start();
-    for (final id in {...exported}) {
-      await _breatheAfter(watch);
-      final vocab = byId[id];
-      if (vocab == null) continue;
-      changed += _setUpClozeCard(
-        entriesOf[vocab.id]!,
-        isNew: !known.contains(vocab.id),
-      );
-    }
+    await _lookingUpSentences(() async {
+      for (final id in {...exported}) {
+        await _breatheAfter(watch);
+        final vocab = byId[id];
+        if (vocab == null) continue;
+        changed += _setUpClozeCard(
+          entriesOf[vocab.id]!,
+          isNew: !known.contains(vocab.id),
+        );
+      }
+    });
     if (changed > 0) await saveState();
     return changed;
   }
@@ -700,6 +706,7 @@ mixin _ImportArea on _AppProviderState {
       for (final sentence in parsed.sentences) {
         sentenceIds[sentence.id] = _upsertSentence(
           sentence,
+          language: parsed.lesson.languageKey,
           bySignature: sentenceIndex,
         ).id;
       }

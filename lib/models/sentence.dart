@@ -90,8 +90,11 @@ class Sentence {
   /// that locale.
   String get speechText => TtsText.speechOf(ttsText, targetText);
 
-  /// What makes two sentences the same one: their text and translation,
-  /// whatever the `**` marking, letter case and spacing.
+  /// What makes two sentences of a language the same one: their text and
+  /// translation, whatever the `**` marking, letter case and spacing. Those
+  /// of two languages are two, as each has a reading and a voice of its own
+  /// (你好嗎？ in Mandarin and Cantonese, #612): the pool compares the
+  /// language too.
   String get signature {
     String normalize(String text) =>
         withoutEmphasis(text)

@@ -65,7 +65,25 @@ mixin _LanguagesArea on _AppProviderState {
   /// - else the language it was added to the pool in ([Sentence.language]);
   /// - else the language its script says ([LanguageSupport.detect]);
   /// - else that of the first lesson.
+  @override
   Map<String, String> _sentenceLanguages(Set<String> codes) {
+    final certain = _sentenceCodes();
+    final fallback = Lesson.languageCodeOf(_lessons.first.languageKey);
+    String? known(String? code) => codes.contains(code) ? code : null;
+    return {
+      for (final sentence in _sentences)
+        sentence.id:
+            known(certain[sentence.id]) ??
+            known(LanguageSupport.detect([sentence.targetText])) ??
+            fallback,
+    };
+  }
+
+  /// The language of every sentence that something says it of, as a code
+  /// without a region: the first three of [_sentenceLanguages], without its
+  /// guesses.
+  @override
+  Map<String, String> _sentenceCodes() {
     final byUse = <String, String>{};
     final byLesson = <String, String>{};
     for (final lesson in _lessons) {
@@ -78,16 +96,12 @@ mixin _LanguagesArea on _AppProviderState {
         }
       }
     }
-    final fallback = Lesson.languageCodeOf(_lessons.first.languageKey);
-    String? known(String? code) => codes.contains(code) ? code : null;
     return {
       for (final sentence in _sentences)
         sentence.id:
-            byUse[sentence.id] ??
+            ?byUse[sentence.id] ??
             byLesson[sentence.lessonId] ??
-            known(sentence.language) ??
-            known(LanguageSupport.detect([sentence.targetText])) ??
-            fallback,
+            sentence.language,
     };
   }
 
