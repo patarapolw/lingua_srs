@@ -55,7 +55,7 @@ A personal project, made for and used in the maintainer's own study of Korean an
 - **Review controls**:
   - Undo a rating, even after leaving the review.
   - Draw or type your answer before revealing it.
-- **Study activity**: a one-year review heatmap, cards by stage, and a list of leeches (cards you keep getting wrong).
+- **Study activity**: a one-year review heatmap, cards by stage, and a list of [leeches](docs/leeches.md) (cards you keep getting wrong).
 - **AI discussions**: ask DeepSeek (your API key, in Settings) about a word and its sentences, or a whole lesson; chats are saved on the device.
 - **Backup and export**:
   - Back up and restore lessons and progress (the DeepSeek key is left out).
