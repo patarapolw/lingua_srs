@@ -64,8 +64,9 @@ class KrdictDictionary extends TagDictionary<KrdictIndex, KrdictEntry> {
     ),
     (
       text:
-          ', used under CC BY-SA 2.0 KR. Its tags\' English names are the '
-          'app\'s.',
+          ', used under CC BY-SA 2.0 KR. It names its tags in Korean only: '
+          'the English names were translated by AI for this app, and may be '
+          'wrong.',
       url: null,
     ),
   ];

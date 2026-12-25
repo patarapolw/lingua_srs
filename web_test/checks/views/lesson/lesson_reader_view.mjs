@@ -2,7 +2,22 @@
 
 import { expect } from '../../../support/app.mjs';
 
+/// A sample lesson says under its title that it was written with AI
+/// (docs/ai-content.md).
+async function sampleNote(app) {
+  await app.tap('Greetings', { settle: 3000 });
+  const frame = app.page.frameLocator('iframe').first();
+  await frame.getByText('written with AI').waitFor({ timeout: 15000 });
+  await app.shot('note');
+}
+
 export const checks = {
+  'phone-sample-ai-note': sampleNote,
+  'phone-dark-sample-ai-note': sampleNote,
+  'fold-sample-ai-note': sampleNote,
+  'desktop-sample-ai-note': sampleNote,
+  'desktop-dark-sample-ai-note': sampleNote,
+
   /// #421: in the reader, a spoiler is blurred until tapped.
   async 'phone-reader-spoiler'(app) {
     await app.tap('Greetings', { settle: 3000 });

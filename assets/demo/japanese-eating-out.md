@@ -45,6 +45,8 @@ vocabulary:
 
 # Eating out
 
+*This sample lesson was written with AI to show the app, and may have mistakes.*
+
 Verbs and adjectives are listed in their dictionary form (食べる, おいしい), and the examples use them conjugated: 食べました, おいしかった. A card blanks the conjugated form, so you recall the ending too.
 
 ## Polite verbs

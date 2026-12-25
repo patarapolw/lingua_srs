@@ -79,7 +79,7 @@ The app's own code is under the [MIT License](LICENSE).
 
 ## Docs
 
-- [Features](docs/features.md)
+- [Features](docs/features.md), and [where AI-made content is used](docs/ai-content.md)
 - [Lesson format](docs/lesson-format.md)
 - [Keyboard shortcuts](docs/hotkeys.md)
 - [Feedback and testing](docs/feedback.md): what helps, and what the app records

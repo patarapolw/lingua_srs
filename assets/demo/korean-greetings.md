@@ -40,6 +40,8 @@ vocabulary:
 
 # Greetings
 
+*This sample lesson was written with AI to show the app, and may have mistakes.*
+
 Every word in this lesson becomes two flashcards: Korean → English and English → Korean. Its example sentences are used as cloze cards, with the word blanked out. Press **Study** on the lesson list to start.
 
 ## Saying hello

@@ -50,6 +50,8 @@ vocabulary:
 
 # Reading pinyin
 
+*This sample lesson was written with AI to show the app, and may have mistakes.*
+
 The words in this lesson have a third flashcard, a **reading card**: it shows the word in characters and asks for its pinyin. Press **Study** on this lesson to try them.
 
 ## Type the pinyin
