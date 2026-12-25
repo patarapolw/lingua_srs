@@ -73,8 +73,10 @@ class JmdictDictionary
           'are from the ',
       url: null,
     ),
-    (text: 'Tatoeba Project', url: JmdictStore.examplesLicenceUrl),
-    (text: ' (CC BY 2.0 FR).', url: null),
+    (text: 'Tatoeba Project', url: JmdictStore.examplesUrl),
+    (text: ' (', url: null),
+    (text: 'CC BY 2.0 FR', url: JmdictStore.examplesLicenceUrl),
+    (text: ').', url: null),
   ];
 
   @override
