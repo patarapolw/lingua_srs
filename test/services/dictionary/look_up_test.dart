@@ -81,6 +81,71 @@ void main() {
       expect(of(const WordToFill('橋', reading: 'ばし')), isEmpty);
     });
 
+    test('a する verb from its noun, only where JMdict says it takes する', () {
+      const entries = [
+        JmdictEntry(
+          id: 1,
+          kanji: '勉強',
+          kana: 'べんきょう',
+          rank: 1,
+          senses: [
+            JmdictSense(
+              tags: ['n', 'vs'],
+              glosses: ['study'],
+              examples: [
+                JmdictExample(
+                  tatoeba: 1,
+                  word: '勉強',
+                  japanese: '勉強が好きだ。',
+                  english: 'I like studying.',
+                ),
+                JmdictExample(
+                  tatoeba: 2,
+                  word: '勉強',
+                  japanese: '日本語を勉強しました。',
+                  english: 'I studied Japanese.',
+                ),
+              ],
+            ),
+            JmdictSense(tags: ['n'], glosses: ['discount']),
+          ],
+        ),
+        JmdictEntry(
+          id: 2,
+          kanji: '学校',
+          kana: 'がっこう',
+          rank: 1,
+          senses: [
+            JmdictSense(tags: ['n'], glosses: ['school']),
+          ],
+        ),
+      ];
+      List<WordFill> of(WordToFill word) =>
+          JmdictLessons.fills(word, entries, const []);
+      final study = of(const WordToFill('勉強する')).single;
+      expect(study.meaning, 'study');
+      expect(study.section, 'verbs');
+      expect(study.id, 'jmdict-1-1-suru');
+      expect(study.entry['reading'], 'べんきょうする');
+      expect(
+        [
+          for (final e in study.entry['examples']! as List)
+            (e as Map)['target'],
+        ],
+        ['日本語を**勉強しました**。'],
+      );
+      expect(of(const WordToFill('べんきょうする')).single.entry['kanji'], '勉強する');
+      expect(of(const WordToFill('学校する')), isEmpty);
+      expect(meanings(of(const WordToFill('勉強'))), ['study', 'discount']);
+    });
+
+    test('looks the noun of a する verb up too', () async {
+      JmdictStore.instance = MemoryJmdictStore(kept: jmdictSampleFile());
+      const word = WordToFill('注射する');
+      final found = (await dictionary.lookUp(const [word]))![word.key]!;
+      expect(meanings(found), ['injection']);
+    });
+
     test('a word before an ending written the same', () {
       JmdictEntry person(int id, String kana, String tag, String gloss) =>
           JmdictEntry(

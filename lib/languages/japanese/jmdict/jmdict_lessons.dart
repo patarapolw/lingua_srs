@@ -140,39 +140,77 @@ abstract final class JmdictLessons {
   /// meanings. A word the lesson writes in kana can be one JMdict gives in
   /// kanji (はし is 橋, 箸 or 端), after one usually written in kana that is
   /// as common. A reading or kanji the lesson gives has to be the word's.
+  ///
+  /// A する verb JMdict has no entry for (勉強する) gets the meanings of its
+  /// noun that JMdict marks as taking する (`vs`), and no others.
   static List<WordFill> fills(
     WordToFill word,
     List<JmdictEntry> entries,
     List<JmdictTag> tags,
   ) {
+    final own = _fills(word, entries, tags, ending: '');
+    return own.isEmpty && suruNoun(word.word) != null
+        ? _fills(word, entries, tags, ending: _suru)
+        : own;
+  }
+
+  static const _suru = 'する';
+
+  /// The noun of [word], a する verb (勉強 of 勉強する), or null for any other.
+  static String? suruNoun(String word) =>
+      word.length > _suru.length && word.endsWith(_suru)
+      ? word.substring(0, word.length - _suru.length)
+      : null;
+
+  /// [fills] from the entries that are [word] with [ending] after them.
+  static List<WordFill> _fills(
+    WordToFill word,
+    List<JmdictEntry> entries,
+    List<JmdictTag> tags, {
+    required String ending,
+  }) {
+    final verb = ending.isNotEmpty;
     final labels = {for (final tag in tags) tag.code: tag.label};
     final normalize = LanguageSupport.of('ja').normalizeReading;
     final kanji = word.forms['kanji'] ?? '';
     final found = <(int, WordFill)>[];
     for (final entry in entries) {
-      final inKanji = word.word == entry.kanji;
-      if (!inKanji && word.word != entry.kana) continue;
+      final inKanji =
+          entry.kanji.isNotEmpty && word.word == '${entry.kanji}$ending';
+      final kana = '${entry.kana}$ending';
+      if (!inKanji && word.word != kana) continue;
       if (word.reading.isNotEmpty &&
-          normalize(word.reading) != normalize(entry.kana)) {
+          normalize(word.reading) != normalize(kana)) {
         continue;
       }
-      if (!inKanji && kanji.isNotEmpty && kanji != entry.kanji) continue;
+      if (!inKanji && kanji.isNotEmpty && kanji != '${entry.kanji}$ending') {
+        continue;
+      }
       for (final (place, sense) in entry.senses.indexed) {
+        if (verb && !sense.tags.contains('vs')) continue;
         final yaml = _yaml(entry, sense, labels)
           ..remove('target')
           ..remove('reading')
           ..remove('kanji');
         if (inKanji) {
-          yaml['reading'] = entry.kana;
+          yaml['reading'] = kana;
         } else if (entry.kanji.isNotEmpty) {
-          yaml['kanji'] = entry.kanji;
+          yaml['kanji'] = '${entry.kanji}$ending';
+        }
+        if (verb) {
+          // A word of its own beside the noun, with the sentences that use it
+          // as a verb.
+          yaml['id'] = '${wordId(entry, sense)}-suru';
+          final examples = _verbExamples(sense);
+          yaml.remove('examples');
+          if (examples.isNotEmpty) yaml['examples'] = examples;
         }
         found.add((
           JmdictRank.order(entry.rank, laterSense: place > 0) +
               (inKanji || _inKana(entry, sense) ? 0 : 250) +
               // 人 alone is a person, before the ending of 日本人.
               (section(sense) == 'affixes' ? 250 : 0),
-          WordFill(entry: yaml, section: section(sense)),
+          WordFill(entry: yaml, section: verb ? 'verbs' : section(sense)),
         ));
       }
     }
@@ -229,21 +267,46 @@ abstract final class JmdictLessons {
       ].join('\n\n'),
       if (sense.examples.isNotEmpty)
         'examples': [
+          // The word as the sentence has it, conjugated or not, for the cloze
+          // to hide.
           for (final example in sense.examples)
-            {
-              // The word as the sentence has it, conjugated or not, for the
-              // cloze to hide.
-              'target': example.japanese.replaceFirst(
+            _example(
+              example,
+              example.japanese.replaceFirst(
                 example.word,
                 '**${example.word}**',
               ),
-              'meaning': example.english,
-              // Tatoeba's licence asks for its author, whom its page names.
-              'notes': '[Tatoeba](${example.url}), $exampleLicence',
-            },
+            ),
         ],
     };
   }
+
+  static Map<String, Object> _example(JmdictExample example, String target) => {
+    'target': target,
+    'meaning': example.english,
+    // Tatoeba's licence asks for its author, whom its page names.
+    'notes': '[Tatoeba](${example.url}), $exampleLicence',
+  };
+
+  /// The examples of [sense], a noun's, that have する after it, with the
+  /// whole verb marked: 日本語を**勉強した**。
+  static List<Map<String, Object>> _verbExamples(JmdictSense sense) => [
+    for (final example in sense.examples)
+      if (LanguageSupport.of('ja')
+              .inflectedForms('${example.word}$_suru')
+              ?.allMatches(example.japanese)
+              .where((match) => match[0]!.length > example.word.length)
+              .firstOrNull
+          case final match?)
+        _example(
+          example,
+          example.japanese.replaceRange(
+            match.start,
+            match.end,
+            '**${match[0]}**',
+          ),
+        ),
+  ];
 
   /// The licence of the example sentences, credited on each.
   static const exampleLicence = 'CC BY 2.0 FR';

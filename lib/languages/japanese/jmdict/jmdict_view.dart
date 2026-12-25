@@ -83,7 +83,12 @@ class JmdictDictionary
 
   @override
   Future<Map<String, List<WordFill>>?> lookUp(List<WordToFill> words) async {
-    final found = await store.find({for (final word in words) word.word});
+    final found = await store.find({
+      for (final word in words) ...[
+        word.word,
+        ?JmdictLessons.suruNoun(word.word),
+      ],
+    });
     if (found == null) return null;
     final (header, entries) = found;
     return {
