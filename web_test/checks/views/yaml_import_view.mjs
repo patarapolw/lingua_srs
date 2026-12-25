@@ -515,7 +515,8 @@ async function wiktionary(app) {
     await app.tap(new RegExp(`^${language}`), { role: 'menuitem', settle: 800 });
     await app.tap('Import from', { settle: 800 });
     await shot(`${name}-menu`);
-    await app.tap('Wiktionary', { settle: 1000 });
+    // Exact: the editor's placeholder names it too.
+    await app.tap('Wiktionary', { exact: true, settle: 1000 });
     await app.button(/^Download \(/).waitFor();
     await shot(`${name}-before-download`);
     await app.tap(/^Download \(/, { settle: 0 });

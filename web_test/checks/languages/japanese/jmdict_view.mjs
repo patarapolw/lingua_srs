@@ -53,7 +53,8 @@ async function openPage(app, { shots = false } = {}) {
   if (shots) await app.shot('button');
   await app.tap('Import from', { settle: 800 });
   if (shots) await app.shot('menu');
-  await app.tap('JMdict', { settle: 1000 });
+  // Exact: the editor's placeholder names it too.
+  await app.tap('JMdict', { exact: true, settle: 1000 });
 }
 
 const tag = (app, name) => app.page.getByRole('checkbox', { name }).first();
