@@ -37,11 +37,9 @@ The numbers are `leechAgains` and `recentWindow` in `lib/models/srs_card.dart`. 
 
 **The same meaning for every card.** An imported total can count something else: Pleco's counts every wrong answer, which made imported cards look worse than cards studied in the app. Recent reviews are counted the same way for all cards, once the imported total has worked its way out.
 
-**Why 4 of 8.** Half of a short window is a judgement, not a measured optimum. A short window lets a card leave the list soon after it is learned. The cost is that a few *Again*s close together, even within a day, can be enough to put a card on it.
-
 ## What could change it
 
-The rule was checked against a small amount of real review data. [#339](https://github.com/patarapolw/lingua_srs/issues/339) is collecting more, to decide between tuning the current scheduler (a modified SM-2) and switching to FSRS. The findings so far are in its comments.
+The numbers were chosen by trial and error on real review data, a small amount so far. [#339](https://github.com/patarapolw/lingua_srs/issues/339) is collecting more, to decide between tuning the current scheduler (a modified SM-2) and switching to FSRS. The findings so far are in its comments.
 
 More data could show that another window or threshold finds struggling cards better.
 
