@@ -6,7 +6,7 @@ import { expect } from '../../../support/app.mjs';
 /// English names are AI's (docs/ai-content.md). Screenshots it, and fails if
 /// that isn't said or anything reaches past the window's edge.
 async function krdictCredit(app) {
-  await app.page.route('**/dictionaries/krdict.json', (route) =>
+  await app.page.route('**/dictionaries/krdict-1.json', (route) =>
     route.fulfill({
       json: { format: 1, date: '2026-12-19', bytes: 11000000, sha256: '0'.repeat(64) },
     }));

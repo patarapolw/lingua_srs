@@ -59,11 +59,12 @@ abstract class DictionaryStore<H, I, E> {
   DictionaryStore({http.Client Function()? newClient})
     : _newClient = newClient ?? http.Client.new;
 
-  /// The name of the file kept, and downloaded from the web demo's site.
-  String get file;
+  /// What its files' names start with: `jmdict`.
+  String get stem;
 
-  /// The name of the file that says its version ([DictionaryRelease]).
-  String get releaseFile;
+  /// The name of the file kept. Without the format, so that a new format's
+  /// file replaces the old one.
+  String get file => '$stem.jsonl.gz';
 
   /// The version of the file's format this app reads.
   int get format;
@@ -96,7 +97,11 @@ abstract class DictionaryStore<H, I, E> {
     final client = _newClient();
     try {
       final response = await client
-          .get(platform.dictionarySource().resolve(releaseFile))
+          .get(
+            platform.dictionarySource().resolve(
+              DictionaryFile.hostedRelease(stem, format),
+            ),
+          )
           .timeout(timeout);
       if (response.statusCode != 200) {
         throw http.ClientException('HTTP ${response.statusCode}');
@@ -121,7 +126,14 @@ abstract class DictionaryStore<H, I, E> {
     final client = _newClient();
     try {
       final response = await client
-          .send(http.Request('GET', platform.dictionarySource().resolve(file)))
+          .send(
+            http.Request(
+              'GET',
+              platform.dictionarySource().resolve(
+                DictionaryFile.hosted(stem, format),
+              ),
+            ),
+          )
           .timeout(timeout);
       if (response.statusCode != 200) {
         throw http.ClientException('HTTP ${response.statusCode}');

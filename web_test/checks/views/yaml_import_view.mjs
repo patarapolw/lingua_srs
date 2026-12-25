@@ -379,9 +379,9 @@ async function offerWords(app) {
   const file = zlib.gzipSync(
     [{ format: 2, date: '2026-12-24', entries: words.length, tags }, words].map((line) => JSON.stringify(line)).join('\n'),
   );
-  await app.page.route('**/dictionaries/jmdict.jsonl.gz', (route) =>
+  await app.page.route('**/dictionaries/jmdict-2.jsonl.gz', (route) =>
     route.fulfill({ body: file, contentType: 'application/gzip' }));
-  await app.page.route('**/dictionaries/jmdict.json', (route) =>
+  await app.page.route('**/dictionaries/jmdict-2.json', (route) =>
     route.fulfill({
       json: {
         format: 2,
@@ -458,7 +458,8 @@ async function dictionaryFill(app) {
 /// no real file for (tool/wiktionary/fetch.sh puts them there).
 async function offerWiktionary(app, names) {
   for (const name of names) {
-    const file = `wiktionary-${name}`;
+    // WiktionaryHeader.format is in the name.
+    const file = `wiktionary-${name}-1`;
     if (fs.existsSync(path.join(root, 'dictionaries', `${file}.json`))) continue;
     const date = '2026-10-30';
     const tags = [
