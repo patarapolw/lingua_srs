@@ -123,18 +123,24 @@ void main() {
         '老师[老師]\tlao3shi1\tnoun made-up teacher\n';
     final without = withCantonese.replaceAll(RegExp(r'\{.*?\}'), '');
 
-    test('keeps only its pinyin', () {
-      expect(PlecoText.cards(withCantonese).map((card) => card.pinyin), [
-        'xue2xiao4',
-        'qu4 jie1',
-        'lao3shi1',
-      ]);
+    test('keeps its pinyin and its Jyutping apart', () {
+      expect(
+        PlecoText.cards(withCantonese)
+            .map((card) => (card.pinyin, card.jyutping)),
+        [
+          ('xue2xiao4', 'hok6 haau6'),
+          ('qu4 jie1', 'heoi3 gaai1'),
+          ('lao3shi1', ''),
+        ],
+      );
     });
 
     test('makes the same word, with the same id, as without it', () {
       for (final language in ['zh-CN', 'zh-TW']) {
-        String contents(String text) =>
-            PlecoFlashcards.readText(text, language: language).single.contents;
+        String contents(String text) => PlecoFlashcards.readText(
+          text,
+          language: language,
+        ).single.contents.replaceAll(RegExp(r'\n *"jyutping": .*'), '');
         expect(contents(withCantonese), contents(without));
       }
     });
@@ -161,7 +167,7 @@ void main() {
     final word = (_vocabulary(file)['nouns'] as List).single as Map;
     expect(word['id'], 'pleco-学校-xue2xiao4');
     expect(word['pinyin'], 'xuéxiào');
-    expect(file.contents, isNot(contains('hok6')));
+    expect(word['jyutping'], 'hok6 haau6');
   });
 
   test('for Taiwan, the word is the traditional headword', () {

@@ -281,6 +281,33 @@ async function importLanguage(app) {
   expect(cut.length === 0, `past the screen's edge:\n  ${[...new Set(cut)].join('\n  ')}`);
 }
 
+/// A Pleco export picked with Cantonese as the language: the note that says
+/// how many cards have no Cantonese reading, over the lesson of those that
+/// do, and the message when none does. Screenshots both, and fails if one
+/// never shows or anything reaches past the window's edge.
+async function plecoCantonese(app, none) {
+  const narrow = app.page.viewportSize().width < 700;
+  await app.tap('Add Lessons');
+  await app.tap(/^Language/, { settle: 800 });
+  await app.tap('Cantonese', { role: 'menuitem', settle: 800 });
+  await app.button('Import from').waitFor();
+  const without = '老师[老師]\tlao3shi1\tnoun made-up\n朋友[朋友]\tpeng2you5\tnoun made-up\n';
+  const text = `${none ? '' : '学校[學校]\txue2xiao4{hok6 haau6}\tnoun made-up\n'}${without}`;
+  const [chooser] = await Promise.all([
+    app.page.waitForEvent('filechooser'),
+    app.tap(narrow ? 'Import Markdown, YAML' : 'Files'),
+  ]);
+  await chooser.setFiles([
+    { name: 'flash.txt', mimeType: 'text/plain', buffer: Buffer.from(text) },
+  ]);
+  await app.page.waitForTimeout(1500);
+  // The message for none can be selected, so the browser gets no text for it.
+  if (!none) await app.text('2 cards have no Cantonese reading');
+  await app.shot(none ? 'cantonese-none' : 'cantonese-left-out');
+  const cut = await app.overflowing();
+  expect(cut.length === 0, `past the screen's edge:\n  ${[...new Set(cut)].join('\n  ')}`);
+}
+
 /// A typed lesson with a verb that has no sentence, whose card is previewed
 /// as the import leaves it: word to meaning, not the cloze card. Then a
 /// picked dictionary export (Pleco's text, the one a file can be) with words
@@ -342,6 +369,15 @@ export const checks = {
   'fold-side-dictionary-rules': dictionaryRules,
   'desktop-dictionary-rules': dictionaryRules,
   'desktop-dark-dictionary-rules': dictionaryRules,
+  'phone-pleco-cantonese': (app) => plecoCantonese(app, false),
+  'phone-dark-pleco-cantonese': (app) => plecoCantonese(app, false),
+  'fold-pleco-cantonese': (app) => plecoCantonese(app, false),
+  'fold-side-pleco-cantonese': (app) => plecoCantonese(app, false),
+  'desktop-pleco-cantonese': (app) => plecoCantonese(app, false),
+  'desktop-dark-pleco-cantonese': (app) => plecoCantonese(app, false),
+  'phone-pleco-cantonese-none': (app) => plecoCantonese(app, true),
+  'phone-dark-pleco-cantonese-none': (app) => plecoCantonese(app, true),
+  'desktop-pleco-cantonese-none': (app) => plecoCantonese(app, true),
   'phone-import-language': importLanguage,
   'phone-dark-import-language': importLanguage,
   'fold-import-language': importLanguage,

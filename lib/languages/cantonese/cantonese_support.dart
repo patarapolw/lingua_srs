@@ -66,9 +66,11 @@ class CantoneseSupport extends MandarinSupport {
   @override
   String get readingKey => 'jyutping';
 
-  /// Pleco's flashcard export makes Mandarin lessons.
+  /// Pleco's flashcard exports, for the cards that have a Cantonese reading
+  /// (`PlecoVariety.cantonese`). Its words are the traditional headwords.
   @override
-  List<ImportFormat> importFormats(String language) => const [];
+  List<ImportFormat> importFormats(String language) =>
+      MandarinSupport.plecoFormats('Traditional');
 
   @override
   String get otherReadingKey => 'pinyin';

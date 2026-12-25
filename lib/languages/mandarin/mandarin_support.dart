@@ -104,6 +104,23 @@ class MandarinSupport extends LanguageSupport {
   @override
   String get readingKey => 'pinyin';
 
+  /// Pleco's two exports, each with [note], in the *Import from* menu.
+  /// Cantonese has them too.
+  static List<ImportFormat> plecoFormats(String? note) => [
+    ImportFormat(
+      app: 'Pleco',
+      name: 'Pleco flashcards',
+      extensions: const ['txt'],
+      note: note,
+    ),
+    ImportFormat(
+      app: 'Pleco',
+      name: 'Pleco flashcards with progress',
+      extensions: const ['xml'],
+      note: note,
+    ),
+  ];
+
   /// Pleco's flashcard exports make Mandarin lessons (`PlecoFlashcards`):
   /// its text (`PlecoText`), and its XML, which has the review progress too.
   /// Wiktionary makes lessons of the words that have the tags picked
@@ -113,18 +130,7 @@ class MandarinSupport extends LanguageSupport {
     // Its words are then the traditional headwords.
     final note = switchKey(language) == 'zh-tw' ? 'Traditional' : null;
     return [
-      ImportFormat(
-        app: 'Pleco',
-        name: 'Pleco flashcards',
-        extensions: const ['txt'],
-        note: note,
-      ),
-      ImportFormat(
-        app: 'Pleco',
-        name: 'Pleco flashcards with progress',
-        extensions: const ['xml'],
-        note: note,
-      ),
+      ...plecoFormats(note),
       ImportFormat.dictionary(
         name: WiktionaryLessons.folder,
         generate: (context) =>

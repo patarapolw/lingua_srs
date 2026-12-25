@@ -10,6 +10,49 @@ import '../../services/study/imported_review.dart';
 import 'pinyin.dart';
 import 'pleco_text.dart';
 
+/// The Chinese a Pleco export is imported as, by the import screen's
+/// language: one card makes another word in each, with an id, a lesson folder
+/// and progress of its own, since each is learned apart.
+enum PlecoVariety {
+  /// Mainland Mandarin: the simplified headwords, read in pinyin.
+  mainland(folder: 'Pleco', idPrefix: 'pleco', target: 'zh-CN'),
+
+  /// Taiwan Mandarin: the traditional headwords, read in pinyin.
+  taiwan(folder: 'Pleco (Taiwan)', idPrefix: 'pleco-tw', target: 'zh-TW'),
+
+  /// Cantonese (#12): the traditional headwords, read in Jyutping. Only the
+  /// cards with a Cantonese reading are imported.
+  cantonese(folder: 'Pleco (Cantonese)', idPrefix: 'pleco-yue', target: 'yue');
+
+  /// The folder all its lessons go in.
+  final String folder;
+
+  /// What its words' ids start with. Up to the first `-` it is the app
+  /// (`AppProvider.matchExportedWords`).
+  final String idPrefix;
+
+  /// The language of its lessons.
+  final String target;
+
+  const PlecoVariety({
+    required this.folder,
+    required this.idPrefix,
+    required this.target,
+  });
+
+  /// Whether its words are the traditional headwords.
+  bool get traditional => this != mainland;
+
+  /// The one for lessons in [language]: [mainland] for any but Taiwan
+  /// Mandarin and Cantonese.
+  static PlecoVariety of(String? language) =>
+      switch (language == null ? null : Lesson.languageKeyOf(language)) {
+        'zh-tw' => taiwan,
+        'yue' => cantonese,
+        _ => mainland,
+      };
+}
+
 /// Reads a Pleco flashcard export (the XML Pleco's *Export Cards* writes,
 /// `<plecoflash>`, or its text, [PlecoText]) as lesson files: one lesson per Pleco category, in parts
 /// of [PlecoFlashcards.partSize] cards for a big one, with each card's
@@ -19,15 +62,6 @@ abstract final class PlecoFlashcards {
   /// into parts, in Pleco's order, so a card added to it later goes into the
   /// last part and the other parts stay as they were.
   static const partSize = DictionaryLessons.partSize;
-
-  /// The folder all the lessons go in.
-  static const folder = 'Pleco';
-
-  /// The folder of Taiwan Mandarin's lessons. Apart from [folder], as their
-  /// words' ids are from the others' ([PlecoCard.fromXml]): the regions are
-  /// learned apart, so importing for one leaves the other's lessons and
-  /// progress as they are.
-  static const taiwanFolder = 'Pleco (Taiwan)';
 
   /// Hashed with each lesson made from an export, and changed when importing
   /// one does more than before, so the lessons of an export imported before
@@ -45,14 +79,17 @@ abstract final class PlecoFlashcards {
   /// The lesson files of the export [xmlText], in the order of its
   /// categories as they first come up, then the cards in no category.
   ///
-  /// [language] is the one lessons are imported in. For Taiwan Mandarin
-  /// they are `zh-TW`, with the traditional headwords; for any other they
-  /// are `zh-CN`, with the simplified ones.
+  /// [language] is the one lessons are imported in, which says what the
+  /// cards become ([PlecoVariety.of]). For Cantonese, the cards without a
+  /// Cantonese reading are left out, and [onLeftOut] is told how many.
   ///
   /// Throws a [FormatException] when it is not a Pleco export.
-  static List<PlecoLessonFile> read(String xmlText, {String? language}) {
-    final taiwan =
-        language != null && Lesson.languageKeyOf(language) == 'zh-tw';
+  static List<PlecoLessonFile> read(
+    String xmlText, {
+    String? language,
+    void Function(int count)? onLeftOut,
+  }) {
+    final variety = PlecoVariety.of(language);
     final XmlDocument document;
     try {
       document = XmlDocument.parse(xmlText);
@@ -63,46 +100,65 @@ abstract final class PlecoFlashcards {
     if (root.name.local != 'plecoflash') {
       throw const FormatException('Not a Pleco flashcard export.');
     }
-    return _lessons([
-      for (final element in root.findAllElements('card'))
-        ?PlecoCard.fromXml(element, taiwan: taiwan),
-    ], taiwan: taiwan);
+    return _lessons(
+      [
+        for (final element in root.findAllElements('card'))
+          ?PlecoCard.fromXml(element, variety: variety),
+      ],
+      variety,
+      onLeftOut,
+    );
   }
 
   /// The lesson files of the text export [text] ([PlecoText]): the lessons
   /// [read] makes of the XML of the same cards, without their progress, and
-  /// with other ids. [language] is as for [read].
-  static List<PlecoLessonFile> readText(String text, {String? language}) {
-    final taiwan =
-        language != null && Lesson.languageKeyOf(language) == 'zh-tw';
+  /// with other ids. [language] and [onLeftOut] are as for [read].
+  static List<PlecoLessonFile> readText(
+    String text, {
+    String? language,
+    void Function(int count)? onLeftOut,
+  }) {
+    final variety = PlecoVariety.of(language);
     // Two cards can be one word with two definitions, from two dictionaries.
     final ids = <String, int>{};
-    return _lessons([
-      for (final card in PlecoText.cards(text))
-        () {
-          final id = PlecoCard.wordId(
-            card.simplified,
-            card.pinyin,
-            taiwan: taiwan,
-          );
-          final count = ids[id] = (ids[id] ?? 0) + 1;
-          return PlecoCard.read(
-            simplified: card.simplified,
-            traditional: card.traditional,
-            pron: card.pinyin,
-            rawDefinition: PlecoDefinition.withLineBreaks(card.definition),
-            id: count == 1 ? id : '$id-$count',
-            categories: card.categories,
-            taiwan: taiwan,
-          );
-        }(),
-    ], taiwan: taiwan);
+    return _lessons(
+      [
+        for (final card in PlecoText.cards(text))
+          () {
+            final id = PlecoCard.wordId(
+              simplified: card.simplified,
+              traditional: card.traditional,
+              pron: card.pinyin,
+              jyutping: card.jyutping,
+              variety: variety,
+            );
+            final count = ids[id] = (ids[id] ?? 0) + 1;
+            return PlecoCard.read(
+              simplified: card.simplified,
+              traditional: card.traditional,
+              pron: card.pinyin,
+              jyutping: card.jyutping,
+              rawDefinition: PlecoDefinition.withLineBreaks(card.definition),
+              id: count == 1 ? id : '$id-$count',
+              categories: card.categories,
+              variety: variety,
+            );
+          }(),
+      ],
+      variety,
+      onLeftOut,
+    );
   }
 
   static List<PlecoLessonFile> _lessons(
-    List<PlecoCard> cards, {
-    required bool taiwan,
-  }) {
+    List<PlecoCard> all,
+    PlecoVariety variety,
+    void Function(int count)? onLeftOut,
+  ) {
+    final cards = variety == PlecoVariety.cantonese
+        ? all.where((card) => card.jyutping.isNotEmpty).toList()
+        : all;
+    onLeftOut?.call(all.length - cards.length);
     final byCategory = <String, List<PlecoCard>>{};
     final uncategorized = <PlecoCard>[];
     for (final card in cards) {
@@ -113,9 +169,9 @@ abstract final class PlecoFlashcards {
     }
     return [
       for (final entry in byCategory.entries)
-        ..._lessonFiles(entry.key.split('/'), entry.value, taiwan: taiwan),
+        ..._lessonFiles(entry.key.split('/'), entry.value, variety),
       if (uncategorized.isNotEmpty)
-        ..._lessonFiles(const ['Uncategorized'], uncategorized, taiwan: taiwan),
+        ..._lessonFiles(const ['Uncategorized'], uncategorized, variety),
     ];
   }
 
@@ -123,10 +179,10 @@ abstract final class PlecoFlashcards {
   /// holding [cards].
   static List<PlecoLessonFile> _lessonFiles(
     List<String> path,
-    List<PlecoCard> cards, {
-    required bool taiwan,
-  }) {
-    final folder = taiwan ? taiwanFolder : PlecoFlashcards.folder;
+    List<PlecoCard> cards,
+    PlecoVariety variety,
+  ) {
+    final folder = variety.folder;
     final parts = [
       for (final part in path)
         if (part.trim().isNotEmpty) part.trim(),
@@ -139,7 +195,7 @@ abstract final class PlecoFlashcards {
           fileName: name,
           title: name,
           cards: cards,
-          taiwan: taiwan,
+          variety: variety,
         ),
       ];
     }
@@ -156,7 +212,7 @@ abstract final class PlecoFlashcards {
                 '${first.padLeft(width, '0')}-${last.padLeft(width, '0')}',
             title: '$name ($first–$last)',
             cards: cards.sublist(start, end),
-            taiwan: taiwan,
+            variety: variety,
           );
         }(),
     ];
@@ -170,7 +226,7 @@ abstract final class PlecoFlashcards {
     required String fileName,
     required String title,
     required List<PlecoCard> cards,
-    required bool taiwan,
+    required PlecoVariety variety,
   }) {
     final vocabulary = <String, List<Map<String, Object>>>{};
     for (final card in cards) {
@@ -178,7 +234,7 @@ abstract final class PlecoFlashcards {
     }
     final frontMatter = const JsonEncoder.withIndent('  ').convert({
       'title': title,
-      'target': taiwan ? 'zh-TW' : 'zh-CN',
+      'target': variety.target,
       // Pleco's definitions are in English.
       'meaning': 'en',
       'vocabulary': vocabulary,
@@ -234,6 +290,9 @@ class PlecoCard {
 
   /// The pinyin with tone marks.
   final String pinyin;
+
+  /// The Cantonese reading, in Jyutping, or empty.
+  final String jyutping;
   final PlecoDefinition definition;
 
   /// The definition as Pleco wrote it, kept for the notes
@@ -241,7 +300,7 @@ class PlecoCard {
   final String rawDefinition;
 
   /// A stable id: the Pleco dictionary entry the card is from, or its
-  /// headword and pinyin for a card of the person's own.
+  /// headword and reading for a card of the person's own ([wordId]).
   final String id;
 
   /// The categories it is in, as Pleco writes them (`HSK 3.0 (2026)/Level
@@ -250,26 +309,29 @@ class PlecoCard {
 
   final ImportedReview? review;
 
-  /// Whether it is for a Taiwan Mandarin lesson, whose word is the
-  /// traditional headword.
-  final bool taiwan;
+  /// What it is imported as.
+  final PlecoVariety variety;
 
   PlecoCard({
     required this.simplified,
     required this.traditional,
     required this.pinyin,
+    this.jyutping = '',
     required this.definition,
     this.rawDefinition = '',
     required this.id,
     required this.categories,
     this.review,
-    this.taiwan = false,
+    this.variety = PlecoVariety.mainland,
   });
 
-  /// The card [element] (`<card>`), or null when it has no headword. With
-  /// [taiwan] its id is another than the same card's in a Mainland lesson:
-  /// words with one id are one word, with one way of writing it.
-  static PlecoCard? fromXml(XmlElement element, {bool taiwan = false}) {
+  /// The card [element] (`<card>`), or null when it has no headword. Its id
+  /// is another in each [variety]: words with one id are one word, with one
+  /// way of writing it.
+  static PlecoCard? fromXml(
+    XmlElement element, {
+    PlecoVariety variety = PlecoVariety.mainland,
+  }) {
     final entry = element.getElement('entry');
     if (entry == null) return null;
     String? headword(String charset) => entry
@@ -282,13 +344,28 @@ class PlecoCard {
     if (simplified == null || simplified.isEmpty) return null;
     final traditional = headword('tc') ?? simplified;
     final pron = entry.getElement('pron')?.innerText.trim() ?? '';
+    // Pleco writes Jyutping (`yyjp`), whichever system it shows: one in
+    // another system would not be Jyutping, so it is not read.
+    final jyutping =
+        entry
+            .findElements('cantopron')
+            .where((e) => e.getAttribute('type') == 'yyjp')
+            .firstOrNull
+            ?.innerText
+            .trim() ??
+        '';
     final dictref = element.getElement('dictref');
     final dictId = dictref?.getAttribute('dictid');
     final entryId = dictref?.getAttribute('entryid');
-    final idPrefix = taiwan ? 'pleco-tw' : 'pleco';
     final id = dictId != null && entryId != null
-        ? '$idPrefix-$dictId-$entryId'
-        : wordId(simplified, pron, taiwan: taiwan);
+        ? '${variety.idPrefix}-$dictId-$entryId'
+        : wordId(
+            simplified: simplified,
+            traditional: traditional,
+            pron: pron,
+            jyutping: jyutping,
+            variety: variety,
+          );
     final rawDefinition = (entry.getElement('defn')?.innerText ?? '')
         .replaceAll('\r', '')
         .trim();
@@ -296,6 +373,7 @@ class PlecoCard {
       simplified: simplified,
       traditional: traditional,
       pron: pron,
+      jyutping: jyutping,
       rawDefinition: rawDefinition,
       id: id,
       categories: [
@@ -305,25 +383,27 @@ class PlecoCard {
             category.trim(),
       ],
       review: _review(id, element.getElement('scoreinfo')),
-      taiwan: taiwan,
+      variety: variety,
     );
   }
 
-  /// A card as an export writes it: [pron], its pinyin with tone numbers, and
-  /// its definition [rawDefinition].
+  /// A card as an export writes it: [pron], its pinyin with tone numbers,
+  /// [jyutping], and its definition [rawDefinition].
   factory PlecoCard.read({
     required String simplified,
     required String traditional,
     required String pron,
+    String jyutping = '',
     required String rawDefinition,
     required String id,
     required List<String> categories,
     ImportedReview? review,
-    required bool taiwan,
+    required PlecoVariety variety,
   }) => PlecoCard(
     simplified: simplified,
     traditional: traditional,
     pinyin: Pinyin.toToneMarks(pron.replaceAll('//', '')),
+    jyutping: jyutping,
     definition: PlecoDefinition.parse(
       rawDefinition,
       headwords: {simplified, traditional},
@@ -332,32 +412,43 @@ class PlecoCard {
     id: id,
     categories: categories,
     review: review,
-    taiwan: taiwan,
+    variety: variety,
   );
 
   /// The id of a card with no dictionary entry to take one from: its
-  /// headword and [pron], its pinyin with tone numbers.
-  static String wordId(
-    String simplified,
-    String pron, {
-    required bool taiwan,
-  }) =>
-      '${taiwan ? 'pleco-tw' : 'pleco'}-$simplified-'
-      '${pron.replaceAll('//', '')}';
+  /// headword and [pron], its pinyin with tone numbers. A Cantonese word's is
+  /// its own headword and reading, [traditional] and [jyutping]. A Mandarin
+  /// one's leaves [jyutping] out, so a card given a Cantonese reading later
+  /// stays the same word.
+  static String wordId({
+    required String simplified,
+    required String traditional,
+    required String pron,
+    required String jyutping,
+    required PlecoVariety variety,
+  }) => variety == PlecoVariety.cantonese
+      ? '${variety.idPrefix}-$traditional-$jyutping'
+      : '${variety.idPrefix}-$simplified-${pron.replaceAll('//', '')}';
 
   /// The section the entry goes in: its first part of speech.
   String get section => definition.section;
 
   Map<String, Object> toYaml() => {
     'id': id,
-    'target': taiwan ? traditional : simplified,
+    'target': variety.traditional ? traditional : simplified,
+    // Each under its own name: the lesson's language says which of the two
+    // is the word's reading (#566).
     if (pinyin.isNotEmpty) 'pinyin': pinyin,
+    if (jyutping.isNotEmpty) 'jyutping': jyutping,
     if (traditional != simplified)
-      if (taiwan) 'simplified': simplified else 'traditional': traditional,
+      if (variety.traditional)
+        'simplified': simplified
+      else
+        'traditional': traditional,
     'meaning': definition.meaning,
     if (rawDefinition.isNotEmpty)
       'notes': PlecoDefinition.note(rawDefinition, {
-        if (taiwan) traditional,
+        if (variety.traditional) traditional,
         simplified,
         traditional,
       }),

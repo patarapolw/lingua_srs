@@ -187,10 +187,74 @@ void main() {
       }
     });
 
+    testWidgets('says how many cards have no Cantonese reading, whole at every '
+        'size, and imports them once Mandarin is picked', (tester) async {
+      const without =
+          '老师[老師]\tlao3shi1\tnoun made-up\n'
+          '朋友[朋友]\tpeng2you5\tnoun made-up\n';
+      const note =
+          '2 cards have no Cantonese reading, so they were left out. '
+          'To import them as Mandarin, change Language.';
+      Future<void> settle(Finder finder) async {
+        for (var i = 0; i < 40 && finder.evaluate().isEmpty; i++) {
+          await tester.runAsync(
+            () => Future<void>.delayed(const Duration(milliseconds: 50)),
+          );
+          await tester.pump(const Duration(milliseconds: 50));
+        }
+        await tester.pumpAndSettle();
+      }
+
+      for (final (text, shown) in [
+        ('学校[學校]\txue2xiao4{hok6 haau6}\tnoun made-up\n$without', note),
+        // None has one: nothing to import, and why.
+        (without, 'No cards to import. $note'),
+      ]) {
+        FilePickerPlatform.instance = _FakePicker({'flash.txt': text});
+        for (final size in const [
+          Size(360, 640),
+          Size(750, 832),
+          Size(832, 750),
+          Size(1440, 900),
+        ]) {
+          await open(tester, 'yue');
+          tester.view.physicalSize = size;
+          tester.platformDispatcher.textScaleFactorTestValue = 0.5;
+          addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+          await tester.pumpAndSettle();
+          await tester.tap(find.text('Import from'));
+          await tester.pumpAndSettle();
+          await tester.tap(find.text('Pleco flashcards (Traditional, .txt)'));
+          await settle(find.text(shown));
+
+          expect(find.text(shown), findsOneWidget, reason: '$size');
+          expect(tester.takeException(), isNull, reason: '$size');
+          final box = tester.getRect(find.text(shown));
+          expect(box.left, greaterThanOrEqualTo(0), reason: '$size');
+          expect(box.right, lessThanOrEqualTo(size.width), reason: '$size');
+          if (text != without) {
+            expect(
+              find.textContaining('YUE · Pleco (Cantonese) · '),
+              findsOneWidget,
+            );
+          }
+          if (size.width == 360 && text != without) {
+            await tester.tap(find.text('Editor'));
+            await tester.pumpAndSettle();
+            await pickLanguage(tester, 'zh-CN');
+            await settle(find.textContaining('ZH-CN · Pleco · '));
+            expect(find.textContaining('ZH-CN · Pleco · '), findsOneWidget);
+            expect(find.text(note), findsNothing);
+          }
+          await tester.pumpWidget(const SizedBox());
+        }
+      }
+    });
+
     testWidgets('is only in the tooltip for another language, or none', (
       tester,
     ) async {
-      for (final shown in ['yue', null]) {
+      for (final shown in ['fr', null]) {
         await open(tester, shown);
 
         expect(hint, findsNothing, reason: '$shown');
@@ -213,7 +277,10 @@ void main() {
       expect(find.text('Import from'), findsOneWidget);
       expect(hint, findsOneWidget);
       await pickLanguage(tester, 'yue');
-      expect(find.text('Import from'), findsNothing);
+      expect(
+        tester.widget<Text>(hint).data,
+        'Or use Import from, above, for Pleco.',
+      );
       // Japanese and Korean have a dictionary in its place.
       await pickLanguage(tester, 'ja');
       expect(
