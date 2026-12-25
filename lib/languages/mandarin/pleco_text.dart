@@ -28,7 +28,9 @@ class PlecoTextCard {
 /// The format: `刺猬[刺蝟]`, a tab, `ci4wei5`, a tab and the definition, on
 /// one line. A line `// HSK 3.0 (2026)/Level 1` is the category of the cards
 /// under it. The traditional form, the pinyin and the definition can be
-/// missing, and the pinyin can have tone marks. Pleco's manual describes it
+/// missing, and the pinyin can have tone marks. A card with a Cantonese
+/// reading has it in braces after the pinyin (`xue2sheng5{hok6 saang1}`),
+/// which is left out ([_mandarin]). Pleco's manual describes the format
 /// (*Flashcards*, *Import / Export File Format*); it leaves the XML
 /// undocumented.
 ///
@@ -43,6 +45,15 @@ abstract final class PlecoText {
   static final _headword = RegExp(r'^([^\[\]]+)\[([^\[\]]+)\]$');
 
   static final _lineEnd = RegExp(r'\r\n?|\n');
+
+  /// A card's Cantonese reading, as the export writes it: Jyutping in braces.
+  static final _cantonese = RegExp(r'\s*\{[^{}]*\}');
+
+  /// The pinyin in [reading], a card's second field, without the Cantonese
+  /// after it. Left in, it would be shown as pinyin and be part of the word's
+  /// id, so the word would not be the one imported without it.
+  static String _mandarin(String reading) =>
+      reading.replaceAll(_cantonese, '').trim();
 
   static bool _isPinyin(String text) {
     if (_pinyin.hasMatch(text)) return true;
@@ -74,7 +85,7 @@ abstract final class PlecoText {
         return false;
       }
       words = true;
-      final reading = fields.length > 1 ? fields[1].trim() : '';
+      final reading = fields.length > 1 ? _mandarin(fields[1]) : '';
       if (reading.isEmpty) continue;
       if (!_isPinyin(reading)) return false;
       pinyin = true;
@@ -105,7 +116,7 @@ abstract final class PlecoText {
         () => PlecoTextCard(
           simplified: (forms?[1] ?? headword).trim(),
           traditional: (forms?[2] ?? headword).trim(),
-          pinyin: fields.length > 1 ? fields[1].trim() : '',
+          pinyin: fields.length > 1 ? _mandarin(fields[1]) : '',
           definition: fields.skip(2).join(' ').trim(),
         ),
       );
