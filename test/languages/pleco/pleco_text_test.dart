@@ -1,8 +1,8 @@
 import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:lingua_srs/languages/mandarin/pleco_flashcards.dart';
-import 'package:lingua_srs/languages/mandarin/pleco_text.dart';
+import 'package:lingua_srs/languages/pleco/pleco_flashcards.dart';
+import 'package:lingua_srs/languages/pleco/pleco_text.dart';
 import 'package:lingua_srs/services/yaml_parser_service.dart';
 
 /// The entries of [file]'s frontmatter, by section.
@@ -113,6 +113,61 @@ void main() {
       );
       expect(fromText.expand((file) => file.reviews), isEmpty);
     }
+  });
+
+  group('a card with a Cantonese reading', () {
+    // Pleco writes it as Jyutping, in braces after the pinyin.
+    const withCantonese =
+        '学校[學校]\txue2xiao4{hok6 haau6}\tnoun made-up school\n'
+        '去街[去街]\tqu4 jie1{heoi3 gaai1}\t(verb) made-up outing\n'
+        '老师[老師]\tlao3shi1\tnoun made-up teacher\n';
+    final without = withCantonese.replaceAll(RegExp(r'\{.*?\}'), '');
+
+    test('keeps its pinyin and its Jyutping apart', () {
+      expect(
+        PlecoText.cards(withCantonese)
+            .map((card) => (card.pinyin, card.jyutping)),
+        [
+          ('xue2xiao4', 'hok6 haau6'),
+          ('qu4 jie1', 'heoi3 gaai1'),
+          ('lao3shi1', ''),
+        ],
+      );
+    });
+
+    test('makes the same word, with the same id, as without it', () {
+      for (final language in ['zh-CN', 'zh-TW']) {
+        String contents(String text) => PlecoFlashcards.readText(
+          text,
+          language: language,
+        ).single.contents.replaceAll(RegExp(r'\n *"jyutping": .*'), '');
+        expect(contents(withCantonese), contents(without));
+      }
+    });
+
+    test('is told as an export, with tone numbers or tone marks', () {
+      expect(PlecoText.isExport(withCantonese), isTrue);
+      expect(
+        PlecoText.isExport('学校\txuéxiào{hok6 haau6}\tmade-up school\n'),
+        isTrue,
+      );
+    });
+  });
+
+  test('the XML of a card with a Cantonese reading keeps its pinyin', () {
+    final file = PlecoFlashcards.read(
+      '<plecoflash><cards><card><entry>'
+      '<headword charset="sc">学校</headword>'
+      '<headword charset="tc">學校</headword>'
+      '<pron type="hypy" tones="numbers">xue2xiao4</pron>'
+      '<cantopron type="yyjp" tones="numbers">hok6 haau6</cantopron>'
+      '<defn>noun made-up school</defn>'
+      '</entry></card></cards></plecoflash>',
+    ).single;
+    final word = (_vocabulary(file)['nouns'] as List).single as Map;
+    expect(word['id'], 'pleco-学校-xue2xiao4');
+    expect(word['pinyin'], 'xuéxiào');
+    expect(word['jyutping'], 'hok6 haau6');
   });
 
   test('for Taiwan, the word is the traditional headword', () {

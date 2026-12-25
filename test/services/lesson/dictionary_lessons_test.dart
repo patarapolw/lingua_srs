@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:lingua_srs/languages/mandarin/pleco_flashcards.dart';
+import 'package:lingua_srs/languages/pleco/pleco_flashcards.dart';
 import 'package:lingua_srs/models/lesson.dart';
 import 'package:lingua_srs/services/lesson/dictionary_lessons.dart';
 import 'package:lingua_srs/services/yaml_parser_service.dart';

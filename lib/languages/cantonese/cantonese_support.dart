@@ -4,6 +4,7 @@ import '../../services/dictionary/wiktionary/wiktionary_lessons.dart';
 import '../language_ai_questions.dart';
 import '../language_support.dart';
 import '../mandarin/mandarin_support.dart';
+import '../pleco/pleco_variety.dart';
 import '../reading_check.dart';
 
 /// Cantonese: Jyutping readings (`hok6 saang1`), and the Simplified and
@@ -69,10 +70,12 @@ class CantoneseSupport extends MandarinSupport {
   @override
   String get readingKey => 'jyutping';
 
-  /// Wiktionary's words, in traditional characters. Pleco's flashcard export
-  /// makes Mandarin lessons only.
+  /// Pleco's flashcard exports, for the cards that have a Cantonese reading
+  /// ([PlecoVariety.cantonese]), and Wiktionary's words. Both are in
+  /// traditional characters.
   @override
   List<ImportFormat> importFormats(String language) => [
+    ...PlecoVariety.of(language).importFormats,
     WiktionaryDictionary(
       WiktionaryLessons(WiktionaryLanguage.cantonese, switchKey(language)),
       readings: 'Jyutping',

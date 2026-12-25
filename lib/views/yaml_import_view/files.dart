@@ -216,6 +216,10 @@ class MarkdownDirectoryResult {
   /// ([YamlParserService.isLessonMarkdown]), such as a `README.md`.
   final List<String> skippedPaths;
 
+  /// How many cards of a Pleco export were left out of Cantonese lessons for
+  /// having no Cantonese reading.
+  final int withoutCantonese;
+
   /// The lessons the [unchanged] files are, without vocabulary
   /// ([YamlParserService.lessonFileInfo]), so the lessons saved from them can
   /// take their real file paths ([AppProvider.adoptFilePaths]).
@@ -244,6 +248,7 @@ class MarkdownDirectoryResult {
     required this.skipped,
     required this.unchanged,
     this.skippedPaths = const [],
+    this.withoutCantonese = 0,
     this.unchangedLessons = const [],
     this.unchangedKeys = const [],
     this.unchangedFiles = const [],
@@ -398,6 +403,7 @@ MarkdownDirectoryResult parsePickedMarkdownSources(
   final errors = <String>[];
   var skipped = 0;
   final skippedPaths = <String>[];
+  var withoutCantonese = 0;
   var unchanged = 0;
   final unchangedLessons = <Lesson>[];
   final unchangedKeys = <String>[];
@@ -546,7 +552,11 @@ MarkdownDirectoryResult parsePickedMarkdownSources(
         }
         addExport(
           source,
-          PlecoFlashcards.read(text, language: exportLanguage),
+          PlecoFlashcards.read(
+            text,
+            language: exportLanguage,
+            onLeftOut: (count) => withoutCantonese += count,
+          ),
           plecoSourceKey,
         );
       } else if (source.name.toLowerCase().endsWith('.txt') &&
@@ -556,6 +566,7 @@ MarkdownDirectoryResult parsePickedMarkdownSources(
           PlecoFlashcards.readText(
             utf8.decode(source.bytes),
             language: exportLanguage,
+            onLeftOut: (count) => withoutCantonese += count,
           ),
           plecoTextSourceKey,
         );
@@ -584,6 +595,7 @@ MarkdownDirectoryResult parsePickedMarkdownSources(
     errors: errors,
     skipped: skipped,
     skippedPaths: skippedPaths,
+    withoutCantonese: withoutCantonese,
     unchanged: unchanged,
     unchangedLessons: unchangedLessons,
     unchangedKeys: unchangedKeys,
@@ -727,6 +739,10 @@ MarkdownDirectoryResult _combineMarkdownDirectoryResults(
   errors: results.expand((result) => result.errors).toList(),
   skipped: results.fold(0, (total, result) => total + result.skipped),
   skippedPaths: [for (final result in results) ...result.skippedPaths],
+  withoutCantonese: results.fold(
+    0,
+    (total, result) => total + result.withoutCantonese,
+  ),
   unchanged: results.fold(0, (total, result) => total + result.unchanged),
   unchangedLessons: [for (final result in results) ...result.unchangedLessons],
   unchangedKeys: [for (final result in results) ...result.unchangedKeys],

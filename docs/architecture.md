@@ -13,8 +13,9 @@ lingua_srs/
 │   │   │   └── jmdict/                # The JMdict dictionary: its file, its tags and the lessons made from them
 │   │   ├── korean/                    # Hanja, stems for search, forms of a word, AI chat questions, romanization and IPA
 │   │   │   └── krdict/                # The Korean Basic Dictionary: its file, its tags and their English names, and the lessons made from them
-│   │   └── mandarin/                  # Mandarin: pinyin readings and tone numbers, Simplified and Traditional forms, AI chat questions, Pleco flashcard import
-│   │       └── wiktionary/            # Wiktionary's Mandarin words: how they are read, the names the app gives their tags, and the lessons made from them
+│   │   ├── mandarin/                  # Mandarin: pinyin readings and tone numbers, Simplified and Traditional forms, AI chat questions
+│   │   │   └── wiktionary/            # Wiktionary's Mandarin words: how they are read, the names the app gives their tags, and the lessons made from them
+│   │   └── pleco/                     # Pleco's flashcard exports, imported as Mandarin or Cantonese
 │   ├── models/                        # Lessons, words, sentences, SRS cards and the other saved data
 │   ├── providers/                     # AppProvider (app_provider.dart)
 │   │   └── app_provider/              # AppProvider's parts: shared state, and a mixin per area

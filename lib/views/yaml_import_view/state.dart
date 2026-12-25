@@ -72,6 +72,10 @@ abstract class _YamlImportViewStateBase extends State<YamlImportView>
   /// were left out (a `README.md` is not a lesson).
   List<String> _directorySkippedPaths = [];
 
+  /// How many cards were left out for having no Cantonese reading
+  /// ([MarkdownDirectoryResult.withoutCantonese]).
+  int _withoutCantonese = 0;
+
   int _directoryUnchanged = 0;
 
   /// Unchanged files of the scanned folder, and how many of them no longer

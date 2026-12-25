@@ -412,6 +412,15 @@ mixin _ScreenArea on _YamlImportViewStateBase {
                                     ),
                                   ),
                                 ],
+                                if (_withoutCantonese > 0) ...[
+                                  const SizedBox(height: 4),
+                                  Text(
+                                    withoutCantoneseNote(_withoutCantonese),
+                                    style: TextStyle(
+                                      color: theme.colorScheme.tertiary,
+                                    ),
+                                  ),
+                                ],
                                 if (wordsWithoutMeaningNote(_directoryFiles)
                                     case final note?) ...[
                                   const SizedBox(height: 4),
@@ -753,6 +762,6 @@ mixin _ScreenArea on _YamlImportViewStateBase {
 
 /// What the file button picks, for its tooltip. Pleco is named whatever
 /// language is shown, so that someone with no Chinese lessons yet can find
-/// it too; *Import from* lists it only for Mandarin.
+/// it too; *Import from* lists it only for Chinese.
 const _pickFilesTooltip =
     'Import Markdown, YAML, or ZIP files, or a Pleco export (Chinese)';

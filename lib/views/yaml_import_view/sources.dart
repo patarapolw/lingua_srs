@@ -128,6 +128,7 @@ mixin _SourcesArea on _YamlImportViewStateBase {
       _directoryErrors = [];
       _directorySkipped = 0;
       _directorySkippedPaths = [];
+      _withoutCantonese = 0;
       _directoryUnchanged = 0;
       _unchangedFiles = [];
       _staleFiles = 0;
@@ -195,6 +196,7 @@ mixin _SourcesArea on _YamlImportViewStateBase {
         _directoryErrors = parseResult.errors;
         _directorySkipped = parseResult.skipped;
         _directorySkippedPaths = parseResult.skippedPaths;
+        _withoutCantonese = parseResult.withoutCantonese;
         _directoryUnchanged = parseResult.unchanged;
         _progressCurrent = sources.length;
         _isParsing = false;
@@ -205,7 +207,7 @@ mixin _SourcesArea on _YamlImportViewStateBase {
                     ? 'No changed Markdown files found. '
                           '${parseResult.unchanged} unchanged files were skipped.'
                           '${_followedNote(followed)}'
-                    : 'No lesson Markdown files were found.${_skippedNote(parseResult.skippedPaths)}'
+                    : _nothingFoundNote(parseResult)
               : describeImportErrors(
                   'No importable files found. ${parseResult.errors.length} '
                   'files could not be parsed:',
@@ -306,6 +308,7 @@ mixin _SourcesArea on _YamlImportViewStateBase {
       _directoryErrors = [];
       _directorySkipped = 0;
       _directorySkippedPaths = [];
+      _withoutCantonese = 0;
       _directoryUnchanged = 0;
       _unchangedFiles = [];
       _staleFiles = 0;
@@ -396,6 +399,7 @@ mixin _SourcesArea on _YamlImportViewStateBase {
       _directoryErrors = result.errors;
       _directorySkipped = result.skipped;
       _directorySkippedPaths = result.skippedPaths;
+      _withoutCantonese = result.withoutCantonese;
       _directoryUnchanged = result.unchanged;
       _progressCurrent = markdownPaths.length + files.length;
       _isParsing = false;
@@ -406,7 +410,7 @@ mixin _SourcesArea on _YamlImportViewStateBase {
                   ? 'No changed Markdown files found. '
                         '${result.unchanged} unchanged files were skipped.'
                         '${_followedNote(followed)}'
-                  : 'No lesson Markdown files were found.${_skippedNote(result.skippedPaths)}'
+                  : _nothingFoundNote(result)
             : describeImportErrors(
                 'No importable files found. ${result.errors.length} '
                 'files could not be parsed:',
@@ -466,6 +470,20 @@ String _followedNote(int count) => count == 0
     : ' ${count == 1 ? '1 lesson' : '$count lessons'} imported before '
           'file paths were kept now ${count == 1 ? 'follows its' : 'follow their'} '
           'file.';
+
+/// Why [result] has no lesson to import, when nothing failed.
+String _nothingFoundNote(MarkdownDirectoryResult result) =>
+    result.withoutCantonese > 0
+    ? 'No cards to import. ${withoutCantoneseNote(result.withoutCantonese)}'
+    : 'No lesson Markdown files were found.'
+          '${_skippedNote(result.skippedPaths)}';
+
+/// Says that [count] cards of a Pleco export were left out of Cantonese
+/// lessons, and what to do about it.
+String withoutCantoneseNote(int count) =>
+    '${count == 1 ? '1 card has' : '$count cards have'} no Cantonese reading, '
+    'so ${count == 1 ? 'it was' : 'they were'} left out. To import '
+    '${count == 1 ? 'it' : 'them'} as Mandarin, change Language.';
 
 /// Names the files that were not lessons, at most [shown] of them, and
 /// says what makes a Markdown file a lesson. Empty when there are none.
