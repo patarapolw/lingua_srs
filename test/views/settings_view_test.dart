@@ -877,7 +877,8 @@ vocabulary:
       scrollable: find.byType(Scrollable).first,
     );
     for (final text in [
-      'Wiktionary (Mandarin words)',
+      'Words of Mandarin, Cantonese, Spanish, French, German, Italian, '
+          'Portuguese, Russian and Vietnamese',
       'contributors of English Wiktionary, extracted by Kaikki',
       'CC BY-SA 4.0',
     ]) {

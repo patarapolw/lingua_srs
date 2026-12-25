@@ -2,7 +2,6 @@
 library;
 
 import 'dart:convert';
-import 'dart:math';
 
 import '../../../models/lesson.dart';
 import '../../../models/vocab_item.dart';
@@ -27,11 +26,6 @@ abstract final class JmdictLessons {
   /// limits, whatever the page asks for.
   static const maxLessons = DictionaryLessons.maxLessons;
   static const maxWords = DictionaryLessons.partSize;
-
-  /// The numbers new lessons in [path] can have
-  /// ([DictionaryLessons.freeNumbers]).
-  static List<int> freeNumbers(List<String> path, Iterable<Lesson> lessons) =>
-      DictionaryLessons.freeNumbers(path, lessons);
 
   /// The first [limit] of [entries] that aren't [saved] yet, each with the
   /// sense that has the tags [codes]: not a word added from JMdict before,
@@ -80,41 +74,41 @@ abstract final class JmdictLessons {
         newWords(entries, codes: codes, tags: tags, saved: saved, limit: limit),
   );
 
-  /// Lessons of [perLesson] words each, in order, one for each of [numbers]
-  /// ([freeNumbers]) in the folder [path]; words past the last are left
-  /// out. Never over [maxLessons] lessons or [maxWords] words in one.
+  /// Lessons of [perLesson] words each, in order, in the folder [path], their
+  /// names counting from [first] (`DictionaryLessons.split`).
   static List<GeneratedLesson> write(
     List<(JmdictEntry, JmdictSense)> words, {
     required List<String> path,
-    required List<int> numbers,
+    required int first,
     required int perLesson,
     required List<JmdictTag> tags,
   }) {
     final labels = {for (final tag in tags) tag.code: tag.label};
-    final size = min(perLesson, maxWords);
     return [
-      for (final (place, number) in numbers.take(maxLessons).indexed)
-        if (place * size < words.length)
-          () {
-            final title = 'Lesson $number';
-            final vocabulary = <String, List<Map<String, Object>>>{};
-            for (final (entry, sense) in words.skip(place * size).take(size)) {
-              (vocabulary[section(sense)] ??= []).add(
-                _yaml(entry, sense, labels),
-              );
-            }
-            final frontMatter = const JsonEncoder.withIndent('  ').convert({
-              'unit': joinHierarchyPath(path),
-              'title': title,
-              'target': 'ja',
-              'meaning': 'en',
-              'vocabulary': vocabulary,
-            });
-            return GeneratedLesson(
-              path: [...path, title],
-              contents: '---\n$frontMatter\n---\n',
+      for (final (title, part) in DictionaryLessons.split(
+        words,
+        first: first,
+        perLesson: perLesson,
+      ))
+        () {
+          final vocabulary = <String, List<Map<String, Object>>>{};
+          for (final (entry, sense) in part) {
+            (vocabulary[section(sense)] ??= []).add(
+              _yaml(entry, sense, labels),
             );
-          }(),
+          }
+          final frontMatter = const JsonEncoder.withIndent('  ').convert({
+            'unit': joinHierarchyPath(path),
+            'title': title,
+            'target': 'ja',
+            'meaning': 'en',
+            'vocabulary': vocabulary,
+          });
+          return GeneratedLesson(
+            path: [...path, title],
+            contents: '---\n$frontMatter\n---\n',
+          );
+        }(),
     ];
   }
 

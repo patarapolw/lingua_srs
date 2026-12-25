@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:lingua_srs/languages/mandarin/wiktionary/wiktionary_lessons.dart';
+import 'package:lingua_srs/languages/mandarin/wiktionary/mandarin_wiktionary_lessons.dart';
+import 'package:lingua_srs/services/dictionary/wiktionary/wiktionary_lessons.dart';
 import 'package:lingua_srs/models/vocab_item.dart';
 import 'package:lingua_srs/models/vocab_merge_record.dart';
 import 'package:lingua_srs/services/yaml_parser_service.dart';
@@ -9,20 +10,22 @@ import '../../../support/wiktionary_sample.dart';
 void main() {
   final (header, entries) = wiktionarySample;
   WiktionaryWord word(String traditional, {int sense = 0}) {
-    final entry = entries.firstWhere((e) => e.traditional == traditional);
+    final entry = entries.firstWhere((e) => e.word == traditional);
     return (entry, entry.senses[sense]);
   }
 
   YamlParseResult parse(WiktionaryWord word, String language) =>
       YamlParserService.parseLessonYaml(
-        WiktionaryLessons.write(
-          [word],
-          language: language,
-          path: const [WiktionaryLessons.folder, 'test'],
-          numbers: const [1],
-          perLesson: 20,
-          tags: header.tags,
-        ).single.contents,
+        MandarinWiktionaryLessons(language)
+            .write(
+              [word],
+              path: const [WiktionaryLessons.name, 'test'],
+              first: 1,
+              perLesson: 20,
+              tags: header.tags,
+            )
+            .single
+            .contents,
       );
 
   VocabItem item(WiktionaryWord word, [String language = 'zh-cn']) =>
@@ -84,19 +87,22 @@ void main() {
 
   test('leaves out words saved before, and duplicates of a saved word', () {
     List<String> left(List<VocabGroup> saved) => [
-      for (final (entry, _) in WiktionaryLessons.newWords(
-        [word('蘋果').$1, word('垃圾').$1],
-        language: 'zh-cn',
-        codes: {'partOfSpeech:noun'},
-        tags: header.tags,
-        saved: saved,
-        limit: 10,
-      ))
-        entry.traditional,
+      for (final (entry, _)
+          in const MandarinWiktionaryLessons('zh-cn').newWords(
+            [word('蘋果').$1, word('垃圾').$1],
+            codes: {'partOfSpeech:noun'},
+            tags: header.tags,
+            saved: saved,
+            limit: 10,
+          ))
+        entry.word,
     ];
     expect(left(const []), ['蘋果', '垃圾']);
     final (entry, sense) = word('蘋果');
-    expect(left([WiktionaryLessons.group(entry, sense, 'zh-cn')]), ['垃圾']);
+    expect(
+      left([const MandarinWiktionaryLessons('zh-cn').group(entry, sense)]),
+      ['垃圾'],
+    );
     // From elsewhere, such as Pleco.
     expect(
       left([

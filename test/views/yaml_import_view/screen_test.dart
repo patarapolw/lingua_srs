@@ -8,6 +8,7 @@ import 'package:lingua_srs/languages/language_support.dart';
 import 'package:lingua_srs/providers/app_provider.dart';
 import 'package:lingua_srs/views/yaml_import_view.dart';
 import 'package:lingua_srs/widgets/lesson/import_language_row.dart';
+import 'package:lingua_srs/widgets/lesson/lesson_language_dialog.dart';
 import 'package:lingua_srs/widgets/markdown/markdown_text_field.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -254,7 +255,7 @@ void main() {
     testWidgets('is only in the tooltip for another language, or none', (
       tester,
     ) async {
-      for (final shown in ['fr', null]) {
+      for (final shown in ['nl', null]) {
         await open(tester, shown);
 
         expect(hint, findsNothing, reason: '$shown');
@@ -276,10 +277,19 @@ void main() {
       expect(find.text('Mandarin (Mainland)'), findsOneWidget);
       expect(find.text('Import from'), findsOneWidget);
       expect(hint, findsOneWidget);
+      // The languages with only Wiktionary's words.
+      for (final language in ['es', 'vi']) {
+        await pickLanguage(tester, language);
+        expect(
+          tester.widget<Text>(hint).data,
+          'Or use Import from, above, for Wiktionary.',
+        );
+      }
+      // Cantonese has both, as Mandarin does.
       await pickLanguage(tester, 'yue');
       expect(
         tester.widget<Text>(hint).data,
-        'Or use Import from, above, for Pleco.',
+        'Or use Import from, above, for Pleco or Wiktionary.',
       );
       // Japanese and Korean have a dictionary in its place.
       await pickLanguage(tester, 'ja');
@@ -421,8 +431,12 @@ void main() {
     ) async {
       const official = ['ko', 'ja', 'zh-CN', 'zh-TW'];
       for (final (learned, next) in [
-        (<String>[], ['es', 'fr']),
-        (['zh-tw', 'nl', 'es'], ['nl', 'es', 'fr']),
+        (<String>[], ['es', 'fr', 'de', 'it', 'pt', 'ru', 'vi', 'yue']),
+        // One being learned stays, though nothing can be imported for it.
+        (
+          ['zh-tw', 'en', 'es'],
+          ['en', 'es', 'fr', 'de', 'it', 'pt', 'ru', 'vi', 'yue'],
+        ),
       ]) {
         final provider = await open(tester, null, const Size(360, 640));
         provider.learned = learned;
@@ -439,13 +453,46 @@ void main() {
           ))
             item.value!,
         ];
-        expect(items.take(4 + next.length), [...official, ...next]);
-        expect(items.toSet(), hasLength(items.length));
-        expect(items, contains('yue'));
-        // Not laid out right to left yet: by its code only.
-        expect(items, isNot(contains('ar')));
+        // The last is for any other, by its code.
+        expect(items, [...official, ...next, '']);
+        expect(
+          find.text('Other languages…', skipOffstage: false),
+          findsOneWidget,
+        );
         await tester.pumpWidget(const SizedBox());
       }
+    });
+
+    testWidgets('names only languages with something to import from', (
+      tester,
+    ) async {
+      for (final tag in LessonLanguageDialog.choices) {
+        expect(
+          LanguageSupport.of(tag).importFormats(tag),
+          isNotEmpty,
+          reason: tag,
+        );
+      }
+      for (final tag in ['en', 'id', 'tr', 'nl']) {
+        expect(LanguageSupport.of(tag).importFormats(tag), isEmpty);
+        expect(LessonLanguageDialog.languageTag(tag), tag);
+      }
+      // The question about a lesson's language names the same ones.
+      await tester.pumpWidget(
+        const MaterialApp(home: Scaffold(body: LessonLanguageDialog())),
+      );
+      expect(
+        [
+          for (final chip in tester.widgetList<ActionChip>(
+            find.byType(ActionChip),
+          ))
+            (chip.key! as ValueKey<String>).value,
+        ],
+        [
+          for (final tag in LessonLanguageDialog.choices)
+            'lesson-language-$tag',
+        ],
+      );
     });
 
     testWidgets('decides the example in the empty editor', (tester) async {

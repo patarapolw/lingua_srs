@@ -3,11 +3,14 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:crypto/crypto.dart';
+import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
-import 'package:lingua_srs/languages/mandarin/wiktionary/wiktionary_data.dart';
+import 'package:lingua_srs/services/dictionary/wiktionary/wiktionary_data.dart';
 import 'package:lingua_srs/languages/mandarin/wiktionary/wiktionary_json.dart';
-import 'package:lingua_srs/languages/mandarin/wiktionary/wiktionary_store.dart';
+import 'package:lingua_srs/services/dictionary/wiktionary/wiktionary_language.dart';
+import 'package:lingua_srs/services/dictionary/wiktionary/wiktionary_reader.dart';
+import 'package:lingua_srs/services/dictionary/wiktionary/wiktionary_store.dart';
 
 Map<String, Object?> _pinyin(String text, [List<String> tags = const []]) => {
   'zh_pron': text,
@@ -297,9 +300,10 @@ final wiktionarySampleEntries = <Map<String, Object?>>[
 
 /// [entries] read as `tool/wiktionary/build.dart` reads them.
 (WiktionaryHeader, List<WiktionaryEntry>) readWiktionary(
-  Iterable<Map<String, Object?>> entries,
-) {
-  final reader = WiktionaryJson();
+  Iterable<Map<String, Object?>> entries, [
+  WiktionaryReader? language,
+]) {
+  final reader = language ?? MandarinWiktionaryJson();
   entries.map(jsonEncode).forEach(reader.add);
   return reader.build(date: '2026-10-30');
 }
@@ -307,9 +311,11 @@ final wiktionarySampleEntries = <Map<String, Object?>>[
 final (WiktionaryHeader, List<WiktionaryEntry>) wiktionarySample =
     readWiktionary(wiktionarySampleEntries);
 
-/// The sample as the file the app downloads.
-Uint8List wiktionarySampleFile() {
-  final (header, entries) = wiktionarySample;
+/// A [sample], Mandarin's by default, as the file the app downloads.
+Uint8List wiktionarySampleFile([
+  (WiktionaryHeader, List<WiktionaryEntry>)? sample,
+]) {
+  final (header, entries) = sample ?? wiktionarySample;
   return Uint8List.fromList(
     gzip.encode(
       utf8.encode('${WiktionaryFormat.encode(header, entries).join('\n')}\n'),
@@ -320,24 +326,30 @@ Uint8List wiktionarySampleFile() {
 /// A store that keeps its file in memory, and downloads the sample with no
 /// network.
 class MemoryWiktionaryStore extends WiktionaryStore {
-  MemoryWiktionaryStore({this.kept, bool offline = false})
-    : super(
-        newClient: () => MockClient((request) async {
-          if (offline) throw http.ClientException('offline');
-          final file = wiktionarySampleFile();
-          return request.url.path.endsWith('.gz')
-              ? http.Response.bytes(file, 200)
-              : http.Response(
-                  jsonEncode({
-                    'format': WiktionaryHeader.format,
-                    'date': '2026-10-30',
-                    'bytes': file.length,
-                    'sha256': sha256.convert(file).toString(),
-                  }),
-                  200,
-                );
-        }),
-      );
+  MemoryWiktionaryStore({
+    this.kept,
+    bool offline = false,
+    WiktionaryLanguage source = WiktionaryLanguage.mandarin,
+    (WiktionaryHeader, List<WiktionaryEntry>)? sample,
+  }) : super(
+         source,
+         newClient: () => MockClient((request) async {
+           if (offline) throw http.ClientException('offline');
+           expect(request.url.pathSegments.last, startsWith('${source.file}.'));
+           final file = wiktionarySampleFile(sample);
+           return request.url.path.endsWith('.gz')
+               ? http.Response.bytes(file, 200)
+               : http.Response(
+                   jsonEncode({
+                     'format': WiktionaryHeader.format,
+                     'date': '2026-10-30',
+                     'bytes': file.length,
+                     'sha256': sha256.convert(file).toString(),
+                   }),
+                   200,
+                 );
+         }),
+       );
 
   Uint8List? kept;
 

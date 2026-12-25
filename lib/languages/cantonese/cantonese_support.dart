@@ -1,3 +1,6 @@
+import '../../services/dictionary/wiktionary/wiktionary_dictionary.dart';
+import '../../services/dictionary/wiktionary/wiktionary_language.dart';
+import '../../services/dictionary/wiktionary/wiktionary_lessons.dart';
 import '../language_ai_questions.dart';
 import '../language_support.dart';
 import '../mandarin/mandarin_support.dart';
@@ -68,10 +71,16 @@ class CantoneseSupport extends MandarinSupport {
   String get readingKey => 'jyutping';
 
   /// Pleco's flashcard exports, for the cards that have a Cantonese reading
-  /// ([PlecoVariety.cantonese]). Its words are the traditional headwords.
+  /// ([PlecoVariety.cantonese]), and Wiktionary's words. Both are in
+  /// traditional characters.
   @override
-  List<ImportFormat> importFormats(String language) =>
-      PlecoVariety.of(language).importFormats;
+  List<ImportFormat> importFormats(String language) => [
+    ...PlecoVariety.of(language).importFormats,
+    WiktionaryDictionary(
+      WiktionaryLessons(WiktionaryLanguage.cantonese, switchKey(language)),
+      readings: 'Jyutping',
+    ).importFormat,
+  ];
 
   @override
   String get otherReadingKey => 'pinyin';

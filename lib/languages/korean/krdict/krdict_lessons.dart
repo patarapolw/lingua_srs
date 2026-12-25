@@ -3,7 +3,6 @@
 library;
 
 import 'dart:convert';
-import 'dart:math';
 
 import '../../../models/lesson.dart';
 import '../../../models/vocab_item.dart';
@@ -58,41 +57,39 @@ abstract final class KrdictLessons {
     required int limit,
   }) => inBackground(() async => newWords(entries, saved: saved, limit: limit));
 
-  /// Lessons of [perLesson] words each, in order, one for each of [numbers]
-  /// (`DictionaryLessons.freeNumbers`) in the folder [path]; words past the
-  /// last are left out. Never over `DictionaryLessons.maxLessons` lessons
-  /// or `DictionaryLessons.partSize` words in one.
+  /// Lessons of [perLesson] words each, in order, in the folder [path], their
+  /// names counting from [first] (`DictionaryLessons.split`).
   static List<GeneratedLesson> write(
     List<KrdictEntry> words, {
     required List<String> path,
-    required List<int> numbers,
+    required int first,
     required int perLesson,
     required List<KrdictTag> tags,
   }) {
     final labels = {for (final tag in tags) tag.code: _english(tag.label)};
-    final size = min(perLesson, DictionaryLessons.partSize);
     return [
-      for (final (place, number)
-          in numbers.take(DictionaryLessons.maxLessons).indexed)
-        if (place * size < words.length)
-          () {
-            final title = 'Lesson $number';
-            final vocabulary = <String, List<Map<String, Object>>>{};
-            for (final entry in words.skip(place * size).take(size)) {
-              (vocabulary[section(entry)] ??= []).add(_yaml(entry, labels));
-            }
-            final frontMatter = const JsonEncoder.withIndent('  ').convert({
-              'unit': joinHierarchyPath(path),
-              'title': title,
-              'target': 'ko',
-              'meaning': 'en',
-              'vocabulary': vocabulary,
-            });
-            return GeneratedLesson(
-              path: [...path, title],
-              contents: '---\n$frontMatter\n---\n',
-            );
-          }(),
+      for (final (title, part) in DictionaryLessons.split(
+        words,
+        first: first,
+        perLesson: perLesson,
+      ))
+        () {
+          final vocabulary = <String, List<Map<String, Object>>>{};
+          for (final entry in part) {
+            (vocabulary[section(entry)] ??= []).add(_yaml(entry, labels));
+          }
+          final frontMatter = const JsonEncoder.withIndent('  ').convert({
+            'unit': joinHierarchyPath(path),
+            'title': title,
+            'target': 'ko',
+            'meaning': 'en',
+            'vocabulary': vocabulary,
+          });
+          return GeneratedLesson(
+            path: [...path, title],
+            contents: '---\n$frontMatter\n---\n',
+          );
+        }(),
     ];
   }
 

@@ -1,36 +1,52 @@
-/// Makes lesson files of the Mandarin words of Wiktionary that have the
-/// tags picked.
+/// Makes lesson files of the words of Wiktionary that have the tags picked.
 library;
 
 import 'dart:convert';
-import 'dart:math';
 
+import '../../../languages/language_support.dart';
 import '../../../models/lesson.dart';
 import '../../../models/vocab_item.dart';
 import '../../../models/vocab_merge_record.dart';
-import '../../../services/dictionary/dictionary_platform.dart';
-import '../../../services/lesson/dictionary_lessons.dart';
-import '../../../services/lesson/import_duplicates.dart';
-import '../../language_support.dart';
-import '../mandarin_support.dart';
+import '../../../widgets/language_selector.dart';
+import '../../lesson/dictionary_lessons.dart';
+import '../../lesson/import_duplicates.dart';
+import '../dictionary_platform.dart';
+
 import 'wiktionary_data.dart';
 import 'wiktionary_index.dart';
+import 'wiktionary_language.dart';
 
 /// A word, in the meaning that has the tags picked.
 typedef WiktionaryWord = (WiktionaryEntry, WiktionarySense);
 
-abstract final class WiktionaryLessons {
-  /// The folder the lessons' folders go in, one per choice of tags, and the
-  /// dictionary's name on its page.
-  static const folder = 'Wiktionary';
+/// The lessons of [language] (`zh-tw`), the words of [source]. A language
+/// with characters or readings to choose from has a subclass.
+class WiktionaryLessons {
+  final WiktionaryLanguage source;
+  final String language;
+
+  const WiktionaryLessons(this.source, this.language);
+
+  /// Whether the lessons are in simplified characters, with the traditional
+  /// ones beside them, rather than the other way round. Only for Chinese.
+  bool get simplified => false;
+
+  /// The reading the lessons give [entry].
+  String readingOf(WiktionaryEntry entry) => entry.reading;
+
+  /// The dictionary's name on its page.
+  static const name = 'Wiktionary';
+
+  /// The folder the lessons' folders go in, one per choice of tags: the
+  /// language's own (`Wiktionary Spanish`).
+  String get folder => '$name ${LanguageSelector.nameOf(language)}';
 
   /// The first [limit] of [entries] that aren't [saved] yet, each with the
   /// sense that has the tags [codes]: not a word added from Wiktionary
   /// before, and none that an import would call a duplicate
-  /// ([ImportDuplicates]). [language] is the lessons' (`zh-tw`).
-  static List<WiktionaryWord> newWords(
+  /// ([ImportDuplicates]).
+  List<WiktionaryWord> newWords(
     List<WiktionaryEntry> entries, {
-    required String language,
     required Set<String> codes,
     required List<WiktionaryTag> tags,
     required List<VocabGroup> saved,
@@ -39,7 +55,7 @@ abstract final class WiktionaryLessons {
     final words = <String, WiktionaryWord>{
       for (final entry in entries)
         if (WiktionaryIndex.senseOf(entry, codes, tags) case final sense?)
-          wordId(entry, sense, language): (entry, sense),
+          wordId(entry, sense): (entry, sense),
     };
     final savedIds = {for (final group in saved) group.id};
     final duplicates = {
@@ -47,7 +63,7 @@ abstract final class WiktionaryLessons {
         saved: saved,
         incoming: [
           for (final MapEntry(key: id, value: (entry, sense)) in words.entries)
-            if (!savedIds.contains(id)) group(entry, sense, language),
+            if (!savedIds.contains(id)) group(entry, sense),
         ],
         language: language,
         meaningLanguage: {for (final id in words.keys) id: 'en'},
@@ -62,62 +78,52 @@ abstract final class WiktionaryLessons {
 
   /// [newWords] off the UI: comparing thousands of words with a big library
   /// takes seconds on a phone.
-  static Future<List<WiktionaryWord>> newWordsInBackground(
+  Future<List<WiktionaryWord>> newWordsInBackground(
     List<WiktionaryEntry> entries, {
-    required String language,
     required Set<String> codes,
     required List<WiktionaryTag> tags,
     required List<VocabGroup> saved,
     required int limit,
   }) => inBackground(
-    () async => newWords(
-      entries,
-      language: language,
-      codes: codes,
-      tags: tags,
-      saved: saved,
-      limit: limit,
-    ),
+    () async =>
+        newWords(entries, codes: codes, tags: tags, saved: saved, limit: limit),
   );
 
-  /// Lessons of [perLesson] words each, in order, one for each of [numbers]
-  /// (`DictionaryLessons.freeNumbers`) in the folder [path]; words past the
-  /// last are left out. Never over `DictionaryLessons.maxLessons` lessons
-  /// or `DictionaryLessons.partSize` words in one.
-  static List<GeneratedLesson> write(
+  /// Lessons of [perLesson] words each, in order, in the folder [path], their
+  /// names counting from [first] (`DictionaryLessons.split`).
+  List<GeneratedLesson> write(
     List<WiktionaryWord> words, {
-    required String language,
     required List<String> path,
-    required List<int> numbers,
+    required int first,
     required int perLesson,
     required List<WiktionaryTag> tags,
   }) {
     final labels = {for (final tag in tags) tag.code: tag.label};
-    final size = min(perLesson, DictionaryLessons.partSize);
     return [
-      for (final (place, number)
-          in numbers.take(DictionaryLessons.maxLessons).indexed)
-        if (place * size < words.length)
-          () {
-            final title = 'Lesson $number';
-            final vocabulary = <String, List<Map<String, Object>>>{};
-            for (final (entry, sense) in words.skip(place * size).take(size)) {
-              (vocabulary[section(sense)] ??= []).add(
-                _yaml(entry, sense, language, labels),
-              );
-            }
-            final frontMatter = const JsonEncoder.withIndent('  ').convert({
-              'unit': joinHierarchyPath(path),
-              'title': title,
-              'target': _tag(language),
-              'meaning': 'en',
-              'vocabulary': vocabulary,
-            });
-            return GeneratedLesson(
-              path: [...path, title],
-              contents: '---\n$frontMatter\n---\n',
+      for (final (title, part) in DictionaryLessons.split(
+        words,
+        first: first,
+        perLesson: perLesson,
+      ))
+        () {
+          final vocabulary = <String, List<Map<String, Object>>>{};
+          for (final (entry, sense) in part) {
+            (vocabulary[section(sense)] ??= []).add(
+              _yaml(entry, sense, labels),
             );
-          }(),
+          }
+          final frontMatter = const JsonEncoder.withIndent('  ').convert({
+            'unit': joinHierarchyPath(path),
+            'title': title,
+            'target': _tag(language),
+            'meaning': 'en',
+            'vocabulary': vocabulary,
+          });
+          return GeneratedLesson(
+            path: [...path, title],
+            contents: '---\n$frontMatter\n---\n',
+          );
+        }(),
     ];
   }
 
@@ -130,35 +136,25 @@ abstract final class WiktionaryLessons {
   /// A word's id: Wiktionary numbers nothing, so it is the word, its reading
   /// and which of its senses it is. With the language, as the Mainland's and
   /// Taiwan's lessons are studied apart.
-  static String wordId(
-    WiktionaryEntry entry,
-    WiktionarySense sense,
-    String language,
-  ) => [
+  String wordId(WiktionaryEntry entry, WiktionarySense sense) => [
     'wiktionary',
     language,
-    entry.traditional,
-    entry.pinyin.replaceAll(' ', '_'),
+    entry.word.replaceAll(' ', '_'),
+    if (entry.reading.isNotEmpty) entry.reading.replaceAll(' ', '_'),
     entry.senses.indexOf(sense) + 1,
   ].join('-');
 
   /// The word as the duplicate check compares it.
-  static VocabGroup group(
-    WiktionaryEntry entry,
-    WiktionarySense sense,
-    String language,
-  ) {
-    final id = wordId(entry, sense, language);
-    final traditional = MandarinSupport.isTraditional(language);
-    final simplified = _simplified(entry);
+  VocabGroup group(WiktionaryEntry entry, WiktionarySense sense) {
+    final id = wordId(entry, sense);
     return VocabGroup(
       id: id,
       entry: VocabItem(
         id: id,
-        targetWord: traditional ? entry.traditional : simplified,
-        reading: _pinyin(entry, language),
-        simplified: simplified,
-        traditional: entry.traditional,
+        targetWord: wordOf(entry),
+        reading: readingOf(entry),
+        simplified: entry.simplified,
+        traditional: entry.simplified.isEmpty ? '' : entry.word,
         translation: _meaning(sense),
         pos: section(sense),
       ),
@@ -167,13 +163,9 @@ abstract final class WiktionaryLessons {
     );
   }
 
-  static String _simplified(WiktionaryEntry entry) =>
-      entry.simplified.isEmpty ? entry.traditional : entry.simplified;
-
-  static String _pinyin(WiktionaryEntry entry, String language) =>
-      language == 'zh-tw' && entry.taiwanPinyin.isNotEmpty
-      ? entry.taiwanPinyin
-      : entry.pinyin;
+  /// [entry] as the lessons write it.
+  String wordOf(WiktionaryEntry entry) =>
+      simplified && entry.simplified.isNotEmpty ? entry.simplified : entry.word;
 
   static const _classifier = ' (Classifier: ';
 
@@ -214,20 +206,19 @@ abstract final class WiktionaryLessons {
   }
 
   /// The word's page, which names its authors, as the licence asks.
-  static String url(WiktionaryEntry entry) =>
+  String url(WiktionaryEntry entry) =>
       'https://en.wiktionary.org/wiki/'
-      '${Uri.encodeComponent(entry.traditional)}#Chinese';
+      '${Uri.encodeComponent(entry.word.replaceAll(' ', '_'))}'
+      '#${source.section}';
 
   static const licence = 'CC BY-SA 4.0';
 
-  static Map<String, Object> _yaml(
+  Map<String, Object> _yaml(
     WiktionaryEntry entry,
     WiktionarySense sense,
-    String language,
     Map<String, String> labels,
   ) {
-    final traditional = MandarinSupport.isTraditional(language);
-    final simplified = _simplified(entry);
+    final reading = readingOf(entry);
     final meaning = _meaning(sense);
     final described = [
       for (final tag in sense.tags)
@@ -235,39 +226,53 @@ abstract final class WiktionaryLessons {
     ];
     final source = '[Wiktionary](${url(entry)}), $licence';
     return {
-      'id': wordId(entry, sense, language),
-      'target': traditional ? entry.traditional : simplified,
-      'pinyin': _pinyin(entry, language),
-      if (simplified != entry.traditional)
-        if (traditional)
-          'simplified': simplified
+      'id': wordId(entry, sense),
+      'target': wordOf(entry),
+      if (reading.isNotEmpty) LanguageSupport.of(language).readingKey: reading,
+      if (entry.simplified.isNotEmpty)
+        if (simplified)
+          'traditional': entry.word
         else
-          'traditional': entry.traditional,
+          'simplified': entry.simplified,
       'meaning': meaning,
       // Names the source on each word, also in a lesson that is exported.
       'notes': [
         [source, if (described.isNotEmpty) described.join('; ')].join(': '),
-        // The whole meaning, when the card's was cut short.
-        if (meaning != _gloss(sense)) _gloss(sense),
+        // The whole meaning, when it has labels or the card's was cut short.
+        if (sense.labelled.isNotEmpty)
+          sense.labelled
+        else if (meaning != _gloss(sense))
+          _gloss(sense),
         if (sense.context.isNotEmpty) 'Under: ${sense.context}',
+        sense.grammar,
+        // A cloze card would have nothing to blank.
+        for (final example in sense.examples)
+          if (!_isMarked(example))
+            [
+              if (example.reading.isEmpty) example.text else example.reading,
+              example.english,
+            ].join(' — '),
         _measureWords(sense),
       ].where((paragraph) => paragraph.isNotEmpty).join('\n\n'),
-      if (sense.examples.isNotEmpty)
+      if (sense.examples.any(_isMarked))
         'examples': [
-          for (final example in sense.examples)
+          for (final example in sense.examples.where(_isMarked))
             {
-              'target': traditional || example.simplified.isEmpty
-                  ? example.traditional
-                  : example.simplified,
+              'target': simplified && example.simplified.isNotEmpty
+                  ? example.simplified
+                  : example.text,
               'meaning': example.english,
               'notes': [
-                if (example.pinyin.isNotEmpty) example.pinyin,
+                if (example.reading.isNotEmpty) example.reading,
                 source,
               ].join('\n\n'),
             },
         ],
     };
   }
+
+  static bool _isMarked(WiktionaryExample example) =>
+      example.text.contains('**');
 
   /// The lesson section a word goes in, by its part of speech. Wiktionary
   /// gives most single characters none.
@@ -299,5 +304,8 @@ abstract final class WiktionaryLessons {
     'partOfSpeech:suffix': 'affixes',
     'partOfSpeech:prefix': 'affixes',
     'partOfSpeech:det': 'determiners',
+    'partOfSpeech:article': 'articles',
+    'partOfSpeech:contraction': 'contractions',
+    'partOfSpeech:prep_phrase': 'expressions',
   };
 }

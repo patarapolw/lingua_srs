@@ -99,12 +99,12 @@ class JmdictDictionary
     JmdictIndex index,
     List<(JmdictEntry, JmdictSense)> words, {
     required List<String> path,
-    required List<int> numbers,
+    required int first,
     required int perLesson,
   }) => JmdictLessons.write(
     words,
     path: path,
-    numbers: numbers,
+    first: first,
     perLesson: perLesson,
     tags: index.tags,
   );

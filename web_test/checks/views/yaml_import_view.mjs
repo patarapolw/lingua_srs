@@ -1,8 +1,11 @@
 // The import screen (lib/views/yaml_import_view.dart).
 
+import crypto from 'node:crypto';
 import fs from 'node:fs';
+import path from 'node:path';
+import zlib from 'node:zlib';
 import { expect } from '../../support/app.mjs';
-import { profiles } from '../../support/profiles.mjs';
+import { profiles, root } from '../../support/profiles.mjs';
 
 /// A Japanese lesson to import: several sections, a kanji with its
 /// readings, words with a reading or their kanji, examples, reading cards
@@ -265,7 +268,7 @@ async function importLanguage(app) {
     await app.page.waitForTimeout(500);
   };
   await scrollMenu(1000);
-  await app.button('Other language', { role: 'menuitem' }).waitFor();
+  await app.button('Other languages', { role: 'menuitem' }).waitFor();
   await app.shot('language-menu-end');
   cut.push(...(await app.overflowing()));
   await scrollMenu(-1000);
@@ -362,7 +365,110 @@ async function dictionaryRules(app) {
   expect(cut.length === 0, `past the screen's edge:\n  ${[...new Set(cut)].join('\n  ')}`);
 }
 
+/// Offers a few made-up words of Wiktionary in each of [names] the build has
+/// no real file for (tool/wiktionary/fetch.sh puts them there).
+async function offerWiktionary(app, names) {
+  for (const name of names) {
+    const file = `wiktionary-${name}`;
+    if (fs.existsSync(path.join(root, 'dictionaries', `${file}.json`))) continue;
+    const date = '2026-10-30';
+    const tags = [
+      ['example:any', 'example', 'with an example sentence'],
+      ['partOfSpeech:phrase', 'partOfSpeech', 'phrase'],
+      ['subject:Foods', 'subject', 'Foods'],
+      ['region:Cantonese', 'region', 'marked Cantonese'],
+    ];
+    const words = Array.from({ length: 40 }, (_, i) => [
+      `word${i}`, '', '', '', 4,
+      [[0, 1, 2, 3], `food ${i}`, '', `word${i} m`, '', [`a **word${i}**`, '', '', `a food ${i}`]],
+    ]);
+    // WiktionaryHeader.format.
+    const lines = [{ format: 1, date, entries: words.length, tags }, words];
+    const body = zlib.gzipSync(lines.map((line) => JSON.stringify(line)).join('\n'));
+    await app.page.route(`**/dictionaries/${file}.jsonl.gz`, (route) =>
+      route.fulfill({ body, contentType: 'application/gzip' }));
+    await app.page.route(`**/dictionaries/${file}.json`, (route) =>
+      route.fulfill({
+        json: {
+          format: 1,
+          date,
+          bytes: body.length,
+          sha256: crypto.createHash('sha256').update(body).digest('hex'),
+        },
+      }));
+  }
+}
+
+/// Wiktionary's page (lib/services/dictionary/wiktionary/) for Spanish,
+/// Russian, whose words show their stress, and Cantonese, which has a tag
+/// of its own: from Import from to the lessons made. Screenshots each step,
+/// and fails if one never shows or anything reaches past the window's edge.
+async function wiktionary(app) {
+  await offerWiktionary(app, ['spanish', 'russian', 'cantonese']);
+  const cut = [];
+  const shot = async (name) => {
+    await app.shot(name);
+    cut.push(...(await app.overflowing()));
+  };
+  const tag = (name) => app.page.getByRole('checkbox', { name }).first();
+  const pick = async (name) => {
+    for (let i = 0; i < 20 && !(await tag(name).isVisible()); i++) await app.scroll(200);
+    await app.tap(name, { role: 'checkbox' });
+  };
+  for (const [language, ...tags] of [
+    ['Spanish', /^with an example/, /^phrase ·/],
+    ['Russian', /^with an example/, /^phrase ·/],
+    ['Cantonese', /^with an example/, /^phrase ·/, /^marked Cantonese/],
+  ]) {
+    const name = language.toLowerCase();
+    await app.tap('Add Lessons');
+    await app.tap(/^Language/, { settle: 800 });
+    await app.tap(new RegExp(`^${language}`), { role: 'menuitem', settle: 800 });
+    await app.tap('Import from', { settle: 800 });
+    await shot(`${name}-menu`);
+    await app.tap('Wiktionary', { settle: 1000 });
+    await app.button(/^Download \(/).waitFor();
+    await shot(`${name}-before-download`);
+    await app.tap(/^Download \(/, { settle: 0 });
+    await app.button('Update').waitFor({ timeout: 60000 });
+    await app.page.waitForTimeout(500);
+    await shot(`${name}-downloaded`);
+    for (const wanted of tags) await pick(wanted);
+    await app.text(/words?, .*lesson/);
+    await shot(`${name}-picked`);
+    await app.tap('Create', { settle: 0 });
+    await app.button('Check all').waitFor({ timeout: 60000 });
+    await app.page.waitForTimeout(500);
+    await shot(`${name}-lessons`);
+    await app.tap(/^(Save|Import) \d/, { settle: 0 });
+    // Two spellings of one word are asked about before the import.
+    const asked = app.page.getByText('Duplicate words');
+    await asked.or(app.button('Add Lessons')).first().waitFor({ timeout: 60000 });
+    if (await asked.count()) {
+      await shot(`${name}-duplicates`);
+      await app.tap(/^Import and merge/, { settle: 0 });
+      await app.button('Add Lessons').waitFor({ timeout: 60000 });
+    }
+    await shot(`${name}-folder`);
+    // Past the snack bar, which covers the list on a phone.
+    await app.page.waitForTimeout(4500);
+    const lesson = await app.lesson(/^1–\d+/);
+    await (app.touch ? lesson.tap() : lesson.click());
+    await app.tap('View Vocabulary', { settle: 1500 });
+    // Not its width: the row of sections scrolls sideways.
+    await app.shot(`${name}-words`);
+    await app.open(app.page.url());
+  }
+  expect(cut.length === 0, `past the screen's edge:\n  ${[...new Set(cut)].join('\n  ')}`);
+}
+
 export const checks = {
+  'phone-wiktionary': wiktionary,
+  'phone-dark-wiktionary': wiktionary,
+  'fold-wiktionary': wiktionary,
+  'fold-side-wiktionary': wiktionary,
+  'desktop-wiktionary': wiktionary,
+  'desktop-dark-wiktionary': wiktionary,
   'phone-dictionary-rules': dictionaryRules,
   'phone-dark-dictionary-rules': dictionaryRules,
   'fold-dictionary-rules': dictionaryRules,

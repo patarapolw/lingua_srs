@@ -155,13 +155,13 @@ void main() {
     expect((word.reading, word.jyutping), ('qú', ''));
   });
 
-  test('Import from lists both exports for Cantonese', () {
+  test('Import from lists both exports for Cantonese, and Wiktionary', () {
     for (final language in ['yue', 'zh-HK']) {
       expect(
         LanguageSupport.of(language)
             .importFormats(language)
             .map((format) => format.app),
-        ['Pleco', 'Pleco'],
+        ['Pleco', 'Pleco', 'Wiktionary'],
       );
     }
   });

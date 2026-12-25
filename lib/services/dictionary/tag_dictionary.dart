@@ -14,8 +14,13 @@ typedef CreditPart = ({String text, String? url});
 /// ([store]) and the lessons it writes. [I] is its index of tags and [W] a
 /// word it makes a lesson of.
 abstract class TagDictionary<I extends DictionaryIndex, W> {
-  /// Its name: the page's title and the lessons' top folder (`JMdict`).
+  /// Its name: the page's title (`JMdict`).
   String get name;
+
+  /// The lessons' top folder. A dictionary with several languages has one for
+  /// each: lessons in the same folder with the same name are one lesson,
+  /// whatever their languages.
+  String get folder => name;
 
   /// What the keys of the page's widgets start with (`jmdict`), for tests.
   String get key;
@@ -56,13 +61,13 @@ abstract class TagDictionary<I extends DictionaryIndex, W> {
     List<VocabGroup> saved,
   );
 
-  /// Lessons of [perLesson] words each, in order, one for each of [numbers]
-  /// in the folder [path] (`DictionaryLessons.freeNumbers`).
+  /// Lessons of [perLesson] words each, in order, in the folder [path], their
+  /// names counting from [first] (`DictionaryLessons.split`).
   List<GeneratedLesson> write(
     I index,
     List<W> words, {
     required List<String> path,
-    required List<int> numbers,
+    required int first,
     required int perLesson,
   });
 }
