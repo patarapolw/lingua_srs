@@ -43,7 +43,6 @@ The numbers are `leechAgains` and `recentWindow` in `lib/models/srs_card.dart`. 
 
 The rule was checked against a small amount of real review data. [#339](https://github.com/patarapolw/lingua_srs/issues/339) is collecting more, to decide between tuning the current scheduler (a modified SM-2) and switching to FSRS. The findings so far are in its comments.
 
-- **More data** could show that another window or threshold finds struggling cards better.
-- **A switch to FSRS** wouldn't change the rule by itself: FSRS learns from ratings and the time between reviews, not from a count of lapses. It does estimate how difficult each card is, which could be another way to find leeches.
+More data could show that another window or threshold finds struggling cards better.
 
 When the rule changes, update this page. The README doesn't give the numbers, and [Features](features.md) has only an example of the count (*Again 5 of last 8*).
