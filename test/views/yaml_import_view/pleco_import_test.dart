@@ -2,7 +2,7 @@ import 'dart:convert';
 
 import 'package:crypto/crypto.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:lingua_srs/languages/mandarin/pleco_flashcards.dart';
+import 'package:lingua_srs/languages/pleco/pleco_flashcards.dart';
 import 'package:lingua_srs/providers/app_provider.dart';
 import 'package:lingua_srs/services/lesson/import_duplicates.dart';
 import 'package:lingua_srs/views/yaml_import_view.dart';
@@ -110,6 +110,44 @@ void main() {
     ], const {});
     expect(result.imports, isEmpty);
     expect(result.errors.single, contains('again as UTF-8'));
+  });
+
+  group('imported as Cantonese (#12)', () {
+    PickedMarkdownSource text(String cards) => PickedMarkdownSource(
+      name: 'flash.txt',
+      sourceKey: 'file:///flash.txt',
+      bytes: utf8.encode(cards),
+    );
+
+    test('counts the cards left out for having no Cantonese reading', () {
+      MarkdownDirectoryResult read(String? language) =>
+          parsePickedMarkdownSources(
+            [
+              text(
+                '学校[學校]\txue2xiao4{hok6 haau6}\tnoun made-up\n'
+                '老师[老師]\tlao3shi1\tnoun made-up\n',
+              ),
+              _export([('学生', 'xue2sheng5', 'noun made-up', 'A', null)]),
+            ],
+            const {},
+            exportLanguage: language,
+          );
+
+      final cantonese = read('yue');
+      expect(cantonese.errors, isEmpty);
+      expect(cantonese.withoutCantonese, 2);
+      expect(
+        cantonese.imports.single.sourceKey,
+        plecoTextSourceKey('Pleco (Cantonese)/Uncategorized.md'),
+      );
+      expect(read('zh-CN').withoutCantonese, 0);
+      expect(read('zh-CN').imports, hasLength(2));
+    });
+
+    test('says how many were left out', () {
+      expect(withoutCantoneseNote(1), startsWith('1 card has no'));
+      expect(withoutCantoneseNote(110), startsWith('110 cards have no'));
+    });
   });
 
   test('a later export is skipped where neither words nor reviews changed', () {
@@ -351,6 +389,50 @@ void main() {
           provider.lessons.single.vocabularies.first.translation,
           'student',
         );
+      });
+
+      test('as Cantonese, are one word too, apart from the Mandarin one and '
+          'its progress (#12)', () async {
+        PickedMarkdownSource cantonese(int? reviewed) {
+          final source = _export([
+            ('老师', 'lao3shi1', 'noun teacher', 'A', reviewed),
+          ]);
+          return PickedMarkdownSource(
+            name: source.name,
+            sourceKey: source.sourceKey,
+            bytes: utf8.encode(
+              utf8
+                  .decode(source.bytes)
+                  .replaceFirst(
+                    '</pron>',
+                    '</pron><cantopron type="yyjp" tones="numbers">'
+                        'lou5 si1</cantopron>',
+                  ),
+            ),
+          );
+        }
+
+        final provider = await loaded();
+        await importFrom(provider, cantonese(null), language: 'zh-CN');
+        final asText = PickedMarkdownSource(
+          name: 'flash.txt',
+          sourceKey: 'file:///flash.txt',
+          bytes: utf8.encode(
+            '// A\n老师[老师]\tlao3shi1{lou5 si1}\tnoun teacher\n',
+          ),
+        );
+        await importFrom(provider, asText, language: 'yue');
+        await importFrom(provider, cantonese(reviewed), language: 'yue');
+
+        expect([
+          for (final lesson in provider.lessons)
+            for (final word in lesson.vocabularies)
+              (
+                lesson.languageKey,
+                word.reading,
+                word.cardTargetToNative.repetitions,
+              ),
+        ], unorderedEquals([('zh-cn', 'lǎoshī', 0), ('yue', 'lou5 si1', 1)]));
       });
 
       test('the XML after the text brings the progress to its words', () async {

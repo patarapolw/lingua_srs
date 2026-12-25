@@ -17,6 +17,7 @@ mixin _PreviewArea on _YamlImportViewStateBase {
       _directoryErrors = [];
       _directorySkipped = 0;
       _directorySkippedPaths = [];
+      _withoutCantonese = 0;
       _directoryUnchanged = 0;
     }
     _unchangedFiles = [];

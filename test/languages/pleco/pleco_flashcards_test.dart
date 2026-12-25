@@ -1,7 +1,7 @@
 import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:lingua_srs/languages/mandarin/pleco_flashcards.dart';
+import 'package:lingua_srs/languages/pleco/pleco_flashcards.dart';
 import 'package:lingua_srs/languages/note_formats.dart';
 import 'package:lingua_srs/models/srs_card.dart';
 import 'package:lingua_srs/services/yaml_parser_service.dart';
@@ -71,8 +71,8 @@ void main() {
     // Its progress is found by its own id.
     expect(taiwan.reviews.single.vocabId, word.id);
 
-    // Any other language, and none, is Mainland Mandarin as before.
-    for (final language in [null, 'zh-CN', 'zh-SG', 'yue', 'zh-HK', 'ko']) {
+    // Any other language but Cantonese, and none, is Mainland Mandarin.
+    for (final language in [null, 'zh-CN', 'zh-SG', 'ko']) {
       final mainland = PlecoFlashcards.read(export, language: language).single;
       expect(mainland.path, 'Pleco/Uncategorized.md', reason: '$language');
       final entry = _only(mainland);

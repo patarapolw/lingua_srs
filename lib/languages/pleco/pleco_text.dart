@@ -3,7 +3,7 @@
 /// a script.
 library;
 
-import 'pinyin.dart';
+import '../mandarin/pinyin.dart';
 
 /// A card of a Pleco text export, as written.
 class PlecoTextCard {
@@ -12,6 +12,9 @@ class PlecoTextCard {
 
   /// The pinyin, with tone numbers (`mei2//shi4`) or tone marks, or empty.
   final String pinyin;
+
+  /// The Cantonese reading, in Jyutping, or empty.
+  final String jyutping;
   final String definition;
 
   /// The categories it is listed under, in the file's order.
@@ -21,6 +24,7 @@ class PlecoTextCard {
     required this.simplified,
     required this.traditional,
     required this.pinyin,
+    this.jyutping = '',
     required this.definition,
   });
 }
@@ -30,7 +34,7 @@ class PlecoTextCard {
 /// under it. The traditional form, the pinyin and the definition can be
 /// missing, and the pinyin can have tone marks. A card with a Cantonese
 /// reading has it in braces after the pinyin (`xue2sheng5{hok6 saang1}`),
-/// which is left out ([_mandarin]). Pleco's manual describes the format
+/// in Jyutping whichever system Pleco shows. Pleco's manual describes the format
 /// (*Flashcards*, *Import / Export File Format*); it leaves the XML
 /// undocumented.
 ///
@@ -47,13 +51,17 @@ abstract final class PlecoText {
   static final _lineEnd = RegExp(r'\r\n?|\n');
 
   /// A card's Cantonese reading, as the export writes it: Jyutping in braces.
-  static final _cantonese = RegExp(r'\s*\{[^{}]*\}');
+  static final _cantonese = RegExp(r'\s*\{([^{}]*)\}');
 
   /// The pinyin in [reading], a card's second field, without the Cantonese
   /// after it. Left in, it would be shown as pinyin and be part of the word's
   /// id, so the word would not be the one imported without it.
   static String _mandarin(String reading) =>
       reading.replaceAll(_cantonese, '').trim();
+
+  /// The Cantonese reading in [reading], a card's second field, or empty.
+  static String _jyutping(String reading) =>
+      _cantonese.firstMatch(reading)?.group(1)?.trim() ?? '';
 
   static bool _isPinyin(String text) {
     if (_pinyin.hasMatch(text)) return true;
@@ -117,6 +125,7 @@ abstract final class PlecoText {
           simplified: (forms?[1] ?? headword).trim(),
           traditional: (forms?[2] ?? headword).trim(),
           pinyin: fields.length > 1 ? _mandarin(fields[1]) : '',
+          jyutping: fields.length > 1 ? _jyutping(fields[1]) : '',
           definition: fields.skip(2).join(' ').trim(),
         ),
       );
