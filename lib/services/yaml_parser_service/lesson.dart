@@ -864,7 +864,11 @@ WordToFill? _wordToFillOf(
       };
       if (reading.isEmpty && !other.contains(key)) reading = text;
     } else if (YamlParserService.sectionFormKeys.contains(key) &&
-        key != VocabSource.variantsField) {
+        !const [
+          VocabSource.variantsField,
+          VocabSource.onyomiField,
+          VocabSource.kunyomiField,
+        ].contains(key)) {
       forms[key] = text;
     }
   }

@@ -1,3 +1,4 @@
+import '../../models/vocab_item.dart';
 import '../../services/dictionary/tag_dictionary.dart';
 import '../language_support.dart';
 import '../word_in_sentence.dart';
@@ -52,6 +53,7 @@ class JapaneseSupport extends LanguageSupport {
     student: '学生 (がくせい)',
     go: '行く (いく)',
     goSentence: '公園に行きます。',
+    kanji: '食 (ショク, た.べる) - eat, food',
   );
 
   @override
@@ -157,6 +159,31 @@ class JapaneseSupport extends LanguageSupport {
     r'^([\p{Script=Han}々]+)\p{Script=Hiragana}',
     unicode: true,
   );
+
+  /// As dictionaries write them: on'yomi in katakana, kun'yomi in hiragana,
+  /// with a dot or hyphen at the okurigana (`ショク, た.べる`).
+  @override
+  ({String onyomi, String kunyomi})? kanjiReadings(String text) {
+    final readings = [
+      for (final part in text.split(RegExp(r'[/／;；、,，]')))
+        if (part.trim().isNotEmpty) part.trim(),
+    ];
+    if (readings.isEmpty || !readings.every(_kanjiReading.hasMatch)) {
+      return null;
+    }
+    String join(Iterable<String> readings) =>
+        readings.join(VocabItem.variantsSeparator);
+    return (
+      onyomi: join(readings.where((r) => !_hiragana.hasMatch(r))),
+      kunyomi: join(readings.where(_hiragana.hasMatch)),
+    );
+  }
+
+  static final _kanjiReading = RegExp(
+    r'^[\p{Script=Hiragana}\p{Script=Katakana}ー.・-]+$',
+    unicode: true,
+  );
+  static final _hiragana = RegExp(r'\p{Script=Hiragana}', unicode: true);
 
   /// Kana alone is the reading of a word (`寿司 (すし)`); kanji after a word
   /// written in kana are its kanji (`すし (寿司)`).

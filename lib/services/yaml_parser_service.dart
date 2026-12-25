@@ -190,6 +190,8 @@ class YamlParserService {
     'hanja',
     'kanji',
     'variants',
+    VocabSource.onyomiField,
+    VocabSource.kunyomiField,
   ];
 
   /// The frontmatter entry for [word]: the word and its meaning under
