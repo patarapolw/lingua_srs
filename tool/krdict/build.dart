@@ -51,7 +51,7 @@ void main(List<String> arguments) {
       'copyright': 'National Institute of Korean Language (국립국어원)',
       'licence':
           'CC BY-SA 2.0 KR, '
-          'https://krdict.korean.go.kr/kor/kboardPolicy/copyRightTermsInfo',
+          'https://krdict.korean.go.kr/eng/kboardPolicy/copyRightTermsInfo',
       'entries': entries.length,
       'bytes': bytes.length,
       'sha256': sha256.convert(bytes).toString(),

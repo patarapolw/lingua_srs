@@ -20,7 +20,9 @@ class WiktionaryStore
   final WiktionaryLanguage source;
 
   /// The licence of Wiktionary's text, which its page and Settings link to.
-  static const licenceUrl = 'https://creativecommons.org/licenses/by-sa/4.0/';
+  /// Without `deed.en`, the site picks the language.
+  static const licenceUrl =
+      'https://creativecommons.org/licenses/by-sa/4.0/deed.en';
 
   WiktionaryStore(this.source, {super.newClient});
 

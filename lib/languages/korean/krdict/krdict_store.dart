@@ -14,10 +14,11 @@ class KrdictStore
   /// The store the app uses. Tests replace it.
   static KrdictStore instance = KrdictStore();
 
-  /// The dictionary's copyright policy, which gives its licence (CC BY-SA
-  /// 2.0 KR) and which its page and Settings link to.
+  /// The dictionary's copyright policy in English, which its page and Settings
+  /// link to. It gives the licence as CC BY-SA; only the Korean page (`/kor/`)
+  /// names the version, 2.0 KR.
   static const licenceUrl =
-      'https://krdict.korean.go.kr/kor/kboardPolicy/copyRightTermsInfo';
+      'https://krdict.korean.go.kr/eng/kboardPolicy/copyRightTermsInfo';
 
   static const fileName = 'krdict.jsonl.gz';
   static const releaseName = 'krdict.json';
