@@ -21,8 +21,9 @@ class JmdictStore
   /// asks for a link to its site.
   static const examplesUrl = 'https://tatoeba.org/en/';
 
-  /// The licence of those sentences (CC BY 2.0 FR), in English: Tatoeba's own
-  /// terms of use are only in French, even under `/en/`.
+  /// The licence of those sentences (CC BY 2.0 FR), in English. Not Tatoeba's
+  /// terms of use: its site goes by the browser's language, even under `/en/`,
+  /// and shows them in French when they aren't translated into it.
   static const examplesLicenceUrl =
       'https://creativecommons.org/licenses/by/2.0/fr/deed.en';
 
