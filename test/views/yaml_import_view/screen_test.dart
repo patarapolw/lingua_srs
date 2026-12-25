@@ -79,7 +79,7 @@ void main() {
 
       expect(
         tester.widget<Text>(hint).data,
-        'Or use Import from, above, for Pleco.',
+        'Or use Import from, above, for Pleco or Wiktionary.',
       );
       expect(tooltip, findsOneWidget);
       await tester.tap(find.text('Import from'));
@@ -140,7 +140,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(
         tester.widget<Text>(hint).data,
-        'Or use Import from, above, for Pleco.',
+        'Or use Import from, above, for Pleco or Wiktionary.',
       );
     });
 

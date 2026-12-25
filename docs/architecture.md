@@ -13,6 +13,7 @@ lingua_srs/
 │   │   ├── korean/                    # Hanja, stems for search, forms of a word, AI chat questions, romanization and IPA
 │   │   │   └── krdict/                # The Korean Basic Dictionary: its file, its tags and their English names, and the lessons made from them
 │   │   └── mandarin/                  # Mandarin: pinyin readings and tone numbers, Simplified and Traditional forms, AI chat questions, Pleco flashcard import
+│   │       └── wiktionary/            # Wiktionary's Mandarin words: their file, their tags and the names the app gives them, and the lessons made from them
 │   ├── models/                        # Lessons, words, sentences, SRS cards and the other saved data
 │   ├── providers/                     # AppProvider (app_provider.dart)
 │   │   └── app_provider/              # AppProvider's parts: shared state, and a mixin per area
@@ -20,7 +21,7 @@ lingua_srs/
 │   │   ├── yaml_parser_service/       # The lesson parser's parts (yaml_parser_service.dart forwards to them): lesson files, sections, duplicates
 │   │   ├── ai/                        # AI chats, prompts and suggestions; the DeepSeek client
 │   │   ├── audio/                     # Playback, TTS text and device voices
-│   │   ├── dictionary/                # Dictionaries downloaded to make lessons from their tags (JMdict, krdict): download and storage, the tag index
+│   │   ├── dictionary/                # Dictionaries downloaded to make lessons from their tags (JMdict, krdict, Wiktionary): download and storage, the tag index
 │   │   ├── http/                      # HTTPS for the whole app: on Windows, lets the system fetch a missing root certificate and retries
 │   │   ├── lesson/                    # Lesson files: export, writing words back, links, Markdown storage, word matching
 │   │   ├── search/                    # Language-neutral search: words, the Vocab Pool, the merge picker
@@ -60,6 +61,7 @@ lingua_srs/
 │   ├── device_checks/                 # Automated checks on the real app and data, with backup and restore (AGENTS.md)
 │   ├── jmdict/                        # Downloads JMdict and converts it for the apps, at each deploy; see web-demo.md
 │   ├── krdict/                        # Downloads the Korean Basic Dictionary and converts it for the apps, at each deploy; see web-demo.md
+│   ├── wiktionary/                    # Converts Wiktionary's Mandarin words for the apps, at a deploy after they change; see web-demo.md
 │   └── web_demo/                      # Cloudflare config the web demo deploys with; see web-demo.md
 ├── assets/demo/                       # Sample lessons the web demo starts with; see web-demo.md
 ├── docs/                              # These documents; vitepress-theme/ previews lessons (vitepress.md)

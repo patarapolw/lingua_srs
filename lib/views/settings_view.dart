@@ -15,6 +15,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../languages/japanese/jmdict/jmdict_store.dart';
 import '../languages/korean/krdict/krdict_store.dart';
+import '../languages/mandarin/wiktionary/wiktionary_store.dart';
 import '../providers/app_provider.dart';
 import '../services/perf_log.dart';
 import '../services/storage/backup_schedule.dart';
@@ -2277,6 +2278,21 @@ class _SettingsViewState extends State<SettingsView> {
       trailing: const Icon(Icons.open_in_new),
       onTap: () => launchUrl(
         Uri.parse(KrdictStore.licenceUrl),
+        mode: LaunchMode.externalApplication,
+      ),
+    ),
+    ListTile(
+      key: const ValueKey('wiktionary-credit'),
+      contentPadding: EdgeInsets.zero,
+      title: const Text('Wiktionary (Mandarin words)'),
+      subtitle: const Text(
+        'By the contributors of English Wiktionary, extracted by Kaikki and '
+        'converted for this app, used under CC BY-SA 4.0. Each word links '
+        'to its page.',
+      ),
+      trailing: const Icon(Icons.open_in_new),
+      onTap: () => launchUrl(
+        Uri.parse(WiktionaryStore.licenceUrl),
         mode: LaunchMode.externalApplication,
       ),
     ),

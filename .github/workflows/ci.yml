@@ -145,6 +145,9 @@ jobs:
       - name: Add the krdict dictionary the apps and the demo download
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         run: tool/krdict/fetch.sh build/web/dictionaries
+      - name: Add Wiktionary's Mandarin words the apps and the demo download
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        run: tool/wiktionary/fetch.sh build/web/dictionaries
       - name: Keep the build for the deploy job
         if: github.event_name == 'push'
         uses: actions/upload-artifact@v7

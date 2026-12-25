@@ -62,6 +62,7 @@ jobs:
       # A deploy replaces every file, so this one needs the dictionaries too.
       - run: tool/jmdict/fetch.sh build/web/dictionaries
       - run: tool/krdict/fetch.sh build/web/dictionaries
+      - run: tool/wiktionary/fetch.sh build/web/dictionaries
       # The token is made from the "Edit Cloudflare Workers" template. It and
       # the account ID are repository secrets; neither is committed. The first
       # deploy creates the Worker and its custom domain.
