@@ -19,16 +19,10 @@ class KrdictStore
   static const licenceUrl =
       'https://krdict.korean.go.kr/kor/kboardPolicy/copyRightTermsInfo';
 
-  static const fileName = 'krdict.jsonl.gz';
-  static const releaseName = 'krdict.json';
-
   KrdictStore({super.newClient});
 
   @override
-  String get file => fileName;
-
-  @override
-  String get releaseFile => releaseName;
+  String get stem => 'krdict';
 
   @override
   int get format => KrdictHeader.format;

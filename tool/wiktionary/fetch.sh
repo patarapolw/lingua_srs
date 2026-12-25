@@ -13,10 +13,13 @@ out=${1:?Usage: fetch.sh <folder>}
 # which the converter reads too: github.com/tatuylonen/wiktextract/issues/1178
 source=${WIKTIONARY_SOURCE:-https://kaikki.org/dictionary}
 live=${WIKTIONARY_LIVE:-https://lingua-srs.polv.cc/dictionaries}
+# The format is in the files' names (DictionaryFile.hosted).
+format=$(sed -n 's/^  static const format = \([0-9]*\);.*/\1/p' lib/services/dictionary/wiktionary/wiktionary_data.dart)
+[ -n "$format" ] || { echo "No format in lib/services/dictionary/wiktionary/wiktionary_data.dart." >&2; exit 1; }
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 mkdir -p "$out"
-export out source live work
+export out source live work format
 
 # A Wiktionary section, which is one of Kaikki's files, and the languages made
 # from it: code and name, as in WiktionaryLanguage.
@@ -47,7 +50,7 @@ converter() {
 }
 
 keep() {
-  local name=wiktionary-$1
+  local name=wiktionary-$1-$format
   if [ -e "$work/$name.live" ]; then
     mv "$work/$name.json" "$work/$name.jsonl.gz" "$out/"
   else
@@ -69,7 +72,7 @@ section() {
   fi
   for language in "$@"; do
     code=${language%:*} name=${language#*:}
-    local file=wiktionary-$name
+    local file=wiktionary-$name-$format
     if get "$live/$file.json" "$work/$file.json" &&
       get "$live/$file.jsonl.gz" "$work/$file.jsonl.gz" &&
       gzip -t "$work/$file.jsonl.gz"; then

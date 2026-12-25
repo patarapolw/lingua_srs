@@ -3,6 +3,8 @@ import 'dart:math';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lingua_srs/languages/mandarin/wiktionary/mandarin_wiktionary_lessons.dart';
+import 'package:lingua_srs/services/dictionary/dictionary_file.dart';
+import 'package:lingua_srs/services/dictionary/wiktionary/wiktionary_data.dart';
 import 'package:lingua_srs/services/dictionary/wiktionary/wiktionary_index.dart';
 import 'package:lingua_srs/services/dictionary/wiktionary/wiktionary_language.dart';
 import 'package:lingua_srs/services/dictionary/wiktionary/wiktionary_lessons.dart';
@@ -33,8 +35,9 @@ void main() {
       () async {
         final store = MemoryWiktionaryStore(
           source: lessons.source,
-          kept: File('$folder/${lessons.source.file}.jsonl.gz')
-              .readAsBytesSync(),
+          kept: File(
+            '$folder/${DictionaryFile.hosted(lessons.source.file, WiktionaryHeader.format)}',
+          ).readAsBytesSync(),
         );
         final index = (await store.load())!;
         final tags = index.tags;

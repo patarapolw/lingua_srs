@@ -4,7 +4,7 @@
 //
 //   dart tool/krdict/build.dart krdict_json.zip build/web/dictionaries
 //
-// It writes krdict.jsonl.gz (KrdictFormat) and krdict.json, which says its
+// It writes krdict-1.jsonl.gz (KrdictFormat) and krdict-1.json, which says its
 // date, size and SHA-256.
 import 'dart:convert';
 import 'dart:io';
@@ -13,6 +13,7 @@ import 'package:archive/archive.dart';
 import 'package:crypto/crypto.dart';
 import 'package:lingua_srs/languages/korean/krdict/krdict_data.dart';
 import 'package:lingua_srs/languages/korean/krdict/krdict_json.dart';
+import 'package:lingua_srs/services/dictionary/dictionary_file.dart';
 
 /// Fewer entries than this mean a damaged or changed source: krdict has
 /// had over 50,000 for years. `--any-size` turns the check off, for samples.
@@ -42,10 +43,14 @@ void main(List<String> arguments) {
   final text = '${KrdictFormat.encode(header, entries).join('\n')}\n';
   final bytes = GZipCodec(level: 9).encode(utf8.encode(text));
   Directory(folder).createSync(recursive: true);
-  File('$folder/krdict.jsonl.gz').writeAsBytesSync(bytes);
-  File('$folder/krdict.json').writeAsStringSync(
+  const format = KrdictHeader.format;
+  File('$folder/${DictionaryFile.hosted('krdict', format)}')
+      .writeAsBytesSync(bytes);
+  File(
+    '$folder/${DictionaryFile.hostedRelease('krdict', format)}',
+  ).writeAsStringSync(
     jsonEncode({
-      'format': KrdictHeader.format,
+      'format': format,
       'date': header.date,
       'source': 'Korean Basic Dictionary (한국어기초사전), converted for LinguaSRS',
       'copyright': 'National Institute of Korean Language (국립국어원)',

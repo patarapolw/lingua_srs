@@ -11,7 +11,7 @@ import { root } from '../../../support/profiles.mjs';
 /// every tenth with an example sentence, where the build has no real one
 /// (tool/jmdict/fetch.sh puts it there).
 async function offerDictionary(app) {
-  if (fs.existsSync(path.join(root, 'dictionaries', 'jmdict.json'))) return;
+  if (fs.existsSync(path.join(root, 'dictionaries', 'jmdict-2.json'))) return;
   const tags = [
     ['common', 'commonness', 'common words'],
     ['any-verb', 'partOfSpeech', 'verb (any)'],
@@ -31,9 +31,9 @@ async function offerDictionary(app) {
   const lines = [{ format: 2, date: '2026-12-24', entries: words.length, tags }];
   for (let i = 0; i < words.length; i += 1000) lines.push(words.slice(i, i + 1000));
   const file = zlib.gzipSync(lines.map((line) => JSON.stringify(line)).join('\n'));
-  await app.page.route('**/dictionaries/jmdict.jsonl.gz', (route) =>
+  await app.page.route('**/dictionaries/jmdict-2.jsonl.gz', (route) =>
     route.fulfill({ body: file, contentType: 'application/gzip' }));
-  await app.page.route('**/dictionaries/jmdict.json', (route) =>
+  await app.page.route('**/dictionaries/jmdict-2.json', (route) =>
     route.fulfill({
       json: {
         format: 2,

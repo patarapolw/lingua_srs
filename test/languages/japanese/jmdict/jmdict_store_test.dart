@@ -52,12 +52,12 @@ void main() {
     messenger.setMockMethodCallHandler(channel, (_) async => folder.path);
     addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
 
-    await platform.writeDictionary(JmdictStore.fileName, jmdictSampleFile());
+    await platform.writeDictionary(JmdictStore().file, jmdictSampleFile());
     final names = [
       for (final file in folder.listSync(recursive: true).whereType<File>())
         file.uri.pathSegments.last,
     ];
-    expect(names, [JmdictStore.fileName]);
+    expect(names, [JmdictStore().file]);
     final index = await JmdictStore().load();
     expect(index!.header.entries, 6);
     await JmdictStore().remove();

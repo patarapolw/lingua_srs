@@ -21,16 +21,10 @@ class JmdictStore
   /// as examples (CC BY 2.0 FR).
   static const examplesLicenceUrl = 'https://tatoeba.org/en/terms_of_use';
 
-  static const fileName = 'jmdict.jsonl.gz';
-  static const releaseName = 'jmdict.json';
-
   JmdictStore({super.newClient});
 
   @override
-  String get file => fileName;
-
-  @override
-  String get releaseFile => releaseName;
+  String get stem => 'jmdict';
 
   @override
   int get format => JmdictHeader.format;

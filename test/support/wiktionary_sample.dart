@@ -335,7 +335,10 @@ class MemoryWiktionaryStore extends WiktionaryStore {
          source,
          newClient: () => MockClient((request) async {
            if (offline) throw http.ClientException('offline');
-           expect(request.url.pathSegments.last, startsWith('${source.file}.'));
+           expect(
+             request.url.pathSegments.last,
+             startsWith('${source.file}-1.'),
+           );
            final file = wiktionarySampleFile(sample);
            return request.url.path.endsWith('.gz')
                ? http.Response.bytes(file, 200)

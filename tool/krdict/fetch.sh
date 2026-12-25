@@ -10,6 +10,10 @@ out=${1:?Usage: fetch.sh <folder>}
 # The JSON button of 사전 전체 내려받기 on krdict.korean.go.kr; no key needed.
 source='https://krdict.korean.go.kr/dicBatchDownload?seq=226'
 live=https://lingua-srs.polv.cc/dictionaries
+# The format is in the files' names (DictionaryFile.hosted).
+format=$(sed -n 's/^  static const format = \([0-9]*\);.*/\1/p' lib/languages/korean/krdict/krdict_data.dart)
+[ -n "$format" ] || { echo "No format in lib/languages/korean/krdict/krdict_data.dart." >&2; exit 1; }
+file=krdict-$format
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 get() { curl -fsSL --retry 3 --max-time 600 -o "$2" "$1"; }
@@ -21,10 +25,10 @@ if get "$source" "$work/krdict_json.zip" && unzip -tqq "$work/krdict_json.zip"; 
 fi
 echo "::warning::krdict's site couldn't be read; keeping the copy deployed."
 mkdir -p "$out"
-if get "$live/krdict.json" "$work/krdict.json" &&
-  get "$live/krdict.jsonl.gz" "$work/krdict.jsonl.gz" &&
-  gzip -t "$work/krdict.jsonl.gz"; then
-  mv "$work/krdict.json" "$work/krdict.jsonl.gz" "$out/"
+if get "$live/$file.json" "$work/$file.json" &&
+  get "$live/$file.jsonl.gz" "$work/$file.jsonl.gz" &&
+  gzip -t "$work/$file.jsonl.gz"; then
+  mv "$work/$file.json" "$work/$file.jsonl.gz" "$out/"
   exit 0
 fi
 echo "::warning::No krdict copy is deployed either; deploying without it."

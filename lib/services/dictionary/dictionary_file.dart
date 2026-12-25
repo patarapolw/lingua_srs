@@ -82,6 +82,15 @@ abstract interface class DictionaryLines<I> {
 abstract final class DictionaryFile {
   static const lineEntries = 1000;
 
+  /// The name [stem]'s file has on the web demo's site, `jmdict-2.jsonl.gz`.
+  /// It has the [format], so that a released app, which reads only its own,
+  /// still finds it there after a later version moves to another
+  /// (docs/web-demo.md).
+  static String hosted(String stem, int format) => '$stem-$format.jsonl.gz';
+
+  /// The name of the small JSON file next to it, which says its version.
+  static String hostedRelease(String stem, int format) => '$stem-$format.json';
+
   /// The lines of [bytes], the file once unzipped.
   static Iterable<String> lines(Uint8List bytes) sync* {
     var start = 0;

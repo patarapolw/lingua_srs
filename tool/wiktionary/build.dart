@@ -7,14 +7,15 @@
 //
 // `--language` is the code of a WiktionaryLanguage, `--date` the date Kaikki
 // made the file, which only its server says, and `--key` what fetch.sh knows
-// the version by. It writes wiktionary-spanish.jsonl.gz (WiktionaryFormat)
-// and wiktionary-spanish.json, which says its date, size and SHA-256.
+// the version by. It writes wiktionary-spanish-1.jsonl.gz (WiktionaryFormat)
+// and wiktionary-spanish-1.json, which says its date, size and SHA-256.
 import 'dart:convert';
 import 'dart:io';
 
 import 'package:crypto/crypto.dart';
 import 'package:lingua_srs/languages/cantonese/wiktionary/cantonese_wiktionary_json.dart';
 import 'package:lingua_srs/languages/mandarin/wiktionary/wiktionary_json.dart';
+import 'package:lingua_srs/services/dictionary/dictionary_file.dart';
 import 'package:lingua_srs/services/dictionary/wiktionary/wiktionary_data.dart';
 import 'package:lingua_srs/services/dictionary/wiktionary/wiktionary_language.dart';
 import 'package:lingua_srs/services/dictionary/wiktionary/wiktionary_reader.dart';
@@ -61,23 +62,26 @@ Future<void> main(List<String> arguments) async {
   final text = '${WiktionaryFormat.encode(header, entries).join('\n')}\n';
   final bytes = GZipCodec(level: 9).encode(utf8.encode(text));
   Directory(folder).createSync(recursive: true);
-  File('$folder/${language.file}.jsonl.gz').writeAsBytesSync(bytes);
-  File('$folder/${language.file}.json').writeAsStringSync(
-    jsonEncode({
-      'format': WiktionaryHeader.format,
-      'date': header.date,
-      'key': ?option('key'),
-      'source':
-          'English Wiktionary, extracted by Kaikki (https://kaikki.org), '
-          'converted for LinguaSRS',
-      'copyright': 'Wiktionary contributors, https://en.wiktionary.org',
-      'licence':
-          'CC BY-SA 4.0, https://creativecommons.org/licenses/by-sa/4.0/',
-      'entries': entries.length,
-      'bytes': bytes.length,
-      'sha256': sha256.convert(bytes).toString(),
-    }),
-  );
+  const format = WiktionaryHeader.format;
+  File('$folder/${DictionaryFile.hosted(language.file, format)}')
+      .writeAsBytesSync(bytes);
+  File('$folder/${DictionaryFile.hostedRelease(language.file, format)}')
+      .writeAsStringSync(
+        jsonEncode({
+          'format': format,
+          'date': header.date,
+          'key': ?option('key'),
+          'source':
+              'English Wiktionary, extracted by Kaikki (https://kaikki.org), '
+              'converted for LinguaSRS',
+          'copyright': 'Wiktionary contributors, https://en.wiktionary.org',
+          'licence':
+              'CC BY-SA 4.0, https://creativecommons.org/licenses/by-sa/4.0/',
+          'entries': entries.length,
+          'bytes': bytes.length,
+          'sha256': sha256.convert(bytes).toString(),
+        }),
+      );
   stdout.writeln(
     '${language.name}: ${entries.length} words, ${header.tags.length} tags, '
     '${bytes.length} bytes, made $date.',

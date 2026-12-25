@@ -61,17 +61,17 @@ Flutter puts its widgets in the page as elements with a role and a name (its sem
 
 ## The dictionaries it hosts
 
-The apps and the demo download JMdict from the demo's site, `https://lingua-srs.polv.cc/dictionaries/`: a browser can't read it from JMdict's own, so the apps use the demo's copy too. `tool/jmdict/fetch.sh` downloads the newest from `www.edrdg.org` at each deploy, in the edition with example sentences (`JMdict_e_examp.gz`), and converts it with `tool/jmdict/build.dart` to `jmdict.jsonl.gz` (about 10 MB), with its date, size and SHA-256 in `jmdict.json`. When JMdict's site is down, it keeps the copy already deployed; with neither, the deploy fails rather than take the dictionary away. A download it can't convert fails the deploy too, rather than keep the old copy and hide the bug. JMdict's [licence](https://www.edrdg.org/edrdg/licence.html) (CC BY-SA 4.0) asks for the newest version at least once a month, so `web-demo.yml` also deploys every Monday. It covers the converted files and the lessons made from them, not the app's code, which stays under the MIT licence. It also asks for the credit on the JMdict page, in *Settings → About* and in the README.
+The apps and the demo download JMdict from the demo's site, `https://lingua-srs.polv.cc/dictionaries/`: a browser can't read it from JMdict's own, so the apps use the demo's copy too. `tool/jmdict/fetch.sh` downloads the newest from `www.edrdg.org` at each deploy, in the edition with example sentences (`JMdict_e_examp.gz`), and converts it with `tool/jmdict/build.dart` to `jmdict-2.jsonl.gz` (about 10 MB), with its date, size and SHA-256 in `jmdict-2.json`. When JMdict's site is down, it keeps the copy already deployed; with neither, the deploy fails rather than take the dictionary away. A download it can't convert fails the deploy too, rather than keep the old copy and hide the bug. JMdict's [licence](https://www.edrdg.org/edrdg/licence.html) (CC BY-SA 4.0) asks for the newest version at least once a month, so `web-demo.yml` also deploys every Monday. It covers the converted files and the lessons made from them, not the app's code, which stays under the MIT licence. It also asks for the credit on the JMdict page, in *Settings → About* and in the README.
 
 The example sentences are from the Tatoeba Project, under CC BY 2.0 FR, which asks for each sentence's author to be named. They are credited in the same three places, and each sentence in a lesson links to its page on Tatoeba, which names its author.
 
-The Korean Basic Dictionary (krdict) is hosted the same way. `tool/krdict/fetch.sh` downloads its full export at each deploy, the JSON of *사전 전체 내려받기* on `krdict.korean.go.kr` (about 85 MB zipped, no key or sign-in), and converts it with `tool/krdict/build.dart` to `krdict.jsonl.gz` (about 11 MB), with `krdict.json` beside it. It keeps English meanings, Korean and English definitions, up to three example sentences a meaning, Hanja, conjugated forms and the entry's tags, and leaves out the forms that only point to their word for lookup. When krdict's site can't be read, it keeps the copy already deployed; with neither, it deploys without krdict rather than fail the deploy, since there is nothing to take away, and its page says it can't download. A download it can't convert fails the deploy. Its [licence](https://krdict.korean.go.kr/kor/kboardPolicy/copyRightTermsInfo), CC BY-SA 2.0 KR, asks for its author and source wherever it is used, so it is credited on its page, in *Settings → About* and in the README; it covers the converted files and the lessons made from them. Its tags are in Korean only, even on its English site, so their English names (`krdict_names.dart`) are the app's.
+The Korean Basic Dictionary (krdict) is hosted the same way. `tool/krdict/fetch.sh` downloads its full export at each deploy, the JSON of *사전 전체 내려받기* on `krdict.korean.go.kr` (about 85 MB zipped, no key or sign-in), and converts it with `tool/krdict/build.dart` to `krdict-1.jsonl.gz` (about 11 MB), with `krdict-1.json` beside it. It keeps English meanings, Korean and English definitions, up to three example sentences a meaning, Hanja, conjugated forms and the entry's tags, and leaves out the forms that only point to their word for lookup. When krdict's site can't be read, it keeps the copy already deployed; with neither, it deploys without krdict rather than fail the deploy, since there is nothing to take away, and its page says it can't download. A download it can't convert fails the deploy. Its [licence](https://krdict.korean.go.kr/kor/kboardPolicy/copyRightTermsInfo), CC BY-SA 2.0 KR, asks for its author and source wherever it is used, so it is credited on its page, in *Settings → About* and in the README; it covers the converted files and the lessons made from them. Its tags are in Korean only, even on its English site, so their English names (`krdict_names.dart`) are the app's.
 
 Wiktionary's words are hosted too, for Mandarin, Cantonese, Spanish, French, German, Italian,
 Portuguese, Russian and Vietnamese (`WiktionaryLanguage`), from the entries of English Wiktionary as
 [Kaikki](https://kaikki.org/dictionary/) extracts them. `tool/wiktionary/build.dart` converts each
-language to a file such as `wiktionary-spanish.jsonl.gz` (1 to 7 MB, 35 MB together), with
-`wiktionary-spanish.json` beside it. Mandarin and Cantonese are both made from the Chinese file.
+language to a file such as `wiktionary-spanish-1.jsonl.gz` (1 to 7 MB, 35 MB together), with
+`wiktionary-spanish-1.json` beside it. Mandarin and Cantonese are both made from the Chinese file.
 
 Kaikki's files are 13 to 156 MB, 660 MB together, and rebuilt about once a month, so
 `tool/wiktionary/fetch.sh` downloads one only when it or the converter has changed since the copy
@@ -103,9 +103,22 @@ inside other words (*in* in *sind*) or past the sentence's end. The converter le
 takes the word as it is written when what is left isn't it. It also leaves out some 38,000 Italian
 and Portuguese inflected forms by how their meaning is worded, as they aren't tagged as such.
 
+### When a dictionary's format changes
+
+The number in a file's name is its format (`JmdictHeader.format`, `KrdictHeader.format`,
+`WiktionaryHeader.format`). An app reads only the format it was built for, and every push to `main`
+deploys the site, so a released app would lose its downloads if a new format replaced the file it
+asks for. With the number in the name, both can be there.
+
+A deploy replaces the whole site, and the scripts make only the format of the code they run from. So
+a change that raises the number of a format some release reads must also keep the old files on the
+site: have `fetch.sh` go on making them, or copy them from the site as it does when a source is down.
+A copy is no longer updated, which JMdict's licence asks for. A format no release has read can just go.
+`test/services/dictionary/dictionary_store_test.dart` names the files, and fails when a number changes.
+
 A local build has none of them until the scripts are run on it.
 
-`JMDICT_FILE=<jmdict.jsonl.gz> flutter test test/languages/japanese/jmdict/jmdict_real_test.dart` makes lessons of every tag of the whole dictionary, and `KRDICT_FILE=<krdict.jsonl.gz> flutter test test/languages/korean/krdict/krdict_real_test.dart` does the same for krdict, as `WIKTIONARY_FOLDER=<folder fetch.sh filled> flutter test test/services/dictionary/wiktionary/wiktionary_real_test.dart` does for Wiktionary, in every language (`WIKTIONARY_LANGUAGES=es,yue` for some). Run them after changing how lessons are made.
+`JMDICT_FILE=<jmdict-2.jsonl.gz> flutter test test/languages/japanese/jmdict/jmdict_real_test.dart` makes lessons of every tag of the whole dictionary, and `KRDICT_FILE=<krdict-1.jsonl.gz> flutter test test/languages/korean/krdict/krdict_real_test.dart` does the same for krdict, as `WIKTIONARY_FOLDER=<folder fetch.sh filled> flutter test test/services/dictionary/wiktionary/wiktionary_real_test.dart` does for Wiktionary, in every language (`WIKTIONARY_LANGUAGES=es,yue` for some). Run them after changing how lessons are made.
 
 ## Deploying it
 

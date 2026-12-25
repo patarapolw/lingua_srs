@@ -25,10 +25,7 @@ class WiktionaryStore
   WiktionaryStore(this.source, {super.newClient});
 
   @override
-  String get file => '${source.file}.jsonl.gz';
-
-  @override
-  String get releaseFile => '${source.file}.json';
+  String get stem => source.file;
 
   @override
   int get format => WiktionaryHeader.format;
