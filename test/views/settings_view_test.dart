@@ -888,6 +888,49 @@ vocabulary:
       );
     }
   });
+
+  // Each opens a page that is in English whatever the browser's language.
+  for (final (credit, url) in const [
+    ('jmdict-credit', 'https://www.edrdg.org/edrdg/licence.html'),
+    (
+      'tatoeba-credit',
+      'https://creativecommons.org/licenses/by/2.0/fr/deed.en',
+    ),
+    (
+      'krdict-credit',
+      'https://krdict.korean.go.kr/eng/kboardPolicy/copyRightTermsInfo',
+    ),
+    (
+      'wiktionary-credit',
+      'https://creativecommons.org/licenses/by-sa/4.0/deed.en',
+    ),
+  ]) {
+    testWidgets('$credit opens its licence in English', (tester) async {
+      const channel = MethodChannel('plugins.flutter.io/url_launcher');
+      final launches = <MethodCall>[];
+      final messenger = tester.binding.defaultBinaryMessenger;
+      messenger.setMockMethodCallHandler(channel, (call) async {
+        launches.add(call);
+        return true;
+      });
+      addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+      final provider = await loadedProvider(tester);
+      await pumpWith(tester, provider, const SettingsView());
+      final tile = find.byKey(ValueKey(credit));
+      await tester.scrollUntilVisible(
+        tile,
+        300,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.ensureVisible(tile);
+      await tester.pumpAndSettle();
+      await tester.tap(tile);
+      await tester.pumpAndSettle();
+
+      final launch = launches.singleWhere((call) => call.method == 'launch');
+      expect((launch.arguments as Map)['url'], url);
+    });
+  }
 }
 
 class _NoSink implements PerfLogSink {
