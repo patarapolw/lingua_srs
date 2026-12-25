@@ -109,7 +109,7 @@ class ImportLanguageRow extends StatelessWidget {
                 value: _other,
                 child: Padding(
                   padding: EdgeInsets.only(left: 28),
-                  child: Text('Other language…'),
+                  child: Text('Other languages…'),
                 ),
               ),
             ],

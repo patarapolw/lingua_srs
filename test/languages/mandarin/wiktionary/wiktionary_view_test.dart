@@ -1,6 +1,6 @@
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:lingua_srs/languages/mandarin/wiktionary/wiktionary_store.dart';
+import 'package:lingua_srs/services/dictionary/wiktionary/wiktionary_store.dart';
 import 'package:lingua_srs/providers/app_provider.dart';
 import 'package:lingua_srs/views/yaml_import_view.dart';
 import 'package:material_ui/material_ui.dart';
@@ -12,7 +12,7 @@ import '../../../support/wiktionary_sample.dart';
 /// krdict.
 void main() {
   setUpAppHarness();
-  tearDown(() => WiktionaryStore.instance = WiktionaryStore());
+  tearDown(() => WiktionaryStore.of = WiktionaryStore.new);
 
   /// Lets the page's isolates finish.
   Future<void> work(WidgetTester tester, bool Function() done) async {
@@ -65,14 +65,14 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  for (final (language, words) in const [
-    ('zh-CN', ['苹果', '垃圾']),
-    ('zh-TW', ['蘋果', '垃圾']),
+  for (final (language, region, words) in const [
+    ('zh-CN', 'Mainland', ['苹果', '垃圾']),
+    ('zh-TW', 'Taiwan', ['蘋果', '垃圾']),
   ]) {
     testWidgets('$language: downloads once, then makes lessons in its '
         'characters', (tester) async {
       final store = MemoryWiktionaryStore();
-      WiktionaryStore.instance = store;
+      WiktionaryStore.of = (_) => store;
       final provider = await openPage(tester, const Size(1440, 900), language);
       await work(tester, () => shows(find.textContaining('MB)')));
       // The licence asks for its authors and a link.
@@ -95,7 +95,7 @@ void main() {
       await work(tester, () => provider.lessonsIn(language).length == 2);
       final made = provider.lessonsIn(language).last;
       expect(made.folderPath, [
-        'Wiktionary',
+        'Wiktionary Mandarin Chinese ($region)',
         'with an example sentence + noun',
       ]);
       expect([for (final word in made.vocabularies) word.targetWord], words);
@@ -103,9 +103,8 @@ void main() {
   }
 
   testWidgets('fits every size, and large text', (tester) async {
-    WiktionaryStore.instance = MemoryWiktionaryStore(
-      kept: wiktionarySampleFile(),
-    );
+    final store = MemoryWiktionaryStore(kept: wiktionarySampleFile());
+    WiktionaryStore.of = (_) => store;
     for (final (size, scale) in const [
       (Size(360, 640), 1.0),
       (Size(360, 640), 1.3),

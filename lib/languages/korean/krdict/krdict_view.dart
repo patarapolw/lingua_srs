@@ -89,12 +89,12 @@ class KrdictDictionary extends TagDictionary<KrdictIndex, KrdictEntry> {
     KrdictIndex index,
     List<KrdictEntry> words, {
     required List<String> path,
-    required List<int> numbers,
+    required int first,
     required int perLesson,
   }) => KrdictLessons.write(
     words,
     path: path,
-    numbers: numbers,
+    first: first,
     perLesson: perLesson,
     tags: index.tags,
   );

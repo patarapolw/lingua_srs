@@ -1,3 +1,6 @@
+import '../../services/dictionary/wiktionary/wiktionary_dictionary.dart';
+import '../../services/dictionary/wiktionary/wiktionary_language.dart';
+import '../../services/dictionary/wiktionary/wiktionary_lessons.dart';
 import '../language_ai_questions.dart';
 import '../language_support.dart';
 import '../mandarin/mandarin_support.dart';
@@ -66,9 +69,15 @@ class CantoneseSupport extends MandarinSupport {
   @override
   String get readingKey => 'jyutping';
 
-  /// Pleco's flashcard export makes Mandarin lessons.
+  /// Wiktionary's words, in traditional characters. Pleco's flashcard export
+  /// makes Mandarin lessons only.
   @override
-  List<ImportFormat> importFormats(String language) => const [];
+  List<ImportFormat> importFormats(String language) => [
+    WiktionaryDictionary(
+      WiktionaryLessons(WiktionaryLanguage.cantonese, switchKey(language)),
+      readings: 'Jyutping',
+    ).importFormat,
+  ];
 
   @override
   String get otherReadingKey => 'pinyin';

@@ -1,24 +1,24 @@
-// Makes the Mandarin dictionary files the app downloads from Kaikki's
-// extract of English Wiktionary's Chinese entries, for the web demo's site
+// Makes the dictionary files the app downloads of a language's words in
+// English Wiktionary from Kaikki's extract of it, for the web demo's site
 // (docs/web-demo.md):
 //
-//   dart tool/wiktionary/build.dart --date=2026-10-30 \
-//     kaikki.org-dictionary-Chinese.jsonl.gz build/web/dictionaries
+//   dart tool/wiktionary/build.dart --language=es --date=2026-10-30 \
+//     kaikki.org-dictionary-Spanish.jsonl.gz build/web/dictionaries
 //
-// `--date` is the date Kaikki made the file, which only its server says, and
-// `--key` what fetch.sh knows the version by. It writes wiktionary-mandarin.jsonl.gz
-// (WiktionaryFormat) and wiktionary-mandarin.json, which says its date, size
-// and SHA-256.
+// `--language` is the code of a WiktionaryLanguage, `--date` the date Kaikki
+// made the file, which only its server says, and `--key` what fetch.sh knows
+// the version by. It writes wiktionary-spanish.jsonl.gz (WiktionaryFormat)
+// and wiktionary-spanish.json, which says its date, size and SHA-256.
 import 'dart:convert';
 import 'dart:io';
 
 import 'package:crypto/crypto.dart';
-import 'package:lingua_srs/languages/mandarin/wiktionary/wiktionary_data.dart';
+import 'package:lingua_srs/languages/cantonese/wiktionary/cantonese_wiktionary_json.dart';
 import 'package:lingua_srs/languages/mandarin/wiktionary/wiktionary_json.dart';
-
-/// Fewer entries than this mean a damaged or changed source. `--any-size`
-/// turns the check off, for samples.
-const _fewest = 100000;
+import 'package:lingua_srs/services/dictionary/wiktionary/wiktionary_data.dart';
+import 'package:lingua_srs/services/dictionary/wiktionary/wiktionary_language.dart';
+import 'package:lingua_srs/services/dictionary/wiktionary/wiktionary_reader.dart';
+import 'package:lingua_srs/services/dictionary/wiktionary/wiktionary_words_json.dart';
 
 Future<void> main(List<String> arguments) async {
   final paths = arguments.where((a) => !a.startsWith('--')).toList();
@@ -27,16 +27,25 @@ Future<void> main(List<String> arguments) async {
       .map((a) => a.substring('--$name='.length))
       .firstOrNull;
   final date = option('date');
-  if (paths.length != 2 || date == null) {
+  final language = WiktionaryLanguage.all
+      .where((language) => language.code == option('language'))
+      .firstOrNull;
+  if (paths.length != 2 || date == null || language == null) {
     stderr.writeln(
-      'Usage: build.dart [--any-size] --date=<of the file> [--key=<version>] '
-      '<kaikki.org-dictionary-Chinese.jsonl.gz> <folder>',
+      'Usage: build.dart [--any-size] '
+      '--language=<${WiktionaryLanguage.all.map((l) => l.code).join('|')}> '
+      '--date=<of the file> [--key=<version>] '
+      "<Kaikki's file of the language, .jsonl.gz> <folder>",
     );
     exit(64);
   }
   final [source, folder] = paths;
-  final reader = WiktionaryJson();
-  // A line at a time: it is 1.2 GB unzipped.
+  final WiktionaryReader reader = switch (language) {
+    WiktionaryLanguage.mandarin => MandarinWiktionaryJson(),
+    WiktionaryLanguage.cantonese => CantoneseWiktionaryJson(),
+    _ => WiktionaryWordsJson(language.code),
+  };
+  // A line at a time: the Chinese file is 1.2 GB unzipped.
   await File(source)
       .openRead()
       .transform(gzip.decoder)
@@ -44,15 +53,16 @@ Future<void> main(List<String> arguments) async {
       .transform(const LineSplitter())
       .forEach(reader.add);
   final (header, entries) = reader.build(date: date);
-  if (!arguments.contains('--any-size') && entries.length < _fewest) {
-    stderr.writeln('Only ${entries.length} entries in $source.');
+  // `--any-size` turns the check off, for samples.
+  if (!arguments.contains('--any-size') && entries.length < language.fewest) {
+    stderr.writeln('Only ${entries.length} ${language.name} words in $source.');
     exit(1);
   }
   final text = '${WiktionaryFormat.encode(header, entries).join('\n')}\n';
   final bytes = GZipCodec(level: 9).encode(utf8.encode(text));
   Directory(folder).createSync(recursive: true);
-  File('$folder/wiktionary-mandarin.jsonl.gz').writeAsBytesSync(bytes);
-  File('$folder/wiktionary-mandarin.json').writeAsStringSync(
+  File('$folder/${language.file}.jsonl.gz').writeAsBytesSync(bytes);
+  File('$folder/${language.file}.json').writeAsStringSync(
     jsonEncode({
       'format': WiktionaryHeader.format,
       'date': header.date,
@@ -69,7 +79,7 @@ Future<void> main(List<String> arguments) async {
     }),
   );
   stdout.writeln(
-    '${entries.length} entries, ${header.tags.length} tags, '
+    '${language.name}: ${entries.length} words, ${header.tags.length} tags, '
     '${bytes.length} bytes, made $date.',
   );
 }

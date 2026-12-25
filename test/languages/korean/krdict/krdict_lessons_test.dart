@@ -18,7 +18,7 @@ void main() {
         KrdictLessons.write(
           words,
           path: const [KrdictLessons.folder, 'test'],
-          numbers: const [1],
+          first: 1,
           perLesson: perLesson,
           tags: header.tags,
         ).single.contents,
@@ -38,13 +38,13 @@ void main() {
       for (final file in KrdictLessons.write(
         entries,
         path: path,
-        numbers: const [4, 7],
+        first: 31,
         perLesson: 10,
         tags: header.tags,
       ))
         YamlParserService.parseLessonYaml(file.contents).lesson,
     ];
-    expect([for (final l in made) l.displayTitle], ['Lesson 4', 'Lesson 7']);
+    expect([for (final l in made) l.displayTitle], ['31–40', '41']);
     expect([for (final l in made) l.vocabularies.length], [10, 1]);
     expect(made.first.folderPath, path);
     expect(made.first.targetLanguage, 'ko');

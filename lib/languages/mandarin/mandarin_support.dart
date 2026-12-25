@@ -1,3 +1,4 @@
+import '../../services/dictionary/wiktionary/wiktionary_dictionary.dart';
 import '../language_ai_questions.dart';
 import '../language_support.dart';
 import '../reading_check.dart';
@@ -5,8 +6,7 @@ import '../word_in_sentence.dart';
 import 'chinese_ai_questions.dart';
 import 'pinyin.dart';
 import 'pinyin_check.dart';
-import 'wiktionary/wiktionary_lessons.dart';
-import 'wiktionary/wiktionary_view.dart';
+import 'wiktionary/mandarin_wiktionary_lessons.dart';
 
 /// Mandarin Chinese: pinyin readings, and Simplified and Traditional forms.
 class MandarinSupport extends LanguageSupport {
@@ -107,7 +107,7 @@ class MandarinSupport extends LanguageSupport {
   /// Pleco's flashcard exports make Mandarin lessons (`PlecoFlashcards`):
   /// its text (`PlecoText`), and its XML, which has the review progress too.
   /// Wiktionary makes lessons of the words that have the tags picked
-  /// ([WiktionaryView]), in the characters of the region.
+  /// ([WiktionaryDictionary]), in the characters of the region.
   @override
   List<ImportFormat> importFormats(String language) {
     // Its words are then the traditional headwords.
@@ -125,11 +125,11 @@ class MandarinSupport extends LanguageSupport {
         extensions: const ['xml'],
         note: note,
       ),
-      ImportFormat.dictionary(
-        name: WiktionaryLessons.folder,
-        generate: (context) =>
-            WiktionaryView.open(context, switchKey(language)),
-      ),
+      WiktionaryDictionary(
+        MandarinWiktionaryLessons(switchKey(language)),
+        readings: 'pinyin',
+        examples: 'foods, medicine or chengyu',
+      ).importFormat,
     ];
   }
 

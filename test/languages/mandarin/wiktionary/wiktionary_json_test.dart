@@ -1,16 +1,16 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:lingua_srs/languages/mandarin/wiktionary/wiktionary_data.dart';
+import 'package:lingua_srs/services/dictionary/wiktionary/wiktionary_data.dart';
 
 import '../../../support/wiktionary_sample.dart';
 
 void main() {
   final (header, entries) = wiktionarySample;
   WiktionaryEntry entry(String word, {int at = 0}) =>
-      entries.where((entry) => entry.traditional == word).elementAt(at);
+      entries.where((entry) => entry.word == word).elementAt(at);
 
   test('keeps only Mandarin words in Han characters with a meaning', () {
     expect(
-      [for (final entry in entries.take(8)) entry.traditional],
+      [for (final entry in entries.take(8)) entry.word],
       ['蘋果', '垃圾', '打', '馬', '馬上', '行', '行', '一見鍾情'],
     );
     expect(entries, hasLength(28));
@@ -26,14 +26,14 @@ void main() {
   });
 
   test('the reading is the standard one, with Taiwan\'s beside it', () {
-    expect(entry('蘋果').pinyin, 'píngguǒ');
-    expect(entry('蘋果').taiwanPinyin, '');
-    expect(entry('垃圾').pinyin, 'lājī');
-    expect(entry('垃圾').taiwanPinyin, 'lèsè');
-    expect(entry('馬').pinyin, 'mǎ');
+    expect(entry('蘋果').reading, 'píngguǒ');
+    expect(entry('蘋果').otherReading, '');
+    expect(entry('垃圾').reading, 'lājī');
+    expect(entry('垃圾').otherReading, 'lèsè');
+    expect(entry('馬').reading, 'mǎ');
     // One written word with two readings is two words.
-    expect(entry('行').pinyin, 'xíng');
-    expect(entry('行', at: 1).pinyin, 'háng');
+    expect(entry('行').reading, 'xíng');
+    expect(entry('行', at: 1).reading, 'háng');
   });
 
   test('leaves out other varieties\' meanings and pointers to a word', () {
@@ -42,12 +42,12 @@ void main() {
 
   test('leaves out quotations and other varieties\' examples', () {
     final apple = entry('蘋果').senses.single.examples.single;
-    expect(apple.traditional, '我吃**蘋果**。');
+    expect(apple.text, '我吃**蘋果**。');
     expect(apple.simplified, '我吃**苹果**。');
-    expect(apple.pinyin, 'Wǒ chī píngguǒ.');
+    expect(apple.reading, 'Wǒ chī píngguǒ.');
     expect(apple.english, 'I eat apples.');
     final litter = entry('垃圾').senses.first.examples.single;
-    expect(litter.traditional, '扔**垃圾**');
+    expect(litter.text, '扔**垃圾**');
     expect(litter.simplified, '');
   });
 

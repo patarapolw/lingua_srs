@@ -46,7 +46,7 @@ void main() {
         final files = JmdictLessons.write(
           words,
           path: JmdictLessons.folderPath([tag]),
-          numbers: JmdictLessons.freeNumbers(const [], const []),
+          first: 1,
           perLesson: 100,
           tags: tags,
         );

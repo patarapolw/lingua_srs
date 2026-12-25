@@ -1,13 +1,14 @@
-/// English Wiktionary's Mandarin words as the app keeps them: a gzipped
-/// text file laid out as every dictionary's ([DictionaryFile]), made from
-/// Kaikki's extract of Wiktionary by `tool/wiktionary/build.dart`
-/// (`WiktionaryJson`) and downloaded by the app (`WiktionaryStore`). Plain
-/// Dart, since the tool runs without Flutter.
+/// English Wiktionary's words of a language ([WiktionaryLanguage]) as the app
+/// keeps them: a gzipped text file laid out as every dictionary's
+/// ([DictionaryFile]), made from Kaikki's extract of Wiktionary by
+/// `tool/wiktionary/build.dart` (`WiktionaryReader`) and downloaded by the app
+/// (`WiktionaryStore`). Plain Dart, since the tool runs without Flutter.
 library;
 
 import 'dart:convert';
 
-import '../../../services/dictionary/dictionary_file.dart';
+import '../dictionary_file.dart';
+import 'wiktionary_language.dart';
 
 /// The kinds of tag a sense has, in the order the tag page lists them.
 enum WiktionaryTagKind {
@@ -55,18 +56,23 @@ class WiktionaryTag implements DictionaryTag {
 /// editors: quotations from published works are left out, as they keep
 /// their own copyright.
 class WiktionaryExample {
-  /// With the word in `**`, as lessons mark it.
-  final String traditional;
+  /// With the word in `**`, as lessons mark it, in traditional characters
+  /// for Chinese. Without `**` when Wiktionary doesn't say where it is: the
+  /// sentence then goes in the word's notes.
+  final String text;
 
   /// The same in simplified characters, or empty when it is the same.
   final String simplified;
-  final String pinyin;
+
+  /// How it is read: its pinyin or Jyutping, or a Russian sentence with its
+  /// stress marks. Empty when there is nothing to say.
+  final String reading;
   final String english;
 
   const WiktionaryExample({
-    required this.traditional,
+    required this.text,
     required this.simplified,
-    required this.pinyin,
+    required this.reading,
     required this.english,
   });
 }
@@ -80,44 +86,59 @@ class WiktionarySense {
   /// The wider meaning Wiktionary lists it under (`to hit; to strike` for
   /// *to play (a percussion instrument)*), or empty.
   final String context;
+
+  /// Wiktionary's line for the word, with its gender and forms (`chat m
+  /// (plural chats, feminine chatte)`), or its classifiers, or empty.
+  final String grammar;
+
+  /// The gloss with its labels and the words it goes with (`(Internet) chat
+  /// (online discussion)`), or empty when that is no more than [gloss].
+  final String labelled;
   final List<WiktionaryExample> examples;
 
   const WiktionarySense({
     required this.tags,
     required this.gloss,
     this.context = '',
+    this.grammar = '',
+    this.labelled = '',
     this.examples = const [],
   });
 }
 
-/// A word in one reading: 行 *xíng* and 行 *háng* are two.
+/// A word in one reading: 行 *xíng* and 行 *háng* are two, and so are Russian
+/// за́мок and замо́к.
 class WiktionaryEntry {
-  final String traditional;
+  /// In traditional characters for Chinese.
+  final String word;
 
   /// Its simplified form, or empty when it is the same.
   final String simplified;
-  final String pinyin;
 
-  /// The reading in Taiwan, or empty when it is the same.
-  final String taiwanPinyin;
+  /// Its pinyin or Jyutping, or a Russian word with its stress mark. Empty
+  /// when there is nothing to say.
+  final String reading;
+
+  /// For Mandarin, the reading in Taiwan, or empty when it is the same.
+  final String otherReading;
 
   /// How early learners are likely to need it ([WiktionaryRank]).
   final int rank;
   final List<WiktionarySense> senses;
 
   const WiktionaryEntry({
-    required this.traditional,
+    required this.word,
     required this.simplified,
-    required this.pinyin,
-    required this.taiwanPinyin,
+    required this.reading,
+    required this.otherReading,
     required this.rank,
     required this.senses,
   });
 }
 
 /// How early learners are likely to need a word: Wiktionary has no
-/// frequencies, only the old HSK's levels on a few thousand words. After
-/// those come the words Wiktionary's editors wrote an example for, then the
+/// frequencies, only the old HSK's levels on a few thousand Mandarin words.
+/// After those come the words Wiktionary's editors wrote an example for, then the
 /// rest.
 abstract final class WiktionaryRank {
   static const withExample = 4;
@@ -146,9 +167,9 @@ class WiktionaryHeader {
   });
 }
 
-/// Reads and writes the file. An entry is `[traditional, simplified,
-/// pinyin, taiwanPinyin, rank, sense…]`, and a sense `[[tags], gloss,
-/// context?, example…]`, with each tag by its place in the header.
+/// Reads and writes the file. An entry is `[word, simplified, reading,
+/// otherReading, rank, sense…]`, and a sense `[[tags], gloss, context?,
+/// grammar?, labelled?, example…]`, with each tag by its place in the header.
 abstract final class WiktionaryFormat {
   static Iterable<String> encode(
     WiktionaryHeader header,
@@ -168,27 +189,57 @@ abstract final class WiktionaryFormat {
     yield* DictionaryFile.encodeRows([
       for (final entry in entries)
         [
-          entry.traditional,
+          entry.word,
           entry.simplified,
-          entry.pinyin,
-          entry.taiwanPinyin,
+          entry.reading,
+          entry.otherReading,
           entry.rank,
           for (final sense in entry.senses)
             [
               [for (final tag in sense.tags) codes[tag]!],
               sense.gloss,
-              if (sense.context.isNotEmpty) sense.context,
-              // Lists, where the context is a string.
+              ..._texts(sense),
+              // Lists, where the texts before are strings.
               for (final example in sense.examples)
                 [
-                  example.traditional,
+                  example.text,
                   example.simplified,
-                  example.pinyin,
+                  example.reading,
                   example.english,
                 ],
             ],
         ],
     ]);
+  }
+
+  /// The texts a sense may have, up to the last one it has.
+  static List<String> _texts(WiktionarySense sense) {
+    final texts = [sense.context, sense.grammar, sense.labelled];
+    while (texts.isNotEmpty && texts.last.isEmpty) {
+      texts.removeLast();
+    }
+    return texts;
+  }
+
+  static WiktionarySense _sense(List<Object?> row, List<WiktionaryTag> tags) {
+    final texts = row.skip(2).whereType<String>().toList();
+    String text(int at) => at < texts.length ? texts[at] : '';
+    return WiktionarySense(
+      tags: [for (final tag in row.first! as List) tags[tag].code],
+      gloss: row[1]! as String,
+      context: text(0),
+      grammar: text(1),
+      labelled: text(2),
+      examples: [
+        for (final example in row.skip(2).whereType<List<Object?>>())
+          WiktionaryExample(
+            text: example[0]! as String,
+            simplified: example[1]! as String,
+            reading: example[2]! as String,
+            english: example[3]! as String,
+          ),
+      ],
+    );
   }
 
   /// Throws a [FormatException] for a file of another format.
@@ -220,27 +271,14 @@ abstract final class WiktionaryFormat {
 
   static WiktionaryEntry entry(List<Object?> row, List<WiktionaryTag> tags) =>
       WiktionaryEntry(
-        traditional: row[0]! as String,
+        word: row[0]! as String,
         simplified: row[1]! as String,
-        pinyin: row[2]! as String,
-        taiwanPinyin: row[3]! as String,
+        reading: row[2]! as String,
+        otherReading: row[3]! as String,
         rank: rank(row),
         senses: [
           for (final sense in row.skip(5).cast<List<Object?>>())
-            WiktionarySense(
-              tags: [for (final tag in sense.first! as List) tags[tag].code],
-              gloss: sense[1]! as String,
-              context: sense.skip(2).whereType<String>().firstOrNull ?? '',
-              examples: [
-                for (final example in sense.skip(2).whereType<List<Object?>>())
-                  WiktionaryExample(
-                    traditional: example[0]! as String,
-                    simplified: example[1]! as String,
-                    pinyin: example[2]! as String,
-                    english: example[3]! as String,
-                  ),
-              ],
-            ),
+            _sense(sense, tags),
         ],
       );
 }

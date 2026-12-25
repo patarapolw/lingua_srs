@@ -67,19 +67,23 @@ The example sentences are from the Tatoeba Project, under CC BY 2.0 FR, which as
 
 The Korean Basic Dictionary (krdict) is hosted the same way. `tool/krdict/fetch.sh` downloads its full export at each deploy, the JSON of *사전 전체 내려받기* on `krdict.korean.go.kr` (about 85 MB zipped, no key or sign-in), and converts it with `tool/krdict/build.dart` to `krdict.jsonl.gz` (about 11 MB), with `krdict.json` beside it. It keeps English meanings, Korean and English definitions, up to three example sentences a meaning, Hanja, conjugated forms and the entry's tags, and leaves out the forms that only point to their word for lookup. When krdict's site can't be read, it keeps the copy already deployed; with neither, it deploys without krdict rather than fail the deploy, since there is nothing to take away, and its page says it can't download. A download it can't convert fails the deploy. Its [licence](https://krdict.korean.go.kr/kor/kboardPolicy/copyRightTermsInfo), CC BY-SA 2.0 KR, asks for its author and source wherever it is used, so it is credited on its page, in *Settings → About* and in the README; it covers the converted files and the lessons made from them. Its tags are in Korean only, even on its English site, so their English names (`krdict_names.dart`) are the app's.
 
-Wiktionary's Mandarin words are hosted too, from the Chinese entries of English Wiktionary as
-[Kaikki](https://kaikki.org/dictionary/Chinese/) extracts them. `tool/wiktionary/build.dart`
-converts them to `wiktionary-mandarin.jsonl.gz` (about 7 MB), with `wiktionary-mandarin.json` beside
-it.
+Wiktionary's words are hosted too, for Mandarin, Cantonese, Spanish, French, German, Italian,
+Portuguese, Russian and Vietnamese (`WiktionaryLanguage`), from the entries of English Wiktionary as
+[Kaikki](https://kaikki.org/dictionary/) extracts them. `tool/wiktionary/build.dart` converts each
+language to a file such as `wiktionary-spanish.jsonl.gz` (1 to 7 MB, 35 MB together), with
+`wiktionary-spanish.json` beside it. Mandarin and Cantonese are both made from the Chinese file.
 
-Kaikki's file is 156 MB and rebuilt about once a month, so `tool/wiktionary/fetch.sh` downloads it
-only when it or the converter has changed since the copy deployed, which `key` in the JSON file
-tells. Otherwise it puts the deployed copy back. It does so too when Kaikki can't be read, with a
-warning; with no copy either, it deploys without the dictionary. A download it can't convert fails
-the deploy.
+Kaikki's files are 13 to 156 MB, 660 MB together, and rebuilt about once a month, so
+`tool/wiktionary/fetch.sh` downloads one only when it or the converter has changed since the copy
+deployed, which `key` in the JSON file tells. Otherwise it puts the deployed copy back. It does so
+too when Kaikki can't be read, with a warning; with no copy either, it deploys without that
+language. A download it can't convert fails the deploy.
+
+It downloads one file at a time and converts as many as there are cores. With four, a deploy takes
+about a minute and a half longer when every file has changed, and a few seconds when none has.
 
 Kaikki means to [remove its files of one language](https://github.com/tatuylonen/wiktextract/issues/1178)
-in favour of its raw data of every language, 3 GB gzipped. If a deploy warns that the file is gone,
+in favour of its raw data of every language, 3 GB gzipped. If a deploy warns that a file is gone,
 the copy deployed stays, and the script needs the raw file: the converter reads both.
 
 Wiktionary's text is under [CC BY-SA 4.0](https://en.wiktionary.org/wiki/Wiktionary:Copyrights),
@@ -91,9 +95,14 @@ leaves them out.
 Most characters have no simplified form in Kaikki's data, so the converter takes the one they have
 in most words (馬 from 騎馬, 骑马). It is wrong for a few readings, such as 乾 *qián*, given as 干.
 
+Wiktextract finds the emphasized words of an example by their text, so some places it gives are
+inside other words (*in* in *sind*) or past the sentence's end. The converter leaves those out, and
+takes the word as it is written when what is left isn't it. It also leaves out some 38,000 Italian
+and Portuguese inflected forms by how their meaning is worded, as they aren't tagged as such.
+
 A local build has none of them until the scripts are run on it.
 
-`JMDICT_FILE=<jmdict.jsonl.gz> flutter test test/languages/japanese/jmdict/jmdict_real_test.dart` makes lessons of every tag of the whole dictionary, and `KRDICT_FILE=<krdict.jsonl.gz> flutter test test/languages/korean/krdict/krdict_real_test.dart` does the same for krdict, as `WIKTIONARY_FILE=<wiktionary-mandarin.jsonl.gz> flutter test test/languages/mandarin/wiktionary/wiktionary_real_test.dart` does for Wiktionary. Run them after changing how lessons are made.
+`JMDICT_FILE=<jmdict.jsonl.gz> flutter test test/languages/japanese/jmdict/jmdict_real_test.dart` makes lessons of every tag of the whole dictionary, and `KRDICT_FILE=<krdict.jsonl.gz> flutter test test/languages/korean/krdict/krdict_real_test.dart` does the same for krdict, as `WIKTIONARY_FOLDER=<folder fetch.sh filled> flutter test test/services/dictionary/wiktionary/wiktionary_real_test.dart` does for Wiktionary, in every language (`WIKTIONARY_LANGUAGES=es,yue` for some). Run them after changing how lessons are made.
 
 ## Deploying it
 

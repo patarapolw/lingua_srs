@@ -15,7 +15,6 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../languages/japanese/jmdict/jmdict_store.dart';
 import '../languages/korean/krdict/krdict_store.dart';
-import '../languages/mandarin/wiktionary/wiktionary_store.dart';
 import '../providers/app_provider.dart';
 import '../services/perf_log.dart';
 import '../services/storage/backup_schedule.dart';
@@ -35,6 +34,7 @@ import '../widgets/ai/ai_settings_fields.dart';
 import '../widgets/dialog_messenger.dart';
 import '../widgets/icon_switch.dart';
 import '../services/ai/ai_question_suggestions.dart';
+import '../services/dictionary/wiktionary/wiktionary_store.dart';
 import '../widgets/language_selector.dart';
 import 'lesson/backup_reminder_banner.dart' show backupAgeText;
 import 'storage_cleanup_dialog.dart';
@@ -2284,11 +2284,12 @@ class _SettingsViewState extends State<SettingsView> {
     ListTile(
       key: const ValueKey('wiktionary-credit'),
       contentPadding: EdgeInsets.zero,
-      title: const Text('Wiktionary (Mandarin words)'),
+      title: const Text('Wiktionary'),
       subtitle: const Text(
-        'By the contributors of English Wiktionary, extracted by Kaikki and '
-        'converted for this app, used under CC BY-SA 4.0. Each word links '
-        'to its page.',
+        'Words of Mandarin, Cantonese, Spanish, French, German, Italian, '
+        'Portuguese, Russian and Vietnamese, by the contributors of English '
+        'Wiktionary, extracted by Kaikki and converted for this app, used '
+        'under CC BY-SA 4.0. Each word links to its page.',
       ),
       trailing: const Icon(Icons.open_in_new),
       onTap: () => launchUrl(

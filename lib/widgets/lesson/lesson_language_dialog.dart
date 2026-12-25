@@ -26,10 +26,13 @@ class LessonLanguageDialog extends StatefulWidget {
 
   const LessonLanguageDialog({super.key, this.count = 1, this.explain = true});
 
-  /// The languages offered first. Korean, Japanese and Chinese are listed
-  /// though their script usually decides, for text that doesn't show it.
+  /// The languages offered by name, here and in the import screen's menu:
+  /// those with something to import from (`LanguageSupport.importFormats`),
+  /// so that a name says the app has words for it (#12). Korean, Japanese and
+  /// Chinese are listed though their script usually decides, for text that
+  /// doesn't show it. Any other language's code can be entered.
   /// Languages written right to left (Arabic, Hebrew) are left out, since
-  /// the app doesn't lay them out yet (#12); their codes can be entered.
+  /// the app doesn't lay them out yet.
   static const choices = [
     'es',
     'fr',
@@ -37,10 +40,7 @@ class LessonLanguageDialog extends StatefulWidget {
     'it',
     'pt',
     'ru',
-    'en',
     'vi',
-    'id',
-    'tr',
     'ko',
     'ja',
     'zh-CN',
