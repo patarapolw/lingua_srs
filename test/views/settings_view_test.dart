@@ -889,23 +889,18 @@ vocabulary:
     }
   });
 
-  // Each opens a page that is in English whatever the browser's language.
+  // English pages, though Tatoeba's site may redirect by the browser's
+  // languages.
   for (final (credit, url) in const [
     ('jmdict-credit', 'https://www.edrdg.org/edrdg/licence.html'),
-    (
-      'tatoeba-credit',
-      'https://creativecommons.org/licenses/by/2.0/fr/deed.en',
-    ),
+    ('tatoeba-credit', 'https://tatoeba.org/en/terms_of_use'),
     (
       'krdict-credit',
       'https://krdict.korean.go.kr/eng/kboardPolicy/copyRightTermsInfo',
     ),
-    (
-      'wiktionary-credit',
-      'https://creativecommons.org/licenses/by-sa/4.0/deed.en',
-    ),
+    ('wiktionary-credit', 'https://creativecommons.org/licenses/by-sa/4.0/'),
   ]) {
-    testWidgets('$credit opens its licence in English', (tester) async {
+    testWidgets('$credit opens its licence', (tester) async {
       const channel = MethodChannel('plugins.flutter.io/url_launcher');
       final launches = <MethodCall>[];
       final messenger = tester.binding.defaultBinaryMessenger;

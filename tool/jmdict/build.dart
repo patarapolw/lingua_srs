@@ -47,7 +47,7 @@ void main(List<String> arguments) {
       'licence': 'CC BY-SA 4.0, https://www.edrdg.org/edrdg/licence.html',
       'examples':
           'Tatoeba Project, CC BY 2.0 FR, '
-          'https://creativecommons.org/licenses/by/2.0/fr/deed.en',
+          'https://tatoeba.org/en/terms_of_use',
       'entries': entries.length,
       'bytes': bytes.length,
       'sha256': sha256.convert(bytes).toString(),

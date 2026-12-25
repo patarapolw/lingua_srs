@@ -17,15 +17,9 @@ class JmdictStore
   /// The licence of JMdict, which its page and Settings link to.
   static const licenceUrl = 'https://www.edrdg.org/edrdg/licence.html';
 
-  /// The Tatoeba Project, whose sentences the dictionary has as examples. It
-  /// asks for a link to its site.
-  static const examplesUrl = 'https://tatoeba.org/en/';
-
-  /// The licence of those sentences (CC BY 2.0 FR), in English. Not Tatoeba's
-  /// terms of use: its site goes by the browser's language, even under `/en/`,
-  /// and shows them in French when they aren't translated into it.
-  static const examplesLicenceUrl =
-      'https://creativecommons.org/licenses/by/2.0/fr/deed.en';
+  /// The terms of the Tatoeba Project, whose sentences the dictionary has
+  /// as examples (CC BY 2.0 FR).
+  static const examplesLicenceUrl = 'https://tatoeba.org/en/terms_of_use';
 
   static const fileName = 'jmdict.jsonl.gz';
   static const releaseName = 'jmdict.json';
