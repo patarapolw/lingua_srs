@@ -450,7 +450,12 @@ YamlParseResult _parseLessonYaml(
         );
       }
       if (item is! Map) continue;
-      final asked = _wordToFillOf(item, keys, wordSupport);
+      final asked = _wordToFillOf(
+        item,
+        keys,
+        wordSupport,
+        isKanji: _isKanjiSection(sectionPath),
+      );
       if (asked != null) {
         wordsToFill[asked.key] = asked;
         if (fills != null) {
@@ -824,9 +829,14 @@ YamlParseResult _parseLessonYaml(
 
 /// The word of [item], an entry with a word and no meaning, for a dictionary
 /// to fill in. Null for any other: one with an `id` was written by the app
-/// or another tool, meaning or not, and a kanji entry is studied by its
-/// readings.
-WordToFill? _wordToFillOf(Map item, _LessonKeys keys, LanguageSupport support) {
+/// or another tool, meaning or not, and one that [isKanji] can be studied by
+/// its on'yomi and kun'yomi alone.
+WordToFill? _wordToFillOf(
+  Map item,
+  _LessonKeys keys,
+  LanguageSupport support, {
+  required bool isKanji,
+}) {
   var word = '';
   var reading = '';
   final forms = <String, String>{};
@@ -841,8 +851,9 @@ WordToFill? _wordToFillOf(Map item, _LessonKeys keys, LanguageSupport support) {
     if (text.isEmpty) continue;
     if (role == _KeyRole.meaning ||
         const ['id', 'vocab_id', 'vocabid'].contains(key) ||
-        YamlParserService.onyomiKeys.contains(key) ||
-        YamlParserService.kunyomiKeys.contains(key)) {
+        (isKanji &&
+            (YamlParserService.onyomiKeys.contains(key) ||
+                YamlParserService.kunyomiKeys.contains(key)))) {
       return null;
     }
     if (YamlParserService.readingKeys.contains(key)) {
@@ -857,8 +868,16 @@ WordToFill? _wordToFillOf(Map item, _LessonKeys keys, LanguageSupport support) {
       forms[key] = text;
     }
   }
-  return word.isEmpty ? null : WordToFill(word, reading: reading, forms: forms);
+  return word.isEmpty
+      ? null
+      : WordToFill(word, reading: reading, forms: forms, isKanji: isKanji);
 }
+
+/// Whether the entries of the section at [path] are kanji
+/// ([VocabItem.isKanjiEntry]).
+bool _isKanjiSection(Iterable<String> path) => path.any(
+  (name) => VocabItem.kanjiSections.contains(name.trim().toLowerCase()),
+);
 
 /// [item], an entry without a meaning, with what [fill] says of its word.
 /// What the lesson says stays: its reading, forms, and its notes and

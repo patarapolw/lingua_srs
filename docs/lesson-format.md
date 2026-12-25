@@ -156,6 +156,7 @@ vocabulary:
 - The back of the card shows its readings (*On: ショク*, *Kun: た.べる / く.う*) and the words in your lessons of the same language that are written with it, with their meanings (*食べる to eat*). A word counts when the kanji is in the word, its `kanji` or its `variants`.
 - Zooming into a word's characters draws its kanji alone, each apart (食べる as 食; すし with `kanji: [寿司, 鮨]` as 寿 司 and 鮨), with the word and its reading above them. It needs no `kanji` section: a word's zoom shows nothing from it.
 - The vocabulary editor has *On'yomi* and *Kun'yomi* fields for an entry in a `kanji` section. They are exported, backed up, synced and written back to the lesson file like other readings.
+- Outside a `kanji` section, an entry with `onyomi` or `kunyomi` is a word like any other: they are kept and shown, but no card asks for them, and the import preview warns about it. A word's own reading is its `reading`.
 
 ## Reading cards
 
@@ -398,7 +399,9 @@ vocabulary:
 - **Importing the file again** keeps the meaning the word has in the saved lesson. A file imported before its dictionary was downloaded is offered again. A meaning written in the file later replaces the dictionary's.
 - **Writing the app's words back to the files** leaves these entries as short as they are.
 
-An entry with an `id:` is imported as it is, even with no meaning, and so is a kanji entry with `onyomi:` or `kunyomi:`.
+An entry with an `id:` is imported as it is, even with no meaning.
+
+[Kanji](#kanji) listed alone in a `kanji` section are skipped and named: these dictionaries have words, and 食 the character is not 食 the word. A kanji with `onyomi:` or `kunyomi:` is imported without a meaning.
 
 ### Reading a Vocabulary section
 

@@ -18,6 +18,7 @@ class DictionaryFillBanner extends StatelessWidget {
     required this.filled,
     required this.skipped,
     this.meaningLanguage = '',
+    this.isKanji = false,
     this.ambiguous = const [],
     this.size,
     this.downloaded,
@@ -31,6 +32,9 @@ class DictionaryFillBanner extends StatelessWidget {
   final String? dictionary;
   final String language;
   final String meaningLanguage;
+
+  /// Whether [skipped] are kanji, which no dictionary fills in.
+  final bool isKanji;
 
   /// Whether the dictionary is on this device.
   final bool onDevice;
@@ -80,7 +84,11 @@ class DictionaryFillBanner extends StatelessWidget {
             '${ambiguous.join(', ')}. To choose another, paste the file into '
             'the editor.',
       if (warns)
-        if (name == null)
+        if (isKanji)
+          '${skipped.length} kanji $have no meaning, and the app has no kanji '
+              'dictionary to fill $them in. Unless you write a meaning, $they '
+              'will be skipped:'
+        else if (name == null)
           '$count $have no meaning, and the app has no dictionary of '
               '${LanguageSelector.nameOf(language)}'
               '${meaningLanguage.isEmpty ? '' : ' with meanings in ${LanguageSelector.nameOf(meaningLanguage)}'} '

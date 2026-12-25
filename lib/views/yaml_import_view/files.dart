@@ -340,7 +340,7 @@ Future<_TypedPreview> _parseLessonInBackground(
 /// are read as words when the section is moved into the frontmatter. Those a
 /// dictionary filled in; or beside a frontmatter, whose lesson leaves the
 /// section out, all of them when their language has a dictionary to look
-/// them up in once they are moved.
+/// them up in once they are moved. Kanji have none.
 bool Function(WordToFill word) _bareWordsOf(YamlParseResult parsed) {
   if (parsed.wordsFromSection) {
     final skipped = {for (final word in parsed.skippedWords) word.key};
@@ -348,7 +348,7 @@ bool Function(WordToFill word) _bareWordsOf(YamlParseResult parsed) {
   }
   final language = parsed.lesson.targetLanguage;
   final has = LanguageSupport.of(language).wordDictionary(language) != null;
-  return (_) => has;
+  return (word) => has && !word.isKanji;
 }
 
 Future<MarkdownDirectoryResult> _parseMarkdownDirectoryInBackground(
@@ -884,6 +884,12 @@ String? wordsWithoutMeaningNote(Iterable<MarkdownImportFile> files) {
   return '$count no meaning in the dictionary: $names. They are imported '
       'without one, for you to fill in later.';
 }
+
+/// [misplacedKanjiReadingsWarning] for the words of all of [files].
+String? misplacedKanjiReadingsNote(Iterable<MarkdownImportFile> files) =>
+    misplacedKanjiReadingsWarning([
+      for (final file in files) ...file.preview.lesson.vocabularies,
+    ]);
 
 /// The ids of the words of [files] made from another app's export
 /// ([MarkdownImportFile.fromExport]), whose cards the import sets up for

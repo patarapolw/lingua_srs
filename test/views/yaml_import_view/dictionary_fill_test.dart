@@ -195,6 +195,55 @@ void main() {
     expect(find.textContaining('with meanings in French'), findsOneWidget);
   });
 
+  testWidgets('kanji are named, not looked up as words', (tester) async {
+    JmdictStore.instance = MemoryJmdictStore(kept: jmdictSampleFile());
+    await open(tester);
+    // 粥 is a word of the sample.
+    await type(
+      tester,
+      '# Kanji\n\n## Vocabulary\n\n### Kanji\n\n- 粥\n- 水 - water\n### Verbs\n- たべる\n',
+    );
+    await until(tester, () => shows(banner));
+    expect(
+      find.textContaining('1 kanji has no meaning, and the app has no kanji'),
+      findsOneWidget,
+    );
+    expect(tester.widget<Text>(skipped).data, '粥');
+    expect(find.textContaining('1 word was filled in'), findsOneWidget);
+    expect(download, findsNothing);
+  });
+
+  for (final (name, meaning) in [
+    ('filled in', ''),
+    ('with a meaning', '      meaning: to eat\n'),
+  ]) {
+    final text =
+        '---\ntarget: ja\nvocabulary:\n  verbs:\n    - target: 食べる\n'
+        '      onyomi: ショク\n$meaning---\n# Verbs\n';
+    final warning = find.textContaining(
+      'On\'yomi or kun\'yomi outside a kanji section: 食べる.',
+    );
+
+    testWidgets('warns of an on\'yomi outside a kanji section, $name', (
+      tester,
+    ) async {
+      JmdictStore.instance = MemoryJmdictStore(kept: jmdictSampleFile());
+      await open(tester);
+      await type(tester, text);
+      await until(tester, () => shows(warning));
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('warns of it in picked files too, $name', (tester) async {
+      JmdictStore.instance = MemoryJmdictStore(kept: jmdictSampleFile());
+      FilePickerPlatform.instance = _Picker({'verbs.md': text});
+      await open(tester, textScale: 0.5);
+      await tester.tap(find.byIcon(Icons.file_open_outlined));
+      await until(tester, () => shows(warning));
+      expect(tester.takeException(), isNull);
+    });
+  }
+
   testWidgets('no banner when every word has a meaning', (tester) async {
     await open(tester);
     await type(tester, '# Water\n\n## Vocabulary\n\n- 水 - water\n');

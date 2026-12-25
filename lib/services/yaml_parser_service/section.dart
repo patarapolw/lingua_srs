@@ -124,6 +124,7 @@ VocabularySectionReading _parseVocabularySection(
       _sectionWordYaml(word, targetLanguage: language),
       _LessonKeys(),
       LanguageSupport.of(language),
+      isKanji: _isKanjiSection([word.section]),
     );
     if (asked == null) return false;
     if (takeBare?.call(asked) ?? false) return true;

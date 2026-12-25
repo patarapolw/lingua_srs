@@ -142,6 +142,7 @@ vocabulary:
       meaning: to go
     - id: saved-1
       target: 走る
+  kanji:
     - target: 食
       onyomi: ショク
 ---
@@ -167,7 +168,7 @@ vocabulary:
         ('食べる', 'verbs'),
         ('行く', 'verbs'),
         ('走る', 'verbs'),
-        ('食', 'verbs'),
+        ('食', 'kanji'),
       ]);
       expect(parsed.skippedWords.single.word, '飲む');
       expect(parsed.lesson.meaningLanguage, '');
@@ -179,6 +180,37 @@ vocabulary:
         fills: fills(),
       );
       expect(parsed.lesson.meaningLanguage, 'en');
+    });
+  });
+
+  group('kanji', () {
+    test('listed alone are asked for as kanji, in both places', () {
+      for (final text in [
+        '# Kanji\n\n## Vocabulary\n\n### Kanji\n\n- 食\n\n### Verbs\n\n- 食べる\n',
+        '---\ntarget: ja\nvocabulary:\n  kanji:\n    - 食\n  verbs:\n'
+            '    - 食べる\n---\n# Kanji\n',
+      ]) {
+        final parsed = YamlParserService.parseLessonYaml(text, fills: fills());
+        final kanji = parsed.wordsToFill.where((w) => w.isKanji).single;
+        expect(kanji.word, '食');
+        // A word's entry for 食 is not the kanji's.
+        expect(kanji.key, isNot(const WordToFill('食').key));
+        expect(parsed.skippedWords.single.word, '食');
+        expect(parsed.lesson.vocabularies.single.targetWord, '食べる');
+      }
+    });
+
+    test('an on\'yomi outside a kanji section is a word\'s, filled in', () {
+      final parsed = YamlParserService.parseLessonYaml(
+        '---\ntarget: ja\nvocabulary:\n  verbs:\n    - target: 食べる\n'
+        '      onyomi: ショク\n---\n# Verbs\n',
+        fills: fills(),
+      );
+      final word = parsed.lesson.vocabularies.single;
+      expect(word.translation, 'to eat');
+      expect(word.reading, 'たべる');
+      expect(word.onyomi, 'ショク');
+      expect(word.isKanjiEntry, isFalse);
     });
   });
 

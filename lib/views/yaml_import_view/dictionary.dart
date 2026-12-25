@@ -20,6 +20,10 @@ class _WordFilling {
   /// The words, each once.
   final List<WordToFill> words;
 
+  /// Whether [words] are kanji ([WordToFill.isKanji]), which the app has no
+  /// dictionary for.
+  final bool isKanji;
+
   const _WordFilling({
     required this.language,
     required this.meaningLanguage,
@@ -27,13 +31,15 @@ class _WordFilling {
     this.dictionary,
     this.onDevice = false,
     this.found = const {},
+    this.isKanji = false,
   });
 
   static String keyOf(YamlParseResult parsed) =>
       '${parsed.lesson.targetLanguage}\u0000${parsed.lesson.meaningLanguage}';
 
+  /// Whether it is about the words, not the kanji, of [parsed].
   bool isFor(YamlParseResult parsed) =>
-      keyOf(parsed) == '$language\u0000$meaningLanguage';
+      !isKanji && keyOf(parsed) == '$language\u0000$meaningLanguage';
 
   bool has(WordToFill word) => found[word.key]?.isNotEmpty ?? false;
 }
@@ -74,13 +80,21 @@ mixin _DictionaryArea on _YamlImportViewStateBase {
     }
     return [
       for (final results in groups.values)
-        await _fillingOf(
-          results.first.lesson,
-          {
-            for (final result in results)
-              for (final word in result.wordsToFill) word.key: word,
-          }.values.toList(),
-        ),
+        for (final isKanji in const [false, true])
+          if ({
+                for (final result in results)
+                  for (final word in result.wordsToFill)
+                    if (word.isKanji == isKanji) word.key: word,
+              }.values.toList()
+              case final words when words.isNotEmpty)
+            isKanji
+                ? _WordFilling(
+                    language: results.first.lesson.targetLanguage,
+                    meaningLanguage: results.first.lesson.meaningLanguage,
+                    words: words,
+                    isKanji: true,
+                  )
+                : await _fillingOf(results.first.lesson, words),
     ];
   }
 
@@ -269,6 +283,7 @@ mixin _DictionaryArea on _YamlImportViewStateBase {
         dictionary: filling.dictionary?.name,
         language: filling.language,
         meaningLanguage: filling.meaningLanguage,
+        isKanji: filling.isKanji,
         onDevice: filling.onDevice,
         filled: filling.words.where(filling.has).length,
         ambiguous: [

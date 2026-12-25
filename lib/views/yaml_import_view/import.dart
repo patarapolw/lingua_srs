@@ -103,7 +103,7 @@ mixin _ImportArea on _YamlImportViewStateBase {
   /// Whether words of [preview] were skipped for want of a dictionary that
   /// can be downloaded.
   bool _needsDictionary(YamlParseResult preview) =>
-      preview.skippedWords.isNotEmpty &&
+      preview.skippedWords.any((word) => !word.isKanji) &&
       _fillings.any(
         (filling) =>
             filling.isFor(preview) &&

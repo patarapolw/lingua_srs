@@ -17,12 +17,22 @@ class WordToFill {
   /// `kanji`, `simplified`, `traditional`).
   final Map<String, String> forms;
 
-  const WordToFill(this.word, {this.reading = '', this.forms = const {}});
+  /// Whether it is listed as a kanji, in a `kanji` section: a dictionary of
+  /// words is not asked for it, as 食 the character is not 食 the word.
+  final bool isKanji;
+
+  const WordToFill(
+    this.word, {
+    this.reading = '',
+    this.forms = const {},
+    this.isKanji = false,
+  });
 
   /// The same for the same word written with the same reading and forms.
   String get key => [
     word,
     reading,
+    if (isKanji) 'kanji',
     for (final MapEntry(:key, :value) in forms.entries) '$key=$value',
   ].join('\u0000');
 }

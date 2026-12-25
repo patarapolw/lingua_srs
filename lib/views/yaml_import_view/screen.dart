@@ -475,6 +475,16 @@ mixin _ScreenArea on _YamlImportViewStateBase {
                                     ),
                                   ),
                                 ],
+                                if (misplacedKanjiReadingsNote(_directoryFiles)
+                                    case final note?) ...[
+                                  const SizedBox(height: 4),
+                                  Text(
+                                    note,
+                                    style: TextStyle(
+                                      color: theme.colorScheme.tertiary,
+                                    ),
+                                  ),
+                                ],
                                 if (wordsWithoutMeaningNote(_directoryFiles)
                                     case final note?) ...[
                                   const SizedBox(height: 4),

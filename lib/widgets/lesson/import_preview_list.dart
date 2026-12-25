@@ -112,6 +112,9 @@ List<String> importPreviewWarnings(Lesson lesson) {
       '${noMeaning.join(', ')}.',
     );
   }
+  if (misplacedKanjiReadingsWarning(lesson.vocabularies) case final warning?) {
+    warnings.add(warning);
+  }
   final times = <String, int>{};
   final wordOf = <String, String>{};
   for (final vocab in lesson.vocabularies) {
@@ -129,6 +132,22 @@ List<String> importPreviewWarnings(Lesson lesson) {
     );
   }
   return warnings;
+}
+
+/// Says which of [words] have an on'yomi or kun'yomi though they aren't in a
+/// kanji section, where alone those are studied: a word's reading is its
+/// `reading:`. Null when there are none.
+String? misplacedKanjiReadingsWarning(Iterable<VocabItem> words) {
+  final misplaced = {
+    for (final vocab in words)
+      if (!vocab.isKanjiEntry && vocab.kanjiReadings.isNotEmpty)
+        vocab.targetWord,
+  };
+  if (misplaced.isEmpty) return null;
+  return 'On\'yomi or kun\'yomi outside a kanji section: '
+      '${misplaced.join(', ')}. Imported as words, not kanji: these readings '
+      'are shown, but no card asks for them. Write a word\'s reading as '
+      'reading:, or list a kanji under kanji:.';
 }
 
 class _Summary extends StatelessWidget {
