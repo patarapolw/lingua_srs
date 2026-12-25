@@ -1,8 +1,8 @@
 import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:lingua_srs/languages/mandarin/pleco_flashcards.dart';
-import 'package:lingua_srs/languages/mandarin/pleco_text.dart';
+import 'package:lingua_srs/languages/pleco/pleco_flashcards.dart';
+import 'package:lingua_srs/languages/pleco/pleco_text.dart';
 import 'package:lingua_srs/services/yaml_parser_service.dart';
 
 /// The entries of [file]'s frontmatter, by section.

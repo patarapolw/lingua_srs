@@ -3,7 +3,7 @@
 /// a script.
 library;
 
-import 'pinyin.dart';
+import '../mandarin/pinyin.dart';
 
 /// A card of a Pleco text export, as written.
 class PlecoTextCard {

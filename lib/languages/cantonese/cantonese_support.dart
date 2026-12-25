@@ -1,6 +1,7 @@
 import '../language_ai_questions.dart';
 import '../language_support.dart';
 import '../mandarin/mandarin_support.dart';
+import '../pleco/pleco_variety.dart';
 import '../reading_check.dart';
 
 /// Cantonese: Jyutping readings (`hok6 saang1`), and the Simplified and
@@ -67,10 +68,10 @@ class CantoneseSupport extends MandarinSupport {
   String get readingKey => 'jyutping';
 
   /// Pleco's flashcard exports, for the cards that have a Cantonese reading
-  /// (`PlecoVariety.cantonese`). Its words are the traditional headwords.
+  /// ([PlecoVariety.cantonese]). Its words are the traditional headwords.
   @override
   List<ImportFormat> importFormats(String language) =>
-      MandarinSupport.plecoFormats('Traditional');
+      PlecoVariety.of(language).importFormats;
 
   @override
   String get otherReadingKey => 'pinyin';

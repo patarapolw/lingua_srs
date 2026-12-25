@@ -2,7 +2,7 @@ import 'dart:convert';
 
 import 'package:crypto/crypto.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:lingua_srs/languages/mandarin/pleco_flashcards.dart';
+import 'package:lingua_srs/languages/pleco/pleco_flashcards.dart';
 import 'package:lingua_srs/providers/app_provider.dart';
 import 'package:lingua_srs/services/lesson/import_duplicates.dart';
 import 'package:lingua_srs/views/yaml_import_view.dart';

@@ -3,55 +3,12 @@ import 'dart:math';
 
 import 'package:xml/xml.dart';
 
-import '../../models/lesson.dart';
 import '../../models/srs_card.dart';
 import '../../services/lesson/dictionary_lessons.dart';
 import '../../services/study/imported_review.dart';
-import 'pinyin.dart';
+import '../mandarin/pinyin.dart';
 import 'pleco_text.dart';
-
-/// The Chinese a Pleco export is imported as, by the import screen's
-/// language: one card makes another word in each, with an id, a lesson folder
-/// and progress of its own, since each is learned apart.
-enum PlecoVariety {
-  /// Mainland Mandarin: the simplified headwords, read in pinyin.
-  mainland(folder: 'Pleco', idPrefix: 'pleco', target: 'zh-CN'),
-
-  /// Taiwan Mandarin: the traditional headwords, read in pinyin.
-  taiwan(folder: 'Pleco (Taiwan)', idPrefix: 'pleco-tw', target: 'zh-TW'),
-
-  /// Cantonese (#12): the traditional headwords, read in Jyutping. Only the
-  /// cards with a Cantonese reading are imported.
-  cantonese(folder: 'Pleco (Cantonese)', idPrefix: 'pleco-yue', target: 'yue');
-
-  /// The folder all its lessons go in.
-  final String folder;
-
-  /// What its words' ids start with. Up to the first `-` it is the app
-  /// (`AppProvider.matchExportedWords`).
-  final String idPrefix;
-
-  /// The language of its lessons.
-  final String target;
-
-  const PlecoVariety({
-    required this.folder,
-    required this.idPrefix,
-    required this.target,
-  });
-
-  /// Whether its words are the traditional headwords.
-  bool get traditional => this != mainland;
-
-  /// The one for lessons in [language]: [mainland] for any but Taiwan
-  /// Mandarin and Cantonese.
-  static PlecoVariety of(String? language) =>
-      switch (language == null ? null : Lesson.languageKeyOf(language)) {
-        'zh-tw' => taiwan,
-        'yue' => cantonese,
-        _ => mainland,
-      };
-}
+import 'pleco_variety.dart';
 
 /// Reads a Pleco flashcard export (the XML Pleco's *Export Cards* writes,
 /// `<plecoflash>`, or its text, [PlecoText]) as lesson files: one lesson per Pleco category, in parts
