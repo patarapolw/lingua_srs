@@ -35,7 +35,11 @@ mixin _ImportMergeArea on _AppProviderState {
       final signature = _sentenceSignature(sentence);
       final previousImport = importedSentenceBySignature[signature];
       if (previousImport != null) {
-        final canonical = _upsertSentence(sentence, bySignature: sentenceIndex);
+        final canonical = _upsertSentence(
+          sentence,
+          language: lesson.languageKey,
+          bySignature: sentenceIndex,
+        );
         importedSentenceIds[sentence.id] = canonical.id;
         continue;
       }
@@ -45,7 +49,11 @@ mixin _ImportMergeArea on _AppProviderState {
           : matches.removeAt(0);
       if (existingSentence == null) {
         sentence.lessonId = lesson.id;
-        final canonical = _upsertSentence(sentence, bySignature: sentenceIndex);
+        final canonical = _upsertSentence(
+          sentence,
+          language: lesson.languageKey,
+          bySignature: sentenceIndex,
+        );
         importedSentenceIds[sentence.id] = canonical.id;
         if (identical(canonical, sentence)) addedSentences.add(sentence);
       } else {
@@ -64,6 +72,7 @@ mixin _ImportMergeArea on _AppProviderState {
           ..lessonId = lesson.id;
         importedSentenceIds[sentence.id] = _upsertSentence(
           existingSentence,
+          language: lesson.languageKey,
           bySignature: sentenceIndex,
         ).id;
       }

@@ -154,6 +154,11 @@ abstract class _AppProviderState extends ChangeNotifier
   // Identity set of [_sentences], only maintained during a batch import.
   Set<Sentence>? _importSentenceSet;
 
+  /// While lessons are imported, [_sentenceCodes] kept up to date by
+  /// [_upsertSentence]: reading every word for each sentence would make a
+  /// large import slow.
+  Map<String, String>? _importSentenceCodes;
+
   // Where the sentences merged away during one lesson import went. Two words
   // of the same file can share a sentence, and the second one's upsert replaces
   // the first's, so ids handed out earlier have to be followed.
@@ -184,8 +189,11 @@ abstract class _AppProviderState extends ChangeNotifier
   });
   Sentence _upsertSentence(
     Sentence incoming, {
+    required String? language,
     Map<String, List<Sentence>>? bySignature,
   });
+  Map<String, String> _sentenceCodes();
+  Map<String, String> _sentenceLanguages(Set<String> codes);
   void _linkSharedVocabProgress();
   Future<void> _followVocabIdChanges(Map<VocabItem, String> before);
   Map<VocabItem, String> _currentVocabIds();
@@ -212,7 +220,8 @@ abstract class _AppProviderState extends ChangeNotifier
   List<Sentence> examplesSharedBy(VocabSplitRecord record);
   VocabMergeSuggestion? withoutSplitPairs(VocabMergeSuggestion suggestion);
   Sentence? getRandomSentenceForVocab(VocabItem vocab);
-  bool hasSentenceForVocab(VocabItem vocab);
+  bool hasSentenceForVocab(VocabItem vocab, {String? language});
+  Future<void> _lookingUpSentences(Future<void> Function() lookUp);
   List<VocabItem> wordsUsingKanji(VocabItem kanji, String languageKey);
   List<VocabItem> getDuplicateFrontVocabularies(
     VocabItem vocab,
@@ -237,7 +246,7 @@ abstract class _AppProviderState extends ChangeNotifier
     LanguageSupport support,
   );
   List<Sentence> getSentencesForVocab(VocabItem vocab);
-  void _followSeenSentences(Map<String, String> redirect);
+  void _followSeenSentences(Map<String, String> redirect, {String? code});
   Map<String, VocabItem> _newVocabProgressIndex();
   bool _moveAiDiscussions(Set<String> absorbedIds, String survivorId);
   void _mergeImportedLesson(

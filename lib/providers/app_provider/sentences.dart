@@ -2,8 +2,9 @@ part of '../app_provider.dart';
 
 /// The Sentence Pool: lookup, upsert, links to words, and its upkeep.
 mixin _SentencesArea on _AppProviderState {
-  /// Merges sentences with the same text into one, and points every word at
-  /// it. Every device must keep the same copy, or two devices that imported
+  /// Merges sentences of a language with the same text into one, and points
+  /// every word at it, once each language has its own ([_splitByLanguage]).
+  /// Every device must keep the same copy, or two devices that imported
   /// the same sentence would each delete the other's and lose it when they
   /// sync (#90). So the copy kept does not depend on the order of the list:
   /// the one with a recording, then the smallest id. The others' notes, TTS
@@ -11,25 +12,36 @@ mixin _SentencesArea on _AppProviderState {
   /// Returns whether anything changed.
   @override
   bool _canonicalizeSentencePool() {
-    final groups = <String, List<Sentence>>{};
+    final split = _splitByLanguage();
+    final bySignature = <String, List<Sentence>>{};
     for (final sentence in _sentences) {
-      groups.putIfAbsent(_sentenceSignature(sentence), () => []).add(sentence);
+      (bySignature[_sentenceSignature(sentence)] ??= []).add(sentence);
     }
-    if (groups.values.every((group) => group.length == 1)) return false;
+    final alike = [
+      for (final group in bySignature.values)
+        if (group.length > 1) group,
+    ];
+    if (alike.isEmpty) return split;
+    final codes = _sentenceCodes();
+    final groups = [
+      for (final group in alike)
+        for (final same in _byLanguage(group, codes))
+          if (same.length > 1) same,
+    ];
+    if (groups.isEmpty) return split;
 
     bool hasAudio(Sentence sentence) =>
         sentence.audioUrl?.trim().isNotEmpty == true;
     bool hasText(String? text) => text?.trim().isNotEmpty == true;
-    final kept = <Sentence>{};
+    final merged = <Sentence>{};
     final redirectedIds = <String, String>{};
-    for (final group in groups.values) {
+    for (final group in groups) {
       final ranked = [...group]
         ..sort((a, b) {
           final byAudio = (hasAudio(b) ? 1 : 0).compareTo(hasAudio(a) ? 1 : 0);
           return byAudio != 0 ? byAudio : a.id.compareTo(b.id);
         });
       final canonical = ranked.first;
-      kept.add(canonical);
       for (final other in ranked.skip(1)) {
         if (!hasText(canonical.notes) && hasText(other.notes)) {
           canonical.notes = other.notes;
@@ -42,6 +54,7 @@ mixin _SentencesArea on _AppProviderState {
         }
         canonical.lessonId ??= other.lessonId;
         redirectedIds[other.id] = canonical.id;
+        merged.add(other);
       }
     }
 
@@ -51,8 +64,109 @@ mixin _SentencesArea on _AppProviderState {
     _followSeenSentences(redirectedIds);
     _sentences = [
       for (final sentence in _sentences)
-        if (kept.contains(sentence)) sentence,
+        if (!merged.contains(sentence)) sentence,
     ];
+    return true;
+  }
+
+  /// [group], sentences with the same text, by their language in [codes].
+  /// One whose language nothing says goes with the others: those of the
+  /// language its script suggests, or else the first by its code, so that
+  /// every device decides alike. One that came with a lesson not here is left
+  /// out: the lesson may still be on its way from another device, which would
+  /// lose the sentence if it were merged into another language's.
+  List<List<Sentence>> _byLanguage(
+    List<Sentence> group,
+    Map<String, String> codes,
+  ) {
+    final byCode = <String, List<Sentence>>{};
+    final unknown = <Sentence>[];
+    for (final sentence in group) {
+      final code = codes[sentence.id];
+      if (code == null && sentence.lessonId != null) continue;
+      (code == null ? unknown : byCode[code] ??= []).add(sentence);
+    }
+    if (byCode.isEmpty) return [unknown];
+    final guess = LanguageSupport.detect([group.first.targetText]);
+    final code = byCode.containsKey(guess)
+        ? guess
+        : byCode.keys.reduce((a, b) => a.compareTo(b) <= 0 ? a : b);
+    byCode[code]!.addAll(unknown);
+    return [...byCode.values];
+  }
+
+  /// Gives each language a sentence of its own where words of several use
+  /// one, as they did before languages were told apart (#612). The language
+  /// of the lesson the sentence came with keeps it, or else the first by its
+  /// code. The others get a copy, whose id every device makes alike, so that
+  /// they agree once they sync. Its notes are the same until the lesson is
+  /// imported again, as which language they were for isn't known. Returns
+  /// whether anything changed.
+  bool _splitByLanguage() {
+    final firstCode = <String, String>{};
+    final shared = <String>{};
+    for (final lesson in _lessons) {
+      final code = Lesson.languageCodeOf(lesson.languageKey);
+      for (final vocab in lesson.vocabularies) {
+        for (final id in vocab.sentenceIds) {
+          if (firstCode.putIfAbsent(id, () => code) != code) shared.add(id);
+        }
+      }
+    }
+    if (shared.isEmpty) return false;
+    final users = <String, Map<String, Set<Lesson>>>{};
+    for (final lesson in _lessons) {
+      final code = Lesson.languageCodeOf(lesson.languageKey);
+      for (final vocab in lesson.vocabularies) {
+        for (final id in vocab.sentenceIds.where(shared.contains)) {
+          ((users[id] ??= {})[code] ??= {}).add(lesson);
+        }
+      }
+    }
+    final codeOfLesson = {
+      for (final lesson in _lessons)
+        lesson.id: Lesson.languageCodeOf(lesson.languageKey),
+    };
+    final ids = {for (final sentence in _sentences) sentence.id};
+    final redirects = <String, Map<String, String>>{};
+    final copies = <Sentence>[];
+    for (final sentence in _sentences) {
+      final byCode = users[sentence.id];
+      if (byCode == null || byCode.length < 2) continue;
+      final codes = byCode.keys.toList()..sort();
+      final own = [
+        codeOfLesson[sentence.lessonId],
+        sentence.language,
+      ].firstWhere(codes.contains, orElse: () => codes.first);
+      for (final code in codes) {
+        if (code == own) continue;
+        final id = '${sentence.id}-$code';
+        (redirects[code] ??= {})[sentence.id] = id;
+        if (!ids.add(id)) continue;
+        copies.add(
+          Sentence.fromJson({
+            ...sentence.toJson(),
+            'id': id,
+            'lessonId': byCode[code]!
+                .map((lesson) => lesson.id)
+                .reduce((a, b) => a.compareTo(b) <= 0 ? a : b),
+            'language': null,
+          }),
+        );
+      }
+    }
+    if (redirects.isEmpty) return false;
+    for (final lesson in _lessons) {
+      final redirect = redirects[codeOfLesson[lesson.id]];
+      if (redirect == null) continue;
+      for (final vocab in lesson.vocabularies) {
+        _redirectSentences(vocab, redirect);
+      }
+    }
+    for (final MapEntry(key: code, value: redirect) in redirects.entries) {
+      _followSeenSentences(redirect, code: code);
+    }
+    _sentences = [..._sentences, ...copies];
     return true;
   }
 
@@ -202,13 +316,46 @@ mixin _SentencesArea on _AppProviderState {
     return false;
   }
 
-  /// The pool sentence [sentence] would merge into when added, if any.
-  Sentence? findDuplicateSentence(Sentence sentence) {
+  /// The pool sentence [sentence] would merge into when added, if any: one
+  /// of its language, which is [language], or else that of its lesson, or
+  /// the one shown.
+  Sentence? findDuplicateSentence(Sentence sentence, {String? language}) =>
+      _sameSentences(
+        sentence,
+        _sentences,
+        language ?? _languageOfNew(sentence),
+      ).firstOrNull;
+
+  /// The language of [sentence], which may not be in the pool yet.
+  String? _languageOfNew(Sentence sentence) =>
+      _lessons
+          .where((lesson) => lesson.id == sentence.lessonId)
+          .firstOrNull
+          ?.languageKey ??
+      sentence.language ??
+      activeLanguage;
+
+  /// Those of [among] that are the same as [sentence] in [language]: with its
+  /// text, and of its language, or of one nothing says.
+  List<Sentence> _sameSentences(
+    Sentence sentence,
+    Iterable<Sentence> among,
+    String? language,
+  ) {
     final signature = _sentenceSignature(sentence);
-    for (final existing in _sentences) {
-      if (_sentenceSignature(existing) == signature) return existing;
-    }
-    return null;
+    final alike = [
+      for (final other in among)
+        if (!identical(other, sentence) &&
+            _sentenceSignature(other) == signature)
+          other,
+    ];
+    if (alike.isEmpty || language == null) return alike;
+    final codes = _importSentenceCodes ?? _sentenceCodes();
+    final code = Lesson.languageCodeOf(language);
+    return [
+      for (final other in alike)
+        if ((codes[other.id] ?? code) == code) other,
+    ];
   }
 
   Future<Sentence> addSentenceToPool(Sentence sentence) async {
@@ -218,14 +365,20 @@ mixin _SentencesArea on _AppProviderState {
       final active = activeLanguage;
       if (active != null) sentence.language = Lesson.languageCodeOf(active);
     }
-    final canonical = _upsertSentence(sentence);
+    final canonical = _upsertSentence(
+      sentence,
+      language: _languageOfNew(sentence),
+    );
     await StorageService.saveSentences(_sentences);
     notifyListeners();
     return canonical;
   }
 
   Future<Sentence> updateSentenceInPool(Sentence sentence) async {
-    final canonical = _upsertSentence(sentence);
+    final canonical = _upsertSentence(
+      sentence,
+      language: _sentenceCodes()[sentence.id] ?? _languageOfNew(sentence),
+    );
     _carryEmphasisTo(canonical);
     await StorageService.saveSentences(_sentences);
     await StorageService.saveLessons(_lessons);
@@ -247,22 +400,24 @@ mixin _SentencesArea on _AppProviderState {
     notifyListeners();
   }
 
+  /// Puts [incoming], a sentence of [language], in the pool, merged with
+  /// those the same as it in that language.
   @override
   Sentence _upsertSentence(
     Sentence incoming, {
+    required String? language,
     Map<String, List<Sentence>>? bySignature,
   }) {
     final signature = _sentenceSignature(incoming);
     // With an index, a missing signature means no duplicates; rescanning the
     // whole pool per sentence made large batch imports quadratic.
-    final duplicates =
-        (bySignature != null
-                ? bySignature[signature] ?? const <Sentence>[]
-                : _sentences.where(
-                    (sentence) => _sentenceSignature(sentence) == signature,
-                  ))
-            .where((sentence) => !identical(sentence, incoming))
-            .toList();
+    final duplicates = _sameSentences(
+      incoming,
+      bySignature == null
+          ? _sentences
+          : bySignature[signature] ?? const <Sentence>[],
+      language,
+    );
     final candidates = [incoming, ...duplicates];
     // Keep the copy _canonicalizeSentencePool keeps, which every device
     // agrees on: a recording first, then the smallest id. Keeping the incoming
@@ -347,7 +502,17 @@ mixin _SentencesArea on _AppProviderState {
         });
       }
     }
-    bySignature?[signature] = [canonical];
+    if (language != null) {
+      _importSentenceCodes?[canonical.id] = Lesson.languageCodeOf(language);
+    }
+    if (bySignature != null) {
+      // Those of other languages stay.
+      bySignature[signature] = [
+        for (final other in bySignature[signature] ?? const <Sentence>[])
+          if (!identical(other, incoming) && !duplicates.contains(other)) other,
+        canonical,
+      ];
+    }
     return canonical;
   }
 
@@ -371,17 +536,19 @@ mixin _SentencesArea on _AppProviderState {
   ) async {
     String? lessonId;
     var language = LanguageSupport.neutral;
+    String? languageKey;
     for (final lesson in _lessons) {
       if (lesson.vocabularies.any((other) => identical(other, vocab))) {
         lessonId = lesson.id;
         language = LanguageSupport.of(lesson.targetLanguage);
+        languageKey = lesson.languageKey;
         break;
       }
     }
     final added = <Sentence>[];
     for (final (:sentence, :emphasis) in examples) {
       final canonical =
-          findDuplicateSentence(sentence) ??
+          findDuplicateSentence(sentence, language: languageKey) ??
           _upsertSentence(
             Sentence(
               targetText: sentence.targetText,
@@ -394,6 +561,7 @@ mixin _SentencesArea on _AppProviderState {
               ),
               lessonId: lessonId,
             ),
+            language: languageKey ?? activeLanguage,
           );
       if (vocab.sentenceIds.contains(canonical.id)) continue;
       vocab.sentenceIds.add(canonical.id);
@@ -430,27 +598,79 @@ mixin _SentencesArea on _AppProviderState {
     }
   }
 
-  /// Whether the Sentence Pool has a sentence that importing [sentence]
-  /// would merge with: the same text and translation, apart from emphasis,
-  /// case and spacing.
-  bool hasSentenceLike(Sentence sentence) {
-    final signature = _sentenceSignature(sentence);
-    return _sentences.any((s) => _sentenceSignature(s) == signature);
-  }
+  /// Whether the Sentence Pool has a sentence that importing [sentence] in a
+  /// lesson of [language] would merge with: the same text and translation,
+  /// apart from emphasis, case and spacing.
+  bool hasSentenceLike(Sentence sentence, {required String language}) =>
+      findDuplicateSentence(sentence, language: language) != null;
 
   /// Sentences a review of [vocab] may show: the ones linked to it, or else any
-  /// pool sentence containing the word.
+  /// pool sentence of its language containing the word.
   List<Sentence> _sentenceCandidatesForVocab(VocabItem vocab) {
     final linked = getSentencesForVocab(vocab);
     if (linked.isNotEmpty) return linked;
-    // Fallback: look in global sentence pool for any sentence matching targetWord
-    if (vocab.targetWord.isEmpty) return const [];
-    return _sentences
-        .where((s) => s.targetText.contains(vocab.targetWord))
-        .toList();
+    return _poolSentencesWith(vocab).toList();
   }
 
-  /// Picks one random sentence linked to the vocab, or falls back to any pool sentence containing the word.
+  /// The pool sentences with [vocab]'s word in them, of its language: 食 is
+  /// in Japanese, Mandarin and Cantonese ones, each read its own way (#612).
+  Iterable<Sentence> _poolSentencesWith(
+    VocabItem vocab, {
+    String? language,
+  }) sync* {
+    if (vocab.targetWord.isEmpty) return;
+    for (final sentence in _sentences) {
+      if (!sentence.targetText.contains(vocab.targetWord)) continue;
+      if (languages.length < 2) {
+        yield sentence;
+        continue;
+      }
+      final (words, sentences) = _poolLanguages ??= _readPoolLanguages();
+      final code =
+          words[vocab] ??
+          (language == null ? null : Lesson.languageCodeOf(language));
+      // Nothing says a word's language: any sentence will do.
+      if (code == null || sentences[sentence.id] == code) yield sentence;
+    }
+  }
+
+  /// The language of every word and sentence, kept until the code running
+  /// now is done: a review's queue and an import ask it for thousands of
+  /// words in a row.
+  (Map<VocabItem, String>, Map<String, String>)? _poolLanguages;
+
+  /// Whether [_poolLanguages] is kept across waits.
+  bool _keepPoolLanguages = false;
+
+  void _forgetPoolLanguages() => _poolLanguages = null;
+
+  /// Runs [lookUp], which looks for many words' sentences a few at a time and
+  /// changes no lesson, reading the languages of the pool only once.
+  @override
+  Future<void> _lookingUpSentences(Future<void> Function() lookUp) async {
+    _forgetPoolLanguages();
+    _keepPoolLanguages = true;
+    try {
+      await lookUp();
+    } finally {
+      _keepPoolLanguages = false;
+      _forgetPoolLanguages();
+    }
+  }
+
+  (Map<VocabItem, String>, Map<String, String>) _readPoolLanguages() {
+    if (!_keepPoolLanguages) scheduleMicrotask(_forgetPoolLanguages);
+    final words = HashMap<VocabItem, String>.identity();
+    for (final lesson in _lessons) {
+      final code = Lesson.languageCodeOf(lesson.languageKey);
+      for (final vocab in lesson.vocabularies) {
+        words[vocab] = code;
+      }
+    }
+    return (words, _sentenceLanguages({...words.values}));
+  }
+
+  /// Picks one random sentence linked to the vocab, or falls back to any pool sentence of its language containing the word.
   @override
   Sentence? getRandomSentenceForVocab(VocabItem vocab) {
     final candidates = _sentenceCandidatesForVocab(vocab);
@@ -463,13 +683,12 @@ mixin _SentencesArea on _AppProviderState {
       _sentenceCandidatesForVocab(vocab).length;
 
   /// Whether a review of [vocab] has a sentence to show: one linked to it,
-  /// or a pool sentence containing the word. Stops at the first.
+  /// or a pool sentence of its language containing the word. Stops at the
+  /// first. [language] is that of a word in no lesson yet.
   @override
-  bool hasSentenceForVocab(VocabItem vocab) {
+  bool hasSentenceForVocab(VocabItem vocab, {String? language}) {
     if (getSentencesForVocab(vocab).isNotEmpty) return true;
-    final word = vocab.targetWord;
-    return word.isNotEmpty &&
-        _sentences.any((s) => s.targetText.contains(word));
+    return _poolSentencesWith(vocab, language: language).isNotEmpty;
   }
 
   /// The sentence after [current] among those a review of [vocab] may show,

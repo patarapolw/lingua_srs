@@ -413,11 +413,13 @@ mixin _StudyArea on _AppProviderState {
   }
 
   /// Moves what is recorded of sentences merged away to the ones they were
-  /// merged into ([redirect], from id to id).
+  /// merged into ([redirect], from id to id). With [code], a language without
+  /// its region, only what was seen on its cards.
   @override
-  void _followSeenSentences(Map<String, String> redirect) {
+  void _followSeenSentences(Map<String, String> redirect, {String? code}) {
     var changed = false;
-    for (final seen in _seenSentences.values) {
+    for (final MapEntry(key: language, value: seen) in _seenSentences.entries) {
+      if (code != null && Lesson.languageCodeOf(language) != code) continue;
       for (final MapEntry(key: from, value: to) in redirect.entries) {
         final moved = seen.remove(from);
         if (moved == null) continue;
