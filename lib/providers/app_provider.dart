@@ -309,17 +309,30 @@ class AppProvider extends _AppProviderState
       seen.removeWhere((id, _) => _indexedSentence(id) == null);
     }
     // On the web, with the spinner still up: else Korean and Chinese text
-    // shows as tofu on each screen until its fonts arrive. Each Han
-    // language's own font first, so Flutter's fallback isn't asked for the
-    // characters it has (#474).
-    await HanFonts.load(_hanTextsByLanguage())
+    // shows as tofu until its fonts arrive. Each Han language's own font
+    // first, so Flutter's fallback isn't asked for the characters it has
+    // (#474). Only the language shown is waited for.
+    final shown = _isEveryLanguage(activeLanguage) ? null : activeLanguage;
+    await HanFonts.load(_hanTextsByLanguage(only: shown))
         .timeout(HanFonts.timeout, onTimeout: () {});
-    await FallbackFonts.preload(_libraryTexts());
+    await FallbackFonts.preload(
+      shown == null ? _libraryTexts() : _textsOf(shown, withTranslations: true),
+    );
 
     _isLoading = false;
     notifyListeners();
+    if (shown != null) unawaited(_loadOtherLanguagesFonts());
     // At most once a day, on Android only; a failure is silent.
     unawaited(checkForUpdate());
+  }
+
+  /// Loads, on the web, the fonts of the languages that aren't shown once the
+  /// app is open, so they are there by the time one is switched to. Switched
+  /// to sooner, its text shows as tofu until they arrive.
+  Future<void> _loadOtherLanguagesFonts() async {
+    if (!HanFonts.enabled && !FallbackFonts.enabled) return;
+    await HanFonts.load(_hanTextsByLanguage());
+    await FallbackFonts.preload(_libraryTexts());
   }
 
   /// The library's text, for [FallbackFonts.preload]: made only as it is
@@ -335,34 +348,32 @@ class AppProvider extends _AppProviderState
     }
   }
 
-  /// The text of each language written with Han characters, by
-  /// [Lesson.languageKey], for [HanFonts.load]: its lessons, and the
-  /// sentences of its Sentence Pool. Made only as it is read, which off the
-  /// web it isn't.
-  Map<String, Iterable<String>> _hanTextsByLanguage() {
-    final keys = [
-      for (final language in languages)
-        if (HanLocale.of(language) != null) language,
-    ];
-    if (keys.isEmpty) return const {};
-    Iterable<String> textsOf(String key) sync* {
-      for (final lesson in _lessons) {
-        if (lesson.languageKey == key) yield jsonEncode(lesson.toJson());
-      }
-      final code = Lesson.languageCodeOf(key);
-      final languageOf = _sentenceLanguages({
-        for (final language in languages) Lesson.languageCodeOf(language),
-      });
-      for (final sentence in _sentences) {
-        if (languageOf[sentence.id] == code) {
-          yield sentence.targetText;
-          yield sentence.notes;
-        }
-      }
+  /// The text of the language [key], a [Lesson.languageKey]: its lessons,
+  /// and the sentences of its Sentence Pool. Made only as it is read.
+  Iterable<String> _textsOf(String key, {bool withTranslations = false}) sync* {
+    for (final lesson in _lessons) {
+      if (lesson.languageKey == key) yield jsonEncode(lesson.toJson());
     }
-
-    return {for (final key in keys) key: textsOf(key)};
+    final code = Lesson.languageCodeOf(key);
+    final languageOf = _sentenceLanguages({
+      for (final language in languages) Lesson.languageCodeOf(language),
+    });
+    for (final sentence in _sentences) {
+      if (languageOf[sentence.id] != code) continue;
+      yield sentence.targetText;
+      if (withTranslations) yield sentence.translationText;
+      yield sentence.notes;
+    }
   }
+
+  /// The text of each language written with Han characters ([_textsOf]), by
+  /// [Lesson.languageKey], for [HanFonts.load]; that of [only] alone when
+  /// given.
+  Map<String, Iterable<String>> _hanTextsByLanguage({String? only}) => {
+    for (final key in languages)
+      if (HanLocale.of(key) != null && (only == null || key == only))
+        key: _textsOf(key),
+  };
 
   /// Adds the web demo's sample lessons ([WebDemo.samplesToAdd]): all of
   /// them on a first visit, and later the ones new since the last visit. If
@@ -434,7 +445,9 @@ class AppProvider extends _AppProviderState
 
   @override
   void _loadNewHanFonts() {
-    if (HanFonts.enabled) unawaited(HanFonts.load(_hanTextsByLanguage()));
+    // As the app opens, loadState loads them, the language shown first.
+    if (_isLoading || !HanFonts.enabled) return;
+    unawaited(HanFonts.load(_hanTextsByLanguage()));
   }
 }
 

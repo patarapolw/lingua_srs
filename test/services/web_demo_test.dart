@@ -7,6 +7,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:lingua_srs/models/lesson.dart';
 import 'package:lingua_srs/models/srs_card.dart';
 import 'package:lingua_srs/providers/app_provider.dart';
+import 'package:lingua_srs/services/fallback_fonts.dart';
+import 'package:lingua_srs/services/han_fonts.dart';
 import 'package:lingua_srs/services/lesson/lesson_markdown_store.dart';
 import 'package:lingua_srs/services/storage/storage_service.dart';
 import 'package:lingua_srs/services/sync/sync_pairing.dart';
@@ -438,6 +440,59 @@ void main() {
     for (final MapEntry(key: title, value: words) in on.entries) {
       expect(words.values.expand((cards) => cards), isEmpty, reason: title);
     }
+  });
+
+  testWidgets('the demo opens once the fonts of the language shown are there, '
+      'and loads the others after', (tester) async {
+    WebDemo.debugEnabled = true;
+    final asked = <String>[];
+    final laidOut = <String>[];
+    final fontsChanged = ChangeNotifier();
+    HanFonts.debugReset();
+    FallbackFonts.debugReset();
+    addTearDown(() {
+      HanFonts.debugReset();
+      FallbackFonts.debugReset();
+    });
+    final others = Completer<void>();
+    HanFonts.debugOverride(
+      enabled: true,
+      fetchText: (url) async {
+        final font = url.queryParameters['family']!;
+        asked.add(font);
+        if (font != 'Noto Sans KR') await others.future;
+        return '';
+      },
+    );
+    FallbackFonts.debugEnabled = true;
+    FallbackFonts.debugFontsChanged = fontsChanged;
+    FallbackFonts.debugLayout = (text) {
+      laidOut.add(text);
+      scheduleMicrotask(fontsChanged.notifyListeners);
+    };
+
+    final started = tester.binding.clock.now();
+    final provider = await loadedProvider(tester);
+    expect(provider.activeLanguage, 'ko');
+    expect(
+      tester.binding.clock.now().difference(started),
+      lessThan(HanFonts.timeout),
+      reason: "it waited for another language's font",
+    );
+    expect(asked.first, 'Noto Sans KR');
+    expect(laidOut.single, contains('안'));
+    expect(laidOut.single, isNot(contains('谢')));
+
+    await tester.pump();
+    expect(
+      asked,
+      unorderedEquals(['Noto Sans KR', 'Noto Sans SC', 'Noto Sans JP']),
+    );
+    others.complete();
+    await tester.pump();
+    await tester.pump(FallbackFonts.settle);
+    expect(laidOut, hasLength(2));
+    expect(laidOut.last, contains('谢'));
   });
 
   testWidgets('deleted sample lessons do not come back', (tester) async {
