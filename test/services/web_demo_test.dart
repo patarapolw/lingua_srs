@@ -23,7 +23,10 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   setUp(setUpSecretStorage);
   keepLibraryInPreferences();
-  tearDown(() => WebDemo.debugEnabled = null);
+  tearDown(() {
+    WebDemo.debugEnabled = null;
+    WebDemo.debugAddress = null;
+  });
 
   const pathProviderChannel = MethodChannel('plugins.flutter.io/path_provider');
   late Directory storageDirectory;
@@ -264,6 +267,84 @@ void main() {
       prefs.getStringList('web_demo_seeded_samples'),
       WebDemo.allSamplesAdded.values.single,
     );
+  });
+
+  group('?lang= in the address', () {
+    String? linked(String query, List<String> languages) {
+      WebDemo.debugAddress = Uri.parse('https://demo.example/$query');
+      return WebDemo.linkedLanguage(languages);
+    }
+
+    test('names a language there are lessons of', () {
+      WebDemo.debugEnabled = true;
+      const languages = ['ko', 'zh-cn', 'zh-tw', 'ja'];
+      expect(linked('?lang=ja', languages), 'ja');
+      expect(linked('?lang=JA-jp#/', languages), 'ja');
+      expect(linked('?a=b&lang=zh', languages), 'zh-cn');
+      expect(linked('?lang=zh-TW', languages), 'zh-tw');
+      expect(linked('?lang=zh_TW', languages), 'zh-tw');
+      // A region without lessons opens another of the language.
+      expect(linked('?lang=zh-TW', ['ko', 'zh-cn']), 'zh-cn');
+      expect(linked('?lang=zh', ['ko', 'zh-tw']), 'zh-tw');
+    });
+
+    test('is ignored when it names none, and in the apps', () {
+      WebDemo.debugEnabled = true;
+      const languages = ['ko', 'zh-cn', 'ja'];
+      for (final query in [
+        '',
+        '?lang',
+        '?lang=',
+        '?lang=fr',
+        '?lang=yue',
+        '?lang=%FF',
+        '?lang=not%20a%20language',
+      ]) {
+        expect(linked(query, languages), isNull, reason: query);
+      }
+      expect(linked('?lang=ja', const []), isNull);
+      WebDemo.debugEnabled = false;
+      expect(linked('?lang=ja', languages), isNull);
+    });
+
+    testWidgets('a first visit opens on it', (tester) async {
+      WebDemo.debugEnabled = true;
+      WebDemo.debugAddress = Uri.parse('https://demo.example/?lang=ja');
+      final provider = await loadedProvider(tester);
+      expect(provider.lessons, hasLength(WebDemo.sampleLessons.length));
+      expect(provider.activeLanguage, 'ja');
+      expect(await StorageService.loadActiveLanguage(), 'ja');
+    });
+
+    testWidgets('a later visit opens on it, and one without it stays', (
+      tester,
+    ) async {
+      WebDemo.debugEnabled = true;
+      Future<AppProvider> visit(String address) async {
+        WebDemo.debugAddress = Uri.parse(address);
+        final provider = AppProvider();
+        addTearDown(provider.dispose);
+        for (var i = 0; i < 200 && provider.isLoading; i++) {
+          await tester.runAsync(
+            () => Future<void>.delayed(const Duration(milliseconds: 20)),
+          );
+          await tester.pump(const Duration(milliseconds: 20));
+        }
+        return provider;
+      }
+
+      final first = await loadedProvider(tester);
+      expect(first.activeLanguage, 'ko');
+      expect(
+        (await visit('https://demo.example/?lang=ja')).activeLanguage,
+        'ja',
+      );
+      expect((await visit('https://demo.example/')).activeLanguage, 'ja');
+      expect(
+        (await visit('https://demo.example/?lang=fr')).activeLanguage,
+        'ja',
+      );
+    });
   });
 
   testWidgets('the last sample of each language has reading cards on, and '

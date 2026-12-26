@@ -132,8 +132,8 @@ async function run(name, check) {
   const contexts = [];
   const errors = [];
   /// [setup] runs on the new context before the page opens: to route its
-  /// requests, say.
-  const newApp = async (kind, { setup } = {}) => {
+  /// requests, say. [query] is added to the address, such as `?lang=ja`.
+  const newApp = async (kind, { setup, query = '' } = {}) => {
     // A check named `<size>-dark-…` runs with the system in dark mode, which
     // the app follows.
     const context = await browser.newContext({
@@ -147,7 +147,7 @@ async function run(name, check) {
     page.on('pageerror', (e) => errors.push(e.message));
     const app = new App(page, kind);
     app.check = name;
-    await app.open(url);
+    await app.open(`${url}${query}`);
     return app;
   };
   const started = Date.now();

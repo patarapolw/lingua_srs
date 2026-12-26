@@ -20,6 +20,36 @@ abstract final class WebDemo {
   @visibleForTesting
   static set debugEnabled(bool? value) => _override = value;
 
+  static Uri? _addressOverride;
+
+  /// Makes [address] the one the demo was opened at (null: back to the
+  /// page's own), for tests.
+  @visibleForTesting
+  static set debugAddress(Uri? address) => _addressOverride = address;
+
+  /// The one of [languages] (`Lesson.languageKey`s) that the demo's address
+  /// asks to open on with `?lang=`, such as `?lang=ja`: the same language and
+  /// region, else the first of another region, so `zh-TW` opens Mainland
+  /// Mandarin while there is no Taiwan Mandarin. Null in the apps, without a
+  /// `lang`, and for a language there are no lessons of.
+  static String? linkedLanguage(List<String> languages) {
+    if (!enabled) return null;
+    final String asked;
+    try {
+      final address = _addressOverride ?? Uri.base;
+      asked = address.queryParameters['lang']?.trim() ?? '';
+    } on FormatException {
+      return null; // Bytes that aren't UTF-8, such as `?lang=%FF`.
+    }
+    if (asked.isEmpty) return null;
+    final key = Lesson.languageKeyOf(asked);
+    if (languages.contains(key)) return key;
+    final code = Lesson.languageCodeOf(key);
+    return languages
+        .where((language) => Lesson.languageCodeOf(language) == code)
+        .firstOrNull;
+  }
+
   /// What Settings says about the demo in place of the sync section.
   static const settingsNote =
       'This is the web version. It has no account and no server of its own: '

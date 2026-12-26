@@ -295,6 +295,9 @@ class AppProvider extends _AppProviderState
     final samples = await WebDemo.samplesToAdd(hasLessons: _lessons.isNotEmpty);
     if (samples.isNotEmpty) await _addDemoSamples(samples);
     if (await WebDemo.needsAiNotes()) await _noteDemoSamples();
+    // After the samples, whose languages a first visit's link may name.
+    final linked = WebDemo.linkedLanguage(languages);
+    if (linked != null) await setActiveLanguage(linked);
 
     if (_lessons.isNotEmpty) {
       _selectedLessonId = _lessons.first.id;
