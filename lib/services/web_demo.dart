@@ -4,6 +4,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../models/lesson.dart';
+import 'page_address.dart';
 import 'yaml_parser_service.dart';
 
 /// The web build is a demo (#277): flashcards, lessons and, with the
@@ -19,6 +20,57 @@ abstract final class WebDemo {
   /// Makes [enabled] return [value] (null: back to [kIsWeb]), for tests.
   @visibleForTesting
   static set debugEnabled(bool? value) => _override = value;
+
+  static Uri? _addressOverride;
+
+  /// Makes [address] the one the demo was opened at (null: back to the
+  /// page's own), for tests.
+  @visibleForTesting
+  static set debugAddress(Uri? address) => _addressOverride = address;
+
+  /// The one of [languages] (`Lesson.languageKey`s) that the demo's address
+  /// asks to open on with `?lang=`, such as `?lang=ja`: the same language and
+  /// region, else the first of another region, so `zh-TW` opens Mainland
+  /// Mandarin while there is no Taiwan Mandarin. Null in the apps, without a
+  /// `lang`, and for a language there are no lessons of.
+  static String? linkedLanguage(List<String> languages) {
+    if (!enabled) return null;
+    final String asked;
+    try {
+      final address = _addressOverride ?? Uri.base;
+      asked = address.queryParameters['lang']?.trim() ?? '';
+    } on FormatException {
+      return null; // Bytes that aren't UTF-8, such as `?lang=%FF`.
+    }
+    if (asked.isEmpty) return null;
+    final key = Lesson.languageKeyOf(asked);
+    if (languages.contains(key)) return key;
+    final code = Lesson.languageCodeOf(key);
+    return languages
+        .where((language) => Lesson.languageCodeOf(language) == code)
+        .firstOrNull;
+  }
+
+  /// Takes `lang` out of the address once [linkedLanguage] is shown, so a
+  /// reload stays on a language the visitor switches to afterwards.
+  static void clearLinkedLanguage() =>
+      replacePageAddress(withoutLinkedLanguage(_addressOverride ?? Uri.base));
+
+  /// [address] without its `lang`, and the rest of it as it was.
+  @visibleForTesting
+  static Uri withoutLinkedLanguage(Uri address) {
+    if (!address.hasQuery) return address;
+    final kept = address.query
+        .split('&')
+        .where((part) => part.split('=').first != 'lang')
+        .join('&');
+    final text = address.toString();
+    final start = text.indexOf('?');
+    final end = start + 1 + address.query.length;
+    return Uri.parse(
+      text.replaceRange(start, end, kept.isEmpty ? '' : '?$kept'),
+    );
+  }
 
   /// What Settings says about the demo in place of the sync section.
   static const settingsNote =

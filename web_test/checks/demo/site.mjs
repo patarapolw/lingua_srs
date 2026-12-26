@@ -185,6 +185,34 @@ export const checks = {
     await earlier.shot('returning');
   },
 
+  /// A link with `?lang=` opens a first visit on that language, and a later
+  /// visit without it stays there. `lang` leaves the address, so a reload
+  /// stays on a language picked since. Only a browser has the address.
+  async 'phone-lang-link'(_, { newApp, url }) {
+    const app = await newApp('phone', { query: '?lang=ja' });
+    const japanese = async (visit) => {
+      await app.button('Meeting people').waitFor();
+      expect(
+        (await app.page.getByRole('button', { name: 'Greetings' }).count()) === 0,
+        `${visit} shows the Korean samples`,
+      );
+    };
+    await japanese('the link');
+    await app.shot('first-visit');
+    await app.open(url);
+    await japanese('the visit after it');
+    await app.open(`${url}?lang=ko`);
+    await app.button('Greetings').waitFor();
+    await app.tap('Language:');
+    await app.tap(/Japanese/, { role: 'menuitem', settle: 1500 });
+    const address = app.page.url();
+    expect(!address.includes('lang='), `lang is still in ${address}`);
+    // Away first: opening an address with only another # doesn't reload.
+    await app.page.goto('about:blank');
+    await app.open(address);
+    await japanese('a reload after switching');
+  },
+
   /// Each language's sample with reading cards on, studied.
   'phone-sample-reading-kanji': readingSample(readingKanji),
   'phone-sample-reading-pinyin': readingSample(readingPinyin),
@@ -410,6 +438,7 @@ export const checks = {
 export const ci = [
   'phone-study-and-screens',
   'phone-japanese-samples',
+  'phone-lang-link',
   'phone-library-moved',
   'phone-app-link',
   'desktop-icons',
