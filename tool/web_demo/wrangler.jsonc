@@ -16,6 +16,7 @@
 	// origin, with storage apart from the demo's.
 	"workers_dev": false,
 	"preview_urls": false,
-	// No request logs: the privacy policy says the demo has no analytics.
+	// No request logs: the privacy policy says they are off. Visits are counted
+	// by Cloudflare Web Analytics, set in the dashboard (docs/web-demo.md).
 	"observability": { "enabled": false }
 }

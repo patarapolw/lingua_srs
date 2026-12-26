@@ -632,6 +632,8 @@ void main() {
 
     expect(find.text('Web version'), findsOneWidget);
     expect(find.text(WebDemo.settingsNote), findsOneWidget);
+    // Cloudflare Web Analytics is on for the demo (#625).
+    expect(find.text(WebDemo.visitsNote), findsOneWidget);
     expect(find.text(WebDemo.appLinkLabel), findsOneWidget);
     expect(find.text('Sync'), findsNothing);
     expect(find.text('AI features'), findsOneWidget);

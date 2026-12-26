@@ -129,7 +129,9 @@ A local build has none of them until the scripts are run on it.
 
 The demo is a Cloudflare Worker with static assets only, configured in `tool/web_demo/wrangler.jsonc`: Cloudflare serves the files of `build/web` and runs no code. On every push to `main`, the `deploy` job of `.github/workflows/ci.yml` deploys it with Wrangler, once every CI job has passed, with the very build the `web` job ran the checks on: a red CI never reaches the demo. `.github/workflows/web-demo.yml` builds `main` and deploys it without the checks: when a release is published, and by hand (*Actions → Web demo → Run workflow*), as for the first deploy. The release's commit has usually been deployed already, but by a build from before its tag existed, so *About* showed the commit after the previous release (`LinguaSRS 1.1.0 (v1.0.0-73-gbe90eb8)`); the build on publishing finds the tag and shows the version alone. It builds `main`, not the tag, so a release of an older commit never rolls the demo back. Cloudflare's own build, which has no Flutter, is not used.
 
-The config turns off the `workers.dev` and preview addresses, which would be other origins with storage apart from the demo's, and request logs: the [privacy policy](privacy-policy.md#web-demo) says the demo has no analytics.
+The config turns off the `workers.dev` and preview addresses, which would be other origins with storage apart from the demo's, and request logs, which the [privacy policy](privacy-policy.md#web-demo) says are off.
+
+Cloudflare Web Analytics is on (#625). Cloudflare adds its script to the page as it serves it, so it is in neither `web/index.html` nor the build, and it is turned on and off in the Cloudflare dashboard, not in the config. It is set to *Enable, excluding visitor data in the EU* (*Web Analytics → Manage site*), Cloudflare's default for free accounts, which leaves out the European Economic Area, the UK and Switzerland. The privacy policy says so, and what the script reports: change the two together.
 
 Set up once, in Cloudflare and GitHub. Nothing needs creating in the dashboard: the first deploy creates the Worker, and the DNS record and certificate of its custom domain.
 

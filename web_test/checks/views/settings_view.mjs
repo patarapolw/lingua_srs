@@ -22,10 +22,31 @@ async function aiFeatures(app) {
   expect(cut.length === 0, `past the screen's edge:\n  ${cut.join('\n  ')}`);
 }
 
+/// The web version's note, with its line on Cloudflare's visit statistics
+/// (#625) and the links under it.
+async function webVersion(app) {
+  await app.tap('Settings');
+  const { height } = app.page.viewportSize();
+  const links = app.button('View on GitHub');
+  const shown = async () => {
+    const box = (await links.count()) ? await links.boundingBox() : null;
+    return box !== null && box.y > 0 && box.y + box.height < height * 0.9;
+  };
+  for (let i = 0; i < 40 && !(await shown()); i++) await app.scroll(height * 0.3);
+  expect(await shown(), 'Settings never scrolled to the web version');
+  await app.text('Cloudflare counts visits');
+  await app.shot('web-version');
+  const cut = await app.overflowing();
+  expect(cut.length === 0, `past the screen's edge:\n  ${cut.join('\n  ')}`);
+}
+
 export const checks = {
   ...Object.fromEntries(
     ['phone', 'fold', 'fold-side', 'desktop'].flatMap((size) =>
-      ['', 'dark-'].map((dark) => [`${size}-${dark}ai-features`, aiFeatures]),
+      ['', 'dark-'].flatMap((dark) => [
+        [`${size}-${dark}ai-features`, aiFeatures],
+        [`${size}-${dark}web-version`, webVersion],
+      ]),
     ),
   ),
 
