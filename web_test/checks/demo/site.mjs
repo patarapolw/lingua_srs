@@ -382,6 +382,30 @@ export const checks = {
     expect(cut.length === 0, `past the screen's edge:\n  ${cut.join('\n  ')}`);
   },
 
+  /// What web/index.html preloads is there, and is what Flutter then asks
+  /// for: a file a Flutter update renamed would be a 404, and a preload the
+  /// browser can't match to Flutter's request is downloaded a second time.
+  async 'phone-startup-requests'(_, { newApp, url }) {
+    const requests = [];
+    const statuses = {};
+    const app = await newApp('phone', {
+      setup: (context) => {
+        context.on('request', (request) => requests.push(request.url()));
+        context.on('response', (response) => (statuses[response.url()] = response.status()));
+      },
+    });
+    const preloads = await app.page.evaluate(() =>
+      [...document.querySelectorAll('link[rel=preload]')].map((link) => link.href),
+    );
+    expect(preloads.length > 0, 'index.html preloads nothing');
+    for (const file of preloads) {
+      const name = file.replace(url, '');
+      expect(statuses[file] === 200, `${name} is preloaded but answers ${statuses[file]}`);
+      const times = requests.filter((request) => request === file).length;
+      expect(times === 1, `${name} was downloaded ${times} times`);
+    }
+  },
+
   async 'desktop-icons'(app) {
     const page = app.page;
     const favicon = await page.evaluate(() => document.querySelector('link[rel~=icon]')?.href);
@@ -441,5 +465,6 @@ export const ci = [
   'phone-lang-link',
   'phone-library-moved',
   'phone-app-link',
+  'phone-startup-requests',
   'desktop-icons',
 ];

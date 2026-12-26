@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/rendering.dart';
@@ -106,6 +107,29 @@ void main() {
         ['Japanese basics'],
         ['Chinese basics'],
         ['Korean basics'],
+      ],
+    );
+  });
+
+  test('the sample lessons are read side by side, and kept in order', () async {
+    final bundle = _SlowBundle();
+    final loading = WebDemo.loadSamples(bundle);
+    await pumpEventQueue();
+    expect(bundle.asked.keys, [
+      for (final sample in WebDemo.sampleLessons) sample.asset,
+    ]);
+    for (final MapEntry(key: asset, value: text)
+        in bundle.asked.entries.toList().reversed) {
+      text.complete(File(asset).readAsStringSync());
+    }
+    expect(
+      [for (final sample in await loading) sample.lesson.displayTitle],
+      [
+        for (final sample in WebDemo.sampleLessons)
+          RegExp(
+            r'^# (.*)$',
+            multiLine: true,
+          ).firstMatch(File(sample.asset).readAsStringSync())!.group(1),
       ],
     );
   });
@@ -697,4 +721,16 @@ void main() {
     expect(await store.read('lesson-1'), isNull);
     expect(prefs.getKeys(), isEmpty);
   });
+}
+
+/// Answers each asset only when its completer in [asked] does.
+class _SlowBundle extends CachingAssetBundle {
+  final asked = <String, Completer<String>>{};
+
+  @override
+  Future<String> loadString(String key, {bool cache = true}) =>
+      (asked[key] = Completer<String>()).future;
+
+  @override
+  Future<ByteData> load(String key) => throw UnimplementedError();
 }

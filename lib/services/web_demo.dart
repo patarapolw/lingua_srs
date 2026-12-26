@@ -266,16 +266,21 @@ abstract final class WebDemo {
   }
 
   /// Reads [samples] ([sampleLessons] by default) from [bundle] (the app's
-  /// assets by default).
+  /// assets by default). All are asked for at once: one after another, a first
+  /// visit would wait for a round trip to the server for each.
   static Future<List<YamlParseResult>> loadSamples([
     AssetBundle? bundle,
     Iterable<({String asset, String folder})> samples = sampleLessons,
   ]) async {
     final assets = bundle ?? rootBundle;
+    final wanted = samples.toList();
+    final texts = await Future.wait([
+      for (final sample in wanted) assets.loadString(sample.asset),
+    ]);
     return [
-      for (final sample in samples)
+      for (final (index, sample) in wanted.indexed)
         YamlParserService.parseLessonYaml(
-          await assets.loadString(sample.asset),
+          texts[index],
           defaultUnitTitle: sample.folder,
         ),
     ];
