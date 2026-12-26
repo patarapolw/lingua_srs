@@ -131,7 +131,7 @@ The demo is a Cloudflare Worker with static assets only, configured in `tool/web
 
 The config turns off the `workers.dev` and preview addresses, which would be other origins with storage apart from the demo's, and request logs, which the [privacy policy](privacy-policy.md#web-demo) says are off.
 
-Cloudflare Web Analytics is on (#625). Cloudflare adds its script to the page as it serves it, so it is in neither `web/index.html` nor the build, and it is turned on and off in the Cloudflare dashboard, not in the config. The privacy policy says what it reports: change the two together.
+Cloudflare Web Analytics is on (#625). Cloudflare adds its script to the page as it serves it, so it is in neither `web/index.html` nor the build, and it is turned on and off in the Cloudflare dashboard, not in the config. It is set to *Enable, excluding visitor data in the EU* (*Web Analytics → Manage site*), Cloudflare's default for free accounts, which leaves out the European Economic Area, the UK and Switzerland. The privacy policy says so, and what the script reports: change the two together.
 
 Set up once, in Cloudflare and GitHub. Nothing needs creating in the dashboard: the first deploy creates the Worker, and the DNS record and certificate of its custom domain.
 
