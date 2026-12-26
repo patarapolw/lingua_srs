@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -217,6 +218,34 @@ void main() {
         'Lingua Noto Sans JP 0',
         'Lingua Noto Sans JP 2',
       ]);
+    });
+
+    // A first visit's samples start a load as they are imported, and the
+    // demo then waits for the fonts before it shows them.
+    test('waits for slices an earlier call is still loading', () async {
+      final arrived = Completer<Uint8List>();
+      HanFonts.debugOverride(
+        enabled: true,
+        fetchText: (_) async => _css('Noto Sans JP', 'notosansjp'),
+        fetchBytes: (url) {
+          files.add(url);
+          return arrived.future;
+        },
+        register: (family, bytes) async {},
+      );
+      const texts = {
+        'ja': ['直'],
+      };
+      unawaited(HanFonts.load(texts));
+      await pumpEventQueue();
+      var done = false;
+      final second = HanFonts.load(texts).then((_) => done = true);
+      await pumpEventQueue();
+      expect(files, hasLength(1), reason: 'downloaded once');
+      expect(done, isFalse);
+      arrived.complete(Uint8List(4));
+      await second;
+      expect(HanFonts.covers('直'.runes.single), isTrue);
     });
 
     test('tries a slice that failed again next time', () async {

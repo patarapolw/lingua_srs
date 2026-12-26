@@ -17,6 +17,7 @@ import 'services/storage/timed_preferences_store.dart';
 import 'services/sync/sync_account_service.dart';
 import 'services/sync/sync_pairing.dart';
 import 'services/storage/web_preferences_store.dart';
+import 'services/typeface_cache.dart';
 import 'views/sync/pairing_confirmation.dart';
 import 'widgets/adaptive_scaffold.dart';
 import 'widgets/auto_backup_scheduler.dart';
@@ -36,6 +37,8 @@ void _main() {
   installWebPreferencesStore();
   // In front of the others, so it times them.
   TimedPreferencesStore.install();
+  // Before any font is added after the app's own.
+  installTypefaceCache();
   // Not waited for: code is drawn again when it arrives.
   unawaited(MonospaceFont.load());
   runApp(

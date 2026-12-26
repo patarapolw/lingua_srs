@@ -57,8 +57,9 @@ abstract final class HanFonts {
   /// Each font's slices, read from its stylesheet once.
   static final Map<String, Future<FontSlices>> _slices = {};
 
-  /// The slices loaded or being loaded, by font.
-  static final Map<String, Set<int>> _requested = {};
+  /// The slices loaded or being loaded, by font, each with its download, so
+  /// that a [load] waits for the slices an earlier one is still loading.
+  static final Map<String, Map<int, Future<void>>> _requested = {};
 
   /// The slices loaded, by font, in order.
   static final Map<String, List<int>> _loadedSlices = {};
@@ -102,7 +103,8 @@ abstract final class HanFonts {
   /// its texts ([textsByLanguage], by language tag or language switch key),
   /// and that weren't loaded before. Languages not written with Han
   /// characters are passed over. Completes once they are loaded, or failed
-  /// to: a failure leaves those characters to Flutter's own fallback.
+  /// to, those an earlier call is still loading too: a failure leaves those
+  /// characters to Flutter's own fallback.
   static Future<void> load(
     Map<String, Iterable<String>> textsByLanguage,
   ) async {
@@ -136,14 +138,9 @@ abstract final class HanFonts {
       return;
     }
     final requested = _requested.putIfAbsent(font, () => {});
-    final toLoad = slices
-        .covering(characters)
-        .where((slice) => requested.add(slice.index))
-        .toList();
-    if (toLoad.isEmpty) return;
     await Future.wait([
-      for (final slice in toLoad)
-        _loadSlice(font, slice).then((loaded) {
+      for (final slice in slices.covering(characters))
+        requested[slice.index] ??= _loadSlice(font, slice).then((loaded) {
           if (!loaded) requested.remove(slice.index);
         }),
     ]);

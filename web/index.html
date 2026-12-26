@@ -41,6 +41,22 @@
   <!-- Favicon -->
   <link rel="icon" type="image/png" href="favicon.png"/>
 
+  <!--
+    What every load needs but the browser would only find out about step by
+    step: the bootstrap script asks for main.dart.js, which, once it runs, asks
+    for the font manifest, and that for the fonts. Asked for here, they load
+    side by side. Flutter reads the assets with fetch(), so they are preloaded
+    as fetches; a preload that doesn't match is downloaded twice, which the
+    web check `phone-startup-requests` catches.
+  -->
+  <link rel="preload" href="main.dart.js" as="script">
+  <link rel="preload" href="assets/FontManifest.json" as="fetch" crossorigin>
+  <link rel="preload" href="assets/fonts/MaterialIcons-Regular.otf" as="fetch" crossorigin>
+  <link rel="preload" href="assets/fonts/fallback/Roboto-Regular.ttf" as="fetch" crossorigin>
+  <!-- Where the fonts of Korean, Chinese and Japanese text come from. -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" crossorigin>
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+
   <title>LinguaSRS</title>
   <link rel="manifest" href="manifest.json">
 </head>
