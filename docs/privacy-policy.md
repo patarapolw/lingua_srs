@@ -1,10 +1,10 @@
 # LinguaSRS privacy policy
 
-Effective date: 25 December 2026
+Effective date: 26 December 2026
 
 This policy explains what the LinguaSRS app and its optional sync server do with your data. It covers the app on Android, released as APKs on GitHub Releases, the [web demo](#web-demo) and the hosted sync server. Sync is not in the released app yet. Where the app behaves differently on other platforms, this policy says so, for builds made from the source code.
 
-In short: your lessons and progress stay on your device. Nothing leaves it unless you use a feature that needs the internet, such as sync, AI chats, online voices or lessons that load media from the web. On Android, the app also asks GitHub once a day whether a new version is out, which you can turn off. The app has no ads, no analytics and no crash reporting. If you use sync, the server stores your email address and your data in a form only your devices can decrypt.
+In short: your lessons and progress stay on your device. Nothing leaves it unless you use a feature that needs the internet, such as sync, AI chats, online voices or lessons that load media from the web. On Android, the app also asks GitHub once a day whether a new version is out, which you can turn off. The app has no ads, no analytics and no crash reporting. The [web demo](#web-demo) has no ads either, but Cloudflare counts its visits. If you use sync, the server stores your email address and your data in a form only your devices can decrypt.
 
 ## Who is responsible
 
@@ -125,15 +125,19 @@ Which websites are contacted depends on the lessons you import or write.
 The web demo at <https://lingua-srs.polv.cc/> is the app in a browser, without sync. It has no account and no server of its own, and sends your lessons and progress nowhere, except what you send to DeepSeek when you use AI features.
 
 - **Your data stays in the browser.** Lessons, progress and settings are kept in the browser's storage for the demo's site, on your device. Clearing the site's data in the browser deletes them. *Back up* saves a file where the browser saves downloads.
-- **Hosting.** Cloudflare serves the demo's files. Like any web host, Cloudflare receives your IP address and request details when your browser loads them. Request logs and analytics are not turned on for the demo. [Cloudflare privacy policy](https://www.cloudflare.com/privacypolicy/)
+- **Hosting.** Cloudflare serves the demo's files. Like any web host, Cloudflare receives your IP address and request details when your browser loads them. Request logs are not turned on for the demo. [Cloudflare privacy policy](https://www.cloudflare.com/privacypolicy/)
+- **Visit statistics.** The demo uses [Cloudflare Web Analytics](https://www.cloudflare.com/web-analytics/), to see how many people visit it and how fast it loads. Cloudflare adds a small script to the page, loaded from static.cloudflareinsights.com.
+  - **What it reports:** the address of the page, the site you came from, your country, browser, operating system and type of device, and how long the page took to load. The page's address never holds text from your lessons.
+  - **What it doesn't:** your lessons, words, progress, AI chats or DeepSeek key. Cloudflare says that the script stores nothing in your browser and reads nothing stored there, cookies included, that it does not fingerprint visitors, and that your IP address is discarded and not stored with the statistics.
+  - **To opt out,** block static.cloudflareinsights.com, for example with a content blocker. The demo works the same without it.
 - **AI features** work as in the app, with your own DeepSeek API key: your browser sends each request straight to DeepSeek, with the content listed under [DeepSeek](#deepseek-ai-features-optional). We never see it. The key is kept in the browser's storage for the demo's site, encrypted, but together with the key that decrypts it, so anyone who can use that browser can use your key. *Remove API key* (the bin beside the key in *Settings → AI features*) or clearing the site's data deletes it. Backups leave it out.
 - **Text-to-speech** uses your browser's voices (the Web Speech API), not Google Translate. Some browsers offer online voices that send the text to their provider, such as Google's voices in Chrome. That is handled by your browser.
 - **Fonts.** To show code, and characters such as Korean, Chinese or Japanese, the demo downloads fonts from Google Fonts (fonts.googleapis.com and fonts.gstatic.com), which receives your IP address and the usual request details. For those characters, it asks only for the font files that have them, so the requests can hint at which languages and characters your lessons use. The text itself is not sent. [Google privacy policy](https://policies.google.com/privacy)
 - **Media in lessons** is loaded as described under [Media in lessons](#media-in-lessons).
 
-## No ads, analytics or tracking
+## No ads or tracking
 
-The app contains no advertising, no analytics and no crash reporting. It does not track you across apps or websites, and it does not sell or share your data for advertising.
+The app contains no advertising, no analytics and no crash reporting. The web demo has no advertising or crash reporting either; its only analytics are the [visit statistics](#web-demo) above. Neither tracks you across apps or websites, and neither sells or shares your data for advertising.
 
 ## How long data is kept
 
@@ -142,6 +146,7 @@ The app contains no advertising, no analytics and no crash reporting. It does no
 - **Unconfirmed signups**: 7 days.
 - **Confirmation codes**: 30 minutes. **Pairing links**: 10 minutes, or until used.
 - **Usage counters**: the current day.
+- **The web demo's visit statistics**: kept by Cloudflare, which shows them for up to six months.
 - **Copies kept by others**: Cloudflare's database history and any database backup the operator makes expire or are deleted on their own schedule. Resend and Cloudflare keep their own logs under their policies.
 
 ## Delete your account and data
