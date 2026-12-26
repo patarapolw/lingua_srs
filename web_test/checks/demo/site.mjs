@@ -186,7 +186,8 @@ export const checks = {
   },
 
   /// A link with `?lang=` opens a first visit on that language, and a later
-  /// visit without it stays there. Only a browser has the page's address.
+  /// visit without it stays there. `lang` leaves the address, so a reload
+  /// stays on a language picked since. Only a browser has the address.
   async 'phone-lang-link'(_, { newApp, url }) {
     const app = await newApp('phone', { query: '?lang=ja' });
     const japanese = async (visit) => {
@@ -202,6 +203,14 @@ export const checks = {
     await japanese('the visit after it');
     await app.open(`${url}?lang=ko`);
     await app.button('Greetings').waitFor();
+    await app.tap('Language:');
+    await app.tap(/Japanese/, { role: 'menuitem', settle: 1500 });
+    const address = app.page.url();
+    expect(!address.includes('lang='), `lang is still in ${address}`);
+    // Away first: opening an address with only another # doesn't reload.
+    await app.page.goto('about:blank');
+    await app.open(address);
+    await japanese('a reload after switching');
   },
 
   /// Each language's sample with reading cards on, studied.

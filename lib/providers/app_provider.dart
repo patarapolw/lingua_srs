@@ -296,8 +296,7 @@ class AppProvider extends _AppProviderState
     if (samples.isNotEmpty) await _addDemoSamples(samples);
     if (await WebDemo.needsAiNotes()) await _noteDemoSamples();
     // After the samples, whose languages a first visit's link may name.
-    final linked = WebDemo.linkedLanguage(languages);
-    if (linked != null) await setActiveLanguage(linked);
+    await _openLinkedLanguage();
 
     if (_lessons.isNotEmpty) {
       _selectedLessonId = _lessons.first.id;
@@ -384,6 +383,20 @@ class AppProvider extends _AppProviderState
       await WebDemo.markSamplesAdded(samples);
     } catch (error) {
       debugPrint('Could not add the demo lessons: $error');
+    }
+  }
+
+  /// Shows the language the web demo's address asks for
+  /// ([WebDemo.linkedLanguage]), and takes it out of the address once it is
+  /// saved. If it can't be saved, the demo opens all the same.
+  Future<void> _openLinkedLanguage() async {
+    final linked = WebDemo.linkedLanguage(languages);
+    if (linked == null) return;
+    try {
+      await setActiveLanguage(linked);
+      WebDemo.clearLinkedLanguage();
+    } catch (error) {
+      debugPrint('Could not keep the language of the link: $error');
     }
   }
 

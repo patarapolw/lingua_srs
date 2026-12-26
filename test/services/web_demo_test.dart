@@ -307,6 +307,25 @@ void main() {
       expect(linked('?lang=ja', languages), isNull);
     });
 
+    test('is taken out of the address, and the rest kept', () {
+      for (final (address, left) in [
+        ('?lang=ja', ''),
+        ('?lang=ja#/', '#/'),
+        ('?a=b%20c&lang=ja&d#/x?lang=ko', '?a=b%20c&d#/x?lang=ko'),
+        ('?language=ja', '?language=ja'),
+        ('#/?lang=ja', '#/?lang=ja'),
+        ('', ''),
+      ]) {
+        expect(
+          WebDemo.withoutLinkedLanguage(
+            Uri.parse('https://demo.example/$address'),
+          ).toString(),
+          'https://demo.example/$left',
+          reason: address,
+        );
+      }
+    });
+
     testWidgets('a first visit opens on it', (tester) async {
       WebDemo.debugEnabled = true;
       WebDemo.debugAddress = Uri.parse('https://demo.example/?lang=ja');
