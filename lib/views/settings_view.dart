@@ -1678,6 +1678,8 @@ class _SettingsViewState extends State<SettingsView> {
                     Text('Web version', style: theme.textTheme.titleSmall),
                     const SizedBox(height: 8),
                     const Text(WebDemo.settingsNote),
+                    const SizedBox(height: 8),
+                    const Text(WebDemo.visitsNote),
                     const SizedBox(height: 12),
                     Wrap(
                       spacing: 8,

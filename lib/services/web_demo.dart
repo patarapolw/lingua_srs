@@ -79,6 +79,11 @@ abstract final class WebDemo {
       'keeps a copy, which Restore can open in the app for Android or '
       'Windows. Download the APK or the Windows zip from GitHub.';
 
+  /// What Settings says under [settingsNote] about Cloudflare Web Analytics,
+  /// which is on for the demo only (#625, docs/privacy-policy.md).
+  static const visitsNote =
+      'Cloudflare counts visits to this site; your lessons are never included.';
+
   /// What Settings' AI section adds in the demo: where the key is kept,
   /// since a browser has no keychain (#443).
   static const apiKeyNote =
