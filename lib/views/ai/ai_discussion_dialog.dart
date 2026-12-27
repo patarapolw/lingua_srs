@@ -59,7 +59,7 @@ class AiDiscussionDialog extends StatefulWidget {
 
   /// What the data says about the word's kind (its part of speech and its
   /// sections), which with the word decides whether to ask about its forms,
-  /// and whether it is a kanji on its own.
+  /// and whether the language has other questions for its kind of entry.
   final List<String> categories;
   final Lesson? lesson;
 
@@ -758,10 +758,6 @@ class _AiDiscussionDialogState extends State<AiDiscussionDialog> {
     categories: widget.categories,
   );
 
-  /// Whether the word is a kanji on its own, which a language can ask other
-  /// questions about.
-  bool get _isKanjiEntry => VocabItem.areKanjiLabels(widget.categories);
-
   TypedQuestionScope get _scope => widget.lesson != null
       ? TypedQuestionScope.lesson
       : TypedQuestionScope.word;
@@ -802,7 +798,7 @@ class _AiDiscussionDialogState extends State<AiDiscussionDialog> {
               word: widget.targetWord,
               hasSentence: _hasSentence,
               verbOrAdjective: _isVerbOrAdjective,
-              kanjiEntry: _isKanjiEntry,
+              categories: widget.categories,
               taps: provider.suggestedQuestionTaps,
             ),
     );
@@ -824,7 +820,7 @@ class _AiDiscussionDialogState extends State<AiDiscussionDialog> {
               word: widget.targetWord,
               hasSentence: _hasSentence,
               verbOrAdjective: _isVerbOrAdjective,
-              kanjiEntry: _isKanjiEntry,
+              categories: widget.categories,
             ),
       asked: [
         for (final message in messages)
@@ -865,7 +861,7 @@ class _AiDiscussionDialogState extends State<AiDiscussionDialog> {
               word: widget.targetWord,
               hasSentence: _hasSentence,
               verbOrAdjective: _isVerbOrAdjective,
-              kanjiEntry: _isKanjiEntry,
+              categories: widget.categories,
               taps: provider.suggestedQuestionTaps,
             ),
       asked: asked,
@@ -920,7 +916,7 @@ class _AiDiscussionDialogState extends State<AiDiscussionDialog> {
                   word: widget.targetWord,
                   translation: widget.translation,
                   verbOrAdjective: _isVerbOrAdjective,
-                  kanjiEntry: _isKanjiEntry,
+                  categories: widget.categories,
                 ),
           meaningLanguage: widget.meaningLanguage,
           question: question,
@@ -938,6 +934,7 @@ class _AiDiscussionDialogState extends State<AiDiscussionDialog> {
               provider.getAiDiscussion(widget.discussionId),
             ).keys,
           ),
+          categories: widget.categories,
           sentenceTarget: isLesson ? null : widget.sentenceTarget,
           sentenceTranslation: isLesson ? null : widget.sentenceTranslation,
         ),
@@ -982,14 +979,14 @@ class _AiDiscussionDialogState extends State<AiDiscussionDialog> {
               word: widget.targetWord,
               hasSentence: _hasSentence,
               verbOrAdjective: _isVerbOrAdjective,
-              kanjiEntry: _isKanjiEntry,
+              categories: widget.categories,
             ),
             ...AiQuestionSuggestions.wordFollowUps(
               language: widget.targetLanguage,
               word: widget.targetWord,
               hasSentence: _hasSentence,
               verbOrAdjective: _isVerbOrAdjective,
-              kanjiEntry: _isKanjiEntry,
+              categories: widget.categories,
             ),
           ];
     return listed(fixed)

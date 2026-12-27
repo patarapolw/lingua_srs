@@ -12,27 +12,27 @@ void main() {
     String language = 'ja',
     bool hasSentence = false,
     bool verb = false,
-    bool kanjiEntry = false,
+    List<String> categories = const [],
   }) => AiQuestionSuggestions.wordFollowUps(
     language: language,
     word: word,
     hasSentence: hasSentence,
     verbOrAdjective: verb,
-    kanjiEntry: kanjiEntry,
+    categories: categories,
   );
 
   List<String> first(
     String word, {
     String language = 'ja',
     bool hasSentence = false,
-    bool kanjiEntry = false,
+    List<String> categories = const [],
     Map<String, SuggestedQuestionTap> taps = const {},
   }) => AiQuestionSuggestions.wordFirstQuestions(
     language: language,
     word: word,
     hasSentence: hasSentence,
     verbOrAdjective: false,
-    kanjiEntry: kanjiEntry,
+    categories: categories,
     taps: taps,
   );
 
@@ -43,6 +43,7 @@ void main() {
     AiQuestionSuggestions.mnemonic(word),
   ];
 
+  const kanji = ['Kanji'];
   const politeness =
       'What politeness level is this sentence in? Show the other levels.';
   const parts = 'What are the parts of "食", and how can I remember it?';
@@ -111,17 +112,22 @@ void main() {
 
   group('a kanji entry', () {
     test('starts a chat with its own questions, not a word\'s', () {
-      expect(first('食', kanjiEntry: true), [parts, readings, lookAlikes, quiz]);
+      expect(first('食', categories: kanji), [
+        parts,
+        readings,
+        lookAlikes,
+        quiz,
+      ]);
     });
 
     test('with a sentence, is asked about it after its own questions', () {
-      expect(first('食', kanjiEntry: true, hasSentence: true), [
+      expect(first('食', categories: kanji, hasSentence: true), [
         parts,
         readings,
         lookAlikes,
         "Break down this sentence's grammar.",
       ]);
-      expect(followUps('食', kanjiEntry: true, hasSentence: true), [
+      expect(followUps('食', categories: kanji, hasSentence: true), [
         parts,
         readings,
         lookAlikes,
@@ -131,6 +137,17 @@ void main() {
       ]);
     });
 
+    test('is told by its section, 漢字 too, whatever else it is in', () {
+      for (final categories in [
+        ['kanji'],
+        [' 漢字 '],
+        ['nouns', 'Kanji'],
+      ]) {
+        expect(first('食', categories: categories).first, parts);
+      }
+      expect(first('食', categories: ['nouns']), isNot(contains(parts)));
+    });
+
     test('More… lists every one of its questions and no word question', () {
       expect(
         AiQuestionSuggestions.wordQuestions(
@@ -138,7 +155,7 @@ void main() {
           word: '食',
           hasSentence: true,
           verbOrAdjective: false,
-          kanjiEntry: true,
+          categories: kanji,
         ),
         [
           parts,
@@ -163,7 +180,7 @@ void main() {
         turn: SuggestedQuestionTurn.first,
         now: DateTime.utc(2026, 12, 20),
       );
-      expect(first('食', kanjiEntry: true, taps: taps), [
+      expect(first('食', categories: kanji, taps: taps), [
         lookAlikes,
         parts,
         readings,
@@ -174,12 +191,12 @@ void main() {
     test('in a language without questions for one, is asked as a word', () {
       for (final language in ['ko', 'zh', 'yue', 'es']) {
         expect(
-          first('食', language: language, kanjiEntry: true),
+          first('食', language: language, categories: kanji),
           first('食', language: language),
           reason: language,
         );
         expect(
-          followUps('食', language: language, kanjiEntry: true),
+          followUps('食', language: language, categories: kanji),
           followUps('食', language: language),
           reason: language,
         );
@@ -192,11 +209,21 @@ void main() {
           language: 'ja',
           word: '食',
           translation: 'eat, food',
-          kanjiEntry: true,
+          categories: kanji,
         ),
-        'the Japanese kanji "食" (eat, food), studied on its own, '
-        'not as a word',
+        'the Japanese kanji "食" (eat, food)',
       );
+      String system(List<String> categories) => AiQuestionSuggestions.aiRequest(
+        language: 'ja',
+        subject: '食',
+        meaningLanguage: 'en',
+        question: parts,
+        answer: 'A roof over food.',
+        asked: const [],
+        categories: categories,
+      ).first.content;
+      expect(system(kanji), contains('a kanji on its own, not a word'));
+      expect(system(const ['nouns']), isNot(contains('on its own, not')));
     });
   });
 

@@ -548,12 +548,9 @@ class VocabItem {
   /// Whether this entry is a kanji, not a word: it is under a `kanji:`
   /// section of the vocabulary. Its card asks for the kanji's meaning, and
   /// its back shows [kanjiReadings] and the words that use it.
-  bool get isKanjiEntry => areKanjiLabels(categoryLabels);
-
-  /// Whether [labels], an entry's [categoryLabels], make it a kanji entry
-  /// ([isKanjiEntry]).
-  static bool areKanjiLabels(Iterable<String> labels) =>
-      labels.any((label) => kanjiSections.contains(label.trim().toLowerCase()));
+  bool get isKanjiEntry => categoryLabels.any(
+    (label) => kanjiSections.contains(label.trim().toLowerCase()),
+  );
 
   /// The on'yomi and kun'yomi, labelled, for the back of a kanji's card
   /// and the character zoom: each with its alternatives, and left out

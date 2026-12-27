@@ -1,11 +1,12 @@
+import '../../models/vocab_item.dart';
 import '../language_ai_questions.dart';
 import '../language_support.dart';
 import 'japanese_conjugation.dart';
 
 /// What Japanese words get in AI chats besides the questions every language
 /// has: follow-ups about their kanji and readings, conjugation and
-/// politeness, the questions a kanji on its own gets instead of a word's,
-/// and what the AI is told about Japanese.
+/// politeness, and what the AI is told about Japanese. A kanji on its own gets
+/// [JapaneseKanjiAiQuestions].
 class JapaneseAiQuestions extends LanguageAiQuestions {
   const JapaneseAiQuestions();
 
@@ -47,6 +48,16 @@ class JapaneseAiQuestions extends LanguageAiQuestions {
     'Show me a short dialogue using it.',
   ];
 
+  /// An entry of a `kanji` section (`VocabItem.isKanjiEntry`) is a kanji on
+  /// its own.
+  @override
+  LanguageAiQuestions forCategories(Iterable<String> categories) =>
+      categories.any(
+        (label) => VocabItem.kanjiSections.contains(label.trim().toLowerCase()),
+      )
+      ? const JapaneseKanjiAiQuestions()
+      : this;
+
   // A word is asked about its kanji when it has any. One all in hiragana may
   // have kanji it isn't written with here; one in katakana is mostly a
   // loanword, which has none. A verb or adjective is on the card in its
@@ -58,29 +69,16 @@ class JapaneseAiQuestions extends LanguageAiQuestions {
     required String word,
     required bool hasSentence,
     required bool verbOrAdjective,
-    required bool kanjiEntry,
   }) => [
     if (hasSentence) _sentencePoliteness,
-    if (kanjiEntry)
-      _quiz(word)
-    else ...[
-      if (Scripts.han.hasMatch(word)) ...[
-        _kanjiMeanings(word),
-        _kanjiReadings(word),
-        _sameKanji(word),
-      ] else if (_hiraganaOnly.hasMatch(word.trim()))
-        _writtenInKanji(word),
-      verbOrAdjective ? _conjugation(word) : _politeness(word),
-      verbOrAdjective ? _quizInSentences(word) : _quiz(word),
-    ],
-  ];
-
-  @override
-  List<String> kanjiEntryQuestions(String kanji) => [
-    'What are the parts of "$kanji", and how can I remember it?',
-    'Which common words use the on\'yomi of "$kanji", and which its '
-        "kun'yomi?",
-    'Which kanji look like "$kanji", and how do I tell them apart?',
+    if (Scripts.han.hasMatch(word)) ...[
+      _kanjiMeanings(word),
+      _kanjiReadings(word),
+      _sameKanji(word),
+    ] else if (_hiraganaOnly.hasMatch(word.trim()))
+      _writtenInKanji(word),
+    verbOrAdjective ? _conjugation(word) : _politeness(word),
+    verbOrAdjective ? _quizInSentences(word) : _quiz(word),
   ];
 
   static final _hiraganaOnly = RegExp(
@@ -117,4 +115,46 @@ class JapaneseAiQuestions extends LanguageAiQuestions {
 
   static String _quizInSentences(String word) =>
       'Quiz me on "$word" in sentences, 3 questions.';
+}
+
+/// What a kanji on its own gets in AI chats (#639): questions about its parts,
+/// its readings and the kanji that look like it, in place of those about a
+/// word.
+class JapaneseKanjiAiQuestions extends JapaneseAiQuestions {
+  const JapaneseKanjiAiQuestions();
+
+  @override
+  String get entryKind => 'kanji';
+
+  @override
+  String get practicalFocus =>
+      'The learner is studying a kanji on its own, not a word. Favor what '
+      'helps to know it: its meaning, its parts, common words that use its '
+      "on'yomi and its kun'yomi, and kanji that are easy to confuse with it.";
+
+  @override
+  List<String> get exampleQuestions => const [
+    'Which reading is more common?',
+    'What does its radical mean?',
+    'Which words with it should I learn first?',
+    'How else could I say "[short phrase]"?',
+  ];
+
+  @override
+  List<String> ownFirstQuestions(String word) => [
+    'What are the parts of "$word", and how can I remember it?',
+    'Which common words use the on\'yomi of "$word", and which its '
+        "kun'yomi?",
+    'Which kanji look like "$word", and how do I tell them apart?',
+  ];
+
+  @override
+  List<String> languageFollowUps({
+    required String word,
+    required bool hasSentence,
+    required bool verbOrAdjective,
+  }) => [
+    if (hasSentence) JapaneseAiQuestions._sentencePoliteness,
+    JapaneseAiQuestions._quiz(word),
+  ];
 }
