@@ -60,9 +60,17 @@ defaults:
   - { scope: { path: features/backup.md }, values: { title: 'Backup, restore and export', nav_order: 11, parent: Features } }
   - { scope: { path: features/settings.md }, values: { title: Settings and layout, nav_order: 12, parent: Features } }
   - { scope: { path: lesson-format.md }, values: { title: Lesson format, nav_order: 4 } }
-  - { scope: { path: lesson-examples.md }, values: { title: Lesson examples, nav_order: 1, parent: Lesson format } }
-  - { scope: { path: vocabulary-section-examples.md }, values: { title: Vocabulary section examples, nav_order: 2, parent: Lesson format } }
-  - { scope: { path: vitepress.md }, values: { title: Previewing with VitePress, nav_order: 3, parent: Lesson format } }
+  - { scope: { path: lesson-format/vocabulary.md }, values: { title: Vocabulary YAML, nav_order: 1, parent: Lesson format } }
+  - { scope: { path: lesson-format/readings.md }, values: { title: Readings and character forms, nav_order: 2, parent: Lesson format } }
+  - { scope: { path: lesson-format/reading-cards.md }, values: { title: Reading cards, nav_order: 3, parent: Lesson format } }
+  - { scope: { path: lesson-format/vocabulary-sections.md }, values: { title: Vocabulary sections, nav_order: 4, parent: Lesson format } }
+  - { scope: { path: lesson-format/vocabulary-section-examples.md }, values: { title: Vocabulary section examples, nav_order: 5, parent: Lesson format } }
+  - { scope: { path: lesson-format/markdown.md }, values: { title: Lesson text in Markdown, nav_order: 6, parent: Lesson format } }
+  - { scope: { path: lesson-format/lesson-examples.md }, values: { title: Lesson examples, nav_order: 7, parent: Lesson format } }
+  - { scope: { path: lesson-format/importing.md }, values: { title: Importing, nav_order: 8, parent: Lesson format } }
+  - { scope: { path: lesson-format/pleco.md }, values: { title: Importing Pleco flashcards, nav_order: 9, parent: Lesson format } }
+  - { scope: { path: lesson-format/outside-the-app.md }, values: { title: Editing lessons outside the app, nav_order: 10, parent: Lesson format } }
+  - { scope: { path: vitepress.md }, values: { title: Previewing with VitePress, nav_order: 11, parent: Lesson format } }
   - { scope: { path: hotkeys.md }, values: { title: Keyboard shortcuts, nav_order: 5 } }
   - { scope: { path: leeches.md }, values: { title: Leeches, nav_order: 6 } }
   - { scope: { path: ai-content.md }, values: { title: AI-made content, nav_order: 7 } }
@@ -76,3 +84,6 @@ defaults:
   - { scope: { path: sync-guide.md }, values: { title: Using sync (not released), nav_order: 5, parent: Development } }
   - { scope: { path: sync.md }, values: { title: How sync works, nav_order: 6, parent: Development } }
   - { scope: { path: admin.md }, values: { title: Sync server administration, nav_order: 7, parent: Development } }
+  # Pages that moved: each only links to its new place.
+  - { scope: { path: lesson-examples.md }, values: { title: Lesson examples (moved), nav_exclude: true, search_exclude: true } }
+  - { scope: { path: vocabulary-section-examples.md }, values: { title: Vocabulary section examples (moved), nav_exclude: true, search_exclude: true } }

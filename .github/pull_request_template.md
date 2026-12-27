@@ -13,7 +13,7 @@ Fixes #
 
 <!--
 What changes for someone using the app, then notable code changes.
-Mention any docs updated (docs/lesson-format.md when the lesson syntax changes).
+Mention any docs updated (docs/lesson-format/ when the lesson syntax changes).
 -->
 
 ## Tests

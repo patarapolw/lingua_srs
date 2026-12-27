@@ -520,7 +520,7 @@ class VocabItem {
   /// What separates the alternatives of a reading or form saved as one
   /// string: `/`, `;` or `、`, in their half- or full-width shapes, with any
   /// spaces around them. A YAML list is saved joined by
-  /// [variantsSeparator] (docs/lesson-format.md).
+  /// [variantsSeparator] (docs/lesson-format/readings.md).
   static final _variantSeparator = RegExp(r'\s*[/／;；、]\s*');
 
   /// How the alternatives of a reading or form read from a YAML list are

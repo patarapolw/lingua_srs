@@ -452,11 +452,11 @@ vocabulary:
     });
   });
 
-  test('docs/lesson-format.md example moves as it says', () {
-    final doc = File('docs/lesson-format.md')
+  test('the example in the docs moves as it says', () {
+    final doc = File('docs/lesson-format/vocabulary-sections.md')
         .readAsStringSync()
         .replaceAll('\r\n', '\n');
-    final from = doc.indexOf('### Reading a Vocabulary section');
+    final from = doc.indexOf('## Reading a Vocabulary section');
     final blocks = RegExp(
       r'```(markdown|yaml)\n(.*?)```',
       dotAll: true,

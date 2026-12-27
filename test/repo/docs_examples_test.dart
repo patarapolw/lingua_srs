@@ -99,8 +99,8 @@ String _read(String path) =>
     File(path).readAsStringSync().replaceAll('\r\n', '\n');
 
 void main() {
-  group('docs/lesson-examples.md', () {
-    final examples = examplesOf(_read('docs/lesson-examples.md'));
+  group('docs/lesson-format/lesson-examples.md', () {
+    final examples = examplesOf(_read('docs/lesson-format/lesson-examples.md'));
 
     test('has examples', () => expect(examples, hasLength(greaterThan(4))));
 
@@ -112,8 +112,10 @@ void main() {
     }
   });
 
-  group('docs/vocabulary-section-examples.md', () {
-    final examples = examplesOf(_read('docs/vocabulary-section-examples.md'));
+  group('docs/lesson-format/vocabulary-section-examples.md', () {
+    final examples = examplesOf(
+      _read('docs/lesson-format/vocabulary-section-examples.md'),
+    );
 
     test('has examples', () => expect(examples, hasLength(greaterThan(8))));
 

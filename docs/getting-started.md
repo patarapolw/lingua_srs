@@ -37,9 +37,9 @@ You don't have to write lessons by hand:
 
 - **Files**: import Markdown files, or a ZIP of them ([importing](features/adding-lessons.md#importing-files)).
 - **Dictionaries**: *Import from* makes lessons from JMdict, the Korean Basic Dictionary or Wiktionary ([lessons from dictionaries](features/dictionaries.md)).
-- **Pleco**: bring your Chinese flashcards, with or without their progress ([importing Pleco flashcards](lesson-format.md#importing-pleco-flashcards)).
+- **Pleco**: bring your Chinese flashcards, with or without their progress ([importing Pleco flashcards](lesson-format/pleco.md)).
 
-[Lesson format](lesson-format.md) has every field a word can have, and [Lesson examples](lesson-examples.md) has whole lessons to copy.
+[Lesson format](lesson-format.md) has every field a word can have, and [Lesson examples](lesson-format/lesson-examples.md) has whole lessons to copy.
 
 ## Review
 

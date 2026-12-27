@@ -69,6 +69,7 @@ lingua_srs/
 ├── assets/demo/                       # Sample lessons the web demo starts with; see web-demo.md
 ├── docs/                              # These documents, published as a website by Jekyll (website.md); _config.yml has its sidebar
 │   ├── features/                      # What the app does, a page per topic; features.md lists them
+│   ├── lesson-format/                 # How lessons are written and imported; lesson-format.md lists the pages
 │   ├── images/                        # Screenshots for the README and the website
 │   └── vitepress-theme/               # Previews lessons while writing them (vitepress.md); not part of the website
 ├── web/                               # Web build (the demo): index.html, manifest and icons
