@@ -74,7 +74,12 @@ When you open the JMdict page (*Import from* in Add Lessons, for Japanese), the 
 
 ### Text-to-speech
 
-- **Android**: words and sentences are spoken by your phone's text-to-speech engine. With an installed offline voice, nothing leaves the device. If only a network voice is available, the engine (for example Google's) sends the text to its provider. That is handled by the engine you chose in your Android settings.
+- **Android**: words and sentences are spoken by a text-to-speech engine on your phone, often Google's. Samsung phones use Google's engine too, as Samsung's is only open to Samsung's own apps.
+  - **Offline voices** speak on the device.
+  - **Online voices** send the text being spoken (the word or sentence, with brackets and formatting removed) to the engine's provider, such as Google. During a review, this can happen for each card that is read aloud.
+  - **Which one is used**: an installed offline voice comes before an online one. For a lesson or text with a region, such as Mandarin of Taiwan, a voice of that region comes first, even an online one when only another region's voice is installed.
+  - **To keep the text on the device**, install the offline voice of the language and region in Android's text-to-speech settings.
+  - What the engine does with the text is under its provider's policy. [Google privacy policy](https://policies.google.com/privacy)
 - **Windows, Linux and other platforms**, except the web demo: the app gets speech from Google Translate's online text-to-speech service. It sends the text being spoken (the word or sentence, with brackets and formatting removed) and its language. During a review it also fetches the speech for the next few cards in advance. The audio is then cached on your device. [Google privacy policy](https://policies.google.com/privacy)
 - **Web demo**: your browser's voices; see [Web demo](#web-demo).
 
