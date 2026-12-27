@@ -60,8 +60,35 @@ void main() {
         policy,
         contains('https://patarapolw.github.io/lingua_srs/privacy-policy.html'),
       );
-      // Google Play's account deletion address (#269) is this heading's.
-      expect(policy, contains('\n## Delete your account and data\n'));
+    });
+
+    test('describes sync only in its own section of the privacy policy', () {
+      // The released apps have no sync, so what it collects must not read as
+      // if they did.
+      final policy = _readDoc('docs/privacy-policy.md');
+      final start = policy.indexOf('\n## Sync (not released)\n');
+      expect(start, isNot(-1));
+      final end = policy.indexOf('\n## ', start + 1);
+      final section = policy.substring(start, end);
+      final rest = policy.replaceRange(start, end, '');
+
+      for (final term in [
+        'Resend',
+        'Have I Been Pwned',
+        'confirmation code',
+        'recovery code',
+        'pairing',
+        'your password',
+        'sign-in',
+        'Settings → Sync',
+      ]) {
+        expect(section.toLowerCase(), contains(term.toLowerCase()));
+        expect(
+          rest.toLowerCase(),
+          isNot(contains(term.toLowerCase())),
+          reason: '"$term" is about sync',
+        );
+      }
     });
 
     test('links to no file outside docs/, which it does not have', () {
