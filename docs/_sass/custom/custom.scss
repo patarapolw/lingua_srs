@@ -46,6 +46,27 @@ a,
   }
 }
 
+// Lines of code closer together than lines of text. This is relative to the
+// block's font size, which is larger than the code's own.
+.main-content pre {
+  line-height: 1.15;
+}
+
+// On a phone the theme's table text is 10.5px, and code in it under 8px.
+// Its own sizes are !important too.
+.main-content {
+  th,
+  td {
+    @media (max-width: #{map-get($media-queries, sm) - 0.0625rem}) {
+      font-size: 0.9375em !important;
+
+      code {
+        font-size: 0.85em;
+      }
+    }
+  }
+}
+
 // The links to the previous and next page (_includes/footer_custom.html):
 // side by side, or one above the other on a phone.
 .page-links {

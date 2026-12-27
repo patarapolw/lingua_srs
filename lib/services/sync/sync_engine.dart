@@ -75,11 +75,11 @@ class _Remote {
   final int parts;
 }
 
-/// Pulls and pushes the records of one account, as "Records" in
-/// `docs/sync.md` describes. Each [sync] checks that the account is still the
-/// one the data key belongs to, notes local changes, pulls, resolves each
-/// record (the newer `updatedAt` wins; AI discussions are merged), applies
-/// what came in, and pushes what is left.
+/// Pulls and pushes the records of one account, as `docs/sync/engine.md`
+/// describes. Each [sync] checks that the account is still the one the data
+/// key belongs to, notes local changes, pulls, resolves each record (the newer
+/// `updatedAt` wins; AI discussions are merged), applies what came in, and
+/// pushes what is left.
 class SyncEngine {
   SyncEngine({
     required this.client,

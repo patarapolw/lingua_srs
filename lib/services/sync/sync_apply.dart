@@ -99,7 +99,7 @@ enum SyncAppPart {
 }
 
 /// Applies pulled records to the app's state: the reverse of
-/// [SyncSnapshot.build]. See "Records" in `docs/sync.md`.
+/// [SyncSnapshot.build]. See `docs/sync/engine.md`.
 abstract final class SyncApplier {
   static const maxMergeHistory = 20;
 

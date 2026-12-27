@@ -135,7 +135,8 @@ mixin _SyncArea on _AppProviderState {
   }
 
   /// Notes which synced records changed since the last call, and returns
-  /// them. Does nothing while signed out. See "Records" in `docs/sync.md`.
+  /// them. Does nothing while signed out.
+  /// See `docs/sync/engine.md`.
   Future<List<SyncRecordKey>> trackSyncChanges({DateTime? now}) {
     if (_syncPairing == null) return Future.value(const []);
     return _queueSyncTracking(

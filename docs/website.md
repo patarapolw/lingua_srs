@@ -9,7 +9,10 @@ The files in `docs/` are published at <https://patarapolw.github.io/lingua_srs/>
   (`docs/_plugins/page_links.rb`), so a new page needs nothing for them.
 - Link other pages by their file (`installing.md#on-windows`): the site turns the link into the page's address. Link files outside `docs/` by their full GitHub address, since the site doesn't have them.
 - **Don't move or rename `privacy-policy.md`.** Its address is in the policy itself and in the app (*Settings → About*), and is the one to give Google Play (#269).
-- **The policy describes the released apps.** What only sync does goes in its section *Sync (not released)*, and `docs_test.dart` fails when it is described elsewhere. When sync is released, move that section into the rest of the policy. Other pages' addresses and headings may be linked from outside too: when moving one, leave a page or line in its place that links to the new one. A page left in its place gets `nav_exclude: true` in `docs/_config.yml` (`lesson-examples.md`), and a page split into a folder keeps its old headings' anchors in its list (`lesson-format.md`).
+- **The policy describes the released apps.** What only sync does goes in its section *Sync (not released)*, and `docs_test.dart` fails when it is described elsewhere. When sync is released, move that section into the rest of the policy. Other pages' addresses and headings may be linked from outside too: when moving one, leave a page or line in its place that links to the new one. A page left in its place gets `nav_exclude: true` in `docs/_config.yml` (`lesson-examples.md`), and a page split into a folder keeps its old headings' anchors in its list (`lesson-format.md`, `sync.md`).
+- Name the language of every code block (`sh`, `yaml`, `text` for none): without one the site shows
+  it with no background or colors, and a long line makes the page scroll sideways on a phone. The
+  same test checks it.
 - Don't write double curly braces, or a curly brace with a percent sign: Jekyll reads them as template code, even in code blocks. The same test refuses them.
 - Heading anchors are the ones GitHub makes (`docs/_plugins/heading_ids.rb`), so a link to a heading works in both places.
 

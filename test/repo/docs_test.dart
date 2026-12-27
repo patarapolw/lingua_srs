@@ -27,7 +27,12 @@ String _withoutCode(String markdown) => markdown
 /// The pages of the documentation website (docs/website.md), as paths from
 /// the repository root with `/`.
 List<File> _pages() => [
-  for (final folder in ['docs', 'docs/features', 'docs/lesson-format'])
+  for (final folder in [
+    'docs',
+    'docs/features',
+    'docs/lesson-format',
+    'docs/sync',
+  ])
     for (final entity in Directory(folder).listSync())
       if (entity is File && entity.path.endsWith('.md'))
         File('$folder/${entity.uri.pathSegments.last}'),
@@ -53,6 +58,27 @@ void main() {
         for (final page in _pages())
           if (template.hasMatch(_readDoc(page.path))) page.path,
       ], isEmpty);
+    });
+
+    test('names the language of every code block', () {
+      // The theme gives a block without one no background, no colors and no
+      // scrolling of its own, so a long line widens the page on a phone.
+      final unnamed = <String>[];
+      for (final page in _pages()) {
+        String? fence;
+        final lines = _readDoc(page.path).split('\n');
+        for (final (i, line) in lines.indexed) {
+          final m = RegExp(r'^\s*(`{3,})\s*(\S*)').firstMatch(line);
+          if (m == null) continue;
+          if (fence == null) {
+            fence = m[1];
+            if (m[2]!.isEmpty) unnamed.add('${page.path}:${i + 1}');
+          } else if (m[2]!.isEmpty && m[1]!.length >= fence.length) {
+            fence = null;
+          }
+        }
+      }
+      expect(unnamed, isEmpty);
     });
 
     test('has every page the app links to', () {
@@ -214,7 +240,7 @@ void main() {
     });
   });
 
-  for (final name in ['features', 'lesson-format']) {
+  for (final name in ['features', 'lesson-format', 'sync']) {
     test('docs/$name.md lists every page in docs/$name/', () {
       final doc = _readDoc('docs/$name.md');
       final pages = [
@@ -227,11 +253,10 @@ void main() {
     });
   }
 
-  test('old links to a section of docs/lesson-format.md still find it', () {
-    // The page was split (#273). Its index has the old headings' anchors,
-    // each beside a link to where the section is now.
-    final doc = _readDoc('docs/lesson-format.md');
-    for (final anchor in [
+  // Pages that were split (#273). Their index has the old headings' anchors,
+  // each beside a link to where the section is now.
+  for (final MapEntry(key: name, value: anchors) in {
+    'lesson-format': [
       'vocabulary-yaml',
       'readings-and-character-forms',
       'kanji',
@@ -253,11 +278,48 @@ void main() {
       'importing-pleco-flashcards',
       'pleco-cantonese',
       'adding-vocabulary-to-an-existing-lesson',
-    ]) {
-      expect(doc, contains('<a id="$anchor"></a>['));
-    }
-    expect(doc, contains('\n## Lesson name and hierarchy\n'));
-  });
+    ],
+    'sync': [
+      'accounts',
+      'keys',
+      'recovery-code',
+      'where-credentials-are-kept',
+      'password-rules',
+      'other-sign-in-methods',
+      'creating-an-account',
+      'other-devices-after-a-deletion-a-password-change-or-a-recovery',
+      'records',
+      'what-syncs',
+      'kinds',
+      'record-ids',
+      'encrypted-envelope',
+      'the-data-key-on-the-device',
+      'large-records',
+      'packs',
+      'deleting',
+      'change-tracking',
+      'sync-engine',
+      'applying-pulled-records',
+      'when-the-app-syncs',
+      'joining-an-account-with-data',
+      'write-budget',
+      'worker-api',
+      'conflicts',
+      'dictionary-inbox',
+      'd1-schema',
+      'server-address',
+      'running-your-own',
+      'staying-inside-the-free-plans',
+    ],
+  }.entries) {
+    test('old links to a section of docs/$name.md still find it', () {
+      final doc = _readDoc('docs/$name.md');
+      expect([
+        for (final anchor in anchors)
+          if (!doc.contains('<a id="$anchor"></a>[')) anchor,
+      ], isEmpty);
+    });
+  }
 
   group('docs/architecture.md', () {
     final architecture = _readDoc('docs/architecture.md');

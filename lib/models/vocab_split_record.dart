@@ -1,7 +1,7 @@
 /// A record of one sense split off a saved word as a new word of its own
 /// (#478): *Split off another sense…*, a new word an AI chat suggests from a
 /// word, or *Copy as new word*. Kept per word pair, synced as a `split`
-/// record (`docs/sync.md`), so the split can be undone and later merge
+/// record (`docs/sync/records.md`), so the split can be undone and later merge
 /// suggestions leave the two words apart.
 library;
 
