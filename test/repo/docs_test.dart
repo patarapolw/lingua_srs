@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lingua_srs/models/srs_card.dart';
+import 'package:lingua_srs/services/docs_site.dart';
 import 'package:lingua_srs/services/study/srs_service.dart';
 import 'package:lingua_srs/services/yaml_parser_service.dart';
 
@@ -52,6 +53,16 @@ void main() {
         for (final page in _pages())
           if (template.hasMatch(_readDoc(page.path))) page.path,
       ], isEmpty);
+    });
+
+    test('has every page the app links to', () {
+      expect(config, contains('url: ${DocsSite.home.origin}\n'));
+      expect(config, contains('baseurl: /lingua_srs\n'));
+      expect(DocsSite.home.path, '/lingua_srs/');
+      for (final page in DocsSite.pages) {
+        final file = page.pathSegments.last.replaceAll('.html', '.md');
+        expect(File('docs/$file').existsSync(), isTrue, reason: '$page');
+      }
     });
 
     test('keeps the privacy policy at the address it gives', () {
