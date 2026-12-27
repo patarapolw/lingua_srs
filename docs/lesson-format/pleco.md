@@ -1,137 +1,128 @@
 # Importing Pleco flashcards
 
-Pleco's flashcards come in as Mandarin or Cantonese lessons, from either of its export formats:
+Pleco's flashcards become Mandarin or Cantonese lessons. Pleco can export them in two formats:
 
 | | Text (`.txt`) | XML (`.xml`) |
 | --- | --- | --- |
 | Words, pinyin, definitions with their examples, categories | yes | yes |
 | Review progress | no | yes, with **Statistics** on |
-| Which dictionary entry a card is from | no | yes |
 | Documented by Pleco | [yes](https://android.pleco.com/manual/310/flash.html) | no: its manual says the format will probably change |
 
-Both make the same lessons, in either order, and are the same words: importing one after the other
-updates them and keeps their progress. So import the XML when you want your progress from Pleco, and
-the text otherwise.
+Use the XML to bring your progress too. You can also import both, in either order: the words are the
+same, and keep their progress.
 
-A card's reading is read as pinyin, and the lessons are Simplified Chinese (`target: zh-CN`), or
-Traditional (`target: zh-TW`) when **Language** in Add Lessons is Mandarin Chinese (Taiwan). When it
-is Cantonese, the lessons are [Cantonese](#pleco-cantonese) (`target: yue`).
+## Exporting from Pleco
 
-The file button's tooltip names Pleco whatever language you study, and while **Language** is
-Mandarin or Cantonese, **Import from** beside it lists Pleco. In Pleco, export the cards as an XML
-file (*Export Cards*), then pick the `.xml` file with **Files**. For the text, set **File
-format** to *Text File*, **Text encoding** to *UTF-8* and **Character set** to *Both*, which writes
-the simplified and the traditional form, and pick the `.txt` file.
+In Pleco, use *Export Cards*. Under *Include Data*, turn on:
 
-Under *Include Data*, turn on **Card definitions** (your own cards' definitions, such as those from
-a user dictionary), **Dictionary definitions** with **(remap if unexportable)**, **Categories** and
-**Statistics** (the cards' scores, which bring their progress). Each card exports the definition of
-the one dictionary entry it is linked to, and its examples are those in that definition: the other
-dictionaries Pleco shows for the word are not exported.
+- **Card definitions**, for cards with a definition of your own;
+- **Dictionary definitions**, with **(remap if unexportable)**;
+- **Categories**, which become your lessons;
+- **Statistics**, for your progress (XML only);
+- **Cantonese**, for Cantonese readings in the text format. The XML always has them.
 
-Pleco's backup file (`.pqb`) cannot be read: most of its cards have no definition of their own.
+For the text format, also set **File format** to *Text File*, **Text encoding** to *UTF-8*, and
+**Character set** to *Both*.
 
-- **Lessons.** Each Pleco category is a lesson in the folder *Pleco*, under the category's own
-  folders: *HSK 3.0 (2026)/Level 1* is the lesson *Level 1* in *Pleco › HSK 3.0 (2026)*. Cards in no
-  category are the lesson *Uncategorized*.
-  - A category of more than 100 cards is split into lessons of 100 in a folder of its own (*Level
-    7-9 (1–100)*, *Level 7-9 (101–200)*, …), in the order of the export. That is the order Pleco
-    lists the category in, often by pinyin, so a part is a run of words that only share their first
-    letters, and a card added to the category later can move the cards of every part after it.
-    Within a part, new words whose characters you already know come first (see
-    [New and due cards](../features/review.md#new-and-due-cards)).
-  - A Pleco lesson has a title and words, and no text of its own, like a lesson *Regroup words*
-    makes: *View Vocabulary* lists its words. A card in two categories is in both lessons, and
-    shares its progress.
-- **The text format.** A card a line: the word with its traditional form in brackets, a tab, its
-  pinyin with tone numbers, a tab, and its definition. A line starting with `//` is the category of
-  the cards under it, with `/` between levels. The traditional form, the pinyin and the definition
-  can be left out, and the pinyin can have tone marks. A Cantonese reading, which Pleco writes in
-  braces after the pinyin (`xue2sheng5{hok6 saang1}`), is the word's Jyutping. English to Chinese
-  cards (a word, a tab and a definition) are skipped. Pleco writes the lines of a definition as one,
-  and the import splits it again where a part of speech starts.
+A card has the definition and examples of one dictionary, the one it is linked to. Pleco's backup
+file (`.pqb`) can't be imported, since most of its cards have no definition.
 
-  ```text
-  // HSK 3.0 (2026)/Level 1
-  学生[學生]	xue2sheng5	noun student
-  看见[看見]	kan4//jian5	verb see
-  ```
-- **The same word from both formats.** A word is the one saved from the other format when it is
-  written the same, simplified and traditional, and read the same. Its meaning can differ, as when
-  Pleco's dictionary has changed since.
-- **Taiwan.** Imported for Taiwan, the lessons go in the folder *Pleco (Taiwan)* and their words are
-  apart from those of the Mainland lessons, progress included: importing for one never changes the
-  other.
-- <a id="pleco-cantonese"></a>**Cantonese** (#12). A card can have a Cantonese reading beside its
-  pinyin. Pleco exports it in Jyutping, even when it is set to show Yale: in the text when
-  **Cantonese** is on under *Include Data*, and in the XML always. What it becomes depends on
-  **Language**:
-  - **Mandarin:** the word is the same as without it, with the reading in its `jyutping` field. No
-    card asks for it unless you turn one on.
-  - **Cantonese:** the word is the traditional headword, with the Jyutping as its reading and the
-    pinyin beside it, in the folder *Pleco (Cantonese)*. It is apart from the Mandarin word,
-    progress included. Cards without a Cantonese reading are left out, and the import screen says
-    how many. Pleco's progress comes in too, but it doesn't say which language a card was reviewed
-    in, so reviews made in Mandarin count. Examples are as Pleco has them, often standard Chinese.
-  - **Getting the readings.** Turning on **Enable Cantonese** in Pleco's *Language* settings adds no
-    reading to the cards you already have, only to those added afterwards.
-  - **If Pleco's XML changes.** It is undocumented, and Pleco says it will probably change. A
-    Cantonese reading the app doesn't recognize counts as none: Mandarin imports go on as before,
-    and a Cantonese one leaves the card out.
-- **Words.** The word is the simplified headword, with its pinyin in tone marks and its traditional
-  form when that differs; for Taiwan it is the traditional headword, with its simplified form.
-  Example sentences stay in the characters the export has them in.
-  - **Meaning.** Its meaning is the senses of the first part of speech of Pleco's definition, as
-    many as fit in about 80 characters, and the word goes in that part of speech's section (`nouns`,
-    `verbs`, `idioms`, …; `words` for a dictionary without parts of speech).
-  - **Notes.** The whole definition is in its notes, kept as text in a block that starts
-    ` ```pleco ` and the word, laid out to read in the editor (each part of speech, sense and
-    example on its own line, with empty lines between them), and shown formatted: each part of
-    speech in bold with its labels in italics, its senses numbered, and each example under its
-    sense, the word in bold and the pinyin in italics before the English. Since the notes are
-    formatted when they are shown, a later version of the app that shows them better changes them
-    without importing the words again. Editing the notes shows the block as it is stored; text
-    outside it is shown as usual.
-  - **Examples.** The example sentences in the definition become its examples, with the word in `**`
-    and their English; an example without the word in it stays in the notes only.
-  - Each entry has an `id` made from the Pleco dictionary entry, so it stays the same word when
-    imported again.
-- **Progress** (XML only). A card Pleco has reviewed brings its progress to the word's Chinese →
-  English card: when it was last reviewed and when it is due (Pleco's score is the interval, in
-  hundredths of a day), its ease (Pleco's difficulty), the right answers in a row since the last
-  mistake, and how many times it was answered wrong.
-  - The last grade decides whether the card was last answered right; Pleco writes the grades newest
-    first.
-  - Importing a later export takes reviews made in Pleco since, for cards not reviewed in the app
-    since; a card reviewed in the app keeps its progress.
-  - A card not reviewed in the app since the last import is set up again from the same export when
-    it is picked again, so a version that reads the export better corrects it: versions before #426
-    read the grades oldest first, took a right last answer for a wrong one when the first grade was
-    wrong, and put the card back to learning with no right answers in a row and in Recent Mistakes.
-- **Cards.** (The rule for a word with no meaning or no sentence is
-  [every import's](../features/cards.md#directions), for new words.) A new word comes in studied in
-  exactly one direction. It has the card its part of speech gives it (Chinese → English, or the
-  English → Chinese cloze card for verbs and adjectives), with two changes for what the export has:
-  - A word Pleco has reviewed has its Chinese → English card on, where its progress is, whatever its
-    part of speech, and its English → Chinese card off.
-  - A word with no meaning or no sentence to show (no example, and no sentence in the Sentence Pool
-    with the word in it) has its English → Chinese card off, since its front would be Pleco's
-    definition alone, and its Chinese → English card on. Once it has one, turn the cloze card on in
-    the word's editor.
+## Importing the file
 
-  Importing an export again keeps the cards you turned on and off: it turns no card on, and turns an
-  English → Chinese card off only while it is new and the word keeps another card on. A word without
-  any card on stays in its lesson, to read.
-- **Missing meanings.** A card the export has no definition for (a user dictionary's card when *Card
-  definitions* was off, say) is imported with its pinyin and an empty meaning, to fill in later. The
-  import screen counts these words and names them, and each lesson's line says how many it has.
-- **Regrouping.** A category's parts can be replaced by lessons sorted by the sentences you have
-  seen on review cards and the characters you know, with *Regroup words…* in the folder's menu (see
-  [Regroup words](../features/adding-lessons.md#units-and-folders)). A later export then updates
-  each word where it is, and its new cards go into the folder's lesson *Added*, whatever the parts'
-  boundaries have become.
-- **Importing again.** The lessons are matched by their path, as for a ZIP. A lesson whose words and
-  progress have not changed since the last import is skipped, unless a newer version of the app
-  imports it differently: the lessons of an export imported before the cards were set up as above
-  are offered once again. So are lessons imported while Pleco lessons had text (a note and, for a
-  part, a table of its words): importing them keeps that text.
+In **Add Lessons**, pick the file with **Files** or **Import from**. **Language** decides what the
+cards become:
+
+| Language | Words are | Folder |
+| --- | --- | --- |
+| Mandarin Chinese (Mainland) | simplified, with pinyin | *Pleco* |
+| Mandarin Chinese (Taiwan) | traditional, with pinyin | *Pleco (Taiwan)* |
+| Cantonese | traditional, with Jyutping | *Pleco (Cantonese)* |
+
+The three are apart, with their own progress. Importing for one doesn't change the others.
+
+### Lessons
+
+Each category in Pleco becomes a lesson, in the same folders as in Pleco. Cards without a category
+are in *Uncategorized*. A card in two categories is in both lessons, and shares its progress.
+
+A category of more than 100 cards becomes a folder of lessons with 100 cards each, such as *Level
+7-9 (1–100)*, in Pleco's order. To sort them by how ready the words are to learn, use [Regroup
+words](../features/adding-lessons.md#regroup-words).
+
+### Words
+
+- **Meaning:** the senses of the first part of speech in Pleco's definition, up to about 80
+  characters.
+- **Notes:** the whole definition, laid out with its parts of speech, senses and examples. If you
+  edit the notes, you see it as text in a block that starts with ` ```pleco `.
+- **Other form:** the traditional or simplified form is on the card too, if it differs.
+- **Example sentences:** those in the definition that have the word in them. Their characters are as
+  Pleco has them.
+- **No definition:** the word is imported without a meaning, for you to fill in. The app names these
+  words before you import.
+
+### Cards
+
+A new word has one card turned on:
+
+- **Chinese ➔ English** if you have reviewed the word in Pleco, or if it has no meaning or no
+  example sentence.
+- **Otherwise** the usual one: English ➔ Chinese for verbs and adjectives, and Chinese ➔ English for
+  the rest.
+
+You can change this in the word's editor (see [Directions](../features/cards.md#directions)).
+
+### Progress
+
+With the XML, a card you reviewed in Pleco keeps its last review, when it is due, how hard it is,
+and how often you got it wrong. This goes to the word's Chinese ➔ English card.
+
+If you review a card in the app, it keeps the app's progress from then on. Reviews made in Pleco
+later are taken only for cards that you haven't reviewed in the app since.
+
+## Importing again
+
+Import a later export the same way. Lessons without changes are skipped, and the others are updated.
+
+- **Your cards** stay as you turned them on or off. One exception: a new English ➔ Chinese card that
+  has no meaning or sentence to show is turned off, if the word has another card on.
+- **Regrouped folders:** words are updated where they are now, and new ones go in the lesson
+  *Added*.
+- **After an update of the app**, lessons can be offered again, if the app now reads them better.
+
+## Cantonese
+
+<a id="pleco-cantonese"></a>A Pleco card can have a Cantonese reading beside its pinyin. Pleco
+exports it as Jyutping, even if it shows Yale.
+
+- **If Language is Cantonese**, only cards with a Cantonese reading are imported, and the app says
+  how many are left out. The words have their pinyin too.
+- **If Language is Mandarin**, the reading is the word's Jyutping. To be asked for it, turn on a
+  [reading card](reading-cards.md).
+
+Some things to know:
+
+- **Cards without the reading:** *Enable Cantonese*, in Pleco's *Language* settings, adds it only to
+  cards you make afterwards.
+- **Progress** counts reviews in Mandarin too, since Pleco doesn't say which language a card was
+  reviewed in.
+- **Examples** are often in standard Chinese, not Cantonese.
+- **If Pleco changes its XML**, the app may not find the readings. A Mandarin import still works
+  then, but a Cantonese one leaves the cards out.
+
+## The text format
+
+The text file has one card on each line: the word, a tab, its pinyin, a tab, and its definition. A
+line that starts with `//` is the category of the cards below it.
+
+```text
+// HSK 3.0 (2026)/Level 1
+学生[學生]	xue2sheng5	noun student
+看见[看見]	kan4//jian5	verb see
+```
+
+- **The traditional form** is in brackets after the word.
+- **Pinyin** can have tone numbers or tone marks. A Cantonese reading follows it in braces:
+  `xue2sheng5{hok6 saang1}`.
+- **Optional:** the traditional form, the pinyin and the definition.
+- **Skipped:** English to Chinese cards, which have only a word and a definition.
