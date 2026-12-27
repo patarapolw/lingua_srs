@@ -46,6 +46,7 @@ defaults:
   - { scope: { path: '' }, values: { layout: default } }
   - { scope: { path: index.md }, values: { title: Home, nav_order: 1 } }
   - { scope: { path: getting-started.md }, values: { title: Getting started, nav_order: 2 } }
+  - { scope: { path: installing.md }, values: { title: Installing and updating, nav_order: 1, parent: Getting started } }
   - { scope: { path: features.md }, values: { title: Features, nav_order: 3 } }
   - { scope: { path: features/adding-lessons.md }, values: { title: Adding lessons, nav_order: 1, parent: Features } }
   - { scope: { path: features/dictionaries.md }, values: { title: Lessons from dictionaries, nav_order: 2, parent: Features } }

@@ -6,10 +6,10 @@ To look around first, open the [web demo](https://lingua-srs.polv.cc/). It start
 
 ## Install
 
-- **Android**: download the APK from the [latest release](https://github.com/patarapolw/lingua_srs/releases/latest) and open it. Android asks you to allow the install, and Play Protect warns that it doesn't know the app: [step by step](release.md#on-the-phone).
-- **Windows** 10 or 11, 64-bit: download the zip from the [latest release](https://github.com/patarapolw/lingua_srs/releases/latest), extract it, and start `lingua_srs.exe`: [step by step](release.md#on-windows).
+- **Android**: download the APK from the [latest release](https://github.com/patarapolw/lingua_srs/releases/latest) and open it. Android asks you to allow the install, and Play Protect warns that it doesn't know the app: [step by step](installing.md#on-android).
+- **Windows** 10 or 11, 64-bit: download the zip from the [latest release](https://github.com/patarapolw/lingua_srs/releases/latest), extract it, and start `lingua_srs.exe`: [step by step](installing.md#on-windows).
 
-To update later, install the new version over the old one ([Android](release.md#updating), [Windows](release.md#updating-on-windows)). Don't uninstall first on Android: that deletes your lessons.
+To update later, install the new version over the old one ([Android](installing.md#updating-on-android), [Windows](installing.md#updating-on-windows)). Don't uninstall first on Android: that deletes your lessons.
 
 ## Add a lesson
 
