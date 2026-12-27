@@ -57,4 +57,6 @@ Your lessons and progress are only on your device. Save a backup now and then wi
 
 ## Get help
 
-*Help* in the lessons screen's ⋮ menu, and *Settings → About → Documentation*, open this website from the app. While the editor of **Add Lessons** is empty, *How to write a lesson* opens the [lesson format](lesson-format.md).
+*Help* in the lessons screen's ⋮ menu, and *Settings → About → Documentation*, open this website
+from the app. While the editor of **Add Lessons** is empty, *How to write a lesson* opens the
+[lesson format](lesson-format.md).
