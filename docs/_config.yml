@@ -84,6 +84,11 @@ defaults:
   - { scope: { path: website.md }, values: { title: Documentation website, nav_order: 4, parent: Development } }
   - { scope: { path: sync-guide.md }, values: { title: Using sync (not released), nav_order: 5, parent: Development } }
   - { scope: { path: sync.md }, values: { title: How sync works, nav_order: 6, parent: Development } }
+  - { scope: { path: sync/accounts.md }, values: { title: Accounts and keys, nav_order: 1, parent: How sync works, grand_parent: Development } }
+  - { scope: { path: sync/records.md }, values: { title: Records, nav_order: 2, parent: How sync works, grand_parent: Development } }
+  - { scope: { path: sync/engine.md }, values: { title: How a sync runs, nav_order: 3, parent: How sync works, grand_parent: Development } }
+  - { scope: { path: sync/worker-api.md }, values: { title: Worker API, nav_order: 4, parent: How sync works, grand_parent: Development } }
+  - { scope: { path: sync/server.md }, values: { title: The sync server, nav_order: 5, parent: How sync works, grand_parent: Development } }
   - { scope: { path: admin.md }, values: { title: Sync server administration, nav_order: 7, parent: Development } }
   # Pages that moved: each only links to its new place.
   - { scope: { path: lesson-examples.md }, values: { title: Lesson examples (moved), nav_exclude: true, search_exclude: true } }

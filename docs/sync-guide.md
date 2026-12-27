@@ -11,7 +11,7 @@ cp env.example.json env.json    # then put the server address in it
 flutter build apk --dart-define-from-file=env.json
 ```
 
-[sync.md](sync.md#server-address) has the other build commands and editor configurations. To run your own server, see "Running your own" in the same file.
+[Server address](sync/server.md#server-address) has the other build commands and editor configurations. To run your own server, see [Running your own](sync/server.md#running-your-own).
 
 ## Create an account
 

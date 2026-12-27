@@ -116,8 +116,8 @@ class SyncException implements Exception {
   String toString() => message;
 }
 
-/// Talks to the sync Worker described in `docs/sync.md`. The account is
-/// identified by HTTP Basic credentials: the [email] and an [authKey] derived
+/// Talks to the sync Worker described in `docs/sync/worker-api.md`. The account
+/// is identified by HTTP Basic credentials: the [email] and an [authKey] derived
 /// from the password on the device, never the password itself. Network
 /// failures (`http.ClientException`, `TimeoutException`) are left to the
 /// caller.

@@ -15,8 +15,8 @@ import 'package:unorm_dart/unorm_dart.dart' as unorm;
 ///
 /// The password is never sent to the server as it is. It is the root of the
 /// keys that authenticate the device and encrypt its data (see
-/// `docs/sync.md`). Sign-in therefore accepts any non-empty password; the
-/// password rules apply when an account is created.
+/// `docs/sync/accounts.md`). Sign-in therefore accepts any non-empty
+/// password; the password rules apply when an account is created.
 class SyncPairing {
   static const scheme = 'linguasrs';
   static const host = 'sync';
