@@ -119,7 +119,7 @@ A word goes in the first of these groups that fits:
 
 1. *Reviewed*: a card of the word has been reviewed.
 2. *Seen*: the word is new, but was in a sentence that a review card has shown (see
-   [Seen sentences](review.md#new-and-due-cards)).
+   [Seen sentences](review.md#seen-sentences)).
 3. The rest depends on the language:
    - **Chinese** goes by the characters you know: all of them (*Ready*), some (*Some known*) or none
      (*New characters*). You know a character once a word with it has been reviewed, in any lesson
