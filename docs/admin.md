@@ -1,5 +1,7 @@
 # Sync server administration
 
+> For whoever runs a sync server. Sync isn't in the released app ([Using sync](sync-guide.md#before-you-start)).
+
 Operator tasks for the Cloudflare Worker and its D1 database (see [sync.md](sync.md)). Run these from `worker/`. The database name is the `database_name` in `worker/wrangler.jsonc` (`lingua-srs-sync` below). Add `--remote` to act on the deployed database; without it, wrangler uses the local development database.
 
 Passwords are never stored on the server, so an admin cannot read or reset them. The server keeps only a hash of the derived auth key.

@@ -2,7 +2,7 @@
 
 [VitePress](https://vitepress.dev) can be used as an editing tool for lessons: its dev server shows each lesson as a page while you write it on a computer. The app does not need it and nothing has to be published; see [Editing lessons outside the app](lesson-format.md#editing-lessons-outside-the-app) for how the two fit together.
 
-Out of the box, VitePress does not know the tags the app's reader renders. The theme in [`vitepress-theme/`](vitepress-theme) adds them to the preview, each made to show what the app shows:
+Out of the box, VitePress does not know the tags the app's reader renders. The theme in [`vitepress-theme/`](https://github.com/patarapolw/lingua_srs/tree/main/docs/vitepress-theme) adds them to the preview, each made to show what the app shows:
 
 | In a lesson | In the app, and in the preview with this theme |
 | --- | --- |
@@ -24,7 +24,7 @@ cp -r path/to/lingua_srs/docs/vitepress-theme lessons/.vitepress/theme
 npx vitepress dev lessons
 ```
 
-VitePress loads `.vitepress/theme/index.js` by itself. If you already have a theme, copy the `components/` folder and `lesson.css` next to it, and add the `app.component(...)` lines and the CSS import from [`index.js`](vitepress-theme/index.js) to your own.
+VitePress loads `.vitepress/theme/index.js` by itself. If you already have a theme, copy the `components/` folder and `lesson.css` next to it, and add the `app.component(...)` lines and the CSS import from [`index.js`](https://github.com/patarapolw/lingua_srs/blob/main/docs/vitepress-theme/index.js) to your own.
 
 The app does not look into `.vitepress/`, `node_modules/` or `.git/`, and imports only lesson files: Markdown with `vocabulary:` in its frontmatter, or with no frontmatter and a `## Vocabulary` section (see [Vocabulary sections](lesson-format.md#vocabulary-sections)). So the folder can be imported as it is, also when `package.json` and `node_modules/` are inside it, and a page such as `index.md` stays out as long as it has frontmatter without `vocabulary:` or no `## Vocabulary` section.
 

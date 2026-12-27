@@ -77,12 +77,12 @@ Mandarin, Cantonese, Spanish, French, German, Italian, Portuguese, Russian and V
 
 The app's own code is under the [MIT License](LICENSE).
 
-## Docs
+## [Docs](https://patarapolw.github.io/lingua_srs/)
 
-- [Features](docs/features.md), and [where AI-made content is used](docs/ai-content.md)
-- [Lesson format](docs/lesson-format.md)
-- [Keyboard shortcuts](docs/hotkeys.md)
+- [Getting started](docs/getting-started.md), and all the [features](docs/features.md)
+- [Lesson format](docs/lesson-format.md), and [where AI-made content is used](docs/ai-content.md)
+- [Keyboard shortcuts](docs/hotkeys.md), and [leeches](docs/leeches.md)
 - [Feedback and testing](docs/feedback.md): what helps, and what the app records
 - [Privacy policy](docs/privacy-policy.md)
-- [Architecture](docs/architecture.md), and [building a release](docs/release.md)
+- [Development](docs/development.md): [architecture](docs/architecture.md), [building a release](docs/release.md), the web demo and this website
 - [AGENTS.md](AGENTS.md): conventions for contributors and coding agents

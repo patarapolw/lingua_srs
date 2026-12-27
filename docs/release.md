@@ -87,7 +87,7 @@ On Windows, set up as in [What the build needs](#what-the-build-needs), from the
 powershell -ExecutionPolicy Bypass -File tool\package_windows.ps1
 ```
 
-[`tool/package_windows.ps1`](../tool/package_windows.ps1):
+[`tool/package_windows.ps1`](https://github.com/patarapolw/lingua_srs/blob/main/tool/package_windows.ps1):
 
 - runs `flutter clean` first, since icons added since the last build otherwise ship blank (#124);
 - builds with `flutter build windows --release`, `GIT_DESCRIBE` and `GIT_BRANCH`, and never with `env.json`, since release builds leave sync out;

@@ -1,0 +1,9 @@
+<link rel="icon" type="image/png" href="{{ '/images/favicon.png' | relative_url }}">
+<link rel="stylesheet" media="(prefers-color-scheme: dark)" href="{{ '/assets/css/just-the-docs-dark.css' | relative_url }}">
+<script>
+  // lunr trims every character outside a-z and 0-9 from a word's ends, which
+  // leaves nothing of a Korean, Chinese or Japanese one. Trim punctuation only.
+  lunr.trimmer = (token) =>
+    token.update((s) => s.replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, ''));
+  lunr.Pipeline.registerFunction(lunr.trimmer, 'trimmerAnyLanguage');
+</script>

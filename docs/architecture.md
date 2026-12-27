@@ -1,6 +1,6 @@
 # Architecture
 
-The source layout, folder by folder. Each Dart file says what it is for in the doc comment at its top. Lesson file syntax lives in [lesson-format.md](lesson-format.md); where new code and tests go is in [AGENTS.md](../AGENTS.md).
+The source layout, folder by folder. Each Dart file says what it is for in the doc comment at its top. Lesson file syntax lives in [lesson-format.md](lesson-format.md); where new code and tests go is in `AGENTS.md`, at the repository's root.
 
 ```
 lingua_srs/
@@ -67,9 +67,12 @@ lingua_srs/
 │   ├── wiktionary/                    # Converts Wiktionary's words of nine languages for the apps, at a deploy after they change; see web-demo.md
 │   └── web_demo/                      # Cloudflare config the web demo deploys with; see web-demo.md
 ├── assets/demo/                       # Sample lessons the web demo starts with; see web-demo.md
-├── docs/                              # These documents; vitepress-theme/ previews lessons (vitepress.md)
+├── docs/                              # These documents, published as a website by Jekyll (website.md); _config.yml has its sidebar
+│   ├── features/                      # What the app does, a page per topic; features.md lists them
+│   ├── images/                        # Screenshots for the README and the website
+│   └── vitepress-theme/               # Previews lessons while writing them (vitepress.md); not part of the website
 ├── web/                               # Web build (the demo): index.html, manifest and icons
 ├── android/, ios/, macos/             # Platform projects
 ├── linux/, windows/                   # Desktop projects; their runners bring an open window forward on a second start
-└── .github/workflows/                 # CI: ci.yml on every push, desktop.yml when platform code changes
+└── .github/workflows/                 # CI: ci.yml on every push, desktop.yml when platform code changes, docs.yml publishes the website
 ```

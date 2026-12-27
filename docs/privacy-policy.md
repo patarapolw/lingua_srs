@@ -1,10 +1,10 @@
 # LinguaSRS privacy policy
 
-Effective date: 26 December 2026
+Effective date: 27 December 2026
 
-This policy explains what the LinguaSRS app and its optional sync server do with your data. It covers the app on Android, released as APKs on GitHub Releases, the [web demo](#web-demo) and the hosted sync server. Sync is not in the released app yet. Where the app behaves differently on other platforms, this policy says so, for builds made from the source code.
+This policy explains what the LinguaSRS app and its optional sync server do with your data. It covers the app on Android and Windows, released on GitHub Releases, the [web demo](#web-demo), the [documentation website](#documentation-website) and the hosted sync server. Sync is not in the released app yet. Where the app behaves differently on other platforms, this policy says so, for builds made from the source code.
 
-In short: your lessons and progress stay on your device. Nothing leaves it unless you use a feature that needs the internet, such as sync, AI chats, online voices or lessons that load media from the web. On Android, the app also asks GitHub once a day whether a new version is out, which you can turn off. The app has no ads, no analytics and no crash reporting. The [web demo](#web-demo) has no ads either, but Cloudflare counts its visits. If you use sync, the server stores your email address and your data in a form only your devices can decrypt.
+In short: your lessons and progress stay on your device. Nothing leaves it unless you use a feature that needs the internet, such as sync, AI chats, online voices or lessons that load media from the web. On Android and Windows, the app also asks GitHub once a day whether a new version is out, which you can turn off. The app has no ads, no analytics and no crash reporting. The [web demo](#web-demo) has no ads either, but Cloudflare counts its visits. If you use sync, the server stores your email address and your data in a form only your devices can decrypt.
 
 ## Who is responsible
 
@@ -136,9 +136,15 @@ The web demo at <https://lingua-srs.polv.cc/> is the app in a browser, without s
 - **Fonts.** To show code, and characters such as Korean, Chinese or Japanese, the demo downloads fonts from Google Fonts (fonts.googleapis.com and fonts.gstatic.com), which receives your IP address and the usual request details. For those characters, it asks only for the font files that have them, so the requests can hint at which languages and characters your lessons use. The text itself is not sent. [Google privacy policy](https://policies.google.com/privacy)
 - **Media in lessons** is loaded as described under [Media in lessons](#media-in-lessons).
 
+## Documentation website
+
+The documentation website at <https://patarapolw.github.io/lingua_srs/>, which this policy is published on, is a set of plain pages. It has no account, forms, ads or analytics, sets no cookies and stores nothing in your browser. Its search runs in your browser: what you type is not sent anywhere.
+
+GitHub hosts it with GitHub Pages. Like any web host, GitHub receives your IP address and the usual request details when your browser loads a page, and it logs visitors' IP addresses for security ([GitHub Pages data collection](https://docs.github.com/en/pages/getting-started-with-github-pages/what-is-github-pages#data-collection)). We don't get these logs. [GitHub privacy statement](https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement)
+
 ## No ads or tracking
 
-The app contains no advertising, no analytics and no crash reporting. The web demo has no advertising or crash reporting either; its only analytics are the [visit statistics](#web-demo) above. Neither tracks you across apps or websites, and neither sells or shares your data for advertising.
+The app contains no advertising, no analytics and no crash reporting. The web demo has no advertising or crash reporting either; its only analytics are the [visit statistics](#web-demo) above. The documentation website has none of these. None of them tracks you across apps or websites, or sells or shares your data for advertising.
 
 ## How long data is kept
 
@@ -189,7 +195,7 @@ LinguaSRS is not directed at children, and we do not knowingly collect data from
 
 ## Changes to this policy
 
-If this policy changes, the new version is published at the same address with a new effective date at the top.
+If this policy changes, the new version is published at the same address, <https://patarapolw.github.io/lingua_srs/privacy-policy.html>, with a new effective date at the top. Earlier versions are in the [page's history](https://github.com/patarapolw/lingua_srs/commits/main/docs/privacy-policy.md).
 
 ## Contact
 

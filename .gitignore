@@ -69,3 +69,10 @@ app.*.map.json
 /worker/.dev.vars
 /worker/wrangler.jsonc
 /web_test/node_modules/
+
+# Documentation website (docs/website.md)
+/docs/.bundle/
+/docs/.jekyll-cache/
+/docs/.sass-cache/
+/docs/_site/
+/docs/vendor/

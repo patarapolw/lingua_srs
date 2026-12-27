@@ -1,0 +1,13 @@
+// The app's indigo for links, lighter on the dark theme, which follows the
+// system's setting (_includes/head_custom.html).
+$accent: if($color-scheme == dark, #a9b4f5, #3f51b5);
+
+a,
+.site-title,
+.nav-list .nav-list-item .nav-list-link.active {
+  color: $accent;
+}
+
+.main-content img {
+  border-radius: 8px;
+}

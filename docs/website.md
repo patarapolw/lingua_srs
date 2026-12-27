@@ -1,0 +1,33 @@
+# Documentation website
+
+The files in `docs/` are published at <https://patarapolw.github.io/lingua_srs/> with GitHub Pages (#273). [Jekyll](https://jekyllrb.com/) builds them, with the [Just the Docs](https://just-the-docs.com/) theme for the sidebar and search. The same files are read on GitHub, so they stay plain Markdown without front matter.
+
+## Adding or moving a page
+
+- Give the page a title and a place in the sidebar under `defaults` in `docs/_config.yml`. `test/repo/docs_test.dart` fails for a page without one.
+- Link other pages by their file (`release.md#on-windows`): the site turns the link into the page's address. Link files outside `docs/` by their full GitHub address, since the site doesn't have them.
+- **Don't move or rename `privacy-policy.md`, or its heading *Delete your account and data*.** Its address is in the policy itself, and is the one to give Google Play (#269). Other pages' addresses and headings may be linked from outside too: when moving one, leave a page or line in its place that links to the new one.
+- Don't write double curly braces, or a curly brace with a percent sign: Jekyll reads them as template code, even in code blocks. The same test refuses them.
+- Heading anchors are the ones GitHub makes (`docs/_plugins/heading_ids.rb`), so a link to a heading works in both places.
+
+## Building it
+
+With Ruby 3.3 and Bundler, in `docs/`:
+
+```sh
+bundle install
+bundle exec jekyll serve    # http://127.0.0.1:4000/lingua_srs/
+```
+
+To check every link between pages, headings and images, as CI does:
+
+```sh
+bundle exec jekyll build -d ../build/site/lingua_srs
+bundle exec htmlproofer ../build/site --disable-external --no-enforce-https --allow-missing-href
+```
+
+## Publishing it
+
+`.github/workflows/docs.yml` builds the site and checks its links on every pull request that changes `docs/`, and publishes it from `main`. It is apart from `ci.yml`, so a change to the docs doesn't wait for the app's tests.
+
+Set up once: in the repository's *Settings → Pages*, choose **GitHub Actions** as the source. Until then the workflow's `deploy` job fails. Then run it with *Actions → Docs website → Run workflow*.
