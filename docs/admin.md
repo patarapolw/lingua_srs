@@ -55,7 +55,7 @@ npm run deploy
 
 ## Serve sync from your own domain
 
-The Worker does not count failed sign-ins or recovery attempts: counting them would spend D1 writes (see "Staying inside the free plans" in [sync.md](sync.md#staying-inside-the-free-plans)). A Cloudflare rate limiting rule does it instead (#130). Such rules only apply to traffic through a domain on your Cloudflare account, not to the `workers.dev` address, so the Worker has to move to your own domain first, and the `workers.dev` address has to be turned off. Do the steps in this order. `sync.example.com` stands for your hostname; it goes in the git-ignored `wrangler.jsonc` and `env.json`, never in git.
+The Worker does not count failed sign-ins or recovery attempts: counting them would spend D1 writes (see "Staying inside the free plans" in [Staying inside the free plans](sync/server.md#staying-inside-the-free-plans)). A Cloudflare rate limiting rule does it instead (#130). Such rules only apply to traffic through a domain on your Cloudflare account, not to the `workers.dev` address, so the Worker has to move to your own domain first, and the `workers.dev` address has to be turned off. Do the steps in this order. `sync.example.com` stands for your hostname; it goes in the git-ignored `wrangler.jsonc` and `env.json`, never in git.
 
 Every request with credentials checks the password, so a guess can be made on any authenticated path, not only `GET /v1/account` (signing in). The paths an attacker can guess on are:
 
@@ -97,7 +97,7 @@ In the dashboard, open the domain, then **Security** → **WAF** → **Rate limi
 
 What a plan includes (how many rules, which periods, timeouts and matching operators) differs between plans and changes; check Cloudflare's [rate limiting rules documentation](https://developers.cloudflare.com/waf/rate-limiting-rules/) for yours. The free plan allows one rate limiting rule, so it has to cover all of `/v1/`:
 
-- One rule on all of `/v1/`: 20 requests per 10 seconds per IP, blocked for 10 seconds (or the shortest timeout offered). This is what the hosted server uses. A sync usually makes a few requests. A first sync of a large library makes more: it pulls 500 records a request and pushes up to 100 records or packs a request (see [sync.md](sync.md#packs)). The limit slows guessing to about two a second per address. A first sync that passes it is blocked now and then, waits each block out and goes on (#438), so it takes longer but finishes.
+- One rule on all of `/v1/`: 20 requests per 10 seconds per IP, blocked for 10 seconds (or the shortest timeout offered). This is what the hosted server uses. A sync usually makes a few requests. A first sync of a large library makes more: it pulls 500 records a request and pushes up to 100 records or packs a request (see [Packs](sync/records.md#packs)). The limit slows guessing to about two a second per address. A first sync that passes it is blocked now and then, waits each block out and goes on (#438), so it takes longer but finishes.
 - Only on a plan that allows a second rule: a stricter one on the paths that have no regular use, for example 5 requests per 10 seconds per IP on URI Path starting with `/v1/accounts` (signup, confirmation and both recovery steps; it does not match `/v1/account`, which syncing uses) and on `/v1/pairings/`. This is an untested suggestion; the free plan cannot have it.
 
 People behind one shared address (an office, a school, mobile carrier NAT) count as one IP. A blocked request gets HTTP 429 from Cloudflare instead of the Worker's answer. The app waits for the block to end (the `Retry-After` it gives, or 11 seconds) and sends the request again, up to three times; only then does it report that sync failed, and it tries again at its next sync. If legitimate users are blocked, look at **Security** → **Events** and raise the numbers.
@@ -106,7 +106,7 @@ The rule only sees requests to `sync.example.com`. Until step 4, anyone can stil
 
 ### 3. Rebuild the app with the new address, and update every device
 
-Set `SYNC_ENDPOINT` in `env.json` to `https://sync.example.com` and build every platform again (see [sync.md](sync.md#server-address)). Ship the new builds and update every device you care about before step 4: both addresses reach the same Worker and database until then, so updated and not yet updated devices keep syncing with each other.
+Set `SYNC_ENDPOINT` in `env.json` to `https://sync.example.com` and build every platform again (see [Server address](sync/server.md#server-address)). Ship the new builds and update every device you care about before step 4: both addresses reach the same Worker and database until then, so updated and not yet updated devices keep syncing with each other.
 
 What happens on a device that is already signed in:
 
@@ -163,7 +163,7 @@ The exit code is 1 while an error-level finding remains, so the script can run o
 
 ### What it checks
 
-The server cannot read synced data: record ids are keyed hashes and their contents are encrypted (see [sync.md](sync.md#records)). So the script cannot see duplicate lessons, missing parts of a split record, or anything else about what a record holds; only the account owner's app can. It checks what sync itself relies on.
+The server cannot read synced data: record ids are keyed hashes and their contents are encrypted (see [Records](sync/records.md)). So the script cannot see duplicate lessons, missing parts of a split record, or anything else about what a record holds; only the account owner's app can. It checks what sync itself relies on.
 
 | Check | Level | Repair |
 | --- | --- | --- |
@@ -178,7 +178,7 @@ The server cannot read synced data: record ids are keyed hashes and their conten
 | `stale_unconfirmed`: unconfirmed signups older than 7 days. | cleanup | Deletes them, with their codes. The Worker would do this at the next signup. |
 | `expired_email_codes`, `expired_pairing_invites`, `old_usage`: rows that can no longer be used. | cleanup | Deletes them. The Worker drops them lazily too. |
 
-Records of kind `pack` each hold many records: a large push, such as a first sync, sends them so a whole library fits the daily limit (see [sync.md](sync.md#packs)). The app never changes or deletes a pack, so packs stay on the server after their records change. A pack can also hold deletions; the deleted records' old rows then stay as they were, not emptied, and `--stats` doesn't count them as deleted. That is expected; `--stats` counts the packs.
+Records of kind `pack` each hold many records: a large push, such as a first sync, sends them so a whole library fits the daily limit (see [Packs](sync/records.md#packs)). The app never changes or deletes a pack, so packs stay on the server after their records change. A pack can also hold deletions; the deleted records' old rows then stay as they were, not emptied, and `--stats` doesn't count them as deleted. That is expected; `--stats` counts the packs.
 
 ### Let an account finish syncing today
 

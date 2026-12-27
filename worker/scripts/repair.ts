@@ -2,7 +2,7 @@
 // Used by scripts/d1-repair.ts (see docs/admin.md) and by test/repair.test.ts.
 //
 // The server cannot read records: their ids are keyed hashes and their data
-// is encrypted (docs/sync.md, "Records"). So nothing here looks at what a
+// is encrypted (docs/sync/records.md). So nothing here looks at what a
 // record holds, such as duplicate lessons or a split record's parts; only a
 // device with the data key can. These checks are about what sync itself
 // relies on: the pull cursor, the shape of each row, and rows left behind.
@@ -311,7 +311,7 @@ export interface AccountStats {
   max_seq: number | null;
   bytes: number;
   last_updated_at: number | null;
-  /** Records of kind `pack`, each holding many records (docs/sync.md, "Packs"). */
+  /** Records of kind `pack`, each holding many records (docs/sync/records.md, "Packs"). */
   packs: number;
   /** Records written today (UTC), as counted against MAX_WRITES_PER_DAY. */
   writes_today: number;

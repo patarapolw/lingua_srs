@@ -1,7 +1,7 @@
 import 'dart:math';
 
 /// A recovery code: a random secret that unlocks the account's data key
-/// without the password (see "Recovery code" in `docs/sync.md`).
+/// without the password (see "Recovery code" in `docs/sync/accounts.md`).
 ///
 /// The secret is [secretLength] random bytes (160 bits), written in Crockford
 /// base32 as 32 characters in groups of 4, such as `7K3M-…`. It is shown once,

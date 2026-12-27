@@ -18,7 +18,7 @@ import '../../models/vocab_split_record.dart';
 
 /// One record the app syncs: its kind and its id on this device. The id the
 /// server sees is a keyed hash of these, made when the record is encrypted.
-/// See "Records" in `docs/sync.md`.
+/// See `docs/sync/records.md`.
 class SyncRecordKey {
   const SyncRecordKey(this.kind, this.localId);
 
@@ -50,7 +50,7 @@ class SyncRecordKey {
   String toString() => storageKey;
 }
 
-/// The record kinds, as named in `docs/sync.md`.
+/// The record kinds, as named in `docs/sync/records.md`.
 abstract final class SyncKinds {
   static const lesson = 'lesson';
   static const lessonMarkdown = 'lesson_md';
@@ -91,7 +91,8 @@ abstract final class SyncKinds {
   static const languageAiInstructions = 'language_ai_instructions';
 
   /// Many records in one server record, written for a large push such as a
-  /// first sync (see "Packs" in `docs/sync.md`). Never a record of the app.
+  /// first sync (see "Packs" in `docs/sync/records.md`). Never a record of the
+  /// app.
   static const pack = 'pack';
 
   /// Kept when nothing uses them any more: whether a word is still used

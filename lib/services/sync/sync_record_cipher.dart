@@ -22,8 +22,8 @@ class SyncDataKey {
   final Uri endpoint;
   final String email;
 
-  /// Identifies the account the key belongs to (see `docs/sync.md`); null
-  /// from a Worker that does not send it.
+  /// Identifies the account the key belongs to (see `docs/sync/accounts.md`);
+  /// null from a Worker that does not send it.
   final int? createdAt;
   final List<int> key;
 
@@ -150,10 +150,10 @@ class SyncPack extends SyncPayload {
   final List<SyncPackEntry> entries;
 }
 
-/// Encrypts records for the server and decrypts them, as "Records" in
-/// `docs/sync.md` describes: AES-256-GCM over gzip(JSON) with the data key,
-/// the kind and server id as associated data, and server ids that are keyed
-/// hashes of the local ids.
+/// Encrypts records for the server and decrypts them, as
+/// `docs/sync/records.md` describes: AES-256-GCM over gzip(JSON) with the data
+/// key, the kind and server id as associated data, and server ids that are
+/// keyed hashes of the local ids.
 class SyncRecordCipher {
   SyncRecordCipher._(this._dataKey, this._idKey);
 
