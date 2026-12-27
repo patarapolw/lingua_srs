@@ -102,7 +102,10 @@ The web demo at <https://lingua-srs.polv.cc/> is the app in a browser. It has no
   - **What it doesn't:** your lessons, words, progress, AI chats or DeepSeek key. Cloudflare says that the script stores nothing in your browser and reads nothing stored there, cookies included, that it does not fingerprint visitors, and that your IP address is discarded and not stored with the statistics ([what the script collects](https://developers.cloudflare.com/speed/observatory/rum-beacon/)).
   - **Who is left out:** visitors in the European Economic Area, the United Kingdom and Switzerland, going by the location Cloudflare estimates from the IP address.
   - **To opt out** elsewhere, block static.cloudflareinsights.com, for example with a content blocker. The demo works the same without it.
-- **AI features** work as in the app, with your own DeepSeek API key: your browser sends each request straight to DeepSeek, with the content listed under [DeepSeek](#deepseek-ai-features-optional). We never see it. The key is kept in the browser's storage for the demo's site, encrypted, but together with the key that decrypts it, so anyone who can use that browser can use your key. *Remove API key* (the bin beside the key in *Settings → AI features*) or clearing the site's data deletes it. Backups leave it out.
+- **AI features** work as in the app, with your own DeepSeek API key: your browser sends each request straight to DeepSeek, with the content listed under [DeepSeek](#deepseek-ai-features-optional). We never see it. Backups leave the key out.
+  - **Where the key is kept:** only in the open tab, until you close or reload it, unless you tick *Remember the key in this browser*. It is then kept in the browser's storage for the demo's site, encrypted, but together with the key that decrypts it, so anyone who can use that browser can use your key. A key saved before this choice was added stays saved until you remove it.
+  - **To delete a remembered key**, untick the box and save, use *Remove API key* (the bin beside the key in *Settings → AI features*), or clear the site's data.
+  - **DeepSeek's terms** say not to expose an API key in a browser. Whether to use yours in the web demo is your choice; the app keeps it in the device's secure storage.
 - **Text-to-speech** uses your browser's voices (the Web Speech API), not Google Translate. Some browsers offer online voices that send the text to their provider, such as Google's voices in Chrome. That is handled by your browser.
 - **Fonts.** To show code, and characters such as Korean, Chinese or Japanese, the demo downloads fonts from Google Fonts (fonts.googleapis.com and fonts.gstatic.com), which receives your IP address and the usual request details. For those characters, it asks only for the font files that have them, so the requests can hint at which languages and characters your lessons use. The text itself is not sent. [Google privacy policy](https://policies.google.com/privacy)
 - **Media in lessons** is loaded as described under [Media in lessons](#media-in-lessons).
@@ -139,7 +142,7 @@ If you have a sync account, see [Delete your account and data](#delete-your-acco
 
 ## Security
 
-- On the device, the DeepSeek key is kept in the system's secure storage. The web demo keeps it in the browser: see [Web demo](#web-demo).
+- On the device, the DeepSeek key is kept in the system's secure storage. The web demo keeps it in the open tab, or in the browser if you choose: see [Web demo](#web-demo).
 - Requests to DeepSeek, GitHub, Google and the dictionaries' site use HTTPS. Audio and images in lessons are loaded from the address the lesson gives, which can be plain `http://`.
 - Lessons, chats and backup files on your device are not encrypted by the app, so anyone who can open them can read them.
 
