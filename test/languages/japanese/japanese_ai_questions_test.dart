@@ -46,7 +46,8 @@ void main() {
   const kanji = ['Kanji'];
   const politeness =
       'What politeness level is this sentence in? Show the other levels.';
-  const parts = 'What are the parts of "食", and how can I remember it?';
+  const components =
+      'What are the components of "食", and how can I remember it?';
   const readings =
       'Which common words use the on\'yomi of "食", and which its kun\'yomi?';
   const lookAlikes = 'Which kanji look like "食", and how do I tell them apart?';
@@ -113,7 +114,7 @@ void main() {
   group('a kanji entry', () {
     test('starts a chat with its own questions, not a word\'s', () {
       expect(first('食', categories: kanji), [
-        parts,
+        components,
         readings,
         lookAlikes,
         quiz,
@@ -122,13 +123,13 @@ void main() {
 
     test('with a sentence, is asked about it after its own questions', () {
       expect(first('食', categories: kanji, hasSentence: true), [
-        parts,
+        components,
         readings,
         lookAlikes,
         "Break down this sentence's grammar.",
       ]);
       expect(followUps('食', categories: kanji, hasSentence: true), [
-        parts,
+        components,
         readings,
         lookAlikes,
         AiQuestionSuggestions.sentenceExpressions,
@@ -143,9 +144,9 @@ void main() {
         [' 漢字 '],
         ['nouns', 'Kanji'],
       ]) {
-        expect(first('食', categories: categories).first, parts);
+        expect(first('食', categories: categories).first, components);
       }
-      expect(first('食', categories: ['nouns']), isNot(contains(parts)));
+      expect(first('食', categories: ['nouns']), isNot(contains(components)));
     });
 
     test('More… lists every one of its questions and no word question', () {
@@ -158,7 +159,7 @@ void main() {
           categories: kanji,
         ),
         [
-          parts,
+          components,
           readings,
           lookAlikes,
           "Break down this sentence's grammar.",
@@ -182,7 +183,7 @@ void main() {
       );
       expect(first('食', categories: kanji, taps: taps), [
         lookAlikes,
-        parts,
+        components,
         readings,
         quiz,
       ]);
@@ -217,7 +218,7 @@ void main() {
         language: 'ja',
         subject: '食',
         meaningLanguage: 'en',
-        question: parts,
+        question: components,
         answer: 'A roof over food.',
         asked: const [],
         categories: categories,

@@ -1677,7 +1677,7 @@ class _AiDiscussionDialogState extends State<AiDiscussionDialog> {
                                   ? 'Ask a follow-up…'
                                   : widget.lesson != null
                                   ? 'Ask about this lesson…'
-                                  : 'Ask about the $_entryKind or sentence…',
+                                  : 'Ask about the ${_entryKind == 'word' ? 'vocabulary' : _entryKind} or sentence…',
                             ),
                             onSubmitted: (_) => _sendQuestion(),
                           ),

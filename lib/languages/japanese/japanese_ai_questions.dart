@@ -117,9 +117,9 @@ class JapaneseAiQuestions extends LanguageAiQuestions {
       'Quiz me on "$word" in sentences, 3 questions.';
 }
 
-/// What a kanji on its own gets in AI chats (#639): questions about its parts,
-/// its readings and the kanji that look like it, in place of those about a
-/// word.
+/// What a kanji on its own gets in AI chats (#639): questions about its
+/// components, its readings and the kanji that look like it, in place of those
+/// about a word.
 class JapaneseKanjiAiQuestions extends JapaneseAiQuestions {
   const JapaneseKanjiAiQuestions();
 
@@ -130,7 +130,7 @@ class JapaneseKanjiAiQuestions extends JapaneseAiQuestions {
   String entryInstructions(String word) =>
       '"$word" is a kanji the learner studies on its own, not a word, and '
       'its saved meaning is the meaning of the character. Answer about the '
-      "kanji: its meaning, its parts, its on'yomi and kun'yomi, and the "
+      "kanji: its meaning, its components, its on'yomi and kun'yomi, and the "
       'words written with it. Never call it a word, even if a word is '
       'written with it alone. In an example sentence, it is usually part of '
       'a longer word: name that word and say what the kanji adds to it. '
@@ -140,7 +140,7 @@ class JapaneseKanjiAiQuestions extends JapaneseAiQuestions {
   @override
   String get practicalFocus =>
       'The learner is studying a kanji on its own, not a word. Favor what '
-      'helps to know it: its meaning, its parts, common words that use its '
+      'helps to know it: its meaning, its components, common words that use its '
       "on'yomi and its kun'yomi, and kanji that are easy to confuse with it.";
 
   @override
@@ -153,7 +153,7 @@ class JapaneseKanjiAiQuestions extends JapaneseAiQuestions {
 
   @override
   List<String> ownFirstQuestions(String word) => [
-    'What are the parts of "$word", and how can I remember it?',
+    'What are the components of "$word", and how can I remember it?',
     'Which common words use the on\'yomi of "$word", and which its '
         "kun'yomi?",
     'Which kanji look like "$word", and how do I tell them apart?',

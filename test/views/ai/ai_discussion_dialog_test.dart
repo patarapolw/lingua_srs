@@ -348,8 +348,8 @@ void main() {
   });
 
   group('a kanji entry (#639)', () {
-    final parts = find.text(
-      'What are the parts of "食", and how can I remember it?',
+    final components = find.text(
+      'What are the components of "食", and how can I remember it?',
     );
     final wordMnemonic = find.text(AiQuestionSuggestions.mnemonic('食'));
 
@@ -371,19 +371,19 @@ void main() {
           size: size,
         );
         expect(tester.takeException(), isNull);
-        expect(parts, findsOneWidget);
+        expect(components, findsOneWidget);
         expect(wordMnemonic, findsNothing);
         expect(
           find.text('Ask a question about this kanji or sentence.'),
           findsOneWidget,
         );
         expect(find.text('Ask about the kanji or sentence…'), findsOneWidget);
-        await tester.ensureVisible(parts);
+        await tester.ensureVisible(components);
         await tester.pumpAndSettle();
-        await tester.tap(parts);
+        await tester.tap(components);
         await tester.pump();
         final field = tester.widget<TextField>(find.byType(TextField));
-        expect(field.controller!.text, contains('parts of "食"'));
+        expect(field.controller!.text, contains('components of "食"'));
       });
     }
 
@@ -398,10 +398,14 @@ void main() {
         targetLanguage: 'ja',
         categories: const ['nouns'],
       );
-      expect(parts, findsNothing);
+      expect(components, findsNothing);
       expect(wordMnemonic, findsOneWidget);
       expect(
         find.text('Ask a question about this word or sentence.'),
+        findsOneWidget,
+      );
+      expect(
+        find.text('Ask about the vocabulary or sentence…'),
         findsOneWidget,
       );
     });

@@ -4,7 +4,7 @@
 
 import { expect, fill } from '../../../support/app.mjs';
 
-const parts = /What are the parts of "行"/;
+const components = /What are the components of "行"/;
 
 /// Answers the AI's requests here, so nothing is sent: a chat's answer is
 /// streamed, and the questions it suggests come as JSON.
@@ -84,11 +84,11 @@ async function kanji(app) {
   await fakeDeepSeek(app);
   await saveKey(app);
   await openChat(app, '行', 'kanji');
-  await app.text(parts);
+  await app.text(components);
   await app.text('Ask a question about this kanji or sentence.');
   await app.shot('new-chat');
   await fits(app);
-  await app.tap(parts);
+  await app.tap(components);
   await app.tap('Send question', { settle: 2500 });
   // Open on a wide window, collapsed on a phone.
   const suggested = app.page.getByText(/What does its radical mean/).first();
