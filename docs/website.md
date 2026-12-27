@@ -27,6 +27,13 @@ bundle exec jekyll build -d ../build/site/lingua_srs
 bundle exec htmlproofer ../build/site --disable-external --no-enforce-https --allow-missing-href
 ```
 
+- **Not Ruby 4.0:** `commonmarker`, which renders the pages, needs an older one. CI uses 3.3.
+- **On Windows**, install Ruby with its DevKit, which compiles some of the gems:
+  `winget install --id RubyInstallerTeam.RubyWithDevKit.3.3`. Leave the link check to CI:
+  `htmlproofer` stops there without a `libcurl.dll`, which Ruby doesn't come with.
+- `jekyll serve` rebuilds a page when it changes, but reads `_config.yml`, and so the sidebar, only
+  when it starts.
+
 ## Publishing it
 
 `.github/workflows/docs.yml` builds the site and checks its links on every pull request that changes `docs/`, and publishes it from `main`. It is apart from `ci.yml`, so a change to the docs doesn't wait for the app's tests.
