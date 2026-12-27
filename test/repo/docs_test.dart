@@ -27,7 +27,7 @@ String _withoutCode(String markdown) => markdown
 /// The pages of the documentation website (docs/website.md), as paths from
 /// the repository root with `/`.
 List<File> _pages() => [
-  for (final folder in ['docs', 'docs/features'])
+  for (final folder in ['docs', 'docs/features', 'docs/lesson-format'])
     for (final entity in Directory(folder).listSync())
       if (entity is File && entity.path.endsWith('.md'))
         File('$folder/${entity.uri.pathSegments.last}'),
@@ -117,12 +117,12 @@ void main() {
     });
   });
 
-  group('docs/lesson-format.md examples', () {
-    final doc = _readDoc('docs/lesson-format.md');
+  group('docs/lesson-format/ examples', () {
+    String page(String name) => _readDoc('docs/lesson-format/$name.md');
 
     test('vocabulary YAML example parses', () {
       final parsed = YamlParserService.parseLessonYaml(
-        _fencedBlock(doc, 'yaml'),
+        _fencedBlock(page('vocabulary'), 'yaml'),
         defaultTitle: 'Docs example',
       );
 
@@ -154,7 +154,7 @@ void main() {
     });
 
     test('Markdown frontmatter example parses', () {
-      final markdown = _fencedBlock(doc, 'markdown');
+      final markdown = _fencedBlock(page('markdown'), 'markdown');
 
       expect(YamlParserService.hasVocabularyFrontmatter(markdown), isTrue);
 
@@ -166,7 +166,7 @@ void main() {
 
     test('reading cards example turns on the cards it names', () {
       final block = RegExp('```yaml\\n(.*?)```', dotAll: true)
-          .allMatches(doc)
+          .allMatches(page('reading-cards'))
           .map((match) => match.group(1)!)
           .firstWhere((yaml) => yaml.contains('cards: reading'));
 
@@ -201,7 +201,7 @@ void main() {
       final block = RegExp(
         '```yaml\\n(.*?)```',
         dotAll: true,
-      ).allMatches(doc).last.group(1)!;
+      ).allMatches(page('importing')).last.group(1)!;
 
       final parsed = YamlParserService.parseLessonYaml(
         block,
@@ -214,17 +214,49 @@ void main() {
     });
   });
 
-  group('docs/features.md', () {
-    test('lists every page in docs/features/', () {
-      final doc = _readDoc('docs/features.md');
+  for (final name in ['features', 'lesson-format']) {
+    test('docs/$name.md lists every page in docs/$name/', () {
+      final doc = _readDoc('docs/$name.md');
       final pages = [
         for (final file in _pages())
-          if (file.path.startsWith('docs/features/')) file.path.substring(5),
+          if (file.path.startsWith('docs/$name/')) file.path.substring(5),
       ];
 
       expect(pages, isNotEmpty);
-      expect(pages.where((page) => !doc.contains(']($page)')), isEmpty);
+      expect(pages.where((page) => !doc.contains(']($page')), isEmpty);
     });
+  }
+
+  test('old links to a section of docs/lesson-format.md still find it', () {
+    // The page was split (#273). Its index has the old headings' anchors,
+    // each beside a link to where the section is now.
+    final doc = _readDoc('docs/lesson-format.md');
+    for (final anchor in [
+      'vocabulary-yaml',
+      'readings-and-character-forms',
+      'kanji',
+      'reading-cards',
+      'markdown-frontmatter',
+      'links-between-lessons-and-to-sections',
+      'links-to-md-files',
+      'heading-ids-and-repeated-headings',
+      'vocabulary-sections',
+      'lessons-without-frontmatter',
+      'markdown-with-no-words-yet',
+      'moving-a-vocabulary-section-into-the-frontmatter',
+      'words-without-a-meaning',
+      'reading-a-vocabulary-section',
+      'editing-lessons-outside-the-app',
+      'importing',
+      'importing-a-file-again',
+      'writing-the-apps-words-back-to-the-files',
+      'importing-pleco-flashcards',
+      'pleco-cantonese',
+      'adding-vocabulary-to-an-existing-lesson',
+    ]) {
+      expect(doc, contains('<a id="$anchor"></a>['));
+    }
+    expect(doc, contains('\n## Lesson name and hierarchy\n'));
   });
 
   group('docs/architecture.md', () {
@@ -279,12 +311,20 @@ void main() {
     final readme = _readDoc('README.md');
 
     test('links every document in docs/, or a document that does', () {
+      // Pages left where another page was, which only link to it.
+      final moved = {
+        for (final m in RegExp(
+          r'path: (\S+\.md) \}, values: \{ [^}]*nav_exclude: true',
+        ).allMatches(_readDoc('docs/_config.yml')))
+          m[1]!,
+      };
       final names = <String>[];
       for (final entity in Directory('docs').listSync()) {
         // index.md is the website's home page; on GitHub, the README is.
         if (entity is File &&
             entity.path.endsWith('.md') &&
-            !entity.path.endsWith('index.md')) {
+            !entity.path.endsWith('index.md') &&
+            !moved.contains(entity.uri.pathSegments.last)) {
           names.add(entity.uri.pathSegments.last);
         }
       }

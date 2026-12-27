@@ -1,6 +1,6 @@
 # LinguaSRS
 
-SRS that puts language learning first: custom lessons, lesson-by-lesson vocabulary review, and a shared sentence pool. It uses an Anki-style SM-2 spaced repetition system.
+SRS that puts language learning first: custom lessons, lesson-by-lesson vocabulary review, and a shared sentence pool. It uses an Anki-style SM-2 spaced repetition system. How to use it is in the [documentation](https://patarapolw.github.io/lingua_srs/).
 
 It's made and tested on **Android**, and released for Android and, from v1.1.0, **Windows** ([installing](docs/release.md#installing-from-github-releases)). A [web demo](https://lingua-srs.polv.cc/) without sync ([what differs](docs/web-demo.md)) has only been tried briefly. [Other platforms](docs/features.md#platforms) aren't in the plan.
 
@@ -35,7 +35,7 @@ A personal project, made for and used in the maintainer's own study of Korean an
 ## Highlights
 
 - **Lessons as Markdown + YAML**, in any language you learn (see [lesson format](docs/lesson-format.md)):
-  - Write lessons in the app, or import files, ZIPs, folders (on desktop) and Chinese flashcards from [Pleco](docs/lesson-format.md#importing-pleco-flashcards).
+  - Write lessons in the app, or import files, ZIPs, folders (on desktop) and Chinese flashcards from [Pleco](docs/lesson-format/pleco.md).
   - Group lessons into units and nested folders with `::`.
   - Importing a lesson again updates it and keeps your progress.
 - **Smart cards**:

@@ -218,7 +218,7 @@ void main() {
     expect(titled(again, 'Greetings').markdownContent, edited);
   });
 
-  test('the samples are written as docs/lesson-format.md shows (#352)', () {
+  test('the samples are written as the docs show (#352)', () {
     for (final sample in WebDemo.sampleLessons) {
       final text = File(sample.asset).readAsStringSync();
       final frontmatter = text.substring(0, text.indexOf('\n---', 4));
@@ -229,8 +229,8 @@ void main() {
         matches(RegExp(r'^target: \S+\nmeaning: \S+$', multiLine: true)),
         reason: sample.asset,
       );
-      // The codes docs/lesson-format.md lists as older word and meaning
-      // keys.
+      // The codes docs/lesson-format/vocabulary.md lists as older word and
+      // meaning keys.
       final codeKey = RegExp(
         r'^\s*(?:- )?(ko|ja|zh|cmn|yue|es|fr|de|ru|it|pt|ar|en):',
         multiLine: true,
