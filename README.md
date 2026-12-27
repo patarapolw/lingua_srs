@@ -35,7 +35,7 @@ A personal project, made for and used in the maintainer's own study of Korean an
 ## Highlights
 
 - **Lessons as Markdown + YAML**, in any language you learn (see [lesson format](docs/lesson-format.md)):
-  - Write lessons in the app, or import files, ZIPs, folders (on desktop) and Chinese flashcards from [Pleco](docs/lesson-format.md#importing-pleco-flashcards).
+  - Write lessons in the app, or import files, ZIPs, folders (on desktop) and Chinese flashcards from [Pleco](docs/lesson-format/pleco.md).
   - Group lessons into units and nested folders with `::`.
   - Importing a lesson again updates it and keeps your progress.
 - **Smart cards**:

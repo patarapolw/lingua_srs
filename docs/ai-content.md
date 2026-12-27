@@ -39,4 +39,4 @@ Your own words and sentences don't get a note when AI suggests them again. You c
 ## Not AI
 
 - The words, readings, meanings and example sentences of JMdict, the Korean Basic Dictionary and Wiktionary, and of files you import.
-- Filling in [words without a meaning](lesson-format.md#words-without-a-meaning): the meaning is looked up in a dictionary. Which of its meanings comes first is chosen by rules, not by AI.
+- Filling in [words without a meaning](lesson-format/vocabulary-sections.md#words-without-a-meaning): the meaning is looked up in a dictionary. Which of its meanings comes first is chosen by rules, not by AI.

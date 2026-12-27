@@ -23,8 +23,8 @@ part 'yaml_parser_service/duplicates.dart';
 
 class YamlParserService {
   /// Keys that hold a word, or an example's sentence, in any lesson
-  /// (docs/lesson-format.md). `target` is what export, the app and AI
-  /// prompts write.
+  /// (docs/lesson-format/vocabulary.md). `target` is what export, the app and
+  /// AI prompts write.
   static const wordKeys = ['target', 'term', 'word'];
 
   /// Keys that hold a word's meaning, or an example's translation, in any
@@ -54,9 +54,9 @@ class YamlParserService {
 
   /// Example sentences for one word, as an AI chat about the word gives them:
   /// YAML with an `examples:` list at its root, each example written as in a
-  /// word's `examples` in a lesson (see docs/lesson-format.md). An example
-  /// without a sentence is skipped. Each [ExampleSentence.sentence] is plain
-  /// text, and its [ExampleSentence.emphasis] keeps the `**` as written,
+  /// word's `examples` in a lesson (see docs/lesson-format/vocabulary.md). An
+  /// example without a sentence is skipped. Each [ExampleSentence.sentence] is
+  /// plain text, and its [ExampleSentence.emphasis] keeps the `**` as written,
   /// which may be none. Throws a [FormatException] for YAML that is not that.
   static List<ExampleSentence> parseExampleSentences(String yaml) =>
       _parseExampleSentences(yaml);
@@ -64,7 +64,7 @@ class YamlParserService {
   /// Another sense of a word to learn as a word of its own, as an AI chat
   /// about the word suggests it: YAML with a `new_word:` map at its root,
   /// holding the word and its meaning under the keys of a word in a lesson
-  /// (see docs/lesson-format.md), an optional reading under one of
+  /// (see docs/lesson-format/vocabulary.md), an optional reading under one of
   /// [readingKeys], optional `notes`, `examples_of_this_word` (the numbers,
   /// from 1, of the word's saved examples that belong to this sense) and
   /// `examples` (new ones, read as [parseExampleSentences] reads them).
@@ -226,11 +226,12 @@ class YamlParserService {
 
   /// Reads the words of a `## Vocabulary` section ([YamlParseResult
   /// .vocabularySection]) without an AI, by the rules in
-  /// docs/lesson-format.md (*Reading a Vocabulary section*): list items
-  /// and table rows, with readings, other written forms, notes and examples. [targetLanguage] is the lesson's (`zh-TW`,
-  /// `ko`), which decides what a bracketed form after a word is. A word
-  /// listed without a meaning is read as one only when [takeBare] says so,
-  /// as when a dictionary has it.
+  /// docs/lesson-format/vocabulary-sections.md (*Reading a Vocabulary
+  /// section*): list items and table rows, with readings, other written forms,
+  /// notes and examples. [targetLanguage] is the lesson's (`zh-TW`, `ko`),
+  /// which decides what a bracketed form after a word is. A word listed
+  /// without a meaning is read as one only when [takeBare] says so, as when a
+  /// dictionary has it.
   static VocabularySectionReading parseVocabularySection(
     String section, {
     required String targetLanguage,

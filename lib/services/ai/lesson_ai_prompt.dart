@@ -97,7 +97,7 @@ class LessonAiPrompt {
   static const vocabularyQuestion = 'List more vocabulary for this lesson.';
 
   /// How the AI writes vocabulary to add to [lesson], so that the reply opens
-  /// in the import screen as it is (see docs/lesson-format.md).
+  /// in the import screen as it is (see docs/lesson-format/vocabulary.md).
   static String vocabularyYamlInstructions(Lesson lesson) {
     final target = lesson.targetLanguage;
     final meaning = lesson.aiMeaningLanguage;

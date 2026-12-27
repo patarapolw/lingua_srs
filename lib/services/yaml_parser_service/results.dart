@@ -18,7 +18,7 @@ class YamlParseResult {
 
   /// The text of the Markdown body's `## Vocabulary` section, without its
   /// heading and closing comment, which import leaves out of the lesson
-  /// (docs/lesson-format.md). Null when the body has no such section.
+  /// (docs/lesson-format/markdown.md). Null when the body has no such section.
   final String? vocabularySection;
 
   /// The lesson is Markdown without frontmatter, so its words were read from
@@ -168,8 +168,9 @@ typedef MissingEmphasis = ({String word, String sentence});
 
 /// A lesson whose language nothing says or shows: no `target:`, no entry
 /// keyed by a language (`ja:`), and no Hangul, kana or Han characters in its
-/// words or text to tell it by (docs/lesson-format.md). The import asks for
-/// the language and parses the lesson again with it as `language` (#296).
+/// words or text to tell it by (docs/lesson-format/readings.md). The import
+/// asks for the language and parses the lesson again with it as `language`
+/// (#296).
 class LessonLanguageUnknownException extends FormatException {
   const LessonLanguageUnknownException() : super(text);
 

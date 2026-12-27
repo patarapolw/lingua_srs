@@ -11,7 +11,7 @@ import '../yaml_parser_service.dart';
 
 /// Moves the words of a lesson's `## Vocabulary` section into its
 /// frontmatter, which import reads words from, and removes the section,
-/// which import leaves out (docs/lesson-format.md).
+/// which import leaves out (docs/lesson-format/vocabulary-sections.md).
 ///
 /// The words come from [YamlParserService.parseVocabularySection], or from
 /// an AI ([prompt] and [parseReply]) when the section is not a plain list.

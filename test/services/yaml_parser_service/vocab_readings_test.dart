@@ -374,8 +374,8 @@ ${header}vocabulary:
       expect(kept.readings, ['shéi', 'shuí']);
     });
 
-    test('the example in docs/lesson-format.md reads as alternatives', () {
-      final doc = File('docs/lesson-format.md')
+    test('the example in the docs reads as alternatives', () {
+      final doc = File('docs/lesson-format/readings.md')
           .readAsStringSync()
           .replaceAll('\r\n', '\n');
       final block = RegExp(
