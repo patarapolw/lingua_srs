@@ -1,0 +1,78 @@
+# The documentation website: see website.md.
+title: LinguaSRS
+description: Spaced repetition flashcards for language learning, from your own lessons
+url: https://patarapolw.github.io
+baseurl: /lingua_srs
+
+theme: just-the-docs
+plugins:
+  - jekyll-commonmark-ghpages
+  - jekyll-include-cache
+  - jekyll-optional-front-matter
+  - jekyll-relative-links
+  - jekyll-seo-tag
+
+# GitHub's own Markdown. Heading anchors: _plugins/heading_ids.rb.
+markdown: CommonMarkGhPages
+commonmark:
+  options: [UNSAFE, FOOTNOTES]
+  extensions: [strikethrough, autolink, table, tagfilter]
+optional_front_matter:
+  remove_originals: true
+relative_links:
+  enabled: true
+  collections: false
+
+exclude: [Gemfile, Gemfile.lock, vendor/, vitepress-theme/]
+
+search:
+  heading_level: 3
+heading_anchors: true
+back_to_top: true
+back_to_top_text: Back to top
+aux_links:
+  Web demo: https://lingua-srs.polv.cc/
+  GitHub: https://github.com/patarapolw/lingua_srs
+gh_edit_link: true
+gh_edit_link_text: Edit this page on GitHub
+gh_edit_repository: https://github.com/patarapolw/lingua_srs
+gh_edit_branch: main
+gh_edit_source: docs
+gh_edit_view_mode: edit
+
+# Each page's title and place in the sidebar, here rather than in front
+# matter, which GitHub would show as a table above the page.
+defaults:
+  - { scope: { path: '' }, values: { layout: default } }
+  - { scope: { path: index.md }, values: { title: Home, nav_order: 1 } }
+  - { scope: { path: getting-started.md }, values: { title: Getting started, nav_order: 2 } }
+  - { scope: { path: features.md }, values: { title: Features, nav_order: 3 } }
+  - { scope: { path: features/adding-lessons.md }, values: { title: Adding lessons, nav_order: 1, parent: Features } }
+  - { scope: { path: features/dictionaries.md }, values: { title: Lessons from dictionaries, nav_order: 2, parent: Features } }
+  - { scope: { path: features/languages.md }, values: { title: Languages, nav_order: 3, parent: Features } }
+  - { scope: { path: features/cards.md }, values: { title: Cards, nav_order: 4, parent: Features } }
+  - { scope: { path: features/review.md }, values: { title: Reviewing, nav_order: 5, parent: Features } }
+  - { scope: { path: features/pools.md }, values: { title: Sentence Pool and Vocab Pool, nav_order: 6, parent: Features } }
+  - { scope: { path: features/merging.md }, values: { title: Merging duplicate words, nav_order: 7, parent: Features } }
+  - { scope: { path: features/audio.md }, values: { title: Audio and text-to-speech, nav_order: 8, parent: Features } }
+  - { scope: { path: features/ai-chats.md }, values: { title: AI chats, nav_order: 9, parent: Features } }
+  - { scope: { path: features/study-activity.md }, values: { title: Study activity, nav_order: 10, parent: Features } }
+  - { scope: { path: features/backup.md }, values: { title: 'Backup, restore and export', nav_order: 11, parent: Features } }
+  - { scope: { path: features/settings.md }, values: { title: Settings and layout, nav_order: 12, parent: Features } }
+  - { scope: { path: lesson-format.md }, values: { title: Lesson format, nav_order: 4 } }
+  - { scope: { path: lesson-examples.md }, values: { title: Lesson examples, nav_order: 1, parent: Lesson format } }
+  - { scope: { path: vocabulary-section-examples.md }, values: { title: Vocabulary section examples, nav_order: 2, parent: Lesson format } }
+  - { scope: { path: vitepress.md }, values: { title: Previewing with VitePress, nav_order: 3, parent: Lesson format } }
+  - { scope: { path: hotkeys.md }, values: { title: Keyboard shortcuts, nav_order: 5 } }
+  - { scope: { path: leeches.md }, values: { title: Leeches, nav_order: 6 } }
+  - { scope: { path: ai-content.md }, values: { title: AI-made content, nav_order: 7 } }
+  - { scope: { path: feedback.md }, values: { title: Feedback and testing, nav_order: 8 } }
+  - { scope: { path: privacy-policy.md }, values: { title: Privacy policy, nav_order: 9 } }
+  - { scope: { path: development.md }, values: { title: Development, nav_order: 10 } }
+  - { scope: { path: architecture.md }, values: { title: Architecture, nav_order: 1, parent: Development } }
+  - { scope: { path: release.md }, values: { title: Building a release, nav_order: 2, parent: Development } }
+  - { scope: { path: web-demo.md }, values: { title: Web demo, nav_order: 3, parent: Development } }
+  - { scope: { path: website.md }, values: { title: Documentation website, nav_order: 4, parent: Development } }
+  - { scope: { path: sync-guide.md }, values: { title: Using sync (not released), nav_order: 5, parent: Development } }
+  - { scope: { path: sync.md }, values: { title: How sync works, nav_order: 6, parent: Development } }
+  - { scope: { path: admin.md }, values: { title: Sync server administration, nav_order: 7, parent: Development } }

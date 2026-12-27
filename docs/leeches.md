@@ -43,4 +43,4 @@ The numbers were chosen by trial and error on real review data, a small amount s
 
 More data could show that another window or threshold finds struggling cards better.
 
-When the rule changes, update this page. The README doesn't give the numbers, and [Features](features.md) has only an example of the count (*Again 5 of last 8*).
+When the rule changes, update this page. The README doesn't give the numbers, and [Study activity](features/study-activity.md) has only an example of the count (*Again 5 of last 8*).

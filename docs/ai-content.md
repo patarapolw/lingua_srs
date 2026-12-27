@@ -4,7 +4,7 @@ Where LinguaSRS shows language content written by AI, and how to tell. It covers
 
 ## The rule
 
-The app has no AI-written list of what words mean, how they are read or how common they are. Those come from your own lessons, from a [dictionary](features.md), or from an AI suggestion you asked for.
+The app has no AI-written list of what words mean, how they are read or how common they are. Those come from your own lessons, from a [dictionary](features/dictionaries.md), or from an AI suggestion you asked for.
 
 **The web demo's sample lessons are an exception**: they are there to try the app, not to learn from.
 

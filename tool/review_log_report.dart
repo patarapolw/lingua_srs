@@ -1,9 +1,9 @@
 /// Reports on an exported review log (`lingua_srs_review_log.jsonl`, see
-/// docs/features.md, *Review log*), to measure the scheduler before deciding
-/// between a modified SM-2 and FSRS (#339): retention by interval, language,
-/// direction and ease, what Hard does against Good, recall after a lapse, the
-/// ease floor, the daily load, the repeats within a session, and the cards
-/// the leech rule lists.
+/// docs/features/backup.md, *Review log*), to measure the scheduler before
+/// deciding between a modified SM-2 and FSRS (#339): retention by interval,
+/// language, direction and ease, what Hard does against Good, recall after a
+/// lapse, the ease floor, the daily load, the repeats within a session, and
+/// the cards the leech rule lists.
 ///
 /// Run from the repository root, with plain Dart:
 /// `dart tool/review_log_report.dart <review_log.jsonl> [library.db]`. The

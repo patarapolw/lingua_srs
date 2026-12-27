@@ -1,0 +1,12 @@
+# The documentation website (website.md). Jekyll 3.10 with the renderer
+# GitHub Pages uses, so pages look as they do on GitHub.
+source 'https://rubygems.org'
+
+gem 'jekyll', '~> 3.10'
+gem 'jekyll-commonmark-ghpages', '~> 0.5'
+gem 'jekyll-optional-front-matter', '~> 0.3'
+gem 'jekyll-relative-links', '~> 0.7'
+gem 'just-the-docs', '~> 0.12'
+gem 'webrick', '~> 1.8' # `jekyll serve` on Ruby 3
+
+gem 'html-proofer', '~> 5.0' # checks the built site's links

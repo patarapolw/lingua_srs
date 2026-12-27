@@ -18,7 +18,67 @@ String _fencedBlock(String markdown, String lang) {
 String _readDoc(String path) =>
     File(path).readAsStringSync().replaceAll('\r\n', '\n');
 
+/// [markdown] without its fenced code and inline code.
+String _withoutCode(String markdown) => markdown
+    .replaceAll(RegExp(r'```.*?```', dotAll: true), '')
+    .replaceAll(RegExp(r'`[^`\n]*`'), '');
+
+/// The pages of the documentation website (docs/website.md), as paths from
+/// the repository root with `/`.
+List<File> _pages() => [
+  for (final folder in ['docs', 'docs/features'])
+    for (final entity in Directory(folder).listSync())
+      if (entity is File && entity.path.endsWith('.md'))
+        File('$folder/${entity.uri.pathSegments.last}'),
+];
+
 void main() {
+  group('the documentation website', () {
+    final config = _readDoc('docs/_config.yml');
+
+    test('has every page in its sidebar, and no page that is gone', () {
+      final listed = {
+        for (final m in RegExp(
+          r'path: (\S+\.md) \}, values: \{ title: ',
+        ).allMatches(config))
+          'docs/${m[1]}',
+      };
+      expect(listed, {for (final page in _pages()) page.path});
+    });
+
+    test('has no text that Jekyll reads as template code', () {
+      final template = RegExp(r'\{\{|\{%');
+      expect([
+        for (final page in _pages())
+          if (template.hasMatch(_readDoc(page.path))) page.path,
+      ], isEmpty);
+    });
+
+    test('keeps the privacy policy at the address it gives', () {
+      final policy = _readDoc('docs/privacy-policy.md');
+      expect(
+        policy,
+        contains('https://patarapolw.github.io/lingua_srs/privacy-policy.html'),
+      );
+      // Google Play's account deletion address (#269) is this heading's.
+      expect(policy, contains('\n## Delete your account and data\n'));
+    });
+
+    test('links to no file outside docs/, which it does not have', () {
+      expect([
+        for (final page in _pages())
+          for (final m in RegExp(
+            r'\]\(((?:\.\./)+[^)\s]*)\)',
+          ).allMatches(_withoutCode(_readDoc(page.path))))
+            if (!File(page.path).absolute.uri
+                .resolve(m[1]!)
+                .path
+                .startsWith(Directory('docs').absolute.uri.path))
+              '${page.path}: ${m[1]}',
+      ], isEmpty);
+    });
+  });
+
   group('docs/lesson-format.md examples', () {
     final doc = _readDoc('docs/lesson-format.md');
 
@@ -117,13 +177,15 @@ void main() {
   });
 
   group('docs/features.md', () {
-    test('numbers its sections consecutively', () {
+    test('lists every page in docs/features/', () {
       final doc = _readDoc('docs/features.md');
-      final matches = RegExp(r'^(\d+)\. \*\*', multiLine: true).allMatches(doc);
-      final numbers = [for (final m in matches) int.parse(m[1]!)];
+      final pages = [
+        for (final file in _pages())
+          if (file.path.startsWith('docs/features/')) file.path.substring(5),
+      ];
 
-      expect(numbers, isNotEmpty);
-      expect(numbers, [for (var i = 1; i <= numbers.length; i++) i]);
+      expect(pages, isNotEmpty);
+      expect(pages.where((page) => !doc.contains(']($page)')), isEmpty);
     });
   });
 
@@ -181,7 +243,10 @@ void main() {
     test('links every document in docs/, or a document that does', () {
       final names = <String>[];
       for (final entity in Directory('docs').listSync()) {
-        if (entity is File && entity.path.endsWith('.md')) {
+        // index.md is the website's home page; on GitHub, the README is.
+        if (entity is File &&
+            entity.path.endsWith('.md') &&
+            !entity.path.endsWith('index.md')) {
           names.add(entity.uri.pathSegments.last);
         }
       }
@@ -296,19 +361,15 @@ void main() {
       File('AGENTS.md'),
       File('CLAUDE.md'),
       // File('TODO.md'),
-      ...Directory('docs')
-          .listSync()
-          .whereType<File>()
-          .where((f) => f.path.endsWith('.md')),
+      ..._pages(),
     ];
 
     /// Relative link targets in [source], ignoring HTML comments, fenced
     /// code and inline code.
     List<String> relativeTargets(String source) {
-      final text = source
-          .replaceAll(RegExp(r'<!--.*?-->', dotAll: true), '')
-          .replaceAll(RegExp(r'```.*?```', dotAll: true), '')
-          .replaceAll(RegExp(r'`[^`\n]*`'), '');
+      final text = _withoutCode(
+        source.replaceAll(RegExp(r'<!--.*?-->', dotAll: true), ''),
+      );
       final targets = <String>[
         for (final m in RegExp(r'\]\(([^)\s]+)\)').allMatches(text)) m[1]!,
         for (final m in RegExp(r'<img[^>]*\ssrc="([^"]+)"').allMatches(text))

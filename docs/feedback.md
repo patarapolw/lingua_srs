@@ -12,7 +12,7 @@ LinguaSRS is a personal project, made for and used in its maintainer's own langu
   - **AI chats:** answers and suggested questions that help, or don't.
 - **Report bugs** with the [bug report form](https://github.com/patarapolw/lingua_srs/issues/new?template=bug_report.yml). A small lesson file that shows the problem helps most.
 
-The app is made and tested on Android; see the [README](../README.md) for other platforms.
+The app is made and tested on Android; see the [README](https://github.com/patarapolw/lingua_srs/blob/main/README.md) for other platforms.
 
 ## What the app records
 
