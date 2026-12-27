@@ -266,12 +266,31 @@ class _MarkdownEditorState extends State<MarkdownEditor> {
               if (switcher != null) ...[const SizedBox(width: 12), switcher],
             ],
           ),
-        if (description != null) ...[
+        if (description == null) ...[
+          if (hasRow) const SizedBox(height: 12),
+          Expanded(child: body),
+        ] else ...[
           SizedBox(height: hasRow ? 6 : 0),
-          description,
+          Expanded(
+            child: LayoutBuilder(
+              builder: (context, constraints) => Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  // Large text on a small phone scrolls here, rather than
+                  // leaving no room to write.
+                  ConstrainedBox(
+                    constraints: BoxConstraints(
+                      maxHeight: constraints.maxHeight * 2 / 3,
+                    ),
+                    child: SingleChildScrollView(child: description),
+                  ),
+                  const SizedBox(height: 12),
+                  Expanded(child: body),
+                ],
+              ),
+            ),
+          ),
         ],
-        if (hasRow || description != null) const SizedBox(height: 12),
-        Expanded(child: body),
       ],
     );
   }

@@ -84,6 +84,8 @@ void main() {
       final urls = recordLaunches();
       final provider = await loadedProvider(tester);
       await pumpWith(tester, provider, const YamlImportView());
+      useSize(tester); // pumpWith sets its own.
+      await tester.pumpAndSettle();
       final help = find.byType(LessonWritingHelp);
       Finder link() => find.descendant(
         of: help,
@@ -118,6 +120,8 @@ void main() {
       final urls = recordLaunches();
       final provider = await loadedProvider(tester);
       await pumpWith(tester, provider, const SettingsView());
+      useSize(tester);
+      await tester.pumpAndSettle();
       final link = find.byKey(const ValueKey('documentation'));
       await tester.scrollUntilVisible(
         link,
@@ -130,6 +134,32 @@ void main() {
       expect(urls, ['${DocsSite.home}']);
     });
   }
+
+  // The help and its link are taller here, and scroll to leave room.
+  testWidgets('Add Lessons keeps room to write with large text on a small '
+      'phone', (tester) async {
+    tester.platformDispatcher.textScaleFactorTestValue = 1.3;
+    addTearDown(tester.platformDispatcher.clearAllTestValues);
+    final provider = await loadedProvider(tester);
+    await seed(
+      tester,
+      provider,
+      'Lesson 1',
+      'nouns',
+      '学校',
+      'school',
+      language: 'zh-CN',
+    );
+    await pumpWith(tester, provider, const YamlImportView());
+    tester.view.physicalSize = const Size(360, 640);
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('import-app-export')), findsOneWidget);
+    expect(tester.takeException(), isNull);
+    expect(
+      tester.getSize(find.byType(MarkdownTextField)).height,
+      greaterThan(48),
+    );
+  });
 
   testWidgets('a list with lessons has no Getting started link', (
     tester,
