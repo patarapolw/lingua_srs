@@ -6,7 +6,7 @@ Sync keeps lessons and study progress the same on all your devices: phone, table
 
 Sync needs a build of the app that knows the sync server. Without one, Settings has no Sync section. The releases on GitHub (Android and Windows) are built without one, so they have no sync. If you build the app yourself:
 
-```
+```sh
 cp env.example.json env.json    # then put the server address in it
 flutter build apk --dart-define-from-file=env.json
 ```

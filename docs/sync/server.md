@@ -5,11 +5,11 @@
 The address of the hosted Worker is not in git. It is read at build time from the `SYNC_ENDPOINT`
 setting:
 
-```
+```sh
 cp env.example.json env.json    # env.json is git-ignored
 flutter run --dart-define-from-file=env.json
 flutter build apk --dart-define-from-file=env.json
-flutter clean                                   # before a Windows release build, see below
+flutter clean                   # before a Windows release build, see below
 flutter build windows --release --dart-define-from-file=env.json
 ```
 
@@ -48,7 +48,7 @@ Sync section in Settings. `http://` is only accepted for a local Worker (`localh
 
 ## Running your own
 
-```
+```sh
 cd worker
 npm install
 cp wrangler.example.jsonc wrangler.jsonc    # git-ignored; put your real values here

@@ -60,6 +60,27 @@ void main() {
       ], isEmpty);
     });
 
+    test('names the language of every code block', () {
+      // The theme gives a block without one no background, no colors and no
+      // scrolling of its own, so a long line widens the page on a phone.
+      final unnamed = <String>[];
+      for (final page in _pages()) {
+        String? fence;
+        final lines = _readDoc(page.path).split('\n');
+        for (final (i, line) in lines.indexed) {
+          final m = RegExp(r'^\s*(`{3,})\s*(\S*)').firstMatch(line);
+          if (m == null) continue;
+          if (fence == null) {
+            fence = m[1];
+            if (m[2]!.isEmpty) unnamed.add('${page.path}:${i + 1}');
+          } else if (m[2]!.isEmpty && m[1]!.length >= fence.length) {
+            fence = null;
+          }
+        }
+      }
+      expect(unnamed, isEmpty);
+    });
+
     test('has every page the app links to', () {
       expect(config, contains('url: ${DocsSite.home.origin}\n'));
       expect(config, contains('baseurl: /lingua_srs\n'));

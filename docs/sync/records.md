@@ -123,7 +123,7 @@ instructions use the language's key, such as `ko`.
 
 A record's `data` is:
 
-```
+```json
 {"v": 1, "n": "<nonce, base64url>", "c": "<ciphertext, base64url>"}
 ```
 

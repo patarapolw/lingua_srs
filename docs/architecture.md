@@ -2,7 +2,7 @@
 
 The source layout, folder by folder. Each Dart file says what it is for in the doc comment at its top. Lesson file syntax lives in [lesson-format.md](lesson-format.md); where new code and tests go is in `AGENTS.md`, at the repository's root.
 
-```
+```text
 lingua_srs/
 ├── lib/                               # The Flutter app; main.dart is its entry point
 │   ├── languages/                     # What each language does differently; language_support.dart looks them up by code, note_formats.dart shows notes kept in another app's format

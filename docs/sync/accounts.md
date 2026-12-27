@@ -11,7 +11,7 @@ device signs in by:
 - scanning the one-time pairing link's QR code on a mobile device opens the app, which asks to
   confirm and then signs in.
 
-```
+```text
 linguasrs://pair?token=<one-time-token>#<encryption-key>
 ```
 
@@ -49,7 +49,7 @@ sign-in link is read with a decoder of its own, because the standard one would d
 
 The password never leaves the device. Everything the server sees is derived from it on the device:
 
-```
+```text
 master  = Argon2id(password, salt = "linguasrs:" + email)
 authKey = HKDF(master, "auth")      sent as the Basic credential email:authKey
 wrapKey = HKDF(master, "wrap")      never leaves the device
@@ -89,7 +89,7 @@ data. The email can be used to reset the account, but not to bring the data back
 A recovery code is a second way to unwrap the data key, for when the password is forgotten and no
 device is signed in (#127). The device makes it and the server never sees it:
 
-```
+```text
 secret       = 160 random bits                 the code, shown once
 recoveryAuth = HKDF(secret, "recovery-auth")   sent; the server stores SHA-256(recoveryAuth)
 recoveryWrap = HKDF(secret, "recovery-wrap")   never leaves the device

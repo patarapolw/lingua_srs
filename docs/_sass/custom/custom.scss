@@ -46,6 +46,12 @@ a,
   }
 }
 
+// Lines of code closer together than lines of text. This is relative to the
+// block's font size, which is larger than the code's own.
+.main-content pre {
+  line-height: 1.15;
+}
+
 // The links to the previous and next page (_includes/footer_custom.html):
 // side by side, or one above the other on a phone.
 .page-links {
