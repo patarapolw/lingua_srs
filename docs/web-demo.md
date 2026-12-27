@@ -32,7 +32,7 @@ The [privacy policy](privacy-policy.md#web-demo) says what the demo sends where.
 
 ## Where its data lives
 
-The browser keeps the demo's data per *origin*, the scheme and host of its address, not per path. That is why the demo has a subdomain of its own rather than a path on a shared site, where every other page on that site could read and clear its storage. Nothing else is to be served from the demo's host: the docs site (#273) needs an address of its own.
+The browser keeps the demo's data per *origin*, the scheme and host of its address, not per path. That is why the demo has a subdomain of its own rather than a path on a shared site, where every other page on that site could read and clear its storage. Nothing else is to be served from the demo's host: the [docs site](website.md) has an address of its own.
 
 ## Building and running it
 
@@ -56,11 +56,11 @@ flutter build web --release --no-web-resources-cdn --base-href /
 - **The other checks** step through a screen at each size and in dark mode, to screenshot it in a session: the import screen, reading cards, the word editor, splitting words and more. They run by name, or all of them with `--all`. `phone-study-and-screens`, `fold-screens`, `fold-side-screens` and `desktop-screens` screenshot the lesson list, all of Settings and Add Lessons at each size, to look at a UI change. Widget tests cover what they check in CI.
 - Each check starts as a first visit, in a fresh profile. Three run at once (`WEB_CHECK_JOBS` for another number), except `phone-no-tofu` and `desktop-find-duplicates`, which time the page and run alone first. Screenshots go to `build/web_checks/`. Build the demo first, then run `npm ci` and `node run.mjs` in `web_test/` (`--all` for every check, or name checks to run only those). It runs locally and in cloud sessions, with `CHROME_PATH` set to the session's Chromium (AGENTS.md, *Cloud sessions*). CI's `web` job builds the demo and runs CI's checks on every pull request, beside the `check` job, in the runner's Chrome, and keeps the screenshots as the `web-checks` artifact when one fails. The demo is deployed from `main`, so this catches what breaks it before it ships.
 
-*Find duplicates* runs on the main thread on the web, so the check times how long it freezes the page, on 3000 generated words by default (`WEB_CHECK_WORDS`), against a limit of 1 s (`WEB_CHECK_FREEZE_MS`). To time it on a real collection, give a backup in `WEB_CHECK_BACKUP`: it is restored into a throwaway browser profile, and each of its languages is timed. A backup of 1418 Korean and 9548 Mandarin words froze it for at most 0.4 s.
+*Find duplicates* runs on the main thread on the web, so the check times how long it freezes the page, on 3000 generated words by default (`WEB_CHECK_WORDS`), against a limit of 1 s (`WEB_CHECK_FREEZE_MS`). To time it on a real collection, give a backup in `WEB_CHECK_BACKUP`: it is restored into a throwaway browser profile, and each of its languages is timed. A backup of about 11,000 words froze it for at most 0.4 s.
 
 ### Phone checks without a phone
 
-Flutter draws the whole page itself with CanvasKit, with its own fonts, so a phone-sized window in desktop Chrome lays out as Android Chrome does. The phone checks use a 360 × 740 window with touch and an Android Chrome user agent, and the `fold` and `fold-side` checks the same at 750 × 832 and 832 × 750, the person's foldable unfolded and on its side: without the user agent, Flutter takes the page for a desktop one and shows keyboard shortcuts. An Android phone is needed only for what the browser gets from the system: its voices, its file picker and keyboard, and the home-screen icon Android draws from the maskable one.
+Flutter draws the whole page itself with CanvasKit, with its own fonts, so a phone-sized window in desktop Chrome lays out as Android Chrome does. The phone checks use a 360 × 740 window with touch and an Android Chrome user agent, and the `fold` and `fold-side` checks the same at 750 × 832 and 832 × 750, a foldable phone unfolded and on its side: without the user agent, Flutter takes the page for a desktop one and shows keyboard shortcuts. An Android phone is needed only for what the browser gets from the system: its voices, its file picker and keyboard, and the home-screen icon Android draws from the maskable one.
 
 Flutter puts its widgets in the page as elements with a role and a name (its semantics) once asked to: the script clicks its hidden *Enable accessibility* element, or taps it on a phone. Buttons are found by name, as a screen reader would.
 
