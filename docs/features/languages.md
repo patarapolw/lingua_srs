@@ -10,8 +10,8 @@ with `meaning:`. Any pair of languages works (see
 
 - **Officially supported:** Korean, Japanese, and Mandarin of the Mainland (`zh-CN`) and of Taiwan
   (`zh-TW`).
-- **Korean and Mandarin** also have AI follow-up questions of their own. Japanese gets the general
-  ones.
+- **Korean, Japanese and Mandarin** also have
+  [AI follow-up questions](ai-chats.md#suggested-questions) of their own.
 - **Any other language** can be read and studied, with general rules and AI questions.
 
 ### Readings and character forms

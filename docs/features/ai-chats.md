@@ -42,6 +42,10 @@ A new chat offers up to 4 questions:
 - words with a similar idea, and words that sound alike;
 - other ways to use the word.
 
+A kanji of a Japanese lesson's `kanji` section gets questions about the kanji instead: its components
+and how to remember it, words that use its on'yomi and its kun'yomi, kanji that look like it, and a
+quiz.
+
 The ones you tapped most in the last 7 days come first, for each language.
 
 ### After an answer
@@ -52,6 +56,8 @@ language:
 
 - **Korean:** speech levels, Hanja or native Korean, irregular forms, politeness, pronunciation and
   a quiz.
+- **Japanese:** what each kanji means and how it is read, other words with the same kanji, whether a
+  word in hiragana has kanji, conjugation, politeness and a quiz.
 - **Mandarin:** what each character means, pinyin and tone changes, measure words, 了 and 过,
   simplified and traditional forms, and a quiz.
 - **Other languages** have none of their own yet.

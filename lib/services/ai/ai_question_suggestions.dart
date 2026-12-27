@@ -17,8 +17,10 @@ import '../../models/vocab_item.dart';
 /// idea, words that sound alike, other uses, and for a card with a sentence
 /// its grammar and the phrases it has to reuse. A language with its own set
 /// ([LanguageSupport.aiQuestions]) words the grammar question for itself and
-/// adds follow-ups of its own after the shared ones; Korean and Mandarin
-/// Chinese have one, in their folders under `lib/languages/`. To add one,
+/// adds follow-ups of its own after the shared ones; Korean, Japanese and
+/// Mandarin Chinese have one, in their folders under `lib/languages/`. It can
+/// also have others for some kinds of entry, by their categories
+/// ([LanguageAiQuestions.forCategories]), as Japanese does. To add one,
 /// extend [LanguageAiQuestions] there and return it from its
 /// `LanguageSupport`. Any other language gets [NeutralAiQuestions], named
 /// from its code.
@@ -120,8 +122,10 @@ class AiQuestionSuggestions {
   );
 
   /// Questions for a word chat that has no messages yet, the same in every
-  /// language but for the wording of the grammar question. Nothing is asked
-  /// of the AI to show them. None for a language that is not [supports]ed.
+  /// language but for the wording of the grammar question, unless the
+  /// language has its own for an entry with [categories]
+  /// ([LanguageAiQuestions.ownFirstQuestions]). Nothing is asked of the AI to
+  /// show them. None for a language that is not [supports]ed.
   ///
   /// The ones the learner tapped most often in [language] lately come first,
   /// by [taps] (`AppProvider.suggestedQuestionTaps`, #481, see
@@ -132,46 +136,45 @@ class AiQuestionSuggestions {
     required String word,
     required bool hasSentence,
     required bool verbOrAdjective,
+    Iterable<String> categories = const [],
     Map<String, SuggestedQuestionTap> taps = const {},
   }) {
-    final questions = _forLanguage(language);
+    final questions = _forLanguage(language)?.forCategories(categories);
     if (questions == null) return const [];
-    return _wordFirst(
-      questions,
+    // A language's own first questions can be too few to fill the screen, so
+    // its follow-ups come after them.
+    if (questions.ownFirstQuestions(word) != null) {
+      return wordQuestions(
+        language: language,
+        word: word,
+        hasSentence: hasSentence,
+        verbOrAdjective: verbOrAdjective,
+        categories: categories,
+        taps: taps,
+      ).take(maxQuestions).toList();
+    }
+    return _mostTappedFirst(
+      _sharedFirst(questions, word: word, hasSentence: hasSentence),
+      taps,
       language: language,
       word: word,
-      hasSentence: hasSentence,
-      taps: taps,
     ).take(maxQuestions).toList();
   }
-
-  /// [wordFirstQuestions] before they are cut to [maxQuestions].
-  static List<String> _wordFirst(
-    LanguageAiQuestions questions, {
-    required String language,
-    required String word,
-    required bool hasSentence,
-    required Map<String, SuggestedQuestionTap> taps,
-  }) => _mostTappedFirst(
-    _sharedFirst(questions, word: word, hasSentence: hasSentence),
-    taps,
-    language: language,
-    word: word,
-  );
 
   /// The questions of a new word chat in their order before any tap.
   static List<String> _sharedFirst(
     LanguageAiQuestions questions, {
     required String word,
     required bool hasSentence,
-  }) => [
-    mnemonic(word),
-    if (hasSentence) questions.sentenceGrammar,
-    if (hasSentence) sentenceExpressions,
-    similarIdea,
-    soundAlike(word),
-    otherUses(word),
-  ];
+  }) {
+    final own = questions.ownFirstQuestions(word);
+    return [
+      ...own ?? [mnemonic(word)],
+      if (hasSentence) questions.sentenceGrammar,
+      if (hasSentence) sentenceExpressions,
+      if (own == null) ...[similarIdea, soundAlike(word), otherUses(word)],
+    ];
+  }
 
   /// Word chat [questions], the ones tapped most lately in [language] first.
   static List<String> _mostTappedFirst(
@@ -197,9 +200,10 @@ class AiQuestionSuggestions {
     required String word,
     required bool hasSentence,
     required bool verbOrAdjective,
+    Iterable<String> categories = const [],
     Map<String, SuggestedQuestionTap> taps = const {},
   }) {
-    final questions = _forLanguage(language);
+    final questions = _forLanguage(language)?.forCategories(categories);
     if (questions == null) return const [];
     return _mostTappedFirst(
       [
@@ -217,22 +221,28 @@ class AiQuestionSuggestions {
   }
 
   /// Questions for a word chat that has messages, most useful first: the ones
-  /// every language has, then the language's own. Those already asked are
-  /// left out by [followUps]. None for a language that is not [supports]ed.
+  /// every language has, or the language's own in their place, then its
+  /// follow-ups. Those already asked are left out by [followUps]. None for a
+  /// language that is not [supports]ed.
   static List<String> wordFollowUps({
     required String language,
     required String word,
     required bool hasSentence,
     required bool verbOrAdjective,
+    Iterable<String> categories = const [],
   }) {
-    final questions = _forLanguage(language);
+    final questions = _forLanguage(language)?.forCategories(categories);
     if (questions == null) return const [];
+    final own = questions.ownFirstQuestions(word);
     return [
+      ...?own,
       if (hasSentence) sentenceExpressions,
-      similarIdea,
-      soundAlike(word),
-      otherUses(word),
-      mnemonic(word),
+      if (own == null) ...[
+        similarIdea,
+        soundAlike(word),
+        otherUses(word),
+        mnemonic(word),
+      ],
       ...questions.languageFollowUps(
         word: word,
         hasSentence: hasSentence,
@@ -260,20 +270,41 @@ class AiQuestionSuggestions {
   static const sentenceExpressions =
       'Which useful phrases from this sentence can I reuse?';
 
+  /// What an entry with [categories] is called: `word`, unless [language]
+  /// has another name for its kind ([LanguageAiQuestions.entryKind]).
+  static String entryKind({
+    required String language,
+    required Iterable<String> categories,
+  }) => _forLanguage(language)?.forCategories(categories).entryKind ?? 'word';
+
+  /// What a chat's system prompt says about [word] when it isn't a word
+  /// ([LanguageAiQuestions.entryInstructions]).
+  static String? entryInstructions({
+    required String language,
+    required String word,
+    required Iterable<String> categories,
+  }) =>
+      _forLanguage(language)?.forCategories(categories).entryInstructions(word);
+
   /// What the AI is asked about when it suggests questions about a word. A verb
   /// or adjective is on the card in its dictionary form, and the AI is told.
+  /// So is an entry that isn't a word ([LanguageAiQuestions.entryKind]).
   static String wordSubject({
     required String language,
     required String word,
     required String translation,
     bool verbOrAdjective = false,
+    Iterable<String> categories = const [],
   }) {
-    final name = _require(language).name;
+    final questions = _require(language).forCategories(categories);
+    final name = questions.name;
     final meaning = translation.trim();
-    final kind = verbOrAdjective ? 'verb or adjective' : 'word';
+    final entryKind = questions.entryKind;
+    final inflects = verbOrAdjective && entryKind == null;
+    final kind = entryKind ?? (inflects ? 'verb or adjective' : 'word');
     return 'the $name $kind "$word"'
         '${meaning.isEmpty ? '' : ' ($meaning)'}'
-        '${verbOrAdjective ? ', given in its dictionary form' : ''}';
+        '${inflects ? ', given in its dictionary form' : ''}';
   }
 
   /// What the AI is asked about when it suggests questions about a lesson.
@@ -393,10 +424,11 @@ class AiQuestionSuggestions {
     required String answer,
     required Iterable<String> asked,
     Iterable<String> shown = const [],
+    Iterable<String> categories = const [],
     String? sentenceTarget,
     String? sentenceTranslation,
   }) {
-    final questions = _require(language);
+    final questions = _require(language).forCategories(categories);
     final sentence = sentenceTarget?.trim();
     final sentenceMeaning = sentenceTranslation?.trim();
     final earlier = asked

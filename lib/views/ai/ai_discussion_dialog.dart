@@ -58,7 +58,8 @@ class AiDiscussionDialog extends StatefulWidget {
   final String? sentenceTranslation;
 
   /// What the data says about the word's kind (its part of speech and its
-  /// sections), which with the word decides whether to ask about its forms.
+  /// sections), which with the word decides whether to ask about its forms,
+  /// and whether the language has other questions for its kind of entry.
   final List<String> categories;
   final Lesson? lesson;
 
@@ -500,7 +501,7 @@ class _AiDiscussionDialogState extends State<AiDiscussionDialog> {
           icon: const Icon(Icons.playlist_add),
           label: Text(
             fresh.isEmpty
-                ? 'Already examples of this word'
+                ? 'Already examples of this $_entryKind'
                 : 'Add ${fresh.length == 1 ? 'example' : 'examples'} '
                       'to "${vocab.targetWord}"',
           ),
@@ -521,7 +522,7 @@ class _AiDiscussionDialogState extends State<AiDiscussionDialog> {
           Padding(
             padding: const EdgeInsets.only(top: 4),
             child: Text(
-              'Left out (already an example of this word): '
+              'Left out (already an example of this $_entryKind): '
               '${examples.length - fresh.length}',
               style: theme.textTheme.bodySmall,
             ),
@@ -652,8 +653,11 @@ class _AiDiscussionDialogState extends State<AiDiscussionDialog> {
   ) async {
     final chosen = await showDialog<List<ExampleSentence>>(
       context: context,
-      builder: (_) =>
-          _ExamplePicker(word: vocab.targetWord, examples: examples),
+      builder: (_) => _ExamplePicker(
+        word: vocab.targetWord,
+        entryKind: _entryKind,
+        examples: examples,
+      ),
     );
     if (chosen == null || chosen.isEmpty || !mounted) return;
     final added = await context.read<AppProvider>().addSuggestedExamples(
@@ -726,6 +730,11 @@ class _AiDiscussionDialogState extends State<AiDiscussionDialog> {
       targetWord: widget.targetWord,
       translation: widget.translation,
       reading: widget.vocab?.reading ?? '',
+      entryInstructions: AiQuestionSuggestions.entryInstructions(
+        language: widget.targetLanguage,
+        word: widget.targetWord,
+        categories: widget.categories,
+      ),
       firstAnswer: firstAnswer,
       sentenceTarget: widget.sentenceTarget,
       sentenceTranslation: widget.sentenceTranslation,
@@ -754,6 +763,13 @@ class _AiDiscussionDialogState extends State<AiDiscussionDialog> {
   bool get _isVerbOrAdjective => AiQuestionSuggestions.isVerbOrAdjective(
     language: widget.targetLanguage,
     word: widget.targetWord,
+    categories: widget.categories,
+  );
+
+  /// What the chat's entry is called on screen: a word, unless the language
+  /// has another name for its kind.
+  String get _entryKind => AiQuestionSuggestions.entryKind(
+    language: widget.targetLanguage,
     categories: widget.categories,
   );
 
@@ -797,6 +813,7 @@ class _AiDiscussionDialogState extends State<AiDiscussionDialog> {
               word: widget.targetWord,
               hasSentence: _hasSentence,
               verbOrAdjective: _isVerbOrAdjective,
+              categories: widget.categories,
               taps: provider.suggestedQuestionTaps,
             ),
     );
@@ -818,6 +835,7 @@ class _AiDiscussionDialogState extends State<AiDiscussionDialog> {
               word: widget.targetWord,
               hasSentence: _hasSentence,
               verbOrAdjective: _isVerbOrAdjective,
+              categories: widget.categories,
             ),
       asked: [
         for (final message in messages)
@@ -858,6 +876,7 @@ class _AiDiscussionDialogState extends State<AiDiscussionDialog> {
               word: widget.targetWord,
               hasSentence: _hasSentence,
               verbOrAdjective: _isVerbOrAdjective,
+              categories: widget.categories,
               taps: provider.suggestedQuestionTaps,
             ),
       asked: asked,
@@ -912,6 +931,7 @@ class _AiDiscussionDialogState extends State<AiDiscussionDialog> {
                   word: widget.targetWord,
                   translation: widget.translation,
                   verbOrAdjective: _isVerbOrAdjective,
+                  categories: widget.categories,
                 ),
           meaningLanguage: widget.meaningLanguage,
           question: question,
@@ -929,6 +949,7 @@ class _AiDiscussionDialogState extends State<AiDiscussionDialog> {
               provider.getAiDiscussion(widget.discussionId),
             ).keys,
           ),
+          categories: widget.categories,
           sentenceTarget: isLesson ? null : widget.sentenceTarget,
           sentenceTranslation: isLesson ? null : widget.sentenceTranslation,
         ),
@@ -973,12 +994,14 @@ class _AiDiscussionDialogState extends State<AiDiscussionDialog> {
               word: widget.targetWord,
               hasSentence: _hasSentence,
               verbOrAdjective: _isVerbOrAdjective,
+              categories: widget.categories,
             ),
             ...AiQuestionSuggestions.wordFollowUps(
               language: widget.targetLanguage,
               word: widget.targetWord,
               hasSentence: _hasSentence,
               verbOrAdjective: _isVerbOrAdjective,
+              categories: widget.categories,
             ),
           ];
     return listed(fixed)
@@ -1448,7 +1471,7 @@ class _AiDiscussionDialogState extends State<AiDiscussionDialog> {
                                 Text(
                                   widget.lesson != null
                                       ? 'Ask a question about this lesson.'
-                                      : 'Ask a question about this word or sentence.',
+                                      : 'Ask a question about this $_entryKind or sentence.',
                                   style: theme.textTheme.bodyMedium?.copyWith(
                                     color: theme.colorScheme.onSurfaceVariant,
                                   ),
@@ -1654,7 +1677,7 @@ class _AiDiscussionDialogState extends State<AiDiscussionDialog> {
                                   ? 'Ask a follow-up…'
                                   : widget.lesson != null
                                   ? 'Ask about this lesson…'
-                                  : 'Ask about the vocabulary or sentence…',
+                                  : 'Ask about the ${_entryKind == 'word' ? 'vocabulary' : _entryKind} or sentence…',
                             ),
                             onSubmitted: (_) => _sendQuestion(),
                           ),
@@ -1798,9 +1821,16 @@ class _OrphanedNotice extends StatelessWidget {
 /// checkbox, all ticked to start with. Closes with the ticked ones, or null
 /// when cancelled.
 class _ExamplePicker extends StatefulWidget {
-  const _ExamplePicker({required this.word, required this.examples});
+  const _ExamplePicker({
+    required this.word,
+    required this.entryKind,
+    required this.examples,
+  });
 
   final String word;
+
+  /// What [word] is called ([AiQuestionSuggestions.entryKind]).
+  final String entryKind;
   final List<ExampleSentence> examples;
 
   @override
@@ -1823,7 +1853,7 @@ class _ExamplePickerState extends State<_ExamplePicker> {
           children: [
             Text(
               'Suggested by AI: check each sentence and its translation. '
-              'You can edit them later in the word\'s editor.',
+              'You can edit them later in the ${widget.entryKind}\'s editor.',
               style: theme.textTheme.bodySmall,
             ),
             const SizedBox(height: 8),

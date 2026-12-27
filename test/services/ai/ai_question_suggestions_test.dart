@@ -345,8 +345,8 @@ void main() {
       }
     });
 
-    test('a Japanese or Spanish word gets only the shared questions', () {
-      for (final language in ['ja', 'es']) {
+    test('a French or Spanish word gets only the shared questions', () {
+      for (final language in ['fr', 'es']) {
         expect(
           AiQuestionSuggestions.wordFollowUps(
             language: language,
@@ -665,8 +665,8 @@ void main() {
 
     test('in a language with no questions of its own, only a category '
         'tells', () {
-      expect(check('食べる', ['verbs'], language: 'ja'), isTrue);
-      expect(check('食べる', const [], language: 'ja'), isFalse);
+      expect(check('comer', ['verbs'], language: 'es'), isTrue);
+      expect(check('comer', const [], language: 'es'), isFalse);
       expect(check('먹다', ['verbs'], language: ''), isFalse);
     });
   });
