@@ -45,3 +45,42 @@ a,
     margin-top: 1.75em;
   }
 }
+
+// The links to the previous and next page (_includes/footer_custom.html):
+// side by side, or one above the other on a phone.
+.page-links {
+  display: grid;
+  gap: 1rem;
+  margin: 1.5rem 0;
+
+  @include mq(sm) {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+
+.main-content .page-link {
+  padding: 0.75rem 1rem;
+  text-decoration: none;
+  white-space: normal;
+  border: 1px solid $border-color;
+  border-radius: 8px;
+
+  &:hover {
+    border-color: $accent;
+  }
+}
+
+.page-link-label {
+  display: block;
+  font-size: 0.8em;
+  color: $body-text-color;
+}
+
+.page-link-next {
+  text-align: right;
+
+  // On the right, also on the first page, which has no previous one.
+  @include mq(sm) {
+    grid-column: 2;
+  }
+}
