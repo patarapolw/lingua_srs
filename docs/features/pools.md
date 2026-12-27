@@ -1,11 +1,49 @@
 # Sentence Pool and Vocab Pool
 
-Every sentence and word of your lessons in one place.
+Every sentence and word of your lessons in one place. With lessons in several languages, each pool
+shows those of the language picked at the top.
 
-- Sentences from all lessons are indexed into a central **Sentence Pool**.
-- Browse, search, edit and link any sentence from the pool to any vocabulary item. The pool holds plain text; the `**` emphasis (bold and cloze blank) is set per word, so words sharing a sentence can stress different parts. See [lesson-format.md](../lesson-format.md).
-- The sentence picker opens with the selected vocabulary as its search query. Korean-aware local tokenization handles Hangul subwords, common particles, and frequent verb/adjective endings without downloading a large model.
-- Create new sentences directly in the pool or while editing a vocabulary item.
-- **The words that use a sentence**: editing a sentence in the pool says how many words use it (*Used by N words*), and tapping that opens a list of them under it, each with its lesson under it (#526). One opens the word in the word editor on top of the sentence editor, to change how the word stresses the sentence, unlink it, or just see it; closing it returns to the sentence. A change the word editor made to the sentence (its text, audio or notes) shows in the sentence editor's fields that weren't edited there, so Save doesn't put back the old ones; a field edited in both keeps the sentence editor's edit. If the sentence is gone afterwards (deleted, or made the same as another sentence), the sentence editor closes. The count is worked out again when the word editor closes, and goes once no word uses the sentence. A sentence no word uses has no such list.
-- A matching **Vocab Pool** tab lists every distinct word once, even when several lessons share it, with the lessons it appears in. Search in Korean (Hangul finds the word, its conjugated forms and its meaning) or in English (meanings and notes, best match first), narrow by part of speech or to the words with a suspended card (*Suspended*), and tap a word to edit it. Under its title, the word editor names the lessons the word is in, on one line after a book icon: a chip for each, the lesson it was opened from first, as many as fit, then a *+N* chip with a menu of the rest (a name too long for the line is cut short). A lesson's chip or menu item closes the editor, asking first about edits not saved, and opens that lesson scrolled to the word, which is outlined for a moment (#527). It does so wherever the editor opens (the Vocab Pool, a leech, a lesson's word list, where its own lesson's chip outlines the word in place), except in a study session.
-- **Deleting from the pools and Recent Discussions**: swipe a tile left to reveal a Delete button (on a wide screen, use the tile's ⋮ menu in the two pools). Nothing is deleted until you confirm. Deleting a word removes it from every lesson that has it, and the dialog lists those lessons; deleting a sentence also removes it as an example from the words that use it.
+## Sentence Pool
+
+The Sentence Pool has the sentences of all your lessons. Search them by their text, translation or
+notes. Tap one to edit it, or add a new one with **Add Sentence**.
+
+A sentence can be an example of several words. Changing its text changes it for all of them.
+
+### Words that use a sentence
+
+*Used by N words*, in the sentence's editor, lists the words that have it as an example. Tap a word
+to open its editor. There you can change what is bold in the sentence, or remove the sentence from
+the word.
+
+Bold (`**`) marks what is blanked out on a card. It belongs to the word, not the sentence, so each
+word can mark a different part.
+
+### Adding a sentence to a word
+
+In the word's editor, choose an example from the pool, or create a new one. The search starts with
+the word itself, and also finds other forms of Korean words, such as those with particles or
+endings.
+
+## Vocab Pool
+
+The Vocab Pool lists every word once, with the lessons it is in. Tap a word to edit it.
+
+- **Search** by the word, one of its other forms, or its meaning. The best matches come first.
+- **Filter** by part of speech, or with *Suspended* for the words that have a
+  [suspended card](review.md#suspended-cards).
+
+### Going to a word's lessons
+
+The word's editor names the lessons it is in, under its title. Tap a lesson to open it at the word.
+If there are more lessons than fit, *+N* lists the rest. They are not shown during a review.
+
+## Deleting
+
+Swipe a word or sentence left, then tap **Delete**. On a wide screen, use its ⋮ menu. The app always
+asks first.
+
+- **A word** is deleted from every lesson that has it. The app lists those lessons.
+- **A sentence** is also removed from the words that use it.
+
+Chats in Recent Discussions are deleted by swiping too.
