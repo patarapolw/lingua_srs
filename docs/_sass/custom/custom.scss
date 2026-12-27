@@ -11,3 +11,37 @@ a,
 .main-content img {
   border-radius: 8px;
 }
+
+// More space than the theme gives between paragraphs and list items, which
+// here are often several lines long.
+.main-content {
+  p,
+  ul,
+  ol,
+  pre,
+  blockquote,
+  .table-wrapper,
+  div.highlighter-rouge {
+    margin-top: 0.9em;
+    margin-bottom: 0.9em;
+  }
+
+  li {
+    margin-top: 0.6em;
+    margin-bottom: 0.6em;
+
+    > ul,
+    > ol {
+      margin-top: 0.6em;
+      margin-bottom: 0.9em;
+    }
+  }
+
+  h2 {
+    margin-top: 2em;
+  }
+
+  h3 {
+    margin-top: 1.75em;
+  }
+}
