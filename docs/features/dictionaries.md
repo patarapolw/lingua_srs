@@ -4,7 +4,7 @@ Dictionaries the app can make lessons from, from **Import from** in [Add Lessons
 
 ## Rules for every dictionary
 
-- **Lessons made from a dictionary** follow the same rules whatever the dictionary; Pleco's export is the first, and its exact format is in [lesson-format.md](../lesson-format.md#importing-pleco-flashcards). For developers, the shared limits are in `DictionaryLessons` (`lib/services/lesson/dictionary_lessons.dart`), and lessons the app makes are marked with `PickedMarkdownSource.fromDictionary`.
+- **Lessons made from a dictionary** follow the same rules whatever the dictionary; Pleco's export is the first, and its exact format is in [Importing Pleco flashcards](../lesson-format/pleco.md). For developers, the shared limits are in `DictionaryLessons` (`lib/services/lesson/dictionary_lessons.dart`), and lessons the app makes are marked with `PickedMarkdownSource.fromDictionary`.
   - **Size**: a lesson holds at most 100 words; more are split into parts.
   - **Meaning**: the definition's senses that fit in about 80 characters, and at least the first. The whole definition is in the word's notes.
   - **Section**: the word's part of speech, or `words` when the dictionary doesn't say it.
