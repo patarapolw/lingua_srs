@@ -1,12 +1,22 @@
 # Vocabulary Section Examples
 
-Lesson files with a `## Vocabulary` section, each followed by the frontmatter that **Move words to frontmatter** gives it, and what the app then reads. The rules are in [Vocabulary sections](vocabulary-sections.md); whole lessons in frontmatter form are in [Lesson examples](lesson-examples.md).
+Lessons with a `## Vocabulary` section, each with the frontmatter that **Move words to frontmatter**
+makes of it. The rules are in [Vocabulary sections](vocabulary-sections.md). For whole lessons with
+frontmatter, see [Lesson examples](lesson-examples.md).
 
-*The app reads* lists the lesson's title and languages, then one line per word: `[part of speech] word = meaning`, with its other fields under it and its example sentences as `example: sentence = translation`, the word marked in `**`. The last line names the headings of the lesson text the reader shows. For a file without frontmatter, the app reads the same words before the move, from the section. The lesson text can differ: a file that is only a title and the section has no lesson text before the move, and shows the title after it. `test/repo/docs_examples_test.dart` checks every example here.
+After each one, *The app reads* shows what comes out:
+
+- the lesson's title and language;
+- a line for each word, `[part of speech] word = meaning`, with its other fields and its examples
+  under it, and the word in `**`;
+- the headings of the text that the reader shows.
+
+Without frontmatter, the app reads the same words from the section before they are moved.
 
 ## Separators
 
-A top-level list item is a word: the word, a separator, the meaning. The separator can be `—` or `–` (with or without spaces), ` - ` or ` = ` (with spaces), `: `, a full-width `：` or a tab. `**` and backticks around the word are dropped. This file has no frontmatter, so it gets one, with the language guessed from the Hangul.
+A list item is a word, a separator and a meaning. Bold and backticks around the word are dropped.
+This file has no frontmatter, so it gets one, and the app guesses the language from the Hangul.
 
 ```markdown
 # Separators
@@ -57,7 +67,8 @@ lesson text: # Separators
 
 ## Parts of speech
 
-A `###` heading names the part of speech of the words under it, in lowercase, joined with `_`: `### Set phrases` is `set_phrases`. Words before any heading are `words`.
+A `###` heading is the part of speech of the words under it, in lowercase and joined with `_`:
+`### Set phrases` is `set_phrases`. Words before any heading are `words`.
 
 ```markdown
 ---
@@ -105,7 +116,9 @@ lesson text: # Parts of speech
 
 ## Chinese: pinyin and the other script
 
-Bracketed groups after the word, `(…)`, `（…）`, `[…]` or `【…】`, say more about it. In a Chinese lesson, Latin text with tone marks or tone numbers is the pinyin, and Han characters are the other script: Traditional in a Simplified lesson. A label (`繁:`, `简:`, `拼音:`) picks the field; any other group, like `(formal)`, is a note. A separator inside brackets does not count.
+Brackets after the word give its pinyin, with tone marks or numbers, and its other form:
+Traditional, in a Simplified lesson. A label such as `繁:` says which it is. Anything else, such as
+`(formal)`, is a note.
 
 ```markdown
 ---
@@ -161,7 +174,8 @@ lesson text: # 第二课
 
 ## Traditional Chinese
 
-In a lesson whose `target:` is `zh-TW`, `zh-HK`, `zh-MO` or `zh-Hant`, Han characters in brackets are the Simplified form.
+In a lesson with `target:` `zh-TW`, `zh-HK`, `zh-MO` or `zh-Hant`, characters in brackets are the
+Simplified form.
 
 ```markdown
 ---
@@ -201,7 +215,8 @@ lesson text: # 第二課
 
 ## Korean Hanja, Japanese readings
 
-In a Korean lesson, Han characters in brackets are the Hanja, even mixed with Hangul. In a Japanese lesson, kana in brackets is the reading.
+In a Korean lesson, characters in brackets are the Hanja, also when mixed with Hangul. In a Japanese
+lesson, kana in brackets is the reading.
 
 ```markdown
 ---
@@ -283,13 +298,12 @@ lesson text: # 読み
 
 ## Notes, examples and sentence notes
 
-Lines indented under a word belong to it:
+Lines indented under a word belong to it. The rules are in
+[Notes and examples](vocabulary-sections.md#notes-and-examples). This word has each kind:
 
-- `Note:`, `Usage:`, `注:`, `备注:` or `참고:` starts a note of the word.
-- `Example:`, `e.g.`, `例句:` or `예문:` starts an example; so does a line with `**`, or a line with the word and a translation after a separator.
-- An example's translation is after a separator, or Latin text in brackets at the end of a sentence that is not Latin, or the first item indented under the example.
-- A `Note:` item indented under an example is a **sentence note**: shown on the card back, editable from the Sentence Pool.
-- Any other indented line is a note of the word.
+- a note with a label, and one without;
+- an example with its translation after a separator, in brackets, and on a line of its own;
+- a note under an example, which is a note on the sentence.
 
 ```markdown
 ---
@@ -355,7 +369,8 @@ lesson text: # 第三课
 
 ## Marking the word in an example
 
-An example without `**` gets the word marked where it first appears, or its other form, or, in a Korean lesson, the stem of a `-다` word (`먹다` in `먹어요`) or the part before `하다` (`공부하다` in `공부해요`). A labelled example in which the word cannot be found is kept as a note starting `Example:`; an unlabelled one is an ordinary note.
+In an example without `**`, the app marks the word itself, also when it is conjugated: `먹다` in
+`먹어요`, or `공부하다` in `공부해요`. An example with a label that doesn't have the word is kept as a note.
 
 ```markdown
 ---
@@ -407,7 +422,8 @@ lesson text: # Verbs
 
 ## Tables with a header row
 
-A table with a header row is read by its column names: the word, `pinyin`/`拼音`/`reading`, `traditional`/`繁`, `simplified`/`简`, `hanja`, the meaning, an example, the example's translation, `notes`, and the part of speech. A column it does not know becomes notes headed by its name. An empty cell, or `-`, is left out.
+A table is read by the [names of its columns](vocabulary-sections.md#tables). A column that the app
+doesn't know becomes a note with its name. An empty cell, or `-`, is left out.
 
 ```markdown
 ---
@@ -466,7 +482,7 @@ lesson text: # 表格
 
 ## A table without a header row
 
-Without a `|---|` line under its first row, a table is read as the word and its meaning, row by row.
+Without a `|---|` line under its first row, a table is read as words and their meanings.
 
 ```markdown
 ---
@@ -504,7 +520,9 @@ lesson text: # Table
 
 ## Text that is not about one word
 
-An introduction, text under a `###` heading, and a list item that cannot be read as a word (here one without a meaning) cannot go into the frontmatter. They are kept in the lesson text under `## Vocabulary notes`, in place of the section, with the `###` headings they were under.
+An introduction, text under a `###` heading, and items that aren't words can't go into the
+frontmatter. They stay in the lesson's text, under `## Vocabulary notes`, with their `###` headings.
+Here, `오다` has no meaning, so it stays there too.
 
 ```markdown
 ---
@@ -549,7 +567,8 @@ lesson text: # Lesson 6 · ## Vocabulary notes · ### Verbs · ## Practice
 
 ## Words the frontmatter already has
 
-Words the frontmatter has (the same word, ignoring case and spacing) are skipped, and new ones are added after the entries already in their part of speech. The rest of the frontmatter, comments included, stays as written.
+Words that are already in the frontmatter are skipped, ignoring case and spaces. New ones go after
+the others of their part of speech. The rest of the frontmatter stays as it is, with its comments.
 
 ```markdown
 ---
@@ -600,7 +619,8 @@ lesson text: # Lesson 7
 
 ## A Chinese lesson without frontmatter
 
-With no frontmatter, the language is guessed from the section: Chinese, as it has Han characters and no Hangul or kana. Moving the words writes that as `target: zh`; change it to `zh-CN` or `zh-TW` to pick the voice. Before the move, the app reads the same words from the section.
+The section has Chinese characters and no Hangul or kana, so the app guesses Chinese. When the words
+are moved, it writes `target: zh`. Change it to `zh-CN` or `zh-TW` to choose the voice.
 
 ```markdown
 # 第四课：家
