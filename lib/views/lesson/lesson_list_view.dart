@@ -369,7 +369,7 @@ class LessonListView extends StatelessWidget {
             },
             child: const Text('Open Settings'),
           ),
-          for (final mode in CramMode.values)
+          for (final mode in cramChoicesAfterSession(lessonCram: false))
             FilledButton(
               onPressed: () {
                 Navigator.pop(ctx);
