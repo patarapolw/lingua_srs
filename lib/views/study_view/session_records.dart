@@ -633,10 +633,11 @@ bool refreshStaleSentences({
   return changed;
 }
 
-/// The cram sessions offered when a session ends. Cramming every lesson
-/// offers practice only and updating schedules. Cramming one lesson
-/// ([lessonCram]) offers Learn New Words, while [canLearnNew] (the lesson
-/// has new cards), and practice only.
+/// The cram sessions offered when a session ends or, for every lesson, when
+/// the daily limits are used up. Cramming every lesson offers practice only
+/// and updating schedules, never Learn New Words, which needs a lesson.
+/// Cramming one lesson ([lessonCram]) offers Learn New Words, while
+/// [canLearnNew] (the lesson has new cards), and practice only.
 List<CramMode> cramChoicesAfterSession({
   required bool lessonCram,
   bool canLearnNew = false,

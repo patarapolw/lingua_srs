@@ -263,6 +263,31 @@ void main() {
       );
     });
 
+    testWidgets('the limit dialog offers only the crams for all lessons', (
+      tester,
+    ) async {
+      final provider = await loadedProvider(tester, {
+        'lingua_srs_max_new_cards_24h': 1,
+      });
+      await seedLesson(tester, provider, total: 3, introducedRecently: 1);
+      await pumpWith(tester, provider, const LessonListView());
+
+      await tester.tap(find.text('Daily Limit'));
+      await tester.pumpAndSettle();
+
+      final dialog = find.byType(AlertDialog);
+      Finder inDialog(String label) =>
+          find.descendant(of: dialog, matching: find.text(label));
+      expect(inDialog('Cram (Practice Only)'), findsOneWidget);
+      expect(inDialog('Cram and Update Schedules'), findsOneWidget);
+      // Learning new words needs one lesson to take them from (#642).
+      expect(inDialog('Learn New Words'), findsNothing);
+      expect(
+        find.descendant(of: dialog, matching: find.byType(FilledButton)),
+        findsNWidgets(2),
+      );
+    });
+
     testWidgets('the limit dialog opens Settings', (tester) async {
       final provider = await loadedProvider(tester, {
         'lingua_srs_max_new_cards_24h': 1,
