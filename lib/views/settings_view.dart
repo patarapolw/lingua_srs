@@ -2220,8 +2220,14 @@ class _SettingsViewState extends State<SettingsView> {
     AiQuestionSuggestions.learnerKey(_limitsLanguage!),
   );
 
+  /// The policy's address on the documentation website (docs/website.md),
+  /// the one it gives for itself.
+  static const _privacyPolicyUrl =
+      'https://patarapolw.github.io/lingua_srs/privacy-policy.html';
+
   /// The installed version, with the commit and branch it was built from
-  /// between releases (#567), and the switch for the update check (#355).
+  /// between releases (#567), the switch for the update check (#355), the
+  /// privacy policy and the dictionaries' credits.
   List<Widget> _aboutSection(ThemeData theme, AppProvider provider) => [
     Text('About', style: theme.textTheme.titleSmall),
     const SizedBox(height: 8),
@@ -2240,6 +2246,17 @@ class _SettingsViewState extends State<SettingsView> {
         value: provider.updateCheckOn,
         onChanged: provider.setUpdateCheckOn,
       ),
+    ListTile(
+      key: const ValueKey('privacy-policy'),
+      contentPadding: EdgeInsets.zero,
+      title: const Text('Privacy policy'),
+      subtitle: const Text('What the app stores, and what it sends.'),
+      trailing: const Icon(Icons.open_in_new),
+      onTap: () => launchUrl(
+        Uri.parse(_privacyPolicyUrl),
+        mode: LaunchMode.externalApplication,
+      ),
+    ),
     // Its licence asks apps for this on a screen that is always there.
     ListTile(
       key: const ValueKey('jmdict-credit'),

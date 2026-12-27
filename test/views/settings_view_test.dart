@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:async';
+import 'dart:io';
 
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
@@ -813,6 +814,45 @@ vocabulary:
       expect(provider.maxReviews24hOf('ko'), 7);
     });
   });
+
+  for (final size in const [
+    Size(360, 640),
+    Size(750, 832),
+    Size(832, 750),
+    Size(1440, 900),
+  ]) {
+    testWidgets('About opens the privacy policy, at the address it gives, at '
+        '${size.width.toInt()} × ${size.height.toInt()}', (tester) async {
+      tester.view.physicalSize = size;
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      const channel = MethodChannel('plugins.flutter.io/url_launcher');
+      final launches = <MethodCall>[];
+      final messenger = tester.binding.defaultBinaryMessenger;
+      messenger.setMockMethodCallHandler(channel, (call) async {
+        launches.add(call);
+        return true;
+      });
+      addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+      final provider = await loadedProvider(tester);
+      await pumpWith(tester, provider, const SettingsView());
+
+      final link = find.byKey(const ValueKey('privacy-policy'));
+      await tester.scrollUntilVisible(
+        link,
+        300,
+        scrollable: find.byType(Scrollable).first,
+      );
+      expect(tester.takeException(), isNull);
+      await tester.tap(link);
+      await tester.pumpAndSettle();
+
+      final launch = launches.singleWhere((call) => call.method == 'launch');
+      final url = (launch.arguments as Map)['url'] as String;
+      expect(url, endsWith('/privacy-policy.html'));
+      expect(File('docs/privacy-policy.md').readAsStringSync(), contains(url));
+    });
+  }
 
   testWidgets('About credits JMdict and its sentences, as their licences ask', (
     tester,
