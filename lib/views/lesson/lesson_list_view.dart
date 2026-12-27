@@ -9,6 +9,7 @@ import 'package:provider/provider.dart';
 import '../../models/lesson.dart';
 import '../../models/vocab_merge_record.dart';
 import '../../providers/app_provider.dart';
+import '../../services/docs_site.dart';
 import '../../services/lesson/lesson_export_service.dart';
 import '../../services/web_demo.dart';
 import '../../widgets/lesson/delete_with_leftovers_dialog.dart';
@@ -961,6 +962,9 @@ class LessonListView extends StatelessWidget {
                       unawaited(showSuggestMerges(context));
                     }
                     if (action == 'undo') unawaited(undoOnLessonList(context));
+                    if (action == 'help') {
+                      unawaited(DocsSite.open(DocsSite.home));
+                    }
                     if (action == 'activity' && onOpenStudyActivity != null) {
                       onOpenStudyActivity!();
                     } else if (action == 'activity') {
@@ -991,6 +995,14 @@ class LessonListView extends StatelessWidget {
                           contentPadding: EdgeInsets.zero,
                         ),
                       ),
+                    const PopupMenuItem(
+                      value: 'help',
+                      child: ListTile(
+                        leading: Icon(Icons.help_outline),
+                        title: Text('Help'),
+                        contentPadding: EdgeInsets.zero,
+                      ),
+                    ),
                   ],
                 );
               },
@@ -1251,6 +1263,13 @@ class LessonListView extends StatelessWidget {
                                   ),
                                 );
                               },
+                            ),
+                            const SizedBox(height: 8),
+                            TextButton.icon(
+                              icon: const Icon(Icons.open_in_new),
+                              label: const Text('Getting started'),
+                              onPressed: () =>
+                                  DocsSite.open(DocsSite.gettingStarted),
                             ),
                           ],
                         ),

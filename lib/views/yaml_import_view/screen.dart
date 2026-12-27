@@ -206,14 +206,15 @@ mixin _ScreenArea on _YamlImportViewStateBase {
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               if (!vocabularyOnly)
-                                Text(
-                                  'List words under a ## Vocabulary '
-                                  'heading, as below. '
-                                  '${dictionary == null || narrow ? '' : 'A word alone is enough: ${dictionary.name} can fill in the rest. '}'
-                                  'YAML frontmatter '
-                                  'with vocabulary:, or plain YAML, '
-                                  'works too.',
-                                  style: theme.textTheme.bodySmall,
+                                LessonWritingHelp(
+                                  editor: _yamlController,
+                                  text:
+                                      'List words under a ## Vocabulary '
+                                      'heading, as below. '
+                                      '${dictionary == null || narrow ? '' : 'A word alone is enough: ${dictionary.name} can fill in the rest. '}'
+                                      'YAML frontmatter '
+                                      'with vocabulary:, or plain YAML, '
+                                      'works too.',
                                 ),
                               if (!vocabularyOnly && formats.isNotEmpty)
                                 Text(
