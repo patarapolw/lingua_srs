@@ -50,16 +50,18 @@ To move to a new phone without Android's backup, or if it did not bring your les
 
 Some features send data directly from your device to another company. Each one has its own privacy policy.
 
+On Windows, the system may also download a security certificate it lacks from Microsoft when the app connects to a website. Windows does this for any app, and it says nothing about you or your lessons.
+
 ### DeepSeek (AI features, optional)
 
-The AI features only work after you enter your own DeepSeek API key, and they can be switched off in Settings. When you use them, your device sends the request straight to DeepSeek with your key. We never see it. Depending on the feature, the request contains:
+The AI features only work after you enter your own DeepSeek API key, and they can be switched off in Settings. When you use them, your device sends the request straight to DeepSeek with your key. We never see it. Most requests say which language you study and which language the meanings are in. Depending on the feature, a request also contains:
 
 - **AI chat about a word**: the word, its reading and meaning, the example sentence on the card, up to 20 of the word's saved example sentences, any senses you split off it, your questions, the earlier messages in that chat, and your custom AI instructions (the general ones and those of the word's language).
 - **AI chat about a lesson**: the lesson's title, text and vocabulary, your questions, the earlier messages, and your custom AI instructions (the general ones and those of the lesson's language).
-- **Suggested next questions**, after each answer in a chat: what the chat is about, the example sentence, your last question and its answer, and the questions already asked.
-- **Splitting a sense off a word**, and the changes suggested afterwards: the words with their readings, meanings, other forms and hints, and up to 20 of their example sentences.
-- **Hints that tell similar words apart**: the word with its meaning and notes, and the words it could be confused with (for some hints, every word of the same part of speech, up to 1,200) with their meanings.
-- **Merge suggestions**: words written alike, with their meanings, parts of speech and the start of their notes. *Suggest with AI* in *Find duplicates* sends every such word in your collection.
+- **Suggested next questions**, after each answer in a chat: what the chat is about, the example sentence, your last question and its answer, the questions already asked, and the other questions offered, which can include ones you typed in earlier chats.
+- **Splitting a sense off a word**, and the changes suggested afterwards: the words with their readings, meanings, other forms, parts of speech, text-to-speech text and hints, any senses you split off before, and up to 20 of their example sentences.
+- **Hints that tell similar words apart**: the word with its meaning and notes, and the words it could be confused with (for some hints, every word of the same part of speech, up to 1,200) with their meanings, and for some their parts of speech and notes.
+- **Merge suggestions**: words written alike, with their meanings, parts of speech and the start of their notes. *Suggest with AI* in *Find duplicates* sends every such word of the language shown.
 - **Making a word list**, with *Generate vocabulary list with AI* or *Move with AI* in Add Lessons: the text of the lesson, or its *Vocabulary* section.
 
 DeepSeek's use of this data is governed by its own terms and your agreement with it. [DeepSeek privacy policy](https://cdn.deepseek.com/policies/en-US/deepseek-privacy-policy.html)
