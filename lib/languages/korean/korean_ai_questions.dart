@@ -52,6 +52,7 @@ class KoreanAiQuestions extends LanguageAiQuestions {
     required String word,
     required bool hasSentence,
     required bool verbOrAdjective,
+    required bool kanjiEntry,
   }) => [
     if (hasSentence) _sentenceSpeechLevel,
     _origin(word),

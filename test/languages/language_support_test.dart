@@ -459,13 +459,20 @@ void main() {
   });
 
   group('AI questions', () {
-    test('Korean and Chinese have their own questions; others none', () {
-      expect(LanguageSupport.of('ko').aiQuestions?.name, 'Korean');
-      expect(LanguageSupport.of('zh-TW').aiQuestions?.name, 'Mandarin Chinese');
-      for (final language in ['ja', 'en', 'es', null]) {
-        expect(LanguageSupport.of(language).aiQuestions, isNull);
-      }
-    });
+    test(
+      'Korean, Chinese and Japanese have their own questions; others none',
+      () {
+        expect(LanguageSupport.of('ko').aiQuestions?.name, 'Korean');
+        expect(
+          LanguageSupport.of('zh-TW').aiQuestions?.name,
+          'Mandarin Chinese',
+        );
+        expect(LanguageSupport.of('ja').aiQuestions?.name, 'Japanese');
+        for (final language in ['en', 'es', null]) {
+          expect(LanguageSupport.of(language).aiQuestions, isNull);
+        }
+      },
+    );
   });
 
   group('forms of a word', () {

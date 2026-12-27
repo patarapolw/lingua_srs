@@ -1,7 +1,9 @@
 import '../../models/vocab_item.dart';
 import '../../services/dictionary/tag_dictionary.dart';
+import '../language_ai_questions.dart';
 import '../language_support.dart';
 import '../word_in_sentence.dart';
+import 'japanese_ai_questions.dart';
 import 'japanese_conjugation.dart';
 import 'japanese_sentence_forms.dart';
 import 'jmdict/jmdict_view.dart';
@@ -111,6 +113,9 @@ class JapaneseSupport extends LanguageSupport {
     yaml: '  kanji: "..."\n',
     json: const {'kanji': '...'},
   );
+
+  @override
+  LanguageAiQuestions get aiQuestions => const JapaneseAiQuestions();
 
   /// Verbs (godan, ichidan, する, 来る) and い-adjectives in their
   /// conjugated forms ([JapaneseConjugation]).

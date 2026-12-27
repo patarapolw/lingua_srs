@@ -1,0 +1,120 @@
+import '../language_ai_questions.dart';
+import '../language_support.dart';
+import 'japanese_conjugation.dart';
+
+/// What Japanese words get in AI chats besides the questions every language
+/// has: follow-ups about their kanji and readings, conjugation and
+/// politeness, the questions a kanji on its own gets instead of a word's,
+/// and what the AI is told about Japanese.
+class JapaneseAiQuestions extends LanguageAiQuestions {
+  const JapaneseAiQuestions();
+
+  @override
+  String get name => 'Japanese';
+
+  @override
+  String get practicalFocus =>
+      'Favor practical use: common, natural ways to use a word, useful '
+      'expressions, how its kanji are read and what they mean, and how '
+      'Japanese people actually say it. '
+      'A verb or adjective conjugates, and its polite forms (です, ます) are '
+      'endings; its dictionary form is plain. A noun has no such forms, but '
+      'can have a more polite, humble or honorific word for it.';
+
+  /// A word in kanji with the ending of a verb or い-adjective: 食べる, 高い,
+  /// 勉強する. A few nouns and adverbs have one too, such as 違い and 全く,
+  /// and are taken for one when nothing else says they are not. A word all
+  /// in kana is not guessed: too many nouns end alike (はる, いぬ).
+  @override
+  bool looksLikeVerbOrAdjective(String word) =>
+      Scripts.han.hasMatch(word) &&
+      !_counted.hasMatch(word.trim()) &&
+      JapaneseConjugation.patternOf(word) != null;
+
+  /// Things counted with つ (一つ), which is also a verb's ending (待つ).
+  static final _counted = RegExp(r'^[一二三四五六七八九幾]つ$');
+
+  @override
+  bool hasTargetText(String text) =>
+      Scripts.kana.hasMatch(text) || Scripts.han.hasMatch(text);
+
+  @override
+  List<String> get exampleQuestions => const [
+    'How do I say this politely?',
+    'How else can I use this word?',
+    'How else could I say "[short phrase]"?',
+    'What are common mistakes with this word?',
+    'Show me a short dialogue using it.',
+  ];
+
+  // A word is asked about its kanji when it has any. One all in hiragana may
+  // have kanji it isn't written with here; one in katakana is mostly a
+  // loanword, which has none. A verb or adjective is on the card in its
+  // dictionary form, so it is asked about its forms, and any other word about
+  // its politeness.
+
+  @override
+  List<String> languageFollowUps({
+    required String word,
+    required bool hasSentence,
+    required bool verbOrAdjective,
+    required bool kanjiEntry,
+  }) => [
+    if (hasSentence) _sentencePoliteness,
+    if (kanjiEntry)
+      _quiz(word)
+    else ...[
+      if (Scripts.han.hasMatch(word)) ...[
+        _kanjiMeanings(word),
+        _kanjiReadings(word),
+        _sameKanji(word),
+      ] else if (_hiraganaOnly.hasMatch(word.trim()))
+        _writtenInKanji(word),
+      verbOrAdjective ? _conjugation(word) : _politeness(word),
+      verbOrAdjective ? _quizInSentences(word) : _quiz(word),
+    ],
+  ];
+
+  @override
+  List<String> kanjiEntryQuestions(String kanji) => [
+    'What are the parts of "$kanji", and how can I remember it?',
+    'Which common words use the on\'yomi of "$kanji", and which its '
+        "kun'yomi?",
+    'Which kanji look like "$kanji", and how do I tell them apart?',
+  ];
+
+  static final _hiraganaOnly = RegExp(
+    r'^[\p{Script=Hiragana}ー\s]+$',
+    unicode: true,
+  );
+
+  static const _sentencePoliteness =
+      'What politeness level is this sentence in? Show the other levels.';
+
+  static String _kanjiMeanings(String word) =>
+      'What does each kanji in "$word" mean, and how does it add to the '
+      "word's meaning?";
+
+  static String _kanjiReadings(String word) =>
+      'Is each kanji in "$word" read with its on\'yomi or kun\'yomi? '
+      'Is the reading irregular?';
+
+  static String _sameKanji(String word) =>
+      'Which other common words use the kanji in "$word"?';
+
+  static String _writtenInKanji(String word) =>
+      'Is "$word" also written in kanji? Which is more common?';
+
+  static String _conjugation(String word) =>
+      'How does "$word" conjugate? Show the main forms.';
+
+  static String _politeness(String word) =>
+      'How polite is "$word"? Is there a more polite or more casual word '
+      'for it?';
+
+  static String _quiz(String word) =>
+      'Quiz me on "$word" with 3 short questions.';
+
+  static String _quizInSentences(String word) =>
+      'Quiz me on "$word" in sentences, 3 questions.';
+}

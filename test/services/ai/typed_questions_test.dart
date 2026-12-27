@@ -107,11 +107,19 @@ void main() {
       'names no other text in a language its script does not tell apart',
       () {
         expect(
-          _template('Is it 丁寧?', subject: '食べる', language: 'ja'),
-          'Is it 丁寧?',
+          _template('Is it like beber?', subject: 'comer', language: 'es'),
+          'Is it like beber?',
         );
       },
     );
+
+    test('keeps out a question that names other Japanese text (#639)', () {
+      String? of(String question) =>
+          _template(question, subject: '食べる', language: 'ja');
+      expect(of('How is 食べる different from 食う?'), isNull);
+      expect(of('What does です do here?'), isNull);
+      expect(of('How is 食べる used?'), 'How is {word} used?');
+    });
   });
 
   group('TypedQuestions.recordUse', () {

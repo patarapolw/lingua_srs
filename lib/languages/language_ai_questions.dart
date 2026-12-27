@@ -43,12 +43,20 @@ abstract class LanguageAiQuestions {
   String get sentenceGrammar => "Break down this sentence's grammar.";
 
   /// Follow-up questions only this language has, offered after the ones every
-  /// language has, most useful first.
+  /// language has, most useful first. With [kanjiEntry] the word is a
+  /// character on its own (`VocabItem.isKanjiEntry`), and they come after
+  /// [kanjiEntryQuestions] when the language has those.
   List<String> languageFollowUps({
     required String word,
     required bool hasSentence,
     required bool verbOrAdjective,
+    required bool kanjiEntry,
   }) => const [];
+
+  /// The questions about [kanji], a character on its own
+  /// (`VocabItem.isKanjiEntry`), asked in place of the ones every language has
+  /// about a word, most useful first. Null when it is asked about as a word.
+  List<String>? kanjiEntryQuestions(String kanji) => null;
 }
 
 /// The questions of a language with none of its own, named [name].

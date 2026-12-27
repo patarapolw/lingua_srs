@@ -50,6 +50,7 @@ class ChineseAiQuestions extends LanguageAiQuestions {
     required String word,
     required bool hasSentence,
     required bool verbOrAdjective,
+    required bool kanjiEntry,
   }) => [
     _characters(word),
     _pronunciation(word),

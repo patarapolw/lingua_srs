@@ -123,6 +123,9 @@ void main() {
     WidgetTester tester,
     AppProvider provider, {
     VocabItem? vocab,
+    String targetWord = '사과',
+    String targetLanguage = 'ko',
+    List<String> categories = const [],
     Size size = const Size(1200, 2400),
   }) async {
     tester.view.physicalSize = size;
@@ -145,10 +148,11 @@ void main() {
                   context: context,
                   builder: (_) => AiDiscussionDialog(
                     discussionId: 'v-apple:new',
-                    targetWord: '사과',
+                    targetWord: targetWord,
                     translation: 'apple',
-                    targetLanguage: 'ko',
+                    targetLanguage: targetLanguage,
                     meaningLanguage: 'en',
+                    categories: categories,
                     vocab: vocab,
                   ),
                 ),
@@ -341,6 +345,57 @@ void main() {
       tester.getTopLeft(find.text(otherUses)).dy,
       lessThan(tester.getTopLeft(find.text(mnemonic)).dy),
     );
+  });
+
+  group('a kanji entry (#639)', () {
+    final parts = find.text(
+      'What are the parts of "食", and how can I remember it?',
+    );
+    final wordMnemonic = find.text(AiQuestionSuggestions.mnemonic('食'));
+
+    for (final size in const [
+      Size(360, 640),
+      Size(750, 832),
+      Size(832, 750),
+      Size(1440, 900),
+    ]) {
+      testWidgets('at ${size.width.toInt()} × ${size.height.toInt()}, a new '
+          'chat offers questions about a kanji', (tester) async {
+        final provider = await loadedProvider(tester);
+        await openDialog(
+          tester,
+          provider,
+          targetWord: '食',
+          targetLanguage: 'ja',
+          categories: const ['Kanji'],
+          size: size,
+        );
+        expect(tester.takeException(), isNull);
+        expect(parts, findsOneWidget);
+        expect(wordMnemonic, findsNothing);
+        await tester.ensureVisible(parts);
+        await tester.pumpAndSettle();
+        await tester.tap(parts);
+        await tester.pump();
+        final field = tester.widget<TextField>(find.byType(TextField));
+        expect(field.controller!.text, contains('parts of "食"'));
+      });
+    }
+
+    testWidgets('the same character as a word gets the word questions', (
+      tester,
+    ) async {
+      final provider = await loadedProvider(tester);
+      await openDialog(
+        tester,
+        provider,
+        targetWord: '食',
+        targetLanguage: 'ja',
+        categories: const ['nouns'],
+      );
+      expect(parts, findsNothing);
+      expect(wordMnemonic, findsOneWidget);
+    });
   });
 
   group('the More… chip (#482)', () {
