@@ -53,6 +53,7 @@ import * as splitUpdate from './checks/views/vocab/split_update_dialog.mjs';
 import * as vocabEdit from './checks/views/vocab/vocab_edit_dialog.mjs';
 import * as vocabMerge from './checks/views/vocab/vocab_merge_dialogs.mjs';
 import * as krdict from './checks/languages/korean/krdict_view.mjs';
+import * as japaneseAiQuestions from './checks/languages/japanese/japanese_ai_questions.mjs';
 import * as jmdict from './checks/languages/japanese/jmdict_view.mjs';
 import * as yamlImport from './checks/views/yaml_import_view.mjs';
 
@@ -71,6 +72,7 @@ const files = {
   'checks/views/vocab/split_update_dialog.mjs': splitUpdate,
   'checks/views/vocab/vocab_edit_dialog.mjs': vocabEdit,
   'checks/views/vocab/vocab_merge_dialogs.mjs': vocabMerge,
+  'checks/languages/japanese/japanese_ai_questions.mjs': japaneseAiQuestions,
   'checks/languages/japanese/jmdict_view.mjs': jmdict,
   'checks/languages/korean/krdict_view.mjs': krdict,
   'checks/views/yaml_import_view.mjs': yamlImport,

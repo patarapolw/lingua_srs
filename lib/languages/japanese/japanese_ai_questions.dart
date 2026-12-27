@@ -127,6 +127,17 @@ class JapaneseKanjiAiQuestions extends JapaneseAiQuestions {
   String get entryKind => 'kanji';
 
   @override
+  String entryInstructions(String word) =>
+      '"$word" is a kanji the learner studies on its own, not a word, and '
+      'its saved meaning is the meaning of the character. Answer about the '
+      "kanji: its meaning, its parts, its on'yomi and kun'yomi, and the "
+      'words written with it. Never call it a word, even if a word is '
+      'written with it alone. In an example sentence, it is usually part of '
+      'a longer word: name that word and say what the kanji adds to it. '
+      'Where these instructions say "word" or "vocabulary" of "$word", they '
+      'mean this kanji.';
+
+  @override
   String get practicalFocus =>
       'The learner is studying a kanji on its own, not a word. Favor what '
       'helps to know it: its meaning, its parts, common words that use its '

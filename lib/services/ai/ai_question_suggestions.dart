@@ -270,6 +270,22 @@ class AiQuestionSuggestions {
   static const sentenceExpressions =
       'Which useful phrases from this sentence can I reuse?';
 
+  /// What an entry with [categories] is called: `word`, unless [language]
+  /// has another name for its kind ([LanguageAiQuestions.entryKind]).
+  static String entryKind({
+    required String language,
+    required Iterable<String> categories,
+  }) => _forLanguage(language)?.forCategories(categories).entryKind ?? 'word';
+
+  /// What a chat's system prompt says about [word] when it isn't a word
+  /// ([LanguageAiQuestions.entryInstructions]).
+  static String? entryInstructions({
+    required String language,
+    required String word,
+    required Iterable<String> categories,
+  }) =>
+      _forLanguage(language)?.forCategories(categories).entryInstructions(word);
+
   /// What the AI is asked about when it suggests questions about a word. A verb
   /// or adjective is on the card in its dictionary form, and the AI is told.
   /// So is an entry that isn't a word ([LanguageAiQuestions.entryKind]).

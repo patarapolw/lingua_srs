@@ -59,8 +59,13 @@ abstract class LanguageAiQuestions {
   /// has about a word, most useful first. Null to ask those.
   List<String>? ownFirstQuestions(String word) => null;
 
-  /// What the AI is told the entry is, when it isn't a word. Null for a word.
+  /// What the entry is called on screen and to the AI, when it isn't a word.
+  /// Null for a word.
   String? get entryKind => null;
+
+  /// What a chat's system prompt says about [word] when it isn't a word: what
+  /// it is, and how to answer about it. Null for a word.
+  String? entryInstructions(String word) => null;
 }
 
 /// The questions of a language with none of its own, named [name].

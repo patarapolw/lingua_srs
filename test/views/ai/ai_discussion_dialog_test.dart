@@ -373,6 +373,11 @@ void main() {
         expect(tester.takeException(), isNull);
         expect(parts, findsOneWidget);
         expect(wordMnemonic, findsNothing);
+        expect(
+          find.text('Ask a question about this kanji or sentence.'),
+          findsOneWidget,
+        );
+        expect(find.text('Ask about the kanji or sentence…'), findsOneWidget);
         await tester.ensureVisible(parts);
         await tester.pumpAndSettle();
         await tester.tap(parts);
@@ -395,6 +400,10 @@ void main() {
       );
       expect(parts, findsNothing);
       expect(wordMnemonic, findsOneWidget);
+      expect(
+        find.text('Ask a question about this word or sentence.'),
+        findsOneWidget,
+      );
     });
   });
 
@@ -910,6 +919,30 @@ vocabulary:
 
     const firstLine = 'This is the first answer about "사과"';
     const laterLine = 'only when the learner asks about them';
+
+    testWidgets('says a kanji entry is a kanji, and nothing of it for a word', (
+      tester,
+    ) async {
+      const note = '"食" is a kanji the learner studies on its own, not a word';
+      for (final (section, isKanji) in [('kanji', true), ('nouns', false)]) {
+        final prompts = captureSystemPrompts();
+        final provider = await loadedProvider(tester);
+        await openDialog(
+          tester,
+          provider,
+          targetWord: '食',
+          targetLanguage: 'ja',
+          categories: [section],
+        );
+        await ask(tester, provider);
+        expect(
+          prompts.first,
+          isKanji ? contains(note) : isNot(contains('kanji')),
+          reason: section,
+        );
+        await tester.pumpWidget(const SizedBox());
+      }
+    });
 
     testWidgets('has the word\'s reading, and asks the first answer for '
         'other common senses', (tester) async {

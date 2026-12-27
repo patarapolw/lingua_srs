@@ -227,6 +227,32 @@ void main() {
     });
   });
 
+  test('only a Japanese kanji entry is called a kanji', () {
+    String kind(String language, List<String> categories) =>
+        AiQuestionSuggestions.entryKind(
+          language: language,
+          categories: categories,
+        );
+    String? note(String language, List<String> categories) =>
+        AiQuestionSuggestions.entryInstructions(
+          language: language,
+          word: '食',
+          categories: categories,
+        );
+    expect(kind('ja', kanji), 'kanji');
+    expect(note('ja', kanji), contains('"食" is a kanji'));
+    for (final (language, categories) in [
+      ('ja', ['nouns']),
+      ('ko', kanji),
+      ('zh', kanji),
+      ('es', kanji),
+      ('', kanji),
+    ]) {
+      expect(kind(language, categories), 'word', reason: language);
+      expect(note(language, categories), isNull, reason: language);
+    }
+  });
+
   test('a word is taken for a verb or adjective by its kanji and ending', () {
     bool guess(String word, [List<String> categories = const []]) =>
         AiQuestionSuggestions.isVerbOrAdjective(

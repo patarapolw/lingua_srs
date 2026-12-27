@@ -26,13 +26,16 @@ class WordAiPrompt {
   /// [translation] is given as the saved meaning, which may be the wrong
   /// sense: the example sentence decides ([savedMeaningInstructions]).
   /// [splitSenses] are the word's senses that are already words of their
-  /// own, not suggested as new words again (#478).
+  /// own, not suggested as new words again (#478). [entryInstructions] say
+  /// what the entry is when it isn't a word
+  /// (`LanguageAiQuestions.entryInstructions`).
   static String systemPrompt({
     required String targetLanguage,
     required String meaningLanguage,
     required String targetWord,
     required String translation,
     String reading = '',
+    String? entryInstructions,
     bool firstAnswer = false,
     String? sentenceTarget,
     String? sentenceTranslation,
@@ -48,6 +51,7 @@ class WordAiPrompt {
       'The learner is studying $targetLanguage with $meaningLanguage support.',
       'Vocabulary: "$targetWord"${_reading(reading)} is saved with the '
           'meaning "$translation".',
+      ?entryInstructions,
       if (sentence != null)
         'Example sentence: "$sentence"${_translation(sentenceMeaning)}.',
       savedMeaningInstructions(
