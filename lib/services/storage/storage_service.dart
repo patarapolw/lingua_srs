@@ -185,10 +185,11 @@ class StorageService {
     _storedLessonMarkdownIds = {};
   }
 
-  /// The DeepSeek key, per device. In the web demo flutter_secure_storage
-  /// keeps it encrypted in the browser's local storage, with the key it is
-  /// encrypted with: it stays in that browser, but is not protected there
-  /// as a keychain protects it (#443).
+  /// The DeepSeek key, per device. In the web demo, which saves it only when
+  /// the visitor asks to (#632), flutter_secure_storage keeps it encrypted in
+  /// the browser's local storage, with the key it is encrypted with: it stays
+  /// in that browser, but is not protected there as a keychain protects it
+  /// (#443).
   static Future<String> loadDeepSeekApiKey() async {
     final prefs = await SharedPreferences.getInstance();
     return (await _loadSecret(prefs, _keyDeepSeekApiKey)) ?? '';

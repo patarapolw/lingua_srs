@@ -48,6 +48,7 @@ class _AiSettingsDialogState extends State<_AiSettingsDialogBody> {
 
   /// The instructions of the chat's language, when it has one.
   TextEditingController? _languageInstructionsController;
+  late bool _rememberApiKey;
   bool _saving = false;
 
   String? get _language {
@@ -60,6 +61,7 @@ class _AiSettingsDialogState extends State<_AiSettingsDialogBody> {
     super.initState();
     final provider = context.read<AppProvider>();
     _apiKeyController = TextEditingController(text: provider.deepSeekApiKey);
+    _rememberApiKey = provider.apiKeyRemembered;
     _instructionsController = TextEditingController(
       text: provider.aiInstructions,
     );
@@ -83,7 +85,10 @@ class _AiSettingsDialogState extends State<_AiSettingsDialogBody> {
     setState(() => _saving = true);
     try {
       final provider = context.read<AppProvider>();
-      await provider.setDeepSeekApiKey(_apiKeyController.text);
+      await provider.setDeepSeekApiKey(
+        _apiKeyController.text,
+        remember: _rememberApiKey,
+      );
       await provider.setAiInstructions(_instructionsController.text);
       if ((_language, _languageInstructionsController) case (
         final language?,
@@ -149,6 +154,9 @@ class _AiSettingsDialogState extends State<_AiSettingsDialogBody> {
                           AiQuestionSuggestions.learnerKey(_language!),
                         ),
                   onRemoveApiKey: hasKey ? _removeApiKey : null,
+                  rememberApiKey: _rememberApiKey,
+                  onRememberApiKey: (remember) =>
+                      setState(() => _rememberApiKey = remember),
                   enabled: !_saving,
                 ),
               ],

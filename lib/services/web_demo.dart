@@ -84,11 +84,28 @@ abstract final class WebDemo {
   static const visitsNote =
       'Cloudflare counts visits to this site; your lessons are never included.';
 
-  /// What Settings' AI section adds in the demo: where the key is kept,
-  /// since a browser has no keychain (#443).
+  /// What the demo says under the key field, before [apiKeyTermsLabel]:
+  /// where the key is kept, since a browser has no keychain (#443), and that
+  /// DeepSeek's terms (2.2) advise against a key in a browser (#632).
   static const apiKeyNote =
-      'In the web version, the key is kept in this browser and sent only to '
-      'DeepSeek. Anyone who can use this browser can use it.';
+      'In the web version, the key is sent only to DeepSeek, and is forgotten '
+      'when you close or reload this tab, unless you tick the box. DeepSeek’s '
+      'terms say not to expose an API key in a browser, so whether to use one '
+      'here is your choice. The app keeps it in the device’s secure storage.';
+
+  /// The label of the link to [apiKeyTermsUrl] after [apiKeyNote].
+  static const apiKeyTermsLabel = 'Read DeepSeek’s terms';
+
+  static final apiKeyTermsUrl = Uri.parse(
+    'https://cdn.deepseek.com/policies/en-US/'
+    'deepseek-open-platform-terms-of-service.html',
+  );
+
+  /// The label of the checkbox that saves the key in the browser, and what
+  /// it says under it.
+  static const rememberKeyLabel = 'Remember the key in this browser';
+  static const rememberKeyNote =
+      'Anyone who can use this browser can then use the key.';
 
   /// Where to get the app (#447): the latest release on GitHub, with the
   /// Android APK and, from v1.1.0, the Windows zip (#483). It is published
@@ -126,6 +143,9 @@ abstract final class WebDemo {
 
   /// Opens [appUrl] in a new tab, so the demo stays open.
   static Future<bool> openApp() => _openInNewTab(appUrl);
+
+  /// Opens [apiKeyTermsUrl] in a new tab, so the key typed in stays.
+  static Future<bool> openApiKeyTerms() => _openInNewTab(apiKeyTermsUrl);
 
   /// Opens [repoUrl] in a new tab, so the demo stays open.
   static Future<bool> openRepo() => _openInNewTab(repoUrl);

@@ -14,6 +14,7 @@ import 'package:lingua_srs/services/storage/storage_service.dart';
 import 'package:lingua_srs/services/sync/sync_pairing.dart';
 import 'package:lingua_srs/services/web_demo.dart';
 import 'package:lingua_srs/services/yaml_parser_service.dart';
+import 'package:lingua_srs/views/ai/ai_settings_dialog.dart';
 import 'package:lingua_srs/views/settings_view.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
@@ -637,7 +638,8 @@ void main() {
     expect(find.text(WebDemo.appLinkLabel), findsOneWidget);
     expect(find.text('Sync'), findsNothing);
     expect(find.text('AI features'), findsOneWidget);
-    expect(find.text(WebDemo.apiKeyNote), findsOneWidget);
+    expect(find.textContaining(WebDemo.apiKeyNote), findsOneWidget);
+    expect(find.textContaining('secure storage. DeepSeek'), findsNothing);
     // The note about the demo no longer says AI is only in the app.
     expect(WebDemo.settingsNote, isNot(contains('DeepSeek')));
     expect(WebDemo.settingsNote, isNot(contains('AI')));
@@ -645,7 +647,7 @@ void main() {
     expect(find.textContaining('key is not included'), findsOneWidget);
     expect(find.text('Back up'), findsOneWidget);
 
-    // Save keeps the key typed in, which the apps keep in the keychain.
+    // Save uses the key typed in, but keeps it in this tab only (#632).
     await tester.enterText(
       find.widgetWithText(TextField, 'DeepSeek API key'),
       ' sk-demo ',
@@ -656,7 +658,158 @@ void main() {
     });
     await tester.pumpAndSettle();
     expect(provider.deepSeekApiKey, 'sk-demo');
+    expect(provider.canUseAi, isTrue);
+    expect(provider.apiKeyRemembered, isFalse);
+    expect(await tester.runAsync(StorageService.loadDeepSeekApiKey), isEmpty);
+  });
+
+  testWidgets('Settings in the demo saves the key once asked to remember it, '
+      'and deletes it from the browser once not', (tester) async {
+    WebDemo.debugEnabled = true;
+    final provider = await loadedProvider(tester, WebDemo.allSamplesAdded);
+    tester.view.physicalSize = const Size(1200, 2400);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+    final box = find.byKey(const ValueKey('remember-api-key'));
+
+    Future<void> openSettings() async {
+      await tester.pumpWidget(
+        ChangeNotifierProvider<AppProvider>.value(
+          value: provider,
+          child: MaterialApp(key: UniqueKey(), home: const SettingsView()),
+        ),
+      );
+      await tester.pumpAndSettle();
+    }
+
+    Future<void> save() async {
+      await tester.runAsync(() async {
+        await tester.tap(find.text('Save'));
+        await Future<void>.delayed(const Duration(milliseconds: 50));
+      });
+      await tester.pumpAndSettle();
+    }
+
+    await openSettings();
+    expect(tester.widget<CheckboxListTile>(box).value, isFalse);
+    await tester.enterText(
+      find.widgetWithText(TextField, 'DeepSeek API key'),
+      'sk-demo',
+    );
+    await tester.tap(box);
+    await tester.pumpAndSettle();
+    await save();
+    expect(provider.apiKeyRemembered, isTrue);
     expect(await tester.runAsync(StorageService.loadDeepSeekApiKey), 'sk-demo');
+
+    await openSettings();
+    expect(tester.widget<CheckboxListTile>(box).value, isTrue);
+    await tester.tap(box);
+    await tester.pumpAndSettle();
+    await save();
+    expect(provider.deepSeekApiKey, 'sk-demo');
+    expect(await tester.runAsync(StorageService.loadDeepSeekApiKey), isEmpty);
+  });
+
+  testWidgets('a key the demo saved before stays, and shows as remembered', (
+    tester,
+  ) async {
+    WebDemo.debugEnabled = true;
+    await tester.runAsync(() => StorageService.saveDeepSeekApiKey('sk-before'));
+    final provider = await loadedProvider(tester, WebDemo.allSamplesAdded);
+
+    expect(provider.deepSeekApiKey, 'sk-before');
+    expect(provider.apiKeyRemembered, isTrue);
+  });
+
+  testWidgets('a key kept only in the tab survives a restore, not a new load', (
+    tester,
+  ) async {
+    WebDemo.debugEnabled = true;
+    final provider = await loadedProvider(tester, WebDemo.allSamplesAdded);
+    await tester.runAsync(() => provider.setDeepSeekApiKey('sk-tab'));
+
+    // Settings loads everything again after a restore.
+    await tester.runAsync(provider.init);
+    expect(provider.deepSeekApiKey, 'sk-tab');
+    expect(provider.apiKeyRemembered, isFalse);
+
+    final reloaded = await loadedProvider(tester, WebDemo.allSamplesAdded);
+    expect(reloaded.deepSeekApiKey, isEmpty);
+  });
+
+  testWidgets('the apps always save the key, with no checkbox', (tester) async {
+    final provider = await loadedProvider(tester);
+    await tester.runAsync(() => provider.setDeepSeekApiKey('sk-app'));
+    expect(provider.apiKeyRemembered, isTrue);
+    expect(await tester.runAsync(StorageService.loadDeepSeekApiKey), 'sk-app');
+
+    await tester.pumpWidget(
+      ChangeNotifierProvider<AppProvider>.value(
+        value: provider,
+        child: const MaterialApp(home: SettingsView()),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('remember-api-key')), findsNothing);
+    expect(find.byKey(const ValueKey('web-api-key-note')), findsNothing);
+  });
+
+  testWidgets('the AI settings of a chat in the demo remember the key only '
+      'when asked, and link to DeepSeek\'s terms', (tester) async {
+    WebDemo.debugEnabled = true;
+    const channel = MethodChannel('plugins.flutter.io/url_launcher');
+    final calls = <MethodCall>[];
+    final messenger = tester.binding.defaultBinaryMessenger;
+    messenger.setMockMethodCallHandler(channel, (call) async {
+      calls.add(call);
+      return true;
+    });
+    addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+    final provider = await loadedProvider(tester, WebDemo.allSamplesAdded);
+    tester.view.physicalSize = const Size(360, 1200);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+
+    for (final remember in [false, true]) {
+      await tester.pumpWidget(
+        ChangeNotifierProvider<AppProvider>.value(
+          value: provider,
+          child: MaterialApp(
+            key: UniqueKey(),
+            home: const Scaffold(body: AiSettingsDialog(language: 'ja')),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      await tester.enterText(
+        find.widgetWithText(TextField, 'DeepSeek API key'),
+        'sk-chat',
+      );
+      if (remember) {
+        await tester.tap(find.byKey(const ValueKey('remember-api-key')));
+        await tester.pumpAndSettle();
+      } else {
+        await tester.tapOnText(
+          find.textRange.ofSubstring(WebDemo.apiKeyTermsLabel),
+        );
+        await tester.pumpAndSettle();
+      }
+      await tester.runAsync(() async {
+        await tester.tap(find.text('Save'));
+        await Future<void>.delayed(const Duration(milliseconds: 50));
+      });
+      await tester.pumpAndSettle();
+      expect(provider.deepSeekApiKey, 'sk-chat');
+      expect(provider.apiKeyRemembered, remember);
+      expect(
+        await tester.runAsync(StorageService.loadDeepSeekApiKey),
+        remember ? 'sk-chat' : isEmpty,
+      );
+    }
+    final launch = calls.singleWhere((call) => call.method == 'launch');
+    expect((launch.arguments as Map)['url'], WebDemo.apiKeyTermsUrl.toString());
   });
 
   testWidgets('the demo\'s note about the key fits a phone with large text', (
