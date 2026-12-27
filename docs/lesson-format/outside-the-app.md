@@ -10,8 +10,8 @@ VitePress builds.
 npx vitepress dev lessons   # preview the folder `lessons` in a browser
 ```
 
-- **Write** in the folder VitePress serves, then bring the lessons into the app with **Pick
-  Folder**, or a ZIP of the folder on Android (see [Importing](importing.md)). Importing again after
+- **Write** in the folder VitePress serves, then bring the lessons into the app with
+  **Folder**, or a ZIP of the folder on Android (see [Importing](importing.md)). Importing again after
   more edits updates the lessons in place and skips unchanged files.
 - **The file is the source for the lesson text; words are edited in the app.** Importing a file
   again replaces the lesson's text with the file's, and leaves alone the words, translations and
