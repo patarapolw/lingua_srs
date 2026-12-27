@@ -64,7 +64,7 @@ The AI features only work after you enter your own DeepSeek API key, and they ca
 - **Merge suggestions**: words written alike, with their meanings, parts of speech and the start of their notes. *Suggest with AI* in *Find duplicates* sends every such word of the language shown.
 - **Making a word list**, with *Generate vocabulary list with AI* or *Move with AI* in Add Lessons: the text of the lesson, or its *Vocabulary* section.
 
-DeepSeek's use of this data is governed by its own terms and your agreement with it. [DeepSeek privacy policy](https://cdn.deepseek.com/policies/en-US/deepseek-privacy-policy.html)
+You use DeepSeek with your own account and key, so what it does with this data is between you and DeepSeek, under its [Open Platform terms](https://cdn.deepseek.com/policies/en-US/deepseek-open-platform-terms-of-service.html) and its [privacy policy](https://cdn.deepseek.com/policies/en-US/deepseek-privacy-policy.html). DeepSeek is a company in China, and its privacy policy says that it processes and stores personal data there. Don't put anything in a chat or a lesson you send that you wouldn't want it to have.
 
 ### GitHub (update check, Android and Windows)
 
