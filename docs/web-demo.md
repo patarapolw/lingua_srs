@@ -14,7 +14,20 @@ The web demo is LinguaSRS in a browser, to try the flashcards and lesson managem
 ## What is different
 
 - **AI goes straight from the browser to DeepSeek.** DeepSeek's API answers the browser's CORS preflight for any origin, echoing it back (checked 2026-12-22 for the demo's, localhost and others), so a local `flutter run -d chrome` reaches it too, so the page calls `api.deepseek.com` with `fetch`, as the apps call it, and no server or userscript is in between. `http`'s `BrowserClient` reads the body as a stream, so replies can stream as they do in the apps.
-- **The DeepSeek key is kept in the browser**, by flutter_secure_storage, which encrypts it with WebCrypto and keeps it in the site's local storage, beside the key it is encrypted with. So it stays in that browser, but anyone who can use the browser can use it; Settings' AI section says so. Back up leaves it out, as in the apps.
+- **The DeepSeek key is kept only until the tab closes or reloads**, in memory (#632), unless the
+  visitor ticks *Remember the key in this browser* under the key field.
+  - **Why:** DeepSeek's
+    [terms](https://cdn.deepseek.com/policies/en-US/deepseek-open-platform-terms-of-service.html)
+    (2.2) say not to expose an API key "in browser or other client-side code". They don't say
+    whether that covers a person entering their own key in a web page, so the demo keeps it as
+    briefly as it can, and tells the visitor about the term beside the field. A userscript would
+    keep the key in the browser too, and a server in between would have visitors share it with us,
+    which 2.2 also says not to do.
+  - **Remembered:** flutter_secure_storage encrypts it with WebCrypto and keeps it in the site's
+    local storage, beside the key it is encrypted with, so anyone who can use the browser can use
+    it. A key saved before there was a checkbox stays, with the box ticked. Unticking it and saving
+    deletes the key from the browser's storage.
+  - Back up leaves it out, as in the apps, and a restore doesn't change it.
 - **No sync and no sign-in.** The demo has no account and no server of its own, so it needs no Worker and no API guarding, and lessons and progress are never sent anywhere. Settings says so in place of its Sync section.
 - **Data stays in the browser**, in its IndexedDB storage for the site: lesson Markdown too, which the apps keep as files. Clearing the site's data deletes it. Use *Back up* to keep a copy; the apps can restore it.
 - **The library is a database of its own**, as in the apps (#486): lessons, shared vocab and sentences are kept as a record each, in IndexedDB (`lingua_srs_library`, an object store per kind of record), so a save writes only the records that changed. The apps keep the same records in a sembast database; on the web the records are IndexedDB's own (`IndexedDbLibraryRecords`), as sembast_web, which keeps a log of entries, took about 15 s to save an import of 3000 words. Before, each was one preference holding all of it, written whole on every save. A visitor from before keeps their library: the first load moves it from the preferences. The apps run the database in a background isolate; the web has none, so it runs on the page's thread, and a save compares records in slices between frames.

@@ -172,6 +172,10 @@ class _SettingsViewState extends State<SettingsView> {
   final _languageAiDrafts = <String, ({String language, String text})>{};
 
   late final String _openedApiKey;
+
+  /// Whether Save keeps the key in the browser, in the web demo (#632).
+  late bool _rememberApiKey;
+  late final bool _openedRememberApiKey;
   late final String _openedAiInstructions;
   late final AppProvider _provider;
 
@@ -223,6 +227,7 @@ class _SettingsViewState extends State<SettingsView> {
       text: provider.aiInstructions,
     );
     _openedApiKey = _apiKeyController.text;
+    _openedRememberApiKey = _rememberApiKey = provider.apiKeyRemembered;
     _openedAiInstructions = _aiInstructionsController.text;
     _maxReviewsController = TextEditingController();
     _maxNewCardsController = TextEditingController();
@@ -341,6 +346,7 @@ class _SettingsViewState extends State<SettingsView> {
   /// language. A field changed and put back as it was is not an edit.
   bool get _hasUnsavedChanges =>
       _apiKeyController.text != _openedApiKey ||
+      _rememberApiKey != _openedRememberApiKey ||
       _aiInstructionsController.text != _openedAiInstructions ||
       _allLimits.entries.any(
         (entry) => entry.value.saved != _openedLimits[entry.key]!.saved,
@@ -439,7 +445,10 @@ class _SettingsViewState extends State<SettingsView> {
           language: language,
         );
       }
-      await provider.setDeepSeekApiKey(_apiKeyController.text);
+      await provider.setDeepSeekApiKey(
+        _apiKeyController.text,
+        remember: _rememberApiKey,
+      );
       await provider.setAiInstructions(_aiInstructionsController.text);
       for (final instructions in _allLanguageAi.values) {
         await provider.setLanguageAiInstructions(
@@ -1398,8 +1407,7 @@ class _SettingsViewState extends State<SettingsView> {
           content: Text(
             WebDemo.enabled
                 ? 'This replaces the lessons and study progress in this '
-                      'browser. Your DeepSeek API key will remain in this '
-                      'browser.'
+                      'browser. Your DeepSeek API key is not changed.'
                 : 'This replaces the app data on this device. Your DeepSeek API key and sync sign-in will remain on this device.',
           ),
           actions: [
@@ -2334,11 +2342,6 @@ class _SettingsViewState extends State<SettingsView> {
       ),
     if (provider.showAi) ...[
       const AiKeyIntro(),
-      // Where the key is kept (#443): the browser has no keychain.
-      if (WebDemo.enabled) ...[
-        const SizedBox(height: 8),
-        const Text(WebDemo.apiKeyNote, key: ValueKey('web-api-key-note')),
-      ],
       const SizedBox(height: 16),
       AiSettingsFields(
         apiKeyController: _apiKeyController,
@@ -2348,6 +2351,9 @@ class _SettingsViewState extends State<SettingsView> {
         onRemoveApiKey: provider.deepSeekApiKey.isNotEmpty
             ? _removeApiKey
             : null,
+        rememberApiKey: _rememberApiKey,
+        onRememberApiKey: (remember) =>
+            setState(() => _rememberApiKey = remember),
         enabled: !_saving,
       ),
     ],

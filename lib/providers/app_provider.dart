@@ -207,7 +207,10 @@ class AppProvider extends _AppProviderState
       StorageService.loadMaxNewCards24h(),
     ).wait;
     _autoplayAudio = results.$1;
-    _deepSeekApiKey = results.$2;
+    _apiKeyRemembered = results.$2.isNotEmpty;
+    // A restore loads everything again: a key the web demo keeps only in this
+    // tab isn't in storage, and stays (#632).
+    if (_apiKeyRemembered || !WebDemo.enabled) _deepSeekApiKey = results.$2;
     _syncPairing = await StorageService.loadSyncPairing();
     _lastSyncedAt = await StorageService.loadLastSyncedAt();
     _mergeHistory = await StorageService.loadMergeHistory();

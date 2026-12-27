@@ -34,7 +34,13 @@ abstract class _AppProviderState extends ChangeNotifier
   /// Enabled options as `<target>_romanization` / `<target>_ipa`.
   Set<String> _pronunciationOptions = {};
 
+  /// The DeepSeek key, per device. In the web demo it may be only here, not
+  /// in storage: see [_apiKeyRemembered].
   String _deepSeekApiKey = '';
+
+  /// Whether [_deepSeekApiKey] is also in this device's storage, per device.
+  /// The apps always save it; the web demo only when asked to (#632).
+  bool _apiKeyRemembered = false;
 
   SyncPairing? _syncPairing;
 

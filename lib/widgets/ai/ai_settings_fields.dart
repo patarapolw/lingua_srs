@@ -1,6 +1,8 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../services/ai/lesson_ai_prompt.dart';
+import '../../services/web_demo.dart';
+import 'web_api_key_options.dart';
 
 /// The DeepSeek API key and custom AI instructions fields, shared by Settings
 /// and the AI settings an AI chat opens: the instructions sent with every
@@ -21,6 +23,11 @@ class AiSettingsFields extends StatefulWidget {
   /// Shows the Remove API key button, which calls this. Null hides it.
   final VoidCallback? onRemoveApiKey;
 
+  /// Whether the web demo is to save the key in the browser, and what its
+  /// checkbox calls. The apps always save it and show no checkbox.
+  final bool rememberApiKey;
+  final ValueChanged<bool> onRememberApiKey;
+
   /// False while saving: the remove button is disabled.
   final bool enabled;
 
@@ -31,6 +38,8 @@ class AiSettingsFields extends StatefulWidget {
     this.languageInstructionsController,
     this.languageName = '',
     this.onRemoveApiKey,
+    required this.rememberApiKey,
+    required this.onRememberApiKey,
     this.enabled = true,
   });
 
@@ -77,6 +86,13 @@ class _AiSettingsFieldsState extends State<AiSettingsFields> {
             ),
           ),
         ),
+        if (WebDemo.enabled) ...[
+          const SizedBox(height: 8),
+          WebApiKeyOptions(
+            remember: widget.rememberApiKey,
+            onRemember: widget.enabled ? widget.onRememberApiKey : null,
+          ),
+        ],
         const SizedBox(height: 16),
         TextField(
           controller: widget.instructionsController,
@@ -110,7 +126,9 @@ class _AiSettingsFieldsState extends State<AiSettingsFields> {
         ],
         const SizedBox(height: 10),
         Text(
-          'The key is stored in this device’s secure storage. DeepSeek receives your questions, and for the merge and hint buttons your vocabulary’s words and meanings (for hints, every word of the same type).',
+          // The web demo says under the key field where the key is.
+          '${WebDemo.enabled ? '' : 'The key is stored in this device’s secure storage. '}'
+          'DeepSeek receives your questions, and for the merge and hint buttons your vocabulary’s words and meanings (for hints, every word of the same type).',
           style: Theme.of(context).textTheme.bodySmall,
         ),
       ],

@@ -30,6 +30,10 @@ mixin _SettingsArea on _AppProviderState {
 
   String get deepSeekApiKey => _deepSeekApiKey;
 
+  /// Whether the key is saved for the next start. False in the web demo while
+  /// it is kept only until the tab closes, and without a key.
+  bool get apiKeyRemembered => _apiKeyRemembered;
+
   /// The sync account this device is signed in to, if any.
   SyncPairing? get syncPairing => _syncPairing;
 
@@ -135,10 +139,16 @@ mixin _SettingsArea on _AppProviderState {
     notifyListeners();
   }
 
-  Future<void> setDeepSeekApiKey(String apiKey) async {
+  /// Uses [apiKey] from now on; empty removes it. The apps save it in the
+  /// keychain. The web demo has none, so there it is saved only with
+  /// [remember]; without, a key saved before is deleted from the browser, and
+  /// this one is gone once the tab closes or reloads (#632).
+  Future<void> setDeepSeekApiKey(String apiKey, {bool remember = false}) async {
     final trimmedApiKey = apiKey.trim();
-    await StorageService.saveDeepSeekApiKey(trimmedApiKey);
+    final saved = !WebDemo.enabled || remember;
+    await StorageService.saveDeepSeekApiKey(saved ? trimmedApiKey : '');
     _deepSeekApiKey = trimmedApiKey;
+    _apiKeyRemembered = saved && trimmedApiKey.isNotEmpty;
     _deepSeekKeyRejected = false;
     notifyListeners();
   }
