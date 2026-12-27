@@ -4,28 +4,98 @@ What a card shows, which directions of a word are studied, and its hints and not
 
 ## Directions
 
-- **Target ➔ Native (KO ➔ EN)**: Hidden by default for verbs and adjectives; enabled by default for other parts of speech (e.g., nouns).
-- **Native ➔ Target (EN ➔ KO)**: Enabled by default for verbs and adjectives; hidden by default for other cards.
-- **Imported words**: a word new to the app, from any import (typed in Add Lessons, a file or ZIP, a dictionary, another app's export), comes in with its **Native ➔ Target** (cloze) card off when it has no meaning, or no sentence to show: no example, and no sentence in the Sentence Pool with the word in it. The card's front would be the meaning alone, or empty. A word left with no card has **Target ➔ Native** on. The Words list in Add Lessons shows the cards each word will get. Once the word has a meaning and a sentence, turn the card on in the word's editor. Words already in the app keep their cards; a Pleco export also sets up those it brought before, while their cloze card is new and not their last ([Importing Pleco flashcards](../lesson-format/pleco.md)).
-- **Individual Overrides**: Both directions can be freely toggled on or off per vocabulary item.
-- Directions are named after the lesson's languages: KO ➔ EN in a Korean lesson with `meaning: en` (or `en:` keys), ZH-CN ➔ EN in a Mandarin one. A lesson that doesn't name the language of its meanings has *KO* and *Meaning*, and where no single lesson applies, they are *Word* and *Meaning*.
+Every word has two cards, named after the lesson's languages. In a Korean lesson with English
+meanings:
+
+| Card | Front | On by default for |
+| --- | --- | --- |
+| KO ➔ EN | The word | Nouns and everything else |
+| EN ➔ KO | The meaning, and a sentence with the word blanked out | Verbs and adjectives |
+
+- **Turning cards on or off:** use the switches under *Cards* in the word's editor. Each word has
+  its own.
+- **Names:** if a lesson doesn't state the language of its meanings, its cards are named *KO* and
+  *Meaning*.
+- **Reading cards** ask how a word is read. They are off until you turn them on (see
+  [Reading cards](../lesson-format/reading-cards.md)).
+
+### Imported words
+
+A new word is imported with its EN ➔ KO card off when it has no meaning, or when no sentence has the
+word in it. The front would show the meaning alone, or nothing. If that leaves the word with no
+card, KO ➔ EN is turned on.
+
+- **Before you import**, the word list in Add Lessons shows which cards each word gets.
+- **Later**, when the word has a meaning and a sentence, turn the card on in the word's editor.
+- **Words already in the app** keep their cards. [Pleco flashcards](../lesson-format/pleco.md) can
+  be an exception.
 
 ## The front of a card
 
-- Each card dynamically selects a **random example sentence** from the vocabulary's pool to display on the front.
-- For **KO ➔ EN** cards: Displays the target word and the Korean example sentence.
-- For **EN ➔ KO** cards: Displays the English translation prompt and the random sentence with **Cloze Deletion** (e.g. `저는 (___)를 위해 문을 열었어요`), handling bold tags and conjugated verbs and adjectives: Korean stems (`도착하다` in `도착했어요`), and Japanese verbs and い-adjectives (`食べる` in `食べました`, `飲む` in `飲んだ`, `高い` in `高かった`). A form the rules miss is marked with `**` by hand.
-- The user can flip back and forth between front and back anytime (via `Space`, `Enter`, `F`, or tapping the front). While *Your answer* is open, a tap doesn't flip the card, so one that misses the answer box doesn't show the answer; use **Show Answer** or the keys.
+- **Sentence:** each time, a random one of the word's example sentences is shown.
+- **KO ➔ EN** shows the word and the sentence.
+- **EN ➔ KO** shows the meaning, and the sentence with the word blanked out: `저는 (___)를 위해 문을
+  열었어요`.
+- **Conjugated words** are blanked out too: Korean verbs and adjectives (`도착하다` in `도착했어요`),
+  and Japanese verbs and い-adjectives (`食べる` in `食べました`). If the app misses a form, mark it
+  with `**` in the sentence.
+
+Tap the front or **Show Answer** to see the back. On a keyboard, `Space` flips the card both ways,
+and `Enter` shows the answer (see [Keyboard shortcuts](../hotkeys.md)). While *Your answer* is open,
+tapping the card does nothing, so missing the box doesn't give the answer away.
 
 ## Hints, notes and images
 
-- Detects enabled cards with the same front prompt (without comparing their example sentences) and lets you add a disambiguation cue displayed on the card front.
-- A **front hint** can cover both directions or be set per direction; a direction-specific hint wins. On EN ➔ KO, *Find similar English meanings* searches your vocabulary for words with similar meanings (the same type by default) to help you write a hint that tells them apart. With a DeepSeek API key, the sparkle button suggests a hint, sending the vocabulary of the same type (EN ➔ KO) or the words with the same spelling (KO ➔ EN) to DeepSeek.
-- Each card direction has editable Markdown notes displayed on its back. Notes fields everywhere work alike: an *Add … note* button while empty, the rendered notes with *Edit* once filled, *Preview* while editing.
-- **Image cache**: online images in Markdown are downloaded once into `image_cache/` (next to `audio_cache/`; on Windows under `%LOCALAPPDATA%\\cc.polv\\lingua.srs`) and shown from disk afterwards, including offline. An image that cannot be saved (not a picture, SVG, over 25 MB, offline the first time) is shown from the network as before.
+### Hints
+
+Two words can have cards with the same front, such as two Korean words that both mean *car*. The
+word's editor warns about this, and a **front hint** tells them apart. It is shown on the front of
+the card.
+
+- **One hint for both cards**, or one for each. A card's own hint is used first.
+- **Find similar English meanings**, for EN ➔ KO, searches your words for ones with a similar
+  meaning, to help you write a hint.
+- **Suggest hint with AI** needs a DeepSeek API key. It sends DeepSeek your words of the same type
+  for EN ➔ KO, or the words with the same spelling for KO ➔ EN.
+
+### Notes
+
+Each card has its own review notes, shown on its back. They are written in Markdown, and **Preview**
+shows how they will look. Words and sentences can have notes too.
+
+### Images
+
+Images from the web are downloaded once, and then shown offline too. SVG images and images over
+25 MB are not kept, so they need a connection each time.
 
 ## Resetting and deleting
 
-- **Reset Progress**: Reset SRS progress for an entire lesson or an individual vocabulary item without changing card visibility. A word's *Reset SRS…* and *Delete…* are in its ⋮ menu in the lesson's vocabulary list, and in the ⋮ menu of the word editor wherever it opens, except in a study session.
-- Delete a part-of-speech group and its vocabulary, or delete an individual vocabulary entry. Deleting an entry leaves the SRS progress of any other entry sharing its ID, in the same lesson or another, as it is.
-- **Deleting a lesson, folder or section** asks first. The sentences only it used are deleted with it, and its AI chats are kept, unless you choose otherwise: when the deletion would leave some behind, the dialog lists *N sentences used only by this lesson* and *M AI chats on words in no other lesson*, with their size, each with a box to remove them too: ticked for the sentences, unticked for the chats. Kept sentences stay in the Sentence Pool, in the deleted lesson's language, and re-importing the lesson finds them by their text instead of adding copies; kept chats come back with their words. Sentences added to the pool by hand are never offered. Deleting a word (from a lesson, the word editor or the Vocab Pool) offers *N sentences used only by this word* the same way, ticked, whatever it was imported from, and *M AI chats about this word*, unticked, when no other lesson has the word. **Settings → Storage → Clean up…** finds what deleted lessons left behind later: sentences of deleted lessons that no word uses, and chats about words or lessons that are gone, with counts and sizes, for you to remove (#353). It also lists the other sentences no word uses, in two rows that start unticked: *unlinked sentences of current lessons* and *unlinked sentences added by hand* (#418). They are not left over, since a review of a word with no sentences of its own can show any pool sentence that contains the word, but they can be removed there too. Clean up looks at every language, not only the one shown.
+### Resetting progress
+
+You can reset the progress of a word or a whole lesson. Its cards become new again, and those turned
+off stay off. For a word, use *Reset SRS…* in the ⋮ menu of its editor, or *Reset SRS* in the word
+list. The editor doesn't offer it during a review.
+
+### Deleting a word
+
+Delete a word from the ⋮ menu in the word list or the editor. If other lessons have the same word,
+it stays there with its progress. Deleting it in the Vocab Pool removes it from every lesson.
+
+### Deleting a lesson, folder or section
+
+The app asks first. If sentences or AI chats would be left without a word, it lists how many there
+are and their size, and you choose what happens to them. Deleting a word asks the same.
+
+- **Sentences** only used there are deleted, unless you untick them. Kept ones stay in the Sentence
+  Pool, and importing the lesson again uses them instead of adding copies. Sentences you added to
+  the pool by hand are never listed.
+- **AI chats** are kept, unless you tick them. They come back if you import the words again.
+
+### Cleaning up later
+
+**Settings → Storage → Clean up…** finds what is left over, in every language:
+
+- sentences of deleted lessons that no word uses;
+- AI chats about words or lessons that are gone;
+- other sentences no word uses, from your lessons or added by hand. These start unticked, since a
+  review can still show one for a word that has no sentences of its own.

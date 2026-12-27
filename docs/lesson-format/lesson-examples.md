@@ -1,12 +1,20 @@
 # Lesson Examples
 
-Whole lesson files, each followed by what the app reads from it. The rules are in [lesson-format.md](../lesson-format.md); examples of `## Vocabulary` sections, and how they move into the frontmatter, are in [Vocabulary section examples](vocabulary-section-examples.md).
+Whole lesson files, each with what the app reads from it. The rules are in
+[Lesson format](../lesson-format.md). For words in a `## Vocabulary` section, see
+[Vocabulary section examples](vocabulary-section-examples.md).
 
-*The app reads* lists the lesson's title and languages, then one line per word: `[part of speech] word = meaning`, with the word's other fields under it and its example sentences as `example: sentence = translation`, the word marked in `**` as the cards blank it. The last line names the headings of the lesson text the reader shows. `test/repo/docs_examples_test.dart` reads every example here and checks it reads as shown.
+After each one, *The app reads* shows what comes out:
+
+- the lesson's title and languages;
+- a line for each word, `[part of speech] word = meaning`, with its other fields and its examples
+  under it, and the word in `**`;
+- the headings of the text that the reader shows.
 
 ## A first lesson
 
-The smallest useful lesson: frontmatter with one word and one example sentence, and a heading that gives the title.
+The smallest useful lesson: frontmatter with one word and one example sentence, and a heading that
+gives the title.
 
 ```markdown
 ---
@@ -36,7 +44,11 @@ lesson text: # Lesson 1: At school
 
 ## Every field of a word
 
-`tts` is said instead of the word when there is no recording; `audio` is a recording; `notes` can be one string or a list of paragraphs; `disambiguation` is shown on the card front. An example can have its own `audio`, `tts` and `notes`; the notes of an example are sentence notes, shown on the card back.
+- **`tts`** is spoken when there is no recording, and `audio` is a recording.
+- **`notes`** is one text, or a list of paragraphs.
+- **`disambiguation`** is shown on the front of the card.
+
+An example can have `audio`, `tts` and `notes` of its own.
 
 ```markdown
 ---
@@ -90,7 +102,9 @@ lesson text: # Lesson 2: Numbers and moving
 
 ## The same word twice
 
-Without an `id`, a word is its form and meaning together: `배` as *pear* and `배` as *boat* are two words with their own cards. An `id` makes entries one word, even under different parts of speech, so they share study progress.
+Without an `id`, a word is its form and meaning together: `배` as *pear* and `배` as *boat* are two
+words with their own cards. An `id` makes entries one word, even under different parts of speech, so
+they share study progress.
 
 ```markdown
 ---
@@ -132,7 +146,8 @@ lesson text: # Lesson 3
 
 ## A Chinese lesson
 
-`target:` names the language and region. `pinyin`, `simplified` and `traditional` are shown on the answer side.
+`target:` names the language and region. `pinyin`, `simplified` and `traditional` are shown on the
+answer side.
 
 ```markdown
 ---
@@ -173,7 +188,8 @@ lesson text: # 第一课：学生
 
 ## A Traditional Chinese lesson
 
-`zh-TW` keeps its region, so the words are spoken by a Taiwanese voice. The card shows the form that differs from the word: here the Simplified one.
+`zh-TW` keeps its region, so the words are spoken by a Taiwanese voice. The card shows the form that
+differs from the word: here the Simplified one.
 
 ```markdown
 ---
@@ -202,7 +218,8 @@ lesson text: # 第一課
 
 ## Korean with Hanja, Japanese with a reading
 
-`hanja` is the Hanja of a Sino-Korean word. In a Japanese lesson, `reading` is the kana of a word written in kanji.
+`hanja` is the Hanja of a Sino-Korean word. In a Japanese lesson, `reading` is the kana of a word
+written in kanji.
 
 ```markdown
 ---
@@ -252,7 +269,8 @@ language: ja
 lesson text: # 学生
 ```
 
-A Japanese word written in kana takes `kanji` instead, and `variants` is how else a word is written, in any language. Either can list more than one.
+A Japanese word written in kana takes `kanji` instead, and `variants` is how else a word is written,
+in any language. Either can list more than one.
 
 ```markdown
 ---
@@ -315,7 +333,8 @@ lesson text: # Verbs
 
 ## Plain YAML
 
-A lesson can be YAML without Markdown. `lesson:` gives its title and `unit:` its folder; it has no lesson text.
+A lesson can be YAML without Markdown. `lesson:` gives its title and `unit:` its folder; it has no
+lesson text.
 
 ```markdown
 lesson: Greetings
@@ -338,7 +357,9 @@ lesson text: (none)
 
 ## A Vocabulary section next to the frontmatter
 
-With frontmatter, the words come from the frontmatter, even when the file also lists them in a `## Vocabulary` section, and the section is left out of the lesson text, up to the next `## ` heading or a `<!-- /Vocabulary -->` line. The import screen offers to move words the frontmatter lacks into it ([examples](vocabulary-section-examples.md)).
+The words come from the frontmatter, even if the file also has a `## Vocabulary` section. The
+section is left out of the lesson's text, until the next `## ` heading or a `<!-- /Vocabulary -->`
+line. The app offers to move words that are only in the section into the frontmatter.
 
 ```markdown
 ---
@@ -375,7 +396,9 @@ lesson text: # Lesson 4 · ## Practice
 
 ## A lesson without frontmatter
 
-With no frontmatter, the `## Vocabulary` section is where the words come from, and its language is guessed from its script. Text in it that is not about one word is kept under `## Vocabulary notes`. Without the section, the file would not be a lesson at all.
+The words come from the `## Vocabulary` section, and the app guesses the language from their
+writing. Text that isn't about one word is kept under `## Vocabulary notes`. Without the section,
+the file would not be a lesson.
 
 ```markdown
 # Lesson 5: Family
