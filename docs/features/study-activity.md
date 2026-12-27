@@ -2,14 +2,55 @@
 
 The screen that shows what you have reviewed and what is coming.
 
-- Where the navigation is a rail on the left (a window at least 800 pixels wide: desktop, or a tablet or phone on its side) **Study activity** is a tab in the rail. When the window is under 480 pixels tall, as on a phone turned on its side, the rail shows only its tabs: the logo and the theme button are left out so the tabs fit, and the theme can still be switched in Settings. Narrowing the window to the bottom-bar layout while on the tab keeps Study activity open, as a full screen with a back arrow to Lessons, and opening it from the ⋮ menu and then widening the window or turning the device on its side makes it the rail's tab; any other tab stays open too. With the bottom bar (phones and tablets in portrait), which has no room for it, open it from the ⋮ menu on the lessons screen.
-- **Summary** at the top, as three tiles: *Streak* (days in a row with reviews, up to today, or up to yesterday while today has none yet), *Today* (reviews, and new cards started), and *Last 30 days*, a ring of right (Good, Easy) and wrong (Again, Hard) answers, in the study session's green and red, with the percentage right in the middle and both counts beside it, each with the counts of its two ratings. On a tablet or a wider window the three share a row; on a phone Streak and Today share one, with Last 30 days underneath. New cards' first answers count too. Reviews made before ratings were counted have no right or wrong.
-- A calendar heatmap shows reviews per day over the past year, one column per week starting on Monday, with the total above it. A day's tooltip gives its reviews, how many were right, and the new cards started. Darker cells mean more reviews that day. The four shades are quarters of the 24-hour review limit, so with the default of 100 they are 1–25, 26–50, 51–75 and 76 or more, and a shade means the same from one month to the next. A day can go over the limit (first reviews and same-day repeats don't count towards it); it gets the darkest shade, and its tooltip has the count. The legend under the calendar runs from *0* to the limit, as *100+ reviews (daily limit)*, and each of its squares has a tooltip with its range. With no limit, or a limit of 0, the shades are quarters of the busiest day shown instead, and the legend ends at that day's count, as *69 reviews (busiest day)*.
-- **Next 7 days** shows how many cards come due each day, today first (overdue cards count today). New, hidden and suspended cards are left out. Today's bar is in the amber of the lesson list's *Due* badge. It is hidden while nothing is due.
-- **Next 48 hours** shows the cards coming due in each clock hour, with the cards already overdue in the first bar. It sits right under *Next 7 days*, smaller and in grey, so the daily chart stays the focus; on a wide window it keeps to that chart's column, no wider than it, with a bar every two hours. The review limit works over a rolling 24 hours, so this shows when cards arrive within it better than whole days do. A line above sums it up, e.g. "12 due now · 30 more in the next 6 hours · 65 more by this time tomorrow", or says when the next card is due while none is. Each bar's count is in its tooltip; a bar is two hours under 480 pixels wide too. It is hidden while nothing comes due in the next 48 hours.
-- **New cards** shows how many new cards were started in the last 24 hours against the daily new-card limit (*Learn New Words* can go past it), how many cards are still new and about how many days they take at that limit, and a bar per day for the last 30 days with the limit as a line. The bars are calendar days, while the limit refills 16 hours after a batch and averages out to the limit per day, so today's bar and the 24-hour count can differ from the limit line; a caption under the chart says so. A day counted before new cards were tracked is filled in from the first-review time of its cards; resetting a card clears that time, so such days can read low.
-- **Cards by stage** is one line, such as *312 new · 45 learning · 890 review*, counting the enabled cards that are not suspended. A card shared by several lessons is counted once.
-- **Leeches** lists the cards you keep getting wrong, since they may need a new approach, showing the word, its meaning and how many of its latest reviews were *Again* (such as *Again 5 of last 8*). [Leeches](../leeches.md) says what makes a card a leech, how it leaves the list, and why. Each has a *Suspend* button, with *Undo* in the snackbar. Tapping a leech opens its word in the word editor, which shows the same count, to rework its hints, notes and examples, or reset it.
-  - The count is saved, backed up and synced with the card's progress. The total lapses are still kept, for the review log and imports.
-- On a wide window (desktop, tablet) the screen keeps to a centred column 880 pixels wide, enough for the whole year of the calendar without scrolling sideways, and the summary tiles share a row, as do *Next 7 days* and *New cards*. The calendar's legend ends under its newest week.
-- Until you have reviewed something (and have no leeches), *No study activity yet* takes the calendar's place, and Cards by stage still shows the cards waiting. With no cards at all, the screen shows only *No study activity yet*.
+Open **Study activity** from the ⋮ menu of the lessons screen. On a wide window, it is a tab on the
+left. It shows one language at a time, the one picked at the top.
+
+## What you have reviewed
+
+### Summary
+
+- **Streak:** how many days in a row you have reviewed. Today counts once you have reviewed
+  something, and the streak isn't lost before the day is over.
+- **Today:** your reviews, and the new cards you started.
+- **Last 30 days:** the share of right answers (*Good* and *Easy*) and wrong ones (*Again* and
+  *Hard*).
+
+### Calendar
+
+The calendar has a square for each day of the past year. Hover over a day, or long-press it, for its
+reviews, right answers and new cards. The switch above it chooses what the colors mean:
+
+- **Reviews:** the darker the square, the more reviews. The darkest means about as many as your
+  24-hour review limit, or more. Without a limit, it means your busiest day.
+- **Accuracy:** the share of right answers. Days with fewer than 10 answers have a smaller square.
+
+### Accuracy by week
+
+A line shows the share of right answers in each week, once two weeks have answers.
+
+## What is coming
+
+- **Cards by stage** counts your new, learning and review cards. Suspended cards, and cards that are
+  turned off, are left out.
+- **Next 7 days** shows how many cards come due each day. Overdue cards count as today's.
+- **Next 48 hours** shows the same by the hour, so you can see when cards come back within a day.
+
+The last two count every card that comes due, even past your review limit, but not new cards.
+
+### New cards
+
+This shows how many new cards you started in the last 24 hours, how many are left, and about how
+many days they will take. The bars are the new cards of each of the last 30 days, and the line is
+your daily limit.
+
+A bar can go over the line. The limit refills 16 hours after you start new cards, not at midnight,
+and *Learn New Words* can go past it (see [New card limit](review.md#new-card-limit)).
+
+## Leeches
+
+Leeches are cards you keep getting wrong, with how often you did lately, such as *Again 5 of last
+8*. They may need a better hint, a note or another example. [Leeches](../leeches.md) says when a
+card is on the list, and how it leaves it.
+
+- **Tap a card** to open its word in the editor.
+- **Suspend** takes the card out of your reviews. You can undo it in the message shown after.
