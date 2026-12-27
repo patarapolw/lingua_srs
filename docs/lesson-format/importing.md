@@ -1,168 +1,144 @@
 # Importing
 
-The import button stays disabled until the input can be previewed. Fix any displayed parse errors,
-review the preview, then import.
+**Add Lessons** imports files, folders and ZIP archives. It shows what it read first, and you choose
+which lessons to import.
 
-- **Pick File** loads a YAML/YML/TXT/Markdown file, a ZIP archive (the way to batch-import on
-  Android, where directory import is restricted), or a [Pleco flashcard export](pleco.md). Dragging
-  files onto the import screen is no longer supported; pick them instead.
-- **Pick Folder** (desktop only, for VitePress-compatible folders; not shown on mobile) scans
-  Markdown files recursively. Multiple folders can be selected together on macOS; other platforms
-  select one at a time. Nested folder and archive paths preserve lesson hierarchy.
-- **Order.** Folder and ZIP lessons are listed, and added to the lesson list, in natural order of
-  their paths: folder by folder, ignoring case, with numbers compared as numbers (`lesson-2`,
-  `lesson-9`, `lesson-10`; `lesson-02` sorts with `lesson-2`). Folders and files are not separated.
-  VitePress has no sort of its own (its sidebar is whatever the folder's config lists), so this is
-  the usual natural file-name order rather than a VitePress rule; list the lessons in the sidebar in
-  the same order to keep the preview and the app alike.
-- Lessons of picked files, folders and ZIPs start unchecked, and those of **Import from** start
-  checked; select lessons individually or use **Check all** / **Uncheck all**.
-- Only lesson files are imported: Markdown with a `vocabulary:` key in its frontmatter, or with no
-  frontmatter and a `## Vocabulary` section (see [Vocabulary sections](vocabulary-sections.md)).
-  Other Markdown, such as a `README.md` or a page whose frontmatter has no `vocabulary:`, is
-  skipped, and the import screen lists the files it skipped by name.
-- A folder or ZIP is not looked into under `node_modules`, `__MACOSX`, or any folder whose name
-  starts with a dot (`.vitepress`, `.git`); files whose names start with a dot are left out too. So
-  the folder a VitePress or Git project lives in can be picked as it is. The folder you pick is
-  always looked into, whatever its name.
-- A file in a ZIP that is not UTF-8 text is listed as an error, and the rest of the ZIP is still
-  read.
-- **Duplicate words** (#501). Before anything is saved, pressing Import looks for words to import
-  that are words you have in that language, or each other, in three ways: the same **word** (written
-  the same, or as one of its other forms: simplified or traditional, kanji, Hanja), the same
-  **reading** (pinyin with tone numbers or tone marks alike; a word with no reading doesn't tell
-  them apart), and a **meaning** in common. So 行 *xíng* and 行 *háng* are two words, and so are two
-  words that only share a meaning.
-  - **Choosing.** If it finds any, it lists them, each pair ticked: **Import and merge** imports the
-    lessons and makes each ticked pair one word, with one card. Untick a pair to keep both words, or
-    press **Back** to return to the preview with nothing imported.
-  - **Progress.** A merge keeps the progress of the word with reviews, or of the word you had when
-    neither has any, and asks only when both have reviews; *Undo last merge* in *Find duplicates*
-    takes one back.
-  - **Not listed.** Words the import links to a saved word anyway (the same word and meaning, or the
-    same `id`), words split apart, and the words of a lesson the same file updates (whose changes
-    are edits) are not listed. For a [Pleco export](pleco.md), a card's Pleco reviews count as its
-    word's reviews.
-  - **Importing again.** A merged word stays merged when its file is imported again: the word it was
-    merged into remembers its `id` (a Pleco card's too), so a later export neither lists it nor
-    brings it back, and the card's Pleco reviews go to the word it was merged into, where the newer
-    progress wins. This holds for merges made in *Find duplicates* too.
-- Re-importing updates matching lessons and vocabulary in place, keeping SRS progress and any
-  entries not present in the import. A lesson matches when it is at the same virtual path (see
-  [Links to `.md` files](markdown.md#links-to-md-files)): the same file in the same folder, or, for
-  a lesson with no file, the same title. [Importing a file again](#importing-a-file-again) says what
-  is taken from the file.
-- **One name per folder.** No two lessons in a folder share a name (ignoring case). When an import
-  brings a lesson whose name is taken in its folder by a lesson at another path, you are asked which
-  one is primary; the other is overwritten by it:
-  - **Saved lesson**: the imported file is skipped.
-  - **Imported file**: the saved lesson takes the file's name, text and words; its words keep their
-    study progress, and words not in the file stay.
-  - **Keep both**: the imported lesson is named with a suffix, `Lesson 1 (2)`, and keeps that name
-    when its file is imported again.
+- **Files** picks Markdown, YAML and text files, ZIP archives, or a
+  [Pleco flashcard export](pleco.md). On Android, use a ZIP to import many lessons at once.
+- **Folder**, only in the desktop app, imports a folder and the folders in it.
 
-  Overwriting never deletes words: the dialog warns how many words of the saved lesson are not in
-  the file, and they stay in the lesson with their study progress. Delete them from the lesson's
-  vocabulary if you no longer want them. *Do the same for any other clash in this import* answers
-  the rest at once. A lesson saved before file names were kept takes the file's name whichever
-  lesson is primary, so the next import of that file updates it without asking; one whose title
-  starts with the same `Lesson <number>` as the file's is asked about too, as such lessons used to
-  be merged.
-- Lessons that share a name or a file in a folder can still arrive by sync or from a backup, such as
-  one file imported on two devices before they synced.
-  - **Same file, nothing lost by merging:** lessons in the same folder from the same file are merged
-    into one when the app starts or syncs, if their text is the same or one of them has none. Words
-    only one has are kept, with their study progress, and AI chats are joined, oldest message first.
-  - **Anything else:** the lesson list shows a banner: same file with different text, or the same
-    name. **Sort out** asks which lesson of each pair is primary, and says what would be lost.
-    Overwriting removes the other lesson, after moving any words only it has to the primary one
-    (with their study progress) and joining its AI chat into the primary one's. **Keep both**
-    renames the second lesson if the names match; if the two share a file, the second one lets go of
-    it, so the next import of the file updates the first.
-- Folder and ZIP import skip Markdown files that have not changed since you last imported them, and
-  report how many they skipped. A file whose lesson is no longer saved (it was deleted, here or on
-  another device, or moved to another folder in the app) is offered again even when it has not
-  changed. A ZIP's files are recognised by their path inside the ZIP, so this works however the ZIP
-  is named or wherever it is picked from (Android copies a picked file somewhere new every time).
+Lessons from files, folders and ZIPs start unchecked. Folders are kept as folders in the lesson
+list. Lessons are in the order of their file names, with numbers in order: `lesson-2`, `lesson-9`,
+`lesson-10`.
+
+## What is skipped
+
+- **Files that aren't lessons**, such as a `README.md`. A lesson has `vocabulary:` in its
+  frontmatter, or a `## Vocabulary` section and no frontmatter (see
+  [Vocabulary sections](vocabulary-sections.md#where-a-files-words-come-from)). The app lists the
+  files it skipped.
+- **Some folders:** `node_modules`, `__MACOSX`, and files and folders whose names start with a dot,
+  such as `.git`. So you can pick the whole folder of a VitePress or Git project.
+- **Files that haven't changed** since you last imported them, from a folder or ZIP. If you have
+  deleted or moved the lesson in the app, its file is offered again.
+
+A file that can't be read is listed as an error, and the others can still be imported.
+
+## Words you already have
+
+Before it imports, the app looks for words that you already have, or that are in the import twice:
+the same word, with the same reading and a meaning in common. 行 *xíng* and 行 *háng* are not the same
+word.
+
+- **Import and merge** makes each ticked pair one word, with one card.
+- **To keep both words**, untick the pair.
+- **Back** goes back without importing.
+
+The word with reviews keeps its progress. If both have reviews, the app asks which to keep. A merged
+word stays merged when you import its file again. To undo a merge, use *Undo last merge* in
+[Find duplicates](../features/merging.md#undoing-a-merge).
+
+Some words are not listed: those with the same word and meaning, or the same `id`, are linked
+without asking, and words that you split apart stay apart.
+
+## Lessons with the same name
+
+Importing a lesson again updates it. The app knows it by its [path](markdown.md#where-a-link-goes),
+or by its title if it has no file.
+
+Two lessons in one folder can't have the same name. If a file brings a lesson whose name is taken by
+another one, the app asks what to do:
+
+- **Saved lesson** skips the file.
+- **Imported file** puts the file's text and words in the saved lesson. Words that aren't in the
+  file stay, and all words keep their progress. The app says how many there are.
+- **Keep both** gives the new lesson another name, such as `Lesson 1 (2)`.
+
+*Do the same for any other clash in this import* answers the rest at once.
+
+### After a sync or a restore
+
+Two lessons from one file, or with one name, can also come from another device. If nothing would be
+lost, the app merges lessons from the same file by itself. If not, the lesson list offers **Sort
+out**:
+
+- **Choose the primary lesson**, and the other one is removed. Its words and its AI chat go to the
+  primary one, with their progress. The app says what would be lost.
+- **Keep both** gives the second lesson another name. If they share a file, importing it again
+  updates only the first.
 
 ## Importing a file again
 
-A lesson file is where the lesson's text is written; its words are expected to be edited in the app.
-So importing a file again takes the text from the file, and for each word only what was changed in
-the file since the last import. The app remembers what the file said about each word, and compares.
+The lesson's text is taken from the file. Its words are not simply replaced, since you may have
+edited them in the app: only what changed in the file since the last import is taken.
 
-- **Text:** the file's text replaces the lesson's.
-- **A word edited in the app** (its word, translation, part of speech, or which examples it has)
-  stays as edited, when its entry in the file is as it was.
-- **An entry edited in the file** updates its word, when the word was not edited in the app. If both
-  were edited, the app's edit stays.
-- **Examples** are compared one by one: an example added to the entry is added to the word, one
-  removed from the entry is removed from the word, and one marked another way (`**...**`) is marked
-  that way. Examples you added or edited in the app stay.
-- **`audio`, `notes`, `disambiguation` and `tts`** typed in the app stay; the file's value is kept
-  as an alternate.
-- **An entry removed from the file** leaves its word in the lesson, with its progress. Delete the
-  word in the app if you no longer want it.
-- **Which word an entry is:** the one with its `id`; without an `id`, the one with the same word and
-  translation, now or when the file was last imported. So an entry still finds a word you renamed in
-  the app.
-- **Correcting an entry in the file** keeps it the same word, with its progress, when the app can
-  tell what it used to be: the same word with a new translation, or the same translation with a typo
-  fixed in the word (one character in three at most), and no other entry or word that could be
-  meant. Anything else is a new word, and the old one stays: change the word and the translation at
-  once, or replace a word with a synonym, and you get a second word. An entry with an `id` can be
-  changed freely.
-- **A lesson imported before the app kept what its file said** has nothing to compare with the first
-  time. A word still stays as edited when its entry reads as it did, which the app can tell for
-  entries without an `id`, also when the word shares its progress with the same word in another
-  lesson. An entry with an `id` follows the file once more. Examples are not removed that time: the
-  file's are added to the word's.
+| What | When you import again |
+| --- | --- |
+| The text | The file's text replaces the lesson's, if the file has any. |
+| A word edited in the app | It stays as you edited it, even if the file changed too. |
+| A word edited only in the file | It is updated. |
+| An example added, removed or marked differently in the file | The same is done in the app. Your own examples stay. |
+| `audio`, `notes`, `disambiguation` and `tts` typed in the app | They stay. |
+| A word removed from the file | It stays, with its progress. Delete it in the app if you don't want it. |
+
+### Which word an entry is
+
+An entry with an `id` is the word with that `id`, and you can change everything else about it.
+
+Without an `id`, it is the word with the same word and meaning. The app still knows it, with its
+progress, after you:
+
+- rename the word in the app;
+- write another meaning in the file;
+- fix a small typo of the word in the file.
+
+If you change the word and its meaning at once, or write another word instead, it becomes a new
+word, and the old one stays.
+
+### Lessons from old versions of the app
+
+Old versions didn't remember what a file said. The first time you import such a file again, your
+edits still stay, except for entries with an `id`, which follow the file. Examples are added, and
+none is removed.
 
 ## Writing the app's words back to the files
 
-After **Pick Folder**, tick **Write words from the app back to the files** to bring the folder up to
-date with the app. It says how many unchanged files no longer match. The files you import are
-written too, after they are merged, and with nothing to import the button reads **Update N Files**.
+The app can also update your files. After you pick a **Folder**, tick **Write words from the app
+back to the files**. This works only on a computer, and only for folders, not for a ZIP or a single
+file. If there is nothing to import, the button is **Update N Files**.
 
-- **What is written:** words and translations edited in the app; `audio`, `notes`, `disambiguation`
-  and `tts` typed in the app; examples added, removed or marked another way; and words added in the
-  app, at the end of their section (a new section is made if there is none), with the keys the
-  file's other words use most, or `target` and `meaning` in a file with none. A word the file
-  already has an entry for, with its `id` or with its word and translation, is not added again, even
-  when the lesson in the app holds it twice.
-- **What is not touched:** the lesson text, other frontmatter keys (`title`, `outline`, …),
-  comments, and entries that did not change.
-- **Small diffs, for a folder kept in Git.** Nothing is written unless the box is ticked, and then
-  only to files whose words differ from the app's. A changed value changes its line, in the quotes
-  the old value had; a key added to an entry (a `pinyin` the entry had none of) takes the quotes of
-  the entry's word. An example added or removed adds or removes its own lines; a new word is added
-  after the last entry of its section. Quotes, comments, key order and line endings elsewhere stay
-  as they are. New entries and examples are written with their values in double quotes. Writing
-  twice changes nothing the second time, and importing a file the app wrote changes nothing in the
-  app.
-- **What is not written, so that files do not change back and forth:** a difference in letter case
-  or spacing only in an example sentence (sentences are shared between lessons, and two files may
-  write one differently); `audio`, `notes`, `disambiguation` and `tts` that came from another
-  lesson's file; and a marking removed from an example in the app.
-- **Nothing is removed from a file except examples you removed from a word.** A word deleted in the
-  app stays in the file, and is added again if that file is imported after a change. A word that
-  came from a file and is no longer in it is not put back.
-- **A file edited after the folder was scanned** is skipped. A file that cannot be updated safely is
-  left as it is and listed: the app reads its own result back before it writes.
-- **Only folders, so only on a computer.** A ZIP, and a file picked or dropped by itself, cannot be
-  written to, and Android cannot pick a folder. Words edited on a phone reach the folder through
-  sync: once the computer has synced, import the folder there with the box ticked. An exported ZIP
-  is not a substitute for a folder kept in Git: export writes every file again in its own layout.
+To write back what you edited on a phone, sync it to the computer first.
+
+### What is written
+
+- **Words** you added in the app, at the end of their section, and words and meanings you edited.
+- **Examples** you added, removed or marked differently.
+- **`audio`, `notes`, `disambiguation` and `tts`** that you typed in the app.
+
+### What is not written
+
+- **The lesson's text**, comments, and other frontmatter, such as `title`.
+- **Words you deleted in the app.** They stay in the file, and come back if the file is imported
+  after a change. Only examples are ever removed from a file.
+- **Words that are no longer in the file.** They are not put back.
+- **Small differences** that would make files change back and forth: upper case or spaces in an
+  example, bold you removed from an example, and `audio`, `notes`, `disambiguation` or `tts` that
+  came from another lesson's file.
+
+### For folders in Git
+
+Only files whose words differ are changed, and only the lines that differ. Comments, quotes and the
+order of the fields stay. Writing twice changes nothing more, and importing a file that the app
+wrote changes nothing in the app.
+
+A file that you edited after picking the folder is skipped. One that the app can't update safely is
+left as it is, and listed. Don't use an exported ZIP instead: an export writes every file anew, in
+its own layout.
 
 ## Adding vocabulary to an existing lesson
 
-Open the lesson and choose **Add → Add from YAML**. The **Add Vocabulary** screen opens for that
-lesson. Write only the new entries, as plain YAML starting with `vocabulary:`; they are added to the
-lesson, and its other vocabulary, its text and SRS progress are left untouched. Markdown (a `---`
-frontmatter block and lesson text) is refused there, since importing it would replace the lesson's
-text; to change the text, edit the lesson. The lesson name cannot be changed, and files and folders
-cannot be picked or dropped there: use **Add Lessons** for whole lessons. The same screen opens from
-*Edit and add to lesson* in a lesson's AI chat.
+Open the lesson, and choose **Add → Add from YAML**. Write only the new words, starting with
+`vocabulary:`. The lesson's text, its other words and your progress stay as they are.
 
 ```yaml
 vocabulary:
@@ -171,8 +147,9 @@ vocabulary:
       meaning: "new word"
 ```
 
-For a single word, choose **Add → Add manually** instead; it asks for the word, its meaning and part
-of speech, and offers its reading (*Reading*, or *Pinyin* for Mandarin and *Jyutping* for Cantonese)
-and, folded under *Other forms*, the language's other forms (kanji, Hanja, simplified and
-traditional) (#514). Everything else can be filled in later by editing the word. Its *TTS text*
-field gives an example in the lesson's language: `みっつ` for `3つ`, `세 개` for `3개`, `三个` for `3个`.
+Markdown can't be used here, since it would replace the lesson's text. For whole lessons, use **Add
+Lessons**.
+
+For a single word, choose **Add → Add manually**. It asks for the word, its meaning and its part of
+speech, and has fields for its reading and other forms. You can add the rest later, in the word's
+editor.

@@ -1,27 +1,28 @@
 # Reading cards
 
-A card is named by what its front shows and what it asks for; its back always shows the whole word.
-Every word has a card with the word on the front, asking for its meaning, and one with the meaning
-on the front (and a sentence with the word blanked out), asking for the word. A word with a reading
-can also be asked for the reading, from either front (#470):
+A reading card asks how a word is read. Any word with a `reading` that differs from how it is
+written can have one, in any language. They are off until you turn them on.
 
-- **From the word:** 食べる to *たべる*, 学生 to *xuésheng*. In Japanese, a word written in kana with its
-  `kanji` is asked from the kanji (寿司 to *すし*). In Korean, a word with `hanja` is asked from its
-  Hanja, for the word itself (學生 to *학생*).
-- **From the meaning:** *to eat* to *たべる*, *student* to *xuésheng*: the front is the meaning card's,
-  and the card asks how the word is read rather than how it is written. Not offered when the reading
-  is the word itself, as for a Korean word's Hangul or a Japanese word written in kana: its meaning
-  card already asks for it.
-- **A kanji's readings:** an entry in a `kanji` section has two cards for its on'yomi, from the
-  kanji and from its meaning, and two for its kun'yomi; each asks for a reading of its kind, and any
-  one of them is right.
+## Which cards there are
 
-Any language's word with a `reading` that differs from how it is written can have them, not only
-Chinese, Japanese and Korean. They are off for every word until turned on, with `cards:` in the
-lesson file, with the word's switches under *Cards › Reading cards* in the vocabulary editor
-(collapsed unless one is on), or in a lesson's word list, where a word with a reading has *Reading
-cards* next to its two card chips, which opens a chip for each. `cards:` at the top of a file is for
-every word in it, and on a word, for that word alone instead:
+Every word has a card from the word to its meaning, and one from the meaning to the word. A word
+with a reading can also have these:
+
+- **From the word:** 食べる asks for *たべる*, and 学生 for *xuésheng*.
+  - In Japanese, a word in kana with its `kanji` is asked from the kanji: 寿司 asks for *すし*.
+  - In Korean, a word with `hanja` is asked from its Hanja: 學生 asks for *학생*.
+- **From the meaning:** *to eat* asks for *たべる*. A word that is its own reading, such as a Korean
+  word in Hangul or a Japanese word in kana, doesn't have this one: its meaning card already asks
+  for it.
+- **A kanji's readings:** an entry in a `kanji` section has two cards for its on'yomi and two for
+  its kun'yomi, from the kanji and from its meaning.
+
+## Turning them on
+
+- **In the word's editor**, with the switches under *Cards › Reading cards*.
+- **In a lesson's word list**, with *Reading cards* next to the word's other cards.
+- **In a lesson file**, with `cards:`. At the top of the file it is for every word. On a word, it is
+  for that word instead.
 
 ```yaml
 target: ja
@@ -45,64 +46,70 @@ vocabulary:
       cards: []
 ```
 
-- **Names.** `reading` is every card asking for a reading from the word (a kanji's on'yomi and
-  kun'yomi too), `meaning-reading` every one asking for it from the meaning, `onyomi` and `kunyomi`
-  (or `on` and `kun`) one of a kanji's from the kanji, and `meaning-onyomi` and `meaning-kunyomi`
-  one from its meaning. A reading in another system than the lesson's own (#566) has cards of its
-  own, which `reading` doesn't turn on: `pinyin` (a Cantonese word's), `jyutping` (a Mandarin
-  word's) and `zhuyin` (or `bopomofo`), from the word, and `meaning-pinyin`, `meaning-jyutping` and
-  `meaning-zhuyin` from the meaning. Write one name or a list; `cards: []` on a word turns none on.
-  A card the word has no reading for is not made. The two cards every word has are not listed: their
-  own rules decide them.
-- **Importing again** turns on a card the file names that the word does not have yet, and leaves the
-  others as they are: a card turned off in the app stays off, with its progress. Taking a name out
-  of the file turns nothing off.
-- **Export and writing back** write a word's `cards:` with the reading cards it has on, when they
-  differ from what the file turns on for it.
-- **The front** gives nothing away: no reading, no audio before the answer, and its example sentence
-  only with the word blanked out, as on the meaning card: in any language, the sentence could
-  otherwise have the word in it as it is read (a Korean word's Hangul, asked from its Hanja). A
-  kanji's reading cards show no sentence: they ask for the character's readings, not one word's. The
-  *Hints* of the card with the same front are shown on it.
-- **Typing the answer.** A reading card's front opens *Your answer* to type in (with the keyboard's
-  focus on a computer and in the web version); Enter or **Show Answer** shows the answer (a tap on
-  the card doesn't while *Your answer* is open), and the back, the same as every card's, checks what
-  was typed. The answer box moves up, right under the word and its meaning, and is outlined in green
-  or red; under its field it says *Right* or *Wrong* and shows what was typed, the wrong parts in
-  red and underlined. The whole box is scrolled into view, and stays in view above the keyboard
-  while its field is focused.
-  - **In any language:** case, spaces and punctuation don't count (`Hok6 saang1` is `hok6saang1`).
-    The keyboard doesn't autocorrect what is typed, so romaji, pinyin and Jyutping aren't turned
-    into English words; its suggestions stay on, since on Android turning them off leaves Gboard
-    with Latin letters only (#570).
-  - **Several answers:** a reading with alternatives (誰 `shéi / shuí`) takes any one of them. More
-    than one typed, split by `/`, `;`, `,` or `、`, is right when each of them is. On a kanji's
-    on'yomi and kun'yomi cards, any one reading of the kind is enough.
-  - **Japanese:** hiragana and katakana alike (`しょく` for ショク). A kun'yomi with a dot before its
-    okurigana is right whole, with or without the dot, or as its stem: た.べる as `たべる`, `た.べる` or `た`.
-    - **Romaji turns into kana as it is typed**, as an input method does, so a keyboard without
-      Japanese (or one that offers kanji) isn't needed: `taberu` is `たべる`, `kitte` `きって`, `ra-men`
-      `らーめん`. An on'yomi card turns it into katakana (`shoku` is `ショク`), and so do capitals anywhere
-      (`SHOKU`), though not one capital alone, as a keyboard may make after a space (`Oyogu` is
-      `およぐ`). A letter that doesn't finish a kana yet (`k`, `ky`) waits for the next, and so does an
-      `n` at the end: the next letter makes it `な` or `ん` (`kani` is `かに`, `kanji` `かんじ`). `nn` is
-      `ん` at once, as are `n'` and an `n` before a consonant, so `konnnichiha` is `こんにちは` and
-      `onnna` `おんな`. Showing the answer turns a final `n` into `ん` (`hon` is `ほん`). Punctuation and
-      spaces stay as typed, and kana typed with a Japanese keyboard is left as it is.
-    - The **あ** button in the answer box's title row (**ア** on an on'yomi card) turns this off and
-      on. It is kept on the device, on until turned off. Turned on again, it turns what was already
-      typed.
-  - **Mandarin:** type the pinyin with tone numbers (`xue2sheng5`); it shows with tone marks under
-    the box as you type (*xuésheng*), and the back shows it so, with the wrong syllables marked. The
-    neutral tone is 5, 0 or no number (`xue2sheng`); a tone 1 to 4 on a neutral syllable is wrong,
-    and so is a missing number on a syllable with a tone. 一 and 不 also take the tones they change
-    to: 一个 is right as `yi1ge4` or `yi2ge4`, 不是 as `bu4shi4` or `bu2shi4`. Apostrophes don't count,
-    `v` or `u:` is `ü` (`nv3`), and tone marks typed are read too.
-  - **Cantonese:** Jyutping with its tone numbers, as written (`hok6 saang1`).
-  - **Pinyin, Jyutping and Zhuyin cards** check their reading as its system is, whatever the
-    lesson's language: pinyin as in Mandarin, Jyutping as in Cantonese, and Zhuyin as written, with
-    its tone marks (`ㄒㄩㄝˊ ㄕㄥ˙`; spaces don't count).
-  - **Grading:** after a wrong answer, Again is the wide button and Enter presses it; after a right
-    one, Good is, as on every card. Any button can still be pressed.
-- A reading card turned on whose reading is later cleared keeps its progress, and is left out of
-  reviews until the word has a reading again.
+Write one name, or a list. `cards: []` on a word turns none on.
+
+| Asks for | From the word | From the meaning |
+| --- | --- | --- |
+| The word's reading, or a kanji's on'yomi and kun'yomi | `reading` | `meaning-reading` |
+| A kanji's on'yomi | `onyomi` or `on` | `meaning-onyomi` |
+| A kanji's kun'yomi | `kunyomi` or `kun` | `meaning-kunyomi` |
+| A Cantonese word's pinyin | `pinyin` | `meaning-pinyin` |
+| A Mandarin word's Jyutping | `jyutping` | `meaning-jyutping` |
+| A Mandarin word's Zhuyin | `zhuyin` or `bopomofo` | `meaning-zhuyin` |
+
+- **A reading the word doesn't have** makes no card.
+- **`reading`** doesn't turn on the last three. They need their own names.
+- **The word's two other cards** can't be named here. They have
+  [rules of their own](../features/cards.md#directions).
+
+### When you import or export
+
+- **Importing the file again** turns on cards that the file names and the word doesn't have yet. A
+  card you turned off in the app stays off. Taking a name out of the file turns nothing off.
+- **Exporting, or writing words back to the file,** writes `cards:` on a word when its cards differ
+  from what the file turns on.
+
+If you clear a word's reading, its reading cards are left out of reviews, and keep their progress
+until it has a reading again.
+
+## Answering
+
+The front gives nothing away. It has no reading and no audio, and the word is blanked out in the
+sentence. A kanji's reading cards have no sentence.
+
+Type the reading in *Your answer*, and press Enter or **Show Answer**. The back says *Right* or
+*Wrong*, and underlines the wrong parts in red. After a wrong answer, Enter presses *Again*, and
+after a right one *Good*. You can still choose any rating.
+
+### In any language
+
+- **Upper case, spaces and punctuation** don't count.
+- **If there are several readings**, any one is right: 誰 is `shéi` or `shuí`. You can also type more
+  than one, split by `/`, `;`, `,` or `、`. All of them must then be right.
+
+### Japanese
+
+- **Hiragana and katakana** are both right: `しょく` for ショク.
+- **A kun'yomi with a dot**, such as た.べる, can be typed as `たべる`, `た.べる` or `た`.
+- **Romaji turns into kana** as you type, so you don't need a Japanese keyboard: `taberu` becomes
+  `たべる`, `kitte` `きって` and `ra-men` `らーめん`.
+- **Katakana** comes from capitals (`SHOKU`), and from any romaji on an on'yomi card.
+- **ん** is `nn` or `n'`, or `n` before a consonant or at the end: `konnnichiha` becomes `こんにちは`.
+- **The あ button** in the answer box (**ア** on an on'yomi card) turns this off and on for the
+  device.
+
+### Mandarin
+
+Type pinyin with tone numbers, such as `xue2sheng5`. It is shown with tone marks as you type. Tone
+marks are read too.
+
+- **The neutral tone** is 5, 0 or no number. Any other syllable needs its number.
+- **一 and 不** can have the tone they change to: 一个 is `yi1ge4` or `yi2ge4`.
+- **ü** is typed as `v` or `u:`, as in `nv3`.
+
+### Cantonese, and other systems
+
+- **Jyutping** is typed with its tone numbers: `hok6 saang1`.
+- **Zhuyin** is typed with its tone marks: `ㄒㄩㄝˊ ㄕㄥ˙`.
+- **Pinyin in a Cantonese lesson** is checked as in a Mandarin one, and Jyutping in a Mandarin
+  lesson as in a Cantonese one.
