@@ -19,7 +19,7 @@ is Cantonese, the lessons are [Cantonese](#pleco-cantonese) (`target: yue`).
 
 The file button's tooltip names Pleco whatever language you study, and while **Language** is
 Mandarin or Cantonese, **Import from** beside it lists Pleco. In Pleco, export the cards as an XML
-file (*Export Cards*), then pick the `.xml` file with **Pick File**. For the text, set **File
+file (*Export Cards*), then pick the `.xml` file with **Files**. For the text, set **File
 format** to *Text File*, **Text encoding** to *UTF-8* and **Character set** to *Both*, which writes
 the simplified and the traditional form, and pick the `.txt` file.
 
