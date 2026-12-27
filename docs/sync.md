@@ -1,15 +1,18 @@
-# Sync and dictionary import (design)
+# Sync
 
 > Sync isn't in the released app: it needs a build you make yourself
 > ([Using sync](sync-guide.md#before-you-start)).
 
-How devices sync, and how a separately developed dictionary app sends content to LinguaSRS. For how
-to use it, see [Using sync](sync-guide.md). Every account lives on one hosted Cloudflare Worker
-backed by D1, and data is end-to-end encrypted: the server only stores ciphertext. See issue #2.
-This also covers the content-import half of #45.
+How to use sync, how it works, and how to run its server. The design also covers how a separately
+developed dictionary app sends content to LinguaSRS.
+
+Every account lives on one hosted Cloudflare Worker backed by D1, and data is end-to-end encrypted:
+the server only stores ciphertext. See issue #2. This also covers the content-import half of #45.
 
 ## Pages
 
+- [Using sync](sync-guide.md): creating an account, adding a device, and what to do when something
+  goes wrong.
 - [Accounts and keys](sync/accounts.md): signing in, and how the password protects the data.
   - <a id="accounts"></a>[Accounts](sync/accounts.md#accounts), and pairing another device
   - <a id="keys"></a>[Keys](sync/accounts.md#keys)
@@ -39,10 +42,11 @@ This also covers the content-import half of #45.
   - <a id="conflicts"></a>[Conflicts](sync/worker-api.md#conflicts)
   - <a id="dictionary-inbox"></a>[Dictionary inbox](sync/worker-api.md#dictionary-inbox)
   - <a id="d1-schema"></a>[D1 schema](sync/worker-api.md#d1-schema)
-- [The sync server](sync/server.md): building the app for a server, and running one.
+- [The sync server](sync/server.md): building the app for a server, and setting one up.
   - <a id="server-address"></a>[Server address](sync/server.md#server-address)
   - <a id="running-your-own"></a>[Running your own](sync/server.md#running-your-own)
   - <a id="staying-inside-the-free-plans"></a>[Staying inside the free plans](sync/server.md#staying-inside-the-free-plans)
+- [Sync server administration](admin.md): looking after a server, its accounts and its database.
 
 ## Implemented so far
 
