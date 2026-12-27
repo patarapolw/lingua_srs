@@ -28,4 +28,22 @@ What a card shows, which directions of a word are studied, and its hints and not
 
 - **Reset Progress**: Reset SRS progress for an entire lesson or an individual vocabulary item without changing card visibility. A word's *Reset SRS…* and *Delete…* are in its ⋮ menu in the lesson's vocabulary list, and in the ⋮ menu of the word editor wherever it opens, except in a study session.
 - Delete a part-of-speech group and its vocabulary, or delete an individual vocabulary entry. Deleting an entry leaves the SRS progress of any other entry sharing its ID, in the same lesson or another, as it is.
-- **Deleting a lesson, folder or section** asks first. The sentences only it used are deleted with it, and its AI chats are kept, unless you choose otherwise: when the deletion would leave some behind, the dialog lists *N sentences used only by this lesson* and *M AI chats on words in no other lesson*, with their size, each with a box to remove them too: ticked for the sentences, unticked for the chats. Kept sentences stay in the Sentence Pool, in the deleted lesson's language, and re-importing the lesson finds them by their text instead of adding copies; kept chats come back with their words. Sentences added to the pool by hand are never offered. Deleting a word (from a lesson, the word editor or the Vocab Pool) offers *N sentences used only by this word* the same way, ticked, whatever it was imported from, and *M AI chats about this word*, unticked, when no other lesson has the word. **Settings → Storage → Clean up…** finds what deleted lessons left behind later: sentences of deleted lessons that no word uses, and chats about words or lessons that are gone, with counts and sizes, for you to remove (#353). It also lists the other sentences no word uses, in two rows that start unticked: *unlinked sentences of current lessons* and *unlinked sentences added by hand* (#418). They are not left over, since a review of a word with no sentences of its own can show any pool sentence that contains the word, but they can be removed there too. Clean up looks at every language, not only the one shown.
+- **Deleting a lesson, folder or section** asks first. The sentences only it used are deleted with
+  it, and its AI chats are kept, unless you choose otherwise: when the deletion would leave some
+  behind, the dialog lists *N sentences used only by this lesson* and *M AI chats on words in no
+  other lesson*, with their size, each with a box to remove them too: ticked for the sentences,
+  unticked for the chats.
+  - Kept sentences stay in the Sentence Pool, in the deleted lesson's language, and re-importing the
+    lesson finds them by their text instead of adding copies; kept chats come back with their words.
+    Sentences added to the pool by hand are never offered.
+  - Deleting a word (from a lesson, the word editor or the Vocab Pool) offers *N sentences used only
+    by this word* the same way, ticked, whatever it was imported from, and *M AI chats about this
+    word*, unticked, when no other lesson has the word.
+  - **Cleaning up later.** **Settings → Storage → Clean up…** finds what deleted lessons left behind
+    later: sentences of deleted lessons that no word uses, and chats about words or lessons that are
+    gone, with counts and sizes, for you to remove (#353).
+    - It also lists the other sentences no word uses, in two rows that start unticked: *unlinked
+      sentences of current lessons* and *unlinked sentences added by hand* (#418). They are not left
+      over, since a review of a word with no sentences of its own can show any pool sentence that
+      contains the word, but they can be removed there too.
+    - Clean up looks at every language, not only the one shown.

@@ -4,7 +4,42 @@ Which cards a review shows, what you can do in it, and how it ends. The keys are
 
 ## New and due cards
 
-- **New Cards vs Due Cards**: A card that has never been reviewed is *new*, not *due*. A review never starts with a new card while it has due cards (already seen and scheduled for now or earlier) to show. A day starts with 10 reviews of due cards before any new card; reviews already done that day, on any device, count toward the 10. After that, new cards are spread through the remaining reviews, in lesson order: the reviews left are shared evenly between the new cards left, and the session moves them as it goes by how you answer. Once three cards are rated, a first-pass accuracy of 90% or better halves the gap, so new cards come sooner; at 80% it stays even; at 60% or worse it doubles, so they come later, at the end if need be (only a card's first answer in the session counts, as on the done screen). Again copies of missed cards keep their places. New cards come from the lesson whose new cards you last started in a review opened from that lesson (its own Study, cram or Learn New Words), then the lessons below it, then from the top; until you have, from the topmost lesson. Each language keeps its own, synced between devices, and new cards started in the review of every lesson or by an import's history don't move it (#225). The first start after updating from a version that didn't keep it guesses it once: of the lessons with new cards left, the one whose newest card was started last. Within a lesson, words in a sentence you have already seen on a review card come first, in every language (#584, see *Seen sentences*), and the rest are shuffled. Chinese also orders them by the characters you know (#531), and Korean by the Hanja (#604), and shuffles only among equals: after the words of seen sentences come those with the largest share of their characters in words already reviewed (安心 after 安静 and 小心); and of the same share, those with an example sentence whose other characters are all known. A character is known once any word with it, in any lesson of the language, has a reviewed card, including progress imported from Pleco; a Hanja likewise, from the words' `hanja` field, and a Korean word without Hanja is shuffled with those whose Hanja are all new; this is worked out again each time new cards are picked, so a word learned today counts for the next ones. *Learn New Words* picks its batch the same way. Due cards are shuffled across lessons. The dashboard banner lists the two counts separately (e.g. `12 due • 10 new`) and its button shows the total (`Study 22`); a lesson row shows its word count with an amber *Due* and a coloured *New* badge, and a lesson's Study button counts the cards the session will hold. On a phone the banner stacks its buttons under the text and a lesson row swaps its Study button for an icon and moves *View Vocabulary* into its menu (tapping the row still opens the lesson reader).
+- **New Cards vs Due Cards**: A card that has never been reviewed is *new*, not *due*.
+  - **When new cards come.** A review never starts with a new card while it has due cards (already
+    seen and scheduled for now or earlier) to show. A day starts with 10 reviews of due cards before
+    any new card; reviews already done that day, on any device, count toward the 10. After that, new
+    cards are spread through the remaining reviews, in lesson order: the reviews left are shared
+    evenly between the new cards left, and the session moves them as it goes by how you answer.
+    - **By how you answer.** Once three cards are rated, a first-pass accuracy of 90% or better
+      halves the gap, so new cards come sooner; at 80% it stays even; at 60% or worse it doubles, so
+      they come later, at the end if need be (only a card's first answer in the session counts, as
+      on the done screen). Again copies of missed cards keep their places.
+  - **Which lesson they come from.** New cards come from the lesson whose new cards you last started
+    in a review opened from that lesson (its own Study, cram or Learn New Words), then the lessons
+    below it, then from the top; until you have, from the topmost lesson. Each language keeps its
+    own, synced between devices, and new cards started in the review of every lesson or by an
+    import's history don't move it (#225). The first start after updating from a version that didn't
+    keep it guesses it once: of the lessons with new cards left, the one whose newest card was
+    started last.
+  - **Order within a lesson.** Within a lesson, words in a sentence you have already seen on a
+    review card come first, in every language (#584, see *Seen sentences*), and the rest are
+    shuffled.
+    - Chinese also orders them by the characters you know (#531), and Korean by the Hanja (#604),
+      and shuffles only among equals: after the words of seen sentences come those with the largest
+      share of their characters in words already reviewed (安心 after 安静 and 小心); and of the same
+      share, those with an example sentence whose other characters are all known.
+    - A character is known once any word with it, in any lesson of the language, has a reviewed
+      card, including progress imported from Pleco; a Hanja likewise, from the words' `hanja` field,
+      and a Korean word without Hanja is shuffled with those whose Hanja are all new; this is worked
+      out again each time new cards are picked, so a word learned today counts for the next ones.
+    - *Learn New Words* picks its batch the same way.
+  - Due cards are shuffled across lessons.
+  - The dashboard banner lists the two counts separately (e.g. `12 due • 10 new`) and its button
+    shows the total (`Study 22`); a lesson row shows its word count with an amber *Due* and a
+    coloured *New* badge, and a lesson's Study button counts the cards the session will hold.
+    - On a phone the banner stacks its buttons under the text and a lesson row swaps its Study
+      button for an icon and moves *View Vocabulary* into its menu (tapping the row still opens the
+      lesson reader).
 - **Two Buttons for a First Review**: A new card's first review offers only *Again* (back in 1 hour) and *Good* (next day), since there is nothing yet to judge *Hard* or *Easy* against. The card carries a *NEW* chip, in the same colour as the *New* badge in the lesson list, so the shorter choice is explained. Later reviews of the card offer all four ratings.
 - **Unscheduled Answers Are Labelled**: a card whose answer won't change its schedule shows no next-interval times on *Again* and *Good*, and carries a chip (its tooltip explains it): *REPEAT* for a card already rated in this session, back after *Again*; *PRACTICE* for practice-only cram, the seen cards in *Learn New Words* and Recent Mistakes.
 - **POS-Category Shuffling**: Cards are shuffled and interleaved across parts of speech (nouns, verbs, adjectives, etc.) rather than displaying oldest-inserted cards first. Due reviews are mixed across all lessons; new cards, Cram Mode and Recent Mistakes keep lessons in order, shuffling within each lesson (new words of seen sentences first, then Chinese ones of known characters and Korean ones of known Hanja, see *New Cards vs Due Cards*).
@@ -21,12 +56,42 @@ Which cards a review shows, what you can do in it, and how it ends. The keys are
 - **Interleaved Re-queuing**: Cards rated *Again* are automatically re-inserted a few cards ahead in the active session for delayed retrieval practice.
 - **Intelligent Session Completion**: Looping continues as long as multiple unmastered cards remain, and concludes when at most 1 *Again*'d card is left to avoid immediate zero-delay 1-card echo loops.
 - **Color-Coded Review Progress Bar**: Displays live Wrong (Red) and Right (Green) breakdown indicators directly on the top progress bar and AppBar during study sessions. In a study review a card counts by its first answer: *Good* and *Easy* are right, *Again* and *Hard* are wrong. In Recent Mistakes a card counts by its latest answer, so a mistake answered *Good* on a retry turns green. Both screens show progress as `n / total`. A card fills its part of the bar at its first answer: in a review an *Again* is red at once and its repeats change nothing; in Recent Mistakes a red card turns green once answered right. A card suspended, turned off in Edit card or reset to New during the session leaves the total and the bar until Undo; a suspended or turned-off card switched back on in Edit card comes back at the end of the session to be answered.
-- **Sub-24h Repetition for Difficult Cards**: Cards marked *Again* are scheduled to repeat after a sensible 1-hour minimum delay (rather than waiting an entire day), while *Hard* always repeats in 12 hours. *Good* is never sub-24h: it is due after 1 day on a card's first repetition, 6 days on its second, and then grows by at least a day each time (*Again* starts the count over). *Again* on a learned card counts a lapse and lowers its ease; *Again* on a card still in its 1-hour relearning step only brings it back in another hour, without another lapse or more lost ease, and so does *Again* on a new card the first time it is seen: failing a word you have never learned is not forgetting it (#424). Lapses counted that way before this change are kept; the review log's before and after states tell them apart. Hard also keeps a hidden interval in days (shorter than *Good*'s, and 1 day only when *Good* is 1 day) that the next review builds on, and *Easy* is always longer than *Good* and at least 2 days. In debug builds (and builds with `REVIEW_LOG`), the hidden intervals of *Again* and *Hard* are kept in the review log (see [Logs for developers](backup.md#logs-for-developers)).
+- **Sub-24h Repetition for Difficult Cards**: Cards marked *Again* are scheduled to repeat after a
+  sensible 1-hour minimum delay (rather than waiting an entire day), while *Hard* always repeats in
+  12 hours.
+  - *Good* is never sub-24h: it is due after 1 day on a card's first repetition, 6 days on its
+    second, and then grows by at least a day each time (*Again* starts the count over).
+  - **Lapses.** *Again* on a learned card counts a lapse and lowers its ease; *Again* on a card
+    still in its 1-hour relearning step only brings it back in another hour, without another lapse
+    or more lost ease, and so does *Again* on a new card the first time it is seen: failing a word
+    you have never learned is not forgetting it (#424).
+    - Lapses counted that way before this change are kept; the review log's before and after states
+      tell them apart.
+  - **Hidden intervals.** Hard also keeps a hidden interval in days (shorter than *Good*'s, and 1
+    day only when *Good* is 1 day) that the next review builds on, and *Easy* is always longer than
+    *Good* and at least 2 days. In debug builds (and builds with `REVIEW_LOG`), the hidden intervals
+    of *Again* and *Hard* are kept in the review log (see
+    [Logs for developers](backup.md#logs-for-developers)).
 
 ## Limits and cramming
 
 - **24-Hour Review Window Limit**: Caps daily review volume to a rolling 24-hour limit (default: 100 due cards), customizable or turned off (*No limit*) in **Settings** (gear icon). At 0, only the short repeats of *Again* and *Hard* cards come up. A card's first review does not use this limit, and neither do cards on a sub-24h interval (the 1-hour *Again* and 12-hour *Hard* repeats): they are always queued when due and do not use up the quota. The dashboard shows cards due today (or, when none are due, how many are due tomorrow), plus the number of reviews in the last 24 hours once it is above zero. Undoing a rating takes its review back off this count and off Study activity, so rating the card again counts it once.
-- **Daily New Card Limit**: A separate limit on how many never-seen cards can be started per day (default: 10), also set in **Settings**, or turned off with *No limit*. At 0 no new cards start, and *Learn New Words* is not offered. There is no fixed "new day" rollover, and a batch does not wait a full 24 hours either: a card started at 14:00 frees its slot at 6:00 the next morning, 16 hours later, so studying a little earlier than the day before still gets a full batch. On average it is still at most the limit per day: unused limit carries over for up to one day, and each batch started less than 24 hours after the last uses some of it. Studying every 16 hours gets four full batches in a row, then only part of one, until the pace is back to the limit per day; a later or skipped session earns the carry-over back. Cards started past the limit (*Learn New Words*, or two devices studying at once) hold back the next batch but are not paid back over the following days. The limit is derived from each card's first-review time, so undoing or re-rating a card's first review gives the slot back. Recent Mistakes and Cram Mode ignore both limits, but Cram Mode only starts new cards through a lesson's *Learn New Words*, and those still count toward this limit.
+- **Daily New Card Limit**: A separate limit on how many never-seen cards can be started per day
+  (default: 10), also set in **Settings**, or turned off with *No limit*. At 0 no new cards start,
+  and *Learn New Words* is not offered.
+  - **No fixed new day.** There is no fixed "new day" rollover, and a batch does not wait a full 24
+    hours either: a card started at 14:00 frees its slot at 6:00 the next morning, 16 hours later,
+    so studying a little earlier than the day before still gets a full batch.
+  - **Carry-over.** On average it is still at most the limit per day: unused limit carries over for
+    up to one day, and each batch started less than 24 hours after the last uses some of it.
+    Studying every 16 hours gets four full batches in a row, then only part of one, until the pace
+    is back to the limit per day; a later or skipped session earns the carry-over back.
+  - Cards started past the limit (*Learn New Words*, or two devices studying at once) hold back the
+    next batch but are not paid back over the following days.
+  - **Undo.** The limit is derived from each card's first-review time, so undoing or re-rating a
+    card's first review gives the slot back.
+  - **Other sessions.** Recent Mistakes and Cram Mode ignore both limits, but Cram Mode only starts
+    new cards through a lesson's *Learn New Words*, and those still count toward this limit.
 - **Cram Mode**: practise beyond the review limit. *Cram (Practice Only)* never changes a card's schedule: ratings offer only *Again* and *Good*, new cards stay new, and nothing counts as a review. A practised card answered *Again* (here, or among the seen cards of *Learn New Words*) still shows in Recent Mistakes for 48 hours, as after a review's *Again*; undoing or re-rating the answer takes that back.
   - **All lessons**: when a limit is reached, the lessons screen's limit dialog offers *Cram (Practice Only)* and *Cram and Update Schedules*, and so does the end of a review of all lessons. Only cards already seen are crammed; new cards never are. *Cram and Update Schedules* rates them as a review would, due or not.
   - **One lesson**: the end of a lesson's review offers two sessions (a lesson's *Study* button opens that screen straight away when nothing is left to review). *Cram (Practice Only)* goes through the lesson's new cards first, then its seen cards. *Learn New Words* starts a batch of the lesson's new cards, as many as the daily new-card limit (all of them while there is no limit; not offered at a limit of 0), spread among up to two of its seen cards each, a seen card first and moved sooner or later by how you answer, as in a review: rating a new card schedules it, while the seen cards are only practised and keep their schedules. This is how to learn more than the daily limit, one lesson at a time: it ignores what is left of the limit, but the cards it starts still count toward it, so normal study brings in no new cards for the next 16 hours, and fewer than the limit until 24 hours have passed. When a batch ends, the next one is offered while the lesson has new cards left.
@@ -46,7 +111,21 @@ Which cards a review shows, what you can do in it, and how it ends. The keys are
 
 - **Wrap Up Session**: *Wrap up session* in the ⋮ menu (`W`) stops bringing in new cards and most unseen due cards, but lets you clear your mistakes first: every card rated *Again* this session and not yet answered right stays (its re-queued copy, still interleaved; one whose copy was not re-queued is added back at the end), together with the next 5 unseen due reviews. With one *Again* card left the session ends under the rule above; with no *Again* card pending and no reviews left it ends at once. The `n / total` progress shrinks to what is left. Wrap up is a toggle, separate from *Undo*: while it is on, its menu item reads *Cancel wrap up*. Turn it off from the menu (`W` again, or *Cancel Wrap Up* on the finish screen) to bring the dropped cards back after the cards answered so far. *Undo* only takes back ratings, send to back, suspend, reset to New and turning the card off; it leaves wrap up on.
 - **Leaving a Started Session**: Back (the app bar arrow, or the system back button) once an answer has been shown, or a card answered, and cards are still left asks first: *Stay*, *Leave* (answers so far are already saved), or *Wrap up* instead, which says how many mistakes are still to clear. Leaving before any answer is shown, or from the finish screen, does not ask.
-- **Back to a Left Review**: after leaving a review in which something was rated, sent to back, suspended or reset to New (midway, or from the finish screen), *Undo: back to review* in the lessons screen's ⋮ menu (`Ctrl+Z` / `⌘Z`; it reads *back to Recent Mistakes*, *back to cram*, *back to Learn New Words* or *back to preview* for those sessions) reopens it exactly as it was left, with its own undo history, so *Undo* there can then take back its last card. Only the review left last is kept for each language, in memory, and *Undo* offers only that of the language shown: a restart drops it, as does a change that replaces its cards (a sync, a reload, or merging one of its words). Leaving a review with nothing done keeps the earlier one. When a merge is newer than the left review, *Undo* takes back the merge first. When it is not, the merge is not offered even after the review can no longer be reopened (after a restart, or once its cards changed): *Undo* is then unavailable, since leaving the review was the last action. Undoing everything in a reopened review and leaving it makes the merge the last action again. Each language keeps its own last action: what was done in another language is not offered.
+- **Back to a Left Review**: after leaving a review in which something was rated, sent to back,
+  suspended or reset to New (midway, or from the finish screen), *Undo: back to review* in the
+  lessons screen's ⋮ menu (`Ctrl+Z` / `⌘Z`; it reads *back to Recent Mistakes*, *back to cram*,
+  *back to Learn New Words* or *back to preview* for those sessions) reopens it exactly as it was
+  left, with its own undo history, so *Undo* there can then take back its last card.
+  - **Which review.** Only the review left last is kept for each language, in memory, and *Undo*
+    offers only that of the language shown: a restart drops it, as does a change that replaces its
+    cards (a sync, a reload, or merging one of its words). Leaving a review with nothing done keeps
+    the earlier one.
+  - **Merges.** When a merge is newer than the left review, *Undo* takes back the merge first. When
+    it is not, the merge is not offered even after the review can no longer be reopened (after a
+    restart, or once its cards changed): *Undo* is then unavailable, since leaving the review was
+    the last action. Undoing everything in a reopened review and leaving it makes the merge the last
+    action again.
+  - Each language keeps its own last action: what was done in another language is not offered.
 
 ## Answer pad
 
