@@ -33,6 +33,10 @@ To update later, install the new version over the old one ([Android](installing.
 
 4. Check the words the app read from it, and save.
 
+<p>
+  <img src="images/phone-add-lessons.png" alt="Add Lessons on a phone: the language, the lesson name and the Markdown editor" width="31%">
+</p>
+
 You don't have to write lessons by hand:
 
 - **Files**: import Markdown files, or a ZIP of them ([importing](features/adding-lessons.md#importing-files)).

@@ -12,11 +12,11 @@ A personal project, made for and used in the maintainer's own study of Korean an
 
 <table>
   <tr>
-    <td align="center" valign="top"><img src="docs/images/android-lessons.png" alt="Lessons dashboard on Android, with the daily review queue and lessons grouped into a unit" width="140"><br><sub>Lessons</sub></td>
-    <td align="center" valign="top"><img src="docs/images/android-review-front.png" alt="Card front on Android: English prompt with the Korean word blanked out of an example sentence" width="140"><br><sub>Review</sub></td>
-    <td align="center" valign="top"><img src="docs/images/android-review-back.png" alt="Card back on Android: Korean word, example sentence with audio, and Again and Good buttons" width="140"><br><sub>Answer</sub></td>
-    <td align="center" valign="top"><img src="docs/images/android-vocab-pool.png" alt="Vocab Pool on Android with search and part-of-speech filters" width="140"><br><sub>Vocab</sub></td>
-    <td align="center" valign="top"><img src="docs/images/android-sentences.png" alt="Shared Sentence Pool on Android" width="140"><br><sub>Sentences</sub></td>
+    <td align="center" valign="top"><img src="docs/images/phone-lessons.png" alt="Lessons screen on a phone, with the daily review queue and a folder of Japanese lessons" width="140"><br><sub>Lessons</sub></td>
+    <td align="center" valign="top"><img src="docs/images/phone-review-front.png" alt="Card front on a phone: an English meaning, and a Japanese sentence with the word blanked out" width="140"><br><sub>Review</sub></td>
+    <td align="center" valign="top"><img src="docs/images/phone-review-back.png" alt="Card back on a phone: the Japanese word, its meaning and sentence, and Again and Good buttons" width="140"><br><sub>Answer</sub></td>
+    <td align="center" valign="top"><img src="docs/images/phone-vocab-pool.png" alt="Vocab Pool on a phone, with search and part-of-speech filters" width="140"><br><sub>Vocab</sub></td>
+    <td align="center" valign="top"><img src="docs/images/phone-sentences.png" alt="Sentence Pool on a phone, with each sentence and its translation" width="140"><br><sub>Sentences</sub></td>
   </tr>
 </table>
 
@@ -24,11 +24,11 @@ A personal project, made for and used in the maintainer's own study of Korean an
 <summary>Desktop screenshots</summary>
 
 <p align="center">
-  <img src="docs/images/desktop-lessons.png" alt="Desktop lessons dashboard with daily review queue" width="100%">
+  <img src="docs/images/desktop-lessons.png" alt="Lessons screen in a desktop window, with the tabs on the left" width="100%">
 </p>
 <p align="center">
-  <img src="docs/images/desktop-vocab-pool.png" alt="Desktop vocabulary pool with search and part-of-speech filters" width="49%">
-  <img src="docs/images/desktop-sentences.png" alt="Desktop shared sentence pool" width="49%">
+  <img src="docs/images/desktop-vocab-pool.png" alt="Vocab Pool in a desktop window, with search and part-of-speech filters" width="49%">
+  <img src="docs/images/desktop-sentences.png" alt="Sentence Pool in a desktop window" width="49%">
 </p>
 </details>
 

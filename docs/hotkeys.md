@@ -2,6 +2,10 @@
 
 Anki-style hotkeys for the study view.
 
+<p>
+  <img src="images/desktop-review.png" alt="A card’s answer in a desktop window, with the keyboard shortcuts under the buttons" width="100%">
+</p>
+
 | Key | Action |
 |---|---|
 | `Space` | Flip between Front ↔ Back |

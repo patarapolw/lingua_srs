@@ -22,6 +22,19 @@ These were written with AI and come with the app. None of them changes your less
 
 The Korean and Japanese lists are grammar rules, used in place of a morphological analyzer with a dictionary, such as MeCab with mecab-ko-dic for Korean, which would make the app much larger. They are short because the irregular forms are few, and what they miss can be marked by hand.
 
+## In the screenshots
+
+The pictures in the README and on this website show no one's real lessons or progress:
+
+- **The lessons** in them, with their words and sentences, were written with AI. Most are the web
+  demo's sample lessons; those being typed in Add Lessons were written for the docs. They may have
+  mistakes, so don't learn from them.
+- **The dictionary page is not AI's:** its tags and numbers of words are from the real
+  [JMdict](features/dictionaries.md#jmdict), whose example sentences are from the Tatoeba Project.
+- **Study activity** shows made-up reviews.
+- **The app's screens** are real, taken from the web demo by a script, not drawn by AI. The title bar
+  of the Windows window is drawn on ([how they are taken](website.md#screenshots)).
+
 ## Made when you ask
 
 These need **AI features** switched on in Settings and your own DeepSeek API key. Without a key, nothing here runs.
@@ -38,5 +51,11 @@ Your own words and sentences don't get a note when AI suggests them again. You c
 
 ## Not AI
 
-- The words, readings, meanings and example sentences of JMdict, the Korean Basic Dictionary and Wiktionary, and of files you import.
-- Filling in [words without a meaning](lesson-format/vocabulary-sections.md#words-without-a-meaning): the meaning is looked up in a dictionary. Which of its meanings comes first is chosen by rules, not by AI.
+- **Dictionaries:** the words, readings, meanings and example sentences in them:
+  - [JMdict](https://www.edrdg.org/jmdict/j_jmdict.html), with sentences from the
+    [Tatoeba Project](https://tatoeba.org/).
+  - The [Korean Basic Dictionary](https://krdict.korean.go.kr/), with its own sentences.
+  - [Wiktionary](https://en.wiktionary.org/), with its own sentences, read from the copy at
+    [kaikki.org](https://kaikki.org/).
+- **Files you import:** the app adds nothing written by AI to them unless you ask.
+- **Filling in** [words without a meaning](lesson-format/vocabulary-sections.md#words-without-a-meaning): the meaning is looked up in a dictionary. Which of its meanings comes first is chosen by rules, not by AI.

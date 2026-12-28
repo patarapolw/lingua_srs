@@ -5,9 +5,13 @@ LinguaSRS is a flashcard app with spaced repetition that puts language learning 
 [Get started](getting-started.md) · [Try the web demo](https://lingua-srs.polv.cc/) · [Download](https://github.com/patarapolw/lingua_srs/releases/latest)
 
 <p>
-  <img src="images/android-lessons.png" alt="Lessons dashboard on Android, with the daily review queue and lessons grouped into a unit" width="31%">
-  <img src="images/android-review-front.png" alt="Card front on Android: English prompt with the Korean word blanked out of an example sentence" width="31%">
-  <img src="images/android-review-back.png" alt="Card back on Android: Korean word, example sentence with audio, and Again and Good buttons" width="31%">
+  <img src="images/phone-lessons.png" alt="Lessons screen on a phone, with the daily review queue and a folder of Japanese lessons" width="31%">
+  <img src="images/phone-review-front.png" alt="Card front on a phone: an English meaning, and a Japanese sentence with the word blanked out" width="31%">
+  <img src="images/phone-review-back.png" alt="Card back on a phone: the Japanese word, its meaning and sentence, and Again and Good buttons" width="31%">
+</p>
+
+<p>
+  <img src="images/desktop-lessons.png" alt="Lessons screen in a desktop window, with the tabs on the left" width="100%">
 </p>
 
 ## Using the app

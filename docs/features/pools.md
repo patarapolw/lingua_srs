@@ -3,6 +3,11 @@
 Every sentence and word of your lessons in one place. With lessons in several languages, each pool
 shows those of the language picked at the top.
 
+<p>
+  <img src="../images/phone-vocab-pool.png" alt="Vocab Pool on a phone, with search and part-of-speech filters" width="31%">
+  <img src="../images/phone-sentences.png" alt="Sentence Pool on a phone, with each sentence and its translation" width="31%">
+</p>
+
 ## Sentence Pool
 
 The Sentence Pool has the sentences of all your lessons. Search them by their text, translation or

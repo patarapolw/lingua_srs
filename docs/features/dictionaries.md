@@ -17,8 +17,12 @@ Lessons can also be made from [Pleco flashcards](../lesson-format/pleco.md).
 Open the dictionary, and tap **Download** the first time. It stays on the device and works offline.
 **Update** and **Remove** are on the same page. It is not synced or backed up.
 
-1. **Pick tags**, such as *noun* or *food, cooking*. Tags of one kind add words, and tags of another
-   kind narrow them down.
+<p>
+  <img src="../images/phone-dictionary-tags.png" alt="JMdict’s page on a phone, with “food” typed in the search box, the tag “food, cooking” picked, and the number of words and lessons it makes" width="31%">
+</p>
+
+1. **Pick tags**, such as *noun* or *food, cooking*. Type in the search box to find one.
+   Tags of one kind add words, and tags of another kind narrow them down.
 2. **Choose how many words** a lesson has, up to 100, and tap **Create**.
 3. **Choose the lessons to add.** All are checked at first.
 

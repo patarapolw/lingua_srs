@@ -9,6 +9,10 @@ in [Lesson format](../lesson-format.md); lessons made from a dictionary are in
 **Add Lessons**, above the lesson list, opens a screen with a Markdown editor. Write or paste a
 lesson there, or [import files](#importing-files).
 
+<p>
+  <img src="../images/phone-add-lessons-words.png" alt="The Words tab of Add Lessons, with two new words and one already in the app" width="31%">
+</p>
+
 ### Writing a lesson
 
 - **What to write:** a title, some text and a `## Vocabulary` list are all a lesson needs (see

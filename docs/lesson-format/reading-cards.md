@@ -3,6 +3,11 @@
 A reading card asks how a word is read. Any word with a `reading` that differs from how it is
 written can have one, in any language. They are off until you turn them on.
 
+<p>
+  <img src="../images/phone-reading-card.png" alt="The back of a reading card for a Japanese word, with the typed reading marked right" width="31%">
+  <img src="../images/phone-onyomi-card.png" alt="The back of an on’yomi card for the kanji 日, with ジツ typed and marked right, and words written with the kanji" width="31%">
+</p>
+
 ## Which cards there are
 
 Every word has a card from the word to its meaning, and one from the meaning to the word. A word
