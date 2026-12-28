@@ -106,18 +106,29 @@ or with the defaults.
 You can choose how tones are shown in a word's reading, on the back of a card, in a lesson's word
 list and in the character zoom:
 
-- **Tones:** Pinyin has tone marks (*xuésheng*) or tone numbers (*xue2sheng5*). Jyutping has no tone
-  marks, so its numbers are plain (*hok6 saang1*) or raised (*hok⁶ saang¹*).
+- **Tones:** Pinyin has tone marks or tone numbers. Jyutping has no tone marks, so its numbers are
+  plain or raised.
 - **Colors:** each syllable in the color of its tone. They are off until you turn them on.
+
+The word for *student*, 学生 or 學生, is shown as:
+
+| Tones | Without colors | With colors |
+| --- | --- | --- |
+| Pinyin marks | xuésheng | <span class="tone-green">xué</span><span class="tone-gray">sheng</span> |
+| Pinyin numbers | xue2sheng5 | <span class="tone-green">xue2</span><span class="tone-gray">sheng5</span> |
+| Jyutping, plain | hok6 saang1 | <span class="tone-teal">hok6</span> <span class="tone-red">saang1</span> |
+| Jyutping, raised | hok<sup>6</sup> saang<sup>1</sup> | <span class="tone-teal">hok<sup>6</sup></span> <span class="tone-red">saang<sup>1</sup></span> |
+
+These are the colors of each tone:
 
 | Tone | Pinyin | Jyutping |
 | --- | --- | --- |
-| 1 | Red | Red |
-| 2 | Green | Green |
-| 3 | Blue | Blue |
-| 4 | Purple | Purple |
-| 5 | Gray (neutral tone) | Gold |
-| 6 | | Teal |
+| 1 | <span class="tone-red">mā</span> (妈), red | <span class="tone-red">si1</span> (詩), red |
+| 2 | <span class="tone-green">má</span> (麻), green | <span class="tone-green">si2</span> (史), green |
+| 3 | <span class="tone-blue">mǎ</span> (马), blue | <span class="tone-blue">si3</span> (試), blue |
+| 4 | <span class="tone-purple">mà</span> (骂), purple | <span class="tone-purple">si4</span> (時), purple |
+| 5 | <span class="tone-gray">ma</span> (吗), gray, neutral tone | <span class="tone-gold">si5</span> (市), gold |
+| 6 | | <span class="tone-teal">si6</span> (事), teal |
 
 Tones 1 to 4 have [the colors of the Pleco
 dictionary](https://www.plecoforums.com/threads/color-schemes-ui-tones.2101), in shades that read
@@ -144,3 +155,14 @@ Turn them on under *Pronunciation cue* in the ⋮ menu of a review, once the ans
 backups include them.
 
 They follow the sound, not the spelling, so sound changes between syllables are included.
+For example:
+
+| Korean | RR and IPA | What changes |
+| --- | --- | --- |
+| 학생 | haksaeng [hak̚.s͈ɛŋ] | ㅅ is tense after ㄱ. RR doesn't show it. |
+| 한국어 | hangugeo [han.ɡu.ɡʌ] | The final ㄱ moves to the next syllable. |
+| 국물 | gungmul [kuŋ.mul] | ㄱ before ㅁ sounds like ㅇ. |
+| 같이 | gachi [ka.t͡ɕʰi] | ㅌ before 이 sounds like ㅊ. |
+| 좋아요 | joayo [t͡ɕo.a.jo] | ㅎ before a vowel is silent. |
+| 신라 | silla [ɕil.la] | ㄴ next to ㄹ sounds like ㄹ. |
+| 저는 학생이에요. | jeoneun haksaengieyo. [t͡ɕʌ.nɯn hak̚.s͈ɛŋ.i.e.jo.] | A sentence, when its switch is on. |

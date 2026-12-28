@@ -17,6 +17,9 @@ Markdown without front matter.
   has no colors, and a long line makes the page scroll sideways on a phone.
 - **Curly braces ✓:** don't write two in a row, or one with a percent sign, even in code. Jekyll
   reads them as template code.
+- **Tone colors ✓:** `<span class="tone-red">mā</span>` shows a reading in the app's color for its
+  tone, from `docs/_sass/custom/custom.scss`. GitHub shows it as plain text, so name the color too.
+- **Tables** on a phone show three columns; a fourth has to be scrolled to.
 - **Headings** have the same anchors as on GitHub, so links to them work in both places.
 
 ### Screenshots
