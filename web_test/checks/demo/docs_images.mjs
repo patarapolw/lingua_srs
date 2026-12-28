@@ -202,6 +202,34 @@ async function readingCard(_, { newApp }) {
   await save(reading, 'reading-card');
 }
 
+/// The back of a kanji's card, and the kanji of a word in kana zoomed in.
+async function kanji(_, { newApp }) {
+  const app = await newApp('phone');
+  await start(app);
+  await studyLesson(app, 'Kanji');
+  // 食, since the samples have words written with it.
+  await reviewTo(app, /^食$/m);
+  await app.tap(/^Show Answer/);
+  await app.button(/^Kun: /).waitFor();
+  await save(app, 'kanji-card');
+
+  const zoom = await newApp('phone');
+  await start(zoom);
+  await zoom.tap('Eating out', { settle: 1500 });
+  await zoom.tap('View Vocabulary', { settle: 1500 });
+  const name = /^Zoom characters\s+すし(\s|$)/;
+  const word = zoom.button(name).or(zoom.page.getByLabel(name)).first();
+  const { height } = zoom.page.viewportSize();
+  const shown = async () => {
+    const box = (await word.count()) ? await word.boundingBox() : null;
+    return box !== null && box.y > 150 && box.y + box.height < height;
+  };
+  for (let i = 0; i < 30 && !(await shown()); i++) await zoom.scroll(150);
+  await word.tap();
+  await zoom.text('寿 司');
+  await save(zoom, 'kanji-zoom');
+}
+
 /// Two new words, and one that the samples have.
 const schoolLesson = `---
 target: ja
@@ -301,6 +329,7 @@ export const checks = {
   'phone-docs-pages': pages,
   'phone-docs-review': review,
   'phone-docs-reading-card': readingCard,
+  'phone-docs-kanji': kanji,
   'phone-docs-add-lessons': addLessons,
   'phone-docs-activity': activity,
   // Dark, so that the README shows both themes, as the window's frame is.

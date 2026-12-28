@@ -38,6 +38,10 @@ in [Readings and character forms](../lesson-format/readings.md).
 
 Tap a word or one of its tags to see its Chinese characters large. Pinch or scroll to zoom further.
 
+<p>
+  <img src="../images/phone-kanji-zoom.png" alt="The Japanese word すし zoomed in on a phone, with its two kanji forms, 寿司 and 鮨, drawn large" width="31%">
+</p>
+
 - **Korean** words show their Hanja.
 - **Japanese** words show only their kanji, each apart: 落ち着く as 落 and 着.
 - **No zoom:** words without Chinese characters, and the front of a card, where the zoom would show
@@ -48,6 +52,10 @@ Tap a word or one of its tags to see its Chinese characters large. Pinch or scro
 The `kanji` section of a Japanese lesson studies kanji on their own. The card goes from the kanji to
 its meaning. Its back lists the kanji's on'yomi and kun'yomi, and your words written with it (see
 [Kanji](../lesson-format/readings.md#kanji)).
+
+<p>
+  <img src="../images/phone-kanji-card.png" alt="The back of the card of the kanji 食 on a phone, with its on’yomi, kun’yomi and meaning, and a word written with it" width="31%">
+</p>
 
 ### One language at a time
 

@@ -28,7 +28,7 @@ screen changes, [build the demo](web-demo.md#building-and-running-it), then run 
 ```sh
 npm ci
 node run.mjs phone-docs-pages phone-docs-review phone-docs-reading-card phone-docs-add-lessons \
-  phone-docs-activity windows-dark-docs
+  phone-docs-kanji phone-docs-activity windows-dark-docs
 ```
 
 They are saved in `build/web_checks/docs/`. Look at them, then make them smaller and copy them
