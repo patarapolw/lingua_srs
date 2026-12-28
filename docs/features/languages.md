@@ -119,9 +119,28 @@ list and in the character zoom:
 | 5 | Gray (neutral tone) | Gold |
 | 6 | | Teal |
 
-Both are under *Pinyin* or *Jyutping* in the ⋮ menu of a review, once the answer is shown. Each
-language in the language switch keeps its own choice, so Taiwan and Mainland Mandarin can differ.
-Backups include them.
+Tones 1 to 4 have the colors of the Pleco dictionary, in shades that read well on the app's light
+and dark cards. There is no standard set. The other well-known one is from Nathan Dummitt's book
+*Chinese Through Tone and Color*, so the same color can mean another tone in another app or book:
+
+| Tone | Pleco, and this app | Dummitt |
+| --- | --- | --- |
+| 1 | Red | Red |
+| 2 | Green | Orange |
+| 3 | Blue | Green |
+| 4 | Purple | Blue |
+
+Gray for the neutral tone, and gold and teal for Jyutping's tones 5 and 6, are this app's own
+choice.
+
+Sources: Pleco's colors [as its developer gives
+them](https://www.plecoforums.com/threads/color-schemes-ui-tones.2101), and both sets [compared by
+Gábor Ugray](https://aka-gabor.xyz/texts/color-temperature-of-mandarin-tones/). Pleco's can be
+changed in [its settings](https://android.pleco.com/manual/310/settings.html), so yours may differ.
+
+*Tones* and *Colors* are under *Pinyin* or *Jyutping* in the ⋮ menu of a review, once the answer is
+shown. Each language in the language switch keeps its own choice, so Taiwan and Mainland Mandarin
+can differ. Backups include them.
 
 Only the word's own reading changes, not the readings listed among its other forms. Your lessons
 keep readings as you wrote them, and you type answers the same way. A reading without tones
