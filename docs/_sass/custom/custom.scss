@@ -105,3 +105,22 @@ a,
     grid-column: 2;
   }
 }
+
+// Example readings in the colors the app gives their tones
+// (lib/languages/mandarin/tone_colors.dart), light and dark. GitHub drops the
+// classes, and shows them as plain text.
+$tone-colors: (
+  red: (#b92323, #ff8a80),
+  green: (#256b29, #81c995),
+  blue: (#1565c0, #8ab4f8),
+  purple: (#7b1fa2, #d7a1f9),
+  gray: (#616161, #b0b0b0),
+  gold: (#835c00, #f5c451),
+  teal: (#006b75, #5dd5dc),
+);
+
+@each $name, $shades in $tone-colors {
+  .tone-#{$name} {
+    color: nth($shades, if($color-scheme == dark, 2, 1));
+  }
+}

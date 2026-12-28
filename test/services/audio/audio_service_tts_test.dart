@@ -13,6 +13,7 @@ import 'package:lingua_srs/widgets/audio/tts_language_sheet.dart';
 import 'package:lingua_srs/models/vocab_item.dart';
 import 'package:provider/provider.dart';
 
+import '../../support/audio_cache.dart';
 import '../../support/debug_print_capture.dart';
 
 /// Stands in for the audioplayers plugin; nothing here plays a clip.
@@ -126,6 +127,7 @@ void main() {
       random: Random(seed),
     );
     addTearDown(service.dispose);
+    addTearDown(() => audioCacheMade(storageDirectory));
     return service;
   }
 
