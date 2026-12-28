@@ -143,7 +143,7 @@ If you have a sync account, see [Delete your account and data](#delete-your-acco
 ## Security
 
 - On the device, the DeepSeek key is kept in the system's secure storage. The web demo keeps it in the open tab, or in the browser if you choose: see [Web demo](#web-demo).
-- Requests to DeepSeek, GitHub, Google and the dictionaries' site use HTTPS. So do requests for audio and images in lessons, also when the link in the lesson says `http://`.
+- Requests to DeepSeek, GitHub, Google and the dictionaries' site use HTTPS. So do requests for audio and images in lessons, also when the link in the lesson says `http://` or the website redirects there.
 - Lessons, chats and backup files on your device are not encrypted by the app, so anyone who can open them can read them.
 
 No system is perfectly secure.

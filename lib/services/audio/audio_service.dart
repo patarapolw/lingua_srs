@@ -15,6 +15,7 @@ import 'package:http/http.dart' as http;
 import 'package:path_provider/path_provider.dart';
 
 import '../../models/sentence.dart';
+import '../http/lesson_media_client.dart';
 import '../http/lesson_media_url.dart';
 import 'tts_text.dart';
 import 'tts_voice.dart';
@@ -227,18 +228,19 @@ class AudioService extends ChangeNotifier {
     return '${_cacheDir!.path}/$hash.mp3';
   }
 
-  /// Downloads [url], over HTTPS ([lessonMediaUrl]), to [targetPath].
+  /// Downloads [url], over HTTPS ([getLessonMedia]), to [targetPath].
   Future<void> _downloadAndCache(String url, String targetPath) async {
     try {
-      final uri = Uri.parse(lessonMediaUrl(url));
-      final response = await http
-          .get(
-            uri,
-            headers: {
-              'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36',
-            },
-          )
-          .timeout(const Duration(seconds: 15));
+      final client = http.Client();
+      final http.Response response;
+      try {
+        response = await getLessonMedia(
+          client,
+          url,
+        ).timeout(const Duration(seconds: 15));
+      } finally {
+        client.close();
+      }
 
       if (response.statusCode == 200 && response.bodyBytes.length > 200) {
         final tempFile = File('$targetPath.tmp');
@@ -248,6 +250,22 @@ class AudioService extends ChangeNotifier {
       }
     } catch (e) {
       debugPrint('Background download failed for $url: $e');
+    }
+  }
+
+  /// The address the player streams the recording at [url] from. The player
+  /// follows redirects itself, to `http://` too, so it gets the address they
+  /// end at. A browser refuses those on its own.
+  Future<String> _streamUrl(String url) async {
+    if (kIsWeb) return lessonMediaUrl(url);
+    final client = http.Client();
+    try {
+      return await resolveLessonMedia(
+        client,
+        url,
+      ).timeout(const Duration(seconds: 15));
+    } finally {
+      client.close();
     }
   }
 
@@ -354,7 +372,12 @@ class AudioService extends ChangeNotifier {
       debugPrint('Not spoken: no language is known for "$clean".');
       return;
     }
-    await _playAudio(ttsUrl, session, playingKey: 'tts_${text.trim()}');
+    await _playAudio(
+      ttsUrl,
+      session,
+      playingKey: 'tts_${text.trim()}',
+      isTts: true,
+    );
   }
 
   Future<void> _speakWithOfflineAndroidTts(
@@ -478,6 +501,7 @@ class AudioService extends ChangeNotifier {
     int session, {
     String? playingKey,
     VoidCallback? onFailed,
+    bool isTts = false,
   }) async {
     try {
       await _haltPlayback();
@@ -510,7 +534,8 @@ class AudioService extends ChangeNotifier {
           source = DeviceFileSource(cachePath!);
         } else {
           // Stream immediately on first run
-          source = UrlSource(lessonMediaUrl(trimmed));
+          source = UrlSource(isTts ? trimmed : await _streamUrl(trimmed));
+          if (!_isCurrent(session)) return;
           // And download in the background for offline caching
           if (cachePath != null) {
             unawaited(_downloadAndCache(trimmed, cachePath));

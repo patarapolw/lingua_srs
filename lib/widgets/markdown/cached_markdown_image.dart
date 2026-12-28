@@ -7,13 +7,17 @@ import 'package:material_ui/material_ui.dart';
 import '../../services/http/lesson_media_url.dart';
 import '../../services/storage/image_cache_service.dart';
 
+/// A saved image, or the address of one that isn't saved, or neither when it
+/// can't be reached.
+typedef _Image = ({File? file, String? address});
+
 /// An online image in Markdown, kept on disk by [ImageCacheService].
 ///
 /// The saved copy is shown when there is one, the image is downloaded and
 /// saved when there is not, and when that is not possible (offline, not a
 /// picture, a URL the cache does not handle) it is shown from the network
 /// like any other image. Either way it is fetched over HTTPS, also when the
-/// URL says `http://` ([lessonMediaUrl]).
+/// URL says `http://` or its server redirects there.
 class CachedMarkdownImage extends StatefulWidget {
   final String url;
 
@@ -28,21 +32,29 @@ class CachedMarkdownImage extends StatefulWidget {
 }
 
 class _CachedMarkdownImageState extends State<CachedMarkdownImage> {
-  Future<File?>? _file;
+  Future<_Image>? _image;
+
+  /// The saved copy, else the address to show it from.
+  static Future<_Image> _load(String url) async {
+    final cache = ImageCacheService.instance;
+    final file = await cache.fetch(url);
+    if (file != null) return (file: file, address: null);
+    return (file: null, address: await cache.networkAddress(url));
+  }
 
   bool get _useCache => !kIsWeb && ImageCacheService.isCacheable(widget.url);
 
   @override
   void initState() {
     super.initState();
-    _file = _useCache ? ImageCacheService.instance.fetch(widget.url) : null;
+    _image = _useCache ? _load(widget.url) : null;
   }
 
   @override
   void didUpdateWidget(CachedMarkdownImage oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.url != widget.url) {
-      _file = _useCache ? ImageCacheService.instance.fetch(widget.url) : null;
+      _image = _useCache ? _load(widget.url) : null;
     }
   }
 
@@ -52,8 +64,8 @@ class _CachedMarkdownImageState extends State<CachedMarkdownImage> {
   Widget _brokenImage() =>
       _centered(const Icon(Icons.broken_image_outlined, color: Colors.grey));
 
-  Widget _fromNetwork() => Image.network(
-    lessonMediaUrl(widget.url),
+  Widget _fromNetwork(String url) => Image.network(
+    url,
     // On the web, an image from a site that does not allow CORS cannot be
     // read by the app's renderer; the browser can still show it in an
     // <img> element.
@@ -66,10 +78,10 @@ class _CachedMarkdownImageState extends State<CachedMarkdownImage> {
 
   @override
   Widget build(BuildContext context) {
-    final file = _file;
-    if (file == null) return _fromNetwork();
-    return FutureBuilder<File?>(
-      future: file,
+    final image = _image;
+    if (image == null) return _fromNetwork(lessonMediaUrl(widget.url));
+    return FutureBuilder<_Image>(
+      future: image,
       builder: (context, snapshot) {
         if (snapshot.connectionState != ConnectionState.done) {
           return _centered(
@@ -83,8 +95,10 @@ class _CachedMarkdownImageState extends State<CachedMarkdownImage> {
             ),
           );
         }
-        final saved = snapshot.data;
-        if (saved == null) return _fromNetwork();
+        final address = snapshot.data?.address;
+        if (address != null) return _fromNetwork(address);
+        final saved = snapshot.data?.file;
+        if (saved == null) return _brokenImage();
         return Image.file(
           saved,
           fit: widget.fit,

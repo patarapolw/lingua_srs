@@ -61,6 +61,9 @@ void main() {
   late AudioService service;
   late List<String> requested;
 
+  /// Where [secureLink] redirects to, if anywhere.
+  String? redirectTo;
+
   /// Where the service saves [url].
   File savedCopy(String url) =>
       File('${storage.path}/audio_cache/${md5.convert(utf8.encode(url))}.mp3');
@@ -69,6 +72,10 @@ void main() {
       http.runWithClient(body, () {
         return MockClient((request) async {
           requested.add('${request.url}');
+          if (redirectTo case final location?
+              when '${request.url}' == secureLink) {
+            return http.Response('', 302, headers: {'location': location});
+          }
           return http.Response.bytes(List.filled(300, 1), 200);
         });
       });
@@ -85,6 +92,7 @@ void main() {
     messenger.setMockMethodCallHandler(pathProvider, (_) async => storage.path);
     player = _FakePlayer();
     requested = [];
+    redirectTo = null;
     service = AudioService.withPlayers(
       player: player,
       tts: _FakeTts(),
@@ -114,8 +122,25 @@ void main() {
       });
 
       expect((player.played.single as UrlSource).url, secureLink);
-      expect(requested, [secureLink]);
+      // Asked where it redirects to, then downloaded.
+      expect(requested, [secureLink, secureLink]);
     });
+
+    test(
+      'that redirects to http:// is played from its end, over HTTPS',
+      () async {
+        redirectTo = 'http://cdn.example.com/sushi.mp3';
+        const end = 'https://cdn.example.com/sushi.mp3';
+
+        await withServer(() async {
+          await service.playAudio(link);
+          await waitFor(savedCopy(link));
+        });
+
+        expect((player.played.single as UrlSource).url, end);
+        expect(requested, [secureLink, end, secureLink, end]);
+      },
+    );
 
     test('is downloaded ahead over HTTPS, then found under its link', () async {
       await withServer(() async {
