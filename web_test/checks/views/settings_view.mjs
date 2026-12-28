@@ -22,6 +22,23 @@ async function aiFeatures(app) {
   expect(cut.length === 0, `past the screen's edge:\n  ${cut.join('\n  ')}`);
 }
 
+/// About, with its links to the documentation website.
+async function docsLinks(app) {
+  await app.tap('Settings');
+  const { height } = app.page.viewportSize();
+  const last = app.button('Privacy policy');
+  const shown = async () => {
+    const box = (await last.count()) ? await last.boundingBox() : null;
+    return box !== null && box.y > 0 && box.y + box.height < height * 0.9;
+  };
+  for (let i = 0; i < 40 && !(await shown()); i++) await app.scroll(height * 0.3);
+  expect(await shown(), 'Settings never scrolled to its links');
+  await app.button('Learning your language').waitFor();
+  await app.shot('docs-links');
+  const cut = await app.overflowing();
+  expect(cut.length === 0, `past the screen's edge:\n  ${cut.join('\n  ')}`);
+}
+
 /// The web version's note, with its line on Cloudflare's visit statistics
 /// (#625) and the links under it.
 async function webVersion(app) {
@@ -45,6 +62,7 @@ export const checks = {
     ['phone', 'fold', 'fold-side', 'desktop'].flatMap((size) =>
       ['', 'dark-'].flatMap((dark) => [
         [`${size}-${dark}ai-features`, aiFeatures],
+        [`${size}-${dark}docs-links`, docsLinks],
         [`${size}-${dark}web-version`, webVersion],
       ]),
     ),

@@ -4,7 +4,8 @@ What the app does for the language you are learning, and how you can help make i
 from learners of any language is welcome**, whether or not the app has anything special for it.
 
 The app is made for its maintainer's own study of Korean and Mandarin, so those have had the most
-use. For other languages, what a learner notices is often what the maintainer can't.
+use. The maintainer also learned Japanese in the past, but doesn't use the app to learn it. For
+Japanese and every other language, what a learner notices is often what the maintainer can't.
 
 ## What each language has
 
