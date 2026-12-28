@@ -115,23 +115,27 @@ void main() {
       expect(link(), findsOneWidget);
     });
 
-    testWidgets('About opens the docs $at', (tester) async {
+    testWidgets('About opens the docs and the page on languages $at', (
+      tester,
+    ) async {
       useSize(tester);
       final urls = recordLaunches();
       final provider = await loadedProvider(tester);
       await pumpWith(tester, provider, const SettingsView());
       useSize(tester);
       await tester.pumpAndSettle();
-      final link = find.byKey(const ValueKey('documentation'));
-      await tester.scrollUntilVisible(
-        link,
-        300,
-        scrollable: find.byType(Scrollable).first,
-      );
-      expect(tester.takeException(), isNull);
-      await tester.tap(link);
-      await tester.pumpAndSettle();
-      expect(urls, ['${DocsSite.home}']);
+      for (final key in ['documentation', 'your-language']) {
+        final link = find.byKey(ValueKey(key));
+        await tester.scrollUntilVisible(
+          link,
+          300,
+          scrollable: find.byType(Scrollable).first,
+        );
+        expect(tester.takeException(), isNull);
+        await tester.tap(link);
+        await tester.pumpAndSettle();
+      }
+      expect(urls, ['${DocsSite.home}', '${DocsSite.yourLanguage}']);
     });
   }
 

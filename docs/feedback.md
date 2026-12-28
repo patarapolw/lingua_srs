@@ -9,6 +9,7 @@ LinguaSRS is a personal project, made for and used in its maintainer's own langu
   - **Scheduling:** cards that come back too early or too late, and how the daily limits feel.
   - **Lessons:** how easy it is to split a deck or a textbook into lessons and units.
   - **A word's details:** readings, character forms, notes and example sentences, and what's missing.
+  - **The language you learn:** its readings, pronunciation and word forms ([what would help to know](your-language.md#what-would-help-to-know)).
   - **AI chats:** answers and suggested questions that help, or don't.
 - **Report bugs** with the [bug report form](https://github.com/patarapolw/lingua_srs/issues/new?template=bug_report.yml). A small lesson file that shows the problem helps most.
 

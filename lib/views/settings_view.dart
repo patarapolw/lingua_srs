@@ -2259,6 +2259,16 @@ class _SettingsViewState extends State<SettingsView> {
       onTap: () => DocsSite.open(DocsSite.home),
     ),
     ListTile(
+      key: const ValueKey('your-language'),
+      contentPadding: EdgeInsets.zero,
+      title: const Text('Learning your language'),
+      subtitle: const Text(
+        'What the app does for it, and how to send feedback.',
+      ),
+      trailing: const Icon(Icons.open_in_new),
+      onTap: () => DocsSite.open(DocsSite.yourLanguage),
+    ),
+    ListTile(
       key: const ValueKey('privacy-policy'),
       contentPadding: EdgeInsets.zero,
       title: const Text('Privacy policy'),
