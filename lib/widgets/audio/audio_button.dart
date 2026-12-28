@@ -6,6 +6,25 @@ import 'package:provider/provider.dart';
 
 import '../../services/audio/audio_service.dart';
 
+/// Plays the recording at [url] because the person asked for it (a tap or a
+/// key), and says so when it can't be loaded. Autoplay calls
+/// [AudioService.playAudio] itself, so an offline review isn't interrupted at
+/// every card.
+void playRecording(BuildContext context, String? url) {
+  final messenger = ScaffoldMessenger.maybeOf(context);
+  context.read<AudioService>().playAudio(
+    url,
+    onFailed: () {
+      if (messenger == null || !messenger.mounted) return;
+      messenger
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          const SnackBar(content: Text("Couldn't play the recording")),
+        );
+    },
+  );
+}
+
 class AudioButton extends StatelessWidget {
   final String? audioUrl;
   final String? fallbackText;
@@ -71,7 +90,7 @@ class AudioButton extends StatelessWidget {
             audioService.stop();
           } else {
             if (_hasAudioUrl) {
-              audioService.playAudio(audioUrl);
+              playRecording(context, audioUrl);
             } else {
               audioService.speak(fallbackText!, language: language);
             }
@@ -120,7 +139,7 @@ class AudioButton extends StatelessWidget {
           audioService.stop();
         } else {
           if (_hasAudioUrl) {
-            audioService.playAudio(audioUrl);
+            playRecording(context, audioUrl);
           } else {
             audioService.speak(fallbackText!, language: language);
           }

@@ -33,7 +33,11 @@ class _RecordingAudio extends ChangeNotifier implements AudioService {
   @override
   Future<void> speak(String text, {String? language}) async => spoken.add(text);
   @override
-  Future<void> playAudio(String? urlOrPath, {String? playingKey}) async {
+  Future<void> playAudio(
+    String? urlOrPath, {
+    String? playingKey,
+    VoidCallback? onFailed,
+  }) async {
     if (urlOrPath != null) played.add(urlOrPath);
   }
 

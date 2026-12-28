@@ -15,6 +15,8 @@ import 'package:http/http.dart' as http;
 import 'package:path_provider/path_provider.dart';
 
 import '../../models/sentence.dart';
+import '../http/lesson_media_client.dart';
+import '../http/lesson_media_url.dart';
 import 'tts_text.dart';
 import 'tts_voice.dart';
 import '../yaml_parser_service.dart';
@@ -140,7 +142,9 @@ class AudioService extends ChangeNotifier {
           !_activePlaybackCompleter!.isCompleted) {
         _activePlaybackCompleter!.complete();
       }
-    });
+      // The player's errors come here too. [_playAudio] gets the same one
+      // from play(), and handles it; unheard here, it would be uncaught.
+    }, onError: (Object e) => debugPrint('Audio player error: $e'));
 
     _player.onPlayerStateChanged.listen((state) {
       final playing = state == PlayerState.playing;
@@ -224,26 +228,83 @@ class AudioService extends ChangeNotifier {
     return '${_cacheDir!.path}/$hash.mp3';
   }
 
+  /// Downloads [url], over HTTPS ([openLessonMedia]), to [targetPath].
   Future<void> _downloadAndCache(String url, String targetPath) async {
     try {
-      final uri = Uri.parse(url);
-      final response = await http
-          .get(
-            uri,
-            headers: {
-              'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36',
-            },
-          )
-          .timeout(const Duration(seconds: 15));
-
-      if (response.statusCode == 200 && response.bodyBytes.length > 200) {
-        final tempFile = File('$targetPath.tmp');
-        await tempFile.writeAsBytes(response.bodyBytes);
-        await tempFile.rename(targetPath);
-        debugPrint('Successfully cached audio to: $targetPath');
-      }
+      final (_, saved) = await _startDownload(url, targetPath);
+      await saved;
     } catch (e) {
       debugPrint('Background download failed for $url: $e');
+    }
+  }
+
+  /// Starts downloading [url] to [targetPath]. Completes once the server
+  /// answers, with the address its redirects end at, and whether the file is
+  /// saved, which is known later and never fails.
+  Future<(Uri, Future<bool>)> _startDownload(
+    String url,
+    String targetPath,
+  ) async {
+    final client = http.Client();
+    try {
+      final (response, uri) = await openLessonMedia(
+        client,
+        url,
+      ).timeout(_downloadTimeout);
+      final saved = _save(response, targetPath).whenComplete(client.close);
+      return (uri, saved);
+    } catch (_) {
+      client.close();
+      rethrow;
+    }
+  }
+
+  Future<bool> _save(http.StreamedResponse answer, String targetPath) async {
+    try {
+      final response = await http.Response.fromStream(answer)
+          .timeout(_downloadTimeout);
+      if (response.statusCode != 200 || response.bodyBytes.length <= 200) {
+        return false;
+      }
+      final tempFile = File('$targetPath.tmp');
+      await tempFile.writeAsBytes(response.bodyBytes);
+      await tempFile.rename(targetPath);
+      debugPrint('Successfully cached audio to: $targetPath');
+      return true;
+    } catch (e) {
+      debugPrint('Could not save audio to $targetPath: $e');
+      return false;
+    }
+  }
+
+  static const _downloadTimeout = Duration(seconds: 15);
+
+  /// How long a recording's first play waits for the whole file once its
+  /// server answers. A longer one is streamed, which asks the server again.
+  static const _streamAfter = Duration(seconds: 2);
+
+  /// What to play for the recording at [url], which isn't saved yet: the
+  /// file, downloaded to [cachePath]. Asking the server only once matters
+  /// when it takes seconds to answer (#643). A long recording is streamed
+  /// while it downloads, from where its redirects end: the player would
+  /// follow them itself, to `http://` too. A browser refuses those on its
+  /// own.
+  Future<Source> _firstPlay(String url, String? cachePath) async {
+    if (kIsWeb) return UrlSource(lessonMediaUrl(url));
+    if (cachePath == null) return UrlSource(await _streamUrl(url));
+    final (uri, saved) = await _startDownload(url, cachePath);
+    final ready = await saved.timeout(_streamAfter, onTimeout: () => false);
+    return ready ? DeviceFileSource(cachePath) : UrlSource('$uri');
+  }
+
+  /// The address to stream the recording at [url] from, where it can't be
+  /// saved.
+  Future<String> _streamUrl(String url) async {
+    final client = http.Client();
+    try {
+      return await resolveLessonMedia(client, url).timeout(_downloadTimeout);
+    } finally {
+      client.close();
     }
   }
 
@@ -350,7 +411,12 @@ class AudioService extends ChangeNotifier {
       debugPrint('Not spoken: no language is known for "$clean".');
       return;
     }
-    await _playAudio(ttsUrl, session, playingKey: 'tts_${text.trim()}');
+    await _playAudio(
+      ttsUrl,
+      session,
+      playingKey: 'tts_${text.trim()}',
+      isTts: true,
+    );
   }
 
   Future<void> _speakWithOfflineAndroidTts(
@@ -450,16 +516,31 @@ class AudioService extends ChangeNotifier {
   /// Plays a single audio source.
   /// If it is a remote URL:
   /// - If already cached locally, plays the local file instantly with 0 latency.
-  /// - If not cached yet, streams from the URL immediately while caching in the background for subsequent offline runs.
-  Future<void> playAudio(String? urlOrPath, {String? playingKey}) async {
+  /// - If not cached yet, downloads it and plays the saved file, or streams it when it takes long to download.
+  ///   An `http://` URL is fetched over HTTPS ([lessonMediaUrl]).
+  ///
+  /// [onFailed] is called when the audio cannot be loaded or played, unless it
+  /// was stopped or replaced by another playback in the meantime.
+  Future<void> playAudio(
+    String? urlOrPath, {
+    String? playingKey,
+    VoidCallback? onFailed,
+  }) async {
     if (urlOrPath == null || urlOrPath.trim().isEmpty) return;
-    await _playAudio(urlOrPath.trim(), ++_generation, playingKey: playingKey);
+    await _playAudio(
+      urlOrPath.trim(),
+      ++_generation,
+      playingKey: playingKey,
+      onFailed: onFailed,
+    );
   }
 
   Future<void> _playAudio(
     String trimmed,
     int session, {
     String? playingKey,
+    VoidCallback? onFailed,
+    bool isTts = false,
   }) async {
     try {
       await _haltPlayback();
@@ -490,13 +571,16 @@ class AudioService extends ChangeNotifier {
             cachedFile.lengthSync() > 200) {
           // Play from local cache (0 latency, 100% offline!)
           source = DeviceFileSource(cachePath!);
-        } else {
+        } else if (isTts) {
           // Stream immediately on first run
           source = UrlSource(trimmed);
           // And download in the background for offline caching
           if (cachePath != null) {
             unawaited(_downloadAndCache(trimmed, cachePath));
           }
+        } else {
+          source = await _firstPlay(trimmed, cachePath);
+          if (!_isCurrent(session)) return;
         }
       } else if (trimmed.startsWith('assets/')) {
         source = AssetSource(trimmed.replaceFirst('assets/', ''));
@@ -511,6 +595,7 @@ class AudioService extends ChangeNotifier {
       );
     } catch (e) {
       debugPrint('Audio playback error: $e');
+      if (_isCurrent(session)) onFailed?.call();
     } finally {
       // A stopped or superseded playback must leave the state alone: stop()
       // already reset it, or a newer playback now owns it.

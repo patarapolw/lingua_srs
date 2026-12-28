@@ -1,10 +1,12 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:crypto/crypto.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
+import 'package:lingua_srs/services/http/lesson_media_url.dart';
 import 'package:lingua_srs/services/storage/image_cache_service.dart';
 import 'package:lingua_srs/widgets/markdown/cached_markdown_image.dart';
 import 'package:lingua_srs/widgets/markdown/markdown_content.dart';
@@ -16,6 +18,7 @@ final _png = base64Decode(
 
 class _Server {
   int requests = 0;
+  final urls = <String>[];
   int status = 200;
   String? contentType = 'image/png';
   List<int> body = _png;
@@ -23,6 +26,7 @@ class _Server {
 
   MockClient get client => MockClient((request) async {
     requests++;
+    urls.add('${request.url}');
     await Future<void>.delayed(delay);
     return http.Response.bytes(
       body,
@@ -140,6 +144,56 @@ void main() {
       expect(server.requests, 0);
     });
 
+    test('an http:// image is downloaded over HTTPS (#643)', () async {
+      final server = _Server();
+
+      expect(
+        await cacheFor(server).fetch('http://example.com/a.png'),
+        isNotNull,
+      );
+      expect(server.urls, ['https://example.com/a.png']);
+    });
+
+    test('the address to show an image from is never http://', () async {
+      final requested = <String>[];
+      var online = true;
+      final cache = ImageCacheService(
+        client: MockClient((request) async {
+          if (!online) throw http.ClientException('offline');
+          requested.add('${request.url}');
+          return request.url.host == 'example.com'
+              ? http.Response(
+                  '',
+                  302,
+                  headers: {'location': 'http://cdn.example.org/a.svg'},
+                )
+              : http.Response('<svg/>', 200);
+        }),
+        directory: () async => directory,
+      );
+
+      const link = 'http://example.com/a.svg';
+      const end = 'https://cdn.example.org/a.svg';
+      expect(await cache.networkAddress(link), end);
+      expect(requested, ['https://example.com/a.svg', end]);
+
+      online = false;
+      expect(await cache.networkAddress(link), isNull);
+    });
+
+    test('a copy saved from an http:// link is still found', () async {
+      const link = 'http://example.com/a.png';
+      // Saved under the hash of the link as written, as before #643.
+      final saved =
+          File('${directory.path}/images/${sha1.convert(utf8.encode(link))}')
+            ..createSync(recursive: true)
+            ..writeAsBytesSync(_png);
+      final server = _Server();
+
+      expect((await cacheFor(server).fetch(link))?.path, saved.path);
+      expect(server.requests, 0);
+    });
+
     test('evict and clear make the next fetch download again', () async {
       final server = _Server();
       final cache = cacheFor(server);
@@ -194,6 +248,30 @@ void main() {
       );
     });
 
+    testWidgets('an http:// image falls back to HTTPS (#643)', (tester) async {
+      final cache = _FixedCache(null);
+      ImageCacheService.instance = cache;
+
+      await pumpImage(tester, 'http://example.com/a.png');
+      await tester.pump();
+
+      expect(cache.asked, ['http://example.com/a.png']);
+      final image = tester.widget<Image>(find.byType(Image)).image;
+      expect((image as NetworkImage).url, 'https://example.com/a.png');
+    });
+
+    testWidgets('an image that cannot be reached shows as broken', (
+      tester,
+    ) async {
+      ImageCacheService.instance = _FixedCache(null, reachable: false);
+
+      await pumpImage(tester, 'https://example.com/a.png');
+      await tester.pump();
+
+      expect(find.byType(Image), findsNothing);
+      expect(find.byIcon(Icons.broken_image_outlined), findsOneWidget);
+    });
+
     testWidgets('on the web, an image without CORS falls back to <img>', (
       tester,
     ) async {
@@ -244,7 +322,9 @@ void main() {
 }
 
 class _FixedCache extends ImageCacheService {
-  _FixedCache(this.file);
+  _FixedCache(this.file, {this.reachable = true});
+
+  final bool reachable;
 
   final File? file;
   final List<String> asked = [];
@@ -254,4 +334,8 @@ class _FixedCache extends ImageCacheService {
     asked.add(url);
     return file;
   }
+
+  @override
+  Future<String?> networkAddress(String url) async =>
+      reachable ? lessonMediaUrl(url) : null;
 }

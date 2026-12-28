@@ -14,6 +14,9 @@ import '../../support/fake_webview_platform.dart';
 class _RecordingAudio extends ChangeNotifier implements AudioService {
   final played = <String>[];
 
+  /// Whether recordings fail to load.
+  var fails = false;
+
   @override
   bool get isPlaying => false;
   @override
@@ -22,8 +25,15 @@ class _RecordingAudio extends ChangeNotifier implements AudioService {
   Future<void> speak(String text, {String? language}) async =>
       played.add('speak:$text:$language');
   @override
-  Future<void> playAudio(String? urlOrPath, {String? playingKey}) async =>
-      played.add('audio:$urlOrPath');
+  Future<void> playAudio(
+    String? urlOrPath, {
+    String? playingKey,
+    VoidCallback? onFailed,
+  }) async {
+    played.add('audio:$urlOrPath');
+    if (fails) onFailed?.call();
+  }
+
   @override
   Future<void> stop() async {}
 
@@ -443,6 +453,19 @@ void main() {
         platform.controller.html,
         contains('linguaStart(0.0, "past-tense")'),
       );
+    });
+
+    testWidgets('says that a recording of the page failed (#643)', (
+      tester,
+    ) async {
+      audio.fails = true;
+      await show(tester);
+
+      platform.controller.send({'type': 'audio', 'src': 'http://a/b.mp3'});
+      await tester.pumpAndSettle();
+
+      expect(audio.played, ['audio:http://a/b.mp3']);
+      expect(find.text("Couldn't play the recording"), findsOneWidget);
     });
 
     testWidgets('plays audio and speaks text for the page', (tester) async {

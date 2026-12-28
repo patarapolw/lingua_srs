@@ -7,12 +7,16 @@ import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 import 'package:path_provider/path_provider.dart';
 
+import '../http/lesson_media_client.dart';
+
 /// Keeps the online images of Markdown (notes, lessons) on disk, so they show
 /// again without the network, after a restart, and without being fetched each
 /// time Flutter's in-memory image cache lets go of them.
 ///
 /// An image is stored under the hash of its URL the first time it is shown. A
 /// URL is assumed to keep naming the same picture, like the audio cache does.
+/// An `http://` URL is downloaded over HTTPS ([getLessonMedia]), and stored
+/// under the URL as written.
 class ImageCacheService {
   ImageCacheService({
     http.Client? client,
@@ -57,6 +61,17 @@ class ImageCacheService {
     );
   }
 
+  /// The address to show the image at [url] from when [fetch] can't keep it:
+  /// where its redirects end, all over HTTPS. Null when it can't be reached.
+  Future<String?> networkAddress(String url) async {
+    try {
+      return await resolveLessonMedia(_client, url).timeout(timeout);
+    } catch (error) {
+      debugPrint('Could not reach image $url: $error');
+      return null;
+    }
+  }
+
   /// Forgets the saved copy of [url], e.g. because it does not decode.
   Future<void> evict(String url) async {
     try {
@@ -84,14 +99,7 @@ class ImageCacheService {
       final file = await _fileFor(url);
       if (await file.exists() && await file.length() > 0) return file;
 
-      final response = await _client
-          .get(
-            Uri.parse(url),
-            headers: {
-              'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36',
-            },
-          )
-          .timeout(timeout);
+      final response = await getLessonMedia(_client, url).timeout(timeout);
       final bytes = response.bodyBytes;
       if (response.statusCode != 200 ||
           bytes.isEmpty ||
