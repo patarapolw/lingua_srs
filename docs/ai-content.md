@@ -51,6 +51,11 @@ Your own words and sentences don't get a note when AI suggests them again. You c
 
 ## Not AI
 
-- **Dictionaries:** the words, readings and meanings of [JMdict](https://www.edrdg.org/jmdict/j_jmdict.html), the Korean Basic Dictionary and Wiktionary, and their example sentences. Those of JMdict are from the [Tatoeba Project](https://tatoeba.org/), and each links to its page there.
+- **Dictionaries:** the words, readings, meanings and example sentences in them:
+  - [JMdict](https://www.edrdg.org/jmdict/j_jmdict.html), with sentences from the
+    [Tatoeba Project](https://tatoeba.org/).
+  - The [Korean Basic Dictionary](https://krdict.korean.go.kr/), with its own sentences.
+  - [Wiktionary](https://en.wiktionary.org/), with its own sentences, read from the copy at
+    [kaikki.org](https://kaikki.org/).
 - **Files you import:** the app adds nothing written by AI to them unless you ask.
 - **Filling in** [words without a meaning](lesson-format/vocabulary-sections.md#words-without-a-meaning): the meaning is looked up in a dictionary. Which of its meanings comes first is chosen by rules, not by AI.
