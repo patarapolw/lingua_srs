@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lingua_srs/widgets/lesson/lesson_content_view.dart';
@@ -190,6 +192,22 @@ void main() {
       expect(page, contains('.yt-title'));
       expect(page, contains('linguaStart(12.0, "a\\u003c/script>");'));
       expect('</script>'.allMatches(page), hasLength(1));
+    });
+
+    test('the browser fetches http:// media over HTTPS (#643)', () {
+      const policy =
+          '<meta http-equiv="Content-Security-Policy" '
+          'content="upgrade-insecure-requests">';
+      const body = '<img src="http://example.com/a.png">';
+
+      final page = LessonHtml.page('p{}', body);
+      expect(page, contains(policy));
+      // Before the media, which would otherwise be asked for first.
+      expect(page.indexOf(policy), lessThan(page.indexOf(body)));
+      expect(
+        LessonHtml.injection('p{}', body),
+        contains(jsonEncode(policy).replaceAll('<', r'\u003c').split('"')[1]),
+      );
     });
 
     test('an injection replaces the document, then runs the script', () {

@@ -15,6 +15,7 @@ import 'package:http/http.dart' as http;
 import 'package:path_provider/path_provider.dart';
 
 import '../../models/sentence.dart';
+import '../http/lesson_media_url.dart';
 import 'tts_text.dart';
 import 'tts_voice.dart';
 import '../yaml_parser_service.dart';
@@ -140,7 +141,9 @@ class AudioService extends ChangeNotifier {
           !_activePlaybackCompleter!.isCompleted) {
         _activePlaybackCompleter!.complete();
       }
-    });
+      // The player's errors come here too. [_playAudio] gets the same one
+      // from play(), and handles it; unheard here, it would be uncaught.
+    }, onError: (Object e) => debugPrint('Audio player error: $e'));
 
     _player.onPlayerStateChanged.listen((state) {
       final playing = state == PlayerState.playing;
@@ -224,9 +227,10 @@ class AudioService extends ChangeNotifier {
     return '${_cacheDir!.path}/$hash.mp3';
   }
 
+  /// Downloads [url], over HTTPS ([lessonMediaUrl]), to [targetPath].
   Future<void> _downloadAndCache(String url, String targetPath) async {
     try {
-      final uri = Uri.parse(url);
+      final uri = Uri.parse(lessonMediaUrl(url));
       final response = await http
           .get(
             uri,
@@ -451,15 +455,29 @@ class AudioService extends ChangeNotifier {
   /// If it is a remote URL:
   /// - If already cached locally, plays the local file instantly with 0 latency.
   /// - If not cached yet, streams from the URL immediately while caching in the background for subsequent offline runs.
-  Future<void> playAudio(String? urlOrPath, {String? playingKey}) async {
+  ///   An `http://` URL is fetched over HTTPS ([lessonMediaUrl]).
+  ///
+  /// [onFailed] is called when the audio cannot be loaded or played, unless it
+  /// was stopped or replaced by another playback in the meantime.
+  Future<void> playAudio(
+    String? urlOrPath, {
+    String? playingKey,
+    VoidCallback? onFailed,
+  }) async {
     if (urlOrPath == null || urlOrPath.trim().isEmpty) return;
-    await _playAudio(urlOrPath.trim(), ++_generation, playingKey: playingKey);
+    await _playAudio(
+      urlOrPath.trim(),
+      ++_generation,
+      playingKey: playingKey,
+      onFailed: onFailed,
+    );
   }
 
   Future<void> _playAudio(
     String trimmed,
     int session, {
     String? playingKey,
+    VoidCallback? onFailed,
   }) async {
     try {
       await _haltPlayback();
@@ -492,7 +510,7 @@ class AudioService extends ChangeNotifier {
           source = DeviceFileSource(cachePath!);
         } else {
           // Stream immediately on first run
-          source = UrlSource(trimmed);
+          source = UrlSource(lessonMediaUrl(trimmed));
           // And download in the background for offline caching
           if (cachePath != null) {
             unawaited(_downloadAndCache(trimmed, cachePath));
@@ -511,6 +529,7 @@ class AudioService extends ChangeNotifier {
       );
     } catch (e) {
       debugPrint('Audio playback error: $e');
+      if (_isCurrent(session)) onFailed?.call();
     } finally {
       // A stopped or superseded playback must leave the state alone: stop()
       // already reset it, or a newer playback now owns it.

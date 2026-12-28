@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../services/http/lesson_media_url.dart';
 import '../../services/storage/image_cache_service.dart';
 
 /// An online image in Markdown, kept on disk by [ImageCacheService].
@@ -11,7 +12,8 @@ import '../../services/storage/image_cache_service.dart';
 /// The saved copy is shown when there is one, the image is downloaded and
 /// saved when there is not, and when that is not possible (offline, not a
 /// picture, a URL the cache does not handle) it is shown from the network
-/// like any other image.
+/// like any other image. Either way it is fetched over HTTPS, also when the
+/// URL says `http://` ([lessonMediaUrl]).
 class CachedMarkdownImage extends StatefulWidget {
   final String url;
 
@@ -51,7 +53,7 @@ class _CachedMarkdownImageState extends State<CachedMarkdownImage> {
       _centered(const Icon(Icons.broken_image_outlined, color: Colors.grey));
 
   Widget _fromNetwork() => Image.network(
-    widget.url,
+    lessonMediaUrl(widget.url),
     // On the web, an image from a site that does not allow CORS cannot be
     // read by the app's renderer; the browser can still show it in an
     // <img> element.

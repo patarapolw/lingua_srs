@@ -11,6 +11,10 @@ A lesson can link a recording for a word or a sentence. The first time, it is pl
 and saved on the device. After that it plays from the device, offline too. In a review, the
 recordings of the next cards are downloaded ahead.
 
+Recordings are always fetched over HTTPS, also when the link says `http://`. One on a server without
+HTTPS, such as one on your own network, doesn't play. If a recording can't be loaded, a message says
+so when you tap its button. Autoplay stays silent.
+
 ## Text-to-speech
 
 Words and sentences without a recording are spoken by a voice, called text-to-speech or TTS.

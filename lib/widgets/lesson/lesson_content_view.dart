@@ -13,6 +13,7 @@ import '../../models/lesson.dart' show looseNameKey;
 import '../../services/audio/audio_service.dart';
 import '../../services/lesson/lesson_links.dart';
 import 'lesson_html.dart';
+import '../audio/audio_button.dart';
 import '../markdown/markdown_content.dart';
 import '../markdown/youtube_embed.dart';
 
@@ -770,7 +771,7 @@ class _LessonContentViewState extends State<LessonContentView> {
             : widget.language,
       );
     } else {
-      audio.playAudio(source);
+      playRecording(context, source);
     }
   }
 

@@ -9,7 +9,7 @@ mixin _SentencesArea on _StudyViewStateBase {
     final audioService = context.read<AudioService>();
     final vocabAudio = item.vocab.playableAudioUrl;
     if (vocabAudio != null) {
-      audioService.playAudio(vocabAudio);
+      playRecording(context, vocabAudio);
     } else {
       audioService.speak(
         item.vocab.speechText,
@@ -27,7 +27,7 @@ mixin _SentencesArea on _StudyViewStateBase {
     final audioService = context.read<AudioService>();
     final sentenceAudio = sentence.playableAudioUrl;
     if (sentenceAudio != null) {
-      audioService.playAudio(sentenceAudio);
+      playRecording(context, sentenceAudio);
     } else {
       audioService.speak(
         sentence.speechText,

@@ -68,6 +68,9 @@ shows how they will look. Words and sentences can have notes too.
 Images from the web are downloaded once, and then shown offline too. SVG images and images over
 25 MB are not kept, so they need a connection each time.
 
+They are always fetched over HTTPS, also when the link says `http://`. An image on a server without
+HTTPS shows as a broken image.
+
 ## Resetting and deleting
 
 ### Resetting progress

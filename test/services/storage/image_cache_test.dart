@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:crypto/crypto.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
@@ -16,6 +17,7 @@ final _png = base64Decode(
 
 class _Server {
   int requests = 0;
+  final urls = <String>[];
   int status = 200;
   String? contentType = 'image/png';
   List<int> body = _png;
@@ -23,6 +25,7 @@ class _Server {
 
   MockClient get client => MockClient((request) async {
     requests++;
+    urls.add('${request.url}');
     await Future<void>.delayed(delay);
     return http.Response.bytes(
       body,
@@ -140,6 +143,29 @@ void main() {
       expect(server.requests, 0);
     });
 
+    test('an http:// image is downloaded over HTTPS (#643)', () async {
+      final server = _Server();
+
+      expect(
+        await cacheFor(server).fetch('http://example.com/a.png'),
+        isNotNull,
+      );
+      expect(server.urls, ['https://example.com/a.png']);
+    });
+
+    test('a copy saved from an http:// link is still found', () async {
+      const link = 'http://example.com/a.png';
+      // Saved under the hash of the link as written, as before #643.
+      final saved =
+          File('${directory.path}/images/${sha1.convert(utf8.encode(link))}')
+            ..createSync(recursive: true)
+            ..writeAsBytesSync(_png);
+      final server = _Server();
+
+      expect((await cacheFor(server).fetch(link))?.path, saved.path);
+      expect(server.requests, 0);
+    });
+
     test('evict and clear make the next fetch download again', () async {
       final server = _Server();
       final cache = cacheFor(server);
@@ -192,6 +218,18 @@ void main() {
         tester.widget<Image>(find.byType(Image)).image,
         isA<NetworkImage>(),
       );
+    });
+
+    testWidgets('an http:// image falls back to HTTPS (#643)', (tester) async {
+      final cache = _FixedCache(null);
+      ImageCacheService.instance = cache;
+
+      await pumpImage(tester, 'http://example.com/a.png');
+      await tester.pump();
+
+      expect(cache.asked, ['http://example.com/a.png']);
+      final image = tester.widget<Image>(find.byType(Image)).image;
+      expect((image as NetworkImage).url, 'https://example.com/a.png');
     });
 
     testWidgets('on the web, an image without CORS falls back to <img>', (

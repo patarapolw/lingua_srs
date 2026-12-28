@@ -306,8 +306,13 @@ document.querySelectorAll('.yt').forEach(function (el) {
       'linguaStart(${_json(scrollY)}, ${_json(anchor)});';
 
   /// What goes inside `<html>`: the head, with [css], and the lesson [body].
+  /// The policy has the browser fetch every image, recording and video of the
+  /// page over HTTPS, raw HTML's included, when its link says `http://`
+  /// (#643). Links are not affected: the app opens them ([script]).
   static String inner(String css, String body) =>
       '<head><meta charset="utf-8">'
+      '<meta http-equiv="Content-Security-Policy" '
+      'content="upgrade-insecure-requests">'
       '<meta name="viewport" content="width=device-width, initial-scale=1">'
       '<style>$css</style></head>'
       '<body><div id="content">$body</div>';

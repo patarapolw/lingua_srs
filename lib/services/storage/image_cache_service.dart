@@ -7,12 +7,16 @@ import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 import 'package:path_provider/path_provider.dart';
 
+import '../http/lesson_media_url.dart';
+
 /// Keeps the online images of Markdown (notes, lessons) on disk, so they show
 /// again without the network, after a restart, and without being fetched each
 /// time Flutter's in-memory image cache lets go of them.
 ///
 /// An image is stored under the hash of its URL the first time it is shown. A
 /// URL is assumed to keep naming the same picture, like the audio cache does.
+/// An `http://` URL is downloaded over HTTPS ([lessonMediaUrl]), and stored
+/// under the URL as written.
 class ImageCacheService {
   ImageCacheService({
     http.Client? client,
@@ -86,7 +90,7 @@ class ImageCacheService {
 
       final response = await _client
           .get(
-            Uri.parse(url),
+            Uri.parse(lessonMediaUrl(url)),
             headers: {
               'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36',
             },

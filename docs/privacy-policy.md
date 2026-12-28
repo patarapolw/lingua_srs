@@ -1,6 +1,6 @@
 # LinguaSRS privacy policy
 
-Effective date: 27 December 2026
+Effective date: 28 December 2026
 
 This policy explains what LinguaSRS does with your data. It covers the app on Android and Windows, released on GitHub Releases, the [web demo](#web-demo) and the [documentation website](#documentation-website). Where the app behaves differently on other platforms, this policy says so, for builds made from the source code.
 
@@ -143,7 +143,7 @@ If you have a sync account, see [Delete your account and data](#delete-your-acco
 ## Security
 
 - On the device, the DeepSeek key is kept in the system's secure storage. The web demo keeps it in the open tab, or in the browser if you choose: see [Web demo](#web-demo).
-- Requests to DeepSeek, GitHub, Google and the dictionaries' site use HTTPS. Audio and images in lessons are loaded from the address the lesson gives, which can be plain `http://`.
+- Requests to DeepSeek, GitHub, Google and the dictionaries' site use HTTPS. So do requests for audio and images in lessons, also when the link in the lesson says `http://`.
 - Lessons, chats and backup files on your device are not encrypted by the app, so anyone who can open them can read them.
 
 No system is perfectly secure.
