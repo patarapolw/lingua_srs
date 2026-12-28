@@ -13,8 +13,6 @@ import 'package:qr_flutter/qr_flutter.dart';
 import 'package:provider/provider.dart';
 import 'package:url_launcher/url_launcher.dart';
 
-import '../languages/japanese/jmdict/jmdict_store.dart';
-import '../languages/korean/krdict/krdict_store.dart';
 import '../providers/app_provider.dart';
 import '../services/docs_site.dart';
 import '../services/perf_log.dart';
@@ -35,8 +33,8 @@ import '../widgets/ai/ai_settings_fields.dart';
 import '../widgets/dialog_messenger.dart';
 import '../widgets/icon_switch.dart';
 import '../services/ai/ai_question_suggestions.dart';
-import '../services/dictionary/wiktionary/wiktionary_store.dart';
 import '../widgets/language_selector.dart';
+import 'dictionary_sources_view.dart';
 import 'lesson/backup_reminder_banner.dart' show backupAgeText;
 import 'storage_cleanup_dialog.dart';
 import 'sync/pairing_confirmation.dart';
@@ -2231,7 +2229,7 @@ class _SettingsViewState extends State<SettingsView> {
 
   /// The installed version, with the commit and branch it was built from
   /// between releases (#567), the switch for the update check (#355), the
-  /// documentation, the privacy policy and the dictionaries' credits.
+  /// documentation, the privacy policy and who made the dictionaries.
   List<Widget> _aboutSection(ThemeData theme, AppProvider provider) => [
     Text('About', style: theme.textTheme.titleSmall),
     const SizedBox(height: 8),
@@ -2276,64 +2274,13 @@ class _SettingsViewState extends State<SettingsView> {
       trailing: const Icon(Icons.open_in_new),
       onTap: () => DocsSite.open(DocsSite.privacyPolicy),
     ),
-    // Its licence asks apps for this on a screen that is always there.
     ListTile(
-      key: const ValueKey('jmdict-credit'),
+      key: const ValueKey('dictionary-sources'),
       contentPadding: EdgeInsets.zero,
-      title: const Text('JMdict dictionary'),
-      subtitle: const Text(
-        'By the Electronic Dictionary Research and Development Group, used '
-        'under its licence (CC BY-SA 4.0).',
-      ),
-      trailing: const Icon(Icons.open_in_new),
-      onTap: () => launchUrl(
-        Uri.parse(JmdictStore.licenceUrl),
-        mode: LaunchMode.externalApplication,
-      ),
-    ),
-    ListTile(
-      key: const ValueKey('tatoeba-credit'),
-      contentPadding: EdgeInsets.zero,
-      title: const Text('Example sentences in JMdict lessons'),
-      subtitle: const Text(
-        'From the Tatoeba Project, used under CC BY 2.0 FR. Each sentence '
-        'links to its page there, which names its author.',
-      ),
-      trailing: const Icon(Icons.open_in_new),
-      onTap: () => launchUrl(
-        Uri.parse(JmdictStore.examplesLicenceUrl),
-        mode: LaunchMode.externalApplication,
-      ),
-    ),
-    ListTile(
-      key: const ValueKey('krdict-credit'),
-      contentPadding: EdgeInsets.zero,
-      title: const Text('Korean Basic Dictionary (한국어기초사전)'),
-      subtitle: const Text(
-        'By the National Institute of Korean Language, used under CC BY-SA '
-        '2.0 KR.',
-      ),
-      trailing: const Icon(Icons.open_in_new),
-      onTap: () => launchUrl(
-        Uri.parse(KrdictStore.licenceUrl),
-        mode: LaunchMode.externalApplication,
-      ),
-    ),
-    ListTile(
-      key: const ValueKey('wiktionary-credit'),
-      contentPadding: EdgeInsets.zero,
-      title: const Text('Wiktionary'),
-      subtitle: const Text(
-        'Words of Mandarin, Cantonese, Spanish, French, German, Italian, '
-        'Portuguese, Russian and Vietnamese, by the contributors of English '
-        'Wiktionary, extracted by Kaikki and converted for this app, used '
-        'under CC BY-SA 4.0. Each word links to its page.',
-      ),
-      trailing: const Icon(Icons.open_in_new),
-      onTap: () => launchUrl(
-        Uri.parse(WiktionaryStore.licenceUrl),
-        mode: LaunchMode.externalApplication,
-      ),
+      title: const Text('Dictionary sources'),
+      subtitle: const Text(DictionarySourcesView.names),
+      trailing: const Icon(Icons.chevron_right),
+      onTap: () => DictionarySourcesView.open(context),
     ),
   ];
 
