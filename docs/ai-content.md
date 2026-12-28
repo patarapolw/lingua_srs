@@ -28,7 +28,7 @@ The pictures in the README and on this website show no one's real lessons or pro
 
 - **Words and sentences** in them were written with AI. Most are the web demo's sample lessons; the
   lessons being typed in Add Lessons were written for the pictures. They may have mistakes, so don't
-  learn from them.
+  learn from them. The tags of JMdict are the dictionary's own.
 - **Study activity** shows made-up reviews.
 - **The app's screens** are real, taken from the web demo by a script, not drawn by AI. The title bar
   of the Windows window is drawn on ([how they are taken](website.md#screenshots)).

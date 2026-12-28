@@ -27,11 +27,13 @@ screen changes, [build the demo](web-demo.md#building-and-running-it), then run 
 
 ```sh
 npm ci
+(cd .. && tool/jmdict/fetch.sh build/web/dictionaries)
 node run.mjs phone-docs-pages phone-docs-review phone-docs-reading-card phone-docs-add-lessons \
-  phone-docs-kanji phone-docs-activity windows-dark-docs
+  phone-docs-kanji phone-docs-dictionary phone-docs-activity windows-dark-docs
 ```
 
-They are saved in `build/web_checks/docs/`. Look at them, then make them smaller and copy them
+`fetch.sh` downloads JMdict for the picture of its tags; it needs `dart`. The pictures are saved in
+`build/web_checks/docs/`. Look at them, then make them smaller and copy them
 with `pngquant --ext .png --force *.png`.
 
 - **Not the app itself:** the check closes the demo's link to the app, draws the Windows title bar,

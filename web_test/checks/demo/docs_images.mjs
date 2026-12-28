@@ -4,7 +4,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { expect } from '../../support/app.mjs';
-import { out, repo } from '../../support/profiles.mjs';
+import { out, repo, root } from '../../support/profiles.mjs';
 
 /// Saves the screen as `build/web_checks/docs/<size>-<name>.png`, the name
 /// it has in docs/images/.
@@ -230,6 +230,25 @@ async function kanji(_, { newApp }) {
   await save(zoom, 'kanji-zoom');
 }
 
+/// Picking tags in JMdict: the real one, which must be in the build.
+async function dictionary(_, { newApp }) {
+  expect(
+    fs.existsSync(path.join(root, 'dictionaries', 'jmdict-2.json')),
+    'no JMdict in the build: run tool/jmdict/fetch.sh build/web/dictionaries',
+  );
+  const app = await newApp('phone');
+  await start(app);
+  await app.tap('Add Lessons');
+  await app.tap('Import from', { settle: 800 });
+  await app.tap('JMdict', { exact: true, settle: 1000 });
+  await app.tap(/^Download \(/, { settle: 0 });
+  await app.button('Update').waitFor({ timeout: 60000 });
+  const tag = app.page.getByRole('checkbox', { name: /^food, cooking/ }).first();
+  for (let i = 0; i < 20 && !(await tag.isVisible()); i++) await app.scroll(200);
+  await app.tap(/^food, cooking/, { role: 'checkbox' });
+  await save(app, 'dictionary-tags');
+}
+
 /// Two new words, and one that the samples have.
 const schoolLesson = `---
 target: ja
@@ -330,6 +349,7 @@ export const checks = {
   'phone-docs-review': review,
   'phone-docs-reading-card': readingCard,
   'phone-docs-kanji': kanji,
+  'phone-docs-dictionary': dictionary,
   'phone-docs-add-lessons': addLessons,
   'phone-docs-activity': activity,
   // Dark, so that the README shows both themes, as the window's frame is.
