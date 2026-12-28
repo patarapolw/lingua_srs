@@ -409,7 +409,16 @@ void main() {
     });
 
     test('gives every screenshot alt text', () {
-      final tags = RegExp(r'<img\b[^>]*>').allMatches(readme);
+      final pages = [
+        readme,
+        for (final entity in Directory('docs').listSync(recursive: true))
+          if (entity is File && entity.path.endsWith('.md'))
+            _readDoc(entity.path),
+      ];
+      final tags = [
+        for (final page in pages)
+          ...RegExp(r'<img\b[^>]*\ssrc=[^>]*>').allMatches(page),
+      ];
       expect(tags, isNotEmpty);
 
       for (final tag in tags) {

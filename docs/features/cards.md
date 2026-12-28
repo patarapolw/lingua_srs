@@ -32,6 +32,11 @@ card, KO ➔ EN is turned on.
 
 ## The front of a card
 
+<p>
+  <img src="../images/phone-review-front.png" alt="Card front on a phone: an English meaning, and a Japanese sentence with the word blanked out" width="31%">
+  <img src="../images/phone-review-back.png" alt="Card back on a phone: the Japanese word, its meaning and sentence, and Again and Good buttons" width="31%">
+</p>
+
 - **Sentence:** each time, a random one of the word's example sentences is shown.
 - **KO ➔ EN** shows the word and the sentence.
 - **EN ➔ KO** shows the meaning, and the sentence with the word blanked out: `저는 (___)를 위해 문을

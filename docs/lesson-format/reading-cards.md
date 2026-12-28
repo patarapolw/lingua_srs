@@ -3,6 +3,10 @@
 A reading card asks how a word is read. Any word with a `reading` that differs from how it is
 written can have one, in any language. They are off until you turn them on.
 
+<p>
+  <img src="../images/phone-reading-card.png" alt="The back of a reading card, with the typed reading marked right" width="31%">
+</p>
+
 ## Which cards there are
 
 Every word has a card from the word to its meaning, and one from the meaning to the word. A word

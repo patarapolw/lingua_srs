@@ -23,12 +23,22 @@ export const android = (width, height, deviceScaleFactor) => ({
 
 /// The browser each kind of check runs in, by the start of its name: a
 /// phone, the person's foldable unfolded (under the rail's 800 dp, so with
-/// the bottom bar) and on its side (with the rail), and a desktop window.
+/// the bottom bar) and on its side (with the rail), a desktop window, and the
+/// Windows app's window.
 export const profiles = {
   phone: android(360, 740, 3),
   'fold-side': android(832, 750, 2),
   fold: android(750, 832, 2),
   desktop: { viewport: { width: 1440, height: 900 } },
+  // The Windows app's window as it first opens (windows/runner/main.cpp),
+  // less its 32 px title bar.
+  windows: {
+    viewport: { width: 1280, height: 688 },
+    deviceScaleFactor: 2,
+    userAgent:
+      'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 ' +
+      '(KHTML, like Gecko) Chrome/143.0.0.0 Safari/537.36',
+  },
 };
 
 /// The kind of the check [name]: the profile its name starts with.

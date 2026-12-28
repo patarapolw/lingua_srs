@@ -5,6 +5,10 @@ The screen that shows what you have reviewed and what is coming.
 Open **Study activity** from the ⋮ menu of the lessons screen. On a wide window, it is a tab on the
 left. It shows one language at a time, the one picked at the top.
 
+<p>
+  <img src="../images/phone-study-activity.png" alt="Study activity on a phone: the streak, today’s reviews, right answers and the calendar" width="31%">
+</p>
+
 ## What you have reviewed
 
 ### Summary

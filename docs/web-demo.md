@@ -155,7 +155,8 @@ node run.mjs
   itself. Each file exports its `checks`, and in `ci` the names of those CI runs.
 - **How they run:** each in a fresh profile, three at once (`WEB_CHECK_JOBS`). `phone-no-tofu` and
   `desktop-find-duplicates` measure time, so they run alone first.
-- **Screenshots** go to `build/web_checks/`.
+- **Screenshots** go to `build/web_checks/`. Those of the README and this website come from the demo
+  too ([Screenshots](website.md#screenshots)).
 - **In a cloud session**, set `CHROME_PATH` (AGENTS.md, *Cloud sessions*).
 
 CI's `web` job runs its checks on every pull request, and keeps the screenshots as `web-checks` if

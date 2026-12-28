@@ -22,6 +22,17 @@ These were written with AI and come with the app. None of them changes your less
 
 The Korean and Japanese lists are grammar rules, used in place of a morphological analyzer with a dictionary, such as MeCab with mecab-ko-dic for Korean, which would make the app much larger. They are short because the irregular forms are few, and what they miss can be marked by hand.
 
+## In the screenshots
+
+The pictures in the README and on this website show no one's real lessons or progress:
+
+- **Words and sentences** in them were written with AI. Most are the web demo's sample lessons; the
+  lessons being typed in Add Lessons were written for the pictures. They may have mistakes, so don't
+  learn from them.
+- **Study activity** shows made-up reviews.
+- **The app's screens** are real, taken from the web demo by a script, not drawn by AI. The title bar
+  of the Windows window is drawn on ([how they are taken](website.md#screenshots)).
+
 ## Made when you ask
 
 These need **AI features** switched on in Settings and your own DeepSeek API key. Without a key, nothing here runs.

@@ -52,3 +52,7 @@ asks GitHub for the latest release once a day.
   shortcuts are shown in a review.
 - **On a phone**, the tabs are at the bottom. Swipe left or right to change tabs.
 - **On Windows**, the window can't be made smaller than a small phone's screen.
+
+<p>
+  <img src="../images/desktop-lessons.png" alt="Lessons screen in a desktop window, with the tabs on the left" width="100%">
+</p>

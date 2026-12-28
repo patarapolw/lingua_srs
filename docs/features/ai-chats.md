@@ -35,6 +35,10 @@ from. The ones you tick become examples of the word.
 
 ### In a new chat
 
+<p>
+  <img src="../images/phone-ai-chat.png" alt="A new AI chat about a Japanese word, with suggested questions" width="31%">
+</p>
+
 A new chat offers up to 4 questions:
 
 - a mnemonic for the word;
