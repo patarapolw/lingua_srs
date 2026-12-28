@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:lingua_srs/languages/reading_style.dart';
 import 'package:lingua_srs/models/lesson.dart';
 import 'package:lingua_srs/models/question_offer_entry.dart';
 import 'package:lingua_srs/models/review_log_entry.dart';
@@ -390,6 +391,21 @@ void main() {
       expect(restored.values.single.toJson(), tap.toJson());
     },
   );
+
+  test('backup keeps reading styles by language and restore returns '
+      'them', () async {
+    const styles = {
+      'zh-cn': ReadingStyle(otherTones: true),
+      'yue': ReadingStyle(toneColors: true),
+    };
+    await StorageService.saveReadingStyles(styles);
+    final backup = await BackupService.createBackup();
+    await StorageService.saveReadingStyles({});
+
+    await BackupService.restoreBackup(backup);
+
+    expect(await StorageService.loadReadingStyles(), styles);
+  });
 
   test('backup keeps AI instructions by language and restore returns '
       'them', () async {

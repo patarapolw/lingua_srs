@@ -1,8 +1,12 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:provider/provider.dart';
 
 import '../languages/language_support.dart';
+import '../languages/reading_style.dart';
 import '../models/lesson.dart';
 import '../models/vocab_item.dart';
+import '../providers/app_provider.dart';
+import 'raised_text.dart';
 
 /// The readings of [vocab] as a lesson of [language] shows them
 /// ([LanguageSupport.displayReading]: `xue2sheng5` is shown `xuésheng`).
@@ -13,6 +17,67 @@ List<String> _readingsShown(VocabItem vocab, String? language) {
       support.displayReading(reading, language ?? ''),
   ];
 }
+
+/// The readings of [vocab] as spans, in the style the learner chose for
+/// [language] ([AppProvider.readingStyleOf]), where the language has a choice
+/// ([LanguageSupport.readingOptions]). [style] is the style of what has no
+/// tone colour. Rebuilds [context] when the choice changes.
+List<TextSpan> _readingSpans(
+  BuildContext context,
+  VocabItem vocab,
+  String? language,
+  TextStyle? style,
+) {
+  final support = LanguageSupport.of(language);
+  final options = support.readingOptions;
+  if (options == null) {
+    return [
+      for (final reading in _readingsShown(vocab, language))
+        TextSpan(text: reading, style: style),
+    ];
+  }
+  final chosen = context.select<AppProvider, ReadingStyle>(
+    (provider) => provider.readingStyleOf(language),
+  );
+  final brightness = Theme.of(context).brightness;
+  return [
+    for (final reading in vocab.readings)
+      TextSpan(
+        style: style,
+        children: [
+          for (final part in support.readingParts(
+            reading,
+            language ?? '',
+            chosen,
+          ))
+            RaisedText.span(
+              part.text,
+              chosen.toneColors
+                  ? (style ?? const TextStyle()).copyWith(
+                      color: options.colorOf(part.tone, brightness),
+                    )
+                  : style,
+            ),
+        ],
+      ),
+  ];
+}
+
+/// [variants] one after another, split by a muted ` / `.
+List<TextSpan> _alternatives(
+  List<TextSpan> variants,
+  TextStyle? style,
+  Color muted,
+) => [
+  for (final (i, variant) in variants.indexed) ...[
+    if (i > 0)
+      TextSpan(
+        text: VocabItem.variantsSeparator,
+        style: style?.copyWith(color: muted.withValues(alpha: 0.6)),
+      ),
+    variant,
+  ],
+];
 
 /// A word's reading and the other ways it is written, under the word: the
 /// reading as a line of text, its alternatives split by a muted ` / `
@@ -54,17 +119,6 @@ class VocabForms extends StatelessWidget {
     ];
     if (readings.isEmpty && forms.isEmpty) return const SizedBox.shrink();
     final muted = theme.colorScheme.onSurfaceVariant;
-    // Alternatives one after another, split by a muted slash.
-    List<TextSpan> alternatives(List<String> variants, TextStyle? style) => [
-      for (final (i, variant) in variants.indexed) ...[
-        if (i > 0)
-          TextSpan(
-            text: VocabItem.variantsSeparator,
-            style: style?.copyWith(color: muted.withValues(alpha: 0.6)),
-          ),
-        TextSpan(text: variant, style: style),
-      ],
-    ];
     final readingTextStyle = (readingStyle ?? theme.textTheme.titleMedium)
         ?.copyWith(color: muted);
     final textAlign = switch (alignment) {
@@ -82,11 +136,18 @@ class VocabForms extends StatelessWidget {
       children: [
         if (readings.isNotEmpty)
           Text.rich(
-            TextSpan(children: alternatives(readings, readingTextStyle)),
+            TextSpan(
+              children: _alternatives(
+                _readingSpans(context, vocab, language, readingTextStyle),
+                readingTextStyle,
+                muted,
+              ),
+            ),
             key: const ValueKey('vocab-reading'),
+            // The reading itself, however its tones are shown.
             semanticsLabel: readings.length > 1
                 ? 'Read as ${readings.join(' or ')}'
-                : null,
+                : readings.single,
             textAlign: textAlign,
           ),
         if (forms.isNotEmpty)
@@ -125,9 +186,16 @@ class VocabForms extends StatelessWidget {
                                   color: muted,
                                 ),
                               ),
-                              ...alternatives(
-                                other.forms,
+                              ..._alternatives(
+                                [
+                                  for (final form in other.forms)
+                                    TextSpan(
+                                      text: form,
+                                      style: theme.textTheme.titleMedium,
+                                    ),
+                                ],
                                 theme.textTheme.titleMedium,
+                                muted,
                               ),
                             ],
                           ),
@@ -236,10 +304,16 @@ class CharacterZoom extends StatelessWidget {
     final forms = zoomForms(vocab, language: language);
     // The heading says what the characters read as: the reading, and the
     // word when it is not drawn below (a Hangul word with its Hanja).
-    final heading = {
-      if (forms.every((f) => f.form != word)) word,
-      _readingsShown(vocab, language).join(VocabItem.variantsSeparator),
-    }.where((text) => text.isNotEmpty).join(' · ');
+    final muted = theme.colorScheme.onSurfaceVariant;
+    final headingStyle = theme.textTheme.titleMedium?.copyWith(color: muted);
+    final readings = _readingsShown(
+      vocab,
+      language,
+    ).join(VocabItem.variantsSeparator);
+    final heading = [
+      if (word.isNotEmpty && forms.every((f) => f.form != word)) word,
+      if (readings.isNotEmpty) readings,
+    ];
     return Dialog(
       key: const ValueKey('character-zoom'),
       child: ConstrainedBox(
@@ -253,11 +327,27 @@ class CharacterZoom extends StatelessWidget {
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   Flexible(
-                    child: Text(
-                      heading,
-                      style: theme.textTheme.titleMedium?.copyWith(
-                        color: theme.colorScheme.onSurfaceVariant,
+                    child: Text.rich(
+                      TextSpan(
+                        style: headingStyle,
+                        children: [
+                          if (heading.length > 1 || readings.isEmpty)
+                            TextSpan(text: heading.firstOrNull),
+                          if (heading.length > 1) const TextSpan(text: ' · '),
+                          if (readings.isNotEmpty)
+                            ..._alternatives(
+                              _readingSpans(
+                                context,
+                                vocab,
+                                language,
+                                headingStyle,
+                              ),
+                              headingStyle,
+                              muted,
+                            ),
+                        ],
                       ),
+                      semanticsLabel: heading.join(' · '),
                     ),
                   ),
                   IconButton(

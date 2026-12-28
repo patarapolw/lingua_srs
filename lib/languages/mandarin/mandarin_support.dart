@@ -3,10 +3,12 @@ import '../language_ai_questions.dart';
 import '../language_support.dart';
 import '../pleco/pleco_variety.dart';
 import '../reading_check.dart';
+import '../reading_style.dart';
 import '../word_in_sentence.dart';
 import 'chinese_ai_questions.dart';
 import 'pinyin.dart';
 import 'pinyin_check.dart';
+import 'tone_colors.dart';
 import 'wiktionary/mandarin_wiktionary_lessons.dart';
 
 /// Mandarin Chinese: pinyin readings, and Simplified and Traditional forms.
@@ -132,6 +134,25 @@ class MandarinSupport extends LanguageSupport {
   @override
   String displayReading(String reading, String language) =>
       isWrittenIn(reading) ? reading : Pinyin.toToneMarks(reading);
+
+  /// Pinyin with tone marks, or with tone numbers.
+  @override
+  ReadingOptions? get readingOptions => const ReadingOptions(
+    tones: (example: 'xué', name: 'Tone marks'),
+    otherTones: (example: 'xue2', name: 'Tone numbers'),
+    toneColors: ToneColors.mandarin,
+  );
+
+  /// Pinyin's syllables ([Pinyin.parts]). A reading with Han characters in it
+  /// is shown as it is.
+  @override
+  List<ReadingPart> readingParts(
+    String reading,
+    String language,
+    ReadingStyle style,
+  ) => isWrittenIn(reading)
+      ? [(text: reading, tone: null)]
+      : Pinyin.parts(reading, numbers: style.otherTones);
 
   /// Pinyin, typed with tone numbers, is checked syllable by syllable
   /// ([PinyinCheck.check]). A reading with Han characters in it is compared

@@ -4,8 +4,11 @@ import '../../services/dictionary/wiktionary/wiktionary_lessons.dart';
 import '../language_ai_questions.dart';
 import '../language_support.dart';
 import '../mandarin/mandarin_support.dart';
+import '../mandarin/tone_colors.dart';
 import '../pleco/pleco_variety.dart';
 import '../reading_check.dart';
+import '../reading_style.dart';
+import 'jyutping.dart';
 
 /// Cantonese: Jyutping readings (`hok6 saang1`), and the Simplified and
 /// Traditional forms it shares with Mandarin ([MandarinSupport], which it
@@ -92,6 +95,22 @@ class CantoneseSupport extends MandarinSupport {
   /// shown as it is.
   @override
   String displayReading(String reading, String language) => reading;
+
+  /// Jyutping has no tone marks: its numbers can be raised instead.
+  @override
+  ReadingOptions? get readingOptions => const ReadingOptions(
+    tones: (example: 'hok6', name: 'Tone numbers'),
+    otherTones: (example: 'hok⁶', name: 'Raised tone numbers'),
+    toneColors: ToneColors.cantonese,
+  );
+
+  /// Jyutping's syllables ([Jyutping.parts]).
+  @override
+  List<ReadingPart> readingParts(
+    String reading,
+    String language,
+    ReadingStyle style,
+  ) => Jyutping.parts(reading, raised: style.otherTones);
 
   /// Jyutping is compared whole, as in any language: its tone numbers are
   /// part of how it is written.

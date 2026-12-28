@@ -1,5 +1,9 @@
 import 'dart:math';
 
+import 'package:unorm_dart/unorm_dart.dart' as unorm;
+
+import '../reading_style.dart';
+
 /// Pinyin written with tone numbers (`xue2sheng5`), as Pleco and CC-CEDICT
 /// write it, turned into pinyin with tone marks (`xuésheng`).
 abstract final class Pinyin {
@@ -35,6 +39,91 @@ abstract final class Pinyin {
     out.write(text.substring(last));
     return out.toString();
   }
+
+  /// [text], pinyin with tone marks or tone numbers, in pieces, each syllable
+  /// with its tone (1 to 4, or 5 for the neutral tone). They read as
+  /// [toToneMarks] writes [text], or with [numbers] in tone numbers, the
+  /// neutral tone's 5 included and without apostrophes (`Xī'ān` is
+  /// `Xi1an1`).
+  ///
+  /// What is no pinyin (`MP3`) is left as it is, and so are several
+  /// syllables when none has a tone (`xuesheng`): their tones were left out,
+  /// not neutral. One alone (`de`) is neutral.
+  static List<ReadingPart> parts(String text, {bool numbers = false}) {
+    text = unorm.nfc(text);
+    // The pieces with tone marks; numbers are written once the tones are
+    // known.
+    final parts = <ReadingPart>[];
+    void addLetters(String run) {
+      var last = 0;
+      for (final word in _letters.allMatches(run)) {
+        if (word.start > last) {
+          parts.add((text: run.substring(last, word.start), tone: null));
+        }
+        // A mark left on its own is no tone mark that can be read.
+        final split = _combiningMark.hasMatch(word[0]!)
+            ? null
+            : syllables(word[0]!);
+        if (split == null) {
+          parts.add((text: word[0]!, tone: null));
+        } else {
+          parts.addAll([for (final s in split) (text: s, tone: toneOf(s))]);
+        }
+        last = word.end;
+      }
+      if (last < run.length) {
+        parts.add((text: run.substring(last), tone: null));
+      }
+    }
+
+    var last = 0;
+    for (final match in _numbered.allMatches(text)) {
+      final tone = int.parse(match[2]!);
+      final marked = _marked(match[1]!, tone);
+      if (marked == null) continue;
+      if (match.start > last) addLetters(text.substring(last, match.start));
+      if (_startsWithVowel.hasMatch(marked) &&
+          parts.isNotEmpty &&
+          _endsWithLetter.hasMatch(parts.last.text)) {
+        parts.add((text: "'", tone: null));
+      }
+      parts.add((text: marked, tone: tone == 0 ? 5 : tone));
+      last = match.end;
+    }
+    if (last < text.length) addLetters(text.substring(last));
+
+    final syllableParts = parts.where((part) => part.tone != null);
+    if (last == 0 &&
+        syllableParts.length > 1 &&
+        syllableParts.every((part) => part.tone == 5)) {
+      return [(text: text, tone: null)];
+    }
+    if (!numbers) return parts;
+    return [
+      for (final (i, part) in parts.indexed)
+        if (part.tone case final tone?)
+          (text: '${_unmarked(part.text)}$tone', tone: tone)
+        else if (!(_apostrophe.hasMatch(part.text) &&
+            i > 0 &&
+            i < parts.length - 1 &&
+            parts[i - 1].tone != null &&
+            parts[i + 1].tone != null))
+          part,
+    ];
+  }
+
+  /// [syllable] without its tone mark, its case kept (`Xī` is `Xi`).
+  static String _unmarked(String syllable) => [
+    for (final char in syllable.split(''))
+      if (_base[char.toLowerCase()] case final base?)
+        char == char.toLowerCase() ? base : base.toUpperCase()
+      else
+        char,
+  ].join();
+
+  static final _letters = RegExp(r'[\p{L}\p{M}]+', unicode: true);
+  static final _endsWithLetter = RegExp(r'\p{L}$', unicode: true);
+  static final _apostrophe = RegExp("^['’]\$");
 
   /// Whether [text] has a syllable with a tone number in it (`xue2`).
   static bool hasToneNumbers(String text) => _numbered

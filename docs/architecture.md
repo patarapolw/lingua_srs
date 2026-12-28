@@ -53,6 +53,7 @@ lingua_srs/
 │   └── checks/                        # Checks in files following lib/
 │       ├── demo/                      # The site itself: loading, fonts, a returning visitor's data, links, icons
 │       ├── languages/japanese/        # Checks of lib/languages/japanese/: the JMdict page
+│       ├── languages/mandarin/        # Checks of lib/languages/mandarin/: how tones are shown
 │       └── views/                     # Checks of lib/views/, in its folders (lesson/, study_view/, vocab/)
 ├── worker/                            # Cloudflare Worker (D1) for sync; see sync.md
 │   ├── src/                           # The Worker: accounts, auth, changes, the dictionary inbox, mail, quotas

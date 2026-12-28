@@ -305,6 +305,14 @@ mixin _AppBarArea on _StudyViewStateBase {
           const PopupMenuDivider(),
           PronunciationToggleMenuEntry(enabled: _isAnswerRevealed),
         ],
+        if (LanguageSupport.of(item.lesson.targetLanguage).readingOptions !=
+            null) ...[
+          const PopupMenuDivider(),
+          ReadingStyleMenuEntry(
+            language: item.lesson.targetLanguage,
+            enabled: _isAnswerRevealed,
+          ),
+        ],
       ],
     );
   }

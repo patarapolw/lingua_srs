@@ -34,6 +34,11 @@ abstract class _AppProviderState extends ChangeNotifier
   /// Enabled options as `<target>_romanization` / `<target>_ipa`.
   Set<String> _pronunciationOptions = {};
 
+  /// How each language's readings are shown, per language by
+  /// `Lesson.languageKey`; one not in here has the default. Synced as one
+  /// record per language.
+  Map<String, ReadingStyle> _readingStyles = {};
+
   /// The DeepSeek key, per device. In the web demo it may be only here, not
   /// in storage: see [_apiKeyRemembered].
   String _deepSeekApiKey = '';

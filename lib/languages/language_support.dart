@@ -11,6 +11,7 @@ import 'japanese/japanese_support.dart';
 import 'language_ai_questions.dart';
 import 'reading_check.dart';
 import 'reading_input.dart';
+import 'reading_style.dart';
 import 'word_in_sentence.dart';
 import 'korean/korean_support.dart';
 import 'mandarin/mandarin_support.dart';
@@ -374,6 +375,20 @@ class LanguageSupport {
   /// a lesson of [language] (`zh-TW`, a tag of this language). By default
   /// the same.
   String displayReading(String reading, String language) => reading;
+
+  /// What the learner can choose about how readings are shown: how tones are
+  /// written, and whether they are coloured. Null when there is nothing to
+  /// choose, as by default.
+  ReadingOptions? get readingOptions => null;
+
+  /// [reading] as it is shown in [style], in pieces that each have the tone
+  /// they are coloured by. By default, one piece as [displayReading] has it,
+  /// which is also what is compared: only screens use the style.
+  List<ReadingPart> readingParts(
+    String reading,
+    String language,
+    ReadingStyle style,
+  ) => [(text: displayReading(reading, language), tone: null)];
 
   /// [typed], what was typed on a reading card, checked against [answer],
   /// the reading it asks for, in a lesson of [language]; [word] is the word

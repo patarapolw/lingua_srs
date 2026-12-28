@@ -5,6 +5,7 @@ import 'package:crypto/crypto.dart';
 
 import '../study/language_activity.dart';
 import '../study/new_card_lesson.dart';
+import '../../languages/reading_style.dart';
 import '../../models/ai_discussion_message.dart';
 import '../../models/lesson.dart';
 import '../../models/saved_time.dart';
@@ -90,6 +91,10 @@ abstract final class SyncKinds {
   /// `Lesson.aiInstructionsKeyOf`: their `text` (#494).
   static const languageAiInstructions = 'language_ai_instructions';
 
+  /// One per language whose readings aren't shown the default way, by
+  /// `Lesson.languageKey`: its `style` (`ReadingStyle.toJson`).
+  static const languageReadingStyle = 'language_reading_style';
+
   /// Many records in one server record, written for a large push such as a
   /// first sync (see "Packs" in `docs/sync/records.md`). Never a record of the
   /// app.
@@ -117,6 +122,7 @@ class SyncSettings {
     this.languageMaxNewCards24h = const {},
     required this.autoplayAudio,
     required this.pronunciationOptions,
+    this.readingStyles = const {},
     this.showAi = true,
     this.aiInstructions = '',
     this.languageAiInstructions = const {},
@@ -134,6 +140,11 @@ class SyncSettings {
   final Map<String, int?> languageMaxNewCards24h;
   final bool autoplayAudio;
   final Set<String> pronunciationOptions;
+
+  /// How readings are shown in the languages where the learner chose, by
+  /// `Lesson.languageKey`. Each syncs as a record of its own
+  /// ([SyncKinds.languageReadingStyle]), not in [toJson].
+  final Map<String, ReadingStyle> readingStyles;
 
   /// Whether AI features are shown, and the learner's own instructions added
   /// to every AI chat. The DeepSeek key is a secret and never syncs.
@@ -339,6 +350,10 @@ abstract final class SyncSnapshot {
     for (final entry in settings.languageAiInstructions.entries) {
       final text = entry.value;
       add(SyncKinds.languageAiInstructions, entry.key, () => {'text': text});
+    }
+    for (final entry in settings.readingStyles.entries) {
+      final style = entry.value.toJson();
+      add(SyncKinds.languageReadingStyle, entry.key, () => {'style': style});
     }
     return _LazySnapshot(records);
   }
