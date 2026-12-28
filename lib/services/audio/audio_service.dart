@@ -228,42 +228,81 @@ class AudioService extends ChangeNotifier {
     return '${_cacheDir!.path}/$hash.mp3';
   }
 
-  /// Downloads [url], over HTTPS ([getLessonMedia]), to [targetPath].
+  /// Downloads [url], over HTTPS ([openLessonMedia]), to [targetPath].
   Future<void> _downloadAndCache(String url, String targetPath) async {
     try {
-      final client = http.Client();
-      final http.Response response;
-      try {
-        response = await getLessonMedia(
-          client,
-          url,
-        ).timeout(const Duration(seconds: 15));
-      } finally {
-        client.close();
-      }
-
-      if (response.statusCode == 200 && response.bodyBytes.length > 200) {
-        final tempFile = File('$targetPath.tmp');
-        await tempFile.writeAsBytes(response.bodyBytes);
-        await tempFile.rename(targetPath);
-        debugPrint('Successfully cached audio to: $targetPath');
-      }
+      final (_, saved) = await _startDownload(url, targetPath);
+      await saved;
     } catch (e) {
       debugPrint('Background download failed for $url: $e');
     }
   }
 
-  /// The address the player streams the recording at [url] from. The player
-  /// follows redirects itself, to `http://` too, so it gets the address they
-  /// end at. A browser refuses those on its own.
-  Future<String> _streamUrl(String url) async {
-    if (kIsWeb) return lessonMediaUrl(url);
+  /// Starts downloading [url] to [targetPath]. Completes once the server
+  /// answers, with the address its redirects end at, and whether the file is
+  /// saved, which is known later and never fails.
+  Future<(Uri, Future<bool>)> _startDownload(
+    String url,
+    String targetPath,
+  ) async {
     final client = http.Client();
     try {
-      return await resolveLessonMedia(
+      final (response, uri) = await openLessonMedia(
         client,
         url,
-      ).timeout(const Duration(seconds: 15));
+      ).timeout(_downloadTimeout);
+      final saved = _save(response, targetPath).whenComplete(client.close);
+      return (uri, saved);
+    } catch (_) {
+      client.close();
+      rethrow;
+    }
+  }
+
+  Future<bool> _save(http.StreamedResponse answer, String targetPath) async {
+    try {
+      final response = await http.Response.fromStream(answer)
+          .timeout(_downloadTimeout);
+      if (response.statusCode != 200 || response.bodyBytes.length <= 200) {
+        return false;
+      }
+      final tempFile = File('$targetPath.tmp');
+      await tempFile.writeAsBytes(response.bodyBytes);
+      await tempFile.rename(targetPath);
+      debugPrint('Successfully cached audio to: $targetPath');
+      return true;
+    } catch (e) {
+      debugPrint('Could not save audio to $targetPath: $e');
+      return false;
+    }
+  }
+
+  static const _downloadTimeout = Duration(seconds: 15);
+
+  /// How long a recording's first play waits for the whole file once its
+  /// server answers. A longer one is streamed, which asks the server again.
+  static const _streamAfter = Duration(seconds: 2);
+
+  /// What to play for the recording at [url], which isn't saved yet: the
+  /// file, downloaded to [cachePath]. Asking the server only once matters
+  /// when it takes seconds to answer (#643). A long recording is streamed
+  /// while it downloads, from where its redirects end: the player would
+  /// follow them itself, to `http://` too. A browser refuses those on its
+  /// own.
+  Future<Source> _firstPlay(String url, String? cachePath) async {
+    if (kIsWeb) return UrlSource(lessonMediaUrl(url));
+    if (cachePath == null) return UrlSource(await _streamUrl(url));
+    final (uri, saved) = await _startDownload(url, cachePath);
+    final ready = await saved.timeout(_streamAfter, onTimeout: () => false);
+    return ready ? DeviceFileSource(cachePath) : UrlSource('$uri');
+  }
+
+  /// The address to stream the recording at [url] from, where it can't be
+  /// saved.
+  Future<String> _streamUrl(String url) async {
+    final client = http.Client();
+    try {
+      return await resolveLessonMedia(client, url).timeout(_downloadTimeout);
     } finally {
       client.close();
     }
@@ -477,7 +516,7 @@ class AudioService extends ChangeNotifier {
   /// Plays a single audio source.
   /// If it is a remote URL:
   /// - If already cached locally, plays the local file instantly with 0 latency.
-  /// - If not cached yet, streams from the URL immediately while caching in the background for subsequent offline runs.
+  /// - If not cached yet, downloads it and plays the saved file, or streams it when it takes long to download.
   ///   An `http://` URL is fetched over HTTPS ([lessonMediaUrl]).
   ///
   /// [onFailed] is called when the audio cannot be loaded or played, unless it
@@ -532,14 +571,16 @@ class AudioService extends ChangeNotifier {
             cachedFile.lengthSync() > 200) {
           // Play from local cache (0 latency, 100% offline!)
           source = DeviceFileSource(cachePath!);
-        } else {
+        } else if (isTts) {
           // Stream immediately on first run
-          source = UrlSource(isTts ? trimmed : await _streamUrl(trimmed));
-          if (!_isCurrent(session)) return;
+          source = UrlSource(trimmed);
           // And download in the background for offline caching
           if (cachePath != null) {
             unawaited(_downloadAndCache(trimmed, cachePath));
           }
+        } else {
+          source = await _firstPlay(trimmed, cachePath);
+          if (!_isCurrent(session)) return;
         }
       } else if (trimmed.startsWith('assets/')) {
         source = AssetSource(trimmed.replaceFirst('assets/', ''));

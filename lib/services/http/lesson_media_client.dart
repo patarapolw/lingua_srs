@@ -17,7 +17,8 @@ const _redirects = {301, 302, 303, 307, 308};
 
 /// Asks for [url] and follows its redirects one by one, each over HTTPS
 /// ([lessonMediaUrl]). Returns the answer and the address it came from.
-Future<(http.StreamedResponse, Uri)> _send(
+/// The body arrives after this completes, and must be read or dropped.
+Future<(http.StreamedResponse, Uri)> openLessonMedia(
   http.Client client,
   String url,
 ) async {
@@ -44,7 +45,7 @@ void _discard(http.StreamedResponse response) =>
 
 /// Downloads a lesson's audio or image at [url].
 Future<http.Response> getLessonMedia(http.Client client, String url) async {
-  final (response, _) = await _send(client, url);
+  final (response, _) = await openLessonMedia(client, url);
   return http.Response.fromStream(response);
 }
 
@@ -53,7 +54,7 @@ Future<http.Response> getLessonMedia(http.Client client, String url) async {
 /// Not for the web, where the browser refuses those itself, and doesn't let
 /// the app follow redirects one by one.
 Future<String> resolveLessonMedia(http.Client client, String url) async {
-  final (response, uri) = await _send(client, url);
+  final (response, uri) = await openLessonMedia(client, url);
   _discard(response);
   return '$uri';
 }

@@ -61,6 +61,9 @@ void main() {
   late AudioService service;
   late List<String> requested;
 
+  /// The file the server sends.
+  late Stream<List<int>> Function() media;
+
   /// Where [secureLink] redirects to, if anywhere.
   String? redirectTo;
 
@@ -70,13 +73,17 @@ void main() {
 
   Future<void> withServer(Future<void> Function() body) =>
       http.runWithClient(body, () {
-        return MockClient((request) async {
+        return MockClient.streaming((request, _) async {
           requested.add('${request.url}');
           if (redirectTo case final location?
               when '${request.url}' == secureLink) {
-            return http.Response('', 302, headers: {'location': location});
+            return http.StreamedResponse(
+              const Stream.empty(),
+              302,
+              headers: {'location': location},
+            );
           }
-          return http.Response.bytes(List.filled(300, 1), 200);
+          return http.StreamedResponse(media(), 200);
         });
       });
 
@@ -93,6 +100,7 @@ void main() {
     player = _FakePlayer();
     requested = [];
     redirectTo = null;
+    media = () => Stream.value(List.filled(300, 1));
     service = AudioService.withPlayers(
       player: player,
       tts: _FakeTts(),
@@ -115,32 +123,36 @@ void main() {
   });
 
   group('an http:// recording (#643)', () {
-    test('is played and downloaded over HTTPS', () async {
+    test('is downloaded over HTTPS and played, in one request', () async {
+      await withServer(() => service.playAudio(link));
+
+      // A server can take seconds to answer each request.
+      expect(requested, [secureLink]);
+      expect(
+        (player.played.single as DeviceFileSource).path,
+        savedCopy(link).path,
+      );
+    });
+
+    test('that is long is streamed from where it redirects to, over '
+        'HTTPS, while it downloads', () async {
+      redirectTo = 'http://cdn.example.com/sushi.mp3';
+      const end = 'https://cdn.example.com/sushi.mp3';
+      final body = StreamController<List<int>>();
+      media = () => body.stream;
+
       await withServer(() async {
         await service.playAudio(link);
+        expect((player.played.single as UrlSource).url, end);
+        expect(savedCopy(link).existsSync(), isFalse);
+
+        body.add(List.filled(300, 1));
+        unawaited(body.close());
         await waitFor(savedCopy(link));
       });
 
-      expect((player.played.single as UrlSource).url, secureLink);
-      // Asked where it redirects to, then downloaded.
-      expect(requested, [secureLink, secureLink]);
+      expect(requested, [secureLink, end]);
     });
-
-    test(
-      'that redirects to http:// is played from its end, over HTTPS',
-      () async {
-        redirectTo = 'http://cdn.example.com/sushi.mp3';
-        const end = 'https://cdn.example.com/sushi.mp3';
-
-        await withServer(() async {
-          await service.playAudio(link);
-          await waitFor(savedCopy(link));
-        });
-
-        expect((player.played.single as UrlSource).url, end);
-        expect(requested, [secureLink, end, secureLink, end]);
-      },
-    );
 
     test('is downloaded ahead over HTTPS, then found under its link', () async {
       await withServer(() async {
