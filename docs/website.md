@@ -28,8 +28,8 @@ screen changes, [build the demo](web-demo.md#building-and-running-it), then run 
 ```sh
 npm ci
 (cd .. && tool/jmdict/fetch.sh build/web/dictionaries)
-node run.mjs phone-docs-pages phone-docs-review phone-docs-reading-card phone-docs-add-lessons \
-  phone-docs-kanji phone-docs-dictionary phone-docs-activity windows-dark-docs
+node run.mjs phone-docs-pages phone-docs-review phone-docs-reading-card phone-docs-onyomi-card \
+  phone-docs-add-lessons phone-docs-kanji phone-docs-dictionary phone-docs-activity windows-dark-docs
 ```
 
 `fetch.sh` downloads JMdict for the picture of its tags; it needs `dart`. The pictures are saved in

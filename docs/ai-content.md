@@ -30,7 +30,7 @@ The pictures in the README and on this website show no one's real lessons or pro
   demo's sample lessons; those being typed in Add Lessons were written for the docs. They may have
   mistakes, so don't learn from them.
 - **The dictionary page is not AI's:** its tags and numbers of words are from the real
-  [JMdict](features/dictionaries.md#jmdict).
+  [JMdict](features/dictionaries.md#jmdict), whose example sentences are from the Tatoeba Project.
 - **Study activity** shows made-up reviews.
 - **The app's screens** are real, taken from the web demo by a script, not drawn by AI. The title bar
   of the Windows window is drawn on ([how they are taken](website.md#screenshots)).

@@ -179,13 +179,15 @@ async function review(_, { newApp }) {
   await save(study, 'review-back');
 }
 
-async function readingCard(_, { newApp }) {
+/// The back of a reading card of [kind], answered right.
+const readingCard = (kind, name) => async (_, { newApp }) => {
   const reading = await newApp('phone');
   await start(reading);
   await studyLesson(reading, 'Reading kanji');
-  await reviewTo(reading, /➔ Reading/);
+  await reviewTo(reading, new RegExp(`➔ ${kind}`));
   const typed = {
     日本: 'nihon', 今日: 'kyou', 電車: 'densha', 駅: 'eki', 読む: 'yomu', 直す: 'naosu', 'to read': 'yomu',
+    日: 'jitsu', 'day, sun': 'jitsu',
   };
   const front = (await labels(reading)).split('\n');
   const answer = typed[Object.keys(typed).find((word) => front.includes(word))];
@@ -199,8 +201,8 @@ async function readingCard(_, { newApp }) {
     await reading.page.waitForTimeout(250);
   }
   expect(/Right/.test(await labels(reading)), `"${answer}" was not marked right`);
-  await save(reading, 'reading-card');
-}
+  await save(reading, name);
+};
 
 /// The back of a kanji's card, and the kanji of a word in kana zoomed in.
 async function kanji(_, { newApp }) {
@@ -243,8 +245,19 @@ async function dictionary(_, { newApp }) {
   await app.tap('JMdict', { exact: true, settle: 1000 });
   await app.tap(/^Download \(/, { settle: 0 });
   await app.button('Update').waitFor({ timeout: 60000 });
-  const tag = app.page.getByRole('checkbox', { name: /^food, cooking/ }).first();
-  for (let i = 0; i < 20 && !(await tag.isVisible()); i++) await app.scroll(200);
+  // The tags' search box, well inside the window.
+  const search = app.page.getByRole('textbox').first();
+  const { height } = app.page.viewportSize();
+  for (let i = 0; i < 10; i++) {
+    const box = await search.boundingBox();
+    if (box && box.y > 0 && box.y < height * 0.4) break;
+    await app.scroll(100);
+  }
+  const box = await app.settled(search);
+  await app.page.touchscreen.tap(box.x + 60, box.y + box.height / 2);
+  await app.page.waitForTimeout(500);
+  await app.page.keyboard.type('food');
+  await app.page.waitForTimeout(1000);
   await app.tap(/^food, cooking/, { role: 'checkbox' });
   await save(app, 'dictionary-tags');
 }
@@ -347,7 +360,8 @@ async function windows(_, { newApp }) {
 export const checks = {
   'phone-docs-pages': pages,
   'phone-docs-review': review,
-  'phone-docs-reading-card': readingCard,
+  'phone-docs-reading-card': readingCard('Reading', 'reading-card'),
+  'phone-docs-onyomi-card': readingCard("On'yomi", 'onyomi-card'),
   'phone-docs-kanji': kanji,
   'phone-docs-dictionary': dictionary,
   'phone-docs-add-lessons': addLessons,
