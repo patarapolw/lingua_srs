@@ -39,9 +39,8 @@ with `pngquant --ext .png --force *.png`.
   Android draws, such as the status bar, isn't there.
 - **What the demo lacks or words differently** can't be shown this way: *Folder* in Add Lessons on
   Windows, and *Backup and restore* and the AI settings in Settings.
-- **Few pictures:** add one only where it explains more than the text, and at most one row of them on
-  a page other than the home page. Android comes first; a Windows picture is for what only a wide
-  window has.
+- **Few pictures:** add one only where it explains more than the text. Android comes first; a Windows
+  picture is for what only a wide window has.
 - **On a page**, give each picture alt text ✓ and a width: `31%` for a phone, `100%` for a window.
 
 ### Moving a page

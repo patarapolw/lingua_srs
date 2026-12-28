@@ -153,6 +153,17 @@ async function pages(_, { newApp }) {
   await app.tap(/^Sentence/, { role: 'tab', settle: 1000 });
   await save(app, 'sentences');
   await openWord(app, '食べる');
+  // Down to the card switches, which docs/features/cards.md describes: a
+  // label near the middle of the screen has them all around it.
+  const switches = app.page.getByText(/EN ➔ JA/).or(app.page.getByLabel(/EN ➔ JA/)).first();
+  const { height } = app.page.viewportSize();
+  const shown = async () => {
+    const box = (await switches.count()) ? await switches.boundingBox() : null;
+    return box !== null && box.y > 0 && box.y + box.height < height * 0.6;
+  };
+  for (let i = 0; i < 30 && !(await shown()); i++) await app.scroll(100);
+  expect(await shown(), "the word editor's card switches are not shown");
+  await save(app, 'word-editor');
   await app.tap('More word actions');
   await app.tap('Ask AI', { role: 'menuitem', settle: 1500 });
   await save(app, 'ai-chat');

@@ -12,6 +12,10 @@ meanings:
 | KO ➔ EN | The word | Nouns and everything else |
 | EN ➔ KO | The meaning, and a sentence with the word blanked out | Verbs and adjectives |
 
+<p>
+  <img src="../images/phone-word-editor.png" alt="The word editor on a phone, with a switch for each card of a Japanese verb" width="31%">
+</p>
+
 - **Turning cards on or off:** use the switches under *Cards* in the word's editor. Each word has
   its own.
 - **Names:** if a lesson doesn't state the language of its meanings, its cards are named *KO* and
