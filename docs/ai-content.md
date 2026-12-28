@@ -26,9 +26,11 @@ The Korean and Japanese lists are grammar rules, used in place of a morphologica
 
 The pictures in the README and on this website show no one's real lessons or progress:
 
-- **Words and sentences** in them were written with AI. Most are the web demo's sample lessons; the
-  lessons being typed in Add Lessons were written for the pictures. They may have mistakes, so don't
-  learn from them. The tags of JMdict are the dictionary's own.
+- **The lessons** in them, with their words and sentences, were written with AI. Most are the web
+  demo's sample lessons; those being typed in Add Lessons were written for the docs. They may have
+  mistakes, so don't learn from them.
+- **The dictionary page is not AI's:** its tags and numbers of words are from the real
+  [JMdict](features/dictionaries.md#jmdict).
 - **Study activity** shows made-up reviews.
 - **The app's screens** are real, taken from the web demo by a script, not drawn by AI. The title bar
   of the Windows window is drawn on ([how they are taken](website.md#screenshots)).
@@ -49,5 +51,6 @@ Your own words and sentences don't get a note when AI suggests them again. You c
 
 ## Not AI
 
-- The words, readings, meanings and example sentences of JMdict, the Korean Basic Dictionary and Wiktionary, and of files you import.
-- Filling in [words without a meaning](lesson-format/vocabulary-sections.md#words-without-a-meaning): the meaning is looked up in a dictionary. Which of its meanings comes first is chosen by rules, not by AI.
+- **Dictionaries:** the words, readings and meanings of [JMdict](https://www.edrdg.org/jmdict/j_jmdict.html), the Korean Basic Dictionary and Wiktionary, and their example sentences. Those of JMdict are from the [Tatoeba Project](https://tatoeba.org/), and each links to its page there.
+- **Files you import:** the app adds nothing written by AI to them unless you ask.
+- **Filling in** [words without a meaning](lesson-format/vocabulary-sections.md#words-without-a-meaning): the meaning is looked up in a dictionary. Which of its meanings comes first is chosen by rules, not by AI.
