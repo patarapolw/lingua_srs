@@ -28,6 +28,12 @@ mixin _SettingsArea on _AppProviderState {
   bool showIpa(PronunciationTarget target) =>
       _pronunciationOptions.contains('${target.name}_ipa');
 
+  /// How readings in [language] (a lesson's language or a
+  /// `Lesson.languageKey`) are shown.
+  ReadingStyle readingStyleOf(String? language) =>
+      _readingStyles[Lesson.languageKeyOf(language ?? '')] ??
+      const ReadingStyle();
+
   String get deepSeekApiKey => _deepSeekApiKey;
 
   /// Whether the key is saved for the next start. False in the web demo while
@@ -123,6 +129,17 @@ mixin _SettingsArea on _AppProviderState {
     _showAi = value;
     await StorageService.saveShowAi(value);
     notifyListeners();
+  }
+
+  /// Shows readings in [language] in [style] from now on. Other languages
+  /// keep theirs.
+  Future<void> setReadingStyle(String language, ReadingStyle style) async {
+    if (readingStyleOf(language) == style) return;
+    final key = Lesson.languageKeyOf(language);
+    _readingStyles = {..._readingStyles, key: style};
+    if (style.isDefault) _readingStyles.remove(key);
+    notifyListeners();
+    await StorageService.saveReadingStyles(_readingStyles);
   }
 
   Future<void> toggleRomanization(PronunciationTarget target) =>

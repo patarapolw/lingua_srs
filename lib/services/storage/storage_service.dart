@@ -13,6 +13,7 @@ import '../study/new_card_lesson.dart';
 import '../ai/question_log_store.dart';
 import '../study/review_log_store.dart';
 import '../lesson/lesson_markdown_store.dart';
+import '../../languages/reading_style.dart';
 import '../../models/ai_discussion_message.dart';
 import '../../models/lesson.dart';
 import '../../models/question_offer_entry.dart';
@@ -67,6 +68,7 @@ class StorageService {
       'lingua_srs_language_ai_instructions';
   static const String _keyActiveLanguage = 'lingua_srs_active_language';
   static const String _keyPronunciation = 'lingua_srs_pronunciation';
+  static const String _keyReadingStyles = 'lingua_srs_reading_styles';
   static const String _keyLessonHierarchyOrder =
       'lingua_srs_lesson_hierarchy_order';
   static const String _keyLessonFolderExpansion =
@@ -921,6 +923,36 @@ class StorageService {
   static Future<void> savePronunciationOptions(Set<String> options) async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setStringList(_keyPronunciation, options.toList()..sort());
+  }
+
+  /// How each language's readings are shown where the learner chose
+  /// otherwise than the default, by `Lesson.languageKey`. Entries that can't
+  /// be read are skipped.
+  static Future<Map<String, ReadingStyle>> loadReadingStyles() async {
+    final prefs = await SharedPreferences.getInstance();
+    final json = prefs.getString(_keyReadingStyles);
+    if (json == null || json.isEmpty) return {};
+    try {
+      final decoded = jsonDecode(json);
+      if (decoded is! Map) return {};
+      return {
+        for (final entry in decoded.entries)
+          '${entry.key}': ?ReadingStyle.fromJson(entry.value),
+      };
+    } on FormatException {
+      return {};
+    }
+  }
+
+  static Future<void> saveReadingStyles(
+    Map<String, ReadingStyle> styles,
+  ) async {
+    final prefs = await SharedPreferences.getInstance();
+    if (styles.isEmpty) {
+      await prefs.remove(_keyReadingStyles);
+    } else {
+      await prefs.setString(_keyReadingStyles, jsonEncode(styles));
+    }
   }
 
   static Future<Map<String, int>> loadLessonHierarchyOrder() async {

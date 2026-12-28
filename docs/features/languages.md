@@ -18,7 +18,8 @@ with `meaning:`. Any pair of languages works (see
 
 A word's reading and its other written forms are shown under it, on the back of its cards and in the
 lesson's word list. Each form that differs from the word has a tag, such as *Traditional: 學生* or
-*Hanja: 學生*. Pinyin with tone numbers is shown with tone marks: `xue2sheng5` as *xuésheng*.
+*Hanja: 學生*. Pinyin with tone numbers is shown with tone marks: `xue2sheng5` as *xuésheng*, unless
+you [choose numbers](#tones-in-pinyin-and-jyutping).
 
 These are the fields the vocabulary editor has for them. The ones still empty, other than the
 reading, are under *Other forms*.
@@ -99,6 +100,37 @@ for every language.
 
 A language whose limits were never set starts with the ones set while you studied only one language,
 or with the defaults.
+
+## Tones in Pinyin and Jyutping
+
+You can choose how tones are shown in a word's reading, on the back of a card, in a lesson's word
+list and in the character zoom:
+
+- **Tones:** Pinyin has tone marks (*xuésheng*) or tone numbers (*xue2sheng5*). Jyutping has no tone
+  marks, so its numbers are plain (*hok6 saang1*) or raised (*hok⁶ saang¹*).
+- **Colors:** each syllable in the color of its tone. They are off until you turn them on.
+
+| Tone | Pinyin | Jyutping |
+| --- | --- | --- |
+| 1 | Red | Red |
+| 2 | Green | Green |
+| 3 | Blue | Blue |
+| 4 | Purple | Purple |
+| 5 | Gray (neutral tone) | Gold |
+| 6 | | Teal |
+
+Tones 1 to 4 have [the colors of the Pleco
+dictionary](https://www.plecoforums.com/threads/color-schemes-ui-tones.2101), in shades that read
+well on the app's light and dark cards. The other colors are this app's own choice. There is no
+standard set, so the same color can mean another tone in another app or book.
+
+*Tones* and *Colors* are under *Pinyin* or *Jyutping* in the ⋮ menu of a review, once the answer is
+shown. Each language in the language switch keeps its own choice, so Taiwan and Mainland Mandarin
+can differ. Backups include them.
+
+Only the word's own reading changes, not the readings listed among its other forms. Your lessons
+keep readings as you wrote them, and you type answers the same way. A reading without tones
+(*xuesheng*) is shown as it is.
 
 ## Pronunciation cues for Korean
 

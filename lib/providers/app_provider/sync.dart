@@ -184,6 +184,7 @@ mixin _SyncArea on _AppProviderState {
       languageMaxNewCards24h: {..._languageMaxNewCards24h},
       autoplayAudio: _autoplayAudio,
       pronunciationOptions: _pronunciationOptions,
+      readingStyles: {..._readingStyles},
       showAi: _showAi,
       aiInstructions: _aiInstructions,
       languageAiInstructions: {..._languageAiInstructions},
@@ -206,6 +207,7 @@ mixin _SyncArea on _AppProviderState {
     _languageMaxNewCards24h = _currentLimits(data.languageMaxNewCards24h);
     _autoplayAudio = data.autoplayAudio;
     _pronunciationOptions = data.pronunciationOptions;
+    _readingStyles = _currentReadingStyles(data.readingStyles);
     _showAi = data.showAi;
     _aiInstructions = data.aiInstructions;
     _languageAiInstructions = _currentInstructions(data.languageAiInstructions);
@@ -278,6 +280,7 @@ mixin _SyncArea on _AppProviderState {
       await StorageService.saveLanguageMaxNewCards24h(_languageMaxNewCards24h);
       await StorageService.saveAutoplay(_autoplayAudio);
       await StorageService.savePronunciationOptions(_pronunciationOptions);
+      await StorageService.saveReadingStyles(_readingStyles);
       await StorageService.saveShowAi(_showAi);
       await StorageService.saveAiInstructions(_aiInstructions);
       await StorageService.saveLanguageAiInstructions(_languageAiInstructions);
@@ -312,6 +315,7 @@ mixin _SyncArea on _AppProviderState {
           languageMaxNewCards24h: _languageMaxNewCards24h,
           autoplayAudio: _autoplayAudio,
           pronunciationOptions: _pronunciationOptions,
+          readingStyles: _readingStyles,
           showAi: _showAi,
           aiInstructions: _aiInstructions,
           languageAiInstructions: _languageAiInstructions,

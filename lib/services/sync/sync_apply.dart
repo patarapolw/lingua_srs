@@ -1,3 +1,4 @@
+import '../../languages/reading_style.dart';
 import '../../models/ai_discussion_message.dart';
 import '../../models/lesson.dart';
 import '../../models/saved_time.dart';
@@ -29,6 +30,7 @@ class SyncAppData {
     Map<String, int?>? languageMaxNewCards24h,
     required this.autoplayAudio,
     required this.pronunciationOptions,
+    Map<String, ReadingStyle>? readingStyles,
     required this.remoteActivity,
     this.showAi = true,
     this.aiInstructions = '',
@@ -37,6 +39,7 @@ class SyncAppData {
     this.seenSentences = const {},
   }) : splitHistory = splitHistory ?? [],
        languageAiInstructions = languageAiInstructions ?? {},
+       readingStyles = readingStyles ?? {},
        newCardLessons = newCardLessons ?? {},
        languageMaxReviews24h = languageMaxReviews24h ?? {},
        languageMaxNewCards24h = languageMaxNewCards24h ?? {};
@@ -64,6 +67,10 @@ class SyncAppData {
   Map<String, int?> languageMaxNewCards24h;
   bool autoplayAudio;
   Set<String> pronunciationOptions;
+
+  /// How readings are shown in the languages where the learner chose, by
+  /// `Lesson.languageKey`.
+  Map<String, ReadingStyle> readingStyles;
   bool showAi;
   String aiInstructions;
 
@@ -498,7 +505,7 @@ abstract final class SyncApplier {
       // read: each language is a record of its own now.
     }
 
-    // Each language's limits and AI instructions: a deleted record drops
+    // Each language's limits, AI instructions and reading style: a deleted record drops
     // the language's own value, and one that cannot be read is skipped.
     // Keys are left as the record has them; AppProvider merges variants.
     Map<String, T>? byLanguage<T>(
@@ -550,6 +557,18 @@ abstract final class SyncApplier {
       (value) => value is String,
     );
     if (texts != null) data.languageAiInstructions = texts;
+    final styles = byLanguage<Object?>(
+      SyncKinds.languageReadingStyle,
+      data.readingStyles,
+      'style',
+      (value) => value is Map,
+    );
+    if (styles != null) {
+      data.readingStyles = {
+        for (final MapEntry(:key, :value) in styles.entries)
+          key: ?(value is ReadingStyle ? value : ReadingStyle.fromJson(value)),
+      };
+    }
     return changed;
   }
 

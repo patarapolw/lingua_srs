@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:lingua_srs/languages/reading_style.dart';
 import 'package:lingua_srs/models/ai_discussion_message.dart';
 import 'package:lingua_srs/models/lesson.dart';
 import 'package:lingua_srs/models/seen_sentence.dart';
@@ -47,6 +48,7 @@ Map<SyncRecordKey, Map<String, dynamic>> _snapshot(
     languageMaxNewCards24h: data.languageMaxNewCards24h,
     autoplayAudio: data.autoplayAudio,
     pronunciationOptions: data.pronunciationOptions,
+    readingStyles: data.readingStyles,
     showAi: data.showAi,
     aiInstructions: data.aiInstructions,
     languageAiInstructions: data.languageAiInstructions,
@@ -223,6 +225,32 @@ void main() {
       'ko': 'Give Hanja readings.',
       'zh': 'Explain tones.',
     });
+  });
+
+  test('reading styles are a record per language', () {
+    SyncRecordKey style(String language) =>
+        SyncRecordKey(SyncKinds.languageReadingStyle, language);
+    const numbers = ReadingStyle(otherTones: true);
+    const colored = ReadingStyle(toneColors: true);
+    final records = _snapshot(
+      _empty('device-a')..readingStyles = {'zh-cn': numbers, 'yue': colored},
+    );
+    expect(records[style('zh-cn')], {
+      'style': {'otherTones': true, 'toneColors': false},
+    });
+
+    final target = _empty('device-b');
+    expect(SyncApplier.apply(target, records), contains(SyncAppPart.settings));
+    expect(target.readingStyles, {'zh-cn': numbers, 'yue': colored});
+
+    // One changed, one that can't be read, and one deleted.
+    target.readingStyles['zh-tw'] = numbers;
+    SyncApplier.apply(target, {
+      style('zh-cn'): {'style': colored.toJson()},
+      style('yue'): {'style': 'red'},
+      style('zh-tw'): null,
+    });
+    expect(target.readingStyles, {'zh-cn': colored, 'yue': colored});
   });
 
   test('a pulled record changes only its own language', () {

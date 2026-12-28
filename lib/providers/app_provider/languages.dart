@@ -183,6 +183,19 @@ Map<String, int?> _currentLimits(Map<String, int?> byLanguage) {
   return current;
 }
 
+/// The reading styles [byLanguage] under the keys the language switch uses
+/// now. When two are now the same, the first one is kept.
+Map<String, ReadingStyle> _currentReadingStyles(
+  Map<String, ReadingStyle> byLanguage,
+) {
+  final current = <String, ReadingStyle>{};
+  for (final MapEntry(:key, :value) in byLanguage.entries) {
+    if (value.isDefault) continue;
+    current.putIfAbsent(Lesson.languageKeyOf(key), () => value);
+  }
+  return current;
+}
+
 /// [byLanguage], AI instructions by language, under the keys the app uses
 /// now ([AiQuestionSuggestions.learnerKey]). Texts that come to one key are joined,
 /// so none is lost.

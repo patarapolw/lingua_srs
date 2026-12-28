@@ -26,6 +26,7 @@ import '../widgets/emphasis_text.dart';
 import '../widgets/markdown/markdown_content.dart';
 import '../languages/korean/pronunciation_line.dart';
 import '../widgets/pronunciation_toggle.dart';
+import '../widgets/reading_style_toggle.dart';
 import '../widgets/review_notes_editor.dart';
 import '../widgets/unsaved_changes_scope.dart';
 import '../widgets/vocab_forms.dart';
