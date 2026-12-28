@@ -43,8 +43,9 @@ another device, change the password and sign out.
 ### About
 
 *About* shows the version of the app, and links to this documentation, the
-[privacy policy](../privacy-policy.md) and the dictionaries' licenses. **Check for new versions**
-asks GitHub for the latest release once a day.
+[privacy policy](../privacy-policy.md) and [what the app does for your
+language](../your-language.md). *Dictionary sources* says who made the dictionaries, with their
+licenses. **Check for new versions** asks GitHub for the latest release once a day.
 
 ## Desktop and mobile layout
 

@@ -22,20 +22,26 @@ async function aiFeatures(app) {
   expect(cut.length === 0, `past the screen's edge:\n  ${cut.join('\n  ')}`);
 }
 
-/// About, with its links to the documentation website.
+/// About, with its links to the documentation website, and the page of the
+/// dictionaries' sources.
 async function docsLinks(app) {
   await app.tap('Settings');
   const { height } = app.page.viewportSize();
-  const last = app.button('Privacy policy');
+  // The last row of Settings, so it ends at the bottom.
+  const last = app.button('Dictionary sources');
   const shown = async () => {
     const box = (await last.count()) ? await last.boundingBox() : null;
-    return box !== null && box.y > 0 && box.y + box.height < height * 0.9;
+    return box !== null && box.y > 0 && box.y + box.height <= height;
   };
   for (let i = 0; i < 40 && !(await shown()); i++) await app.scroll(height * 0.3);
   expect(await shown(), 'Settings never scrolled to its links');
   await app.button('Learning your language').waitFor();
   await app.shot('docs-links');
   const cut = await app.overflowing();
+  await app.tap('Dictionary sources', { settle: 1200 });
+  await app.button('Tatoeba').waitFor();
+  await app.shot('dictionary-sources');
+  cut.push(...(await app.overflowing()));
   expect(cut.length === 0, `past the screen's edge:\n  ${cut.join('\n  ')}`);
 }
 
