@@ -6,7 +6,7 @@ It's made and tested on **Android**, and released for Android and, from v1.1.0, 
 
 The Android and Windows releases have no [sync](docs/sync-guide.md) between devices: sync needs a build you make yourself.
 
-A personal project, made for and used in the maintainer's own study of Korean and Mandarin Chinese. [Feedback](https://github.com/patarapolw/lingua_srs/issues/new?template=feedback.yml) and [bug reports](https://github.com/patarapolw/lingua_srs/issues/new?template=bug_report.yml) are welcome.
+A personal project, made for and used in the maintainer's own study of Korean and Mandarin Chinese. [Feedback](https://github.com/patarapolw/lingua_srs/issues/new?template=feedback.yml) and [bug reports](https://github.com/patarapolw/lingua_srs/issues/new?template=bug_report.yml) are welcome, from learners of [any language](docs/your-language.md).
 
 ## Screenshots
 

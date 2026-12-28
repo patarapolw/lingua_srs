@@ -19,6 +19,7 @@ LinguaSRS is a flashcard app with spaced repetition that puts language learning 
 - [Getting started](getting-started.md): install it, add a lesson and review it.
 - [Features](features.md): everything the app does, a page per topic.
 - [Lesson format](lesson-format.md): how to write lessons, with [examples](lesson-format/lesson-examples.md).
+- [Learning your language](your-language.md): what the app does for it, and how to help.
 - [Keyboard shortcuts](hotkeys.md)
 - [Leeches](leeches.md): cards you keep getting wrong.
 

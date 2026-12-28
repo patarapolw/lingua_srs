@@ -12,7 +12,8 @@ with `meaning:`. Any pair of languages works (see
   (`zh-TW`).
 - **Korean, Japanese and Mandarin** also have
   [AI follow-up questions](ai-chats.md#suggested-questions) of their own.
-- **Any other language** can be read and studied, with general rules and AI questions.
+- **Any other language** can be read and studied, with general rules and AI questions. If you learn
+  one, [your feedback is welcome](../your-language.md).
 
 ### Readings and character forms
 
