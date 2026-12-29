@@ -41,6 +41,7 @@ import { serve } from './support/server.mjs';
 import * as docsImages from './checks/demo/docs_images.mjs';
 import * as fonts from './checks/demo/fonts.mjs';
 import * as site from './checks/demo/site.mjs';
+import * as aiDiscussion from './checks/views/ai/ai_discussion_dialog.mjs';
 import * as aiSettings from './checks/views/ai/ai_settings_dialog.mjs';
 import * as lessonDetail from './checks/views/lesson/lesson_detail_view.mjs';
 import * as lessonList from './checks/views/lesson/lesson_list_view.mjs';
@@ -63,6 +64,7 @@ const files = {
   'checks/demo/docs_images.mjs': docsImages,
   'checks/demo/fonts.mjs': fonts,
   'checks/demo/site.mjs': site,
+  'checks/views/ai/ai_discussion_dialog.mjs': aiDiscussion,
   'checks/views/ai/ai_settings_dialog.mjs': aiSettings,
   'checks/views/lesson/lesson_detail_view.mjs': lessonDetail,
   'checks/views/lesson/lesson_list_view.mjs': lessonList,

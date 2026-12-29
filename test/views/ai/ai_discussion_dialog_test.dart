@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -994,6 +995,282 @@ vocabulary:
       expect(prompts.single, contains(laterLine));
       expect(prompts.single, isNot(contains(firstLine)));
     });
+  });
+
+  group('asking a question again', () {
+    const id = 'v-apple:new';
+    const question = 'What is it?';
+
+    /// Answers each streamed request with the next of [replies], and keeps
+    /// the messages sent. The questions suggested after an answer fail.
+    List<List<Map>> fakeReplies(
+      List<FutureOr<http.Response> Function()> replies,
+    ) {
+      final sent = <List<Map>>[];
+      final original = DeepSeekService.newClient;
+      DeepSeekService.newClient = () => MockClient((request) async {
+        final body = jsonDecode(request.body) as Map<String, dynamic>;
+        if (body['stream'] != true) return http.Response('{}', 500);
+        sent.add((body['messages'] as List).cast<Map>());
+        return replies[sent.length - 1]();
+      });
+      addTearDown(() => DeepSeekService.newClient = original);
+      return sent;
+    }
+
+    http.Response answer(String text, {String? finish = 'stop'}) {
+      final event = jsonEncode({
+        'choices': [
+          {
+            'delta': {'content': text},
+            'finish_reason': finish,
+          },
+        ],
+      });
+      return http.Response.bytes(utf8.encode('data: $event\n\n'), 200);
+    }
+
+    http.Response failure() => http.Response('{}', 500);
+
+    Future<void> save(
+      WidgetTester tester,
+      AppProvider provider,
+      List<(String, String)> messages,
+    ) async {
+      for (final (role, content) in messages) {
+        await tester.runAsync(
+          () => provider.addAiDiscussionMessage(
+            id,
+            AiDiscussionMessage(role: role, content: content),
+          ),
+        );
+      }
+    }
+
+    Future<void> until(WidgetTester tester, bool Function() done) async {
+      for (var i = 0; i < 100 && !done(); i++) {
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 20)),
+        );
+        await tester.pump(const Duration(milliseconds: 20));
+      }
+      expect(done(), isTrue);
+      await tester.pumpAndSettle();
+    }
+
+    List<(String, String)> saved(AppProvider provider) => [
+      for (final message in provider.getAiDiscussion(id))
+        (message.role, message.content),
+    ];
+
+    String field(WidgetTester tester) =>
+        tester.widget<TextField>(find.byType(TextField)).controller!.text;
+
+    final hint = find.textContaining('No answer yet', findRichText: true);
+
+    testWidgets('Retry after a failure sends the question again, saved and '
+        'counted once', (tester) async {
+      final sent = fakeReplies([failure, () => answer('An apple.')]);
+      final provider = await loadedProvider(tester);
+      await openDialog(tester, provider);
+      await tester.enterText(find.byType(TextField), question);
+      await send(tester, provider);
+      await until(tester, () => hint.evaluate().isNotEmpty);
+      expect(find.textContaining('Could not get an answer'), findsOneWidget);
+      expect(saved(provider), [('user', question)]);
+
+      await tester.tap(find.byTooltip('Retry'));
+      await until(tester, () => saved(provider).length == 2);
+
+      expect(saved(provider), [('user', question), ('assistant', 'An apple.')]);
+      expect(sent, hasLength(2));
+      expect(sent.last.map((m) => m['content']).skip(1), [question]);
+      expect(provider.typedQuestions.values.single.uses, 1);
+      expect(find.textContaining('Could not get an answer'), findsNothing);
+      expect(hint, findsNothing);
+      expect(find.byTooltip('Retry'), findsNothing);
+      expect(find.byTooltip('Ask again'), findsOneWidget);
+    });
+
+    testWidgets('a chat opened with an unanswered question offers Retry', (
+      tester,
+    ) async {
+      fakeReplies([() => answer('Again.')]);
+      final provider = await loadedProvider(tester);
+      await save(tester, provider, [
+        ('user', 'First?'),
+        ('assistant', 'Yes.'),
+        ('user', question),
+      ]);
+      await openDialog(tester, provider);
+      expect(hint, findsOneWidget);
+      expect(find.byTooltip('Ask again'), findsOneWidget);
+      await tester.tap(find.byTooltip('Retry'));
+      await until(tester, () => saved(provider).length == 4);
+      expect(saved(provider).last, ('assistant', 'Again.'));
+    });
+
+    testWidgets('Ask again puts an answered question in the field; the new '
+        'answer comes last, and it counts as neither typed nor tapped', (
+      tester,
+    ) async {
+      final sent = fakeReplies([() => answer('Second.')]);
+      final provider = await loadedProvider(tester);
+      await save(tester, provider, [
+        ('user', question),
+        ('assistant', 'First.'),
+      ]);
+      await openDialog(tester, provider);
+      await tester.tap(find.byTooltip('Ask again'));
+      await tester.pumpAndSettle();
+      expect(field(tester), question);
+      expect(sent, isEmpty);
+
+      await tester.tap(find.byTooltip('Send question'));
+      await until(tester, () => saved(provider).length == 4);
+      expect(saved(provider), [
+        ('user', question),
+        ('assistant', 'First.'),
+        ('user', question),
+        ('assistant', 'Second.'),
+      ]);
+      expect(provider.typedQuestions, isEmpty);
+      expect(provider.suggestedQuestionTaps, isEmpty);
+    });
+
+    testWidgets('a question asked again and edited counts as typed', (
+      tester,
+    ) async {
+      fakeReplies([() => answer('Second.')]);
+      final provider = await loadedProvider(tester);
+      await save(tester, provider, [
+        ('user', question),
+        ('assistant', 'First.'),
+      ]);
+      await openDialog(tester, provider);
+      await tester.tap(find.byTooltip('Ask again'));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(TextField), 'What else is it?');
+      await tester.tap(find.byTooltip('Send question'));
+      await until(tester, () => saved(provider).length == 4);
+      expect(provider.typedQuestions.values.single.uses, 1);
+    });
+
+    testWidgets('part of an answer is not saved when the connection closes', (
+      tester,
+    ) async {
+      fakeReplies([() => answer('An ap', finish: null)]);
+      final provider = await loadedProvider(tester);
+      await save(tester, provider, [('user', question)]);
+      await openDialog(tester, provider);
+      await tester.tap(find.byTooltip('Retry'));
+      await until(
+        tester,
+        () => find.textContaining('connection closed').evaluate().isNotEmpty,
+      );
+      expect(saved(provider), [('user', question)]);
+      expect(find.byTooltip('Retry'), findsOneWidget);
+    });
+
+    testWidgets(
+      'an answer at the token limit is kept, and said to be cut off',
+      (tester) async {
+        fakeReplies([() => answer('An ap', finish: 'length')]);
+        final provider = await loadedProvider(tester);
+        await save(tester, provider, [('user', question)]);
+        await openDialog(tester, provider);
+        await tester.tap(find.byTooltip('Retry'));
+        await until(tester, () => saved(provider).length == 2);
+        expect(saved(provider).last, ('assistant', 'An ap'));
+        expect(find.textContaining('cut off'), findsOneWidget);
+        expect(find.byTooltip('Retry'), findsNothing);
+      },
+    );
+
+    testWidgets('a rejected key is said so, and not used by the AI helpers', (
+      tester,
+    ) async {
+      fakeReplies([() => http.Response('{"error":"bad"}', 401)]);
+      final provider = await loadedProvider(tester);
+      expect(provider.canUseAi, isTrue);
+      await save(tester, provider, [('user', question)]);
+      await openDialog(tester, provider);
+      await tester.tap(find.byTooltip('Retry'));
+      await until(
+        tester,
+        () =>
+            find.textContaining('rejected your API key').evaluate().isNotEmpty,
+      );
+      expect(provider.canUseAi, isFalse);
+    });
+
+    testWidgets('a chat closed and opened again while its answer is on its '
+        'way waits for it', (tester) async {
+      final reply = Completer<http.Response>();
+      final sent = fakeReplies([() => reply.future]);
+      final provider = await loadedProvider(tester);
+      await save(tester, provider, [('user', question)]);
+      await openDialog(tester, provider);
+      await tester.tap(find.byTooltip('Retry'));
+      await tester.pump();
+      await tester.tap(find.byTooltip('Close'));
+      await tester.pump(const Duration(seconds: 1));
+      await tester.tap(find.text('open'));
+      await tester.pump(const Duration(seconds: 1));
+
+      expect(find.byType(LinearProgressIndicator), findsOneWidget);
+      expect(find.byTooltip('Retry'), findsNothing);
+      expect(hint, findsNothing);
+      await tester.tap(find.byTooltip('Ask again'));
+      await tester.pump();
+      expect(field(tester), isEmpty);
+
+      reply.complete(answer('An apple.'));
+      await until(tester, () => saved(provider).length == 2);
+      expect(sent, hasLength(1));
+      expect(find.byType(LinearProgressIndicator), findsNothing);
+    });
+
+    for (final size in const [
+      Size(360, 640),
+      Size(750, 832),
+      Size(832, 750),
+      Size(1440, 900),
+    ]) {
+      testWidgets('at ${size.width.toInt()} × ${size.height.toInt()}, the '
+          'button is beside its question and adds no height', (tester) async {
+        tester.platformDispatcher.textScaleFactorTestValue = 1.3;
+        addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+        final long = List.filled(12, 'What is it?').join(' ');
+        final provider = await loadedProvider(tester);
+        await save(tester, provider, [
+          ('user', 'Hi?'),
+          ('assistant', 'Yes.'),
+          ('user', long),
+        ]);
+        await openDialog(tester, provider, size: size);
+        expect(tester.takeException(), isNull);
+        final list = find.byType(ListView);
+        for (final (text, tooltip) in [(long, 'Retry'), ('Hi?', 'Ask again')]) {
+          await tester.dragUntilVisible(
+            find.byTooltip(tooltip),
+            list,
+            const Offset(0, 100),
+          );
+          await tester.pumpAndSettle();
+          final button = tester.getRect(find.byTooltip(tooltip));
+          final bubble = tester.getRect(
+            find
+                .ancestor(of: find.text(text), matching: find.byType(Container))
+                .first,
+          );
+          expect(button.right, lessThanOrEqualTo(bubble.left));
+          expect(button.left, greaterThanOrEqualTo(0));
+          expect(button.bottom, lessThanOrEqualTo(bubble.bottom));
+          expect(bubble.right, lessThanOrEqualTo(size.width));
+        }
+      });
+    }
   });
 
   testWidgets('a chat without its word offers no new word', (tester) async {

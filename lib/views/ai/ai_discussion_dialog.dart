@@ -128,6 +128,25 @@ class _AiDiscussionDialogState extends State<AiDiscussionDialog> {
   String? _pickedQuestion;
   SuggestedQuestionSource? _pickedSource;
 
+  /// Whether [_pickedQuestion] is one asked before in this chat, put in the
+  /// field to ask again. Sent as it was, it counts neither as typed nor as a
+  /// tap on a suggestion: it was counted when it was first asked.
+  bool _pickedAgain = false;
+
+  /// The chats an answer is on its way to, by id. A chat closed meanwhile
+  /// still gets its answer, so one opened again waits for it instead of
+  /// asking for a second.
+  static final ValueNotifier<Set<String>> _answering = ValueNotifier(const {});
+
+  /// Whether an answer is on its way to this chat, asked for here or before
+  /// the chat was closed and opened again.
+  bool get _awaitingAnswer =>
+      _sending || _answering.value.contains(widget.discussionId);
+
+  void _onAnsweringChanged() {
+    if (mounted) setState(() {});
+  }
+
   /// The turn of the question-offer log under way (#340): what the chips
   /// offer since the last question was sent, and what was done with them.
   /// Recorded when a question is sent or the chat closes, while
@@ -175,6 +194,7 @@ class _AiDiscussionDialogState extends State<AiDiscussionDialog> {
     if (provider.getAiDiscussion(widget.discussionId).isEmpty) {
       _earlier = provider.relatedAiDiscussions(widget.discussionId);
     }
+    _answering.addListener(_onAnsweringChanged);
     _messagesController.addListener(() {
       final position = _messagesController.position;
       _wasAtBottom = position.maxScrollExtent - position.pixels < 80;
@@ -204,6 +224,7 @@ class _AiDiscussionDialogState extends State<AiDiscussionDialog> {
     // A chat closed with chips showing and nothing sent.
     final entry = _offerEntry(QuestionOfferOutcome.closed);
     if (entry != null) unawaited(_recordOffer(_provider, entry));
+    _answering.removeListener(_onAnsweringChanged);
     _questionController.dispose();
     _questionFocusNode.dispose();
     _messagesController.dispose();
@@ -1031,9 +1052,26 @@ class _AiDiscussionDialogState extends State<AiDiscussionDialog> {
   }) {
     _pickedQuestion = question;
     _pickedSource = typed ? null : _sourceOf(question);
+    _pickedAgain = false;
     _offeredAtPick = _offered;
     _pickedChip = chip;
     _pickedFromMore = fromMore;
+    _fillQuestion(question);
+  }
+
+  /// Puts a [question] asked before in the field, to edit or send again. The
+  /// question and its answer stay in the chat.
+  void _askAgain(String question) {
+    _pickedQuestion = question;
+    _pickedSource = null;
+    _pickedAgain = true;
+    _offeredAtPick = null;
+    _pickedChip = null;
+    _pickedFromMore = null;
+    _fillQuestion(question);
+  }
+
+  void _fillQuestion(String question) {
     _questionController.value = TextEditingValue(
       text: question,
       selection: TextSelection.collapsed(offset: question.length),
@@ -1055,6 +1093,35 @@ class _AiDiscussionDialogState extends State<AiDiscussionDialog> {
     return KeyEventResult.ignored;
   }
 
+  /// Whether there is a DeepSeek key to ask with; says so if not.
+  bool _hasKey(AppProvider provider) {
+    if (provider.deepSeekApiKey.isNotEmpty) return true;
+    setState(
+      () => _error = 'Add your DeepSeek API key in AI settings (More) first.',
+    );
+    return false;
+  }
+
+  /// Asks for the answer to [question], the chat's last message, which has
+  /// none: its request failed, or the app was closed before it came. The
+  /// question is saved and counted already.
+  Future<void> _retry(String question) async {
+    if (_awaitingAnswer) return;
+    final provider = context.read<AppProvider>();
+    if (!_hasKey(provider)) return;
+    if (_followUpsController.isExpanded) _followUpsController.collapse();
+    _startSending();
+    await _requestAnswer(provider, question);
+  }
+
+  void _startSending() => setState(() {
+    _sending = true;
+    _error = null;
+    _streamingAnswer = '';
+    _aiQuestions = const [];
+    _suggestionRound++;
+  });
+
   Future<void> _sendQuestion() async {
     final question = _questionController.text.trim();
     if (_sending || question.isEmpty) return;
@@ -1065,12 +1132,7 @@ class _AiDiscussionDialogState extends State<AiDiscussionDialog> {
     }
     FocusScope.of(context).unfocus();
     final provider = context.read<AppProvider>();
-    if (provider.deepSeekApiKey.isEmpty) {
-      setState(
-        () => _error = 'Add your DeepSeek API key in AI settings (More) first.',
-      );
-      return;
-    }
+    if (!_hasKey(provider)) return;
 
     // A question tapped and sent as it was is the app's or the AI's, not
     // the learner's, unless it was offered as one they typed before.
@@ -1080,10 +1142,12 @@ class _AiDiscussionDialogState extends State<AiDiscussionDialog> {
         AiQuestionSuggestions.questionKey(picked) ==
             AiQuestionSuggestions.questionKey(question);
     final tapped = unchanged ? _pickedSource : null;
-    final typed = tapped == null;
+    final again = _pickedAgain;
+    final typed = tapped == null && !(again && unchanged);
     // Before the tap is counted, so the counts are those the chips showed.
     final offer = _offerEntry(switch ((picked, unchanged)) {
       (null, _) => QuestionOfferOutcome.typed,
+      _ when again => QuestionOfferOutcome.typed,
       (_, false) => QuestionOfferOutcome.edited,
       _ when _pickedChip != null => QuestionOfferOutcome.chip,
       _ => QuestionOfferOutcome.sheet,
@@ -1091,6 +1155,7 @@ class _AiDiscussionDialogState extends State<AiDiscussionDialog> {
     _resetOffer();
     _pickedQuestion = null;
     _pickedSource = null;
+    _pickedAgain = false;
 
     // Before it is saved: a chat with no messages yet offered its first
     // questions, and one with an answer offered follow-ups.
@@ -1099,57 +1164,77 @@ class _AiDiscussionDialogState extends State<AiDiscussionDialog> {
         : SuggestedQuestionTurn.followUp;
 
     _questionController.clear();
-    setState(() {
-      _sending = true;
-      _error = null;
-      _streamingAnswer = '';
-      _aiQuestions = const [];
-      _suggestionRound++;
-    });
+    _startSending();
 
     if (offer != null) unawaited(_recordOffer(provider, offer));
 
+    await _requestAnswer(
+      provider,
+      question,
+      save: () async {
+        await provider.addAiDiscussionMessage(
+          widget.discussionId,
+          AiDiscussionMessage(role: 'user', content: question),
+        );
+        if (typed && !widget.orphaned) {
+          try {
+            await provider.recordTypedQuestion(
+              question: question,
+              subject: widget.targetWord,
+              language: widget.targetLanguage,
+              scope: _scope,
+            );
+          } catch (_) {
+            // Offering it again later is a bonus; the answer still comes.
+          }
+        }
+        if (tapped != null && !widget.orphaned) {
+          try {
+            await provider.recordSuggestedQuestionTap(
+              question: question,
+              subject: widget.targetWord,
+              language: widget.targetLanguage,
+              scope: _scope,
+              source: tapped,
+              turn: turn,
+            );
+          } catch (_) {
+            // Only a count; the answer still comes.
+          }
+        }
+      },
+    );
+  }
+
+  /// Gets and saves the answer to [question], the chat's last message once
+  /// [save] has saved it. On a failure the question stays without an answer,
+  /// for [_retry].
+  Future<void> _requestAnswer(
+    AppProvider provider,
+    String question, {
+    Future<void> Function()? save,
+  }) async {
+    _answering.value = {..._answering.value, widget.discussionId};
     try {
-      await provider.addAiDiscussionMessage(
-        widget.discussionId,
-        AiDiscussionMessage(role: 'user', content: question),
-      );
-      if (typed && !widget.orphaned) {
-        try {
-          await provider.recordTypedQuestion(
-            question: question,
-            subject: widget.targetWord,
-            language: widget.targetLanguage,
-            scope: _scope,
-          );
-        } catch (_) {
-          // Offering it again later is a bonus; the answer still comes.
-        }
-      }
-      if (tapped != null && !widget.orphaned) {
-        try {
-          await provider.recordSuggestedQuestionTap(
-            question: question,
-            subject: widget.targetWord,
-            language: widget.targetLanguage,
-            scope: _scope,
-            source: tapped,
-            turn: turn,
-          );
-        } catch (_) {
-          // Only a count; the answer still comes.
-        }
-      }
+      await save?.call();
       final saved = provider.getAiDiscussion(widget.discussionId);
       final messages = [
         AiDiscussionMessage(role: 'system', content: _systemPrompt(saved)),
         ..._history(saved),
       ];
       final answer = StringBuffer();
-      await for (final chunk in DeepSeekService.replyStream(
-        apiKey: provider.deepSeekApiKey,
-        messages: messages,
-      )) {
+      var cutOff = false;
+      // What came of an answer that is too long is kept: asking again would
+      // most likely be cut off too.
+      final chunks =
+          DeepSeekService.replyStream(
+            apiKey: provider.deepSeekApiKey,
+            messages: messages,
+          ).handleError(
+            (_) => cutOff = true,
+            test: (error) => error is DeepSeekTruncatedException,
+          );
+      await for (final chunk in chunks) {
         answer.write(chunk);
         if (mounted) {
           setState(() => _streamingAnswer = answer.toString());
@@ -1166,6 +1251,11 @@ class _AiDiscussionDialogState extends State<AiDiscussionDialog> {
         widget.discussionId,
         AiDiscussionMessage(role: 'assistant', content: answer.toString()),
       );
+      if (cutOff && mounted) {
+        setState(
+          () => _error = 'The answer is cut off: it reached DeepSeek\'s limit.',
+        );
+      }
       if (!widget.orphaned) {
         unawaited(
           _loadAiQuestions(
@@ -1177,8 +1267,18 @@ class _AiDiscussionDialogState extends State<AiDiscussionDialog> {
         );
       }
     } catch (error) {
-      if (mounted) setState(() => _error = 'Could not get an answer: $error');
+      final rejected = error is DeepSeekException && error.isAuthError;
+      if (rejected) provider.noteAiError(error);
+      if (mounted) {
+        setState(
+          () => _error = rejected
+              ? 'DeepSeek rejected your API key. Check it in AI settings '
+                    '(More).'
+              : 'Could not get an answer: $error',
+        );
+      }
     } finally {
+      _answering.value = {..._answering.value}..remove(widget.discussionId);
       if (mounted) {
         setState(() {
           _sending = false;
@@ -1308,6 +1408,27 @@ class _AiDiscussionDialogState extends State<AiDiscussionDialog> {
             : () => context.read<AppProvider>().removeTypedQuestion(typedId),
       );
 
+  /// The button beside a [question] asked in this chat: *Ask again*, which
+  /// puts it in the field, or for one still [unanswered], *Retry*, which
+  /// sends it at once. As tall as a bubble of one line, so it adds no height.
+  Widget _askAgainButton(String question, {required bool unanswered}) =>
+      IconButton(
+        tooltip: unanswered ? 'Retry' : 'Ask again',
+        onPressed: _awaitingAnswer
+            ? null
+            : () => unanswered ? _retry(question) : _askAgain(question),
+        style: IconButton.styleFrom(
+          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+          fixedSize: const Size.square(40),
+          padding: EdgeInsets.zero,
+        ),
+        color: unanswered
+            ? Theme.of(context).colorScheme.error
+            : Theme.of(context).colorScheme.onSurfaceVariant,
+        iconSize: 20,
+        icon: const Icon(Icons.refresh),
+      );
+
   /// The chip after the offered questions that opens the list of every
   /// question.
   Widget _moreQuestionsChip() => AiQuestionChip(
@@ -1342,6 +1463,8 @@ class _AiDiscussionDialogState extends State<AiDiscussionDialog> {
     final double maxWidth = 640;
 
     final lastSaved = messages.isNotEmpty ? messages.last : null;
+    // Its request failed, or the app was closed before the answer came.
+    final unanswered = lastSaved?.role == 'user' && !_awaitingAnswer;
     final showStreaming =
         _sending &&
         _streamingAnswer.isNotEmpty &&
@@ -1560,33 +1683,45 @@ class _AiDiscussionDialogState extends State<AiDiscussionDialog> {
                             }
                             final message = messages[index];
                             final isUser = message.role == 'user';
-                            return Align(
-                              alignment: isUser
-                                  ? Alignment.centerRight
-                                  : Alignment.centerLeft,
-                              child: Container(
-                                constraints: const BoxConstraints(
-                                  maxWidth: 500,
-                                ),
-                                margin: const EdgeInsets.only(bottom: 10),
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 14,
-                                  vertical: 10,
-                                ),
-                                decoration: BoxDecoration(
-                                  color: isUser
-                                      ? theme.colorScheme.primaryContainer
-                                      : theme
-                                            .colorScheme
-                                            .surfaceContainerHighest,
-                                  borderRadius: BorderRadius.circular(14),
-                                ),
-                                child: isUser
-                                    ? TouchScrollOverText(
-                                        child: SelectableText(message.content),
-                                      )
-                                    : _answer(message.content),
+                            final bubble = Container(
+                              constraints: const BoxConstraints(maxWidth: 500),
+                              margin: const EdgeInsets.only(bottom: 10),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 14,
+                                vertical: 10,
                               ),
+                              decoration: BoxDecoration(
+                                color: isUser
+                                    ? theme.colorScheme.primaryContainer
+                                    : theme.colorScheme.surfaceContainerHighest,
+                                borderRadius: BorderRadius.circular(14),
+                              ),
+                              child: isUser
+                                  ? TouchScrollOverText(
+                                      child: SelectableText(message.content),
+                                    )
+                                  : _answer(message.content),
+                            );
+                            if (!isUser || _readOnly) {
+                              return Align(
+                                alignment: isUser
+                                    ? Alignment.centerRight
+                                    : Alignment.centerLeft,
+                                child: bubble,
+                              );
+                            }
+                            return Row(
+                              mainAxisAlignment: MainAxisAlignment.end,
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                _askAgainButton(
+                                  message.content,
+                                  unanswered:
+                                      unanswered &&
+                                      index == messages.length - 1,
+                                ),
+                                Flexible(child: bubble),
+                              ],
                             );
                           },
                         ),
@@ -1628,7 +1763,7 @@ class _AiDiscussionDialogState extends State<AiDiscussionDialog> {
                   ),
                 SizedBox(
                   height: 2,
-                  child: _sending
+                  child: _awaitingAnswer
                       ? const LinearProgressIndicator(minHeight: 2)
                       : null,
                 ),
@@ -1638,6 +1773,28 @@ class _AiDiscussionDialogState extends State<AiDiscussionDialog> {
                     child: Text(
                       _error!,
                       style: TextStyle(color: theme.colorScheme.error),
+                    ),
+                  ),
+                if (unanswered && !_readOnly)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 8),
+                    child: Text.rich(
+                      TextSpan(
+                        children: [
+                          const TextSpan(text: 'No answer yet. Tap '),
+                          WidgetSpan(
+                            alignment: PlaceholderAlignment.middle,
+                            child: Icon(
+                              Icons.refresh,
+                              size: 16,
+                              color: theme.colorScheme.error,
+                              semanticLabel: 'Retry',
+                            ),
+                          ),
+                          const TextSpan(text: ' to try again.'),
+                        ],
+                      ),
+                      style: theme.textTheme.bodySmall,
                     ),
                   ),
                 const SizedBox(height: 10),

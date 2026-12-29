@@ -89,7 +89,8 @@ enum QuestionOfferOutcome {
   /// sent.
   edited,
 
-  /// The learner sent a question of their own, with the chips showing.
+  /// The learner sent a question of their own, or one asked before in the
+  /// chat (*Ask again*), with the chips showing.
   typed,
 
   /// The chat was closed with nothing sent.

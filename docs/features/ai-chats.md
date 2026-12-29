@@ -16,6 +16,18 @@ Open a word's chat with *Ask AI* in one of two places:
 
 `Enter` sends a message, and `Shift+Enter` or `Ctrl+Enter` starts a new line.
 
+### Asking a question again
+
+Each question in a chat has a ↻ button beside it.
+
+- **If the question has no answer**, because the request failed or the app was closed, ↻ sends it
+  again at once. It is not added to the chat a second time.
+- **If it was answered**, ↻ puts it in the message box, to edit or send as it is. The new answer
+  comes at the end of the chat, and the earlier one stays.
+
+An answer that stops halfway, such as when the connection is lost, is not saved. One that is too
+long for DeepSeek is saved as far as it came, and the chat says so.
+
 ### If the saved meaning is wrong
 
 A saved meaning may not fit the word's sentences. An imported word, for example, can have the
