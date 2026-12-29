@@ -72,23 +72,30 @@ shown. They stay new, and don't count toward the limit on new cards.
 
 ### When a card comes back
 
-| Answer | Due again |
-| --- | --- |
-| *Again* | In 1 hour |
-| *Hard* | In 12 hours |
-| *Good* | In 1 day, then 6 days, then longer each time |
-| *Easy* | Later than *Good*, and at least 2 days |
+| Answer | When to use it | Due again |
+| --- | --- | --- |
+| *Again* | You didn't remember it | A few cards later in the same review, then in 1 hour |
+| *Hard* | You remembered it with effort, or it is worth a repeat, but not right away | In 12 hours |
+| *Good* | You remembered it | In 1 day at first, then longer each time |
+| *Easy* | You knew it at once, and want to see it less often | Later than *Good*, and at least 2 days |
 
-- **Again** on a card you had learned starts it over from 1 day, and makes later waits grow more
-  slowly. Failing it again while it is relearned doesn't slow it further, and neither does failing a
-  new card.
-- **Hard** also makes later waits grow more slowly, and *Easy* makes them grow faster.
+- **Again** starts a card you had learned over, and later waits grow more slowly than before.
+  Failing it again before it is relearned doesn't slow it further.
+- **Hard** doesn't start the card over. The *Good* after it usually gives a slightly shorter wait
+  than *Good* alone, and later waits grow more slowly.
+- **Easy** makes later waits grow faster.
+
+If you forgot the word, answer *Again*, not *Hard*. A card you keep forgetting isn't listed as a
+[leech](../leeches.md) without its *Again*s.
 
 ### Within a review
 
-A card answered *Again* comes back a few cards later, until you answer it right. When it is the only
-one left, the review ends, so that you don't see the same card over and over. **Retry Remaining
-Card** shows it once more.
+A card answered *Again* keeps coming back until you answer it right. Only your first answer decides
+when it is next due, so it is still due in 1 hour, whatever you answer to these repeats.
+
+- **When it is the only card left**, the review ends, so that you don't see the same card over and
+  over. **Retry Remaining Card** shows it once more.
+- **Wrap up** keeps the repeats. Leaving the review drops them.
 
 ### Recent Mistakes
 
@@ -98,7 +105,8 @@ Card** shows it once more.
 ### Progress bar
 
 The bar at the top turns green for right answers (*Good* and *Easy*) and red for wrong ones (*Again*
-and *Hard*).
+and *Hard*). *Hard* counts as wrong here because the card needs a repeat, even if you
+remembered it.
 
 - **In a review**, a card's first answer counts, so a card stays red even if you get it right later.
 - **In Recent Mistakes**, the latest answer counts, so a red card turns green.
