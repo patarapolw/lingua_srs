@@ -212,14 +212,15 @@ class SrsCard {
   static const int recentWindow = 8;
 
   /// Agains in the last [recentWindow] reviews that make an active card a
-  /// leech ([isLeech]), until it is rated Good or Easy [leechRecovery] times
+  /// leech ([isLeech]), until it is answered right [leechRecovery] times
   /// (#651).
   static const int leechAgains = 3;
 
-  /// Good or Easy ratings since its last Again that take a card off the
-  /// leeches, even with [leechAgains] still in its last [recentWindow]. Hard
-  /// between them neither adds nor starts the count again: it brings the card
-  /// back within a day, so it doesn't show that the card is remembered.
+  /// Right answers, Good or Easy as in Study activity (`rightWrongOf`), since
+  /// its last Again that take a card off the leeches, even with [leechAgains]
+  /// still in its last [recentWindow]. Hard between them neither adds nor
+  /// starts the count again: it brings the card back within a day, so it
+  /// doesn't show that the card is remembered.
   static const int leechRecovery = 4;
 
   /// The total [lapses] that made a leech before [againHistory] was kept.
@@ -227,14 +228,18 @@ class SrsCard {
   /// enough reviews show it is learned.
   static const int _oldLeechLapses = 8;
 
-  /// Whether each of the card's latest reviews was Again, oldest first, at
-  /// most [recentWindow] of them: `1` for Again, `h` for Hard, `0` for Good or
-  /// Easy.
+  /// The ratings of the card's latest reviews, oldest first, at most
+  /// [recentWindow] of them, by the numbers of their keys in a review: `1` for
+  /// Again, `2` for Hard, `3` for Good and `4` for Easy. `0` is a review that
+  /// wasn't Again but whose rating isn't known: until #651 only Again was told
+  /// apart, which the name is from.
+  ///
   /// Every review that changes the schedule counts once the card has been
-  /// studied, except a right answer in the 1 h relearning step (#651): one
+  /// studied, except Hard, Good or Easy in the 1 h relearning step (#651): one
   /// follows every Again, so counting them pushed a failing card's Agains out
   /// of the window. Again in that step counts: a card failed again and again
   /// while relearning needs help as much as one that keeps lapsing.
+  ///
   /// Only the first review of a new card is left out, and its Agains until
   /// it is first answered right, as failing a word never learned is not
   /// forgetting it (#424). Per card, saved, backed up and synced with its
@@ -242,8 +247,8 @@ class SrsCard {
   ///
   /// Null until the card's first such review since this was kept: its
   /// history then starts from [lapses] ([recentHistory]). Histories saved
-  /// before #651 still have the right answers of the relearning step, and
-  /// Hard as `0`, until newer reviews push them out.
+  /// before #651 still have those of the relearning step, as `0`, until newer
+  /// reviews push them out.
   String? againHistory;
 
   DateTime? lastMistakeDate;
@@ -302,13 +307,14 @@ class SrsCard {
   /// right.
   int get recentAgains => '1'.allMatches(recentHistory).length;
 
-  /// Good or Easy ratings since the last Again of [recentHistory].
+  /// Right answers, Good or Easy, since the last Again of [recentHistory]. An
+  /// unknown rating (`0`) counts as one.
   int get _rightSinceAgain =>
-      '0'.allMatches(recentHistory.split('1').last).length;
+      recentHistory.split('1').last.replaceAll('2', '').length;
 
   /// Studied, answered Again in at least [leechAgains] of its last
-  /// [recentWindow] reviews, and not yet Good or Easy [leechRecovery] times
-  /// since: Study activity lists it under *Leeches*.
+  /// [recentWindow] reviews, and not yet right [leechRecovery] times since:
+  /// Study activity lists it under *Leeches*.
   bool get isLeech =>
       isActive &&
       recentAgains >= leechAgains &&
@@ -317,12 +323,7 @@ class SrsCard {
   /// Adds a review rated [rating] to [againHistory], dropping the oldest past
   /// [recentWindow].
   void recordReviewOutcome(SrsRating rating) {
-    final outcome = switch (rating) {
-      SrsRating.again => '1',
-      SrsRating.hard => 'h',
-      SrsRating.good || SrsRating.easy => '0',
-    };
-    final history = recentHistory + outcome;
+    final history = '$recentHistory${rating.index + 1}';
     againHistory = history.length > recentWindow
         ? history.substring(history.length - recentWindow)
         : history;
@@ -472,7 +473,7 @@ class SrsCard {
   /// [json]'s `againHistory` if it is one, its latest [recentWindow] reviews;
   /// anything else, such as data from another app version, as none.
   static String? _loadedAgainHistory(Object? json) {
-    if (json is! String || !RegExp(r'^[01h]*$').hasMatch(json)) return null;
+    if (json is! String || !RegExp(r'^[0-4]*$').hasMatch(json)) return null;
     return json.length > recentWindow
         ? json.substring(json.length - recentWindow)
         : json;

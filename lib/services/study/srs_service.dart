@@ -134,11 +134,11 @@ class SrsService {
   /// it becomes `learning`, due in [againDelay], with no lapse and its ease
   /// unchanged (#424).
   ///
-  /// Every review but a new card's first records whether it was Again or Hard
-  /// in [SrsCard.againHistory], which the leech list reads (#565). Two kinds are
+  /// Every review but a new card's first records its rating in
+  /// [SrsCard.againHistory], which the leech list reads (#565). Two kinds are
   /// left out: Again on a card not learned yet ([isUnlearned]), as failing a
   /// word a few times while first learning it is normal, not a sign it needs a
-  /// new approach; and a right answer while relearning, which follows every
+  /// new approach; and any other rating while relearning, which follows every
   /// Again and doesn't show that the card is remembered (#651).
   static void processReview(SrsCard card, SrsRating rating) {
     final now = DateTime.now();

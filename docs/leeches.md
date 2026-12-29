@@ -9,9 +9,11 @@ A leech is a card you keep getting wrong. It may need a new approach rather than
 A card is a leech when both are true:
 
 - at least **3 of its last 8 reviews** were *Again*;
-- it hasn't been rated *Good* or *Easy* **4 times** since the last *Again*.
+- it hasn't been answered right **4 times** since the last *Again*.
 
-*Hard* is one of the 8 reviews, but it neither adds to those 4 nor starts them again.
+*Right* means *Good* or *Easy*, as everywhere in [Study activity](features/study-activity.md). *Hard*
+is a wrong answer there. Here it is one of the 8 reviews, but it neither makes a card a leech nor adds
+to the 4 right answers, and it doesn't start them again.
 
 Each direction of a word is its own card, and hidden or suspended cards are never listed. The rule
 is the same for every language.
@@ -21,25 +23,25 @@ They may change: see [What could change it](#what-could-change-it).
 
 **What counts:**
 
-- Every review that changes the card's schedule, once the card has been answered right for the first
-  time. This includes *Cram and Update Schedules*.
+- Every review that changes the card's schedule, once the card has been learned: rated *Hard*, *Good*
+  or *Easy* for the first time. This includes *Cram and Update Schedules*.
 - *Again* in the 1-hour relearning step after another *Again*.
 
 **What doesn't count:**
 
-- A new card's first review, and any *Again* after it until the card is first answered right.
-- A right answer in the 1-hour relearning step.
+- A new card's first review, and any *Again* after it until the card is learned.
+- *Hard*, *Good* or *Easy* in the 1-hour relearning step.
 - *Cram (Practice Only)*, *Recent Mistakes* and previews, which don't change the schedule.
 - A rating you undo or replace.
 
-**How a card leaves the list:** by being rated *Good* or *Easy* 4 times without an *Again*, or sooner
-if its older *Again*s drop out of its last 8 reviews. It comes back if it starts failing again. *Reset* clears the
-count.
+**How a card leaves the list:** by being answered right 4 times without an *Again*, or sooner if its
+older *Again*s drop out of its last 8 reviews. It comes back if it starts failing again. *Reset*
+clears the count.
 
 **Cards studied before this rule** have no record of their recent reviews, so they start from their total lapses:
 
-- A card with 8 or more lapses starts with 8 *Again*s, and leaves the list after 4 *Good* or *Easy*
-  ratings without an *Again*.
+- A card with 8 or more lapses starts with 8 *Again*s, and leaves the list after 4 right answers
+  without an *Again*.
 - Any other card starts with at most 2, so none is listed before it fails again.
 
 ## Why this rule
@@ -48,13 +50,13 @@ count.
 
 **Every *Again*, not only lapses.** A lapse is counted once each time a learned card is forgotten, however many times it is then failed while relearning. Counting only recent lapses missed the cards that were failing over and over at the time, which need help most.
 
-**Not right answers while relearning.** One follows every *Again*, an hour later, and says little
-about whether the card will be remembered in a week. When they counted, they pushed older *Again*s out
+**Only *Again* while relearning.** Every *Again* is followed by a *Hard*, *Good* or *Easy* in the
+1-hour step sooner or later, and that says little about whether the card will be remembered in a week. When those counted, they pushed older *Again*s out
 of the last 8 reviews, and a card forgotten every 6 days was never listed
 ([#651](https://github.com/patarapolw/lingua_srs/issues/651)).
 
-**Off the list once it's right again.** A card with 3 *Again*s that has been *Good* or *Easy* 4 times
-since is probably learned. Without this, the list was longer, with cards that no longer needed help.
+**Off the list once it's right again.** A card with 3 *Again*s that has been right 4 times since is
+probably learned. Without this, the list was longer, with cards that no longer needed help.
 
 ***Hard* is not a sign of recovery.** It brings a card back within a day, so a few of them could take
 a card off the list without showing that it is remembered.

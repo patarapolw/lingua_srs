@@ -145,9 +145,9 @@ void main() {
       entry('hard', 'hard'),
     ]);
     expect(histories['new'], '11');
-    expect(histories['old'], '11111110');
+    expect(histories['old'], '11111113');
     expect(histories['few'], '10000001');
-    expect(histories['hard'], 'h');
+    expect(histories['hard'], '2');
     expect(againsIn(histories['old']!), 7);
     expect(historyFromTotal(0), '');
     expect(historyFromTotal(5), '11000000');
@@ -158,7 +158,7 @@ void main() {
     expect(isLeechHistory('01110001'), isTrue);
     expect(isLeechHistory('01011000'), isTrue);
     expect(isLeechHistory('01110000'), isFalse);
-    expect(isLeechHistory('0111h000'), isTrue);
+    expect(isLeechHistory('01112333'), isTrue);
     expect(isLeechHistory('00000011'), isFalse);
     expect(isLeechHistory(''), isFalse);
   });
@@ -174,7 +174,7 @@ void main() {
       entry('reset', 'good', interval: 1, repetitions: 1),
     ]);
     expect(histories['synced'], '1100011');
-    expect(histories['reset'], '0');
+    expect(histories['reset'], '3');
   });
 
   test('names cards from the library, and the report uses the names', () {

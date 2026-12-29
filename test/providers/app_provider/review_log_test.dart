@@ -83,8 +83,8 @@ void main() {
     expect(entry.after.repetitions, 3);
     expect((entry.thinkMs, entry.answerMs), (2400, 900));
     // The first of the two reviews was the new card's, which doesn't count.
-    expect(entry.before!.againHistory, '0');
-    expect(entry.after.againHistory, '00');
+    expect(entry.before!.againHistory, '3');
+    expect(entry.after.againHistory, '33');
     expect(entry.help!.hint, 5);
   });
 
@@ -179,7 +179,7 @@ void main() {
     expect(entry.rating, SrsRating.good);
     expect(entry.after.interval, 15);
     expect(entry.after.lapses, 0);
-    expect(entry.after.againHistory, '00');
+    expect(entry.after.againHistory, '33');
     expect(entry.help!.hint, 5);
     expect(entry.before!.interval, 6);
   });

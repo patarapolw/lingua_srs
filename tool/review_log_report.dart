@@ -165,8 +165,8 @@ Map<String, List<double>> hardAgainstGood(Iterable<Entry> entries) {
 
 /// Each card's recent-Again history replayed from the log, oldest first, as
 /// `SrsCard.againHistory` would hold it (#565): every scheduled rating but a
-/// new card's first, its Agains until it is first answered right, and the
-/// right answers of the relearning step (#651),
+/// new card's first, its Agains until it is learned, and the relearning
+/// step's Hard, Good and Easy (#651),
 /// starting, for a card with lapses before its first entry, from its total
 /// as the app does.
 ///
@@ -192,12 +192,8 @@ Map<String, String> replayAgainHistories(Iterable<Entry> entries) {
       histories[card] = history;
       continue;
     }
-    final outcome = switch (e['rating']) {
-      'again' => '1',
-      'hard' => 'h',
-      _ => '0',
-    };
-    final next = history + outcome;
+    final rating = ['again', 'hard', 'good', 'easy'].indexOf(e['rating']) + 1;
+    final next = '$history$rating';
     histories[card] = next.length > recentWindow
         ? next.substring(next.length - recentWindow)
         : next;
@@ -220,7 +216,7 @@ int againsIn(String history) => '1'.allMatches(history).length;
 /// Whether [history] makes a card a leech, as `SrsCard.isLeech`.
 bool isLeechHistory(String history) =>
     againsIn(history) >= leechAgains &&
-    '0'.allMatches(history.split('1').last).length < leechRecovery;
+    history.split('1').last.replaceAll('2', '').length < leechRecovery;
 
 /// Card id → (word, direction) from the app's library database, when one
 /// is given. Its lines are JSON records; lesson words name their cards.
@@ -398,7 +394,7 @@ String buildReport(List<Entry> log, {Map<String, String> words = const {}}) {
   section(
     [
       'Leeches by the replayed rule (Again in $leechAgains of the last '
-          '$recentWindow, not Good or Easy $leechRecovery times since; '
+          '$recentWindow, not right $leechRecovery times since; '
           'from the log, without Pleco grades): '
           '${leeches.length}',
       for (final e in leeches)
