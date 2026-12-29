@@ -303,7 +303,7 @@ void main() {
       expect(provider.canUseAi, isTrue);
       await tester.tap(find.text('open'));
       await tester.pumpAndSettle();
-      final rejected = find.textContaining('rejected your API key');
+      final rejected = find.textContaining('Enter a new API key in Settings');
       expect(rejected, findsOneWidget);
       expect(provider.canUseAi, isFalse);
       // Retry gives the same reason, not that there is no key.

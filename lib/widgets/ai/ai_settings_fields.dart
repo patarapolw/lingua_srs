@@ -74,7 +74,7 @@ class _AiSettingsFieldsState extends State<AiSettingsFields> {
               errorText:
                   widget.rejectedApiKey != null &&
                       value.text.trim() == widget.rejectedApiKey
-                  ? 'DeepSeek rejected this key, so AI is off. Save a working one.'
+                  ? 'DeepSeek rejected this key. Enter a new API key to use AI again.'
                   : null,
               errorMaxLines: 6,
               floatingLabelBehavior: FloatingLabelBehavior.always,

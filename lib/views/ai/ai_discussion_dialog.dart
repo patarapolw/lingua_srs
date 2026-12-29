@@ -1272,8 +1272,8 @@ class _AiDiscussionDialogState extends State<AiDiscussionDialog> {
       if (mounted) {
         setState(
           () => _error = rejected
-              ? 'DeepSeek rejected your API key. Check it in AI settings '
-                    '(More).'
+              ? 'DeepSeek rejected your API key. Enter a new API key in AI '
+                    'settings (More).'
               : 'Could not get an answer: $error',
         );
       }

@@ -1198,8 +1198,10 @@ vocabulary:
       await tester.tap(find.byTooltip('Retry'));
       await until(
         tester,
-        () =>
-            find.textContaining('rejected your API key').evaluate().isNotEmpty,
+        () => find
+            .textContaining('Enter a new API key in AI settings')
+            .evaluate()
+            .isNotEmpty,
       );
       expect(provider.canUseAi, isFalse);
     });

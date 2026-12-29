@@ -79,7 +79,7 @@ void main() {
       await tester.pumpAndSettle();
       final error = find.descendant(
         of: find.byType(AiSettingsDialog),
-        matching: find.textContaining('rejected this key'),
+        matching: find.textContaining('Enter a new API key'),
       );
       expect(error.hitTestable(), findsOneWidget);
       expect(

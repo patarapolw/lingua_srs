@@ -193,7 +193,7 @@ class DeepSeekException implements Exception {
   /// DeepSeek does not accept the API key.
   const DeepSeekException.rejectedKey()
     : message =
-          'DeepSeek rejected your API key. Save a working one in Settings to '
+          'DeepSeek rejected your API key. Enter a new API key in Settings to '
           'use AI again.',
       statusCode = 401;
 
