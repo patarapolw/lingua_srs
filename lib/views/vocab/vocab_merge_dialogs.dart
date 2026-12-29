@@ -12,6 +12,7 @@ import '../../services/ai/vocab_ai_service.dart';
 import '../../services/lesson/import_duplicates.dart';
 import '../../services/search/vocab_picker_search.dart';
 import '../../widgets/dialog_messenger.dart';
+import '../ai/ai_error_notice.dart';
 
 void showMergeUndoSnackBar(
   ScaffoldMessengerState messenger,
@@ -458,7 +459,7 @@ class _AiMergeDialog extends StatefulWidget {
 class _AiMergeDialogState extends State<_AiMergeDialog> {
   List<VocabMergeSuggestion>? _suggestions;
   final _selected = <int>{};
-  String? _error;
+  Object? _error;
   bool _merging = false;
 
   @override
@@ -480,7 +481,7 @@ class _AiMergeDialogState extends State<_AiMergeDialog> {
           : await provider.suggestMergesForVocab(widget.scope!);
       if (mounted) setState(() => _suggestions = result);
     } catch (error) {
-      if (mounted) setState(() => _error = '$error');
+      if (mounted) setState(() => _error = error);
     }
   }
 
@@ -549,17 +550,8 @@ class _AiMergeDialogState extends State<_AiMergeDialog> {
     final suggestions = _suggestions;
 
     Widget body;
-    if (_error != null) {
-      body = Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Text(
-            _error!,
-            style: TextStyle(color: Theme.of(context).colorScheme.error),
-          ),
-          TextButton(onPressed: _load, child: const Text('Retry')),
-        ],
-      );
+    if (_error case final error?) {
+      body = AiErrorNotice(error: error, onRetry: _load);
     } else if (suggestions == null) {
       body = const Center(child: CircularProgressIndicator());
     } else if (suggestions.isEmpty) {

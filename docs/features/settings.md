@@ -26,6 +26,9 @@ The [AI chats](ai-chats.md) and other AI features need a **DeepSeek API key**. G
 backups or synced. The [web demo](../web-demo.md#what-is-different) forgets it when the tab closes,
 unless you choose otherwise.
 
+If DeepSeek rejects the key, AI features are off until you save a new one. The error has a button to
+enter it there, without leaving what you were doing.
+
 Two fields tell the AI how to answer:
 
 - **Custom AI instructions** go with every chat, such as *Explain for an ESL learner*.

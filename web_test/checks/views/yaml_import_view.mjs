@@ -602,6 +602,10 @@ async function aiListFails(app) {
   await app.button('Continue without words').waitFor({ timeout: 5000 });
   await app.shot('key-rejected');
   cut.push(...(await app.overflowing()));
+  await app.tap('Enter new API key', { settle: 1000 });
+  await app.shot('enter-key');
+  cut.push(...(await app.overflowing()));
+  await app.tap('Cancel', { settle: 800 });
 
   await app.page.keyboard.press('Escape');
   await app.tap('Back', { settle: 1000 });

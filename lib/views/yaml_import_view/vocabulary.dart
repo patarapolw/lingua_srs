@@ -55,7 +55,7 @@ mixin _VocabularyArea on _YamlImportViewStateBase {
         } catch (error) {
           if (mounted) {
             setState(() {
-              _vocabularyError = '$error';
+              _vocabularyError = error;
               _vocabularyErrorText = _yamlController.text;
             });
           }
@@ -130,6 +130,15 @@ mixin _VocabularyArea on _YamlImportViewStateBase {
     ),
   );
 
+  /// Opens the AI settings over the lesson being typed, for a new key.
+  Future<void> _enterApiKey() async {
+    await AiSettingsDialog.show(context);
+    if (!mounted) return;
+    setState(() {
+      if (context.read<AppProvider>().canUseAi) _vocabularyError = null;
+    });
+  }
+
   /// Says that the Markdown has no words for the app to study yet, with
   /// buttons to have an AI list them, or to import the lesson without words.
   @override
@@ -191,6 +200,12 @@ mixin _VocabularyArea on _YamlImportViewStateBase {
                         ? 'Generate vocabulary list with AI'
                         : 'Retry',
                   ),
+                )
+              else if (isRejectedKey(error))
+                FilledButton.tonalIcon(
+                  onPressed: _movingSection ? null : _enterApiKey,
+                  icon: const Icon(Icons.key, size: 18),
+                  label: const Text(EnterApiKeyButton.label),
                 ),
               OutlinedButton(
                 onPressed: _movingSection
@@ -249,9 +264,11 @@ mixin _VocabularyArea on _YamlImportViewStateBase {
         ),
       );
     } catch (error) {
-      messenger.showSnackBar(
-        SnackBar(content: Text('Could not move the words: $error')),
-      );
+      if (mounted) {
+        messenger.showSnackBar(
+          aiErrorSnackBar(context, 'Could not move the words: ', error),
+        );
+      }
     } finally {
       if (mounted) setState(() => _movingSection = false);
     }

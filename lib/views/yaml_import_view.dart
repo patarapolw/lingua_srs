@@ -39,6 +39,8 @@ import '../widgets/lesson/word_fill_picker.dart';
 import '../widgets/markdown/markdown_editor.dart';
 import '../widgets/markdown/markdown_text_field.dart';
 import '../widgets/unsaved_changes_scope.dart';
+import 'ai/ai_error_notice.dart';
+import 'ai/ai_settings_dialog.dart';
 import 'vocab/vocab_merge_dialogs.dart';
 
 part 'yaml_import_view/state.dart';

@@ -12,6 +12,7 @@ import '../../models/vocab_item.dart';
 import '../../providers/app_provider.dart';
 import '../../services/ai/new_word_suggestions.dart';
 import '../../services/yaml_parser_service.dart';
+import '../ai/ai_error_notice.dart';
 import 'vocab_edit_dialog.dart';
 
 /// Asks for the other senses of [vocab], saved in the lesson [lessonId] of
@@ -165,17 +166,11 @@ class _SplitSenseDialogState extends State<SplitSenseDialog> {
   Widget _content(BuildContext context) {
     final theme = Theme.of(context);
     final senses = _senses;
-    if (_error != null) {
-      return Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Text(
-            'Could not get other senses: $_error',
-            style: TextStyle(color: theme.colorScheme.error),
-          ),
-          const SizedBox(height: 8),
-          TextButton(onPressed: _ask, child: const Text('Retry')),
-        ],
+    if (_error case final error?) {
+      return AiErrorNotice(
+        prefix: 'Could not get other senses: ',
+        error: error,
+        onRetry: _ask,
       );
     }
     if (senses == null) {

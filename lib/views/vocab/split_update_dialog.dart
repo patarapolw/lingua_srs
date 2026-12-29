@@ -21,6 +21,7 @@ import '../../models/vocab_split_record.dart';
 import '../../providers/app_provider.dart';
 import '../../services/ai/split_update_suggestions.dart';
 import '../../services/audio/tts_text.dart';
+import '../ai/ai_error_notice.dart';
 
 /// What the learner chose in [SplitUpdateDialog]: the original's meaning,
 /// reading, the other forms offered (by [SplitSense.formFields] name), its
@@ -374,9 +375,9 @@ class _SplitUpdateDialogState extends State<SplitUpdateDialog> {
     if (_suggestError case final error?)
       Padding(
         padding: const EdgeInsets.only(top: 4),
-        child: Text(
-          'Could not get suggestions: $error',
-          style: TextStyle(color: theme.colorScheme.error),
+        child: AiErrorNotice(
+          prefix: 'Could not get suggestions: ',
+          error: error,
         ),
       )
     else if (_suggested)

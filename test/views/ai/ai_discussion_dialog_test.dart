@@ -25,6 +25,7 @@ import 'package:lingua_srs/services/ai/new_word_suggestions.dart';
 import 'package:lingua_srs/services/ai/question_log.dart';
 import 'package:lingua_srs/services/storage/storage_service.dart';
 import 'package:lingua_srs/views/ai/ai_discussion_dialog.dart';
+import 'package:lingua_srs/views/ai/ai_error_notice.dart';
 import 'package:lingua_srs/views/ai/all_questions_sheet.dart';
 import 'package:lingua_srs/widgets/ai/ai_question_chip.dart';
 import 'package:lingua_srs/views/vocab/split_update_dialog.dart';
@@ -32,6 +33,7 @@ import 'package:lingua_srs/views/vocab/vocab_edit_dialog.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../../support/enter_api_key.dart';
 import '../../support/library_files.dart';
 import '../../support/secret_storage_mock.dart';
 
@@ -1187,10 +1189,13 @@ vocabulary:
       },
     );
 
-    testWidgets('a rejected key is said so, and not used by the AI helpers', (
+    testWidgets('a rejected key can be replaced from the chat, then retried', (
       tester,
     ) async {
-      fakeReplies([() => http.Response('{"error":"bad"}', 401)]);
+      fakeReplies([
+        () => http.Response('{"error":"bad"}', 401),
+        () => answer('An apple.'),
+      ]);
       final provider = await loadedProvider(tester);
       expect(provider.canUseAi, isTrue);
       await save(tester, provider, [('user', question)]);
@@ -1198,12 +1203,21 @@ vocabulary:
       await tester.tap(find.byTooltip('Retry'));
       await until(
         tester,
-        () => find
-            .textContaining('Enter a new API key in AI settings')
-            .evaluate()
-            .isNotEmpty,
+        () =>
+            find.textContaining('Enter a new API key to').evaluate().isNotEmpty,
       );
       expect(provider.canUseAi, isFalse);
+      expect(hint, findsNothing);
+
+      await tester.tap(find.text(EnterApiKeyButton.label));
+      await tester.pumpAndSettle();
+      await enterApiKey(tester, 'good');
+      expect(find.text(EnterApiKeyButton.label), findsNothing);
+      expect(find.textContaining('rejected your API key'), findsNothing);
+      expect(hint, findsOneWidget);
+      await tester.tap(find.byTooltip('Retry'));
+      await until(tester, () => saved(provider).length == 2);
+      expect(saved(provider).last, ('assistant', 'An apple.'));
     });
 
     testWidgets('a chat closed and opened again while its answer is on its '
