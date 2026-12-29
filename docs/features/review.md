@@ -138,6 +138,10 @@ come up even when the limit is reached:
 - a card's first review;
 - the repeats of *Again* after 1 hour, and of *Hard* after 12 hours.
 
+Reviews made within 2 hours of the first one free their places together, 24 hours after the first
+one, not one by one. If you review at 8:00 and at 19:00, places come back at 8:00 and at 19:00 the
+next day.
+
 ### New card limit
 
 At most 10 new cards are started per day, unless you change it. At 0, no new cards start.

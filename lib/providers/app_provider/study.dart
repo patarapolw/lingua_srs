@@ -699,9 +699,9 @@ mixin _StudyArea on _AppProviderState {
       await StorageService.saveDailyNewCardCounts(_dailyNewCardCounts);
     }
     if (countsTowardLimit) {
-      _reviewTimestamps24h.removeWhere((t) => now.difference(t).inHours >= 24);
-      _reviewTimestamps24h.add(now);
-      await StorageService.saveReviewTimestamps(_reviewTimestamps24h);
+      _reviewTimestamps.removeWhere((t) => !ReviewLimit.keeps(t, now));
+      _reviewTimestamps.add(now);
+      await StorageService.saveReviewTimestamps(_reviewTimestamps);
     }
     await saveCards([card]);
   }
@@ -811,7 +811,7 @@ mixin _StudyArea on _AppProviderState {
     _decrementDayCount(_dailyReviewCounts, date);
     _addRatingCount(date, rating, -1);
     if (startedNewCard) _decrementDayCount(_dailyNewCardCounts, date);
-    final hadTimestamp = _reviewTimestamps24h.remove(at);
+    final hadTimestamp = _reviewTimestamps.remove(at);
     notifyListeners();
     await _saveCardOrLessons(card);
     await StorageService.saveDailyReviewCounts(_dailyReviewCounts);
@@ -820,7 +820,7 @@ mixin _StudyArea on _AppProviderState {
       await StorageService.saveDailyNewCardCounts(_dailyNewCardCounts);
     }
     if (hadTimestamp) {
-      await StorageService.saveReviewTimestamps(_reviewTimestamps24h);
+      await StorageService.saveReviewTimestamps(_reviewTimestamps);
     }
   }
 

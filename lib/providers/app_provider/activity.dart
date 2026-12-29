@@ -140,51 +140,78 @@ mixin _ActivityArea on _AppProviderState {
   /// language has the 24-hour limits to itself.
   int reviewsInLast24HoursOf(String? language) {
     final now = DateTime.now();
-    bool recent(DateTime time) => now.difference(time).inHours < 24;
-    int recentIn(Object? reviews) {
-      if (reviews is! List) return 0;
-      var count = 0;
-      for (final review in reviews) {
-        final time = DateTime.tryParse('$review');
-        if (time != null && recent(time)) count++;
-      }
-      return count;
-    }
+    return _reviewTimesOf(language)
+        .where((time) => now.difference(time).inHours < 24)
+        .length;
+  }
 
-    _reviewTimestamps24h.removeWhere((time) => !recent(time));
+  /// When the reviews of [language] on every device that count toward the
+  /// review limit were made, in no order, for as long as they are kept
+  /// ([ReviewLimit.keepTimes]).
+  List<DateTime> _reviewTimesOf(String? language) {
+    final now = DateTime.now();
+    List<DateTime> timesIn(Object? reviews) => [
+      if (reviews is List)
+        for (final review in reviews)
+          if (DateTime.tryParse('$review') case final time?
+              when ReviewLimit.keeps(time, now))
+            time,
+    ];
+
+    _reviewTimestamps.removeWhere((time) => !ReviewLimit.keeps(time, now));
     final every = _isEveryLanguage(language);
     final takesRest = language == _restLanguage;
     // What of [all] reviews is the language's, given each language's own.
-    int share(int all, Map<String, int> byLanguage) {
+    List<DateTime> share(
+      List<DateTime> all,
+      Map<String, List<DateTime>> byLanguage,
+    ) {
       if (every) return all;
-      var own = byLanguage[language] ?? 0;
+      final own = [...?byLanguage[language]];
       if (takesRest) {
-        final recorded = byLanguage.values.fold(0, (sum, n) => sum + n);
-        if (all > recorded) own += all - recorded;
+        // Those no language has recorded.
+        final recorded = <int, int>{};
+        for (final time in byLanguage.values.expand((times) => times)) {
+          final key = time.microsecondsSinceEpoch;
+          recorded[key] = (recorded[key] ?? 0) + 1;
+        }
+        for (final time in all) {
+          final key = time.microsecondsSinceEpoch;
+          final left = recorded[key] ?? 0;
+          if (left > 0) {
+            recorded[key] = left - 1;
+          } else {
+            own.add(time);
+          }
+        }
       }
       return own;
     }
 
-    var count = share(_reviewTimestamps24h.length, {
-      for (final entry in _languageActivity.reviewTimes.entries)
-        entry.key: entry.value.where(recent).length,
-    });
+    final times = [
+      ...share(_reviewTimestamps, {
+        for (final entry in _languageActivity.reviewTimes.entries)
+          entry.key: [
+            for (final time in entry.value)
+              if (ReviewLimit.keeps(time, now)) time,
+          ],
+      }),
+    ];
     for (final activity in _remoteActivity.values) {
       final byLanguage = activity['languages'];
       // Another device may still record a language under an older key.
-      final recentByLanguage = <String, int>{};
+      final timesByLanguage = <String, List<DateTime>>{};
       if (byLanguage is Map) {
         for (final entry in byLanguage.entries) {
           if (entry.value is! Map) continue;
-          final key = Lesson.languageKeyOf('${entry.key}');
-          recentByLanguage[key] =
-              (recentByLanguage[key] ?? 0) +
-              recentIn((entry.value as Map)['reviews']);
+          timesByLanguage
+              .putIfAbsent(Lesson.languageKeyOf('${entry.key}'), () => [])
+              .addAll(timesIn((entry.value as Map)['reviews']));
         }
       }
-      count += share(recentIn(activity['reviews']), recentByLanguage);
+      times.addAll(share(timesIn(activity['reviews']), timesByLanguage));
     }
-    return count;
+    return times;
   }
 
   /// Cards of the language shown seen for the first time in the last 24
@@ -215,23 +242,34 @@ mixin _ActivityArea on _AppProviderState {
   /// Reviews of already-seen cards of the language shown. A card's first
   /// review counts against the new-card limit instead.
   int get reviewsOfSeenCardsInLast24Hours =>
-      _reviewsOfSeenCardsInLast24HoursOf(activeLanguage);
-
-  int _reviewsOfSeenCardsInLast24HoursOf(String? language) => max(
-    0,
-    reviewsInLast24HoursOf(language) - newCardsIntroducedLast24hOf(language),
-  );
+      max(0, reviewsInLast24Hours - newCardsIntroducedLast24h);
 
   /// Reviews the language shown has left in its 24-hour limit.
   int get remainingReviews24h => remainingReviews24hOf(activeLanguage);
 
   /// Reviews [language] has left in the 24-hour limit, which every language
-  /// has to itself, in its own size ([maxReviews24hOf]).
+  /// has to itself, in its own size ([maxReviews24hOf]). Places come back a
+  /// group of reviews at a time; see [ReviewLimit].
   @override
   int remainingReviews24hOf(String? language) {
     final limit = maxReviews24hOf(language);
     if (limit == null) return 999999;
-    return max(0, limit - _reviewsOfSeenCardsInLast24HoursOf(language));
+    final now = DateTime.now();
+    final times = _reviewTimesOf(language);
+    final since = ReviewLimit.heldSince(times, now);
+    if (since == null) return max(0, limit);
+    final held = times.where((time) => !time.isBefore(since)).length;
+    // A card's first review counts against the new-card limit instead. It is
+    // a moment apart from the time the review was counted under.
+    final newSince = since.subtract(const Duration(seconds: 1));
+    final newCards = <String>{
+      for (final lesson in _lessonsOf(language))
+        for (final vocab in lesson.vocabularies)
+          for (final card in vocab.cards)
+            if (card.introducedAt case final at? when !at.isBefore(newSince))
+              card.id,
+    };
+    return max(0, limit - max(0, held - newCards.length));
   }
 
   /// New cards of the language shown that can be started now.

@@ -43,6 +43,7 @@ import '../services/lesson/lesson_word_match.dart';
 import '../services/study/imported_review.dart';
 import '../services/study/new_card_lesson.dart';
 import '../services/study/new_card_quota.dart';
+import '../services/study/review_limit.dart';
 import '../services/study/review_log.dart';
 import '../services/study/srs_service.dart';
 import '../services/storage/backup_folder.dart';
@@ -221,7 +222,7 @@ class AppProvider extends _AppProviderState
     );
     _aiDiscussions = results.$3;
     _maxReviews24h = results.$4;
-    _reviewTimestamps24h = results.$5;
+    _reviewTimestamps = results.$5;
     _lessonHierarchyOrder = _composedKeys(results.$6);
     _lessonFolderExpansion = _composedKeys(results.$7);
     _pronunciationOptions = results.$8;

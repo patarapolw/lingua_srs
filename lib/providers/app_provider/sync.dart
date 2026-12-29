@@ -323,7 +323,7 @@ mixin _SyncArea on _AppProviderState {
         dailyReviewCounts: _dailyReviewCounts,
         dailyRatingCounts: _dailyRatingCounts,
         dailyNewCardCounts: _dailyNewCardCounts,
-        reviewTimestamps: _reviewTimestamps24h,
+        reviewTimestamps: _reviewTimestamps,
         languageActivity: _languageActivity,
         newCardLessons: _newCardLessons,
         seenSentences: _seenSentences,

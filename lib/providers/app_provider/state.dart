@@ -100,7 +100,9 @@ abstract class _AppProviderState extends ChangeNotifier
 
   Map<String, int?> _languageMaxNewCards24h = {};
 
-  List<DateTime> _reviewTimestamps24h = [];
+  /// When this device's reviews that count toward the review limit were
+  /// made, in every language, for as long as [ReviewLimit.keepTimes].
+  List<DateTime> _reviewTimestamps = [];
 
   Map<DateTime, int> _dailyReviewCounts = {};
 
@@ -114,7 +116,7 @@ abstract class _AppProviderState extends ChangeNotifier
   Map<DateTime, int> _dailyNewCardCounts = {};
 
   /// Other devices' activity records, pulled by sync. This device's own
-  /// counts stay in [_dailyReviewCounts] and [_reviewTimestamps24h].
+  /// counts stay in [_dailyReviewCounts] and [_reviewTimestamps].
   Map<String, Map<String, dynamic>> _remoteActivity = {};
 
   /// This device's reviews by language, next to the totals above. Only
