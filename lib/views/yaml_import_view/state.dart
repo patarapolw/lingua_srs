@@ -112,7 +112,7 @@ abstract class _YamlImportViewStateBase extends State<YamlImportView>
 
   /// Why the AI could not list the words of [_vocabularyErrorText], the
   /// lesson as it was then, for the banner to say while the text is still that.
-  String? _vocabularyError;
+  Object? _vocabularyError;
   String? _vocabularyErrorText;
 
   /// The typed lesson doesn't say or show its language

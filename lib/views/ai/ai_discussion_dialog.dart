@@ -30,6 +30,7 @@ import '../../widgets/markdown/markdown_content.dart';
 import '../../widgets/markdown/streaming_markdown.dart';
 import '../../widgets/touch_scroll_over_text.dart';
 import '../../widgets/unsaved_changes_scope.dart';
+import 'ai_error_notice.dart';
 import 'ai_settings_dialog.dart';
 import 'all_questions_sheet.dart';
 import 'related_ai_discussions_sheet.dart';
@@ -110,6 +111,10 @@ class _AiDiscussionDialogState extends State<AiDiscussionDialog> {
   final ExpansibleController _followUpsController = ExpansibleController();
   bool _sending = false;
   String? _error;
+
+  /// Whether [_error] is that DeepSeek rejected the key: it is shown, with a
+  /// button to enter a new one, until one is saved.
+  bool _keyRejected = false;
   String _streamingAnswer = '';
   bool _wasAtBottom = true;
 
@@ -340,11 +345,17 @@ class _AiDiscussionDialogState extends State<AiDiscussionDialog> {
       if (widget.orphaned) {
         Navigator.of(context).pop();
       } else {
-        setState(() => _error = null);
+        setState(() {
+          _error = null;
+          _keyRejected = false;
+        });
       }
     } catch (error) {
       if (mounted) {
-        setState(() => _error = 'Could not delete discussion: $error');
+        setState(() {
+          _error = 'Could not delete discussion: $error';
+          _keyRejected = false;
+        });
       }
     }
   }
@@ -1117,6 +1128,7 @@ class _AiDiscussionDialogState extends State<AiDiscussionDialog> {
   void _startSending() => setState(() {
     _sending = true;
     _error = null;
+    _keyRejected = false;
     _streamingAnswer = '';
     _aiQuestions = const [];
     _suggestionRound++;
@@ -1267,15 +1279,16 @@ class _AiDiscussionDialogState extends State<AiDiscussionDialog> {
         );
       }
     } catch (error) {
-      final rejected = error is DeepSeekException && error.isAuthError;
-      if (rejected) provider.noteAiError(error);
+      final rejected = isRejectedKey(error);
+      if (error is DeepSeekException) provider.noteAiError(error);
       if (mounted) {
-        setState(
-          () => _error = rejected
-              ? 'DeepSeek rejected your API key. Enter a new API key in AI '
-                    'settings (More).'
-              : 'Could not get an answer: $error',
-        );
+        setState(() {
+          _keyRejected = rejected;
+          _error = rejected
+              ? 'DeepSeek rejected your API key. Enter a new API key to '
+                    'ask again.'
+              : 'Could not get an answer: $error';
+        });
       }
     } finally {
       _answering.value = {..._answering.value}..remove(widget.discussionId);
@@ -1463,6 +1476,8 @@ class _AiDiscussionDialogState extends State<AiDiscussionDialog> {
     final double maxWidth = 640;
 
     final lastSaved = messages.isNotEmpty ? messages.last : null;
+    final needsKey = _keyRejected && !provider.canUseAi;
+    final error = _keyRejected && !needsKey ? null : _error;
     // Its request failed, or the app was closed before the answer came.
     final unanswered = lastSaved?.role == 'user' && !_awaitingAnswer;
     final showStreaming =
@@ -1767,15 +1782,17 @@ class _AiDiscussionDialogState extends State<AiDiscussionDialog> {
                       ? const LinearProgressIndicator(minHeight: 2)
                       : null,
                 ),
-                if (_error != null)
+                if (error != null)
                   Padding(
                     padding: const EdgeInsets.only(top: 8),
                     child: Text(
-                      _error!,
+                      error,
                       style: TextStyle(color: theme.colorScheme.error),
                     ),
                   ),
-                if (unanswered && !_readOnly)
+                if (needsKey)
+                  EnterApiKeyButton(language: widget.targetLanguage)
+                else if (unanswered && !_readOnly)
                   Padding(
                     padding: const EdgeInsets.only(top: 8),
                     child: Text.rich(

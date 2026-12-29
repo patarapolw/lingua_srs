@@ -41,6 +41,7 @@ import 'vocab_actions.dart';
 import 'vocab_merge_dialogs.dart';
 import '../../services/search/text_search.dart';
 import '../../services/yaml_parser_service.dart';
+import '../ai/ai_error_notice.dart';
 
 const _needsEmphasis =
     'Wrap the word being studied in ** **, e.g. 저는 **배**를 먹어요';
@@ -2864,7 +2865,7 @@ class _VocabEditDialogState extends State<VocabEditDialog>
     } catch (error) {
       if (mounted) {
         messenger.showSnackBar(
-          SnackBar(content: Text('Could not get a hint: $error')),
+          aiErrorSnackBar(context, 'Could not get a hint: ', error),
         );
       }
     } finally {

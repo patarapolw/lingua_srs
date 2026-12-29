@@ -16,6 +16,7 @@ import 'package:lingua_srs/widgets/markdown/markdown_text_field.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../../support/enter_api_key.dart';
 import '../../support/library_files.dart';
 import '../../support/secret_storage_mock.dart';
 
@@ -1086,7 +1087,7 @@ The full lesson body.
       expect(failed, findsNothing);
     });
 
-    testWidgets('a rejected key is named, with only Continue without words', (
+    testWidgets('a rejected key can be replaced without leaving the lesson', (
       tester,
     ) async {
       final provider = await open(tester, const Size(1440, 900), [
@@ -1100,6 +1101,13 @@ The full lesson body.
       expect(retry, findsNothing);
       expect(generate, findsNothing);
       expect(find.text('Continue without words'), findsOneWidget);
+
+      await tester.tap(find.text('Enter new API key'));
+      await tester.pumpAndSettle();
+      await enterApiKey(tester, 'good');
+      await tester.pumpAndSettle();
+      expect(failed, findsNothing);
+      expect(generate, findsOneWidget);
       expect(text(tester), lesson);
     });
   });

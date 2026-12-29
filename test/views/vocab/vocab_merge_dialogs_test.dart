@@ -17,6 +17,7 @@ import 'package:lingua_srs/providers/app_provider.dart';
 import 'package:lingua_srs/services/lesson/import_duplicates.dart';
 
 import '../../support/app_harness.dart';
+import '../../support/enter_api_key.dart';
 
 void main() {
   setUpAppHarness();
@@ -298,7 +299,11 @@ void main() {
     testWidgets('a 401 hides the AI features until the key changes', (
       tester,
     ) async {
-      final client = MockClient((_) async => http.Response('bad key', 401));
+      var calls = 0;
+      final client = MockClient(
+        (_) async =>
+            ++calls == 1 ? http.Response('bad key', 401) : aiOk({'merges': []}),
+      );
       final (provider, _, _) = await setup(tester, client);
       expect(provider.canUseAi, isTrue);
       await tester.tap(find.text('open'));
@@ -306,10 +311,15 @@ void main() {
       final rejected = find.textContaining('Enter a new API key in Settings');
       expect(rejected, findsOneWidget);
       expect(provider.canUseAi, isFalse);
-      // Retry gives the same reason, not that there is no key.
+      // Retry can't work until there is a new key.
+      expect(find.text('Retry'), findsNothing);
+      await tester.tap(find.text('Enter new API key'));
+      await tester.pumpAndSettle();
+      await enterApiKey(tester, 'good');
+      expect(provider.canUseAi, isTrue);
       await tester.tap(find.text('Retry'));
       await tester.pumpAndSettle();
-      expect(rejected, findsOneWidget);
+      expect(find.text('No duplicate vocabulary found.'), findsOneWidget);
     });
   });
 
