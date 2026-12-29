@@ -26,11 +26,13 @@ typedef Entry = Map<String, dynamic>;
 /// The lowest ease, as `SrsCard.minEaseFactor`.
 const easeFloor = 1.3;
 
-/// The leech rule, as `SrsCard.recentWindow`, `SrsCard.leechAgains` and the
-/// total that made a leech before (#565). Kept in step by hand: this script
-/// runs without Flutter, so it can't import the app.
+/// The leech rule, as `SrsCard.recentWindow`, `SrsCard.leechAgains`,
+/// `SrsCard.leechRecovery` and the total that made a leech before (#565). Kept
+/// in step by hand: this script runs without Flutter, so it can't import the
+/// app.
 const recentWindow = 8;
-const leechAgains = 4;
+const leechAgains = 3;
+const leechRecovery = 4;
 const oldLeechLapses = 8;
 
 /// The entries of a JSON Lines export, skipping blank and unreadable lines.
@@ -163,7 +165,8 @@ Map<String, List<double>> hardAgainstGood(Iterable<Entry> entries) {
 
 /// Each card's recent-Again history replayed from the log, oldest first, as
 /// `SrsCard.againHistory` would hold it (#565): every scheduled rating but a
-/// new card's first and its Agains until it is first answered right,
+/// new card's first, its Agains until it is first answered right, and the
+/// right answers of the relearning step (#651),
 /// starting, for a card with lapses before its first entry, from its total
 /// as the app does.
 ///
@@ -185,7 +188,7 @@ Map<String, String> replayAgainHistories(Iterable<Entry> entries) {
     // Not learned yet: relearning without a lapse, as
     // `SrsService.isUnlearned`.
     final unlearned = wasRelearning(e) && _before(e)['lapses'] == 0;
-    if (wasNew(e) || (unlearned && !recalled(e))) {
+    if (wasNew(e) || (recalled(e) ? wasRelearning(e) : unlearned)) {
       histories[card] = history;
       continue;
     }
@@ -208,6 +211,11 @@ String historyFromTotal(int lapses) {
 }
 
 int againsIn(String history) => '1'.allMatches(history).length;
+
+/// Whether [history] makes a card a leech, as `SrsCard.isLeech`.
+bool isLeechHistory(String history) =>
+    againsIn(history) >= leechAgains &&
+    history.length - 1 - history.lastIndexOf('1') < leechRecovery;
 
 /// Card id → (word, direction) from the app's library database, when one
 /// is given. Its lines are JSON records; lesson words name their cards.
@@ -380,12 +388,13 @@ String buildReport(List<Entry> log, {Map<String, String> words = const {}}) {
 
   final histories = replayAgainHistories(log);
   final leeches =
-      histories.entries.where((e) => againsIn(e.value) >= leechAgains).toList()
+      histories.entries.where((e) => isLeechHistory(e.value)).toList()
         ..sort((a, b) => againsIn(b.value).compareTo(againsIn(a.value)));
   section(
     [
       'Leeches by the replayed rule (Again in $leechAgains of the last '
-          '$recentWindow; from the log, without Pleco grades): '
+          '$recentWindow, not right $leechRecovery times in a row since; '
+          'from the log, without Pleco grades): '
           '${leeches.length}',
       for (final e in leeches)
         '  ${words[e.key] ?? e.key}: Again ${againsIn(e.value)} of last '

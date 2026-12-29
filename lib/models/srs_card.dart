@@ -211,9 +211,14 @@ class SrsCard {
   /// How many of a card's latest reviews [recentAgains] looks at (#565).
   static const int recentWindow = 8;
 
-  /// Agains that make an active card a leech ([isLeech]): half of its last
-  /// [recentWindow] reviews.
-  static const int leechAgains = 4;
+  /// Agains in the last [recentWindow] reviews that make an active card a
+  /// leech ([isLeech]), until it is answered right [leechRecovery] times in a
+  /// row (#651).
+  static const int leechAgains = 3;
+
+  /// Right answers in a row since its last Again that take a card off the
+  /// leeches, even with [leechAgains] still in its last [recentWindow].
+  static const int leechRecovery = 4;
 
   /// The total [lapses] that made a leech before [againHistory] was kept.
   /// A card with this many and no [againHistory] yet stays a leech until
@@ -223,15 +228,19 @@ class SrsCard {
   /// Whether each of the card's latest reviews was Again, oldest first, at
   /// most [recentWindow] of them: `1` for Again, `0` for Hard, Good or Easy.
   /// Every review that changes the schedule counts once the card has been
-  /// studied, the 1 h relearning step included: a card failed again and
-  /// again while relearning needs help as much as one that keeps lapsing.
+  /// studied, except a right answer in the 1 h relearning step (#651): one
+  /// follows every Again, so counting them pushed a failing card's Agains out
+  /// of the window. Again in that step counts: a card failed again and again
+  /// while relearning needs help as much as one that keeps lapsing.
   /// Only the first review of a new card is left out, and its Agains until
   /// it is first answered right, as failing a word never learned is not
   /// forgetting it (#424). Per card, saved, backed up and synced with its
   /// progress.
   ///
   /// Null until the card's first such review since this was kept: its
-  /// history then starts from [lapses] ([recentHistory]).
+  /// history then starts from [lapses] ([recentHistory]). Histories saved
+  /// before #651 still have the right answers of the relearning step, until
+  /// newer reviews push them out.
   String? againHistory;
 
   DateTime? lastMistakeDate;
@@ -290,9 +299,17 @@ class SrsCard {
   /// right.
   int get recentAgains => '1'.allMatches(recentHistory).length;
 
-  /// Studied, and answered Again in at least [leechAgains] of its last
-  /// [recentWindow] reviews: Study activity lists it under *Leeches*.
-  bool get isLeech => isActive && recentAgains >= leechAgains;
+  /// Right answers in a row since the last Again of [recentHistory].
+  int get _rightInARow {
+    final history = recentHistory;
+    return history.length - 1 - history.lastIndexOf('1');
+  }
+
+  /// Studied, answered Again in at least [leechAgains] of its last
+  /// [recentWindow] reviews, and not yet right [leechRecovery] times in a row
+  /// since: Study activity lists it under *Leeches*.
+  bool get isLeech =>
+      isActive && recentAgains >= leechAgains && _rightInARow < leechRecovery;
 
   /// Adds whether a review was Again to [againHistory], dropping the oldest
   /// past [recentWindow].

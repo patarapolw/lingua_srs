@@ -247,22 +247,37 @@ void main() {
       SrsService.processReview(card, SrsRating.again); // not learned yet
       SrsService.processReview(card, SrsRating.again); // not learned yet
       expect(card.againHistory, isNull);
-      SrsService.processReview(card, SrsRating.good); // first right answer
-      expect(card.againHistory, '0');
+      SrsService.processReview(card, SrsRating.good); // relearning, right
+      expect(card.againHistory, isNull);
 
       SrsService.processReview(card, SrsRating.good);
       SrsService.processReview(card, SrsRating.hard);
       SrsService.processReview(card, SrsRating.again); // a lapse
       SrsService.processReview(card, SrsRating.again); // relearning, no lapse
+      // The right answer that ends relearning is left out (#651).
       SrsService.processReview(card, SrsRating.good);
       SrsService.processReview(card, SrsRating.easy);
-      expect(card.againHistory, '0001100');
+      expect(card.againHistory, '00110');
       // Once learned, Agains in relearning count, unlike in the total.
       expect(card.recentAgains, 2);
       expect(card.lapses, 1);
       SrsService.processReview(card, SrsRating.good);
       SrsService.processReview(card, SrsRating.good);
-      expect(card.againHistory, '00110000');
+      expect(card.againHistory, '0011000');
+    });
+
+    test('a card failed at every 6-day review becomes a leech (#651)', () {
+      final card = SrsCard(direction: CardDirection.targetToNative);
+      SrsService.processReview(card, SrsRating.good); // new: left out
+      for (var i = 1; i <= 3; i++) {
+        SrsService.processReview(card, SrsRating.good);
+        expect(card.interval, 6);
+        SrsService.processReview(card, SrsRating.again);
+        expect(card.isLeech, i == 3);
+        SrsService.processReview(card, SrsRating.good); // relearning
+        expect(card.interval, 1);
+      }
+      expect(card.againHistory, '010101');
     });
 
     test('a card from before starts its history from its total', () {

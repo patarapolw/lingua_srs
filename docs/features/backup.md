@@ -93,6 +93,7 @@ Each entry has:
 Some entries need care in an analysis:
 
 - **Older entries** don't have the last 8 reviews, or the hint, notes and examples.
+- **The last 8 reviews** are the ones that count for [leeches](../leeches.md#the-rule-now).
 - **Repeats:** a card rated again in the same session is logged too, since FSRS learns from it. Its
   schedule doesn't change, and the entry has `"scheduled": false`.
 - **Undo** removes an entry, and rating a card again after going back updates it.

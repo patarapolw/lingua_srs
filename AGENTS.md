@@ -64,6 +64,10 @@ Flutter app (Dart, `provider` state management). See [README.md](README.md) for 
 - Never edit files in the pub cache (`~/.pub-cache`, or `%LOCALAPPDATA%\Pub\Cache` on Windows). Nothing in git shows the edit, CI and other machines don't have it, and it can break builds in ways that are hard to trace. For example, a `[lib] name` added to super_native_extensions' `Cargo.toml` misnamed its Android library (#255). Fix dependency problems in `pubspec.yaml` instead (a version constraint or `dependency_overrides`, with a comment saying why), and restore an edited cache with `dart pub cache repair`.
 - Don't commit secrets. Real values go in the git-ignored `env.json`, `worker/.dev.vars` and `worker/wrangler.jsonc`, or in `wrangler secret put`; commit only the `*.example*` files. GitGuardian scans every PR as a GitHub App, outside `ci.yml`. If it flags a real secret, revoke the secret at its provider; removing it from the branch is not enough.
 - Track bugs and planned work in GitHub Issues, not in the repo. Reference the issue in PRs (e.g. "Fixes #92")
+- An issue describes what is on `main`, never what is ahead of it. A decision counts once its code is
+  merged: until then it goes in the PR, and the issue is updated after the merge. For example, #651
+  gets a new leech rule only when the rule is on `main`. An issue can still propose work or ask
+  questions, as long as it doesn't present them as decided.
 - #12 is the open issue for support of languages, and stays open:
   - **What goes there:** where a language stands after a larger change, a decision about a language and its reason, and open questions, such as whether a feature suits other languages. Say which are decided, planned or neither.
   - **What doesn't:** a bug or a piece of work that can be finished gets an issue of its own, and what the app does today goes in the docs above. A PR about a language says "Part of #12" when no issue of its own fits, never "Fixes #12".

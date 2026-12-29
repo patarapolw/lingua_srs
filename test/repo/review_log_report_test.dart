@@ -127,7 +127,8 @@ void main() {
   });
 
   test('replays the leech rule: every scheduled rating but a new card\'s '
-      'first and its Agains until it is learned, from the total for a card '
+      'first, its Agains until it is learned and the right answers of '
+      'relearning, from the total for a card '
       'from before', () {
     final histories = replayAgainHistories([
       entry('new', 'again', status: 'isNew'),
@@ -142,12 +143,21 @@ void main() {
       entry('old', 'good', lapses: 10),
       entry('few', 'again', lapses: 2),
     ]);
-    expect(histories['new'], '011');
+    expect(histories['new'], '11');
     expect(histories['old'], '11111110');
     expect(histories['few'], '10000001');
     expect(againsIn(histories['old']!), 7);
     expect(historyFromTotal(0), '');
-    expect(historyFromTotal(5), '11100000');
+    expect(historyFromTotal(5), '11000000');
+  });
+
+  test('a history makes a leech as in the app (#651)', () {
+    expect(isLeechHistory('111'), isTrue);
+    expect(isLeechHistory('01110001'), isTrue);
+    expect(isLeechHistory('01011000'), isTrue);
+    expect(isLeechHistory('01110000'), isFalse);
+    expect(isLeechHistory('00000011'), isFalse);
+    expect(isLeechHistory(''), isFalse);
   });
 
   test('the history an entry has corrects the replay, and a reset clears '
@@ -195,7 +205,7 @@ void main() {
       contains('8 scheduled ratings on 1 days, 1 repeats, 1 imported'),
     );
     expect(report, contains('Leeches by the replayed rule'));
-    expect(report, contains('寿司 (word card): Again 4 of last 8'));
+    expect(report, contains('寿司 (word card): Again 4 of last 4'));
     expect(report, contains('Repeats within a session'));
     expect(report, isNot(contains('w-sushi')));
   });
