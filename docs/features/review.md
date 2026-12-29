@@ -77,7 +77,7 @@ shown. They stay new, and don't count toward the limit on new cards.
 | *Again* | You didn't remember it | A few cards later in the same review, then in 1 hour |
 | *Hard* | You remembered it with effort, or it is worth a repeat, but not right away | In 12 hours |
 | *Good* | You remembered it | In 1 day at first, then longer each time |
-| *Easy* | You knew it at once | Later than *Good*, and at least 2 days |
+| *Easy* | You knew it at once, and want to see it less often | Later than *Good*, and at least 2 days |
 
 Only your first answer to a card in a review decides when it is next due. Its repeats after *Again*
 don't change that.
