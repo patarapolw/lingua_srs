@@ -40,9 +40,9 @@
             "problemMatcher": []
         },
         {
-            "label": "Flutter: build release apk (sync server, logging)",
+            "label": "Flutter: build profile apk (sync server, logging)",
             "type": "shell",
-            "command": "flutter build apk --release --dart-define-from-file=env.json --dart-define=REVIEW_LOG=true --dart-define=PERF_LOG=true --dart-define=QUESTION_LOG=true --dart-define-from-file=build/git_describe.json",
+            "command": "flutter build apk --profile --dart-define-from-file=env.json --dart-define=REVIEW_LOG=true --dart-define=PERF_LOG=true --dart-define=QUESTION_LOG=true --dart-define-from-file=build/git_describe.json",
             "dependsOn": ["Flutter: write git describe"],
             "problemMatcher": []
         },
@@ -54,14 +54,14 @@
             "problemMatcher": []
         },
         {
-            "label": "Flutter: adb reinstall release (keep data)",
+            "label": "Flutter: adb reinstall profile (keep data)",
             "type": "shell",
-            "command": "adb install -r build/app/outputs/flutter-apk/app-release.apk",
+            "command": "adb install -r build/app/outputs/flutter-apk/app-profile.apk",
             "problemMatcher": []
         },
         {
-            "label": "Flutter: release update with sync server and logging (keep data)",
-            "dependsOn": ["Flutter: build release apk (sync server, logging)", "Flutter: adb reinstall release (keep data)"],
+            "label": "Flutter: profile update with sync server and logging (keep data)",
+            "dependsOn": ["Flutter: build profile apk (sync server, logging)", "Flutter: adb reinstall profile (keep data)"],
             "dependsOrder": "sequence",
             "problemMatcher": []
         },

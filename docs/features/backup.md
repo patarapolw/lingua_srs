@@ -69,7 +69,7 @@ none of them. Each log is one file with a JSON object per line, never synced, an
 - **Turning one on:** build with its flag, such as `--dart-define=REVIEW_LOG=true`. Keep the flags
   out of `env.json`, so that public releases are built without them.
 - **In the editors**, the `(logging, …)` configurations for VS Code, Android Studio and IntelliJ
-  pass all three. So does the VS Code task *Flutter: release update with sync server and logging
+  pass all three. So does the VS Code task *Flutter: profile update with sync server and logging
   (keep data)*.
 - **The web demo** has no files, so it keeps the first two in its preferences, and has no
   performance log.
