@@ -635,6 +635,11 @@ class _LessonDetailViewState extends State<LessonDetailView> {
             ),
           );
 
+    // The lesson's language has the limit to itself.
+    final remainingNewCards = context
+        .watch<AppProvider>()
+        .remainingNewCards24hOf(lesson.languageKey);
+
     return Scaffold(
       appBar: AppBar(
         title: _LessonTitle(
@@ -708,12 +713,11 @@ class _LessonDetailViewState extends State<LessonDetailView> {
             icon: const Icon(Icons.play_arrow_rounded),
             label: Text(
               lessonStudyLabel(
-                due: lesson.dueCardsCount,
+                due: lesson.reviewCardsCount(
+                  remainingNewCards: remainingNewCards,
+                ),
                 newCards: lesson.newCardsCount,
-                // The lesson's language has the limit to itself.
-                remainingNewCards: context
-                    .watch<AppProvider>()
-                    .remainingNewCards24hOf(lesson.languageKey),
+                remainingNewCards: remainingNewCards,
               ),
             ),
             onPressed: lesson.activeCardsCount == 0

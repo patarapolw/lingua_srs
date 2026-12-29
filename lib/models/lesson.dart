@@ -274,22 +274,27 @@ class Lesson {
     return count;
   }
 
-  int get dueCardsCount {
-    int count = 0;
+  /// Cards a review of the lesson takes that are not new: the due ones, and
+  /// those it takes early ([SrsCard.canReviewEarly]) once a card is due or
+  /// one of [remainingNewCards], the new cards the limit still allows, can
+  /// start. The review limit is not applied, and reading cards are not
+  /// counted.
+  int reviewCardsCount({required int remainingNewCards}) {
+    final now = DateTime.now();
+    var due = 0;
+    var early = 0;
     final countedCards = <String>{};
     for (final v in vocabularies) {
-      if (v.cardTargetToNative.isActive &&
-          v.cardTargetToNative.isDue &&
-          countedCards.add(v.cardTargetToNative.id)) {
-        count++;
-      }
-      if (v.cardNativeToTarget.isActive &&
-          v.cardNativeToTarget.isDue &&
-          countedCards.add(v.cardNativeToTarget.id)) {
-        count++;
+      for (final card in [v.cardTargetToNative, v.cardNativeToTarget]) {
+        if (card.isDue) {
+          if (countedCards.add(card.id)) due++;
+        } else if (card.canReviewEarly(now)) {
+          if (countedCards.add(card.id)) early++;
+        }
       }
     }
-    return count;
+    final hasReview = due > 0 || (remainingNewCards > 0 && newCardsCount > 0);
+    return hasReview ? due + early : 0;
   }
 
   int get newCardsCount {

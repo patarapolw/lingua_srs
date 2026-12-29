@@ -303,6 +303,74 @@ void main() {
       expect(find.byType(SettingsView), findsOneWidget);
     });
 
+    // The cards of a lesson of [total] words after the due ones: about to come
+    // due, so a review with a due card takes them early (#666).
+    void makeEarly(Lesson lesson, {required int from}) {
+      final now = DateTime.now();
+      for (final vocab in lesson.vocabularies.skip(from)) {
+        vocab.cardTargetToNative
+          ..status = SrsStatus.review
+          ..lastReviewed = now.subtract(const Duration(days: 3))
+          ..dueDate = now.add(const Duration(minutes: 30));
+      }
+    }
+
+    testWidgets('counts cards taken early along with a due one', (
+      tester,
+    ) async {
+      final provider = await loadedProvider(tester);
+      final lesson = await seedLesson(tester, provider, total: 4, due: 1);
+      makeEarly(lesson, from: 1);
+      await pumpWith(tester, provider, const LessonListView());
+
+      expect(find.text('Study (4)'), findsOneWidget);
+      expect(find.text('4 Due'), findsOneWidget);
+      expect(provider.getStudyQueue(), hasLength(4));
+    });
+
+    testWidgets('stays without a count while cards are only about to be due', (
+      tester,
+    ) async {
+      final provider = await loadedProvider(tester);
+      final lesson = await seedLesson(tester, provider, total: 4);
+      makeEarly(lesson, from: 0);
+      await pumpWith(tester, provider, const LessonListView());
+
+      expect(find.textContaining('Study ('), findsNothing);
+      expect(find.textContaining('Due'), findsNothing);
+      expect(
+        tester.widget<FilledButton>(bannerStudyButton()).onPressed,
+        isNull,
+      );
+    });
+
+    testWidgets('counts cards taken early along with new ones', (tester) async {
+      final provider = await loadedProvider(tester);
+      final lesson = await seedLesson(tester, provider, total: 4);
+      makeEarly(lesson, from: 2);
+      await pumpWith(tester, provider, const LessonListView());
+
+      expect(find.text('Study (4)'), findsOneWidget);
+      expect(find.text('2 Due'), findsOneWidget);
+      expect(find.text('2 New'), findsOneWidget);
+      expect(provider.getStudyQueue(), hasLength(4));
+    });
+
+    testWidgets('counts early cards only within the review limit', (
+      tester,
+    ) async {
+      final provider = await loadedProvider(tester, {
+        'lingua_srs_max_reviews_24h': 2,
+      });
+      final lesson = await seedLesson(tester, provider, total: 4, due: 1);
+      makeEarly(lesson, from: 1);
+      await pumpWith(tester, provider, const LessonListView());
+
+      expect(find.text('Study (2)'), findsOneWidget);
+      expect(find.textContaining('remaining'), findsNothing);
+      expect(provider.getStudyQueue(), hasLength(2));
+    });
+
     testWidgets('has nothing to study when every card is scheduled later', (
       tester,
     ) async {

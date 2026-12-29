@@ -171,7 +171,7 @@ mixin _StudyArea on _AppProviderState {
   /// [done], yielding between steps so that [getStudyQueueInSteps] can let
   /// frames in; [getStudyQueue] runs it to the end at once. Each kind has its
   /// own limit (new cards: see NewCardQuota). Reviews are shuffled across
-  /// lessons; new cards follow hierarchy order and favor lessons already in
+  /// lessons, with those taken early ([SrsCard.canReviewEarly]) last; new cards follow hierarchy order and favor lessons already in
   /// progress, and are mixed in after the day's first few reviews, never
   /// first. The session then moves them by how its answers go (see
   /// `nextCardIsNew`).
@@ -188,6 +188,7 @@ mixin _StudyArea on _AppProviderState {
     final now = DateTime.now();
     final seenCardIds = <String>{};
     final due = <StudyCardItem>[];
+    final early = <StudyCardItem>[];
     // Each lesson's new cards, in its own order, made into queue items only
     // when the limit reaches the lesson.
     final newCardsByLesson = <String, List<(VocabItem, SrsCard)>>{};
@@ -195,12 +196,13 @@ mixin _StudyArea on _AppProviderState {
       void visit(VocabItem vocab, SrsCard card) {
         if (!card.isActive) return;
         final isNew = card.status == SrsStatus.isNew;
-        if (!isNew && card.dueDate.isAfter(now)) return;
+        final isEarly = !isNew && card.dueDate.isAfter(now);
+        if (isEarly && !card.canReviewEarly(now)) return;
         if (!seenCardIds.add(card.id)) return;
         if (isNew) {
           newCardsByLesson.putIfAbsent(lesson.id, () => []).add((vocab, card));
         } else {
-          due.add(_studyCardItem(vocab, card, lesson));
+          (isEarly ? early : due).add(_studyCardItem(vocab, card, lesson));
         }
       }
 
@@ -220,14 +222,18 @@ mixin _StudyArea on _AppProviderState {
     var reviewBudget = remainingReviews24hOf(language);
     yield null;
     final reviews = <StudyCardItem>[];
-    for (final item in interleaveByGroup(due, AppProvider.posKeyOf, rand)) {
-      if (item.card.isShortInterval) {
-        reviews.add(item);
-      } else if (reviewBudget > 0) {
-        reviews.add(item);
-        reviewBudget--;
+    void addReviews(List<StudyCardItem> items) {
+      for (final item in interleaveByGroup(items, AppProvider.posKeyOf, rand)) {
+        if (item.card.isShortInterval) {
+          reviews.add(item);
+        } else if (reviewBudget > 0) {
+          reviews.add(item);
+          reviewBudget--;
+        }
       }
     }
+
+    addReviews(due);
     yield null;
 
     // Continue from the lesson whose new cards the user last started
@@ -285,6 +291,10 @@ mixin _StudyArea on _AppProviderState {
       );
       yield null;
     }
+    // Cards about to come due join a review that has any card, so that they
+    // don't come due right after it (#666). They go after the due ones,
+    // which take the limit first and are done first if the review is left.
+    if (reviews.isNotEmpty || newCards.isNotEmpty) addReviews(early);
     final leadIn = newCardLeadIn(_seenCardReviewsTodayOf(language));
     yield null;
     done(
