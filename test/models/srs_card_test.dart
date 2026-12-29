@@ -54,23 +54,24 @@ void main() {
       final c = card(lapses: 3, history: '0101');
       expect(c.recentAgains, 2);
       for (var i = 0; i < SrsCard.recentWindow; i++) {
-        c.recordReviewOutcome(again: i.isEven);
+        c.recordReviewOutcome(i.isEven ? SrsRating.again : SrsRating.good);
       }
-      expect(c.againHistory, '10101010');
+      expect(c.againHistory, '13131313');
       expect(c.recentAgains, 4);
-      c.recordReviewOutcome(again: false);
-      expect(c.againHistory, '01010100');
+      c.recordReviewOutcome(SrsRating.good);
+      expect(c.againHistory, '31313133');
       expect(c.recentAgains, 3);
       // The total is kept as it was.
       expect(c.lapses, 3);
     });
 
     test('a card is a leech at ${SrsCard.leechAgains} recent Agains', () {
-      expect(card(history: '00001110').isLeech, isFalse);
-      expect(card(history: '00011110').isLeech, isTrue);
+      expect(card(history: '00000110').isLeech, isFalse);
+      expect(card(history: '00001110').isLeech, isTrue);
+      expect(card(history: '111').isLeech, isTrue);
       expect(
-        card(history: '00011110').isLeech,
-        isTrue,
+        card(lapses: 12, history: '00000110').isLeech,
+        isFalse,
         reason: 'the total does not matter once there is a history',
       );
       final suspended = card(history: '1111')
@@ -79,6 +80,40 @@ void main() {
       final hidden = card(history: '1111')
         ..setStudyState(enabled: false, suspended: false);
       expect(hidden.isLeech, isFalse);
+    });
+
+    test('Hard neither adds to the right answers that end a leech nor starts '
+        'them again (#651)', () {
+      final c = card(history: '111');
+      for (final rating in [
+        SrsRating.good,
+        SrsRating.hard,
+        SrsRating.easy,
+        SrsRating.hard,
+        SrsRating.good,
+      ]) {
+        c.recordReviewOutcome(rating);
+      }
+      expect(c.againHistory, '11132423');
+      expect(c.recentAgains, 3);
+      expect(c.isLeech, isTrue);
+      expect(SrsCard.fromJson(c.toJson()).againHistory, '11132423');
+      expect(card(history: '11132333').isLeech, isFalse);
+      // Saved before the rating was: it wasn't Again, and counts as right.
+      expect(card(history: '11102300').isLeech, isFalse);
+      expect(card(history: '11102200').isLeech, isTrue);
+    });
+
+    test('a leech answered right ${SrsCard.leechRecovery} times in a row is '
+        'one no longer, until its next Again (#651)', () {
+      final c = card(history: '1011000');
+      expect(c.isLeech, isTrue);
+      c.recordReviewOutcome(SrsRating.good);
+      expect(c.recentAgains, 3);
+      expect(c.isLeech, isFalse);
+      c.recordReviewOutcome(SrsRating.again);
+      expect(c.againHistory, '01100031');
+      expect(c.isLeech, isTrue);
     });
 
     test('a card without a history starts from its total', () {
@@ -94,25 +129,28 @@ void main() {
       expect(card(lapses: 8).isLeech, isTrue);
     });
 
-    test('each review right takes an old lapse off, until it is no leech', () {
+    test('a leech from its old total leaves after ${SrsCard.leechRecovery} '
+        'right answers in a row', () {
       final c = card(lapses: 12);
       var reviews = 0;
       while (c.isLeech) {
-        c.recordReviewOutcome(again: false);
+        c.recordReviewOutcome(SrsRating.good);
         reviews++;
       }
-      expect(reviews, SrsCard.recentWindow - SrsCard.leechAgains + 1);
-      expect(c.recentAgains, SrsCard.leechAgains - 1);
-      // It comes back when it starts failing again: its old lapses are
-      // the first to go, so it takes ${SrsCard.leechAgains} new ones.
+      expect(reviews, SrsCard.leechRecovery);
+      // Once its old lapses are out of the window, it takes
+      // ${SrsCard.leechAgains} new ones to come back.
+      while (c.recentAgains > 0) {
+        c.recordReviewOutcome(SrsRating.good);
+      }
       for (var i = 1; i < SrsCard.leechAgains; i++) {
-        c.recordReviewOutcome(again: true);
+        c.recordReviewOutcome(SrsRating.again);
       }
       expect(c.isLeech, isFalse);
-      c.recordReviewOutcome(again: true);
+      c.recordReviewOutcome(SrsRating.again);
       expect(c.isLeech, isTrue);
 
-      final few = card(lapses: 2)..recordReviewOutcome(again: false);
+      final few = card(lapses: 2)..recordReviewOutcome(SrsRating.good);
       expect(few.recentAgains, 1);
     });
 
@@ -124,6 +162,7 @@ void main() {
       Map<String, dynamic> withHistory(Object? value) =>
           c.toJson()..['againHistory'] = value;
       expect(SrsCard.fromJson(withHistory('01x')).againHistory, isNull);
+      expect(SrsCard.fromJson(withHistory('015')).againHistory, isNull);
       expect(SrsCard.fromJson(withHistory(3)).againHistory, isNull);
       expect(
         SrsCard.fromJson(withHistory('1111000011')).againHistory,

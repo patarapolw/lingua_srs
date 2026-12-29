@@ -85,7 +85,9 @@ Each entry has:
 - the card, its word, direction and language;
 - the time, the rating and the kind of session;
 - the days since the last review, and the interval that was planned;
-- the card's schedule before and after, with which of its last 8 reviews were *Again*;
+- the card's schedule before and after, with the ratings of its last 8 reviews: `1` to `4`
+  for *Again*, *Hard*, *Good* and *Easy*, as the keys in a review, and `0` for an older review that
+  wasn't *Again*, whose rating wasn't saved;
 - how long it took to show the answer, and then to rate it;
 - how long the card's hint and notes were, and how many examples the word had, but not their text. A
   change shows that the word was worked on between two reviews.
@@ -93,6 +95,7 @@ Each entry has:
 Some entries need care in an analysis:
 
 - **Older entries** don't have the last 8 reviews, or the hint, notes and examples.
+- **The last 8 reviews** are the ones that count for [leeches](../leeches.md#the-rule-now).
 - **Repeats:** a card rated again in the same session is logged too, since FSRS learns from it. Its
   schedule doesn't change, and the entry has `"scheduled": false`.
 - **Undo** removes an entry, and rating a card again after going back updates it.

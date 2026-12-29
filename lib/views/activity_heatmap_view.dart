@@ -762,7 +762,8 @@ class _ActivityHeatmapViewState extends State<ActivityHeatmapView> {
                     Text(
                       'Cards answered Again in at least '
                       '${SrsCard.leechAgains} of their last '
-                      '${SrsCard.recentWindow} reviews may need a new '
+                      '${SrsCard.recentWindow} reviews, and not right '
+                      '${SrsCard.leechRecovery} times since, may need a new '
                       'approach.',
                       style: theme.textTheme.bodyMedium,
                     ),

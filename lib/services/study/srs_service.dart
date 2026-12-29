@@ -134,16 +134,18 @@ class SrsService {
   /// it becomes `learning`, due in [againDelay], with no lapse and its ease
   /// unchanged (#424).
   ///
-  /// Every review but a new card's first, relearning included, records
-  /// whether it was Again in [SrsCard.againHistory], which the leech list
-  /// reads (#565). Again on a card not learned yet ([isUnlearned]) is left
-  /// out too: failing a word a few times while first learning it is normal,
-  /// not a sign it needs a new approach.
+  /// Every review but a new card's first records its rating in
+  /// [SrsCard.againHistory], which the leech list reads (#565). Two kinds are
+  /// left out: Again on a card not learned yet ([isUnlearned]), as failing a
+  /// word a few times while first learning it is normal, not a sign it needs a
+  /// new approach; and any other rating while relearning, which follows every
+  /// Again and doesn't show that the card is remembered (#651).
   static void processReview(SrsCard card, SrsRating rating) {
     final now = DateTime.now();
     final wasNew = card.status == SrsStatus.isNew;
     final unlearned = isUnlearned(card);
-    final noLapse = isRelearning(card) || wasNew;
+    final relearning = isRelearning(card);
+    final noLapse = relearning || wasNew;
     card.lastReviewed = now;
     card.lastRating = rating;
     if (card.status == SrsStatus.isNew) card.introducedAt = now;
@@ -186,8 +188,9 @@ class SrsService {
         break;
     }
     final again = rating == SrsRating.again;
-    if (!wasNew && !(unlearned && again)) {
-      card.recordReviewOutcome(again: again);
+    final counts = again ? !unlearned : !wasNew && !relearning;
+    if (counts) {
+      card.recordReviewOutcome(rating);
     }
   }
 }

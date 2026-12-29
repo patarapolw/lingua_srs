@@ -65,7 +65,7 @@ void main() {
       );
       SrsService.processReview(card, SrsRating.again);
       expect(card.lapses, before.lapses + 1); // sanity: review did mutate
-      expect(card.againHistory, '01');
+      expect(card.againHistory, '31');
 
       record.restore();
       expectSameState(card, before);

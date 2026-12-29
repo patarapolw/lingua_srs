@@ -1223,7 +1223,11 @@ void main() {
         vocabularies: [
           // Lapsed often once, right in most of its latest reviews.
           word('learned', card('learned', 12, '10010000')),
+          // Enough Agains, but right 4 times since (#651).
+          word('recovered', card('recovered', 5, '01110000')),
           word('half', card('half', 4, '01011010')),
+          // Four answers since, but one is Hard, which isn't right.
+          word('hard', card('hard', 3, '01112333')),
           word('most', card('most', 6, '11101110')),
         ],
       ),
@@ -1235,15 +1239,17 @@ void main() {
       ),
     );
 
-    expect(find.text('Leeches (2)'), findsOneWidget);
+    expect(find.text('Leeches (3)'), findsOneWidget);
     expect(
       find.text(
-        'Cards answered Again in at least 4 of their last 8 reviews may need '
-        'a new approach.',
+        'Cards answered Again in at least 3 of their last 8 reviews, and not '
+        'right 4 times since, may need a new approach.',
       ),
       findsOneWidget,
     );
     expect(find.text('learned'), findsNothing);
+    expect(find.text('recovered'), findsNothing);
+    expect(find.text('hard'), findsOneWidget);
     expect(find.text('Again 4 of last 8'), findsOneWidget);
     expect(find.text('Again 6 of last 8'), findsOneWidget);
     // The most recent Agains first.

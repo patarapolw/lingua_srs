@@ -64,11 +64,22 @@ Flutter app (Dart, `provider` state management). See [README.md](README.md) for 
 - Never edit files in the pub cache (`~/.pub-cache`, or `%LOCALAPPDATA%\Pub\Cache` on Windows). Nothing in git shows the edit, CI and other machines don't have it, and it can break builds in ways that are hard to trace. For example, a `[lib] name` added to super_native_extensions' `Cargo.toml` misnamed its Android library (#255). Fix dependency problems in `pubspec.yaml` instead (a version constraint or `dependency_overrides`, with a comment saying why), and restore an edited cache with `dart pub cache repair`.
 - Don't commit secrets. Real values go in the git-ignored `env.json`, `worker/.dev.vars` and `worker/wrangler.jsonc`, or in `wrangler secret put`; commit only the `*.example*` files. GitGuardian scans every PR as a GitHub App, outside `ci.yml`. If it flags a real secret, revoke the secret at its provider; removing it from the branch is not enough.
 - Track bugs and planned work in GitHub Issues, not in the repo. Reference the issue in PRs (e.g. "Fixes #92")
+- An issue describes what is on `main`, never what is ahead of it. A decision counts once its code is
+  merged: until then it goes in the PR, and the issue is updated after the merge. For example, #651
+  gets a new leech rule only when the rule is on `main`. An issue can still propose work or ask
+  questions, as long as it doesn't present them as decided.
 - #12 is the open issue for support of languages, and stays open:
   - **What goes there:** where a language stands after a larger change, a decision about a language and its reason, and open questions, such as whether a feature suits other languages. Say which are decided, planned or neither.
   - **What doesn't:** a bug or a piece of work that can be finished gets an issue of its own, and what the app does today goes in the docs above. A PR about a language says "Part of #12" when no issue of its own fits, never "Fixes #12".
   - **Comments:** not one for each PR. Ask the person before posting, and correct or add to your earlier comment on the same subject rather than post another. Its checkboxes are the person's.
 - Write a PR description with the headings of `.github/pull_request_template.md` (`## Changes`, `## Tests`, `## Manual checks`) and follow its comments, but don't copy the comments in. GitHub fills in the template only for PRs opened in its web UI, not for PRs made through the API. A docs-only or wording-only PR needs only `## Changes`; drop the other headings rather than writing "None" under them. A change to tests or to `web_test/` is code, not docs, and keeps `## Tests`.
+- Open a PR as a draft while the person still has something to decide about it, such as a rule or
+  number they haven't agreed to (a leech rule, #651) or a UI choice. Say in the session what is left
+  to decide. Passing CI doesn't settle it: the person marks the PR ready, or asks for it. Don't call a
+  draft ready to merge.
+- Judge a change the person suggests by whether it is right, not by what is already done. An open PR,
+  passing CI, a small effect today or "it can be done later" are not reasons against it. If it does
+  have a real cost, name the cost once and let the person choose.
 - PRs are squash-merged, and the squash commit's message is the PR's description, so the description becomes part of `main`'s history. Keep in it only what describes the change: what it fixes, *Changes*, *Tests*, and the *Manual checks* to tick before merging. Put the rest in a PR comment: sample data for the manual checks, open questions for the person or for a later session, follow-ups for other PRs and issues, and checks that can only be done after the merge, such as on the live web demo after it deploys (as unticked boxes, in a comment that says when to do them). When a question is answered or a plan changes, update the description before the merge so it matches the code.
 - Manual checks in a PR are done on Android only. Releases are Android APKs and, from v1.1.0, a Windows zip, on GitHub Releases. In a PR description, give unticked boxes only for checks on Android, on the web version, or on no particular platform.
   - **Windows** is released from v1.1.0 (#483), but checked in batches before a release, not on each PR. When a change could affect it, say so in one line without a checkbox, and add the check to the *Windows* list of the open desktop batch issue (#300), linking the PR.
