@@ -121,7 +121,14 @@ A person can't time a frame by eye, but the performance log can (`PERF_LOG`, doc
 
 - Before starting work on an issue or PR, say in a line or two whether it can or should be done in a cloud session instead, and let the person choose.
   - **Fits a cloud session:** anything whose checks CI covers. A cloud session pushes a PR, and CI runs on it: `ci.yml`, plus `desktop.yml` when platform code changes. So not having Flutter doesn't rule a task out.
-  - **Needs a local session:** the running app, profiling, a device, the person's data, or problems with the local SDK or pub cache.
+  - **Needs a local session:** the running app, profiling, a device, the person's library or backups,
+    or problems with the local SDK or pub cache.
+  - **Exported logs can go to a cloud session:** before asking for the phone to be connected,
+    consider whether an exported review, question or performance log is enough
+    (docs/features/backup.md, *Logs for developers*). The person attaches it to the session. Keep
+    it outside the checkout, never commit it, and post only counts from it. The review log has
+    word ids but no words, so a check that needs the words finishes locally. The question log can
+    name words, in the AI's questions: say so before asking for it.
   - **Suggest a local session for UI the web demo doesn't have:** sync screens, and anything else the web build leaves out or Android draws itself (the keyboard, system dialogs, the share sheet). A cloud session can't screenshot them, so the person only sees the layout after a phone build. Say so before starting, and let the person choose; logic and tests behind those screens still fit a cloud session. AI screens (an AI chat, Recent Discussions, AI settings, the AI buttons in the word editor) are in the web demo since #443, so a cloud session can and should screenshot them (see *Cloud sessions*).
   - When a task is mixed, say which part fits where.
 - A worktree that Claude Code makes gets the git-ignored files listed in `.worktreeinclude` (`env.json`, Android's `local.properties`, `key.properties` and a keystore in `android/app/`, and the Worker's `wrangler.jsonc` and `.dev.vars`), so it can build the Android app and the Worker. In the worktree, run `flutter pub get`, and `npm ci` in `worker/`, first. When a new git-ignored file is needed to build, add it to `.worktreeinclude`.
