@@ -11,12 +11,17 @@ mixin _AiArea on _AppProviderState {
     try {
       return await call();
     } on DeepSeekException catch (error) {
-      if (error.isAuthError && !_deepSeekKeyRejected) {
-        _deepSeekKeyRejected = true;
-        notifyListeners();
-      }
+      noteAiError(error);
       rethrow;
     }
+  }
+
+  /// Notes that a request to the AI failed with [error]: a key DeepSeek
+  /// rejected isn't used by the AI helpers until it is saved again.
+  void noteAiError(DeepSeekException error) {
+    if (!error.isAuthError || _deepSeekKeyRejected) return;
+    _deepSeekKeyRejected = true;
+    notifyListeners();
   }
 
   /// The words of [section], a lesson's `## Vocabulary` section, as an AI

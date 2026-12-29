@@ -84,6 +84,68 @@ void main() {
       client.close();
     });
 
+    /// The pieces of an answer streamed as [events], and how it ended.
+    Future<({List<String> chunks, Object? error})> reply(
+      List<String> events,
+    ) async {
+      final client = MockClient(
+        (_) async =>
+            http.Response([for (final e in events) 'data: $e\n\n'].join(), 200),
+      );
+      addTearDown(client.close);
+      final chunks = <String>[];
+      try {
+        await DeepSeekService.replyStream(
+          apiKey: 'test-key',
+          messages: const [
+            AiDiscussionMessage(role: 'user', content: 'Question'),
+          ],
+          client: client,
+        ).forEach(chunks.add);
+      } catch (error) {
+        return (chunks: chunks, error: error);
+      }
+      return (chunks: chunks, error: null);
+    }
+
+    String event(String content, [String? finishReason]) => jsonEncode({
+      'choices': [
+        {
+          'delta': {'content': content},
+          'finish_reason': finishReason,
+        },
+      ],
+    });
+
+    test('an answer the connection cut short is an error', () async {
+      final result = await reply([event('It means ')]);
+      expect(result.chunks, ['It means ']);
+      expect(result.error, isA<DeepSeekException>());
+      expect(result.error, isNot(isA<DeepSeekTruncatedException>()));
+      expect('${result.error}', contains('connection closed'));
+    });
+
+    test('an answer with a finish reason is whole without [DONE]', () async {
+      final result = await reply([event('It means '), event('it.', 'stop')]);
+      expect(result.chunks, ['It means ', 'it.']);
+      expect(result.error, isNull);
+    });
+
+    test('an answer at the token limit is reported as truncated', () async {
+      final result = await reply([event('It means ', 'length'), '[DONE]']);
+      expect(result.chunks, ['It means ']);
+      expect(result.error, isA<DeepSeekTruncatedException>());
+    });
+
+    test('an answer DeepSeek had no room for is an error', () async {
+      final result = await reply([
+        event('It ', 'insufficient_system_resource'),
+        '[DONE]',
+      ]);
+      expect(result.error, isA<DeepSeekException>());
+      expect('${result.error}', contains('too busy'));
+    });
+
     test('persists API key and saved conversation threads', () async {
       SharedPreferences.setMockInitialValues({});
 

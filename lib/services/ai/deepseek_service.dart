@@ -19,6 +19,10 @@ class DeepSeekService {
     '/chat/completions',
   );
 
+  /// The answer to [messages], in the pieces it arrives in. Throws if it ends
+  /// before DeepSeek says it is finished, so part of an answer isn't taken for
+  /// all of it; for one that reached the token limit, that is a
+  /// [DeepSeekTruncatedException] after its last piece.
   static Stream<String> replyStream({
     required String apiKey,
     required List<AiDiscussionMessage> messages,
@@ -58,6 +62,8 @@ class DeepSeekService {
       }
 
       var receivedContent = false;
+      var done = false;
+      String? finishReason;
       await for (final line
           in response.stream
               .transform(utf8.decoder)
@@ -66,7 +72,10 @@ class DeepSeekService {
         if (!line.startsWith('data:')) continue;
         final data = line.substring(5).trim();
         if (data.isEmpty) continue;
-        if (data == '[DONE]') break;
+        if (data == '[DONE]') {
+          done = true;
+          break;
+        }
 
         final decoded = jsonDecode(data);
         if (decoded is! Map<String, dynamic>) {
@@ -89,11 +98,25 @@ class DeepSeekService {
           receivedContent = true;
           yield content;
         }
+        if (choices.first['finish_reason'] case final String reason) {
+          finishReason = reason;
+        }
       }
 
+      if (finishReason == 'insufficient_system_resource') {
+        throw const DeepSeekException(
+          'DeepSeek was too busy to finish its answer.',
+        );
+      }
+      if (!done && finishReason == null) {
+        throw const DeepSeekException(
+          'The connection closed before the answer was finished.',
+        );
+      }
       if (!receivedContent) {
         throw const FormatException('DeepSeek returned an empty answer.');
       }
+      if (finishReason == 'length') throw const DeepSeekTruncatedException();
     } finally {
       if (client == null) requestClient.close();
     }
@@ -167,7 +190,7 @@ class DeepSeekException implements Exception {
   String toString() => message;
 }
 
-/// The answer hit max_tokens, so its JSON is cut off.
+/// The answer hit the token limit, so it is cut off.
 class DeepSeekTruncatedException extends DeepSeekException {
   const DeepSeekTruncatedException()
     : super(
