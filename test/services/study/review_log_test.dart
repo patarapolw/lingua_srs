@@ -3,34 +3,45 @@ import 'dart:convert';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lingua_srs/models/review_log_entry.dart';
 import 'package:lingua_srs/models/srs_card.dart';
+import 'package:lingua_srs/models/vocab_item.dart';
 import 'package:lingua_srs/services/study/review_log.dart';
 
 void main() {
-  ReviewCardState state(int interval, {double ease = 2.5, int lapses = 0}) =>
-      ReviewCardState(
-        status: SrsStatus.review,
-        interval: interval,
-        repetitions: 2,
-        ease: ease,
-        lapses: lapses,
-        due: DateTime.utc(2026, 12, 1),
-      );
+  ReviewCardState state(
+    int interval, {
+    double ease = 2.5,
+    int lapses = 0,
+    String? againHistory,
+  }) => ReviewCardState(
+    status: SrsStatus.review,
+    interval: interval,
+    repetitions: 2,
+    ease: ease,
+    lapses: lapses,
+    due: DateTime.utc(2026, 12, 1),
+    againHistory: againHistory,
+  );
 
-  ReviewLogEntry entry(DateTime at, {SrsRating rating = SrsRating.good}) =>
-      ReviewLogEntry(
-        at: at,
-        cardId: 'v-apple_targetToNative',
-        wordId: 'v-apple',
-        direction: CardDirection.targetToNative,
-        language: 'ko',
-        rating: rating,
-        session: ReviewSessionKind.review,
-        lastReviewed: at.subtract(const Duration(days: 7, hours: 12)),
-        before: state(6),
-        after: state(15),
-        thinkMs: 2400,
-        answerMs: 900,
-      );
+  ReviewLogEntry entry(
+    DateTime at, {
+    SrsRating rating = SrsRating.good,
+    String? againHistory,
+    ReviewHelp? help,
+  }) => ReviewLogEntry(
+    at: at,
+    cardId: 'v-apple_targetToNative',
+    wordId: 'v-apple',
+    direction: CardDirection.targetToNative,
+    language: 'ko',
+    rating: rating,
+    session: ReviewSessionKind.review,
+    lastReviewed: at.subtract(const Duration(days: 7, hours: 12)),
+    before: state(6, againHistory: againHistory),
+    after: state(15),
+    thinkMs: 2400,
+    answerMs: 900,
+    help: help,
+  );
 
   test('exports one JSON object per line, oldest first, with the documented '
       'fields', () {
@@ -82,6 +93,46 @@ void main() {
       ).toJson(),
       saved.toJson(),
     );
+  });
+
+  test('keeps the Again history and the help for comparing leech rules '
+      '(#651), and entries without them still read', () {
+    final saved = entry(
+      DateTime.utc(2026, 12, 2, 9),
+      againHistory: '0110',
+      help: const ReviewHelp(hint: 5, notes: 12, examples: 2),
+    ).rerated(SrsRating.again, state(0, againHistory: '01101'));
+    final json = jsonDecode(jsonEncode(saved.toJson())) as Map<String, dynamic>;
+
+    expect((json['before'] as Map)['againHistory'], '0110');
+    expect((json['after'] as Map)['againHistory'], '01101');
+    expect(json['help'], {'hint': 5, 'notes': 12, 'examples': 2});
+    expect(ReviewLogEntry.fromJson(json).toJson(), saved.toJson());
+
+    (json['before'] as Map).remove('againHistory');
+    json.remove('help');
+    final older = ReviewLogEntry.fromJson(json);
+    expect(older.before!.againHistory, isNull);
+    expect(older.help, isNull);
+  });
+
+  test('the help is the sizes of what the card shows, never the text', () {
+    final word = VocabItem(targetWord: '사과', translation: 'apple', pos: '')
+      ..sentenceIds = ['s1', 's2'];
+    word.cardTargetToNative
+      ..frontHint = ' fruit '
+      ..backNotes = 'red';
+
+    expect(ReviewHelp.of(word, word.cardTargetToNative).toJson(), {
+      'hint': 5,
+      'notes': 3,
+      'examples': 2,
+    });
+    expect(ReviewHelp.of(word, word.cardNativeToTarget).toJson(), {
+      'hint': 0,
+      'notes': 0,
+      'examples': 2,
+    });
   });
 
   group('an imported entry (#426)', () {

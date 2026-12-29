@@ -134,6 +134,9 @@ void main() {
     tester,
   ) async {
     final provider = await openSession(tester);
+    for (final word in provider.lessons.single.vocabularies) {
+      word.cardTargetToNative.backNotes = 'a note';
+    }
 
     await tester.tap(find.textContaining('Show Answer'));
     await tester.pumpAndSettle();
@@ -156,6 +159,7 @@ void main() {
     expect(entry.after.interval, 1);
     expect(entry.thinkMs, isNotNull);
     expect(entry.answerMs, isNotNull);
+    expect(entry.help!.toJson(), {'hint': 0, 'notes': 6, 'examples': 0});
   });
 
   testWidgets('re-rating an answered card changes its entry', (tester) async {

@@ -61,6 +61,7 @@ mixin _RatingArea on _StudyViewStateBase {
           ? null
           : answer.difference(front).inMilliseconds,
       answerMs: answer == null ? null : now.difference(answer).inMilliseconds,
+      help: ReviewHelp.of(item.vocab, item.card),
     );
   }
 
