@@ -277,7 +277,7 @@ void main() {
     testWidgets('a row with an old date does not overflow on a phone', (
       tester,
     ) async {
-      // Old dates print as 1/10/2026, which the test font draws wider than a
+      // Old dates print as 10 Jan 2026, which the test font draws wider than a
       // narrow trailing slot; the date must not have to fit there.
       final (provider, _) = await loadedProvider(
         tester,
@@ -292,7 +292,7 @@ void main() {
 
       expect(tester.takeException(), isNull);
       expect(title('사과'), findsOneWidget);
-      expect(find.text('1/10/2026'), findsNWidgets(3));
+      expect(find.text('10 Jan 2026'), findsNWidgets(3));
     });
 
     testWidgets('has no clear button while the box is empty', (tester) async {
@@ -344,6 +344,7 @@ void main() {
       String targetWord = '사과',
       String translation = 'apple',
       Lesson? lesson,
+      Size size = const Size(1200, 2400),
     }) async {
       await pumpWith(
         tester,
@@ -366,6 +367,7 @@ void main() {
             ),
           ),
         ),
+        size: size,
       );
       await tester.tap(find.text('open'));
       await tester.pumpAndSettle();
@@ -386,7 +388,7 @@ void main() {
       await openDialog(tester, provider, 'v-apple:new');
 
       expect(find.text('Earlier discussions'), findsOneWidget);
-      expect(find.text('Same word'), findsOneWidget);
+      expect(find.text('Same word · 10 Jan 2026'), findsOneWidget);
       // The dialog header says the same, so look inside the tile.
       expect(
         find.descendant(
@@ -407,7 +409,7 @@ void main() {
       await openDialog(tester, provider, 'v-apple:new');
 
       expect(find.text('Earlier discussions'), findsOneWidget);
-      expect(find.text('Same meaning'), findsOneWidget);
+      expect(find.text('Same meaning · 10 Jan 2026'), findsOneWidget);
       expect(find.text('애플 — apple'), findsOneWidget);
     });
 
@@ -419,10 +421,42 @@ void main() {
 
       await openDialog(tester, provider, 'v-apple:new');
 
-      final same = tester.getTopLeft(find.text('Same word')).dy;
-      final meaning = tester.getTopLeft(find.text('Same meaning')).dy;
+      final same = tester.getTopLeft(find.text('Same word · 10 Jan 2026')).dy;
+      final meaning = tester
+          .getTopLeft(find.text('Same meaning · 10 Jan 2026'))
+          .dy;
       expect(same, lessThan(meaning));
     });
+
+    for (final size in const [
+      Size(360, 640),
+      Size(750, 832),
+      Size(832, 750),
+      Size(1440, 900),
+    ]) {
+      testWidgets('at ${size.width.toInt()} × ${size.height.toInt()}, the '
+          'date is whole and leaves the title its width', (tester) async {
+        final (provider, _) = await loadedProvider(
+          tester,
+          discussions: {'v-twin:old': related},
+        );
+        await openDialog(tester, provider, 'v-apple:new', size: size);
+
+        expect(tester.takeException(), isNull);
+        final label = find.text('Same meaning · 10 Jan 2026');
+        await tester.ensureVisible(label);
+        await tester.pumpAndSettle();
+        final rect = tester.getRect(label);
+        final tile = tester.getRect(
+          find.ancestor(of: label, matching: find.byType(ListTile)),
+        );
+        expect(rect.left, greaterThanOrEqualTo(tile.left));
+        expect(rect.right, lessThanOrEqualTo(tile.right));
+        final heading = tester.getRect(find.text('애플 — apple'));
+        expect(rect.top, greaterThanOrEqualTo(heading.bottom));
+        expect(heading.left, rect.left);
+      });
+    }
 
     testWidgets('does not list an unrelated word', (tester) async {
       final (provider, _) = await loadedProvider(
@@ -717,9 +751,9 @@ void main() {
     ) async {
       await chatWithPanel(tester);
 
-      expect(inSheet(find.text('Same word')), findsOneWidget);
+      expect(inSheet(find.text('Same word · 10 Jan 2026')), findsOneWidget);
       expect(inSheet(find.text('Why 사과 and not 능금?')), findsOneWidget);
-      expect(inSheet(find.text('Same meaning')), findsOneWidget);
+      expect(inSheet(find.text('Same meaning · 10 Jan 2026')), findsOneWidget);
       expect(inSheet(find.text('애플 — apple')), findsOneWidget);
       // Another word that only mentions it comes after, unlabelled.
       expect(inSheet(find.text('Compare with 사과 please')), findsOneWidget);
@@ -739,7 +773,9 @@ void main() {
       expect(inSheet(find.text('How is 학교 used?')), findsOneWidget);
       expect(inSheet(find.text('Compare with 사과 please')), findsOneWidget);
       expect(inSheet(find.text('Is 애플 a loanword?')), findsNothing);
-      expect(inSheet(find.text('Same word')), findsNothing);
+      expect(inSheet(find.textContaining('Same word')), findsNothing);
+      // With no reason to give, the line is the date alone.
+      expect(inSheet(find.text('10 Jan 2026')), findsNWidgets(2));
     });
 
     testWidgets('clearing the search lists every other discussion', (
