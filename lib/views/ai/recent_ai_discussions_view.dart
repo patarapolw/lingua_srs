@@ -7,6 +7,7 @@ import 'package:provider/provider.dart';
 import '../../widgets/language_selector.dart';
 import '../../providers/app_provider.dart';
 import '../../services/ai/ai_discussion_search.dart';
+import '../../services/day_label.dart';
 import '../../widgets/emphasis_text.dart';
 import '../../widgets/swipe_actions.dart';
 import 'ai_discussion_dialog.dart';
@@ -265,15 +266,9 @@ class _DiscussionCard extends StatelessWidget {
 
   String _formatUpdatedAt(DateTime? updatedAt) {
     if (updatedAt == null) return 'Saved';
-    final date = updatedAt.toLocal();
     final now = DateTime.now();
-    final today = DateTime(now.year, now.month, now.day);
-    final dateDay = DateTime(date.year, date.month, date.day);
-    final dayDifference = today.difference(dateDay).inDays;
-    if (dayDifference == 0) {
-      return '${date.hour.toString().padLeft(2, '0')}:${date.minute.toString().padLeft(2, '0')}';
-    }
-    if (dayDifference == 1) return 'Yesterday';
-    return '${date.month}/${date.day}/${date.year}';
+    if (!isSameDay(updatedAt, now)) return dayLabel(updatedAt, now);
+    final date = updatedAt.toLocal();
+    return '${date.hour.toString().padLeft(2, '0')}:${date.minute.toString().padLeft(2, '0')}';
   }
 }

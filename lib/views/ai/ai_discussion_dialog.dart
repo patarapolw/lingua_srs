@@ -22,6 +22,7 @@ import '../../services/ai/suggested_question_taps.dart';
 import '../../services/ai/suggested_vocabulary_hints.dart';
 import '../../services/ai/typed_questions.dart';
 import '../../services/ai/word_ai_prompt.dart';
+import '../../services/day_label.dart';
 import '../../services/yaml_parser_service.dart';
 import '../../widgets/ai/ai_discussion_suggestion_tile.dart';
 import '../../widgets/ai/ai_question_chip.dart';
@@ -1403,6 +1404,41 @@ class _AiDiscussionDialogState extends State<AiDiscussionDialog> {
     } catch (_) {}
   }
 
+  /// [message], the one at [index], under a line with its day when it is the
+  /// first of that day (#660). A message saved without a time gets no line, and
+  /// the next one with a time is compared with the last that had one.
+  Widget _underItsDay(
+    List<AiDiscussionMessage> messages,
+    int index,
+    Widget message,
+  ) {
+    final time = messages[index].createdAt;
+    if (time == null) return message;
+    for (var i = index - 1; i >= 0; i--) {
+      final earlier = messages[i].createdAt;
+      if (earlier == null) continue;
+      if (isSameDay(earlier, time)) return message;
+      break;
+    }
+    final theme = Theme.of(context);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Padding(
+          padding: const EdgeInsets.only(bottom: 10),
+          child: Text(
+            dayLabel(time, DateTime.now()),
+            textAlign: TextAlign.center,
+            style: theme.textTheme.labelSmall?.copyWith(
+              color: theme.colorScheme.onSurfaceVariant,
+            ),
+          ),
+        ),
+        message,
+      ],
+    );
+  }
+
   /// A chip for an offered [question]. One the learner typed before has the
   /// [typedId] it is kept under, and can be removed.
   /// [position] is its place among the chips, for the question-offer log.
@@ -1718,25 +1754,33 @@ class _AiDiscussionDialogState extends State<AiDiscussionDialog> {
                                   : _answer(message.content),
                             );
                             if (!isUser || _readOnly) {
-                              return Align(
-                                alignment: isUser
-                                    ? Alignment.centerRight
-                                    : Alignment.centerLeft,
-                                child: bubble,
+                              return _underItsDay(
+                                messages,
+                                index,
+                                Align(
+                                  alignment: isUser
+                                      ? Alignment.centerRight
+                                      : Alignment.centerLeft,
+                                  child: bubble,
+                                ),
                               );
                             }
-                            return Row(
-                              mainAxisAlignment: MainAxisAlignment.end,
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                _askAgainButton(
-                                  message.content,
-                                  unanswered:
-                                      unanswered &&
-                                      index == messages.length - 1,
-                                ),
-                                Flexible(child: bubble),
-                              ],
+                            return _underItsDay(
+                              messages,
+                              index,
+                              Row(
+                                mainAxisAlignment: MainAxisAlignment.end,
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  _askAgainButton(
+                                    message.content,
+                                    unanswered:
+                                        unanswered &&
+                                        index == messages.length - 1,
+                                  ),
+                                  Flexible(child: bubble),
+                                ],
+                              ),
                             );
                           },
                         ),

@@ -158,6 +158,9 @@ or 사기 (詐欺) *fraud* and 사기 (士氣) *morale*.
 Each word and each lesson has one chat, saved on the device. A word's chat is the same for all of
 its sentences. If you [merge words](merging.md), their chats are joined.
 
+A line in a chat names the day its messages were sent: *Today*, *Yesterday* or a date such as
+*12 Oct 2026*. The lists of chats below show the day of each chat's last message.
+
 ### Recent Discussions
 
 The **Recent Discussions** tab (*Discussions* on a phone) lists every chat, the latest first. Search

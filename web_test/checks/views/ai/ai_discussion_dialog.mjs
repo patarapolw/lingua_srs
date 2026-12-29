@@ -1,6 +1,6 @@
 // Asking a question again in an AI chat
 // (lib/views/ai/ai_discussion_dialog.dart): a question whose request failed,
-// and one that was answered.
+// and one that was answered. And the days a chat's messages were sent.
 
 import { expect, fill } from '../../../support/app.mjs';
 
@@ -58,20 +58,22 @@ async function fits(app) {
   expect(cut.length === 0, `past the screen's edge:\n  ${cut.join('\n  ')}`);
 }
 
-/// Opens the word editor on 行.
-async function openWord(app) {
+/// Opens the word editor on 行, or on another [word] of the part of speech
+/// [pos].
+async function openWord(app, { word = '行', pos = 'kanji' } = {}) {
   await app.tap('Language:');
   await app.tap(/Japanese/, { role: 'menuitem', settle: 1500 });
   await app.tap(/^Vocab/, { role: 'tab', settle: 700 });
-  const chip = app.page.getByRole('checkbox', { name: 'kanji', exact: true });
+  const chip = app.page.getByRole('checkbox', { name: pos, exact: true });
   if (app.touch) await chip.tap();
   else await chip.click();
   await app.page.waitForTimeout(800);
   // A button on a phone, only a label beside the rail.
-  const word = app.button(/^行/).or(app.page.getByLabel(/^行/)).first();
-  await word.waitFor({ timeout: 10000 });
-  if (app.touch) await word.tap();
-  else await word.click();
+  const name = new RegExp(`^${word}`);
+  const row = app.button(name).or(app.page.getByLabel(name)).first();
+  await row.waitFor({ timeout: 10000 });
+  if (app.touch) await row.tap();
+  else await row.click();
   await app.page.waitForTimeout(1200);
 }
 
@@ -153,11 +155,61 @@ async function keyRejected(app) {
   await fits(app);
 }
 
+/// Asks about 行 on three days, then shows the day lines of its chat, its date
+/// among the Earlier and Related discussions of 行く, and in Recent Discussions.
+async function days(app) {
+  const at = (days, time) => {
+    const date = new Date(Date.now() - days * 24 * 60 * 60 * 1000);
+    date.setHours(...time, 0, 0);
+    return date;
+  };
+  const dates = [at(78, [9, 14]), at(1, [20, 30]), at(0, [0, 5])];
+  await fakeDeepSeek(app);
+  await saveKey(app);
+  await openWord(app);
+  await app.page.clock.setFixedTime(dates[0]);
+  await ask(app);
+  await app.tap('Retry', { settle: 2000 });
+  for (const date of dates.slice(1)) {
+    await app.page.clock.setFixedTime(date);
+    await app.button('Ask again').waitFor({ timeout: 5000 });
+    await app.button('Ask again').click();
+    await app.page.waitForTimeout(800);
+    await app.tap('Send question', { settle: 2500 });
+  }
+  await app.shot('latest');
+  await fits(app);
+  await app.scroll(-3000);
+  await app.shot('first');
+  await fits(app);
+  await app.tap('Close', { settle: 1000 });
+  await app.tap('Cancel', { settle: 1000 });
+
+  // Later on, so that the lists show a date and not *Today*.
+  await app.page.clock.setFixedTime(at(-40, [12, 0]));
+  await openWord(app, { word: '行く', pos: 'verbs' });
+  await app.tap('More word actions');
+  await app.tap('Ask AI', { role: 'menuitem', settle: 1200 });
+  await app.shot('earlier');
+  await fits(app);
+  await app.tap('Related discussions', { settle: 1200 });
+  await app.shot('related');
+  await fits(app);
+  await app.page.keyboard.press('Escape');
+  await app.page.waitForTimeout(800);
+  await app.tap('Close', { settle: 1000 });
+  await app.tap('Cancel', { settle: 1000 });
+  await app.tap(/Discussions/, { role: 'tab', settle: 1000 });
+  await app.shot('recent');
+  await fits(app);
+}
+
 export const checks = Object.fromEntries(
   ['phone', 'fold', 'fold-side', 'desktop'].flatMap((size) =>
     ['', 'dark-'].flatMap((dark) => [
       [`${size}-${dark}ai-ask-again`, askAgain],
       [`${size}-${dark}ai-key-rejected`, keyRejected],
+      [`${size}-${dark}ai-days`, days],
     ]),
   ),
 );

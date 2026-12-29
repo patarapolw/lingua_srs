@@ -57,6 +57,17 @@ class _FakeAudioService extends ChangeNotifier implements AudioService {
   dynamic noSuchMethod(Invocation invocation) => Future<void>.value();
 }
 
+/// Has one chat, whose messages are kept as they are: a provider dates one
+/// added without a time.
+class _ProviderWithChat extends AppProvider {
+  _ProviderWithChat(this.messages);
+
+  final List<AiDiscussionMessage> messages;
+
+  @override
+  List<AiDiscussionMessage> getAiDiscussion(String discussionId) => messages;
+}
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   setUp(setUpSecretStorage);
@@ -86,13 +97,16 @@ void main() {
   });
 
   /// A loaded provider with an API key and one Korean word, 사과.
-  Future<AppProvider> loadedProvider(WidgetTester tester) async {
+  Future<AppProvider> loadedProvider(
+    WidgetTester tester, {
+    AppProvider Function() create = AppProvider.new,
+  }) async {
     SharedPreferences.setMockInitialValues({
       'lingua_srs_windows_legacy_migration_complete': true,
       'lingua_srs_lessons': '[]',
       'lingua_srs_sentences': '[]',
     });
-    final provider = AppProvider();
+    final provider = create();
     addTearDown(provider.dispose);
     for (var i = 0; i < 100 && provider.isLoading; i++) {
       await tester.runAsync(
@@ -1285,6 +1299,155 @@ vocabulary:
           expect(button.bottom, lessThanOrEqualTo(bubble.bottom));
           expect(bubble.right, lessThanOrEqualTo(size.width));
         }
+      });
+    }
+  });
+
+  group('the day of the messages (#660)', () {
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    final yesterday = DateTime(now.year, now.month, now.day - 1, 12);
+    final old = DateTime(2025, 10, 12, 9, 14);
+
+    AiDiscussionMessage message(String content, DateTime? time) =>
+        AiDiscussionMessage(
+          role: content.endsWith('?') ? 'user' : 'assistant',
+          content: content,
+          createdAt: time,
+        );
+
+    /// Opens the chat with [messages].
+    Future<void> openWith(
+      WidgetTester tester,
+      List<AiDiscussionMessage> messages, {
+      Size size = const Size(1200, 2400),
+    }) async {
+      final provider = await loadedProvider(
+        tester,
+        create: () => _ProviderWithChat(messages),
+      );
+      await openDialog(tester, provider, size: size);
+    }
+
+    /// The chat's day lines and messages, from top to bottom.
+    List<String> shown(WidgetTester tester) {
+      final texts = [
+        for (final element in find.byType(RichText).evaluate())
+          (element.widget as RichText).text.toPlainText(),
+        for (final element in find.byType(EditableText).evaluate())
+          (element.widget as EditableText).controller.text,
+      ];
+      final wanted = RegExp(r'^([QA]\d[?.]|Today|Yesterday|\d+ \w{3} \d{4})$');
+      final found = {
+        for (final text in texts.map((t) => t.trim()))
+          if (wanted.hasMatch(text)) text,
+      };
+      final placed = [
+        for (final text in found)
+          for (final element in find.text(text).evaluate())
+            (
+              tester
+                  .getTopLeft(find.byElementPredicate((e) => e == element))
+                  .dy,
+              text,
+            ),
+      ]..sort((a, b) => a.$1.compareTo(b.$1));
+      return [
+        for (final (i, entry) in placed.indexed)
+          if (i == 0 || placed[i - 1] != entry) entry.$2,
+      ];
+    }
+
+    testWidgets('a line names each day once, above its first message', (
+      tester,
+    ) async {
+      await openWith(tester, [
+        message('Q1?', old),
+        message('A1.', old.add(const Duration(minutes: 1))),
+        message('Q2?', old.add(const Duration(hours: 5))),
+        message('A2.', old.add(const Duration(hours: 5))),
+        message('Q3?', yesterday),
+        message('A3.', yesterday),
+        message('Q4?', today),
+        message('A4.', today),
+      ]);
+
+      expect(shown(tester), [
+        '12 Oct 2025',
+        'Q1?',
+        'A1.',
+        'Q2?',
+        'A2.',
+        'Yesterday',
+        'Q3?',
+        'A3.',
+        'Today',
+        'Q4?',
+        'A4.',
+      ]);
+    });
+
+    testWidgets('messages without a time have no line, and do not repeat the '
+        'one of their day', (tester) async {
+      await openWith(tester, [
+        message('Q1?', null),
+        message('A1.', null),
+        message('Q2?', old),
+        message('A2.', null),
+        message('Q3?', old),
+      ]);
+
+      expect(shown(tester), ['Q1?', 'A1.', '12 Oct 2025', 'Q2?', 'A2.', 'Q3?']);
+    });
+
+    for (final size in const [
+      Size(360, 640),
+      Size(750, 832),
+      Size(832, 750),
+      Size(1440, 900),
+    ]) {
+      testWidgets('at ${size.width.toInt()} × ${size.height.toInt()}, the line '
+          'is centred on one line, and messages keep their sides', (
+        tester,
+      ) async {
+        tester.platformDispatcher.textScaleFactorTestValue = 1.3;
+        addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+        await openWith(tester, [
+          message('Q1?', old),
+          message('A1.', old),
+        ], size: size);
+
+        expect(tester.takeException(), isNull);
+        final list = tester.getRect(find.byType(ListView));
+        final day = find.text('12 Oct 2025');
+        await tester.dragUntilVisible(
+          day,
+          find.byType(ListView),
+          const Offset(0, 100),
+        );
+        await tester.pumpAndSettle();
+        final paragraph = tester.renderObject<RenderParagraph>(
+          find.descendant(of: day, matching: find.byType(RichText)),
+        );
+        expect(tester.getRect(day).center.dx, closeTo(list.center.dx, 1));
+        expect(
+          paragraph
+              .getBoxesForSelection(
+                const TextSelection(baseOffset: 0, extentOffset: 11),
+              )
+              .map((box) => box.top)
+              .toSet(),
+          hasLength(1),
+        );
+        final question = tester.getRect(
+          find
+              .ancestor(of: find.text('Q1?'), matching: find.byType(Container))
+              .first,
+        );
+        expect(question.right, closeTo(list.right, 1));
+        expect(question.top, greaterThanOrEqualTo(tester.getRect(day).bottom));
+        // The line and its gap, and no more.
+        expect(question.top - tester.getRect(day).top, lessThan(40));
       });
     }
   });

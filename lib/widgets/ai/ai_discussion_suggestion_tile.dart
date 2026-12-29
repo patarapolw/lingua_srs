@@ -1,8 +1,10 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../services/ai/ai_discussion_search.dart';
+import '../../services/day_label.dart';
 
-/// One saved AI discussion offered next to another, with why it is shown.
+/// One saved AI discussion offered next to another, with why it is shown
+/// and the day of its last message.
 class AiDiscussionSuggestionTile extends StatelessWidget {
   const AiDiscussionSuggestionTile({
     super.key,
@@ -19,6 +21,7 @@ class AiDiscussionSuggestionTile extends StatelessWidget {
     final discussion = suggestion.discussion;
     final vocab = discussion.vocab;
     final label = suggestion.label;
+    final updatedAt = discussion.updatedAt;
     final sentence = discussion.sentence?.targetText.trim() ?? '';
     return Card(
       margin: const EdgeInsets.only(bottom: 6),
@@ -43,11 +46,23 @@ class AiDiscussionSuggestionTile extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           mainAxisSize: MainAxisSize.min,
           children: [
-            if (label != null)
-              Text(
-                label,
+            if (label != null || updatedAt != null)
+              Text.rich(
+                TextSpan(
+                  children: [
+                    if (label != null)
+                      TextSpan(
+                        text: label,
+                        style: TextStyle(color: theme.colorScheme.primary),
+                      ),
+                    if (label != null && updatedAt != null)
+                      const TextSpan(text: ' · '),
+                    if (updatedAt != null)
+                      TextSpan(text: dayLabel(updatedAt, DateTime.now())),
+                  ],
+                ),
                 style: theme.textTheme.labelSmall?.copyWith(
-                  color: theme.colorScheme.primary,
+                  color: theme.colorScheme.onSurfaceVariant,
                 ),
               ),
             if (suggestion.sameWord && sentence.isNotEmpty)
