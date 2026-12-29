@@ -1,5 +1,6 @@
 import '../../models/saved_time.dart';
 import '../../models/srs_card.dart';
+import 'review_limit.dart';
 
 /// The reviews of one day on one device: all of them, or one language's
 /// share of them.
@@ -186,10 +187,10 @@ class LanguageActivity {
     return rekeyed;
   }
 
-  /// Drops review times older than 24 hours before [now].
+  /// Drops review times no longer kept at [now] ([ReviewLimit.keepTimes]).
   void prune(DateTime now) {
     for (final times in reviewTimes.values) {
-      times.removeWhere((time) => now.difference(time).inHours >= 24);
+      times.removeWhere((time) => !ReviewLimit.keeps(time, now));
     }
     reviewTimes.removeWhere((_, times) => times.isEmpty);
   }

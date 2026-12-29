@@ -116,11 +116,11 @@ void main() {
       expect(share.ratings, {SrsRating.hard: 1});
     });
 
-    test('prune drops review times older than 24 hours', () {
+    test('prune drops review times older than 48 hours', () {
       final activity = LanguageActivity()
         ..record('ko', morning, SrsRating.good, newCard: false, timed: true)
         ..record('ko', noon, SrsRating.good, newCard: false, timed: true)
-        ..prune(morning.add(const Duration(hours: 25)));
+        ..prune(morning.add(const Duration(hours: 49)));
 
       expect(activity.reviewTimes['ko'], [noon]);
       // The day's counts stay.

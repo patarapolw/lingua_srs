@@ -104,6 +104,17 @@ void main() {
       expect(loaded, [recent]);
     });
 
+    test('are kept for 48 hours, to find where groups start', () async {
+      SharedPreferences.setMockInitialValues({});
+      final now = DateTime.now();
+      final kept = now.subtract(const Duration(hours: 47));
+      final old = now.subtract(const Duration(hours: 49));
+
+      await StorageService.saveReviewTimestamps([old, kept]);
+
+      expect(await StorageService.loadReviewTimestamps(), [kept]);
+    });
+
     test('ones saved before, without a zone, still load', () async {
       final recent = DateTime.now().subtract(const Duration(hours: 2));
       SharedPreferences.setMockInitialValues({

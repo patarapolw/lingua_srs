@@ -115,12 +115,20 @@ void main() {
   });
 
   group('review limit ignores sub-24h intervals', () {
-    Future<AppProvider> newProvider({int maxReviews = 100}) async {
+    Future<AppProvider> newProvider({
+      int maxReviews = 100,
+      List<Duration> reviewedAgo = const [],
+    }) async {
+      final now = DateTime.now();
       SharedPreferences.setMockInitialValues({
         'lingua_srs_windows_legacy_migration_complete': true,
         'lingua_srs_lessons': '[]',
         'lingua_srs_sentences': '[]',
         'lingua_srs_max_reviews_24h': maxReviews,
+        'lingua_srs_review_timestamps_24h': [
+          for (final ago in reviewedAgo)
+            now.subtract(ago).toUtc().toIso8601String(),
+        ],
       });
       final provider = AppProvider();
       while (provider.isLoading) {
@@ -190,6 +198,47 @@ void main() {
       await provider.recordCardReview(card, SrsRating.good);
 
       expect(provider.reviewsInLast24Hours, 1);
+      expect(provider.remainingReviews24h, 4);
+    });
+
+    test('places of one sitting come back together', () async {
+      const sitting = [
+        Duration(hours: 24, minutes: 1),
+        Duration(hours: 23, minutes: 50),
+        Duration(hours: 22, minutes: 30),
+      ];
+      final provider = await newProvider(
+        maxReviews: 5,
+        reviewedAgo: [...sitting, const Duration(hours: 12)],
+      );
+      expect(provider.remainingReviews24h, 4);
+      // What the last 24 hours held is still told as it is.
+      expect(provider.reviewsInLast24Hours, 3);
+
+      // Two minutes earlier, none of them were back.
+      final before = await newProvider(
+        maxReviews: 5,
+        reviewedAgo: [
+          for (final ago in [...sitting, const Duration(hours: 12)])
+            ago - const Duration(minutes: 2),
+        ],
+      );
+      expect(before.remainingReviews24h, 1);
+    });
+
+    test('a new card started in a sitting takes no place in it', () async {
+      final provider = await newProvider(maxReviews: 5);
+      final cards = [
+        SrsCard(direction: CardDirection.targetToNative),
+        dueCard(),
+      ];
+      addCards(provider, cards);
+
+      for (final card in cards) {
+        await provider.recordCardReview(card, SrsRating.good);
+      }
+
+      expect(provider.reviewsInLast24Hours, 2);
       expect(provider.remainingReviews24h, 4);
     });
 

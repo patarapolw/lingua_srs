@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/services.dart';
@@ -526,6 +527,29 @@ void main() {
         provider.getStudyQueue().where((item) => item.card.isNewCard),
         isEmpty,
       );
+    });
+
+    testWidgets('each language frees review places by its own sittings', (
+      tester,
+    ) async {
+      final now = DateTime.now();
+      String ago(int minutes) =>
+          now.subtract(Duration(minutes: minutes)).toUtc().toIso8601String();
+      // Korean began 24 hours ago; Taiwan Mandarin an hour after it.
+      final korean = [ago(24 * 60 + 1), ago(23 * 60 + 1)];
+      final taiwan = [ago(23 * 60)];
+      final provider = await loadedProvider(tester, {
+        'lingua_srs_max_reviews_24h': 10,
+        'lingua_srs_review_timestamps_24h': [...korean, ...taiwan],
+        'lingua_srs_language_activity': jsonEncode({
+          'reviews': {'ko': korean, 'zh-tw': taiwan},
+        }),
+      });
+      await import(tester, provider, _korean);
+      await import(tester, provider, _taiwan);
+
+      expect(provider.remainingReviews24hOf('ko'), 10);
+      expect(provider.remainingReviews24hOf('zh-tw'), 9);
     });
 
     testWidgets('each language has its own limit sizes', (tester) async {

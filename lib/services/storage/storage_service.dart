@@ -11,6 +11,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../study/language_activity.dart';
 import '../study/new_card_lesson.dart';
 import '../ai/question_log_store.dart';
+import '../study/review_limit.dart';
 import '../study/review_log_store.dart';
 import '../lesson/lesson_markdown_store.dart';
 import '../../languages/reading_style.dart';
@@ -1075,6 +1076,8 @@ class StorageService {
     }
   }
 
+  /// When reviews that count toward the review limit were made, for as long
+  /// as [ReviewLimit.keepTimes].
   static Future<List<DateTime>> loadReviewTimestamps() async {
     final prefs = await SharedPreferences.getInstance();
     final list = prefs.getStringList(_keyReviewTimestamps) ?? [];
@@ -1082,7 +1085,7 @@ class StorageService {
     final valid = <DateTime>[];
     for (final s in list) {
       final dt = tryLoadedTime(s);
-      if (dt != null && now.difference(dt).inHours < 24) {
+      if (dt != null && ReviewLimit.keeps(dt, now)) {
         valid.add(dt);
       }
     }
@@ -1093,7 +1096,7 @@ class StorageService {
     final prefs = await SharedPreferences.getInstance();
     final now = DateTime.now();
     final strings = timestamps
-        .where((t) => now.difference(t).inHours < 24)
+        .where((t) => ReviewLimit.keeps(t, now))
         .map(savedTime)
         .toList();
     await prefs.setStringList(_keyReviewTimestamps, strings);
