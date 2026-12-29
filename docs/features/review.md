@@ -79,27 +79,23 @@ shown. They stay new, and don't count toward the limit on new cards.
 | *Good* | You remembered it | In 1 day at first, then longer each time |
 | *Easy* | You knew it at once, and want to see it less often | Later than *Good*, and at least 2 days |
 
-Only your first answer to a card in a review decides when it is next due. Its repeats after *Again*
-don't change that.
-
-- **Again** starts a card you had learned over. It comes back after 1 hour, and with *Good* each
-  time, then after 1 day, and longer each time. Those longer waits grow more slowly than before.
+- **Again** starts a card you had learned over, and later waits grow more slowly than before.
   Failing it again before it is relearned doesn't slow it further.
-- **Hard** shows the card once more after 12 hours, without starting it over. *Good* then usually
-  gives a slightly shorter wait than *Good* alone, and later waits grow more slowly.
+- **Hard** doesn't start the card over. The *Good* after it usually gives a slightly shorter wait
+  than *Good* alone, and later waits grow more slowly.
 - **Easy** makes later waits grow faster.
 
-If you forgot the word, answer *Again*, not *Hard*. *Hard* doesn't start the card over, and a card
-you keep forgetting isn't listed as a [leech](../leeches.md) without its *Again*s.
+If you forgot the word, answer *Again*, not *Hard*. A card you keep forgetting isn't listed as a
+[leech](../leeches.md) without its *Again*s.
 
 ### Within a review
 
-A card answered *Again* comes back a few cards later, until you answer it right. When it is the only
-one left, the review ends, so that you don't see the same card over and over. **Retry Remaining
-Card** shows it once more.
+A card answered *Again* keeps coming back until you answer it right. Only your first answer decides
+when it is next due, so it is still due in 1 hour, whatever you answer to these repeats.
 
-**Wrap up** keeps these repeats. If you leave the review instead, they are dropped, and the card
-comes back when it is due, 1 hour after your first *Again*.
+- **When it is the only card left**, the review ends, so that you don't see the same card over and
+  over. **Retry Remaining Card** shows it once more.
+- **Wrap up** keeps the repeats. Leaving the review drops them.
 
 ### Recent Mistakes
 
