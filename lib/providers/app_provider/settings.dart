@@ -49,6 +49,11 @@ mixin _SettingsArea on _AppProviderState {
   bool get canUseAi =>
       showAi && _deepSeekApiKey.trim().isNotEmpty && !_deepSeekKeyRejected;
 
+  /// The saved key if DeepSeek rejected it, which turned the AI helpers off
+  /// ([canUseAi]), for the settings to say so; else null.
+  String? get rejectedDeepSeekApiKey =>
+      _deepSeekKeyRejected ? _deepSeekApiKey : null;
+
   List<VocabMergeRecord> get mergeHistory => List.unmodifiable(_mergeHistory);
 
   bool get isLoading => _isLoading;

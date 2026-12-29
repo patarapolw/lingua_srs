@@ -4,8 +4,11 @@ import 'dart:typed_data';
 import 'package:file_picker/file_picker.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
 import 'package:lingua_srs/languages/language_support.dart';
 import 'package:lingua_srs/providers/app_provider.dart';
+import 'package:lingua_srs/services/ai/deepseek_service.dart';
 import 'package:lingua_srs/views/yaml_import_view.dart';
 import 'package:lingua_srs/widgets/lesson/import_language_row.dart';
 import 'package:lingua_srs/widgets/lesson/lesson_language_dialog.dart';
@@ -14,6 +17,7 @@ import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../support/library_files.dart';
+import '../../support/secret_storage_mock.dart';
 
 void main() {
   // The provider loads the library, AI chats included, without a
@@ -960,6 +964,144 @@ The full lesson body.
     expect(text, startsWith('---\ntarget: ko\nvocabulary:\n---\n'));
     expect(find.textContaining('no words to study yet'), findsNothing);
     expect(find.text('인사'), findsWidgets);
+  });
+
+  group('listing the words with AI fails', () {
+    const lesson = '# あいさつ\n\nHello is **こんにちは**.\n';
+    setUp(setUpSecretStorage);
+
+    /// The import screen with [lesson] typed in it, on the Words tab where
+    /// there are tabs. DeepSeek answers each request with the next of
+    /// [replies].
+    Future<AppProvider> open(
+      WidgetTester tester,
+      Size size,
+      List<http.Response> replies,
+    ) async {
+      tester.view.physicalSize = size;
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      final original = DeepSeekService.newClient;
+      DeepSeekService.newClient = () =>
+          MockClient((_) async => replies.removeAt(0));
+      addTearDown(() => DeepSeekService.newClient = original);
+      SharedPreferences.setMockInitialValues({
+        'lingua_srs_windows_legacy_migration_complete': true,
+      });
+      final provider = AppProvider();
+      addTearDown(provider.dispose);
+      for (var i = 0; i < 100 && provider.isLoading; i++) {
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 20)),
+        );
+        await tester.pump(const Duration(milliseconds: 20));
+      }
+      await tester.runAsync(() => provider.setDeepSeekApiKey('k'));
+      await tester.pumpWidget(
+        ChangeNotifierProvider<AppProvider>.value(
+          value: provider,
+          child: const MaterialApp(home: YamlImportView()),
+        ),
+      );
+      if (find.byType(TextField).evaluate().length < 2) {
+        await tester.tap(find.text('Tap to write Markdown'));
+        await tester.pumpAndSettle();
+      }
+      await tester.enterText(find.byType(TextField).last, lesson);
+      return provider;
+    }
+
+    Future<void> until(WidgetTester tester, Finder finder) async {
+      for (var i = 0; i < 100 && finder.evaluate().isEmpty; i++) {
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 20)),
+        );
+        await tester.pump(const Duration(milliseconds: 50));
+      }
+      expect(finder, findsOneWidget);
+    }
+
+    String text(WidgetTester tester) => tester
+        .widgetList<TextField>(find.byType(TextField, skipOffstage: false))
+        .last
+        .controller!
+        .text;
+
+    final generate = find.text('Generate vocabulary list with AI');
+    final failed = find.textContaining('Could not list the words with AI');
+    final retry = find.text('Retry');
+
+    http.Response words() => http.Response.bytes(
+      utf8.encode(
+        jsonEncode({
+          'choices': [
+            {
+              'message': {
+                'content': jsonEncode({
+                  'words': [
+                    {'section': 'phrases', 'word': 'こんにちは', 'meaning': 'hello'},
+                  ],
+                }),
+              },
+              'finish_reason': 'stop',
+            },
+          ],
+        }),
+      ),
+      200,
+    );
+
+    testWidgets('the lesson stays as it was, and Retry asks again', (
+      tester,
+    ) async {
+      await open(tester, const Size(1440, 900), [
+        http.Response('busy', 503),
+        words(),
+      ]);
+      await until(tester, generate);
+      await tester.tap(generate);
+      await until(tester, failed);
+      expect(text(tester), lesson);
+      expect(find.text('Continue without words'), findsOneWidget);
+
+      await tester.tap(retry);
+      for (var i = 0; i < 100 && text(tester) == lesson; i++) {
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 20)),
+        );
+        await tester.pump(const Duration(milliseconds: 50));
+      }
+      expect(text(tester), contains('target: こんにちは'));
+      await tester.pump(const Duration(seconds: 1));
+      expect(failed, findsNothing);
+    });
+
+    testWidgets('editing the lesson takes the error away', (tester) async {
+      await open(tester, const Size(1440, 900), [http.Response('busy', 503)]);
+      await until(tester, generate);
+      await tester.tap(generate);
+      await until(tester, failed);
+      await tester.enterText(find.byType(TextField).last, '$lesson\nMore.\n');
+      await until(tester, generate);
+      expect(failed, findsNothing);
+    });
+
+    testWidgets('a rejected key is named, with only Continue without words', (
+      tester,
+    ) async {
+      final provider = await open(tester, const Size(1440, 900), [
+        http.Response('bad', 401),
+      ]);
+      await until(tester, generate);
+      await tester.tap(generate);
+      await until(tester, failed);
+      expect(find.textContaining('rejected your API key'), findsOneWidget);
+      expect(provider.canUseAi, isFalse);
+      expect(retry, findsNothing);
+      expect(generate, findsNothing);
+      expect(find.text('Continue without words'), findsOneWidget);
+      expect(text(tester), lesson);
+    });
   });
 
   testWidgets('asks for the language of a lesson that does not show it', (

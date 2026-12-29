@@ -4,7 +4,7 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import zlib from 'node:zlib';
-import { expect } from '../../support/app.mjs';
+import { expect, fill } from '../../support/app.mjs';
 import { profiles, root } from '../../support/profiles.mjs';
 
 /// A Japanese lesson to import: several sections, a kanji with its
@@ -553,7 +553,76 @@ async function wiktionary(app) {
   expect(cut.length === 0, `past the screen's edge:\n  ${[...new Set(cut)].join('\n  ')}`);
 }
 
+/// A lesson with no words whose list the AI could not make: the request
+/// fails, then the key is rejected. Screenshots the banner after each, and
+/// the key field in Settings, which says so too. DeepSeek's answers are
+/// made here, so nothing is sent.
+async function aiListFails(app) {
+  let status = 503;
+  await app.page.route('https://api.deepseek.com/**', (route) => {
+    const headers = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*' };
+    if (route.request().method() === 'OPTIONS') return route.fulfill({ status: 204, headers });
+    return route.fulfill({ status, headers, body: 'Service unavailable' });
+  });
+  const narrow = app.page.viewportSize().width < 700;
+  const key = app.page.getByRole('textbox', { name: 'DeepSeek API key' }).first();
+  const showKey = async () => {
+    const { height } = app.page.viewportSize();
+    for (let i = 0; i < 20; i++) {
+      const box = await key.boundingBox({ timeout: 500 }).catch(() => null);
+      if (box && box.y > 100 && box.y + box.height < height - 150) break;
+      await app.scroll(200);
+    }
+  };
+  await app.tap('Settings');
+  await showKey();
+  await fill(app, 'DeepSeek API key', 'fake-key');
+  await app.tap('Save', { exact: true, settle: 1500 });
+  await app.button('Study (').waitFor({ timeout: 20000 });
+
+  await app.tap('Add Lessons');
+  const opener = app.button('Tap to write Markdown');
+  const at = await opener.boundingBox();
+  await app.tap('Tap to write Markdown');
+  if (app.touch) await app.page.touchscreen.tap(at.x + 40, at.y + 40);
+  else await app.page.mouse.click(at.x + 40, at.y + 40);
+  await app.page.waitForTimeout(300);
+  await app.page.keyboard.insertText('# あいさつ\n\nHello is **こんにちは**.\n');
+  await app.page.waitForTimeout(1500);
+  if (narrow) await app.tap('Words', { role: 'tab', exact: true, settle: 1000 });
+  await app.tap('Generate vocabulary list with AI', { settle: 1500 });
+  // Its button says that it failed: on a phone the banner's text is only in a
+  // label, which has no text to find.
+  await app.button('Retry').waitFor({ timeout: 5000 });
+  await app.shot('failed');
+  const cut = await app.overflowing();
+  status = 401;
+  await app.tap('Retry', { settle: 1500 });
+  expect(!(await app.button('Retry').count()), 'Retry shows for a rejected key');
+  await app.button('Continue without words').waitFor({ timeout: 5000 });
+  await app.shot('key-rejected');
+  cut.push(...(await app.overflowing()));
+
+  await app.page.keyboard.press('Escape');
+  await app.tap('Back', { settle: 1000 });
+  const discard = app.button('Discard');
+  if (await discard.count()) await app.tap('Discard', { settle: 1000 });
+  await app.tap('Settings');
+  await showKey();
+  await app.shot('settings');
+  cut.push(...(await app.overflowing()));
+  expect(cut.length === 0, `past the screen's edge:\n  ${[...new Set(cut)].join('\n  ')}`);
+}
+
 export const checks = {
+  'phone-ai-list-fails': aiListFails,
+  'phone-dark-ai-list-fails': aiListFails,
+  'fold-ai-list-fails': aiListFails,
+  'fold-dark-ai-list-fails': aiListFails,
+  'fold-side-ai-list-fails': aiListFails,
+  'fold-side-dark-ai-list-fails': aiListFails,
+  'desktop-ai-list-fails': aiListFails,
+  'desktop-dark-ai-list-fails': aiListFails,
   'phone-dictionary-fill': dictionaryFill,
   'phone-dark-dictionary-fill': dictionaryFill,
   'fold-dictionary-fill': dictionaryFill,

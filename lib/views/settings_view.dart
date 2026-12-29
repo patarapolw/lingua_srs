@@ -2305,6 +2305,7 @@ class _SettingsViewState extends State<SettingsView> {
         instructionsController: _aiInstructionsController,
         languageInstructionsController: _languageAiInstructionsController,
         languageName: _limitsLanguage == null ? '' : _languageAiName,
+        rejectedApiKey: provider.rejectedDeepSeekApiKey,
         onRemoveApiKey: provider.deepSeekApiKey.isNotEmpty
             ? _removeApiKey
             : null,

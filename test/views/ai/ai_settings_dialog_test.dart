@@ -1,5 +1,7 @@
+import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:lingua_srs/services/ai/deepseek_service.dart';
 import 'package:lingua_srs/views/ai/ai_settings_dialog.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -58,6 +60,43 @@ void main() {
       );
       // The dialog stays open to paste the key in.
       expect(find.byType(AiSettingsDialog), findsOneWidget);
+    });
+
+    testWidgets('says that DeepSeek rejected the saved key, until it is '
+        'changed, at ${size.width.toInt()} × ${size.height.toInt()}', (
+      tester,
+    ) async {
+      tester.view.physicalSize = size;
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      final provider = await pumpApp(tester);
+      await tester.runAsync(() => provider.setDeepSeekApiKey('bad'));
+      provider.noteAiError(const DeepSeekException.rejectedKey());
+      AiSettingsDialog.show(
+        tester.element(find.byType(Scaffold).first),
+        language: 'ja',
+      );
+      await tester.pumpAndSettle();
+      final error = find.descendant(
+        of: find.byType(AiSettingsDialog),
+        matching: find.textContaining('rejected this key'),
+      );
+      expect(error.hitTestable(), findsOneWidget);
+      expect(
+        tester.renderObject<RenderParagraph>(error).didExceedMaxLines,
+        isFalse,
+      );
+      expect(tester.takeException(), isNull);
+
+      await tester.enterText(
+        find.descendant(
+          of: find.byType(AiSettingsDialog),
+          matching: find.widgetWithText(TextField, 'DeepSeek API key'),
+        ),
+        'other',
+      );
+      await tester.pumpAndSettle();
+      expect(error, findsNothing);
     });
   }
 }
