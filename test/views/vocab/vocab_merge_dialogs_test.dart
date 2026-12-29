@@ -296,6 +296,90 @@ void main() {
       expect(find.textContaining('same word'), findsOneWidget);
     });
 
+    for (final size in const [
+      Size(360, 640),
+      Size(750, 832),
+      Size(832, 750),
+      Size(1440, 900),
+    ]) {
+      testWidgets('a later request that fails keeps the suggestions, and Retry '
+          'adds the rest, at ${size.width.toInt()} × ${size.height.toInt()} '
+          '(#659)', (tester) async {
+        var calls = 0;
+        final client = MockClient(
+          (_) async => ++calls == 2
+              ? http.Response('busy ' * 80, 503)
+              : aiOk({
+                  'merges': [
+                    {
+                      'keep': 1,
+                      'merge': [2],
+                      'reason': 'request $calls',
+                    },
+                  ],
+                }),
+        );
+        final (provider, _, _) = await setup(tester, client);
+        // 80 more pairs, so that it takes two requests.
+        String words(String title, String meaning) =>
+            lessonOfWords(title, 'ja', {
+              'nouns': [
+                for (var i = 0; i < 80; i++) ('語$i', 'ご$i', '$meaning $i'),
+              ],
+            });
+        await tester.runAsync(() async {
+          await provider.importYaml(words('Many', 'word'));
+          await provider.importYaml(words('Again', 'thing'));
+        });
+        tester.view.physicalSize = size;
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('open'));
+        await tester.pumpAndSettle();
+        expect(calls, 2);
+        final left = find.textContaining('12 words could not be checked');
+        expect(left, findsOneWidget);
+        expect(tester.takeException(), isNull);
+
+        Future<void> show(String text) async {
+          await tester.scrollUntilVisible(
+            find.textContaining(text),
+            100,
+            scrollable: find
+                .descendant(
+                  of: find.byType(ListView),
+                  matching: find.byType(Scrollable),
+                )
+                .first,
+          );
+          await tester.pumpAndSettle();
+        }
+
+        await show('request 1');
+        await tester.tap(find.textContaining('request 1'));
+        await tester.pumpAndSettle();
+        expect(find.text('Merge selected (1)'), findsOneWidget);
+
+        await tester.scrollUntilVisible(
+          find.text('Retry'),
+          -100,
+          scrollable: find
+              .descendant(
+                of: find.byType(ListView),
+                matching: find.byType(Scrollable),
+              )
+              .first,
+        );
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Retry'));
+        await tester.pumpAndSettle();
+        expect(calls, 3);
+        expect(left, findsNothing);
+        expect(find.text('Merge selected (1)'), findsOneWidget);
+        await show('request 3');
+        expect(tester.takeException(), isNull);
+      });
+    }
+
     testWidgets('a 401 hides the AI features until the key changes', (
       tester,
     ) async {

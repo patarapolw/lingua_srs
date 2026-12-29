@@ -1,6 +1,6 @@
 // Find duplicates and merging (lib/views/vocab/vocab_merge_dialogs.dart).
 
-import { expect } from '../../../support/app.mjs';
+import { expect, fill } from '../../../support/app.mjs';
 
 /// Find duplicates' collection size, and the longest freeze it may cause.
 const duplicateWords = Number(process.env.WEB_CHECK_WORDS ?? 3000);
@@ -54,7 +54,79 @@ function duplicateLessons(count, duplicates) {
   ];
 }
 
+/// *Suggest with AI* over a library that takes three requests (#659): the
+/// second fails, then the key is rejected, then all is checked. Screenshots
+/// the list after each, with what was found so far. DeepSeek's answers are
+/// made here, so nothing is sent.
+async function partialSuggestions(app) {
+  let calls = 0;
+  await app.page.route('https://api.deepseek.com/**', (route) => {
+    const headers = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*' };
+    if (route.request().method() === 'OPTIONS') return route.fulfill({ status: 204, headers });
+    calls++;
+    if (calls === 2) return route.fulfill({ status: 503, headers, body: 'Service unavailable' });
+    if (calls === 4) return route.fulfill({ status: 401, headers, body: 'Bad key' });
+    const merges = [1, 3].map((keep) => ({
+      keep,
+      merge: [keep + 1],
+      reason: 'Both mean the same thing.',
+    }));
+    return route.fulfill({
+      status: 200,
+      contentType: 'application/json; charset=utf-8',
+      headers,
+      body: JSON.stringify({
+        choices: [{ message: { content: JSON.stringify({ merges }) }, finish_reason: 'stop' }],
+      }),
+    });
+  });
+  for (const lesson of duplicateLessons(160, 160)) await app.importLessons([lesson]);
+  await app.tap('Settings');
+  const key = app.page.getByRole('textbox', { name: 'DeepSeek API key' }).first();
+  const { height } = app.page.viewportSize();
+  for (let i = 0; i < 20; i++) {
+    const box = await key.boundingBox({ timeout: 500 }).catch(() => null);
+    if (box && box.y > 100 && box.y + box.height < height - 150) break;
+    await app.scroll(200);
+  }
+  await fill(app, 'DeepSeek API key', 'fake-key');
+  await app.tap('Save', { exact: true, settle: 1500 });
+  await app.button('Study (').waitFor({ timeout: 20000 });
+
+  const cut = [];
+  await app.tap('More options');
+  await app.tap('Find duplicates', { role: 'menuitem', settle: 1500 });
+  await app.tap('More merge options');
+  await app.tap('Suggest with AI', { role: 'menuitem', settle: 2000 });
+  await app.button('Retry').waitFor({ timeout: 10000 });
+  await app.shot('partial');
+  cut.push(...(await app.overflowing()));
+  await app.tap('Retry', { settle: 2000 });
+  await app.button('Enter new API key').waitFor({ timeout: 10000 });
+  await app.shot('key-rejected');
+  cut.push(...(await app.overflowing()));
+  await app.tap('Enter new API key', { settle: 1000 });
+  await fill(app, 'DeepSeek API key', 'second-key');
+  await app.button('Save', { exact: true }).last().click();
+  await app.page.waitForTimeout(1500);
+  await app.tap('Retry', { settle: 2000 });
+  expect(!(await app.button('Retry').count()), 'some words are still unchecked');
+  expect(calls === 5, `${calls} requests, not 5`);
+  await app.shot('all-checked');
+  cut.push(...(await app.overflowing()));
+  expect(cut.length === 0, `past the screen's edge:\n  ${[...new Set(cut)].join('\n  ')}`);
+}
+
 export const checks = {
+  'phone-merge-partial': partialSuggestions,
+  'phone-dark-merge-partial': partialSuggestions,
+  'fold-merge-partial': partialSuggestions,
+  'fold-dark-merge-partial': partialSuggestions,
+  'fold-side-merge-partial': partialSuggestions,
+  'fold-side-dark-merge-partial': partialSuggestions,
+  'desktop-merge-partial': partialSuggestions,
+  'desktop-dark-merge-partial': partialSuggestions,
+
   /// #512: Find duplicates badges a Korean word's other form as a similar
   /// word, not "similar Korean". Korean, as only a Korean stem has forms
   /// the picker counts as the same word's.

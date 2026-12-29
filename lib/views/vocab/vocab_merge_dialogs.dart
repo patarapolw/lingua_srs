@@ -462,6 +462,11 @@ class _AiMergeDialogState extends State<_AiMergeDialog> {
   Object? _error;
   bool _merging = false;
 
+  /// What the search could not check, and why: listed with the suggestions
+  /// it did find, with a Retry that asks only about these words.
+  VocabMergeSearch _left = const VocabMergeSearch();
+  bool _checkingRest = false;
+
   @override
   void initState() {
     super.initState();
@@ -473,16 +478,61 @@ class _AiMergeDialogState extends State<_AiMergeDialog> {
     setState(() {
       _suggestions = null;
       _error = null;
+      _left = const VocabMergeSearch();
       _selected.clear();
     });
     try {
-      final result = widget.scope == null
-          ? await provider.suggestVocabMerges()
-          : await provider.suggestMergesForVocab(widget.scope!);
-      if (mounted) setState(() => _suggestions = result);
+      final result = switch (widget.scope) {
+        final scope? => VocabMergeSearch(
+          suggestions: await provider.suggestMergesForVocab(scope),
+        ),
+        null => await provider.suggestVocabMerges(),
+      };
+      if (!mounted) return;
+      setState(() {
+        _suggestions = result.suggestions;
+        _left = result;
+      });
     } catch (error) {
       if (mounted) setState(() => _error = error);
     }
+  }
+
+  /// Asks about the words left unchecked, and adds what it finds after the
+  /// suggestions already listed, whose ticks stay.
+  Future<void> _checkRest() async {
+    final left = _left.unchecked;
+    setState(() => _checkingRest = true);
+    var result = _left;
+    try {
+      result = await context.read<AppProvider>().suggestVocabMerges(only: left);
+      if (mounted) _suggestions = [..._suggestions!, ...result.suggestions];
+    } catch (error) {
+      result = VocabMergeSearch(unchecked: left, error: error);
+    }
+    if (!mounted) return;
+    setState(() {
+      _left = result;
+      _checkingRest = false;
+    });
+  }
+
+  /// Says how many words were not checked, above the suggestions.
+  Widget _leftNotice(Object error) {
+    final words = _left.uncheckedWords;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: _checkingRest
+          ? const Padding(
+              padding: EdgeInsets.all(16),
+              child: Center(child: CircularProgressIndicator()),
+            )
+          : AiErrorNotice(
+              prefix: '$words words could not be checked: ',
+              error: error,
+              onRetry: _merging ? null : _checkRest,
+            ),
+    );
   }
 
   Future<void> _mergeSelected() async {
@@ -554,12 +604,19 @@ class _AiMergeDialogState extends State<_AiMergeDialog> {
       body = AiErrorNotice(error: error, onRetry: _load);
     } else if (suggestions == null) {
       body = const Center(child: CircularProgressIndicator());
-    } else if (suggestions.isEmpty) {
+    } else if (suggestions.isEmpty && _left.error == null) {
       body = const Center(child: Text('No duplicate vocabulary found.'));
     } else {
+      final notice = switch (_left.error) {
+        final error? => _leftNotice(error),
+        null => null,
+      };
+      final before = notice == null ? 0 : 1;
       body = ListView.builder(
-        itemCount: suggestions.length,
-        itemBuilder: (_, i) {
+        itemCount: suggestions.length + before,
+        itemBuilder: (_, index) {
+          if (notice != null && index == 0) return notice;
+          final i = index - before;
           final s = suggestions[i];
           return CheckboxListTile(
             value: _selected.contains(i),

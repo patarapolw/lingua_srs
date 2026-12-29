@@ -7,6 +7,7 @@ import 'package:lingua_srs/models/srs_card.dart';
 import 'package:lingua_srs/providers/app_provider.dart';
 import 'package:lingua_srs/services/ai/lesson_ai_prompt.dart';
 import 'package:lingua_srs/services/ai/deepseek_service.dart';
+import 'package:lingua_srs/services/ai/vocab_ai_service.dart';
 
 import '../../support/unit_test_storage.dart';
 import '../../support/shared_vocab_fixtures.dart';
@@ -51,6 +52,24 @@ ${[for (var i = 0; i < count; i++) '    - ko: 단어$i\n      en: $prefix$i'].jo
 # $title
 ''';
 
+      /// An answer that merges the first two words of the request.
+      const mergeFirstTwo = {
+        'merges': [
+          {
+            'keep': 1,
+            'merge': [2],
+            'reason': 'same',
+          },
+        ],
+      };
+
+      /// What a search that checked everything suggests.
+      List<VocabMergeSuggestion> suggestionsOf(VocabMergeSearch search) {
+        expect(search.unchecked, isEmpty);
+        expect(search.error, isNull);
+        return search.suggestions;
+      }
+
       test('canUseAi follows the key and a rejected key', () async {
         final provider = await newProvider();
         expect(provider.canUseAi, isFalse);
@@ -59,7 +78,7 @@ ${[for (var i = 0; i < count; i++) '    - ko: 단어$i\n      en: $prefix$i'].jo
 
         final client = MockClient((_) async => http.Response('bad', 401));
         await expectLater(
-          provider.suggestVocabMerges(client: client),
+          provider.suggestVocabMerges(client: client).then(suggestionsOf),
           completion(isEmpty),
         );
         // no candidate groups yet, so no request was made and the key stays valid
@@ -128,7 +147,9 @@ ${[for (var i = 0; i < count; i++) '    - ko: 단어$i\n      en: $prefix$i'].jo
             });
           });
 
-          final suggestions = await provider.suggestVocabMerges(client: client);
+          final suggestions = suggestionsOf(
+            await provider.suggestVocabMerges(client: client),
+          );
           expect(suggestions.single.keepId, only(b).id);
           expect(suggestions.single.mergeIds, [only(a).id]);
           provider.dispose();
@@ -161,7 +182,10 @@ ${[for (var i = 0; i < count; i++) '    - ko: 단어$i\n      en: $prefix$i'].jo
           }),
         );
 
-        expect(await provider.suggestVocabMerges(client: client), isEmpty);
+        expect(
+          suggestionsOf(await provider.suggestVocabMerges(client: client)),
+          isEmpty,
+        );
         expect(
           await provider.suggestMergesForVocab(only(a), client: client),
           isEmpty,
@@ -452,7 +476,10 @@ vocabulary:
             requests++;
             return ok({'merges': []});
           });
-          expect(await provider.suggestVocabMerges(client: client), isEmpty);
+          expect(
+            suggestionsOf(await provider.suggestVocabMerges(client: client)),
+            isEmpty,
+          );
           expect(requests, 2); // 75 groups (150 entries) + 5 groups
           provider.dispose();
         },
@@ -479,7 +506,9 @@ vocabulary:
               ],
             });
           });
-          final suggestions = await provider.suggestVocabMerges(client: client);
+          final suggestions = suggestionsOf(
+            await provider.suggestVocabMerges(client: client),
+          );
           expect(requests, 3); // 1 failed + 2 halves
           expect(suggestions, hasLength(2));
           provider.dispose();
@@ -508,23 +537,85 @@ vocabulary:
           }
           return ok({'merges': []});
         });
-        expect(await provider.suggestVocabMerges(client: client), isEmpty);
+        expect(
+          suggestionsOf(await provider.suggestVocabMerges(client: client)),
+          isEmpty,
+        );
         expect(requests, 3);
         provider.dispose();
       });
 
-      test('a single group that keeps failing is skipped, not fatal', () async {
+      test('a single group that keeps failing is left unchecked, and the '
+          'others are not lost', () async {
         final provider = await newProvider();
         await provider.setDeepSeekApiKey('k');
-        await provider.importYaml(lessonOf('A', 'word ', 1));
-        await provider.importYaml(lessonOf('B', 'to be word ', 1));
+        await provider.importYaml(lessonOf('A', 'word ', 2));
+        await provider.importYaml(lessonOf('B', 'to be word ', 2));
         var requests = 0;
-        final client = MockClient((_) async {
-          requests++;
-          return cutOff();
+        final client = MockClient(
+          // Both groups, then the first: cut off. The second is answered.
+          (_) async => ++requests < 3 ? cutOff() : ok(mergeFirstTwo),
+        );
+        final search = await provider.suggestVocabMerges(client: client);
+        expect(requests, 3);
+        expect(search.suggestions, hasLength(1));
+        expect(search.unchecked, hasLength(1));
+        expect(search.uncheckedWords, 2);
+        expect(search.error, isA<DeepSeekTruncatedException>());
+        provider.dispose();
+      });
+
+      for (final (name, status) in [('busy', 503), ('a rejected key', 401)]) {
+        test('a request that fails ($name) keeps what was found, and the rest '
+            'can be asked for alone (#659)', () async {
+          final provider = await newProvider();
+          await provider.setDeepSeekApiKey('k');
+          await provider.importYaml(lessonOf('A', 'word ', 160));
+          await provider.importYaml(lessonOf('B', 'to be word ', 160));
+          // 160 groups of 2: requests of 75, 75 and 10 groups.
+          final asked = <String>[];
+          var fail = true;
+          final client = MockClient((request) async {
+            final body = jsonDecode(request.body) as Map<String, dynamic>;
+            asked.add((body['messages'] as List)[1]['content'] as String);
+            if (fail && asked.length == 2) return http.Response('no', status);
+            return ok(mergeFirstTwo);
+          });
+          final first = await provider.suggestVocabMerges(client: client);
+          expect(asked, hasLength(2), reason: 'it stops at the failure');
+          expect(first.suggestions, hasLength(1));
+          expect(first.uncheckedWords, 170);
+          expect(first.error, isA<DeepSeekException>());
+          expect(provider.canUseAi, status != 401);
+
+          if (status == 401) await provider.setDeepSeekApiKey('new');
+          fail = false;
+          final rest = await provider.suggestVocabMerges(
+            only: first.unchecked,
+            client: client,
+          );
+          expect(asked, hasLength(4));
+          expect(asked[2], asked[1], reason: 'it starts with what failed');
+          expect(rest.suggestions, hasLength(2));
+          expect(rest.unchecked, isEmpty);
+          expect(rest.error, isNull);
+          provider.dispose();
         });
-        expect(await provider.suggestVocabMerges(client: client), isEmpty);
-        expect(requests, 1);
+      }
+
+      test('one word with an unreadable answer is an error, not a word with '
+          'no duplicates', () async {
+        final provider = await newProvider();
+        await provider.setDeepSeekApiKey('k');
+        final a = await provider.importYaml(lessonOf('A', 'word ', 1));
+        await provider.importYaml(lessonOf('B', 'to be word ', 1));
+        await expectLater(
+          provider.suggestMergesForVocab(
+            only(a),
+            client: MockClient((_) async => cutOff()),
+          ),
+          throwsA(isA<DeepSeekTruncatedException>()),
+        );
         provider.dispose();
       });
 

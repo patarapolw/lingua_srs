@@ -42,6 +42,28 @@ class VocabMergeSuggestion {
   }
 }
 
+/// What an AI search for duplicates found, and what it could not check.
+class VocabMergeSearch {
+  const VocabMergeSearch({
+    this.suggestions = const [],
+    this.unchecked = const [],
+    this.error,
+  });
+
+  final List<VocabMergeSuggestion> suggestions;
+
+  /// The groups with no usable answer, because of [error]: their answer could
+  /// not be read, or a request failed before their turn came. To ask about
+  /// again on their own.
+  final List<VocabMergeGroup> unchecked;
+
+  /// Why there are [unchecked] groups; null without any.
+  final Object? error;
+
+  int get uncheckedWords =>
+      unchecked.fold(0, (sum, group) => sum + group.items.length);
+}
+
 class SimilarVocabHint {
   const SimilarVocabHint({required this.id, required this.hint});
   final String id;
