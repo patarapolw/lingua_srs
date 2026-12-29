@@ -60,12 +60,9 @@ Map<SrsRating, int> recentRatings(
 List<DateTime> dueTimes(Iterable<Lesson> lessons) {
   final times = <DateTime>[];
   final seenCardIds = <String>{};
-  for (final vocab in lessons.expand((lesson) => lesson.vocabularies)) {
-    for (final card in vocab.cards) {
-      if (!card.isActive || card.status == SrsStatus.isNew) continue;
-      if (!seenCardIds.add(card.id)) continue;
-      times.add(card.dueDate);
-    }
+  for (final card in lessons.expand((lesson) => lesson.studyCards)) {
+    if (card.isNewCard || !seenCardIds.add(card.id)) continue;
+    times.add(card.dueDate);
   }
   return times..sort();
 }
@@ -166,12 +163,10 @@ List<int> newCardsPerDay(
 /// Enabled, unsuspended cards not started yet. A card shared by several
 /// lessons is counted once.
 int newCardsLeft(Iterable<Lesson> lessons) {
-  final ids = <String>{};
-  for (final vocab in lessons.expand((lesson) => lesson.vocabularies)) {
-    for (final card in vocab.cards) {
-      if (card.isNewCard) ids.add(card.id);
-    }
-  }
+  final ids = {
+    for (final card in lessons.expand((lesson) => lesson.studyCards))
+      if (card.isNewCard) card.id,
+  };
   return ids.length;
 }
 
