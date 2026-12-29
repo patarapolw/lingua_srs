@@ -30,7 +30,8 @@ duplicates, in the language shown. Pairs with reviews come first.
 - **Many choices:** if the app asks about several groups, **Resolve the rest automatically** keeps
   the word with the most reviews in each group you haven't chosen for.
 - **Suggest with AI**, in the ⋮ menu of the list, looks through all your words. It needs a DeepSeek
-  API key.
+  API key. If it can't check all of them, it lists what it found so far, and **Retry** checks only
+  the rest.
 
 ### Labels on a pair
 

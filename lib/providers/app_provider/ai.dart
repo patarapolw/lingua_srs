@@ -67,56 +67,86 @@ mixin _AiArea on _AppProviderState {
     return VocabularySectionReading(words: reading.words);
   });
 
-  Future<List<VocabMergeSuggestion>> suggestVocabMerges({http.Client? client}) {
+  /// Merge suggestions for the words of the language shown, asked for in
+  /// several requests; with [only], for those groups, the
+  /// [VocabMergeSearch.unchecked] ones of an earlier search. A request that
+  /// fails ends the search, but what was found before it is kept (#659).
+  /// Throws if it fails before anything was checked.
+  Future<VocabMergeSearch> suggestVocabMerges({
+    List<VocabMergeGroup>? only,
+    http.Client? client,
+  }) {
     return _withAi(() async {
       final groups = vocabGroups;
       final reviewsById = {for (final g in groups) g.id: g.reviews};
-      final suggestions = <VocabMergeSuggestion>[];
-      for (final batch in _mergeBatches(
-        VocabSimilarity.findCandidateGroups(groups),
-      )) {
-        suggestions.addAll(await _suggestMergesFor(batch, client));
-      }
-      // Words split apart (#478) are not offered to merge back.
-      return [
-        for (final s in suggestions)
-          if (withoutSplitPairs(s) case final kept?)
-            kept.withSurvivor(reviewsById),
-      ];
+      final search = await _searchMerges(
+        only ?? VocabSimilarity.findCandidateGroups(groups),
+        client,
+      );
+      return VocabMergeSearch(
+        // Words split apart (#478) are not offered to merge back.
+        suggestions: [
+          for (final s in search.suggestions)
+            if (withoutSplitPairs(s) case final kept?)
+              kept.withSurvivor(reviewsById),
+        ],
+        unchecked: search.unchecked,
+        error: search.error,
+      );
     });
   }
 
-  /// One request. If the answer is cut off or unreadable, retry in halves.
-  Future<List<VocabMergeSuggestion>> _suggestMergesFor(
-    List<VocabMergeGroup> batch,
+  /// Asks about [groups], a batch at a time. A batch whose answer is cut off
+  /// or unreadable is asked again in halves, down to a single group, which is
+  /// left unchecked, so one bad group cannot stop the others. Any other
+  /// failure would most likely meet the next request too, so it ends the
+  /// search.
+  Future<VocabMergeSearch> _searchMerges(
+    List<VocabMergeGroup> groups,
     http.Client? client,
   ) async {
-    try {
-      final reply = await DeepSeekService.completeJson(
-        apiKey: _deepSeekApiKey,
-        messages: VocabAiPrompts.mergeMessages(batch),
-        client: client ?? aiClient,
-      );
-      return VocabAiPrompts.parseMergeSuggestions(reply, batch);
-    } on DeepSeekTruncatedException {
-      return _retrySmaller(batch, client);
-    } on FormatException {
-      return _retrySmaller(batch, client);
+    final suggestions = <VocabMergeSuggestion>[];
+    final unchecked = <VocabMergeGroup>[];
+    Object? unreadable;
+    var checked = false;
+    final batches = Queue.of(_mergeBatches(groups));
+    while (batches.isNotEmpty) {
+      final batch = batches.removeFirst();
+      try {
+        final reply = await DeepSeekService.completeJson(
+          apiKey: _deepSeekApiKey,
+          messages: VocabAiPrompts.mergeMessages(batch),
+          client: client ?? aiClient,
+        );
+        suggestions.addAll(VocabAiPrompts.parseMergeSuggestions(reply, batch));
+        checked = true;
+      } catch (error) {
+        if (error is DeepSeekTruncatedException || error is FormatException) {
+          if (batch.length < 2) {
+            unchecked.addAll(batch);
+            unreadable = error;
+          } else {
+            final middle = batch.length ~/ 2;
+            batches
+              ..addFirst(batch.sublist(middle))
+              ..addFirst(batch.sublist(0, middle));
+          }
+          continue;
+        }
+        if (!checked) rethrow;
+        if (error is DeepSeekException) noteAiError(error);
+        return VocabMergeSearch(
+          suggestions: suggestions,
+          unchecked: [...unchecked, ...batch, ...batches.expand((b) => b)],
+          error: error,
+        );
+      }
     }
-  }
-
-  /// A single group that still fails is skipped, so one bad group cannot throw
-  /// away the suggestions for all the others.
-  Future<List<VocabMergeSuggestion>> _retrySmaller(
-    List<VocabMergeGroup> batch,
-    http.Client? client,
-  ) async {
-    if (batch.length < 2) return const [];
-    final middle = batch.length ~/ 2;
-    return [
-      ...await _suggestMergesFor(batch.sublist(0, middle), client),
-      ...await _suggestMergesFor(batch.sublist(middle), client),
-    ];
+    return VocabMergeSearch(
+      suggestions: suggestions,
+      unchecked: unchecked,
+      error: unreadable,
+    );
   }
 
   /// Merge suggestions for one vocabulary. Only words spelled like it are sent,
@@ -136,9 +166,11 @@ mixin _AiArea on _AppProviderState {
         VocabSimilarity.normalizeTarget(vocab.targetWord),
         [self, ...others],
       );
-      final suggestions = await _suggestMergesFor([group], client);
+      final search = await _searchMerges([group], client);
+      // Not taken for a word without duplicates.
+      if (search.error case final error?) throw error;
       return [
-        for (final s in suggestions)
+        for (final s in search.suggestions)
           if (withoutSplitPairs(s) case final kept?)
             if (kept.keepId == vocab.id || kept.mergeIds.contains(vocab.id))
               kept.withSurvivor(reviewsById),
