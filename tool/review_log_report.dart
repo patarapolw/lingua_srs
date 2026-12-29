@@ -131,9 +131,10 @@ int goodIntervalOf(Map<String, dynamic> before) {
 }
 
 /// For Hard on learned cards with two repetitions or more, the ratio of its
-/// hidden interval to the one Good would have given, split at ease 1.5: at
-/// the floor Hard is `interval × 1.2` against Good's `interval × 1.3`, so
-/// the ratio nears 0.92 and Hard hardly shortens Good (#339).
+/// hidden interval to the one Good would have given, split at ease 1.5. Hard
+/// keeps the interval, so at the floor, where Good is `interval × 1.3`, the
+/// ratio nears 0.77. Until the end of December 2026 Hard was `interval × 1.2`,
+/// so in older entries it nears 0.92 there (#339).
 /// Per group: the ratios.
 Map<String, List<double>> hardAgainstGood(Iterable<Entry> entries) {
   final groups = <String, List<double>>{};

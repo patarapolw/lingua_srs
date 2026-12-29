@@ -72,17 +72,24 @@ shown. They stay new, and don't count toward the limit on new cards.
 
 ### When a card comes back
 
-| Answer | Due again |
-| --- | --- |
-| *Again* | In 1 hour |
-| *Hard* | In 12 hours |
-| *Good* | In 1 day, then 6 days, then longer each time |
-| *Easy* | Later than *Good*, and at least 2 days |
+| Answer | When to use it | Due again |
+| --- | --- | --- |
+| *Again* | You didn't remember it | In 1 hour |
+| *Hard* | You remembered it, but with effort | In 12 hours |
+| *Good* | You remembered it | In 1 day, then 6 days, then longer each time |
+| *Easy* | You knew it at once | Later than *Good*, and at least 2 days |
 
 - **Again** on a card you had learned starts it over from 1 day, and makes later waits grow more
   slowly. Failing it again while it is relearned doesn't slow it further, and neither does failing a
   new card.
-- **Hard** also makes later waits grow more slowly, and *Easy* makes them grow faster.
+- **Hard** shows the card once more after 12 hours, without starting it over. *Good* then makes the
+  wait longer again, but usually a little less than *Good* the first time would have. For example, a
+  card that waited 30 days could next wait 75 days after *Good*, or 71 days after *Hard* and then
+  *Good*. Each *Hard* also makes later waits grow more slowly.
+- **Easy** makes later waits grow faster.
+
+If you forgot the word, answer *Again*, not *Hard*. *Hard* doesn't start the card over, and a card
+you keep forgetting isn't listed as a [leech](../leeches.md) without its *Again*s.
 
 ### Within a review
 

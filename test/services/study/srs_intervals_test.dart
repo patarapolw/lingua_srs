@@ -276,13 +276,40 @@ void main() {
       }
     });
 
-    test('hidden interval grows by 1.2x on a mature card', () {
+    test('keeps the interval of a mature card', () {
       final card = cardWith(interval: 6, repetitions: 2);
       SrsService.processReview(card, SrsRating.hard);
 
-      expect(card.interval, 7); // (6 * 1.2).round(), below Good's 15
+      expect(card.interval, 6);
       expect(card.repetitions, 3);
       expect(card.easeFactor, closeTo(2.35, 1e-9));
+    });
+
+    test('Hard then Good is never longer than Good alone (#339)', () {
+      for (var repetitions = 2; repetitions < 8; repetitions++) {
+        for (final interval in [1, 2, 3, 6, 15, 30, 100, 200]) {
+          for (final ease in [1.3, 1.4, 1.5, 2.0, 2.5, 3.1]) {
+            final card = cardWith(
+              interval: interval,
+              repetitions: repetitions,
+              easeFactor: ease,
+            );
+            final goodAlone = daysFor(card, SrsRating.good);
+
+            for (var hards = 1; hards <= 3; hards++) {
+              SrsService.processReview(card, SrsRating.hard);
+
+              expect(
+                daysFor(card, SrsRating.good),
+                allOf(greaterThan(interval), lessThanOrEqualTo(goodAlone)),
+                reason:
+                    'reps $repetitions, interval $interval, ease $ease, '
+                    '$hards times Hard',
+              );
+            }
+          }
+        }
+      }
     });
 
     test('a new card rated Hard has a hidden interval of 1 day', () {

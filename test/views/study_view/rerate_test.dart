@@ -151,7 +151,7 @@ void main() {
       reRate(record, SrsRating.hard, queue: [a], answered: 1);
 
       expect(a.card.repetitions, 3);
-      expect(a.card.interval, 7); // (6 * 1.2).round()
+      expect(a.card.interval, 6); // as before the review, not 15
       expect(a.card.easeFactor, closeTo(2.35, 1e-9));
     });
 

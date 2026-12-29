@@ -99,12 +99,15 @@ class SrsService {
 
   /// The hidden interval in days that a Hard review gives the card. It is not
   /// shown (Hard always comes back in [hardDelay]) but it is what the next
-  /// review grows from. It is shorter than [goodInterval] whenever possible:
-  /// it can only equal it when Good is 1 day.
+  /// review grows from. It is the interval the card had, not a longer one: the
+  /// next review is only [hardDelay] away, so a Good there would grow the card
+  /// a second time for one real wait, past what Good alone gives (#339). It is
+  /// shorter than [goodInterval] whenever possible: it can only equal it when
+  /// Good is 1 day.
   static int hardInterval(SrsCard card) {
     final good = goodInterval(card);
     if (good <= 1) return 1;
-    final raw = max(1, (card.interval * 1.2).round());
+    final raw = max(1, card.interval);
     return min(raw, good - 1);
   }
 
