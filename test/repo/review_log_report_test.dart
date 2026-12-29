@@ -22,6 +22,7 @@ void main() {
     bool scheduled = true,
     double? elapsedDays,
     int? thinkMs,
+    String? againHistory,
   }) => {
     'at': DateTime.utc(
       2026,
@@ -41,6 +42,7 @@ void main() {
       'repetitions': repetitions,
       'ease': ease,
       'lapses': lapses,
+      'againHistory': ?againHistory,
     },
     'after': {'interval': afterInterval, 'ease': ease},
     'thinkMs': ?thinkMs,
@@ -146,6 +148,20 @@ void main() {
     expect(againsIn(histories['old']!), 7);
     expect(historyFromTotal(0), '');
     expect(historyFromTotal(5), '11100000');
+  });
+
+  test('the history an entry has corrects the replay, and a reset clears '
+      'it (#651)', () {
+    final histories = replayAgainHistories([
+      // Reviewed before the log, then on another device between the two.
+      entry('synced', 'good', againHistory: '1100'),
+      entry('synced', 'again', againHistory: '110001'),
+      entry('reset', 'again'),
+      entry('reset', 'good', status: 'isNew'),
+      entry('reset', 'good', interval: 1, repetitions: 1),
+    ]);
+    expect(histories['synced'], '1100011');
+    expect(histories['reset'], '0');
   });
 
   test('names cards from the library, and the report uses the names', () {

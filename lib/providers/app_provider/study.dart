@@ -646,6 +646,7 @@ mixin _StudyArea on _AppProviderState {
           after: ReviewCardState.of(card),
           thinkMs: log.thinkMs,
           answerMs: log.answerMs,
+          help: log.help,
         ),
       );
       await StorageService.appendReviewLog(_reviewLog);
@@ -743,6 +744,7 @@ mixin _StudyArea on _AppProviderState {
         after: state,
         thinkMs: log.thinkMs,
         answerMs: log.answerMs,
+        help: log.help,
         scheduled: false,
       ),
     );

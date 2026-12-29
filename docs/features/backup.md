@@ -76,19 +76,23 @@ none of them. Each log is one file with a JSON object per line, never synced, an
 
 ### Review log
 
-The review log is for comparing the scheduler with FSRS (#339). It has every rating that changes a
-card's schedule. *Cram (Practice Only)*, Recent Mistakes and previews are not in it.
+The review log is for comparing the scheduler with FSRS (#339), and for comparing rules for
+[leeches](../leeches.md) (#651). It has every rating that changes a card's schedule. *Cram (Practice
+Only)*, Recent Mistakes and previews are not in it.
 
 Each entry has:
 
 - the card, its word, direction and language;
 - the time, the rating and the kind of session;
 - the days since the last review, and the interval that was planned;
-- the card's schedule before and after;
-- how long it took to show the answer, and then to rate it.
+- the card's schedule before and after, with which of its last 8 reviews were *Again*;
+- how long it took to show the answer, and then to rate it;
+- how long the card's hint and notes were, and how many examples the word had, but not their text. A
+  change shows that the word was worked on between two reviews.
 
 Some entries need care in an analysis:
 
+- **Older entries** don't have the last 8 reviews, or the hint, notes and examples.
 - **Repeats:** a card rated again in the same session is logged too, since FSRS learns from it. Its
   schedule doesn't change, and the entry has `"scheduled": false`.
 - **Undo** removes an entry, and rating a card again after going back updates it.

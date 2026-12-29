@@ -166,12 +166,22 @@ Map<String, List<double>> hardAgainstGood(Iterable<Entry> entries) {
 /// new card's first and its Agains until it is first answered right,
 /// starting, for a card with lapses before its first entry, from its total
 /// as the app does.
+///
+/// An entry that has the card's own history (#651) corrects the replay when
+/// the two differ: the card was also reviewed before the log, or on another
+/// device. A card that is new again was reset, which clears its history.
 Map<String, String> replayAgainHistories(Iterable<Entry> entries) {
   final histories = <String, String>{};
   for (final e in entries.where(isScheduled)) {
     final card = e['cardId'] as String;
-    final history =
-        histories[card] ?? historyFromTotal(_before(e)['lapses'] as int);
+    final fromTotal = historyFromTotal(_before(e)['lapses'] as int);
+    final replayed = wasNew(e) ? fromTotal : histories[card] ?? fromTotal;
+    final logged = _before(e)['againHistory'] as String?;
+    // The replay can go further back than the app keeps, once recentWindow
+    // here is raised to try a longer one.
+    final history = logged == null || replayed.endsWith(logged)
+        ? replayed
+        : logged;
     // Not learned yet: relearning without a lapse, as
     // `SrsService.isUnlearned`.
     final unlearned = wasRelearning(e) && _before(e)['lapses'] == 0;
@@ -375,7 +385,7 @@ String buildReport(List<Entry> log, {Map<String, String> words = const {}}) {
   section(
     [
       'Leeches by the replayed rule (Again in $leechAgains of the last '
-          '$recentWindow; from the log alone, without Pleco grades): '
+          '$recentWindow; from the log, without Pleco grades): '
           '${leeches.length}',
       for (final e in leeches)
         '  ${words[e.key] ?? e.key}: Again ${againsIn(e.value)} of last '

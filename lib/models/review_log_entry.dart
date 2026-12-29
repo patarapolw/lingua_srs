@@ -1,5 +1,6 @@
 import 'saved_time.dart';
 import 'srs_card.dart';
+import 'vocab_item.dart';
 
 /// The kind of study session a review was made in. Only sessions whose
 /// ratings change a card's schedule are logged: a review session, *Cram and
@@ -96,6 +97,7 @@ class ReviewCardState {
     required this.ease,
     required this.lapses,
     required this.due,
+    this.againHistory,
   });
 
   ReviewCardState.of(SrsCard card)
@@ -104,7 +106,8 @@ class ReviewCardState {
       repetitions = card.repetitions,
       ease = card.easeFactor,
       lapses = card.lapses,
-      due = card.dueDate;
+      due = card.dueDate,
+      againHistory = card.againHistory;
 
   final SrsStatus status;
 
@@ -116,6 +119,12 @@ class ReviewCardState {
   final int lapses;
   final DateTime due;
 
+  /// The card's [SrsCard.againHistory], to compare leech rules (#651): it
+  /// holds reviews the log doesn't have, from before the log or made on
+  /// another device. Null when the card kept none, so its history came from
+  /// [lapses], and in entries from before this was logged.
+  final String? againHistory;
+
   Map<String, dynamic> toJson() => {
     'status': status.name,
     'interval': interval,
@@ -125,6 +134,7 @@ class ReviewCardState {
     'ease': double.parse(ease.toStringAsFixed(2)),
     'lapses': lapses,
     'due': savedTime(due),
+    'againHistory': ?againHistory,
   };
 
   factory ReviewCardState.fromJson(Map<String, dynamic> json) {
@@ -136,12 +146,14 @@ class ReviewCardState {
     final ease = json['ease'];
     final lapses = json['lapses'];
     final due = json['due'] is String ? tryLoadedTime(json['due']) : null;
+    final againHistory = json['againHistory'];
     if (status == null ||
         interval is! int ||
         repetitions is! int ||
         ease is! num ||
         lapses is! int ||
-        due == null) {
+        due == null ||
+        (againHistory != null && againHistory is! String)) {
       throw const FormatException('Invalid card state in the review log.');
     }
     return ReviewCardState(
@@ -151,7 +163,51 @@ class ReviewCardState {
       ease: ease.toDouble(),
       lapses: lapses,
       due: due,
+      againHistory: againHistory as String?,
     );
+  }
+}
+
+/// How much help a card gave when it was rated, as sizes and never the text.
+/// A change between two reviews shows that the word was worked on in between,
+/// so a leech that got a new hint can be told from one learned by reviews
+/// alone (#651).
+class ReviewHelp {
+  const ReviewHelp({
+    required this.hint,
+    required this.notes,
+    required this.examples,
+  });
+
+  /// The help [vocab] gives on [card].
+  ReviewHelp.of(VocabItem vocab, SrsCard card)
+    : hint = vocab.frontHintFor(card.direction).trim().length,
+      notes = vocab.notes.trim().length + card.backNotes.trim().length,
+      examples = vocab.sentenceIds.length;
+
+  /// The length of the hint on the card's front.
+  final int hint;
+
+  /// The length of the word's notes and the card's own together.
+  final int notes;
+
+  /// How many example sentences the word has.
+  final int examples;
+
+  Map<String, dynamic> toJson() => {
+    'hint': hint,
+    'notes': notes,
+    'examples': examples,
+  };
+
+  factory ReviewHelp.fromJson(Map<String, dynamic> json) {
+    final hint = json['hint'];
+    final notes = json['notes'];
+    final examples = json['examples'];
+    if (hint is! int || notes is! int || examples is! int) {
+      throw const FormatException('Invalid help in the review log.');
+    }
+    return ReviewHelp(hint: hint, notes: notes, examples: examples);
   }
 }
 
@@ -179,6 +235,7 @@ class ReviewLogEntry {
     required this.after,
     this.thinkMs,
     this.answerMs,
+    this.help,
     this.imported,
     this.scheduled = true,
   });
@@ -203,6 +260,7 @@ class ReviewLogEntry {
        before = null,
        thinkMs = null,
        answerMs = null,
+       help = null,
        scheduled = true;
 
   /// When the rating was given. It is also the entry's id: undo and re-rating
@@ -231,6 +289,10 @@ class ReviewLogEntry {
   /// the closest thing to a Hard, which is rarely pressed.
   final int? thinkMs;
   final int? answerMs;
+
+  /// The hint, notes and examples the card had. Null for an [imported]
+  /// entry, and in entries from before this was logged.
+  final ReviewHelp? help;
 
   /// What another app kept of the card's reviews, for the entry marked
   /// [ReviewSessionKind.imported]; null for every other entry.
@@ -270,6 +332,7 @@ class ReviewLogEntry {
         after: after,
         thinkMs: thinkMs,
         answerMs: answerMs,
+        help: help,
         imported: imported,
         scheduled: scheduled,
       );
@@ -291,6 +354,7 @@ class ReviewLogEntry {
     'after': after.toJson(),
     if (thinkMs != null) 'thinkMs': thinkMs,
     if (answerMs != null) 'answerMs': answerMs,
+    if (help != null) 'help': help!.toJson(),
     if (imported != null) 'imported': imported!.toJson(),
     if (!scheduled) 'scheduled': false,
   };
@@ -313,6 +377,7 @@ class ReviewLogEntry {
     final after = json['after'];
     final thinkMs = json['thinkMs'];
     final answerMs = json['answerMs'];
+    final help = json['help'];
     final imported = json['imported'];
     final scheduled = json['scheduled'];
     final isImported = session == ReviewSessionKind.imported;
@@ -330,6 +395,7 @@ class ReviewLogEntry {
         after is! Map ||
         (thinkMs != null && thinkMs is! int) ||
         (answerMs != null && answerMs is! int) ||
+        (help != null && help is! Map) ||
         (scheduled != null && scheduled is! bool) ||
         (isImported && scheduled == false)) {
       throw const FormatException('Invalid review log entry.');
@@ -349,6 +415,9 @@ class ReviewLogEntry {
       after: ReviewCardState.fromJson(Map<String, dynamic>.from(after)),
       thinkMs: thinkMs as int?,
       answerMs: answerMs as int?,
+      help: help is Map
+          ? ReviewHelp.fromJson(Map<String, dynamic>.from(help))
+          : null,
       imported: imported is Map
           ? ImportedHistory.fromJson(Map<String, dynamic>.from(imported))
           : null,

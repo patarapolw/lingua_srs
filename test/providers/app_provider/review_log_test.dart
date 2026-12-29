@@ -50,6 +50,7 @@ void main() {
     wordId: 'v-apple',
     thinkMs: 2400,
     answerMs: 900,
+    help: ReviewHelp(hint: 5, notes: 3, examples: 2),
   );
 
   /// A card reviewed Good twice, last 8 days ago: it was scheduled for 6.
@@ -81,6 +82,10 @@ void main() {
     expect(entry.after.interval, 15);
     expect(entry.after.repetitions, 3);
     expect((entry.thinkMs, entry.answerMs), (2400, 900));
+    // The first of the two reviews was the new card's, which doesn't count.
+    expect(entry.before!.againHistory, '0');
+    expect(entry.after.againHistory, '00');
+    expect(entry.help!.hint, 5);
   });
 
   test('a first review has no elapsed days', () async {
@@ -174,6 +179,8 @@ void main() {
     expect(entry.rating, SrsRating.good);
     expect(entry.after.interval, 15);
     expect(entry.after.lapses, 0);
+    expect(entry.after.againHistory, '00');
+    expect(entry.help!.hint, 5);
     expect(entry.before!.interval, 6);
   });
 
@@ -183,6 +190,7 @@ void main() {
       wordId: 'v-apple',
       thinkMs: 1500,
       answerMs: 600,
+      help: ReviewHelp(hint: 6, notes: 3, examples: 2),
     );
 
     test('adds one entry marked as not scheduled, and changes nothing '
@@ -221,6 +229,7 @@ void main() {
       expect(repeat.rating, SrsRating.good);
       expect(repeat.session, ReviewSessionKind.review);
       expect((repeat.thinkMs, repeat.answerMs), (1500, 600));
+      expect(repeat.help!.hint, 6);
       expect(repeat.lastReviewed, first);
       expect(repeat.elapsedDays, closeTo(4 / Duration.minutesPerDay, 0.001));
       // Both states are the schedule the first rating gave.
