@@ -5,6 +5,10 @@ mixin _AiArea on _AppProviderState {
   // ------------------------------------------------------------- AI helpers
 
   Future<T> _withAi<T>(Future<T> Function() call) async {
+    // Not asked again with it: Retry says why, as the first try did.
+    if (_deepSeekKeyRejected) {
+      throw const DeepSeekException.rejectedKey();
+    }
     if (!canUseAi) {
       throw StateError('Add a DeepSeek API key in settings first.');
     }

@@ -5,8 +5,8 @@ mixin _VocabularyArea on _YamlImportViewStateBase {
   /// Gives Markdown with no source of words a `vocabulary:` (and a
   /// `target:`), so it can be imported. With [useAi], an AI first lists the
   /// words the lesson's text teaches, each with a note saying it was
-  /// suggested by AI. If that fails, the vocabulary is added empty anyway,
-  /// and the snackbar says why.
+  /// suggested by AI. If that fails, the lesson stays as it was, and the
+  /// banner says why and offers to try again.
   Future<void> _addVocabulary({required bool useAi}) async {
     if (_movingSection) return;
     final text = _yamlController.text;
@@ -35,7 +35,10 @@ mixin _VocabularyArea on _YamlImportViewStateBase {
       );
       return;
     }
-    setState(() => _movingSection = true);
+    setState(() {
+      _movingSection = true;
+      _vocabularyError = null;
+    });
     try {
       var message =
           'Added an empty vocabulary: to the lesson, so it can be imported. '
@@ -50,9 +53,13 @@ mixin _VocabularyArea on _YamlImportViewStateBase {
               'Added ${move.added == 1 ? '1 word' : '${move.added} words'} '
               'suggested by AI. Check them in the preview before importing.';
         } catch (error) {
-          message =
-              'Could not list the words with AI ($error). Added an empty '
-              'vocabulary: instead, so the lesson can be imported.';
+          if (mounted) {
+            setState(() {
+              _vocabularyError = '$error';
+              _vocabularyErrorText = _yamlController.text;
+            });
+          }
+          return;
         }
       }
       if (!mounted) return;
@@ -128,6 +135,9 @@ mixin _VocabularyArea on _YamlImportViewStateBase {
   @override
   Widget _noVocabularyBanner(ThemeData theme) {
     final canUseAi = context.read<AppProvider?>()?.canUseAi ?? false;
+    final error = _yamlController.text == _vocabularyErrorText
+        ? _vocabularyError
+        : null;
     return Container(
       width: double.infinity,
       margin: const EdgeInsets.only(bottom: 12),
@@ -147,6 +157,16 @@ mixin _VocabularyArea on _YamlImportViewStateBase {
             'add them later in View Vocabulary.',
             style: TextStyle(color: theme.colorScheme.onTertiaryContainer),
           ),
+          if (error != null) ...[
+            const SizedBox(height: 8),
+            Text(
+              'Could not list the words with AI: $error',
+              style: TextStyle(
+                color: theme.colorScheme.onTertiaryContainer,
+                fontWeight: FontWeight.bold,
+              ),
+            ),
+          ],
           const SizedBox(height: 8),
           Wrap(
             spacing: 8,
@@ -162,8 +182,15 @@ mixin _VocabularyArea on _YamlImportViewStateBase {
                           dimension: 16,
                           child: CircularProgressIndicator(strokeWidth: 2),
                         )
-                      : const Icon(Icons.auto_awesome, size: 18),
-                  label: const Text('Generate vocabulary list with AI'),
+                      : Icon(
+                          error == null ? Icons.auto_awesome : Icons.refresh,
+                          size: 18,
+                        ),
+                  label: Text(
+                    error == null
+                        ? 'Generate vocabulary list with AI'
+                        : 'Retry',
+                  ),
                 ),
               OutlinedButton(
                 onPressed: _movingSection

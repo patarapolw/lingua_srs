@@ -97,6 +97,15 @@ More is in [Words without a meaning](../lesson-format/vocabulary-sections.md#wor
   speech. With different meanings, they are separate words. An `id` on a word can decide this
   instead.
 
+### A lesson with no words
+
+Markdown with no word list can be imported in two ways:
+
+- **Generate vocabulary list with AI** lists the words that the text teaches. It needs a
+  [DeepSeek API key](settings.md). If the request fails, the lesson stays as it was, and **Retry**
+  asks again.
+- **Continue without words** imports the text alone. Add words later in **View Vocabulary**.
+
 ### Reading a lesson
 
 An imported lesson keeps its text, which opens from the lesson list. HTML in the Markdown works.

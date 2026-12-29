@@ -55,6 +55,9 @@ class DeepSeekService {
         final body = await response.stream.bytesToString().timeout(
           const Duration(seconds: 60),
         );
+        if (response.statusCode == 401) {
+          throw const DeepSeekException.rejectedKey();
+        }
         throw DeepSeekException(
           'DeepSeek request failed (${response.statusCode}): $body',
           statusCode: response.statusCode,
@@ -153,6 +156,9 @@ class DeepSeekService {
           )
           .timeout(const Duration(seconds: 60));
       if (response.statusCode < 200 || response.statusCode >= 300) {
+        if (response.statusCode == 401) {
+          throw const DeepSeekException.rejectedKey();
+        }
         throw DeepSeekException(
           'DeepSeek request failed (${response.statusCode}): ${response.body}',
           statusCode: response.statusCode,
@@ -183,6 +189,13 @@ class DeepSeekException implements Exception {
   final int? statusCode;
 
   const DeepSeekException(this.message, {this.statusCode});
+
+  /// DeepSeek does not accept the API key.
+  const DeepSeekException.rejectedKey()
+    : message =
+          'DeepSeek rejected your API key. Enter a new API key in Settings to '
+          'use AI again.',
+      statusCode = 401;
 
   bool get isAuthError => statusCode == 401;
 

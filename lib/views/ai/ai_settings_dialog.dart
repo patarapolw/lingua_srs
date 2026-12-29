@@ -129,6 +129,9 @@ class _AiSettingsDialogState extends State<_AiSettingsDialogBody> {
     final hasKey = context.select<AppProvider, bool>(
       (provider) => provider.deepSeekApiKey.isNotEmpty,
     );
+    final rejectedKey = context.select<AppProvider, String?>(
+      (provider) => provider.rejectedDeepSeekApiKey,
+    );
     return DialogSaveShortcuts(
       onSave: _save,
       autofocus: false,
@@ -153,6 +156,7 @@ class _AiSettingsDialogState extends State<_AiSettingsDialogBody> {
                       : LanguageSelector.nameOf(
                           AiQuestionSuggestions.learnerKey(_language!),
                         ),
+                  rejectedApiKey: rejectedKey,
                   onRemoveApiKey: hasKey ? _removeApiKey : null,
                   rememberApiKey: _rememberApiKey,
                   onRememberApiKey: (remember) =>

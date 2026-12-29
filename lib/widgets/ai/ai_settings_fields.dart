@@ -20,6 +20,10 @@ class AiSettingsFields extends StatefulWidget {
   /// as `Korean` or `Mandarin Chinese`.
   final String languageName;
 
+  /// The saved key if DeepSeek rejected it, which the key field says for as
+  /// long as it holds that key.
+  final String? rejectedApiKey;
+
   /// Shows the Remove API key button, which calls this. Null hides it.
   final VoidCallback? onRemoveApiKey;
 
@@ -37,6 +41,7 @@ class AiSettingsFields extends StatefulWidget {
     required this.instructionsController,
     this.languageInstructionsController,
     this.languageName = '',
+    this.rejectedApiKey,
     this.onRemoveApiKey,
     required this.rememberApiKey,
     required this.onRememberApiKey,
@@ -56,33 +61,42 @@ class _AiSettingsFieldsState extends State<AiSettingsFields> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       mainAxisSize: MainAxisSize.min,
       children: [
-        TextField(
-          controller: widget.apiKeyController,
-          obscureText: _obscureApiKey,
-          autocorrect: false,
-          enableSuggestions: false,
-          decoration: InputDecoration(
-            labelText: 'DeepSeek API key',
-            hintText: 'sk-...',
-            floatingLabelBehavior: FloatingLabelBehavior.always,
-            suffixIcon: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                if (widget.onRemoveApiKey case final onRemove?)
+        ValueListenableBuilder(
+          valueListenable: widget.apiKeyController,
+          builder: (context, value, _) => TextField(
+            controller: widget.apiKeyController,
+            obscureText: _obscureApiKey,
+            autocorrect: false,
+            enableSuggestions: false,
+            decoration: InputDecoration(
+              labelText: 'DeepSeek API key',
+              hintText: 'sk-...',
+              errorText:
+                  widget.rejectedApiKey != null &&
+                      value.text.trim() == widget.rejectedApiKey
+                  ? 'DeepSeek rejected this key. Enter a new API key to use AI again.'
+                  : null,
+              errorMaxLines: 6,
+              floatingLabelBehavior: FloatingLabelBehavior.always,
+              suffixIcon: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if (widget.onRemoveApiKey case final onRemove?)
+                    IconButton(
+                      tooltip: 'Remove API key',
+                      icon: const Icon(Icons.delete_outline),
+                      onPressed: widget.enabled ? onRemove : null,
+                    ),
                   IconButton(
-                    tooltip: 'Remove API key',
-                    icon: const Icon(Icons.delete_outline),
-                    onPressed: widget.enabled ? onRemove : null,
+                    tooltip: _obscureApiKey ? 'Show API key' : 'Hide API key',
+                    icon: Icon(
+                      _obscureApiKey ? Icons.visibility : Icons.visibility_off,
+                    ),
+                    onPressed: () =>
+                        setState(() => _obscureApiKey = !_obscureApiKey),
                   ),
-                IconButton(
-                  tooltip: _obscureApiKey ? 'Show API key' : 'Hide API key',
-                  icon: Icon(
-                    _obscureApiKey ? Icons.visibility : Icons.visibility_off,
-                  ),
-                  onPressed: () =>
-                      setState(() => _obscureApiKey = !_obscureApiKey),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
         ),

@@ -76,9 +76,22 @@ ${[for (var i = 0; i < count; i++) '    - ko: 단어$i\n      en: $prefix$i'].jo
           throwsA(isA<DeepSeekException>()),
         );
         expect(provider.canUseAi, isFalse);
+        expect(provider.rejectedDeepSeekApiKey, 'k');
+        // Retry says that the key was rejected, not that there is none.
+        await expectLater(
+          provider.suggestVocabMerges(client: client),
+          throwsA(
+            isA<DeepSeekException>().having(
+              (error) => '$error',
+              'message',
+              contains('rejected your API key'),
+            ),
+          ),
+        );
 
         await provider.setDeepSeekApiKey('new-key');
         expect(provider.canUseAi, isTrue);
+        expect(provider.rejectedDeepSeekApiKey, isNull);
         provider.dispose();
       });
 
