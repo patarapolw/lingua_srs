@@ -762,9 +762,9 @@ class _ActivityHeatmapViewState extends State<ActivityHeatmapView> {
                     Text(
                       'Cards answered Again in at least '
                       '${SrsCard.leechAgains} of their last '
-                      '${SrsCard.recentWindow} reviews, and not right '
-                      '${SrsCard.leechRecovery} times in a row since, may '
-                      'need a new approach.',
+                      '${SrsCard.recentWindow} reviews, and not Good '
+                      'or Easy ${SrsCard.leechRecovery} times since, may need '
+                      'a new approach.',
                       style: theme.textTheme.bodyMedium,
                     ),
                     const SizedBox(height: 8),

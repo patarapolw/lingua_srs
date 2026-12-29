@@ -134,8 +134,8 @@ class SrsService {
   /// it becomes `learning`, due in [againDelay], with no lapse and its ease
   /// unchanged (#424).
   ///
-  /// Every review but a new card's first records whether it was Again in
-  /// [SrsCard.againHistory], which the leech list reads (#565). Two kinds are
+  /// Every review but a new card's first records whether it was Again or Hard
+  /// in [SrsCard.againHistory], which the leech list reads (#565). Two kinds are
   /// left out: Again on a card not learned yet ([isUnlearned]), as failing a
   /// word a few times while first learning it is normal, not a sign it needs a
   /// new approach; and a right answer while relearning, which follows every
@@ -190,7 +190,7 @@ class SrsService {
     final again = rating == SrsRating.again;
     final counts = again ? !unlearned : !wasNew && !relearning;
     if (counts) {
-      card.recordReviewOutcome(again: again);
+      card.recordReviewOutcome(rating);
     }
   }
 }

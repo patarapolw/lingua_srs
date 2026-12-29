@@ -142,10 +142,12 @@ void main() {
       imported('new'),
       entry('old', 'good', lapses: 10),
       entry('few', 'again', lapses: 2),
+      entry('hard', 'hard'),
     ]);
     expect(histories['new'], '11');
     expect(histories['old'], '11111110');
     expect(histories['few'], '10000001');
+    expect(histories['hard'], 'h');
     expect(againsIn(histories['old']!), 7);
     expect(historyFromTotal(0), '');
     expect(historyFromTotal(5), '11000000');
@@ -156,6 +158,7 @@ void main() {
     expect(isLeechHistory('01110001'), isTrue);
     expect(isLeechHistory('01011000'), isTrue);
     expect(isLeechHistory('01110000'), isFalse);
+    expect(isLeechHistory('0111h000'), isTrue);
     expect(isLeechHistory('00000011'), isFalse);
     expect(isLeechHistory(''), isFalse);
   });

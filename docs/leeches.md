@@ -9,7 +9,9 @@ A leech is a card you keep getting wrong. It may need a new approach rather than
 A card is a leech when both are true:
 
 - at least **3 of its last 8 reviews** were *Again*;
-- it hasn't been answered right **4 times in a row** since the last *Again*.
+- it hasn't been rated *Good* or *Easy* **4 times** since the last *Again*.
+
+*Hard* is one of the 8 reviews, but it neither adds to those 4 nor starts them again.
 
 Each direction of a word is its own card, and hidden or suspended cards are never listed. The rule
 is the same for every language.
@@ -30,14 +32,14 @@ They may change: see [What could change it](#what-could-change-it).
 - *Cram (Practice Only)*, *Recent Mistakes* and previews, which don't change the schedule.
 - A rating you undo or replace.
 
-**How a card leaves the list:** by being answered right 4 times in a row, or sooner if its older
-*Again*s drop out of its last 8 reviews. It comes back if it starts failing again. *Reset* clears the
+**How a card leaves the list:** by being rated *Good* or *Easy* 4 times without an *Again*, or sooner
+if its older *Again*s drop out of its last 8 reviews. It comes back if it starts failing again. *Reset* clears the
 count.
 
 **Cards studied before this rule** have no record of their recent reviews, so they start from their total lapses:
 
-- A card with 8 or more lapses starts with 8 *Again*s, and leaves the list after 4 right answers in a
-  row.
+- A card with 8 or more lapses starts with 8 *Again*s, and leaves the list after 4 *Good* or *Easy*
+  ratings without an *Again*.
 - Any other card starts with at most 2, so none is listed before it fails again.
 
 ## Why this rule
@@ -51,8 +53,11 @@ about whether the card will be remembered in a week. When they counted, they pus
 of the last 8 reviews, and a card forgotten every 6 days was never listed
 ([#651](https://github.com/patarapolw/lingua_srs/issues/651)).
 
-**Off the list once it's right again.** A card with 3 *Again*s that has been right 4 times in a row
+**Off the list once it's right again.** A card with 3 *Again*s that has been *Good* or *Easy* 4 times
 since is probably learned. Without this, the list was longer, with cards that no longer needed help.
+
+***Hard* is not a sign of recovery.** It brings a card back within a day, so a few of them could take
+a card off the list without showing that it is remembered.
 
 **Not while first learning.** Failing a new word a few times is normal. When those *Again*s counted, they put cards on the list that had never been forgotten ([#594](https://github.com/patarapolw/lingua_srs/pull/594)).
 

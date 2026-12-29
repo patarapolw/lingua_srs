@@ -54,11 +54,11 @@ void main() {
       final c = card(lapses: 3, history: '0101');
       expect(c.recentAgains, 2);
       for (var i = 0; i < SrsCard.recentWindow; i++) {
-        c.recordReviewOutcome(again: i.isEven);
+        c.recordReviewOutcome(i.isEven ? SrsRating.again : SrsRating.good);
       }
       expect(c.againHistory, '10101010');
       expect(c.recentAgains, 4);
-      c.recordReviewOutcome(again: false);
+      c.recordReviewOutcome(SrsRating.good);
       expect(c.againHistory, '01010100');
       expect(c.recentAgains, 3);
       // The total is kept as it was.
@@ -82,14 +82,33 @@ void main() {
       expect(hidden.isLeech, isFalse);
     });
 
+    test('Hard neither adds to the right answers that end a leech nor starts '
+        'them again (#651)', () {
+      final c = card(history: '111');
+      for (final rating in [
+        SrsRating.good,
+        SrsRating.hard,
+        SrsRating.easy,
+        SrsRating.hard,
+        SrsRating.good,
+      ]) {
+        c.recordReviewOutcome(rating);
+      }
+      expect(c.againHistory, '1110h0h0');
+      expect(c.recentAgains, 3);
+      expect(c.isLeech, isTrue);
+      expect(SrsCard.fromJson(c.toJson()).againHistory, '1110h0h0');
+      expect(card(history: '1110h000').isLeech, isFalse);
+    });
+
     test('a leech answered right ${SrsCard.leechRecovery} times in a row is '
         'one no longer, until its next Again (#651)', () {
       final c = card(history: '1011000');
       expect(c.isLeech, isTrue);
-      c.recordReviewOutcome(again: false);
+      c.recordReviewOutcome(SrsRating.good);
       expect(c.recentAgains, 3);
       expect(c.isLeech, isFalse);
-      c.recordReviewOutcome(again: true);
+      c.recordReviewOutcome(SrsRating.again);
       expect(c.againHistory, '01100001');
       expect(c.isLeech, isTrue);
     });
@@ -112,23 +131,23 @@ void main() {
       final c = card(lapses: 12);
       var reviews = 0;
       while (c.isLeech) {
-        c.recordReviewOutcome(again: false);
+        c.recordReviewOutcome(SrsRating.good);
         reviews++;
       }
       expect(reviews, SrsCard.leechRecovery);
       // Once its old lapses are out of the window, it takes
       // ${SrsCard.leechAgains} new ones to come back.
       while (c.recentAgains > 0) {
-        c.recordReviewOutcome(again: false);
+        c.recordReviewOutcome(SrsRating.good);
       }
       for (var i = 1; i < SrsCard.leechAgains; i++) {
-        c.recordReviewOutcome(again: true);
+        c.recordReviewOutcome(SrsRating.again);
       }
       expect(c.isLeech, isFalse);
-      c.recordReviewOutcome(again: true);
+      c.recordReviewOutcome(SrsRating.again);
       expect(c.isLeech, isTrue);
 
-      final few = card(lapses: 2)..recordReviewOutcome(again: false);
+      final few = card(lapses: 2)..recordReviewOutcome(SrsRating.good);
       expect(few.recentAgains, 1);
     });
 

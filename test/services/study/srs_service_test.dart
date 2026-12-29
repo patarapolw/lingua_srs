@@ -257,13 +257,13 @@ void main() {
       // The right answer that ends relearning is left out (#651).
       SrsService.processReview(card, SrsRating.good);
       SrsService.processReview(card, SrsRating.easy);
-      expect(card.againHistory, '00110');
+      expect(card.againHistory, '0h110');
       // Once learned, Agains in relearning count, unlike in the total.
       expect(card.recentAgains, 2);
       expect(card.lapses, 1);
       SrsService.processReview(card, SrsRating.good);
       SrsService.processReview(card, SrsRating.good);
-      expect(card.againHistory, '0011000');
+      expect(card.againHistory, '0h11000');
     });
 
     test('a card failed at every 6-day review becomes a leech (#651)', () {

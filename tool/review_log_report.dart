@@ -192,7 +192,12 @@ Map<String, String> replayAgainHistories(Iterable<Entry> entries) {
       histories[card] = history;
       continue;
     }
-    final next = history + (recalled(e) ? '0' : '1');
+    final outcome = switch (e['rating']) {
+      'again' => '1',
+      'hard' => 'h',
+      _ => '0',
+    };
+    final next = history + outcome;
     histories[card] = next.length > recentWindow
         ? next.substring(next.length - recentWindow)
         : next;
@@ -215,7 +220,7 @@ int againsIn(String history) => '1'.allMatches(history).length;
 /// Whether [history] makes a card a leech, as `SrsCard.isLeech`.
 bool isLeechHistory(String history) =>
     againsIn(history) >= leechAgains &&
-    history.length - 1 - history.lastIndexOf('1') < leechRecovery;
+    '0'.allMatches(history.split('1').last).length < leechRecovery;
 
 /// Card id → (word, direction) from the app's library database, when one
 /// is given. Its lines are JSON records; lesson words name their cards.
@@ -393,7 +398,7 @@ String buildReport(List<Entry> log, {Map<String, String> words = const {}}) {
   section(
     [
       'Leeches by the replayed rule (Again in $leechAgains of the last '
-          '$recentWindow, not right $leechRecovery times in a row since; '
+          '$recentWindow, not Good or Easy $leechRecovery times since; '
           'from the log, without Pleco grades): '
           '${leeches.length}',
       for (final e in leeches)
