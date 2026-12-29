@@ -39,7 +39,9 @@ The numbers are `leechAgains` and `recentWindow` in `lib/models/srs_card.dart`. 
 
 ## What could change it
 
-The numbers were chosen by trial and error on real review data, a small amount so far. [#339](https://github.com/patarapolw/lingua_srs/issues/339) is collecting more, to decide between tuning the current scheduler (a modified SM-2) and switching to FSRS. The findings so far are in its comments.
+The numbers were chosen by trial and error on real review data, a small amount so far.
+[#651](https://github.com/patarapolw/lingua_srs/issues/651) has the findings so far, and is for
+checking the rule against more data.
 
 More data could show that another window or threshold finds struggling cards better.
 
