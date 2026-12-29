@@ -630,7 +630,7 @@ void main() {
       },
     );
 
-    test('the new-card limit refills 16 hours after a card started', () async {
+    test('the new-card limit refills 16 hours after a batch started', () async {
       final provider = await newProvider(maxNewCards: 3);
       final recent = dueVocab('최근');
       final old = dueVocab('예전');
@@ -638,7 +638,7 @@ void main() {
         const Duration(hours: 15),
       );
       old.cardTargetToNative.introducedAt = DateTime.now().subtract(
-        const Duration(hours: 17),
+        const Duration(hours: 20),
       );
       provider.lessons.add(lessonWith('Refill', [recent, old]));
 

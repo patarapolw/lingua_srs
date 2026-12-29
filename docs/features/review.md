@@ -17,6 +17,20 @@ The lessons screen counts them apart, such as `12 due • 10 new`.
 - **Mixed up:** due cards of all lessons are shuffled together, with nouns, verbs and so on spread
   out. New cards keep the order of the lessons.
 
+### Cards taken early
+
+A review with a due card also takes the cards that are about to come due, so that they don't turn up
+one by one right after you finish. *Study* counts them too. When no card is due, they wait, and the
+count stays at 0.
+
+| Scheduled wait | Taken early by up to |
+| --- | --- |
+| 1 hour, after *Again* | 10 minutes |
+| 12 hours, after *Hard* | 2 hours |
+| 1 day or more | 4 hours |
+
+They come after the due cards, and count toward the [review limit](#review-limit) like them.
+
 ### Which new cards come first
 
 New cards continue from the lesson you last learned new cards in, if you started that review from
@@ -129,8 +143,10 @@ come up even when the limit is reached:
 
 At most 10 new cards are started per day, unless you change it. At 0, no new cards start.
 
-- **Refill:** a new card frees its place after 16 hours, not 24. If you study at 14:00, you can
+- **Refill:** a batch of new cards refills after 16 hours, not 24. If you study at 14:00, you can
   start a full batch from 6:00 the next morning.
+- **All at once:** new cards started within 4 hours of the first one are one batch. They refill
+  together, 16 hours after the first one, not one by one.
 - **On average**, it is still the limit per day. Up to one day of unused limit is carried over, and
   studying early uses some of it.
 

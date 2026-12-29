@@ -868,8 +868,11 @@ class LessonListView extends StatelessWidget {
 
     int totalDue = 0;
     int totalShortDue = 0;
+    var totalEarly = 0;
+    var totalShortEarly = 0;
     int totalNew = 0;
     final dueCardIds = <String>{};
+    final earlyCardIds = <String>{};
     final newCardIds = <String>{};
     final tomorrowCardIds = <String>{};
     var dueTomorrow = 0;
@@ -890,10 +893,16 @@ class LessonListView extends StatelessWidget {
               totalDue++;
               if (card.isShortInterval) totalShortDue++;
             }
-          } else if (!card.dueDate.isBefore(tomorrowStart) &&
-              card.dueDate.isBefore(dayAfterTomorrowStart) &&
-              tomorrowCardIds.add(card.id)) {
-            dueTomorrow++;
+          } else {
+            if (card.canReviewEarly(now) && earlyCardIds.add(card.id)) {
+              totalEarly++;
+              if (card.isShortInterval) totalShortEarly++;
+            }
+            if (!card.dueDate.isBefore(tomorrowStart) &&
+                card.dueDate.isBefore(dayAfterTomorrowStart) &&
+                tomorrowCardIds.add(card.id)) {
+              dueTomorrow++;
+            }
           }
           if (card.hasRecentMistake && mistakeCardIds.add(card.id)) {
             totalRecentMistakes++;
@@ -903,9 +912,16 @@ class LessonListView extends StatelessWidget {
     }
 
     // Sub-24h (1 h / 12 h) cards ignore the review limit.
-    final availableDue =
-        totalShortDue +
-        min(totalDue - totalShortDue, provider.remainingReviews24h);
+    final reviewsLeft = provider.remainingReviews24h;
+    final longDue = min(totalDue - totalShortDue, reviewsLeft);
+    final dueNow = totalShortDue + longDue;
+    // Cards about to come due count only when a due card brings them into
+    // the review, as in its queue (#666).
+    final availableDue = dueNow == 0
+        ? 0
+        : dueNow +
+              totalShortEarly +
+              min(totalEarly - totalShortEarly, reviewsLeft - longDue);
     final availableNew = min(totalNew, provider.remainingNewCards24h);
     final availableTotal = availableDue + availableNew;
     final isDailyLimitReached =
@@ -922,7 +938,7 @@ class LessonListView extends StatelessWidget {
     if (availableDue > 0) dueNoticeParts.add('$availableDue due');
     if (availableNew > 0) dueNoticeParts.add('$availableNew new');
     if (availableTotal == 0) dueNoticeParts.add('$dueTomorrow due tomorrow');
-    if (totalDue > availableDue && totalDue > 0) {
+    if (totalDue > dueNow) {
       dueNoticeParts.add('$totalDue remaining');
     }
 

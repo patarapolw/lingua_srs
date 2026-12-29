@@ -76,6 +76,52 @@ void main() {
       expect(NewCardQuota.remaining(10, starts, at(24)), 10);
     });
 
+    /// [count] cards started a minute apart.
+    List<DateTime> spread(double hours, int count) => [
+      for (var i = 0; i < count; i++) at(hours + i / 60),
+    ];
+
+    /// The number of cards left at each minute between two times.
+    Set<int> leftBetween(List<DateTime> starts, double from, double to) => {
+      for (var hours = from; hours < to; hours += 1 / 60)
+        NewCardQuota.remaining(10, starts, at(hours)),
+    };
+
+    test('a batch refills all at once, 16 hours after its first card', () {
+      final starts = spread(0, 10);
+      expect(leftBetween(starts, 0.2, 15.98), {0});
+      expect(NewCardQuota.remaining(10, starts, at(16)), 10);
+    });
+
+    test('none come back for hours after studying the refill', () {
+      final starts = [...spread(0, 10), ...spread(16, 10)];
+      expect(leftBetween(starts, 16.2, 31.98), {0});
+    });
+
+    test('a batch the average cut short is not topped up card by card', () {
+      // Learn New Words uses up the allowance; the next batch is partial.
+      final starts = batch(0, 50);
+      final left = NewCardQuota.remaining(10, starts, at(16));
+      expect(left, inInclusiveRange(1, 9));
+      starts.addAll(batch(16, left));
+      expect(leftBetween(starts, 16.1, 31.98), {0});
+      expect(
+        NewCardQuota.remaining(10, starts, at(32)),
+        greaterThanOrEqualTo(left),
+      );
+    });
+
+    test('cards started 4 hours or more apart refill separately', () {
+      final starts = [...batch(0, 4), ...batch(4, 6)];
+      expect(NewCardQuota.remaining(10, starts, at(15.9)), 0);
+      expect(NewCardQuota.remaining(10, starts, at(16)), 4);
+      expect(NewCardQuota.remaining(10, starts, at(20)), 10);
+    });
+
+    test('the rest of a batch left halfway stays open', () {
+      expect(leftBetween(batch(0, 4), 0.1, 15.98), {6});
+    });
+
     test('starts in the future are ignored, and old ones run out', () {
       final starts = [...batch(-24 * 30, 10), at(5)];
       expect(NewCardQuota.remaining(10, starts, start), 10);
