@@ -28,6 +28,9 @@ class AudioService extends ChangeNotifier {
   final Random _random;
   Directory? _cacheDir;
 
+  /// The folder a test keeps the cache in, instead of the app's own.
+  final Directory? _givenCacheDir;
+
   bool _isPlaying = false;
   String? _currentlyPlayingKey;
   bool _isSpeakingWithNativeTts = false;
@@ -121,18 +124,21 @@ class AudioService extends ChangeNotifier {
 
   AudioService() : this.withPlayers();
 
-  /// Lets tests supply fake players, and force the offline-TTS code path on a
-  /// non-Android host.
+  /// Lets tests supply fake players, force the offline-TTS code path on a
+  /// non-Android host, and keep the cache in a folder of their own: on Windows
+  /// it is otherwise the app's real one, whatever path_provider says.
   @visibleForTesting
   AudioService.withPlayers({
     AudioPlayer? player,
     FlutterTts? tts,
     bool? offlineTts,
     Random? random,
+    Directory? cacheDirectory,
   }) : _player = player ?? AudioPlayer(),
        _random = random ?? Random(),
        _tts = tts ?? FlutterTts(),
-       _offlineTts = offlineTts ?? (kIsWeb || Platform.isAndroid) {
+       _offlineTts = offlineTts ?? (kIsWeb || Platform.isAndroid),
+       _givenCacheDir = cacheDirectory {
     _initCacheDir();
     _completeSub = _player.onPlayerComplete.listen((_) {
       _isPlaying = false;
@@ -159,6 +165,11 @@ class AudioService extends ChangeNotifier {
     // The web has no files: the browser's own HTTP cache keeps audio.
     if (kIsWeb) return;
     try {
+      if (_givenCacheDir case final given?) {
+        _cacheDir = given;
+        await given.create(recursive: true);
+        return;
+      }
       Directory baseDir;
       try {
         baseDir = await getApplicationCacheDirectory();
