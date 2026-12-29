@@ -55,9 +55,9 @@ void main() {
 
     for (final (name, wait, lead) in const [
       ('Again', Duration(hours: 1), Duration(minutes: 10)),
-      ('Hard', Duration(hours: 12), Duration(hours: 2)),
-      ('1 day', Duration(days: 1), Duration(hours: 4)),
-      ('30 days', Duration(days: 30), Duration(hours: 4)),
+      ('Hard', Duration(hours: 12), Duration(hours: 1)),
+      ('1 day', Duration(days: 1), Duration(hours: 1)),
+      ('30 days', Duration(days: 30), Duration(hours: 1)),
     ]) {
       test('$name: from ${lead.inMinutes} minutes before it is due', () {
         expect(early(wait, lead), isTrue);
@@ -133,17 +133,17 @@ void main() {
     ];
 
     const overdue = Duration(minutes: -5);
-    const soon = Duration(hours: 3);
+    const soon = Duration(minutes: 45);
 
     test('takes cards about to come due after the due ones', () async {
       final provider = await newProvider();
       final early = cardDueIn(soon);
       final due = cardDueIn(overdue);
-      final later = cardDueIn(const Duration(hours: 5));
+      final later = cardDueIn(const Duration(minutes: 75));
       final lesson = addCards(provider, [early, due, later]);
 
       expect(queueIds(provider), [due.id, early.id]);
-      expect(lesson.dueCardsCount, 2);
+      expect(lesson.reviewCardsCount(remainingNewCards: 0), 2);
     });
 
     test('is empty while no card is due', () async {
@@ -151,7 +151,29 @@ void main() {
       final lesson = addCards(provider, [cardDueIn(soon)]);
 
       expect(queueIds(provider), isEmpty);
-      expect(lesson.dueCardsCount, 0);
+      expect(lesson.reviewCardsCount(remainingNewCards: 10), 0);
+    });
+
+    test('takes cards about to come due along with new cards', () async {
+      final provider = await newProvider();
+      final early = cardDueIn(soon);
+      final fresh = SrsCard(direction: CardDirection.targetToNative);
+      final lesson = addCards(provider, [fresh, early]);
+
+      expect(queueIds(provider), unorderedEquals([fresh.id, early.id]));
+      expect(lesson.reviewCardsCount(remainingNewCards: 10), 1);
+    });
+
+    test('is empty when the new-card limit is used up', () async {
+      final provider = await newProvider();
+      await provider.setMaxNewCards24h(0);
+      final lesson = addCards(provider, [
+        SrsCard(direction: CardDirection.targetToNative),
+        cardDueIn(soon),
+      ]);
+
+      expect(queueIds(provider), isEmpty);
+      expect(lesson.reviewCardsCount(remainingNewCards: 0), 0);
     });
 
     test('stays empty after a review answered right', () async {

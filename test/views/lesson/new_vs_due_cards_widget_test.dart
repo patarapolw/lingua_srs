@@ -311,7 +311,7 @@ void main() {
         vocab.cardTargetToNative
           ..status = SrsStatus.review
           ..lastReviewed = now.subtract(const Duration(days: 3))
-          ..dueDate = now.add(const Duration(hours: 1));
+          ..dueDate = now.add(const Duration(minutes: 30));
       }
     }
 
@@ -342,6 +342,18 @@ void main() {
         tester.widget<FilledButton>(bannerStudyButton()).onPressed,
         isNull,
       );
+    });
+
+    testWidgets('counts cards taken early along with new ones', (tester) async {
+      final provider = await loadedProvider(tester);
+      final lesson = await seedLesson(tester, provider, total: 4);
+      makeEarly(lesson, from: 2);
+      await pumpWith(tester, provider, const LessonListView());
+
+      expect(find.text('Study (4)'), findsOneWidget);
+      expect(find.text('2 Due'), findsOneWidget);
+      expect(find.text('2 New'), findsOneWidget);
+      expect(provider.getStudyQueue(), hasLength(4));
     });
 
     testWidgets('counts early cards only within the review limit', (

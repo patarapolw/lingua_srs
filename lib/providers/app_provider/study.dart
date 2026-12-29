@@ -234,10 +234,6 @@ mixin _StudyArea on _AppProviderState {
     }
 
     addReviews(due);
-    // Cards about to come due join a review that has a due card, so that
-    // they don't come due right after it (#666). They go after the due ones,
-    // which take the limit first and are done first if the review is left.
-    if (reviews.isNotEmpty) addReviews(early);
     yield null;
 
     // Continue from the lesson whose new cards the user last started
@@ -295,6 +291,10 @@ mixin _StudyArea on _AppProviderState {
       );
       yield null;
     }
+    // Cards about to come due join a review that has any card, so that they
+    // don't come due right after it (#666). They go after the due ones,
+    // which take the limit first and are done first if the review is left.
+    if (reviews.isNotEmpty || newCards.isNotEmpty) addReviews(early);
     final leadIn = newCardLeadIn(_seenCardReviewsTodayOf(language));
     yield null;
     done(

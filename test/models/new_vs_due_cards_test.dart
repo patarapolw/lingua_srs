@@ -180,7 +180,7 @@ void main() {
       ]);
 
       expect(lesson.newCardsCount, 2);
-      expect(lesson.dueCardsCount, 1);
+      expect(lesson.reviewCardsCount(remainingNewCards: 0), 1);
       expect(lesson.activeCardsCount, 3);
     });
   });

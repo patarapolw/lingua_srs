@@ -107,14 +107,14 @@ void main() {
         vocabularies: [word],
       );
       expect(lesson.activeCardsCount, 2);
-      expect(lesson.dueCardsCount, 1);
+      expect(lesson.reviewCardsCount(remainingNewCards: 0), 1);
       expect(lesson.newCardsCount, 1);
 
       word.cardTargetToNative.isSuspended = true;
       word.cardNativeToTarget.isSuspended = true;
 
       expect(lesson.activeCardsCount, 0);
-      expect(lesson.dueCardsCount, 0);
+      expect(lesson.reviewCardsCount(remainingNewCards: 0), 0);
       expect(lesson.newCardsCount, 0);
     });
   });

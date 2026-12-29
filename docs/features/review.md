@@ -19,15 +19,14 @@ The lessons screen counts them apart, such as `12 due • 10 new`.
 
 ### Cards taken early
 
-A review with a due card also takes the cards that are about to come due, so that they don't turn up
-one by one right after you finish. *Study* counts them too. When no card is due, they wait, and the
-count stays at 0.
+A review also takes the cards that are about to come due, so that they don't turn up one by one right
+after you finish. *Study* counts them too. When no card is due and no new card can start, they wait,
+and the count stays at 0.
 
 | Scheduled wait | Taken early by up to |
 | --- | --- |
 | 1 hour, after *Again* | 10 minutes |
-| 12 hours, after *Hard* | 2 hours |
-| 1 day or more | 4 hours |
+| 12 hours or more | 1 hour |
 
 They come after the due cards, and count toward the [review limit](#review-limit) like them.
 

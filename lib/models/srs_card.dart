@@ -337,14 +337,15 @@ class SrsCard {
       isActive && status != SrsStatus.isNew && !dueDate.isAfter(DateTime.now());
 
   /// The longest before its due time a review may take a card
-  /// ([canReviewEarly]).
-  static const Duration maxEarlyReview = Duration(hours: 4);
+  /// ([canReviewEarly]): as long as the wait after Again, which brings cards
+  /// back that soon anyway.
+  static const Duration maxEarlyReview = Duration(hours: 1);
 
-  /// Not due at [now], but close enough to it that a review with a due card
-  /// takes this one along, so that it doesn't come due right after the
+  /// Not due at [now], but close enough to it that a review of due or new
+  /// cards takes this one along, so that it doesn't come due right after the
   /// review ends (#666): in the last sixth of its scheduled wait, and at
   /// most [maxEarlyReview] before its due time. That is 10 minutes after
-  /// Again (1 h), 2 hours after Hard (12 h), and 4 hours from 1 day on.
+  /// Again (1 h), and 1 hour after Hard (12 h) and from 1 day on.
   ///
   /// A card without a [lastReviewed] has no known wait, so it is never
   /// early. [now] is passed in, as a queue asks this of every card.

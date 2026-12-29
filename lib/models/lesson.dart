@@ -274,11 +274,12 @@ class Lesson {
     return count;
   }
 
-  /// Cards a review of the lesson takes that are not new: the due ones and,
-  /// when there is one, those it takes early ([SrsCard.canReviewEarly]). 0
-  /// until a card is really due. The review limit is not applied, and
-  /// reading cards are not counted.
-  int get dueCardsCount {
+  /// Cards a review of the lesson takes that are not new: the due ones, and
+  /// those it takes early ([SrsCard.canReviewEarly]) once a card is due or
+  /// one of [remainingNewCards], the new cards the limit still allows, can
+  /// start. The review limit is not applied, and reading cards are not
+  /// counted.
+  int reviewCardsCount({required int remainingNewCards}) {
     final now = DateTime.now();
     var due = 0;
     var early = 0;
@@ -292,7 +293,8 @@ class Lesson {
         }
       }
     }
-    return due == 0 ? 0 : due + early;
+    final hasReview = due > 0 || (remainingNewCards > 0 && newCardsCount > 0);
+    return hasReview ? due + early : 0;
   }
 
   int get newCardsCount {
