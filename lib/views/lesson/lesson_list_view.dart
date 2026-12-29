@@ -884,30 +884,27 @@ class LessonListView extends StatelessWidget {
     var totalRecentMistakes = 0;
     // Counts, and the lessons listed, are of the language shown.
     for (final l in provider.activeLessons) {
-      for (final vocab in l.vocabularies) {
-        for (final card in vocab.cards) {
-          if (!card.isActive) continue;
-          if (card.isNewCard) {
-            if (newCardIds.add(card.id)) totalNew++;
-          } else if (card.isDue) {
-            if (dueCardIds.add(card.id)) {
-              totalDue++;
-              if (card.isShortInterval) totalShortDue++;
-            }
-          } else {
-            if (card.canReviewEarly(now) && earlyCardIds.add(card.id)) {
-              totalEarly++;
-              if (card.isShortInterval) totalShortEarly++;
-            }
-            if (!card.dueDate.isBefore(tomorrowStart) &&
-                card.dueDate.isBefore(dayAfterTomorrowStart) &&
-                tomorrowCardIds.add(card.id)) {
-              dueTomorrow++;
-            }
+      for (final card in l.studyCards) {
+        if (card.isNewCard) {
+          if (newCardIds.add(card.id)) totalNew++;
+        } else if (card.isDue) {
+          if (dueCardIds.add(card.id)) {
+            totalDue++;
+            if (card.isShortInterval) totalShortDue++;
           }
-          if (card.hasRecentMistake && mistakeCardIds.add(card.id)) {
-            totalRecentMistakes++;
+        } else {
+          if (card.canReviewEarly(now) && earlyCardIds.add(card.id)) {
+            totalEarly++;
+            if (card.isShortInterval) totalShortEarly++;
           }
+          if (!card.dueDate.isBefore(tomorrowStart) &&
+              card.dueDate.isBefore(dayAfterTomorrowStart) &&
+              tomorrowCardIds.add(card.id)) {
+            dueTomorrow++;
+          }
+        }
+        if (card.hasRecentMistake && mistakeCardIds.add(card.id)) {
+          totalRecentMistakes++;
         }
       }
     }

@@ -866,10 +866,7 @@ mixin _StudyArea on _AppProviderState {
   /// turned on stays on when its reading is taken away, and is left out of
   /// reviews until the word has one again.
   static bool _canAsk(VocabItem vocab, SrsCard card, Lesson lesson) =>
-      !card.direction.isReading ||
-      vocab
-          .readingPrompts(LanguageSupport.of(lesson.targetLanguage))
-          .containsKey(card.direction);
+      vocab.canAsk(card, LanguageSupport.of(lesson.targetLanguage));
 
   /// The language of a lesson [card] is in, or null when no lesson has it.
   String? _languageOfCard(SrsCard card) =>

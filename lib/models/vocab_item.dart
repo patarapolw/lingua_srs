@@ -303,6 +303,13 @@ class VocabItem {
   /// The card for [direction]; null for a reading card not made yet.
   SrsCard? cardOf(CardDirection direction) => shared.cardOf(direction);
 
+  /// Whether a review can ask [card] of this word in a lesson of the
+  /// language of [support]: always, except a reading card with nothing to
+  /// ask ([readingPrompts]).
+  bool canAsk(SrsCard card, LanguageSupport support) =>
+      !card.direction.isReading ||
+      readingPrompts(support).containsKey(card.direction);
+
   /// The reading cards [support], the lesson's language, can ask of this
   /// word, each with the text its front shows and the answer it asks for
   /// (#470). A kanji entry asks for its on'yomi and for its kun'yomi, each

@@ -258,62 +258,46 @@ class Lesson {
     title = leafTitle;
   }
 
-  int get activeCardsCount {
-    int count = 0;
-    final countedCards = <String>{};
-    for (final v in vocabularies) {
-      if (v.cardTargetToNative.isActive &&
-          countedCards.add(v.cardTargetToNative.id)) {
-        count++;
-      }
-      if (v.cardNativeToTarget.isActive &&
-          countedCards.add(v.cardNativeToTarget.id)) {
-        count++;
+  /// The cards a review of the lesson can take, due or not: every active
+  /// card, reading cards included, that has something to ask
+  /// ([VocabItem.canAsk]). A card two words share is here once.
+  Iterable<SrsCard> get studyCards sync* {
+    final support = LanguageSupport.of(targetLanguage);
+    final seen = <String>{};
+    for (final vocab in vocabularies) {
+      for (final card in vocab.cards) {
+        if (card.isActive && vocab.canAsk(card, support) && seen.add(card.id)) {
+          yield card;
+        }
       }
     }
-    return count;
   }
+
+  int get activeCardsCount => studyCards.length;
 
   /// Cards a review of the lesson takes that are not new: the due ones, and
   /// those it takes early ([SrsCard.canReviewEarly]) once a card is due or
   /// one of [remainingNewCards], the new cards the limit still allows, can
-  /// start. The review limit is not applied, and reading cards are not
-  /// counted.
+  /// start. The review limit is not applied.
   int reviewCardsCount({required int remainingNewCards}) {
     final now = DateTime.now();
     var due = 0;
     var early = 0;
-    final countedCards = <String>{};
-    for (final v in vocabularies) {
-      for (final card in [v.cardTargetToNative, v.cardNativeToTarget]) {
-        if (card.isDue) {
-          if (countedCards.add(card.id)) due++;
-        } else if (card.canReviewEarly(now)) {
-          if (countedCards.add(card.id)) early++;
-        }
+    var hasNew = false;
+    for (final card in studyCards) {
+      if (card.isNewCard) {
+        hasNew = true;
+      } else if (card.isDue) {
+        due++;
+      } else if (card.canReviewEarly(now)) {
+        early++;
       }
     }
-    final hasReview = due > 0 || (remainingNewCards > 0 && newCardsCount > 0);
+    final hasReview = due > 0 || (remainingNewCards > 0 && hasNew);
     return hasReview ? due + early : 0;
   }
 
-  int get newCardsCount {
-    int count = 0;
-    final countedCards = <String>{};
-    for (final v in vocabularies) {
-      if (v.cardTargetToNative.isActive &&
-          v.cardTargetToNative.status == SrsStatus.isNew &&
-          countedCards.add(v.cardTargetToNative.id)) {
-        count++;
-      }
-      if (v.cardNativeToTarget.isActive &&
-          v.cardNativeToTarget.status == SrsStatus.isNew &&
-          countedCards.add(v.cardNativeToTarget.id)) {
-        count++;
-      }
-    }
-    return count;
-  }
+  int get newCardsCount => studyCards.where((card) => card.isNewCard).length;
 
   Map<String, dynamic> toJson() => toJsonWithWords(vocabularies);
 
