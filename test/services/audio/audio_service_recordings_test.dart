@@ -4,7 +4,6 @@ import 'dart:io';
 
 import 'package:audioplayers/audioplayers.dart';
 import 'package:crypto/crypto.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_tts/flutter_tts.dart';
 import 'package:http/http.dart' as http;
@@ -53,9 +52,6 @@ void main() {
 
   const link = 'http://example.com/sushi.mp3';
   const secureLink = 'https://example.com/sushi.mp3';
-  const pathProvider = MethodChannel('plugins.flutter.io/path_provider');
-  final messenger =
-      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
   late Directory storage;
   late _FakePlayer player;
   late AudioService service;
@@ -96,7 +92,6 @@ void main() {
 
   setUp(() async {
     storage = Directory.systemTemp.createTempSync('lingua_srs_recordings_');
-    messenger.setMockMethodCallHandler(pathProvider, (_) async => storage.path);
     player = _FakePlayer();
     requested = [];
     redirectTo = null;
@@ -105,6 +100,7 @@ void main() {
       player: player,
       tts: _FakeTts(),
       offlineTts: false,
+      cacheDirectory: Directory('${storage.path}/audio_cache'),
     );
     // The service opens its cache on its own.
     for (
@@ -118,7 +114,6 @@ void main() {
 
   tearDown(() {
     service.dispose();
-    messenger.setMockMethodCallHandler(pathProvider, null);
     storage.deleteSync(recursive: true);
   });
 

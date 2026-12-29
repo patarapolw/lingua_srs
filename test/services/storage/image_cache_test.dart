@@ -184,8 +184,9 @@ void main() {
     test('a copy saved from an http:// link is still found', () async {
       const link = 'http://example.com/a.png';
       // Saved under the hash of the link as written, as before #643.
+      final name = sha1.convert(utf8.encode(link));
       final saved =
-          File('${directory.path}/images/${sha1.convert(utf8.encode(link))}')
+          File('${directory.path}/images${Platform.pathSeparator}$name')
             ..createSync(recursive: true)
             ..writeAsBytesSync(_png);
       final server = _Server();
