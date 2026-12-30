@@ -60,15 +60,15 @@ mixin _CardBackArea on _StudyViewStateBase {
     ];
   }
 
-  /// The word with its audio, forms and pronunciation, and its translation.
-  /// The word, its forms, readings and meaning, then [afterMeaning], then
-  /// a kanji's words.
+  /// The word with its gender and audio, its forms, readings and meaning,
+  /// then [afterMeaning], then a kanji's words.
   Widget _backHeader(
     BuildContext context,
     StudyCardItem item, {
     Widget? afterMeaning,
   }) {
     final theme = Theme.of(context);
+    final gender = NounGender.of(item.vocab);
     return Center(
       child: Column(
         children: [
@@ -80,8 +80,27 @@ mixin _CardBackArea on _StudyViewStateBase {
                   context: context,
                   vocab: item.vocab,
                   language: item.lesson.targetLanguage,
-                  child: Text(
-                    item.vocab.targetWord,
+                  child: Text.rich(
+                    TextSpan(
+                      text: item.vocab.targetWord,
+                      children: [
+                        // After the word, as in a dictionary: maison f.
+                        if (gender != null)
+                          TextSpan(
+                            text: '\u00a0${gender.replaceAll(' ', '\u00a0')}',
+                            style: theme.textTheme.titleMedium?.copyWith(
+                              fontStyle: FontStyle.italic,
+                              fontWeight: FontWeight.normal,
+                              color: theme.colorScheme.onSurfaceVariant,
+                            ),
+                          ),
+                      ],
+                    ),
+                    key: const ValueKey('back-word'),
+                    semanticsLabel: gender == null
+                        ? null
+                        : '${item.vocab.targetWord}, '
+                              '${NounGender.spoken(gender)}',
                     style: theme.textTheme.headlineMedium?.copyWith(
                       fontWeight: FontWeight.bold,
                       color: theme.colorScheme.primary,
