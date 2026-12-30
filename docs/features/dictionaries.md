@@ -79,6 +79,9 @@ Wiktionary is a free dictionary that anyone can edit.
 
 - **Characters** are simplified for the Mainland and traditional for Taiwan, with the other form on
   the card. Taiwan has its own reading of a word if Wiktionary gives one, such as 垃圾 *lèsè*.
+- **Readings:** Wiktionary lists all the readings of a character with several words, such as 的 *dì*
+  and *de*. Each word gets the one its own examples have. Without examples, or on a page that doesn't
+  tell its words apart, it gets the first, which can be wrong.
 - **Tags** say the level in the old HSK, part of speech, subject, usage (such as *chengyu* or
   *slang*), region, and whether there is an example sentence. No tag is ticked at the start, since
   few words have a level.
@@ -115,5 +118,5 @@ Two languages have more:
   sentences, the stress is in the notes.
 - **Cantonese:** words are in traditional characters with Jyutping, and have the simplified form on
   the card. Most words are shared with Mandarin. The tag *marked Cantonese* picks those with a
-  meaning of their own in Cantonese. For the order, only sentences in Cantonese count, by how many
-  use the word.
+  meaning of their own in Cantonese. Readings are chosen as for Mandarin. For the order, only
+  sentences in Cantonese count, by how many use the word.

@@ -104,14 +104,18 @@ abstract class WiktionaryReader {
   /// The places in [text], in characters rather than UTF-16 units, that
   /// Wiktionary emphasizes in an [example]. Those past its end are left out:
   /// a few are counted in some other text.
-  static List<(int, int)> emphasis(Map<String, Object?> example, int length) =>
-      [
-        if (example['bold_text_offsets'] case final List<Object?> offsets)
-          for (final offset in offsets)
-            if (offset case [final int start, final int end]
-                when start >= 0 && end > start && end <= length)
-              (start, end),
-      ];
+  /// [of] is the text they are in, `text` or `roman`.
+  static List<(int, int)> emphasis(
+    Map<String, Object?> example,
+    int length, {
+    String of = 'text',
+  }) => [
+    if (example['bold_${of}_offsets'] case final List<Object?> offsets)
+      for (final offset in offsets)
+        if (offset case [final int start, final int end]
+            when start >= 0 && end > start && end <= length)
+          (start, end),
+  ];
 
   /// [text] with `**` around each of [places], joining those that touch
   /// (啱啱) and leaving out one that starts inside another.
