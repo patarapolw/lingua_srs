@@ -157,9 +157,11 @@ class MandarinWiktionaryJson extends WiktionaryReader {
     unicode: true,
   );
 
-  /// The standard reading, and Taiwan's when it is another.
+  /// The standard reading ([readingUsed]), and Taiwan's when it is another.
   (String, String) readings(Map<String, Object?> json) {
-    var first = '', standard = '', taiwan = '';
+    var first = '', taiwan = '';
+    final standard = <String>[];
+    final variants = <String>{};
     for (final sound in WiktionaryReader.maps(json['sounds'])) {
       final tags = {
         ...WiktionaryReader.strings(sound['tags']),
@@ -167,23 +169,90 @@ class MandarinWiktionaryJson extends WiktionaryReader {
       };
       // A character's has its number too: `mǎ (ma³)`.
       final text = '${sound['zh_pron'] ?? ''}'.split(' (').first.trim();
-      if (text.isEmpty ||
-          !tags.containsAll(const {'Mandarin', 'Pinyin'}) ||
-          tags.difference(_readingTags).isNotEmpty) {
+      if (text.isEmpty || !tags.containsAll(const {'Mandarin', 'Pinyin'})) {
         continue;
       }
+      if (tags.contains('variant')) variants.add(text);
+      if (tags.difference(_readingTags).isNotEmpty) continue;
       if (first.isEmpty) first = text;
       final onlyTaiwan =
           tags.contains('Taiwan') && !tags.contains('Mainland-China');
-      if (onlyTaiwan) {
-        if (taiwan.isEmpty) taiwan = text;
-      } else if (standard.isEmpty) {
-        standard = text;
+      if (!onlyTaiwan) {
+        standard.add(text);
+      } else if (taiwan.isEmpty) {
+        taiwan = text;
       }
     }
-    if (standard.isEmpty) standard = first;
-    return (standard, taiwan == standard ? '' : taiwan);
+    if (standard.isEmpty) standard.add(first);
+    final used = readingUsed(json, standard, variants: variants);
+    // Taiwan's is of the one listed first.
+    return (used, used != standard.first || taiwan == used ? '' : taiwan);
   }
+
+  /// Which of [listed], the readings of an entry, it has: the first, unless
+  /// its own examples read it as another.
+  ///
+  /// The page of a character with several etymologies lists all its readings
+  /// for each, the literary ones first: 的 *dì*, *dí*, *de*, also for the
+  /// particle. There the examples decide, when they have another reading over
+  /// twice as often as the first. Elsewhere they can't: a page with one
+  /// etymology may have meanings read differently (Cantonese 平 *ping4*, but
+  /// *peng4* when it is cheap), and a longer word has its standard reading
+  /// first, though people may say it another way (朋友 *péngyǒu*). [variants]
+  /// are such other ways to say a character.
+  String readingUsed(
+    Map<String, Object?> json,
+    List<String> listed, {
+    Set<String> variants = const {},
+  }) {
+    final first = listed.first;
+    if (listed.length < 2 ||
+        json['etymology_number'] == null ||
+        '${json['word']}'.runes.length != 1) {
+      return first;
+    }
+    final counts = <String, int>{};
+    final seen = <String>{};
+    for (final sense in WiktionaryReader.maps(json['senses'])) {
+      for (final example in WiktionaryReader.maps(sense['examples'])) {
+        final romanization = '${example['roman'] ?? ''}';
+        if (!isOurExample(
+              WiktionaryReader.strings(example['tags']).toSet(),
+              '${example['text'] ?? ''}',
+              romanization,
+            ) ||
+            // It comes in both scripts.
+            !seen.add(romanization)) {
+          continue;
+        }
+        final runes = romanization.runes.toList();
+        for (final (start, end) in WiktionaryReader.emphasis(
+          example,
+          runes.length,
+          of: 'roman',
+        )) {
+          final reading = _use.key(
+            unchangedReading(String.fromCharCodes(runes, start, end)),
+          );
+          counts[reading] = (counts[reading] ?? 0) + 1;
+        }
+      }
+    }
+    int count(String reading) => counts[_use.key(reading)] ?? 0;
+    var used = first;
+    for (final reading in listed.skip(1)) {
+      if (!variants.contains(reading) &&
+          count(reading) > 2 * count(first) &&
+          (used == first || count(reading) > count(used))) {
+        used = reading;
+      }
+    }
+    return used;
+  }
+
+  /// [romanization] as lessons write it, but with the tones a word has on its
+  /// own where Wiktionary gives those beside the ones said.
+  String unchangedReading(String romanization) => readingOf(romanization);
 
   /// What a reading of the standard language may be tagged: any other tag
   /// makes it a dialect's (`Sichuanese`), or a way of saying it (`Erhua`).

@@ -34,13 +34,14 @@ class CantoneseWiktionaryJson extends MandarinWiktionaryJson {
 
   @override
   (String, String) readings(Map<String, Object?> json) {
+    final listed = <String>[];
     for (final sound in WiktionaryReader.maps(json['sounds'])) {
       final tags = WiktionaryReader.strings(sound['tags']);
       if (!tags.contains('Cantonese') || !tags.contains('Jyutping')) continue;
       final reading = readingOf('${sound['zh_pron'] ?? ''}');
-      if (_jyutping.hasMatch(reading)) return (reading, '');
+      if (_jyutping.hasMatch(reading)) listed.add(reading);
     }
-    return ('', '');
+    return (listed.isEmpty ? '' : readingUsed(json, listed), '');
   }
 
   static final _jyutping = RegExp(r'^[a-z]+[1-6](?:[ .]*[a-z]+[1-6])*$');
@@ -72,14 +73,22 @@ class CantoneseWiktionaryJson extends MandarinWiktionaryJson {
   /// Jyutping with its tones as digits, as lessons write it: `sai1` for
   /// `sai¹`. A tone that changes (`mei⁵⁻¹`) is given as it is said, `mei1`.
   @override
-  String readingOf(String romanization) {
+  String readingOf(String romanization) =>
+      _digits(romanization).replaceAllMapped(_changed, (match) => match[2]!);
+
+  /// `mei5` for `mei⁵⁻¹`.
+  @override
+  String unchangedReading(String romanization) =>
+      _digits(romanization).replaceAllMapped(_changed, (match) => match[1]!);
+
+  static String _digits(String romanization) {
     var text = romanization;
     for (final (digit, raised) in '⁰¹²³⁴⁵⁶⁷⁸⁹'.split('').indexed) {
       text = text.replaceAll(raised, '$digit');
     }
-    return text.trim().replaceAllMapped(_changed, (match) => match[1]!);
+    return text.trim();
   }
 
   static final _syllable = RegExp('[a-z][1-6]');
-  static final _changed = RegExp('[1-6][⁻-]([1-6])');
+  static final _changed = RegExp('([1-6])[⁻-]([1-6])');
 }
