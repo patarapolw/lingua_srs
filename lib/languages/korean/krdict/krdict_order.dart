@@ -11,8 +11,30 @@ import 'krdict_data.dart';
 abstract final class KrdictOrder {
   /// People in krdict's sentences whose names are also words: 지수 (an index)
   /// is in thousands of them, and 김 (seaweed) and 박 (a gourd) are
-  /// surnames. Only the examples of the words themselves count for these.
-  static const _names = {'지수', '김', '박'};
+  /// surnames, and 부산 (bustling) is the city. Only the examples of the
+  /// words themselves count for these.
+  static const _names = {'지수', '김', '박', '부산'};
+
+  /// Forms that are nearly always of a word [KoreanSentenceForms] doesn't
+  /// find in them, and look like another: 게 is short for 것이 far more often
+  /// than it is a crab, and 말로 is 말 with a particle, not the end of
+  /// one's life.
+  static const _formsOf = {
+    '게': '것',
+    '걸': '것',
+    '건': '것',
+    '거니': '것',
+    '땐': '때',
+    '때면': '때',
+    '적의': '적',
+    '명의': '명',
+    '중인': '중',
+    '말로': '말',
+    '일로': '일',
+    '가신': '가다',
+    '가신다': '가다',
+    '라는': '라고',
+  };
 
   /// The letters of a spaced word, without the punctuation and digits around
   /// it.
@@ -38,8 +60,8 @@ abstract final class KrdictOrder {
   /// form (먹어요 for 먹다, 학교에서 for 학교).
   ///
   /// What a sentence writes can be a form of several words. It counts for
-  /// the word the sentence is an example of. Otherwise it counts for those of
-  /// the lowest level, so 우리 is "we" and not a form of 우리다 (to steep),
+  /// the word the sentence is an example of. Otherwise it counts for the word
+  /// [_formsOf] gives, or for those of the lowest level, so 우리 is "we" and not a form of 우리다 (to steep),
   /// and is shared among them by how many examples each has: krdict gives
   /// more to words with more meanings, so 말 (speech) gets more than 말 (a
   /// horse).
@@ -103,12 +125,19 @@ abstract final class KrdictOrder {
       }
     }
 
+    for (final MapEntry(key: form, value: word) in _formsOf.entries) {
+      if (places.containsKey(word) && sentencesWith.containsKey(form)) {
+        (wordsOf[form] ??= {}).add(word);
+      }
+    }
+
     // An entry has at least a half, for one without examples.
     double weight(int place) => examples[place] + 0.5;
     for (final MapEntry(key: form, value: words) in wordsOf.entries) {
       final all = {for (final word in words) ...places[word]!};
+      final known = _formsOf[form];
       final others = [
-        for (final place in all)
+        for (final place in words.contains(known) ? places[known]! : all)
           if (!_names.contains(entries[place].word)) place,
       ];
       var lowest = KrdictRank.unranked;

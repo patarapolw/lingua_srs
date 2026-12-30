@@ -61,6 +61,26 @@ void main() {
     expect(KrdictOrder.uses(entries), [0, 0, 2, 2, 0]);
   });
 
+  test('counts a short or joined form for the word it is of', () {
+    final entries = [
+      entry('게', rank: 1, examples: ['게가 기어간다.', '게 한 마리.']),
+      entry('걸다', pos: '동사'),
+      entry('말로', rank: 2),
+      entry('것', pos: '의존 명사'),
+      entry('말'),
+      entry('가구', examples: ['좋은 게 많다.', '아는 걸 말로 한다.', '그런 건 없다.']),
+    ];
+    expect(KrdictOrder.uses(entries), [2, 0, 0, 3, 1, 0]);
+  });
+
+  test('counts such a form as any other when its word is not there', () {
+    final entries = [
+      entry('게', examples: ['좋은 가구.']),
+      entry('가구', examples: ['좋은 게 많다.']),
+    ];
+    expect(KrdictOrder.uses(entries).first, 1);
+  });
+
   test('counts an example for its own word among those spelled the same, and '
       'shares other sentences by their examples', () {
     final entries = [
