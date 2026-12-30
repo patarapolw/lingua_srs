@@ -26,7 +26,7 @@ void main() {
   test('it is not found inside another word', () {
     expect(mark('Good dogma, ago.', 'to go; a dog'), 'Good dogma, ago.');
     expect(mark('I went to good shops.', 'to go'), 'I **went** to good shops.');
-    expect(mark('A cathéter', 'a cath'), 'A cathéter');
+    expect(mark('I want to google it.', 'to go'), 'I want to google it.');
   });
 
   test('a verb is found by its regular endings', () {

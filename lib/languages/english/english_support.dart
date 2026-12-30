@@ -14,9 +14,9 @@ class EnglishSupport extends LanguageSupport {
   /// Only for a sense with leading words to drop; any other is looked for as
   /// it is written.
   @override
-  List<RegExp> sensePatterns(String sense) {
+  List<List<String>> senseForms(String sense) {
     final whole = sense.toLowerCase();
     final core = senseCore(whole);
-    return core == whole ? const [] : EnglishSenseForms.patternsOf(whole, core);
+    return core == whole ? const [] : EnglishSenseForms.of(whole, core);
   }
 }

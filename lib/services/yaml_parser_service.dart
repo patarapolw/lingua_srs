@@ -7,6 +7,7 @@ import 'package:crypto/crypto.dart';
 import 'package:yaml/yaml.dart';
 
 import '../languages/language_support.dart';
+import '../languages/word_places.dart';
 import '../models/lesson.dart';
 import '../models/vocab_item.dart';
 import '../models/sentence.dart';
@@ -247,7 +248,8 @@ class YamlParserService {
   /// Korean `-다` word, its stem is looked for too (`먹다` in `먹어요`), and
   /// for a `-하다` verb the part before `하다` (`공부하다` in `공부해요`).
   /// Failing that, the word conjugated is marked whole
-  /// ([LanguageSupport.inflectedForms]): `食べる` in `食べました`.
+  /// ([LanguageSupport.inflectedForms]): `食べる` in `食べました`. A word is
+  /// never marked inside another: `an` is not in `dans` ([WordPlaces]).
   static String? emphasizeWord(
     String sentence,
     String word, {

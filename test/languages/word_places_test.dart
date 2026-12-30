@@ -1,0 +1,64 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:lingua_srs/languages/language_support.dart';
+import 'package:lingua_srs/models/sentence.dart';
+import 'package:lingua_srs/services/yaml_parser_service.dart';
+
+/// Where a word is marked and blanked in a sentence: never inside another.
+void main() {
+  // Every place, as the word editor and a card without marks have it.
+  for (final (language, word, sentence, marked) in [
+    ('fr', 'an', 'Dans un an, sans élan.', 'Dans un **an**, sans élan.'),
+    ('fr', 'eau', "Le beau bateau est sur l'eau.", null),
+    ('fr', 'homme', 'L’homme est là.', 'L’**homme** est là.'),
+    ('fr', 'école', 'École ou école ?', '**École** ou **école** ?'),
+    ('es', 'él', 'Aquél es él.', 'Aquél es **él**.'),
+    ('ru', 'он', 'Вагон, а он тут.', 'Вагон, а **он** тут.'),
+    // An accent that is a character of its own belongs to its letter.
+    ('fr', 'cafe', 'un cafe\u0301', 'un cafe\u0301'),
+    ('en', 'don', "I don't.", 'I don\'t.'),
+    ('en', 'cat', "The cat's tail", "The **cat**'s tail"),
+    // At the start of a longer word only when it isn't there whole.
+    ('fr', 'maison', 'Deux maisons', 'Deux **maison**s'),
+    ('fr', 'maison', 'Maisons et maison', 'Maisons et **maison**'),
+    ('fr', 'an', 'une année', 'une année'),
+    ('fr', 'eau', 'beau', 'beau'),
+    // No spaces, or endings on the word: found anywhere, as before.
+    ('ja', 'すし', '今日はすしを食べた', '今日は**すし**を食べた'),
+    ('ja', 'CD', '新しいCDを買う', '新しい**CD**を買う'),
+    ('zh', '学生', '他是大学生', '他是大**学生**'),
+    ('ko', '사과', '풋사과를', '풋**사과**를'),
+  ]) {
+    final expected = marked ?? "Le beau bateau est sur l'**eau**.";
+    final support = LanguageSupport.of(language);
+    test('$word in: $sentence', () {
+      expect(
+        Sentence.suggestEmphasis(sentence, word, target: support),
+        expected,
+      );
+      expect(
+        Sentence.clozeOf(sentence, targetWord: word, target: support),
+        expected.replaceAll(RegExp(r'\*\*[^*]+\*\*'), '(___)'),
+      );
+    });
+  }
+
+  test('a translation is not marked inside another word', () {
+    expect(
+      Sentence.suggestEmphasis('She is in the morning train', 'in, he'),
+      'She is **in** the morning train',
+    );
+  });
+
+  test('a listed example has its word marked, not a part of another', () {
+    String? mark(String sentence, String word) =>
+        YamlParserService.emphasizeWord(sentence, word, language: 'fr');
+
+    expect(mark('Dans un an', 'an'), 'Dans un **an**');
+    expect(mark('Deux maisons', 'maison'), 'Deux **maison**s');
+    expect(mark('Il fait beau', 'eau'), isNull);
+    expect(
+      YamlParserService.emphasizeWord('밥을 먹어요', '먹다', language: 'ko'),
+      '밥을 **먹**어요',
+    );
+  });
+}

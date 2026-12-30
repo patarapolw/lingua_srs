@@ -1389,4 +1389,13 @@ void main() {
       expect(result.single.discussion.lesson, same(second));
     });
   });
+
+  test('a chat is found by a word typed without its accents', () {
+    final talks = [
+      _talk('a', [_msg('user', 'When is école used?')]),
+      _talk('b', [_msg('user', 'When is colle used?')]),
+    ];
+    expect(_ids(AiDiscussionSearch.search('ecole', talks)), ['a']);
+    expect(_ids(AiDiscussionSearch.search('used ecole', talks)), ['a']);
+  });
 }

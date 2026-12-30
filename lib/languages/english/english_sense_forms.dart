@@ -1,30 +1,18 @@
 /// Finds an English meaning that starts with "to", "be" or an article in the
 /// translation of an example, which seldom has it as a dictionary writes it:
 /// `to go` in "I went home", `a dog` in "The dogs bark"
-/// ([EnglishSupport.sensePatterns]).
+/// ([EnglishSupport.senseForms]).
 ///
 /// The endings are rules, and [_irregularVerbs] is a short list made with AI
 /// (docs/ai-content.md). What they miss is marked with `**` by hand.
 abstract final class EnglishSenseForms {
-  /// The patterns to look for, the closest first: [sense] as written, then
-  /// [core] (the same without its leading words), then [core] inflected.
-  /// Both are in lowercase.
-  static List<RegExp> patternsOf(String sense, String core) {
-    final inflected = _inflected(sense, core);
-    return [
-      _wholeWords([sense]),
-      _wholeWords([core]),
-      if (inflected.isNotEmpty) _wholeWords(inflected),
-    ];
-  }
-
-  /// Any of [phrases], not inside a longer word: `go`, not in `good`.
-  static RegExp _wholeWords(Iterable<String> phrases) => RegExp(
-    '(?<![\\p{L}\\p{N}])(?:${phrases.map(RegExp.escape).join('|')})'
-    '(?![\\p{L}\\p{N}])',
-    caseSensitive: false,
-    unicode: true,
-  );
+  /// The forms to look for when [sense] isn't there as written, the closest
+  /// first: [core], which is [sense] without its leading words, then [core]
+  /// inflected. Both are in lowercase.
+  static List<List<String>> of(String sense, String core) => [
+    [core],
+    _inflected(sense, core),
+  ];
 
   static List<String> _inflected(String sense, String core) {
     final words = core.split(' ');
