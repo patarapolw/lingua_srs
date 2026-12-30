@@ -62,8 +62,9 @@ The back of a card can show how a word sounds, in the International Phonetic Alp
 
 It is off at first. To show it, turn on **IPA** under *Pronunciation cue* in the ⋮ menu of a review,
 once the answer is shown. The menu has it for the words whose notes say how they sound. Each
-language in the language switch keeps its own choice, and backups include them. The switch is for the
-line under the word. The word's notes, further down the card, still have theirs.
+language in the language switch keeps its own choice, and backups include them. While it is off, a
+review also leaves it out of the [dictionary's block](dictionaries.md#the-dictionarys-block-in-notes)
+in the word's notes. A line outside the block, such as one you wrote, is always shown there.
 
 Like the gender, it comes from the word's notes:
 

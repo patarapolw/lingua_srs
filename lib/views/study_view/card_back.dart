@@ -43,7 +43,12 @@ mixin _CardBackArea on _StudyViewStateBase {
 
       // Notes (Markdown)
       if (item.vocab.notes.isNotEmpty) ...[
-        _vocabNotes(theme, item),
+        _vocabNotes(
+          theme,
+          _showWordSound(context, item)
+              ? item.vocab.notes
+              : NoteFormats.withoutSound(item.vocab.notes),
+        ),
         const SizedBox(height: 16),
       ],
 
@@ -60,6 +65,13 @@ mixin _CardBackArea on _StudyViewStateBase {
     ];
   }
 
+  /// Whether the card says how its word sounds, under the word and in the
+  /// dictionary's part of its notes. Rebuilds [context] when that is switched.
+  bool _showWordSound(BuildContext context, StudyCardItem item) =>
+      context.select<AppProvider, bool>(
+        (provider) => provider.showWordSound(item.lesson.targetLanguage),
+      );
+
   /// The word with its gender and audio, its forms, readings, sound and meaning,
   /// then [afterMeaning], then a kanji's words.
   Widget _backHeader(
@@ -68,10 +80,9 @@ mixin _CardBackArea on _StudyViewStateBase {
     Widget? afterMeaning,
   }) {
     final theme = Theme.of(context);
-    final showSound = context.select<AppProvider, bool>(
-      (provider) => provider.showWordSound(item.lesson.targetLanguage),
-    );
-    final sound = showSound ? WordSound.of(item.vocab) : null;
+    final sound = _showWordSound(context, item)
+        ? WordSound.of(item.vocab)
+        : null;
     return Center(
       child: Column(
         children: [
@@ -258,8 +269,8 @@ mixin _CardBackArea on _StudyViewStateBase {
     );
   }
 
-  /// The word's notes (Markdown).
-  Widget _vocabNotes(ThemeData theme, StudyCardItem item) {
+  /// The word's [notes] (Markdown), as the card shows them.
+  Widget _vocabNotes(ThemeData theme, String notes) {
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.all(14),
@@ -278,7 +289,7 @@ mixin _CardBackArea on _StudyViewStateBase {
             ],
           ),
           const SizedBox(height: 6),
-          MarkdownContent(content: item.vocab.notes),
+          MarkdownContent(content: notes),
         ],
       ),
     );

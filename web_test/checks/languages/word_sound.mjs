@@ -37,7 +37,9 @@ const sound = async (app) => {
       text:
         '---\ntarget: fr\nmeaning: en\nvocabulary:\n  nouns:\n' +
         '    - target: maison\n      meaning: house\n      notes: |-\n' +
-        '        maison f\n\n        IPA: /mɛ.zɔ̃/\n\n        A building to live in.\n' +
+        '        ```wiktionary maison\n        tags: noun; Housing\n        grammar: maison f (plural maisons)\n' +
+        '        ipa: /mɛ.zɔ̃/\n        source: https://en.wiktionary.org/wiki/maison#French\n' +
+        '        license: CC BY-SA 4.0\n        ```\n\n        A building to live in.\n' +
         `---\n\n# ${lesson}\n`,
     },
   ]);

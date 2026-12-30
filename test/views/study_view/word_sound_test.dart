@@ -148,6 +148,37 @@ vocabulary:
     });
   }
 
+  testWidgets('the switch covers the dictionary\'s notes, not one\'s own', (
+    tester,
+  ) async {
+    final provider = await openReview(
+      tester,
+      const Size(360, 640),
+      word: 'maison',
+      notes: [
+        '```wiktionary maison',
+        'grammar: maison f',
+        'ipa: /mɛ.zɔ̃/',
+        '```',
+        '',
+        'IPA: [mine]',
+      ].join('\n        '),
+      on: false,
+    );
+    await showAnswer(tester);
+    Finder noted(String text) =>
+        find.textContaining(text, findRichText: true, skipOffstage: false);
+    expect(sound, findsNothing);
+    expect(noted('IPA: /mɛ.zɔ̃/'), findsNothing);
+    expect(noted('maison f'), findsWidgets);
+    expect(noted('IPA: [mine]'), findsWidgets);
+
+    await tester.runAsync(() => provider.toggleWordSound('fr'));
+    await tester.pumpAndSettle();
+    expect(sound, findsOneWidget);
+    expect(noted('IPA: /mɛ.zɔ̃/'), findsWidgets);
+  });
+
   testWidgets('a word whose notes don\'t say it has no switch', (tester) async {
     await openReview(
       tester,
