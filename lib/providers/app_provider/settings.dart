@@ -28,6 +28,14 @@ mixin _SettingsArea on _AppProviderState {
   bool showIpa(PronunciationTarget target) =>
       _pronunciationOptions.contains('${target.name}_ipa');
 
+  /// Whether a card shows how a word of [language] sounds where its notes say
+  /// it (`WordSound`). Per language, off by default. Korean's vocabulary IPA
+  /// switch covers it there.
+  bool showWordSound(String language) =>
+      LanguageSupport.of(language).hasPronunciationLine
+      ? showIpa(PronunciationTarget.vocabulary)
+      : readingStyleOf(language).ipa;
+
   /// How readings in [language] (a lesson's language or a
   /// `Lesson.languageKey`) are shown.
   ReadingStyle readingStyleOf(String? language) =>
@@ -145,6 +153,15 @@ mixin _SettingsArea on _AppProviderState {
     if (style.isDefault) _readingStyles.remove(key);
     notifyListeners();
     await StorageService.saveReadingStyles(_readingStyles);
+  }
+
+  /// Shows or hides how a word of [language] sounds ([showWordSound]).
+  Future<void> toggleWordSound(String language) {
+    if (LanguageSupport.of(language).hasPronunciationLine) {
+      return toggleIpa(PronunciationTarget.vocabulary);
+    }
+    final style = readingStyleOf(language);
+    return setReadingStyle(language, style.copyWith(ipa: !style.ipa));
   }
 
   Future<void> toggleRomanization(PronunciationTarget target) =>

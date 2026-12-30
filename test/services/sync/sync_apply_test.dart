@@ -251,6 +251,12 @@ void main() {
       style('zh-tw'): null,
     });
     expect(target.readingStyles, {'zh-cn': colored, 'yue': colored});
+
+    // Whether a word's IPA is shown is part of it.
+    const ipa = ReadingStyle(ipa: true);
+    final french = _snapshot(_empty('device-a')..readingStyles = {'fr': ipa});
+    SyncApplier.apply(target, {style('fr'): french[style('fr')]});
+    expect(target.readingStyles['fr'], ipa);
   });
 
   test('a pulled record changes only its own language', () {

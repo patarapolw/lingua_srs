@@ -102,6 +102,24 @@ void main() {
     expect(NoteFormats.searchable(pleco), pleco);
   });
 
+  test('how a word sounds is left out of a dictionary\'s block only', () {
+    const own = 'IPA: /mine/\n\n```dart\nipa: /code/\n```';
+    expect(
+      NoteFormats.withoutSound(
+        '```wiktionary maison\ngrammar: maison f\nipa: /mɛ.zɔ̃/\n'
+        'license: x\n```\n\n$own',
+      ),
+      '```wiktionary maison\ngrammar: maison f\nlicense: x\n```\n\n$own',
+    );
+    // A block that says nothing else stays a block.
+    expect(
+      NoteFormats.expand(
+        NoteFormats.withoutSound('```wiktionary x\nipa: /x/\n```'),
+      ),
+      'Wiktionary',
+    );
+  });
+
   test('a block of another kind stays a code block', () {
     const notes = '```dart\nvoid main() {}\n```';
 

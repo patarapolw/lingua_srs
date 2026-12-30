@@ -46,6 +46,27 @@ abstract final class NoteFormats {
   /// one, and would find them all.
   static String searchable(String notes) => _expand(notes, _dictionaryFormats);
 
+  /// [notes] without how a word sounds ([DictionaryNote.ipa]) in the blocks of
+  /// dictionaries, for a card that doesn't show it. A line that says it
+  /// outside a block is the learner's, and stays.
+  static String withoutSound(String notes) => _expand(notes, _withoutSound);
+
+  static final _withoutSound = <String, _Format>{
+    for (final dictionary in _dictionaries)
+      dictionary.tag: (text, args) {
+        final lines = [
+          for (final line in text.split('\n'))
+            if (DictionaryNote.readLine(line)?.$1 != DictionaryNote.ipa) line,
+        ];
+        return [
+          ['```${dictionary.tag}', ...args].join(' '),
+          // An empty line for none: a block without a line isn't one.
+          if (lines.isEmpty) '' else ...lines,
+          '```',
+        ].join('\n');
+      },
+  };
+
   static String _expand(String markdown, Map<String, _Format> formats) {
     if (!markdown.contains('```')) return markdown;
     return markdown.replaceAllMapped(_block, (match) {
