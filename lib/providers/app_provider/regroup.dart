@@ -54,6 +54,7 @@ mixin _RegroupArea on _AppProviderState {
       sentencePiecesOf: (word) => _sentencePiecesOf(word, support),
       isReviewed: (word) => word.isReviewed,
       isInSeenSentence: _inSeenSentencesOf(language),
+      useOf: _useOf(language),
       piecesName: support.someWordsLackPieces
           ? null
           : regroupPiecesName(folderPath),

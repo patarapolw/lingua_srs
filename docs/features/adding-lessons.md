@@ -142,6 +142,12 @@ A word goes in the first of these groups that fits:
    - **Other languages** have only *New*. The same goes for a Korean folder without any Hanja. For
      these, *Regroup words…* is there only when the folder has new words in seen sentences.
 
+Within a group, the words with the largest share of known characters or Hanja come first, then those
+with a sentence that has no other new character. Of words equal in that, or in a language without
+them, **the common ones come first**. The app guesses which they are from the sentences in your
+lessons of the language: a word is probably common if the sentences of many other words use it, or if
+it has many of its own. A rare word can still come early.
+
 The new lessons have 20 to 100 words. A larger group is split (*Ready 1/3*, *Ready 2/3*), and a
 smaller one joins the next group.
 
