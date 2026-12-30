@@ -15,6 +15,10 @@ class CantoneseWiktionaryJson extends MandarinWiktionaryJson {
   @override
   List<String> get levels => const [];
 
+  /// Words with an example first: few sentences are in Cantonese.
+  @override
+  bool get ordersByUse => false;
+
   /// Tells what is Cantonese's own from the words shared with Mandarin, over
   /// ten times as many. Otherwise lessons go by subject, part of speech and
   /// examples, as the other languages' do.

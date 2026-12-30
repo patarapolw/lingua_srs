@@ -110,10 +110,11 @@ void main() {
     ], isNot(contains('Rare things')));
   });
 
-  test('words with a level come first, then those with an example', () {
+  test('words with a level come first, the others alike', () {
     expect(entry('蘋果').rank, 0);
     expect(entry('馬').rank, 1);
-    expect(entry('垃圾').rank, WiktionaryRank.withExample);
+    // With an example, and without: that only says where in the file it is.
+    expect(entry('垃圾').rank, WiktionaryRank.others);
     expect(entry('打').rank, WiktionaryRank.others);
   });
 

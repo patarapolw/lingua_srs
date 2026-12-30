@@ -7,6 +7,7 @@ import '../../models/srs_card.dart';
 import '../../services/lesson/dictionary_lessons.dart';
 import '../../services/study/imported_review.dart';
 import '../mandarin/pinyin.dart';
+import '../mandarin/pinyin_words.dart';
 import 'pleco_places.dart';
 import 'pleco_text.dart';
 import 'pleco_variety.dart';
@@ -1013,7 +1014,7 @@ class PlecoDefinition {
         at = match.end;
         continue;
       }
-      final count = syllableCount(match.group(1)!);
+      final count = PinyinWords.syllableCount(match.group(1)!);
       if (count == null) break;
       if (syllables >= least && !_toneMark.hasMatch(match.group(1)!)) break;
       syllables += count;
@@ -1022,26 +1023,7 @@ class PlecoDefinition {
     return syllables >= least ? at : null;
   }
 
-  /// How many syllables [word] is as pinyin (`Xiāofèizhě` is 3), or null
-  /// when it is not pinyin.
-  static int? syllableCount(String word) {
-    final plain = word
-        .replaceAll(_punctuation, '')
-        .split(RegExp("[-'·]"))
-        .where((part) => part.isNotEmpty)
-        .toList();
-    if (plain.isEmpty) return null;
-    var total = 0;
-    for (final part in plain) {
-      final count = Pinyin.syllableCount(part);
-      if (count == null) return null;
-      total += count;
-    }
-    return total;
-  }
-
   static final _han = RegExp(r'\p{Script=Han}', unicode: true);
-  static final _punctuation = RegExp('[《》“”"‘’.,!?;:()（）。，！？：；、…—]');
   static final _punctuationOnly = RegExp('^[《》“”"‘’.,!?;:()（）。，！？：；、…—]+\$');
   static final _chineseStart = RegExp(r'[《“「]?\p{Script=Han}', unicode: true);
   static const _chinesePunctuation = '。，！？、；：《》“”‘’…—「」（）·';

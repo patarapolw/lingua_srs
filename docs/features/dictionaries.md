@@ -82,7 +82,10 @@ Wiktionary is a free dictionary that anyone can edit.
 - **Tags** say the level in the old HSK, part of speech, subject, usage (such as *chengyu* or
   *slang*), region, and whether there is an example sentence. No tag is ticked at the start, since
   few words have a level.
-- **Order:** words with a level come first, the easiest leading, then those with an example.
+- **Order:** words with a level come first, the easiest leading. In each level, and among the words
+  without one, the common words come first. Wiktionary doesn't say how common a word is, so the app
+  counts how many of its sentences use the word, by their pinyin: 行 *xíng* and 行 *háng* are counted
+  apart. Words with an example are moved up. It is a guess, so a rare word can still come early.
 - **Example sentences:** up to three for a word, with their pinyin in the notes. Quotations from
   books are left out, since they have their own copyright.
 - **Left out:** meanings of other kinds of Chinese only, such as Cantonese, and entries that only
