@@ -213,7 +213,7 @@ and writes a file with its date, size and SHA-256 beside it.
 | --- | --- | --- | --- |
 | Source | `www.edrdg.org` | `krdict.korean.go.kr`, about 85 MB | [Kaikki](https://kaikki.org/dictionary/)'s extracts, 660 MB |
 | Scripts | `tool/jmdict/` | `tool/krdict/` | `tool/wiktionary/` |
-| File | `jmdict-2.jsonl.gz`, about 10 MB | `krdict-1.jsonl.gz`, about 11 MB | One for each language, such as `wiktionary-spanish-1.jsonl.gz`, 35 MB in all |
+| File | `jmdict-2.jsonl.gz`, about 10 MB | `krdict-1.jsonl.gz`, about 12 MB | One for each language, such as `wiktionary-spanish-1.jsonl.gz`, 35 MB in all |
 | License | [CC BY-SA 4.0](https://www.edrdg.org/edrdg/licence.html) | [CC BY-SA 2.0 KR](https://krdict.korean.go.kr/kor/kboardPolicy/copyRightTermsInfo) | [CC BY-SA 4.0](https://en.wiktionary.org/wiki/Wiktionary:Copyrights) |
 
 In each folder, `fetch.sh` downloads and `build.dart` converts.
@@ -242,6 +242,12 @@ The source is the full export in JSON (*사전 전체 내려받기*), which need
 meanings, definitions in Korean and English, up to three examples a meaning, Hanja, conjugated forms
 and tags. Entries that only point to another word are left out. The tags are in Korean only, so
 their English names (`krdict_names.dart`) are the app's.
+
+The export is in alphabetical order. The converter puts the common words of each level first
+(`krdict_order.dart`), by how many of the examples in the file use them.
+
+GitHub often can't reach krdict's site. The copy already deployed is then kept, and its words are
+put in order again, so a change to the order doesn't wait for the site.
 
 ### Wiktionary
 
