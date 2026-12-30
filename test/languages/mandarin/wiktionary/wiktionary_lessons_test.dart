@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lingua_srs/languages/mandarin/wiktionary/mandarin_wiktionary_lessons.dart';
+import 'package:lingua_srs/languages/note_formats.dart';
 import 'package:lingua_srs/services/dictionary/wiktionary/wiktionary_lessons.dart';
 import 'package:lingua_srs/models/vocab_item.dart';
 import 'package:lingua_srs/models/vocab_merge_record.dart';
@@ -64,13 +65,26 @@ void main() {
     expect(apple.translation, 'apple (fruit)');
     expect(
       apple.notes,
+      '```wiktionary 苹果\n'
+      'tags: Beginning Mandarin; noun; Fruits\n'
+      'measure word: 個／个; 顆／颗\n'
+      'source: https://en.wiktionary.org/wiki/%E8%98%8B%E6%9E%9C#Chinese\n'
+      'license: CC BY-SA 4.0\n'
+      '```',
+    );
+    expect(
+      NoteFormats.expand(apple.notes),
       '[Wiktionary](https://en.wiktionary.org/wiki/%E8%98%8B%E6%9E%9C#Chinese)'
       ', CC BY-SA 4.0: Beginning Mandarin; noun; Fruits\n\n'
       'Measure word: 個／个; 顆／颗',
     );
     final play = item(word('打'));
     expect(play.translation, 'to play (a drum; a gong)');
-    expect(play.notes, contains('Under: to hit; to strike'));
+    expect(play.notes, contains('\nunder: to hit; to strike\n'));
+    expect(
+      NoteFormats.expand(play.notes),
+      contains('Under: to hit; to strike'),
+    );
   });
 
   test('sentences come with their pinyin and credit', () {

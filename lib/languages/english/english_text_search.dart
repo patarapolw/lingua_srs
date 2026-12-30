@@ -3,6 +3,7 @@ library;
 
 import '../../models/vocab_merge_record.dart';
 import '../../services/search/accents.dart';
+import '../note_formats.dart';
 
 class VocabSearchHit {
   const VocabSearchHit(this.group, this.score);
@@ -86,7 +87,7 @@ class EnglishTextSearch {
       final matched = q.where(t.contains).length;
       if (matched > 0) return 20 + matched * 5;
     }
-    final n = tokens(notes);
+    final n = tokens(NoteFormats.searchable(notes));
     if (n.isNotEmpty) {
       if (q.every(n.contains)) return 10;
       if (q.any(n.contains)) return 5;

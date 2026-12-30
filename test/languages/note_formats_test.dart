@@ -26,6 +26,82 @@ void main() {
     );
   });
 
+  test('a dictionary\'s block is shown as paragraphs, the source first', () {
+    const notes =
+        'Mine.\n'
+        '\n'
+        '```wiktionary соба́ка\n'
+        'tags: noun; Dogs\n'
+        'meaning: dog; hound\n'
+        'under: animal\n'
+        'grammar: соба́ка f anim (plural соба́ки)\n'
+        'ipa: [sɐˈbakə]\n'
+        'example: собака лает\n'
+        'example reading: соба́ка ла́ет\n'
+        'example meaning: a dog barks\n'
+        'example: злая собака\n'
+        'example meaning: beware of the dog\n'
+        'measure word: x\n'
+        'typed: by hand\n'
+        'source: https://en.wiktionary.org/wiki/x#Russian\n'
+        'license: CC BY-SA 4.0\n'
+        '```\n'
+        '\n'
+        'IPA: /mine/';
+
+    expect(
+      NoteFormats.expand(notes),
+      'Mine.\n'
+      '\n'
+      '[Wiktionary](https://en.wiktionary.org/wiki/x#Russian), CC BY-SA 4.0: '
+      'noun; Dogs\n'
+      '\n'
+      'dog; hound\n'
+      '\n'
+      'Under: animal\n'
+      '\n'
+      'соба́ка f anim (plural соба́ки)\n'
+      '\n'
+      'IPA: [sɐˈbakə]\n'
+      '\n'
+      'соба́ка ла́ет — a dog barks\n'
+      '\n'
+      'злая собака — beware of the dog\n'
+      '\n'
+      'Measure word: x\n'
+      '\n'
+      'typed: by hand\n'
+      '\n'
+      'IPA: /mine/',
+    );
+  });
+
+  test('a dictionary\'s other meanings are numbered', () {
+    expect(
+      NoteFormats.expand(
+        '```krdict 눈\n'
+        'definition: An organ.\n'
+        'own definition: 기관.\n'
+        'meaning 2: eyesight\n'
+        'definition 2: The ability to see.\n'
+        'meaning 3: look\n'
+        'definition 4: Only explained.\n'
+        '```',
+      ),
+      'Korean Basic Dictionary\n\nAn organ.\n\n기관.\n\n'
+      '2. eyesight: The ability to see.\n\n3. look\n\n4. Only explained.',
+    );
+    expect(NoteFormats.expand('```jmdict 猫\ntags: noun\n```'), 'JMdict: noun');
+  });
+
+  test('a search has what is shown, not the labels of a block', () {
+    const notes = 'mine\n\n```jmdict 猫\nmeaning: cat\n```';
+    expect(NoteFormats.searchable(notes), 'mine\n\nJMdict\n\ncat');
+    // Pleco's has no labels, and is searched as written.
+    const pleco = '```pleco 猫\nnoun cat\n```';
+    expect(NoteFormats.searchable(pleco), pleco);
+  });
+
   test('a block of another kind stays a code block', () {
     const notes = '```dart\nvoid main() {}\n```';
 

@@ -48,6 +48,18 @@ void main() {
     int s(String q, String t, {String notes = ''}) =>
         EnglishTextSearch.score(q, translation: t, notes: notes);
 
+    test('finds what a dictionary\'s block says, not its labels', () {
+      int score(String query) => EnglishTextSearch.score(
+        query,
+        translation: 'cat',
+        notes:
+            '```wiktionary neko\nmeaning: feline\nsource: https://x.org\n```',
+      );
+      expect(score('feline'), 10);
+      expect(score('meaning'), 0);
+      expect(score('source'), 0);
+    });
+
     test('orders exact > all words > prefix > partial > notes > none', () {
       expect(s('big', 'to be big'), 100);
       expect(s('big', 'big and huge'), 60);

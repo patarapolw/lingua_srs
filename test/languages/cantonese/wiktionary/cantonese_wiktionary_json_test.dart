@@ -187,7 +187,7 @@ void main() {
     final word = read.lesson.vocabularies.single;
     expect(word.targetWord, '車');
     expect(word.reading, 'ce1');
-    expect(word.notes, contains('#Chinese), CC BY-SA 4.0: verb; marked'));
+    expect(word.notes, contains('\ntags: verb; marked Cantonese\n'));
     expect(read.sentences.single.targetText, '車我去');
     expect(read.sentences.single.notes, startsWith('ce1 ngo5 heoi2\n\n'));
   });

@@ -5,13 +5,13 @@ import 'dart:convert';
 import 'dart:math';
 
 import '../../../languages/language_support.dart';
-import '../../../languages/word_sound.dart';
 import '../../../models/lesson.dart';
 import '../../../models/vocab_item.dart';
 import '../../../models/vocab_merge_record.dart';
 import '../../../widgets/language_selector.dart';
 import '../../lesson/dictionary_lessons.dart';
 import '../../lesson/import_duplicates.dart';
+import '../dictionary_note.dart';
 import '../dictionary_platform.dart';
 import '../word_fill.dart';
 
@@ -39,6 +39,9 @@ class WiktionaryLessons {
 
   /// The dictionary's name on its page.
   static const name = 'Wiktionary';
+
+  /// The block of a word's notes with what Wiktionary says.
+  static const note = DictionaryNote('wiktionary', name);
 
   /// The folder the lessons' folders go in, one per choice of tags: the
   /// language's own (`Wiktionary Spanish`).
@@ -261,7 +264,10 @@ class WiktionaryLessons {
     final gloss = _gloss(sense);
     return gloss.length == sense.gloss.length
         ? ''
-        : 'Measure word: ${sense.gloss.substring(gloss.length + _classifier.length, sense.gloss.length - 1)}';
+        : sense.gloss.substring(
+            gloss.length + _classifier.length,
+            sense.gloss.length - 1,
+          );
   }
 
   /// Short, as every dictionary's: the rest go in the notes ([_yaml]).
@@ -304,7 +310,6 @@ class WiktionaryLessons {
       for (final tag in sense.tags)
         if (tag != WiktionaryTag.withExample.code) labels[tag] ?? tag,
     ];
-    final source = '[Wiktionary](${url(entry)}), $licence';
     return {
       'id': wordId(entry, sense),
       'target': wordOf(entry),
@@ -316,32 +321,32 @@ class WiktionaryLessons {
           'simplified': entry.simplified,
       'meaning': meaning,
       // Names the source on each word, also in a lesson that is exported.
-      'notes': [
-        [source, if (described.isNotEmpty) described.join('; ')].join(': '),
+      'notes': note.write(wordOf(entry), [
+        (DictionaryNote.tags, described.join('; ')),
         // The whole meaning, when it has labels or the card's was cut short.
         if (sense.labelled.isNotEmpty)
-          sense.labelled
+          (DictionaryNote.meaning, sense.labelled)
         else if (meaning != _gloss(sense))
-          _gloss(sense),
-        if (sense.context.isNotEmpty) 'Under: ${sense.context}',
-        sense.grammar,
-        if (sense.sound.isNotEmpty) WordSound.line(sense.sound),
+          (DictionaryNote.meaning, _gloss(sense)),
+        (DictionaryNote.under, sense.context),
+        (DictionaryNote.grammar, sense.grammar),
+        (DictionaryNote.ipa, sense.sound),
         // A cloze card would have nothing to blank.
         for (final example in sense.examples)
-          if (!_isMarked(example))
-            [
-              if (example.reading.isEmpty) example.text else example.reading,
-              example.english,
-            ].join(' — '),
-        _measureWords(sense),
-      ].where((paragraph) => paragraph.isNotEmpty).join('\n\n'),
+          if (!_isMarked(example)) ...[
+            (DictionaryNote.example, _text(example)),
+            (DictionaryNote.exampleReading, example.reading),
+            (DictionaryNote.exampleMeaning, example.english),
+          ],
+        (DictionaryNote.measureWord, _measureWords(sense)),
+        (DictionaryNote.source, url(entry)),
+        (DictionaryNote.license, licence),
+      ]),
       if (sense.examples.any(_isMarked))
         'examples': [
           for (final example in sense.examples.where(_isMarked))
             {
-              'target': simplified && example.simplified.isNotEmpty
-                  ? example.simplified
-                  : example.text,
+              'target': _text(example),
               'meaning': DictionaryLessons.exampleMeaning(
                 example.english,
                 meaning,
@@ -349,12 +354,18 @@ class WiktionaryLessons {
               ),
               'notes': [
                 if (example.reading.isNotEmpty) example.reading,
-                source,
+                '[$name](${url(entry)}), $licence',
               ].join('\n\n'),
             },
         ],
     };
   }
+
+  /// [example] in the characters the lessons are in.
+  String _text(WiktionaryExample example) =>
+      simplified && example.simplified.isNotEmpty
+      ? example.simplified
+      : example.text;
 
   static bool _isMarked(WiktionaryExample example) =>
       example.text.contains('**');

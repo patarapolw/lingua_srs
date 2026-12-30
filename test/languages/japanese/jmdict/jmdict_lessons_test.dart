@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lingua_srs/languages/japanese/jmdict/jmdict_data.dart';
 import 'package:lingua_srs/languages/japanese/jmdict/jmdict_lessons.dart';
+import 'package:lingua_srs/languages/note_formats.dart';
 import 'package:lingua_srs/models/lesson.dart';
 import 'package:lingua_srs/models/vocab_item.dart';
 import 'package:lingua_srs/models/vocab_merge_record.dart';
@@ -163,7 +164,11 @@ void main() {
       DictionaryLessons.shortMeaning(long.senses.single.glosses),
     );
     expect(word.translation, isNot(contains('entirely')));
-    expect(word.notes, contains('to bring to a close and be done with it'));
+    final whole = long.senses.single.glosses.join('; ');
+    expect(word.notes, startsWith('```jmdict 仕舞う\ntags: '));
+    expect(word.notes, endsWith('\nmeaning: $whole\n```'));
+    expect(NoteFormats.expand(word.notes), startsWith('JMdict: '));
+    expect(NoteFormats.expand(word.notes), endsWith('\n\n$whole'));
     // A word with no part of speech the lessons know goes where every
     // dictionary puts it.
     expect(

@@ -58,6 +58,13 @@ void main() {
     expect(gender('eau', 'Source: noun\n\n eau f (plural eaux) \n\nx'), 'f');
   });
 
+  test('the line is found in a dictionary\'s block', () {
+    expect(
+      gender('eau', '```wiktionary eau\ngrammar: eau f (plural eaux)\n```'),
+      'f',
+    );
+  });
+
   test('a word merged from two genders has both', () {
     expect(gender('livre', 'livre m (plural livres)\n\nlivre f'), 'm or f');
   });
@@ -99,6 +106,7 @@ void main() {
         .lesson
         .vocabularies
         .single;
+    expect(word.notes, contains('\ngrammar: maison f (plural maisons)\n'));
     expect(NounGender.of(word), 'f');
   });
 }
