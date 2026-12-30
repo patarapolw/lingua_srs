@@ -2,9 +2,10 @@
 # Puts the newest Korean Basic Dictionary (krdict), converted, in the folder
 # given, for a deploy of the web demo's site (docs/web-demo.md). When
 # krdict's site can't be read, keeps the copy the site has now, with its words
-# put in order again, as the order may have changed since; with none either, deploys without it rather than fail the whole deploy, as there is
-# nothing to take away. Fails when the download can't be converted, which is
-# a bug to fix rather than hide behind the old copy.
+# put in order again, as the order may have changed since; with none either,
+# deploys without it rather than fail the whole deploy, as there is nothing to
+# take away. Fails when the download can't be converted, which is a bug to fix
+# rather than hide behind the old copy.
 set -euo pipefail
 out=${1:?Usage: fetch.sh <folder>}
 # The JSON button of 사전 전체 내려받기 on krdict.korean.go.kr; no key needed.

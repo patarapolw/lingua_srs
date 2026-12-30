@@ -40,11 +40,19 @@ abstract final class KrdictOrder {
   /// it.
   static final _letters = RegExp('[가-힣一-鿿A-Za-z]+');
 
-  /// [entries] by level ([KrdictRank]), and in each by how many example
+  /// [unsorted] by level ([KrdictRank]), and in each by how many example
   /// sentences use them ([uses]), the most first. Affixes and endings (`-들`)
   /// come last in their level: no sentence has one as a word. Those used as
-  /// often keep krdict's order.
-  static List<KrdictEntry> sorted(List<KrdictEntry> entries) {
+  /// often are in alphabetical order.
+  ///
+  /// The same for the same entries in any order, so that a file it has sorted
+  /// stays as it is, and apps aren't offered it as a new one.
+  static List<KrdictEntry> sorted(Iterable<KrdictEntry> unsorted) {
+    final entries = [...unsorted]
+      ..sort((a, b) {
+        final byWord = a.word.compareTo(b.word);
+        return byWord != 0 ? byWord : a.id.compareTo(b.id);
+      });
     final counts = uses(entries);
     final places = [for (var place = 0; place < entries.length; place++) place]
       ..sort((a, b) {

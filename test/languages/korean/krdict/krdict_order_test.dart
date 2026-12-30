@@ -39,7 +39,7 @@ void main() {
       entry('춥다', pos: '형용사', examples: ['추운 학교에서는 밥을 먹는다.']),
     ];
     expect(KrdictOrder.uses(entries), [0, 3, 3, 2, 1]);
-    // Those used as often stay in krdict's order.
+    // Those used as often are in alphabetical order.
     expect(order(entries), [2, 3, 4, 5, 1]);
   });
 
@@ -114,7 +114,21 @@ void main() {
       entry('친구', examples: ['마음에 드는 친구.', '마음에 없다.']),
     ];
     expect(KrdictOrder.uses(entries), [0, 2, 0, 2]);
-    expect(order(entries), [2, 4, 1, 3]);
+    expect(order(entries), [2, 4, 3, 1]);
+  });
+
+  test('gives one order, whatever order the entries come in', () {
+    // Shares of thirds and sevenths, which add up differently in another
+    // order.
+    final entries = [
+      for (var i = 0; i < 7; i++)
+        entry('말', examples: [for (var n = 0; n < i; n++) '말이 $i $n.']),
+      for (var i = 0; i < 9; i++) entry('가구', examples: ['말은 $i. 눈은 $i.']),
+      for (var i = 0; i < 3; i++) entry('눈'),
+    ];
+    final once = order(entries);
+    expect(order([...entries.reversed]), once);
+    expect(order(KrdictOrder.sorted(entries)), once);
   });
 
   test('puts a file it made in the same order again', () {
