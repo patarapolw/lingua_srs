@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lingua_srs/languages/language_support.dart';
+import 'package:lingua_srs/languages/word_places.dart';
 import 'package:lingua_srs/models/sentence.dart';
 import 'package:lingua_srs/services/yaml_parser_service.dart';
 
@@ -63,5 +64,35 @@ void main() {
       YamlParserService.emphasizeWord('밥을 먹어요', '먹다', language: 'ko'),
       '밥을 **먹**어요',
     );
+  });
+
+  test('a place that overlaps one inside another word is found', () {
+    List<(int, int)> places(String text, String word) => [
+      for (final match in WordPlaces.wholeIn(text, word))
+        (match.start, match.end),
+    ];
+    // `a a` first starts at the end of `ba`.
+    expect(places('ba a a', 'a a'), [(3, 6)]);
+    // Characters of two UTF-16 units, before the word and in it.
+    expect(places('😀a', 'a'), [(2, 3)]);
+    expect(places('x𠮷𠮷', '𠮷'), [(1, 3), (3, 5)]);
+  });
+
+  test('marking the meanings of a large import stays quick', () {
+    // A bound with a wide margin, to catch a pattern with whole scripts in it
+    // compiled for each word (#686), which took over ten times as long.
+    final english = LanguageSupport.of('en');
+    final watch = Stopwatch()..start();
+    for (var i = 0; i < 2000; i++) {
+      expect(
+        Sentence.suggestEmphasis(
+          'The price of number$i has soared since then.',
+          'to rise$i; to soar; to go up$i',
+          meaning: english,
+        ),
+        'The price of number$i has **soared** since then.',
+      );
+    }
+    expect(watch.elapsed, lessThan(const Duration(seconds: 5)));
   });
 }
