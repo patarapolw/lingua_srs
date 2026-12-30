@@ -212,6 +212,10 @@ The word is marked in bold in an example that has no `**`, also in its other for
 `먹다` in `먹어요`, or `食べる` in `食べました`. If the app misses a form, mark it yourself. An example with a
 label that doesn't have the word becomes a note.
 
+In languages such as French, English and Russian, the word is not marked inside another one: `an` is
+marked in `un an`, but not in `dans`. A word of three letters or more is also marked at the start of
+a longer one, such as `maison` in `maisons`.
+
 The example above can also be written this way:
 
 ```markdown

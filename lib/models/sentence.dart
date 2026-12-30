@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:uuid/uuid.dart';
 
 import '../languages/language_support.dart';
+import '../languages/word_places.dart';
 import 'shared_vocab.dart';
 import '../services/audio/tts_text.dart';
 
@@ -134,19 +135,7 @@ class Sentence {
     final ranges = <List<int>>[];
     for (final candidate in candidates) {
       if (candidate.isEmpty) continue;
-      var matches = RegExp(
-        RegExp.escape(candidate),
-        caseSensitive: false,
-      ).allMatches(text).toList();
-      if (matches.isEmpty && target != null) {
-        final inflected = target.inflectedForms(candidate);
-        if (inflected == null) continue;
-        matches = inflected
-            .allMatches(text)
-            .where((match) => match.end > match.start)
-            .toList();
-      }
-      for (final match in matches) {
+      for (final match in _placesOf(candidate, text, target)) {
         ranges.add([match.start, match.end]);
       }
     }
@@ -413,9 +402,28 @@ class Sentence {
     return result;
   }
 
+  /// Where [word] is in [text]: as written ([WordPlaces.wholeIn]), else
+  /// inflected by the rules of [language], else at the start of a longer word
+  /// ([WordPlaces.startsOf]). Never inside one: `eau` is not in `beau`.
+  static List<Match> _placesOf(
+    String word,
+    String text,
+    LanguageSupport? language,
+  ) {
+    final whole = WordPlaces.wholeIn(text, word);
+    if (whole.isNotEmpty) return whole;
+    final inflected = [
+      ...?language
+          ?.inflectedForms(word)
+          ?.allMatches(text)
+          .where((match) => match.end > match.start),
+    ];
+    return inflected.isNotEmpty ? inflected : WordPlaces.startsOf(text, word);
+  }
+
   /// Generates cloze deletion sentence for target word.
   /// 1. If target word is wrapped in markdown bold (**word**), replaces **word** with (___).
-  /// 2. If targetWord matches directly, replaces with (___).
+  /// 2. If targetWord is in the sentence as a word, replaces it with (___).
   /// 3. If targetWord is a verb/adjective with a stem (e.g. 도착하다 -> stem 도착),
   ///    replaces the conjugated word with (___), by the rules of [target]
   ///    ([LanguageSupport.inflectedForms]); Korean's when [target] is null.
@@ -442,21 +450,22 @@ class Sentence {
 
     // 2. Otherwise replace targetWord directly if available
     if (targetWord != null && targetWord.trim().isNotEmpty) {
-      final cleanWord = targetWord.trim();
-      if (text.contains(cleanWord)) {
-        return text.replaceAll(cleanWord, '(___)');
-      }
-
-      // 3. The word conjugated: 도착하다 in 도착했어요, 食べる in 食べました.
-      final inflected = (target ?? LanguageSupport.of('ko')).inflectedForms(
-        cleanWord,
+      // As written, or conjugated: 도착하다 in 도착했어요, 食べる in 食べました.
+      final places = _placesOf(
+        targetWord.trim(),
+        text,
+        target ?? LanguageSupport.of('ko'),
       );
-      if (inflected != null && inflected.hasMatch(text)) {
-        return text.replaceAllMapped(
-          inflected,
-          (match) => match.end > match.start ? '(___)' : '',
-        );
+      final out = StringBuffer();
+      var cursor = 0;
+      for (final place in places) {
+        out
+          ..write(text.substring(cursor, place.start))
+          ..write('(___)');
+        cursor = place.end;
       }
+      out.write(text.substring(cursor));
+      return out.toString();
     }
 
     return text;
