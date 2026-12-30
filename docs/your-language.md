@@ -17,7 +17,7 @@ Any language can be studied with your own lessons. Some have more:
 | Japanese | JMdict | Kana readings, kanji cards, conjugated forms, typing in romaji |
 | Mandarin | Wiktionary, Pleco | Pinyin, Simplified and Traditional, tones as marks, numbers or colors |
 | Cantonese | Wiktionary, Pleco | Jyutping, Simplified and Traditional, tones as numbers or colors |
-| French | Wiktionary | The gender of nouns, how a word sounds (IPA), forms of a word: present tense, past participle, plural and feminine |
+| French | Wiktionary | The gender of nouns, how a word sounds (IPA), forms of a word: verb tenses, participles, plural and feminine |
 | German, Italian, Russian | Wiktionary | The gender of nouns, how a word sounds (IPA) |
 | Spanish, Portuguese | Wiktionary | The gender of nouns |
 | Vietnamese | Wiktionary | General rules |
@@ -35,8 +35,8 @@ More about each is in [Languages](features/languages.md) and
 3. **Review it** for a week or two. That shows more than looking around does.
 
 Outside Korean, Japanese and French, the app doesn't know a word's other forms, such as Spanish
-*hablo* for *hablar*. In French it knows only some, not *parlais* for *parler*. Put `**` around the
-word in an example sentence, so that a card can hide it.
+*hablo* for *hablar*. Put `**` around the word in an example sentence, so that a card can
+hide it.
 
 ## What would help to know
 

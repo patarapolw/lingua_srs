@@ -38,6 +38,8 @@ void main() {
         ('eau', "Les eaux de l'Eaux-Vives", "Les **eaux** de l'**Eaux**-Vives"),
         ('être', 'Êtes-vous là ?', '**Êtes**-vous là ?'),
         ('parler', "Il m'a parlé.", "Il m'a **parlé**."),
+        ('parler', 'Je parlerai demain.', 'Je **parlerai** demain.'),
+        ('être', "C'était bien.", "C'**était** bien."),
         ('cheval', 'Deux chevaux', 'Deux **chevaux**'),
         ('beau', 'Une belle maison', 'Une **belle** maison'),
         // Not inside another word: va in vase, est in reste.
@@ -88,6 +90,17 @@ void main() {
         ('appeler', "Il s'appelle Paul."),
         ('parler', 'Il a déjà parlé.'),
         ('partir', 'Elles sont parties.'),
+        ('parler', 'Elle parlait trop.'),
+        ('parler', 'Paul parlera demain.'),
+        ('vouloir', 'Je voudrais un café.'),
+        ('voir', 'On verra.'),
+        ('manger', 'Il lit en mangeant.'),
+        ('avoir', 'Nous avions un chat.'),
+        ('porter', 'Nous les portions.'),
+        ('avion', 'Deux avions'),
+        ('boire', 'Il but son café.'),
+        ('but', "C'est le but du jeu."),
+        ('vivant', 'Il est vivant.'),
         ('cheval', 'Les chevaux courent.'),
         ('beau', 'Quelle belle maison !'),
         ('livre', "J'ai trois livres."),
@@ -118,6 +131,14 @@ void main() {
         ('marcher', 'Je vais au marché.'),
         ('fait', 'Paul fait du vélo.'),
         ('lit', 'Marie lit.'),
+        ('but', 'Il but son café.'),
+        ('boire', "C'est le but du jeu."),
+        ('avoir', 'Deux avions'),
+        ('porter', 'Deux portions'),
+        ('venir', "C'est la vie."),
+        ('voir', 'Il vit à Paris.'),
+        ('intéresser', 'Un livre intéressant'),
+        ('devoir', "Je suis devant l'école."),
         ('mai', 'Mais non !'),
         ('fil', 'Mon fils est là.'),
         ('taire', 'Tu es là.'),
@@ -138,6 +159,8 @@ void main() {
         ('parler', 'parlons'),
         ('manger', 'mange'),
         ('aller', 'vais'),
+        ('aller', 'irait'),
+        ('parler', 'parlait'),
         ('cheval', 'chevaux'),
         ('beau', 'belle'),
         ('œil', 'yeux'),
@@ -163,6 +186,9 @@ void main() {
         ('être', 'été'),
         ('suivre', 'suis'),
         ('porter', 'porte'),
+        ('porter', 'portions'),
+        ('boire', 'but'),
+        ('étudier', 'étudiant'),
         ('fil', 'fils'),
         ('parler', 'parler'),
       ]) {
@@ -206,6 +232,8 @@ void main() {
       expect(matches('manger', 'Nous mangeons.'), isTrue);
       expect(matches('mangeons', 'Il faut manger.'), isTrue);
       expect(matches('etre', 'Êtes-vous là ?'), isTrue);
+      expect(matches('serait', 'être ici'), isTrue);
+      expect(matches('manger', 'Il mangeait.'), isTrue);
       expect(matches('achete', 'Il faut acheter du pain.'), isTrue);
       expect(matches('cheval', 'Deux chevaux'), isTrue);
       expect(matches('suivre', 'être ici'), isFalse);

@@ -43,6 +43,38 @@ void main() {
     has('devoir', 'dois doivent dû due devoirs');
   });
 
+  test('the other tenses of regular verbs', () {
+    has('parler', 'parlais parlions parlerai parlerait parla parlant');
+    has('parler', 'parlâmes parlèrent parliez parleront');
+    has('manger', 'mangeait mangions mangera mangea mangeant mangèrent');
+    has('commencer', 'commençait commencions commença commençant');
+    has('acheter', 'achetait achètera');
+    has('appeler', 'appelait appellera');
+    has('payer', 'paiera payera payait');
+    has('préférer', 'préférera préfèrera');
+    has('envoyer', 'enverra envoyait envoie');
+    has('finir', 'finissait finira finisse finissant finîmes');
+    has('vendre', 'vendait vendra vende vendit');
+  });
+
+  test('the other tenses of irregular verbs', () {
+    has('être', 'étais était étions sera serait soit soyez fut furent étant');
+    has('avoir', 'avait aura aurait ait ayez eut ayant');
+    has('aller', 'allait ira irait aille alla allèrent');
+    has('faire', 'faisait fera fasse fassions fit');
+    has('voir', 'voyait verra voie vit');
+    has('prévoir', 'prévoira prévoyait');
+    has('venir', 'venait viendra vienne vint vînmes');
+    has('pouvoir', 'pouvait pourra puisse put');
+    has('savoir', 'savait saura sache sut sachant');
+    has('vouloir', 'voulait voudrais veuille');
+    has('devoir', 'devait devrait doive dut');
+    has('recevoir', 'recevait recevra reçoive reçut');
+    has('falloir', 'fallait faudra faille fallut');
+    has('craindre', 'craignait craindra craigne craignit');
+    has('écrire', 'écrivait écrira écrivit');
+  });
+
   test('plurals and feminines of nouns and adjectives', () {
     has('livre', 'livres');
     has('cheval', 'chevaux');
@@ -75,6 +107,11 @@ void main() {
       ('noir', 'nois'),
       ('moi', 'mois'),
       ('plaire', 'plus'),
+      ('devoir', 'devant'),
+      ('pendre', 'pendant'),
+      ('sentir', 'se'),
+      ('venir', 'vie'),
+      ('installer', 'instira'),
       ('chant', 'chante'),
     ]) {
       expect(
@@ -106,6 +143,16 @@ void main() {
     from('livres', {'livre', 'livrer'});
     from('belles', {'beau'});
     from('heureuse', {'heureux'});
+    from('mangeait', {'manger'});
+    from('commençait', {'commencer'});
+    from('achètera', {'acheter'});
+    from('appellera', {'appeler'});
+    from('paiera', {'payer'});
+    from('enverra', {'envoyer'});
+    from('finissait', {'finir'});
+    from('vendra', {'vendre'});
+    from('serait', {'être'});
+    from('vit', {'vivre', 'voir'});
     // Typed without accents.
     from('etes', {'être'});
     from('achete', {'acheter'});

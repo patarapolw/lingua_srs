@@ -1,6 +1,7 @@
 import '../../services/search/accents.dart';
+import 'french_verb_tenses.dart';
 
-/// The forms of a French word in its dictionary form: the present tense and
+/// The forms of a French word in its dictionary form: the simple tenses and
 /// past participle of a verb, and the plural and feminine of a noun or
 /// adjective ([FrenchSupport]).
 ///
@@ -12,12 +13,16 @@ import '../../services/search/accents.dart';
 ///
 /// Irregular forms are in short lists written with AI (docs/ai-content.md),
 /// checked against Wiktionary's. They only find words, and are never shown.
-/// Other tenses, and verbs in two parts (`j'ai mangé`), are not covered.
+/// Verbs in two parts (`j'ai mangé`) are not covered.
 class FrenchWordForms {
-  FrenchWordForms._(this.present, this.participle, this.inflected);
+  FrenchWordForms._(this.present, this.tenses, this.participle, this.inflected);
 
   /// The present tense of a verb.
   final Set<String> present;
+
+  /// The other tenses of a verb ([FrenchVerbTenses]), without the forms that
+  /// are the present's too.
+  final Set<String> tenses;
 
   /// The past participle of a verb, with its feminine and plural.
   final Set<String> participle;
@@ -26,20 +31,35 @@ class FrenchWordForms {
   final Set<String> inflected;
 
   /// Every form, without the word itself.
-  late final Set<String> all = {...present, ...participle, ...inflected};
+  late final Set<String> all = {
+    ...present,
+    ...tenses,
+    ...participle,
+    ...inflected,
+  };
 
   /// The forms of [word], in lowercase: none when it isn't one word.
   static FrenchWordForms of(String word) => _cache.putIfAbsent(word, () {
     if (_cache.length >= 4096) _cache.clear();
-    if (!_oneWord.hasMatch(word)) return FrenchWordForms._({}, {}, {});
+    if (!_oneWord.hasMatch(word)) return FrenchWordForms._({}, {}, {}, {});
     Set<String> kept(Iterable<String> forms) => {
       for (final form in forms)
-        if (form != word) form,
+        if (form != word && !_notForms.contains(form)) form,
     };
     final verb = _irregularVerbs[word];
+    final present = kept(verb?.present ?? _regularPresent(word));
+    final participle = verb?.participle ?? _regularParticiple(word);
     return FrenchWordForms._(
-      kept(verb?.present ?? _regularPresent(word)),
-      kept(_agreeing(verb?.participle ?? _regularParticiple(word))),
+      present,
+      kept(
+        FrenchVerbTenses.of(
+          word,
+          present: present,
+          participle: participle,
+          irregular: verb != null,
+        ),
+      ).difference(present),
+      kept(_agreeing(participle)),
       kept(_nounForms(word)),
     );
   });
@@ -61,7 +81,7 @@ class FrenchWordForms {
       if (Accents.fold(verb) case final plain when plain != verb) plain: verb,
   };
 
-  /// The irregular verbs with [form] in the present or as participle: `être`
+  /// The irregular verbs with [form] in one of its tenses or as participle: `être`
   /// and `suivre` for `suis`.
   static Set<String> irregularVerbsWith(String form) =>
       _verbsByForm[form] ?? const {};
@@ -88,6 +108,8 @@ class FrenchWordForms {
                     (other == '-' ? '' : other)
                 case final word when word != form && has(word))
               word,
+      for (final word in FrenchVerbTenses.verbsOf(form))
+        if (word != form && has(word)) word,
     };
   }
 
@@ -254,7 +276,7 @@ class FrenchWordForms {
     ('é dé ré ins pres sous trans', 'crire', _crire, 'crit'),
     ('- sou', 'rire', 'ris rit rions riez rient', 'ri'),
     ('-', 'suffire', 'suffis suffit suffisons suffisez suffisent', 'suffi'),
-    ('con intro pro ré sé tra', 'duire', _duire, 'duit'),
+    ('con intro pro repro ré sé tra', 'duire', _duire, 'duit'),
     ('cons dé ins recons', 'truire', _truire, 'truit'),
     ('- re', 'cuire', 'cuis cuit cuisons cuisez cuisent', 'cuit'),
     ('-', 'nuire', 'nuis nuit nuisons nuisez nuisent', 'nui'),
@@ -277,16 +299,16 @@ class FrenchWordForms {
     ('-', 'boire', 'bois boit buvons buvez boivent', 'bu'),
     ('-', 'croire', 'crois croit croyons croyez croient', 'cru'),
     ('- re', 'naître', 'nais naît nait naissons naissez naissent', 'né'),
-    ('con recon', 'naître', _naitre, 'nu'),
+    ('con mécon recon', 'naître', _naitre, 'nu'),
     ('- ap com dis', 'paraître', _paraitre, 'paru'),
     ('- dé', 'plaire', 'plais plaît plait plaisons plaisez plaisent', 'plu'),
     ('-', 'taire', 'tais tait taisons taisez taisent', 'tu'),
     ('dis ex sous', 'traire', 'trais trait trayons trayez traient', 'trait'),
     ('- pour', 'suivre', 'suis suit suivons suivez suivent', 'suivi'),
     ('- re sur', 'vivre', 'vis vit vivons vivez vivent', 'vécu'),
-    ('- ac con par re se', 'courir', _courir, 'couru'),
+    ('- ac con dis par re se', 'courir', _courir, 'couru'),
     ('-', 'mourir', 'meurs meurt mourons mourez meurent', 'mort'),
-    ('cou décou ou recou', 'vrir', 'vre vres vrons vrez vrent', 'vert'),
+    ('cou décou ou recou rou', 'vrir', 'vre vres vrons vrez vrent', 'vert'),
     ('of souf', 'frir', 'fre fres frons frez frent', 'fert'),
     ('- ac re', 'cueillir', _cueillir, 'cueilli'),
     ('- re', 'partir', 'pars part partons partez partent', 'parti'),
@@ -296,13 +318,13 @@ class FrenchWordForms {
     ('- en', 'dormir', 'dors dort dormons dormez dorment', 'dormi'),
     ('- des res', 'servir', 'sers sert servons servez servent', 'servi'),
     ('- en', 'fuir', 'fuis fuit fuyons fuyez fuient', 'fui'),
-    ('ac con', 'quérir', 'quiers quiert quérons quérez quièrent', 'quis'),
+    ('ac con re', 'quérir', 'quiers quiert quérons quérez quièrent', 'quis'),
     ('-', 'haïr', 'hais hait haïssons haïssez haïssent', 'haï'),
     ('-', 'bouillir', 'bous bout bouillons bouillez bouillent', 'bouilli'),
     ('- dé re', 'vêtir', 'vêts vêt vêtons vêtez vêtent', 'vêtu'),
     (_indre, 'ndre', 'ns nt gnons gnez gnent', 'nt'),
     ('-', 'résoudre', _resoudre, 'résolu'),
-    ('-', 'coudre', 'couds coud cousons cousez cousent', 'cousu'),
+    ('- dé', 'coudre', 'couds coud cousons cousez cousent', 'cousu'),
     ('- con', 'vaincre', _vaincre, 'vaincu'),
     ('con ex', 'clure', 'clus clut cluons cluez cluent', 'clu'),
     ('in', 'clure', 'clus clut cluons cluez cluent', 'clus'),
@@ -325,7 +347,8 @@ class FrenchWordForms {
   static const _courir = 'cours court courons courez courent';
   static const _cueillir = 'cueille cueilles cueillons cueillez cueillent';
   static const _indre =
-      'attei contrai crai détei étei joi pei plai poi rejoi restrei tei';
+      'attei contrai crai détei étei étrei fei joi pei plai poi rejoi '
+      'restrei tei';
   static const _resoudre = 'résous résout résolvons résolvez résolvent';
   static const _vaincre = 'vaincs vainc vainquons vainquez vainquent';
 
@@ -347,7 +370,11 @@ class FrenchWordForms {
   static final _verbsByForm = () {
     final verbs = <String, Set<String>>{};
     for (final verb in _irregularVerbs.keys) {
-      for (final form in {...of(verb).present, ...of(verb).participle}) {
+      for (final form in {
+        ...of(verb).present,
+        ...of(verb).tenses,
+        ...of(verb).participle,
+      }) {
         (verbs[form] ??= {}).add(verb);
       }
     }
@@ -542,6 +569,12 @@ class FrenchWordForms {
     'étranger gaucher usager oreiller rocher potager messager mensonger '
     'foyer berger verger horloger millier portier danger boulanger léger',
   );
+
+  /// Forms of a verb that are nearly always another word: `devant` isn't a
+  /// form of `devoir`.
+  static const _notForms = {
+    'plus', 'devant', 'pendant', 'maintenant', 'durant', 'moyennant', //
+  };
 
   /// Words without a feminine that look like ones with it: `misère` isn't a
   /// form of `miser`, or `appelle` of `appel`.

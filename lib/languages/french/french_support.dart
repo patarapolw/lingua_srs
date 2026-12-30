@@ -4,7 +4,7 @@ import '../word_places.dart';
 import 'french_sentence_forms.dart';
 import 'french_word_forms.dart';
 
-/// French: a verb in the present or as past participle, and a noun or
+/// French: a verb in its simple tenses or as participle, and a noun or
 /// adjective in the plural or feminine, are found as the word
 /// ([FrenchWordForms]).
 class FrenchSupport extends LanguageSupport {
