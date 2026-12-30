@@ -10,6 +10,7 @@ import '../../models/vocab_item.dart';
 import '../../models/vocab_merge_record.dart';
 import '../../languages/english/english_text_search.dart';
 import '../ai/vocab_ai_service.dart';
+import 'accents.dart';
 import 'text_search.dart';
 import 'word_forms.dart';
 
@@ -166,7 +167,7 @@ class VocabPickerSearch {
           : 0;
       if (enScore > score) score = enScore;
     }
-    if (score == 0 && g.label.toLowerCase().contains(q.toLowerCase())) {
+    if (score == 0 && Accents.contains(g.label, q)) {
       score = 100;
     }
     return score;

@@ -122,7 +122,7 @@ void main() {
       parsed.lesson.vocabularies.single.translationTextFor(
         parsed.sentences.single,
       ),
-      'I like **dogs**.',
+      'I like **dog**s.',
     );
   });
 

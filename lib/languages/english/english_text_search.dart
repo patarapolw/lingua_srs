@@ -2,6 +2,7 @@
 library;
 
 import '../../models/vocab_merge_record.dart';
+import '../../services/search/accents.dart';
 
 class VocabSearchHit {
   const VocabSearchHit(this.group, this.score);
@@ -30,10 +31,13 @@ class EnglishTextSearch {
   };
   static final _split = RegExp(r'[^a-z0-9]+');
 
-  static String _clean(String text) => text
-      .replaceAll(RegExp(r'<[^>]*>'), ' ')
-      .replaceAll(RegExp(r'[*_`~]'), '')
-      .toLowerCase();
+  /// Without accents, which would split a word: `café` is `cafe`.
+  static String _clean(String text) => Accents.fold(
+    text
+        .replaceAll(RegExp(r'<[^>]*>'), ' ')
+        .replaceAll(RegExp(r'[*_`~]'), '')
+        .toLowerCase(),
+  );
 
   /// Deliberately light: running -> runn, walked -> walk, houses -> house.
   /// Prefix matching in [score] covers the rest.

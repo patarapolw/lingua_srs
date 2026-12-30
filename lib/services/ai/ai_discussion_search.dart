@@ -4,6 +4,7 @@ import '../../models/sentence.dart';
 import '../../models/vocab_item.dart';
 import '../../models/vocab_merge_record.dart';
 import '../../languages/english/english_text_search.dart';
+import '../search/accents.dart';
 import '../search/word_forms.dart';
 import 'lesson_ai_prompt.dart';
 import '../search/vocab_picker_search.dart';
@@ -251,12 +252,12 @@ class AiDiscussionSearch {
     }
 
     if (discussion.isLesson && discussion.lesson != null) {
-      if (_contains(discussion.lesson!.displayTitle, q)) take(600);
+      if (Accents.contains(discussion.lesson!.displayTitle, q)) take(600);
     }
 
     if (discussion.sentence case final sentence?) {
-      if (_contains(sentence.targetText, q) ||
-          _contains(sentence.translationText, q)) {
+      if (Accents.contains(sentence.targetText, q) ||
+          Accents.contains(sentence.translationText, q)) {
         take(250);
       } else if (targetScript &&
           TextSearch.matches(
@@ -268,21 +269,18 @@ class AiDiscussionSearch {
       }
     }
 
-    final lower = q.toLowerCase();
-    final words = lower.split(RegExp(r'\s+')).where((w) => w.isNotEmpty);
+    final words = q.split(RegExp(r'\s+')).where((w) => w.isNotEmpty);
     for (final message in discussion.messages) {
-      final text = message.content.toLowerCase();
-      if (text.contains(lower)) {
+      final text = message.content;
+      if (Accents.contains(text, q)) {
         take(message.role == 'user' ? 200 : 170);
-      } else if (words.length > 1 && words.every(text.contains)) {
+      } else if (words.length > 1 &&
+          words.every((word) => Accents.contains(text, word))) {
         take(120);
       }
     }
     return best;
   }
-
-  static bool _contains(String text, String query) =>
-      text.toLowerCase().contains(query.toLowerCase());
 }
 
 /// An earlier discussion worth showing next to the one being opened.
