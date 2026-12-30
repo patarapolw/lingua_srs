@@ -28,9 +28,6 @@ class WiktionaryWordsJson extends WiktionaryReader {
   /// How much each word is used, for the order of the file.
   late final _use = WiktionaryWordUse(nounsAreCapitalized: code == 'de');
 
-  @override
-  bool get examplesFirst => false;
-
   /// The words a learner is likely to need first, first.
   @override
   Iterable<KaikkiWord> inOrder(Iterable<KaikkiWord> words) => _use.inOrder(

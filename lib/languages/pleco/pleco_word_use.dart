@@ -1,4 +1,4 @@
-import '../mandarin/pinyin.dart';
+import '../mandarin/pinyin_words.dart';
 import 'pleco_flashcards.dart';
 
 /// How much the words of a Pleco export are used in its own definitions, to
@@ -36,10 +36,13 @@ class PlecoWordUse {
         }
         // One character is often only a part of a word, as 经 is of 经济, so
         // it counts where the pinyin has it alone, read as the card is.
-        for (final (character, reading) in _alone(chinese, quote.pinyin)) {
+        for (final (:word, :reading)
+            in PinyinWords.split(chinese, quote.pinyin) ??
+                const <({String word, String reading})>[]) {
+          if (word.length > 1) continue;
           used.addAll(
-            (byForm[character] ?? const []).where(
-              (other) => other.pinyin.toLowerCase() == reading,
+            (byForm[word] ?? const []).where(
+              (other) => PinyinWords.key(other.pinyin) == reading,
             ),
           );
         }
@@ -64,39 +67,5 @@ class PlecoWordUse {
         return byExamples != 0 ? byExamples : a.$1.compareTo(b.$1);
       });
     return [for (final (_, card) in sorted) card];
-  }
-
-  static final _han = RegExp(r'\p{Script=Han}', unicode: true);
-  static final _notLetters = RegExp(r'[^\p{L}\p{M}]', unicode: true);
-
-  /// The characters of [chinese] that are words of their own in [pinyin],
-  /// which has spaces between words, with their readings in lowercase. None
-  /// when the two don't have as many syllables.
-  static List<(String, String)> _alone(String chinese, String pinyin) {
-    final characters = [
-      for (final match in _han.allMatches(chinese)) match[0]!,
-    ];
-    final alone = <(String, String)>[];
-    var at = 0;
-    for (final word in pinyin.split(RegExp(r'\s+'))) {
-      if (!word.contains(RegExp(r'[\p{L}\p{N}]', unicode: true))) continue;
-      final count = PlecoDefinition.syllableCount(word);
-      if (count == null || at + count > characters.length) return const [];
-      if (count == 1) {
-        alone.add((
-          characters[at],
-          word.replaceAll(_notLetters, '').toLowerCase(),
-        ));
-      }
-      at += count;
-      // The 儿 of an erhua (`fānggér`) has no syllable of its own.
-      if (at < characters.length &&
-          characters[at] == '儿' &&
-          Pinyin.plain(word.replaceAll(_notLetters, '')).endsWith('r') &&
-          Pinyin.plain(word.replaceAll(_notLetters, '')) != 'er') {
-        at++;
-      }
-    }
-    return at == characters.length ? alone : const [];
   }
 }

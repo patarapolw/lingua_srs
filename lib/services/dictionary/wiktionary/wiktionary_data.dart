@@ -144,10 +144,10 @@ class WiktionaryEntry {
 
 /// How early learners are likely to need a word: Wiktionary has no
 /// frequencies, only the old HSK's levels on a few thousand Mandarin words.
-/// After those come the words Wiktionary's editors wrote an example for, then the
-/// rest.
+/// After those come the rest. Words of one rank are in the file's order, which
+/// has the common ones first (`WiktionaryReader.inOrder`).
 abstract final class WiktionaryRank {
-  static const withExample = 4;
+  /// 4 is that of words with an example in Chinese files made before.
   static const others = 5;
 
   /// Where a word of [rank] goes, lower first, when the meaning found is its

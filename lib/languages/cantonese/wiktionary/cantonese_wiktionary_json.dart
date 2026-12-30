@@ -5,8 +5,10 @@ library;
 
 import '../../../services/dictionary/wiktionary/wiktionary_data.dart';
 import '../../../services/dictionary/wiktionary/wiktionary_reader.dart';
+import '../../mandarin/wiktionary/mandarin_word_use.dart';
 import '../../mandarin/wiktionary/wiktionary_json.dart';
 import '../../mandarin/wiktionary/wiktionary_names.dart';
+import 'cantonese_word_use.dart';
 
 /// The words with a Jyutping reading, those Cantonese shares with Mandarin
 /// too: read as Mandarin's are, except for what is Cantonese.
@@ -14,6 +16,9 @@ class CantoneseWiktionaryJson extends MandarinWiktionaryJson {
   /// The levels are the old HSK's, which is Mandarin's.
   @override
   List<String> get levels => const [];
+
+  @override
+  MandarinWordUse newWordUse() => CantoneseWordUse();
 
   /// Tells what is Cantonese's own from the words shared with Mandarin, over
   /// ten times as many. Otherwise lessons go by subject, part of speech and

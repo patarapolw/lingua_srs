@@ -8,6 +8,7 @@ import 'dart:convert';
 import '../../../services/dictionary/wiktionary/wiktionary_data.dart';
 import '../../../services/dictionary/wiktionary/wiktionary_reader.dart';
 import '../pinyin.dart';
+import 'mandarin_word_use.dart';
 import 'wiktionary_names.dart';
 
 /// The Mandarin words, and what Cantonese's (`CantoneseWiktionaryJson`),
@@ -32,6 +33,17 @@ class MandarinWiktionaryJson extends WiktionaryReader {
     }
   }
 
+  /// How much each word is used, for the order of the file.
+  late final MandarinWordUse _use = newWordUse();
+
+  /// What counts the words of its sentences.
+  MandarinWordUse newWordUse() => MandarinWordUse();
+
+  /// The words a learner is likely to need first, first, within each level.
+  @override
+  Iterable<KaikkiWord> inOrder(Iterable<KaikkiWord> words) =>
+      _use.inOrder(words);
+
   /// The system its readings are in, as every entry with one names it.
   String get readingSystem => 'Pinyin';
 
@@ -46,9 +58,9 @@ class MandarinWiktionaryJson extends WiktionaryReader {
     }
     final json = (jsonDecode(line) as Map).cast<String, Object?>();
     final word = json['word'];
-    if (json['lang_code'] != 'zh' || word is! String || !_han.hasMatch(word)) {
-      return;
-    }
+    if (json['lang_code'] != 'zh') return;
+    _countSentences(json);
+    if (word is! String || !_han.hasMatch(word)) return;
     final (reading, other) = readings(json);
     if (reading.isEmpty) return;
     final entryNames = WiktionaryReader.categories(json);
@@ -79,6 +91,31 @@ class MandarinWiktionaryJson extends WiktionaryReader {
       sense.subjects.addAll(WiktionaryReader.subjects(entryNames, 'zh'));
     }
   }
+
+  /// Counts the words of the examples of [json], and of its quotations from
+  /// today's Chinese: older ones are often Classical Chinese.
+  void _countSentences(Map<String, Object?> json) {
+    for (final sense in WiktionaryReader.maps(json['senses'])) {
+      for (final example in WiktionaryReader.maps(sense['examples'])) {
+        final text = '${example['text'] ?? ''}';
+        final romanization = '${example['roman'] ?? ''}';
+        final year = _year.firstMatch('${example['ref'] ?? ''}')?[1];
+        if ((example['type'] == 'example' ||
+                year != null && int.parse(year) >= _modern) &&
+            isOurExample(
+              WiktionaryReader.strings(example['tags']).toSet(),
+              text,
+              romanization,
+            )) {
+          _use.addSentence(text, readingOf(romanization));
+        }
+      }
+    }
+  }
+
+  /// The year a quotation starts with (`2016 August 18, …`).
+  static final _year = RegExp(r'^\s*(\d{4})\b');
+  static const _modern = 1950;
 
   @override
   (WiktionaryHeader, List<WiktionaryEntry>) build({required String date}) {

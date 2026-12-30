@@ -42,9 +42,12 @@ converter() {
   cat tool/wiktionary/build.dart $shared/dictionary_file.dart \
     $shared/wiktionary/wiktionary_{data,language,reader}.dart
   case $1 in
-    zh) cat lib/languages/mandarin/wiktionary/wiktionary_{json,names}.dart ;;
+    zh) cat lib/languages/mandarin/wiktionary/{wiktionary_{json,names},mandarin_word_use}.dart \
+      lib/languages/mandarin/pinyin_words.dart ;;
     yue) cat lib/languages/mandarin/wiktionary/wiktionary_{json,names}.dart \
-      lib/languages/cantonese/wiktionary/cantonese_wiktionary_json.dart ;;
+      lib/languages/mandarin/wiktionary/mandarin_word_use.dart \
+      lib/languages/mandarin/pinyin_words.dart \
+      lib/languages/cantonese/wiktionary/cantonese_{wiktionary_json,word_use}.dart ;;
     *) cat $shared/wiktionary/wiktionary_word{s_json,_use}.dart ;;
   esac
 }
