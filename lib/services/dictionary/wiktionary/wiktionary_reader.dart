@@ -93,6 +93,7 @@ abstract class WiktionaryReader {
                   context: sense.context,
                   grammar: sense.grammar,
                   labelled: sense.labelled,
+                  sound: sense.sound,
                   examples: sense.examples,
                 ),
             ],
@@ -202,6 +203,7 @@ class KaikkiSense {
   final String context;
   final String grammar;
   final String labelled;
+  final String sound;
 
   /// Wiktextract's tags, such as `colloquial`.
   final Set<String> tags;
@@ -214,6 +216,7 @@ class KaikkiSense {
     required this.context,
     this.grammar = '',
     this.labelled = '',
+    this.sound = '',
     required this.tags,
     required this.subjects,
     required this.examples,

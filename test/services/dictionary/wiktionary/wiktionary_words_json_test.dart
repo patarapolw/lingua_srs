@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:lingua_srs/services/dictionary/dictionary_file.dart';
 import 'package:lingua_srs/services/dictionary/wiktionary/wiktionary_data.dart';
 import 'package:lingua_srs/services/dictionary/wiktionary/wiktionary_words_json.dart';
 
@@ -245,5 +246,124 @@ void main() {
         WiktionaryTagKind.subject,
       },
     );
+  });
+
+  group('how a word sounds', () {
+    String sound(String code, List<(String, List<String>, String?)> sounds) =>
+        read(code, [
+          wordEntry(
+            code,
+            'xword',
+            'noun',
+            [glossed('meaning')],
+            sounds: [
+              {'audio': 'x.ogg'},
+              for (final (ipa, tags, note) in sounds)
+                {'ipa': ipa, 'tags': tags, 'note': ?note},
+            ],
+          ),
+        ]).single.senses.single.sound;
+
+    test('is the first without a label, or with that of the standard', () {
+      for (final (code, sounds, expected) in [
+        (
+          'fr',
+          [('/fabl/', <String>[], null), ('/fɑbl/', <String>[], null)],
+          '/fabl/',
+        ),
+        (
+          'fr',
+          [
+            ('/tã/', ['Quebec'], null),
+            ('/tɑ̃/', ['France'], null),
+          ],
+          '/tɑ̃/',
+        ),
+        (
+          'fr',
+          [
+            ('/ʃjɛ̃/', ['Belgium', 'France'], null),
+          ],
+          '/ʃjɛ̃/',
+        ),
+        (
+          'de',
+          [('[zy.no-]', <String>[], null), ('/zynoˈnyːm/', <String>[], null)],
+          '/zynoˈnyːm/',
+        ),
+      ]) {
+        expect(sound(code, sounds), expected);
+      }
+    });
+
+    test('is empty when only another region or kind of speech has one', () {
+      expect(
+        sound('fr', [
+          ('/tã/', ['Quebec'], null),
+        ]),
+        '',
+      );
+      expect(
+        sound('fr', [
+          ('/x/', ['Belgium'], null),
+        ]),
+        '',
+      );
+      expect(
+        sound('fr', [
+          ('/x/', ['France', 'informal'], null),
+        ]),
+        '',
+      );
+      expect(sound('fr', [('/ʁɔz/', const [], 'Meridional')]), '');
+      expect(sound('fr', const []), '');
+    });
+
+    test('is not given where there is more than one standard', () {
+      for (final code in ['es', 'pt', 'vi']) {
+        expect(sound(code, [('/x/', const [], null)]), '');
+      }
+    });
+
+    test('is of each part of speech, as Italian ancora', () {
+      final entries = read('it', [
+        for (final (pos, ipa) in [
+          ('adv', '/anˈko.ra/'),
+          ('noun', '/ˈan.ko.ra/'),
+        ])
+          wordEntry(
+            'it',
+            'ancora',
+            pos,
+            [glossed('meaning')],
+            sounds: [
+              {'ipa': ipa},
+            ],
+          ),
+      ]);
+      expect(
+        [for (final sense in entries.single.senses) sense.sound],
+        ['/anˈko.ra/', '/ˈan.ko.ra/'],
+      );
+    });
+
+    test('is kept by the file, with no other text beside it', () {
+      final (header, entries) = readWiktionary([
+        wordEntry(
+          'fr',
+          'eau',
+          'noun',
+          [glossed('water')],
+          sounds: [
+            {'ipa': '/o/'},
+          ],
+        ),
+      ], WiktionaryWordsJson('fr'));
+      final [_, line] = WiktionaryFormat.encode(header, entries).toList();
+      final row = DictionaryFile.rows(line).single;
+      final back = WiktionaryFormat.entry(row, header.tags).senses.single;
+      expect(back.sound, '/o/');
+      expect(back.labelled, '');
+    });
   });
 }

@@ -94,6 +94,11 @@ class WiktionarySense {
   /// The gloss with its labels and the words it goes with (`(Internet) chat
   /// (online discussion)`), or empty when that is no more than [gloss].
   final String labelled;
+
+  /// How the word sounds in this meaning, in IPA with its slashes or
+  /// brackets (`/mɛ.zɔ̃/`), or empty. A sense has it rather than the entry, as
+  /// Italian *ancora* sounds different as *still* and as *anchor*.
+  final String sound;
   final List<WiktionaryExample> examples;
 
   const WiktionarySense({
@@ -102,6 +107,7 @@ class WiktionarySense {
     this.context = '',
     this.grammar = '',
     this.labelled = '',
+    this.sound = '',
     this.examples = const [],
   });
 }
@@ -169,7 +175,8 @@ class WiktionaryHeader {
 
 /// Reads and writes the file. An entry is `[word, simplified, reading,
 /// otherReading, rank, sense…]`, and a sense `[[tags], gloss, context?,
-/// grammar?, labelled?, example…]`, with each tag by its place in the header.
+/// grammar?, labelled?, sound?, example…]`, with each tag by its place in the
+/// header. An app from before `sound` leaves it out.
 abstract final class WiktionaryFormat {
   static Iterable<String> encode(
     WiktionaryHeader header,
@@ -214,7 +221,7 @@ abstract final class WiktionaryFormat {
 
   /// The texts a sense may have, up to the last one it has.
   static List<String> _texts(WiktionarySense sense) {
-    final texts = [sense.context, sense.grammar, sense.labelled];
+    final texts = [sense.context, sense.grammar, sense.labelled, sense.sound];
     while (texts.isNotEmpty && texts.last.isEmpty) {
       texts.removeLast();
     }
@@ -230,6 +237,7 @@ abstract final class WiktionaryFormat {
       context: text(0),
       grammar: text(1),
       labelled: text(2),
+      sound: text(3),
       examples: [
         for (final example in row.skip(2).whereType<List<Object?>>())
           WiktionaryExample(

@@ -60,7 +60,7 @@ mixin _CardBackArea on _StudyViewStateBase {
     ];
   }
 
-  /// The word with its gender and audio, its forms, readings and meaning,
+  /// The word with its gender and audio, its forms, readings, sound and meaning,
   /// then [afterMeaning], then a kanji's words.
   Widget _backHeader(
     BuildContext context,
@@ -68,6 +68,7 @@ mixin _CardBackArea on _StudyViewStateBase {
     Widget? afterMeaning,
   }) {
     final theme = Theme.of(context);
+    final sound = WordSound.of(item.vocab);
     return Center(
       child: Column(
         children: [
@@ -104,6 +105,15 @@ mixin _CardBackArea on _StudyViewStateBase {
             languageCode: item.lesson.targetLanguage,
             target: PronunciationTarget.vocabulary,
           ),
+          if (sound != null)
+            Text(
+              sound,
+              key: const ValueKey('back-sound'),
+              style: theme.textTheme.titleMedium?.copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
+              textAlign: TextAlign.center,
+            ),
           const SizedBox(height: 6),
           Text(
             item.vocab.translation,

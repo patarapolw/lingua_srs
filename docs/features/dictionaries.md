@@ -99,7 +99,8 @@ Each language is a download of its own.
   early.
 - **Notes** have the whole meaning, with labels such as *colloquial* or *Mexico*, and the word's
   gender and forms. The back of a card and the lesson's
-  word list also show [the gender](languages.md#gender-of-nouns).
+  word list also show [the gender](languages.md#gender-of-nouns). French, German, Italian and Russian
+  words have [how they sound](languages.md#how-a-word-sounds) too, when Wiktionary gives it.
 - **Left out:** inflected forms, proper names (except in Cantonese), parts of words, and entries
   that only point to another spelling.
 
