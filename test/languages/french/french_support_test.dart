@@ -63,6 +63,45 @@ void main() {
       );
     });
 
+    test('a verb with its pronoun is one place, in both its parts', () {
+      for (final (word, sentence, marked) in [
+        ('se lever', 'Je me lève tôt.', 'Je **me lève** tôt.'),
+        ('se lever', 'Nous nous levons.', 'Nous **nous levons**.'),
+        ('se lever', "Je ne me suis pas levé.", 'Je ne **me suis pas levé**.'),
+        ('se lever', 'Elle s’est levée.', 'Elle **s’est levée**.'),
+        ('se lever', 'Je vais me lever.', 'Je vais **me lever**.'),
+        ('se lever', 'Il faut se lever.', 'Il faut **se lever**.'),
+        ('se lever', 'Lève-toi !', '**Lève-toi** !'),
+        ("s'appeler", "Je m'appelle Paul.", "Je **m'appelle** Paul."),
+        ("s'en aller", "Je m'en vais.", "Je **m'en vais**."),
+        ("s'en aller", "Va-t'en !", "**Va-t'en** !"),
+        ('se souvenir de', "Je m'en souviens.", "Je **m'en souviens**."),
+        (
+          'se changer les idées',
+          'Elle se change les idées.',
+          'Elle **se change les idées**.',
+        ),
+        // Only the participle of a verb without a pronoun.
+        ('manger', "J'ai mangé.", "J'ai **mangé**."),
+        ('laver', 'Je me lave.', 'Je me **lave**.'),
+        // Not without its pronoun.
+        ('se lever', 'Il lève la main.', 'Il lève la main.'),
+      ]) {
+        expect(
+          Sentence.suggestEmphasis(sentence, word, target: _french),
+          marked,
+        );
+      }
+      expect(
+        Sentence.clozeOf(
+          'Je me lève tôt.',
+          targetWord: 'se lever',
+          target: _french,
+        ),
+        'Je (___) tôt.',
+      );
+    });
+
     test('Spanish and unknown languages are not changed', () {
       for (final tag in ['es', 'en', null]) {
         expect(LanguageSupport.of(tag).inflectedForms('parler'), isNull);
@@ -111,6 +150,25 @@ void main() {
         ('lit', 'Je suis au lit.'),
       ]) {
         expect(found(word, sentence), isTrue, reason: '$word: $sentence');
+      }
+    });
+
+    test('a verb with its pronoun is found with its own subject', () {
+      for (final (word, sentence, expected) in [
+        ('se lever', 'Je me lève tôt.', true),
+        ('se lever', 'Paul se lèvera.', true),
+        ('se lever', 'Elles se sont levées.', true),
+        ('se lever', 'Tu dois te lever.', true),
+        ('se lever', 'Il faut se lever.', true),
+        ('se lever', 'Lève-toi !', true),
+        ("s'appeler", "Comment t'appelles-tu ?", true),
+        ("s'appeler", 'Comment vous appelez-vous ?', true),
+        ('se lever', 'Il lève la main.', false),
+        ("s'appeler", "Il m'appelle demain.", false),
+        ("s'appeler", 'Je vous appelle demain.', false),
+        ("s'en aller", 'Je vais là.', false),
+      ]) {
+        expect(found(word, sentence), expected, reason: '$word: $sentence');
       }
     });
 
@@ -236,6 +294,9 @@ void main() {
       expect(matches('manger', 'Il mangeait.'), isTrue);
       expect(matches('achete', 'Il faut acheter du pain.'), isTrue);
       expect(matches('cheval', 'Deux chevaux'), isTrue);
+      expect(matches('se lever', 'Je me lève.'), isTrue);
+      expect(matches("s'appeler", 'Je m’appelle Paul.'), isTrue);
+      expect(matches('se lever', 'Je me lave.'), isFalse);
       expect(matches('suivre', 'être ici'), isFalse);
       expect(matches('aller', 'un vase'), isFalse);
     });
@@ -258,6 +319,7 @@ void main() {
         _word('livre', 'book'),
         _word('être', 'to be'),
         _word('suivre', 'to follow'),
+        _word('se lever', 'to get up'),
         _word('parler', 'to speak', language: 'es'),
       ];
       List<String> search(String query) => [
@@ -267,6 +329,8 @@ void main() {
       expect(search('livre'), ['livre', 'livrer']);
       expect(search('suis'), ['suivre', 'être']);
       expect(search('etre').first, 'être');
+      expect(search('lève'), ['se lever']);
+      expect(search('me lève'), ['se lever']);
       expect(search('parlons'), isEmpty);
       expect(search('follow'), ['suivre']);
     });

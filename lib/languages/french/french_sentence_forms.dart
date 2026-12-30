@@ -1,4 +1,5 @@
 import '../word_in_sentence.dart';
+import 'french_reflexive_verb.dart';
 import 'french_word_forms.dart';
 
 /// Finds a French word in any sentence, by its forms ([FrenchWordForms]) where
@@ -21,6 +22,9 @@ abstract final class FrenchSentenceForms {
   static Iterable<WordInSentence> of(String form) {
     final word = form.trim().toLowerCase();
     if (word.isEmpty) return const [];
+    if (FrenchReflexiveVerb.parse(word) case final verb?) {
+      return [.wholeWord(word), ...verb.inSentences];
+    }
     final forms = FrenchWordForms.of(word);
     return [
       if (_isAlsoCommonVerb(word))

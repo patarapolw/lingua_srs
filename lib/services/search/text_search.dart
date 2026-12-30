@@ -37,6 +37,17 @@ abstract final class TextSearch {
     final document = _tokens('$text $translation');
     final own = target != null && target.searchesOnlyOwnText ? target : null;
     final ownDocument = own == null ? const <String>{} : _tokens(text);
+    // In its own language, a query can have fewer words to find.
+    final ownQuery = own?.searchQuery(normalizedQuery);
+    if (own != null && ownQuery != null && ownQuery != normalizedQuery) {
+      final ownWords = words(ownQuery);
+      if (ownWords.isNotEmpty &&
+          ownWords.every(
+            (word) => own.searchVariants(word).any(ownDocument.contains),
+          )) {
+        return true;
+      }
+    }
     return queryWords.every((word) {
       final variants = _variants(word);
       if (variants.any(document.contains)) return true;

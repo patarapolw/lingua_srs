@@ -187,11 +187,11 @@ class VocabPickerSearch {
     final support = LanguageSupport.of(g.language);
     if (!support.searchesOnlyOwnText) return 0;
     final q = VocabSimilarity.normalizeTarget(query);
-    final variants = support.searchVariants(q);
+    final variants = support.searchVariants(support.searchQuery(q));
     var score = 0;
     for (final writing in formsOf(g).spellings) {
       if (writing == q || Accents.fold(writing) == q) return 1000;
-      if (variants.contains(writing)) score = 500;
+      if (variants.contains(support.searchQuery(writing))) score = 500;
     }
     return score;
   }

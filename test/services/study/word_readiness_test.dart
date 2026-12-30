@@ -62,7 +62,7 @@ void main() {
       'ko': ['가르치다', '어렵다', '도서관', '모르다', '듣다'],
       'ja': ['教える', 'むずかしい', '図書館', 'いす', 'わかる'],
       'es': ['enseñar', 'difícil', 'biblioteca', 'saber', 'oír'],
-      'fr': ['enseigner', 'difficile', 'bibliothèque', 'être', 'livre'],
+      'fr': ['enseigner', 'difficile', 'bibliothèque', 'être', 'se lever'],
     };
     for (final language in sentences.keys) {
       final support = LanguageSupport.of(language);
