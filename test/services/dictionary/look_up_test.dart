@@ -141,6 +141,14 @@ void main() {
         ],
         ['日本語を**勉強しました**。'],
       );
+      // A verb's meaning, though the sense is the noun's.
+      expect(
+        [
+          for (final e in study.entry['examples']! as List)
+            (e as Map)['meaning'],
+        ],
+        ['I **studied** Japanese.'],
+      );
       expect(of(const WordToFill('べんきょうする')).single.entry['kanji'], '勉強する');
       expect(of(const WordToFill('学校する')), isEmpty);
       expect(meanings(of(const WordToFill('勉強'))), ['study', 'discount']);

@@ -252,6 +252,7 @@ mixin _ImportMergeArea on _AppProviderState {
 
     final fileKeys = {for (final id in file.sentenceIds) id: keyOf(file, id)};
     final was = base?.examples.toSet();
+    final wasPlain = was?.map(Sentence.stripEmphasis).toSet();
     final now = fileKeys.values.whereType<String>().toSet();
     if (was == null || !(was.length == now.length && was.containsAll(now))) {
       final ids = [...word.sentenceIds];
@@ -275,6 +276,12 @@ mixin _ImportMergeArea on _AppProviderState {
         if (!isNew) continue;
         final mark = file.sentenceEmphasis[id];
         if (!ids.contains(id)) {
+          // An example the file had before, marked another way, that the word
+          // no longer has: it was removed in the app, and stays so.
+          if (key != null &&
+              (wasPlain?.contains(Sentence.stripEmphasis(key)) ?? false)) {
+            continue;
+          }
           ids.add(id);
           if (mark != null) emphasis[id] = mark;
         } else if (was != null &&

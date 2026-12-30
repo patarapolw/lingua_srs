@@ -340,7 +340,11 @@ class WiktionaryLessons {
               'target': simplified && example.simplified.isNotEmpty
                   ? example.simplified
                   : example.text,
-              'meaning': example.english,
+              'meaning': DictionaryLessons.exampleMeaning(
+                example.english,
+                meaning,
+                section: section(sense),
+              ),
               'notes': [
                 if (example.reading.isNotEmpty) example.reading,
                 source,

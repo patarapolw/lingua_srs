@@ -92,6 +92,47 @@ void main() {
     expect(entries.single.senses.single.tags, ['partOfSpeech:verb']);
   });
 
+  test('an example has the meaning in bold in its translation too', () {
+    final (header, entries) = readWiktionary([
+      wordEntry('es', 'perro', 'noun', [
+        {
+          'glosses': ['dog'],
+          'examples': [wordExample('El perro ladra.', 'The dog barks.')],
+        },
+      ]),
+    ], WiktionaryWordsJson('es'));
+    final read = parse(
+      WiktionaryLessons(WiktionaryLanguage.others['es']!, 'es'),
+      entries,
+      header,
+    );
+    final word = read.lesson.vocabularies.single;
+    final sentence = read.sentences.single;
+    expect(sentence.translationText, 'The dog barks.');
+    expect(word.targetTextFor(sentence), 'El **perro** ladra.');
+    expect(word.translationTextFor(sentence), 'The **dog** barks.');
+  });
+
+  test('a verb\'s meaning is in bold in another form too', () {
+    final (header, entries) = readWiktionary([
+      wordEntry('es', 'correr', 'verb', [
+        {
+          'glosses': ['run'],
+          'examples': [wordExample('Ella quiere correr.', 'She ran home.')],
+        },
+      ]),
+    ], WiktionaryWordsJson('es'));
+    final read = parse(
+      WiktionaryLessons(WiktionaryLanguage.others['es']!, 'es'),
+      entries,
+      header,
+    );
+    expect(
+      read.lesson.vocabularies.single.translationTextFor(read.sentences.single),
+      'She **ran** home.',
+    );
+  });
+
   test('Russian words show their stress as the reading', () {
     final (header, entries) = readWiktionary([
       wordEntry(

@@ -231,6 +231,30 @@ void main() {
       expect(examplesOf(provider, word), ['**학교에** 가요', '집에 **가요**']);
     });
 
+    testWidgets('takes a new marking of a translation, and an example '
+        'removed in the app stays removed', (tester) async {
+      final provider = await loadedProvider(tester);
+      final lesson = await import(tester, provider, lessonFile(go));
+      final word = lesson.vocabularies.single;
+      final home = provider
+          .getSentencesForVocab(word)
+          .firstWhere((sentence) => sentence.targetText == '집에 가요');
+      word.sentenceIds.remove(home.id);
+
+      await import(
+        tester,
+        provider,
+        lessonFile(
+          go
+              .replaceFirst('I **go** to school', 'I go **to school**')
+              .replaceFirst('I go home', 'I **go** home'),
+        ),
+      );
+
+      final school = provider.getSentencesForVocab(word).single;
+      expect(word.translationTextFor(school), 'I go **to school**');
+    });
+
     testWidgets('a word saved before the file\'s values were kept stays as '
         'edited when its entry reads as it did', (tester) async {
       // Saved by an earlier version: the id made from the word and its
