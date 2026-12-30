@@ -666,6 +666,7 @@ class _AiDiscussionDialogState extends State<AiDiscussionDialog> {
       draftExamples: NewWordSuggestions.draftExamples(
         suggestion,
         targetLanguage: lesson.targetLanguage,
+        meaningLanguage: lesson.meaningLanguage,
         lessonId: lesson.id,
       ),
       splitSuggestion: suggestion,

@@ -316,6 +316,7 @@ void main() {
       final drafts = NewWordSuggestions.draftExamples(
         suggestion,
         targetLanguage: 'zh-CN',
+        meaningLanguage: 'en',
         lessonId: 'l1',
       );
 
@@ -325,6 +326,26 @@ void main() {
       expect(drafts.first.lessonId, 'l1');
       // Left unmarked by the AI: the word is marked as the editor would.
       expect(drafts.last.targetText, contains('**'));
+    });
+
+    test('an unmarked translation is marked by the meaning language', () {
+      final suggestion = YamlParserService.parseNewWordSuggestion(
+        'new_word:\n'
+        '  ja: "行く"\n'
+        '  en: "to go"\n'
+        '  examples:\n'
+        '    - ja: "家に行きました"\n'
+        '      en: "I went home"\n',
+      );
+      String translation(String meaningLanguage) =>
+          NewWordSuggestions.draftExamples(
+            suggestion,
+            targetLanguage: 'ja',
+            meaningLanguage: meaningLanguage,
+          ).single.translationText;
+
+      expect(translation('en'), 'I **went** home');
+      expect(translation(''), 'I went home');
     });
   });
 

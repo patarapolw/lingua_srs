@@ -362,9 +362,11 @@ class NewWordSuggestions {
   static List<Sentence> draftExamples(
     NewWordSuggestion suggestion, {
     required String targetLanguage,
+    required String meaningLanguage,
     String? lessonId,
   }) {
     final language = LanguageSupport.of(targetLanguage);
+    final meaning = LanguageSupport.of(meaningLanguage);
     return [
       for (final (:sentence, :emphasis) in suggestion.newExamples)
         Sentence(
@@ -380,6 +382,7 @@ class NewWordSuggestions {
               : Sentence.suggestEmphasis(
                   sentence.translationText,
                   suggestion.meaning,
+                  meaning: meaning,
                 ),
           audioUrl: sentence.audioUrl,
           ttsText: sentence.ttsText,

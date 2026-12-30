@@ -117,10 +117,15 @@ class Sentence {
   /// translation: it is looked for whole, and when it isn't found, by its
   /// inflected forms ([LanguageSupport.inflectedForms]), as `먹어요` for
   /// `먹다` or `食べました` for `食べる`.
+  ///
+  /// For a translation, [meaning] is the language it is written in, when the
+  /// lesson says: it can find a meaning in other forms
+  /// ([LanguageSupport.sensePatterns]), as `went` for `to go`.
   static String suggestEmphasis(
     String text,
     String vocabulary, {
     LanguageSupport? target,
+    LanguageSupport? meaning,
   }) {
     if (text.contains('**')) return text;
     final candidates = target != null
@@ -134,10 +139,15 @@ class Sentence {
     final ranges = <List<int>>[];
     for (final candidate in candidates) {
       if (candidate.isEmpty) continue;
-      var matches = RegExp(
-        RegExp.escape(candidate),
-        caseSensitive: false,
-      ).allMatches(text).toList();
+      final patterns = [
+        if (target == null) ...?meaning?.sensePatterns(candidate),
+      ];
+      if (patterns.isEmpty) {
+        patterns.add(RegExp(RegExp.escape(candidate), caseSensitive: false));
+      }
+      var matches = patterns
+          .map((pattern) => pattern.allMatches(text).toList())
+          .firstWhere((found) => found.isNotEmpty, orElse: () => []);
       if (matches.isEmpty && target != null) {
         final inflected = target.inflectedForms(candidate);
         if (inflected == null) continue;

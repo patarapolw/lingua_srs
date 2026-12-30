@@ -448,6 +448,12 @@ class LanguageSupport {
   /// and "Pretty!" are the same sense. By default the sense as it is.
   String senseCore(String sense) => sense;
 
+  /// How to find one [sense] of a meaning written in this language in the
+  /// translation of an example, the closest first: only the first pattern
+  /// that finds something counts. For English, "to go" is also found as "go"
+  /// or "went". Empty when the sense is only looked for as it is written.
+  List<RegExp> sensePatterns(String sense) => const [];
+
   /// The form a bare `漢字` label or table column stands for: `hanja` in
   /// Korean, `kanji` in Japanese. Null when the language doesn't say.
   String? get hanCharactersForm => null;
