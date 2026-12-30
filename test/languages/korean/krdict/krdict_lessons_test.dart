@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lingua_srs/languages/korean/krdict/krdict_data.dart';
 import 'package:lingua_srs/languages/korean/krdict/krdict_lessons.dart';
+import 'package:lingua_srs/languages/note_formats.dart';
 import 'package:lingua_srs/models/vocab_item.dart';
 import 'package:lingua_srs/models/vocab_merge_record.dart';
 import 'package:lingua_srs/services/lesson/dictionary_lessons.dart';
@@ -60,14 +61,21 @@ void main() {
     expect(student.translation, 'student');
     expect(
       student.notes,
+      allOf(
+        startsWith('```krdict 학생\ntags: beginner; noun'),
+        contains('\ndefinition: A person who attends school.'),
+        contains('\nown definition: 학교에 다니면서 공부하는 사람.'),
+      ),
+    );
+    expect(
+      NoteFormats.expand(student.notes),
       startsWith('Korean Basic Dictionary: beginner; noun'),
     );
-    expect(student.notes, contains('A person who attends school.'));
-    expect(student.notes, contains('학교에 다니면서 공부하는 사람.'));
 
     final eye = word(entry('눈'));
     expect(eye.translation, 'eye');
-    expect(eye.notes, contains('2. eyesight; vision'));
+    expect(eye.notes, contains('\nmeaning 2: eyesight; vision\n'));
+    expect(NoteFormats.expand(eye.notes), contains('2. eyesight; vision'));
     expect(word(entry('컴퓨터')).hanja, isEmpty);
   });
 

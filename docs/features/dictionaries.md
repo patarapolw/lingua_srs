@@ -37,6 +37,7 @@ is missing.
 
 - **Meaning:** the first senses of the definition, up to about 80 characters. The whole definition
   is in the word's notes.
+- **Notes:** what the dictionary says is in a [block of its own](#the-dictionarys-block-in-notes).
 - **Part of speech:** the dictionary's, or `words` if it has none.
 - **No meaning:** if the dictionary has none for a word, the word is imported without it, for you to
   fill in. The app names these words before you import.
@@ -44,6 +45,31 @@ is missing.
   form is what a card then asks for. The meaning is in bold in the translation too, if the
   translation has it, also in another form: "I **ate** sushi" for "to eat".
 - **Cards:** as for every import (see [Imported words](cards.md#imported-words)).
+
+### The dictionary's block in notes
+
+A card shows the notes formatted, with the source first. If you edit them, or export the lesson, the
+dictionary's part is text in a block that starts with three backticks and the dictionary's name
+(`wiktionary`, `jmdict` or `krdict`):
+
+````markdown
+```wiktionary maison
+tags: noun
+grammar: maison f (plural maisons)
+ipa: /mɛ.zɔ̃/
+source: https://en.wiktionary.org/wiki/maison#French
+license: CC BY-SA 4.0
+```
+
+My own note.
+````
+
+- **Your own notes** go above or below the block, so that the app can tell them from the
+  dictionary's.
+- **Each line** has a label and its text. Delete a line to hide that part, and keep the labels as
+  they are. A line without a label is shown as it is.
+- **Words made before the app had these blocks** keep their notes as they were. Importing the same
+  lesson again gives them the block, unless you edited the notes.
 
 ## JMdict
 

@@ -17,6 +17,7 @@ void main() {
   test('is the line of the notes that says it in IPA', () {
     expect(sound('maison f\n\nIPA: /mɛ.zɔ̃/\n\nmore'), '/mɛ.zɔ̃/');
     expect(sound('ipa: [sɐˈbakə] '), '[sɐˈbakə]');
+    expect(sound('```wiktionary x\nipa: /mɛ.zɔ̃/\n```'), '/mɛ.zɔ̃/');
     expect(sound('IPA: /fis/\n\nIPA: /fil/\n\nIPA: /fis/'), '/fis/, /fil/');
   });
 
@@ -62,6 +63,7 @@ void main() {
         .lesson
         .vocabularies
         .single;
+    expect(word.notes, contains('\nipa: /mɛ.zɔ̃/\n'));
     expect(WordSound.of(word), '/mɛ.zɔ̃/');
   });
 }

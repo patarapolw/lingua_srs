@@ -7,6 +7,7 @@ import 'dart:convert';
 import '../../../models/lesson.dart';
 import '../../../models/vocab_item.dart';
 import '../../../models/vocab_merge_record.dart';
+import '../../../services/dictionary/dictionary_note.dart';
 import '../../../services/dictionary/dictionary_platform.dart';
 import '../../../services/dictionary/word_fill.dart';
 import '../../../services/lesson/dictionary_lessons.dart';
@@ -18,6 +19,9 @@ abstract final class KrdictLessons {
   /// The folder the lessons' folders go in, one per choice of tags, and the
   /// dictionary's name on its page.
   static const folder = 'Korean Basic Dictionary';
+
+  /// The block of a word's notes with what krdict says.
+  static const note = DictionaryNote('krdict', folder);
 
   /// The most example sentences a word gets.
   static const maxExamples = 3;
@@ -180,17 +184,27 @@ abstract final class KrdictLessons {
       if (entry.hanja.isNotEmpty) 'hanja': entry.hanja,
       'meaning': meaning,
       // Names the source on each word, also in a lesson that is exported.
-      'notes': [
-        [folder, if (described.isNotEmpty) described.join('; ')].join(': '),
+      'notes': note.write(entry.word, [
+        (DictionaryNote.tags, described.join('; ')),
         // The whole meaning, when the card's was cut short.
-        if (meaning != glosses) glosses,
-        if (sense != null && sense.english.isNotEmpty) sense.english,
-        if (sense != null && sense.korean.isNotEmpty) sense.korean,
+        if (meaning != glosses) (DictionaryNote.meaning, glosses),
+        if (sense != null) ...[
+          (DictionaryNote.definition, sense.english),
+          (DictionaryNote.ownDefinition, sense.korean),
+        ],
         // krdict's other meanings, which this word doesn't have.
         for (final (at, other) in entry.senses.indexed)
-          if (at != place)
-            '${at + 1}. ${[if (other.glosses.isNotEmpty) other.glosses.join('; '), if (other.english.isNotEmpty) other.english].join(': ')}',
-      ].where((paragraph) => paragraph.isNotEmpty).join('\n\n'),
+          if (at != place) ...[
+            (
+              DictionaryNote.numbered(DictionaryNote.meaning, at + 1),
+              other.glosses.join('; '),
+            ),
+            (
+              DictionaryNote.numbered(DictionaryNote.definition, at + 1),
+              other.english,
+            ),
+          ],
+      ]),
       if (examples.isNotEmpty)
         'examples': [
           for (final example in examples) {'target': example},

@@ -2,10 +2,13 @@
 library;
 
 import '../models/vocab_item.dart';
+import '../services/dictionary/dictionary_note.dart';
 
 /// Reads the gender of a noun from the line of its notes that has the word
 /// and its gender, as Wiktionary writes it: `maison f (plural maisons)`. A
-/// word made from Wiktionary has that line, and a learner can write one.
+/// word made from Wiktionary has that line, in the dictionary's block
+/// ([DictionaryNote.grammar]) or, imported before there was one, by itself. A
+/// learner can write one.
 ///
 /// It is not a field of its own, so words imported before have it too, and a
 /// word whose notes don't say it has none: a gender is never guessed.
@@ -37,7 +40,10 @@ abstract final class NounGender {
     final genders = <String>{};
     var plural = true;
     for (final line in vocab.notes.split('\n')) {
-      final text = line.trim();
+      final text = switch (DictionaryNote.readLine(line)) {
+        (DictionaryNote.grammar, final grammar) => grammar,
+        _ => line.trim(),
+      };
       for (final word in words) {
         if (!text.startsWith('$word ')) continue;
         final found = _read(text.substring(word.length));
