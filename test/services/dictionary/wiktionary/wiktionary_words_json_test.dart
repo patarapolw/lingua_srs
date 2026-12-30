@@ -231,7 +231,8 @@ void main() {
       'example:any',
       'partOfSpeech:verb',
     ]);
-    expect(entries.first.rank, WiktionaryRank.withExample);
+    // The file's order says which goes first (wiktionary_word_use_test).
+    expect(entries.first.rank, WiktionaryRank.others);
     expect(entries.last.senses.single.tags, [
       'partOfSpeech:noun',
       'subject:Foods',

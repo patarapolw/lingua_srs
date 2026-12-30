@@ -2,6 +2,8 @@ import 'dart:ui' show Brightness, Color;
 
 import 'package:flutter/foundation.dart' show immutable;
 
+export 'reading_part.dart';
+
 /// How the learner has the readings of one language shown, where the language
 /// has a choice ([ReadingOptions]). Only what is shown changes: lessons keep
 /// the reading as it was written, and typed answers are checked the same.
@@ -48,10 +50,6 @@ class ReadingStyle {
   @override
   int get hashCode => Object.hash(otherTones, toneColors);
 }
-
-/// A piece of a reading as it is shown: a syllable with its [tone], or text
-/// between syllables, without one.
-typedef ReadingPart = ({String text, int? tone});
 
 /// A tone's colour on a light and on a dark background.
 typedef ToneColor = ({Color light, Color dark});
