@@ -62,7 +62,8 @@ The common words come first, since Pleco's own order is mostly alphabetical:
 - **Meaning:** the senses of the first part of speech in Pleco's definition, up to about 80
   characters.
 - **Notes:** the whole definition, laid out with its parts of speech, senses and examples. If you
-  edit the notes, you see it as text in a block that starts with ` ```pleco `.
+  edit the notes, you see it as text in a block that starts with ` ```pleco `. Write your own notes
+  above or below the block.
 - **Other form:** the traditional or simplified form is on the card too, if it differs.
 - **Example sentences:** those in the definition that have the word in them. Their characters are as
   Pleco has them. The word is in bold, and so is its meaning in the translation, if the translation

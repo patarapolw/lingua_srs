@@ -43,9 +43,10 @@ as *maison f*. *pl* is for a noun that is only used in the plural, and *m or f* 
 either.
 
 The gender comes from the word's notes. Words from
-[Wiktionary](dictionaries.md#wiktionary-for-other-languages) have it there, in French, Spanish,
-Italian, Portuguese, German and Russian. For a word you add yourself, write a line in its notes with
-the word and its gender:
+[Wiktionary](dictionaries.md#wiktionary-for-other-languages) have it there, in the [dictionary's
+block](dictionaries.md#the-dictionarys-block-in-notes), in French, Spanish, Italian, Portuguese,
+German and Russian. For a word you add yourself, write a line in its notes with the word and its
+gender:
 
 ```text
 maison f

@@ -18,13 +18,14 @@ void main() {
         translationText: 'I eat fruit.',
         ttsText: 'I eat an apple, slowly.',
       );
+      const notes = 'A note\n\n```jmdict x\ntags: noun\n```';
       final vocab = VocabItem(
         id: 'vocab-id',
         targetWord: 'apple',
         translation: 'fruit',
         pos: 'food',
         sectionPath: ['nouns', 'food'],
-        notes: 'A note',
+        notes: notes,
         ttsText: 'an apple',
         sentenceIds: [sentence.id],
         sentenceEmphasis: {
@@ -60,7 +61,7 @@ void main() {
         'nouns',
         'food',
       ]);
-      expect(parsed.lesson.vocabularies.single.notes, 'A note');
+      expect(parsed.lesson.vocabularies.single.notes, notes);
       expect(parsed.lesson.vocabularies.single.sentenceIds, hasLength(1));
       expect(
         parsed.lesson.vocabularies.single.sentenceEmphasis.values.single.target,

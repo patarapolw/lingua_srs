@@ -4,8 +4,9 @@ library;
 import '../models/vocab_item.dart';
 
 /// Reads how a word sounds from the line of its notes that says it in IPA:
-/// `IPA: /mɛ.zɔ̃/`. A word made from Wiktionary can have that line, and a
-/// learner can write one.
+/// `IPA: /mɛ.zɔ̃/`. A word made from Wiktionary can have that line, in the
+/// dictionary's block (`DictionaryNote.ipa`) or, imported before there was
+/// one, by itself. A learner can write one.
 ///
 /// Like a noun's gender (`NounGender`), it is not a field of its own, and is
 /// never guessed from the spelling. Korean's IPA is: its spelling says how it
@@ -16,9 +17,6 @@ abstract final class WordSound {
     multiLine: true,
     caseSensitive: false,
   );
-
-  /// The line of the notes that says [ipa], with its slashes or brackets.
-  static String line(String ipa) => 'IPA: $ipa';
 
   /// How [vocab] sounds as a card shows it, `/mɛ.zɔ̃/`, or null when its
   /// notes don't say. A word merged from two can have two: `/fis/, /fil/`.

@@ -6,6 +6,7 @@ import 'dart:convert';
 import '../../../models/lesson.dart';
 import '../../../models/vocab_item.dart';
 import '../../../models/vocab_merge_record.dart';
+import '../../../services/dictionary/dictionary_note.dart';
 import '../../../services/dictionary/dictionary_platform.dart';
 import '../../../services/dictionary/word_fill.dart';
 import '../../../services/lesson/dictionary_lessons.dart';
@@ -17,6 +18,9 @@ import 'jmdict_index.dart';
 abstract final class JmdictLessons {
   /// The folder the lessons' folders go in, one per choice of tags.
   static const folder = 'JMdict';
+
+  /// The block of a word's notes with what JMdict says.
+  static const note = DictionaryNote('jmdict', folder);
 
   /// The folder of the lessons of [tags]: *JMdict*, then *food, cooking +
   /// noun (common)* ([DictionaryLessons.folderPath]).
@@ -253,12 +257,12 @@ abstract final class JmdictLessons {
       if (kana && entry.kanji.isNotEmpty) 'kanji': entry.kanji,
       'meaning': _meaning(sense),
       // Names the source on each word, also in a lesson that is exported.
-      'notes': [
-        ['JMdict', if (described.isNotEmpty) described.join('; ')].join(': '),
+      'notes': note.write(entry.kanji.isEmpty ? entry.kana : entry.kanji, [
+        (DictionaryNote.tags, described.join('; ')),
         // The whole meaning, when the card's was cut short.
         if (_meaning(sense) != sense.glosses.join('; '))
-          sense.glosses.join('; '),
-      ].join('\n\n'),
+          (DictionaryNote.meaning, sense.glosses.join('; ')),
+      ]),
       if (sense.examples.isNotEmpty)
         'examples': [
           // The word as the sentence has it, conjugated or not, for the cloze

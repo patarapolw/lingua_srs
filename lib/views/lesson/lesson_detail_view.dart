@@ -8,6 +8,7 @@ import '../../models/lesson.dart';
 import '../../models/vocab_item.dart';
 import '../../models/srs_card.dart';
 import '../../languages/language_support.dart';
+import '../../languages/note_formats.dart';
 import '../../providers/app_provider.dart';
 import '../../services/search/accents.dart';
 import '../../services/study/card_preview.dart';
@@ -517,7 +518,7 @@ class _LessonDetailViewState extends State<LessonDetailView> {
         return [
           v.targetWord,
           v.translation,
-          v.notes,
+          NoteFormats.searchable(v.notes),
         ].any((text) => Accents.contains(text, _searchQuery));
       }
       return true;

@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:lingua_srs/languages/note_formats.dart';
 import 'package:lingua_srs/models/vocab_merge_record.dart';
 import 'package:lingua_srs/services/dictionary/wiktionary/wiktionary_data.dart';
 import 'package:lingua_srs/services/dictionary/wiktionary/wiktionary_language.dart';
@@ -41,9 +42,12 @@ void main() {
       expect(go.targetWord, entries.first.word);
       expect(go.reading, '');
       expect(go.translation, 'to go');
-      expect(go.notes, contains('.org/wiki/'));
-      expect(go.notes, contains('#${source.section}), CC BY-SA 4.0: verb'));
-      expect(go.notes, contains('(colloquial) to go [with to ‘somewhere’]'));
+      expect(go.notes, startsWith('```wiktionary ${go.targetWord}\n'));
+      // The source opens as a link.
+      final shown = NoteFormats.expand(go.notes);
+      expect(shown, startsWith('[Wiktionary](https://en.wiktionary.org/wiki/'));
+      expect(shown, contains('#${source.section}), CC BY-SA 4.0: verb'));
+      expect(shown, contains('\n\n(colloquial) to go [with to ‘somewhere’]'));
       // Vietnamese has only its classifiers there.
       expect(
         go.notes,
@@ -84,9 +88,14 @@ void main() {
       header,
     );
     expect(read.sentences, isEmpty);
+    final notes = read.lesson.vocabularies.single.notes;
     expect(
-      read.lesson.vocabularies.single.notes,
-      contains('tweet fijado — pinned tweet'),
+      notes,
+      contains('example: tweet fijado\nexample meaning: pinned tweet\n'),
+    );
+    expect(
+      NoteFormats.expand(notes),
+      endsWith('\n\ntweet fijado — pinned tweet'),
     );
     // So the tag doesn't promise one.
     expect(entries.single.senses.single.tags, ['partOfSpeech:verb']);
