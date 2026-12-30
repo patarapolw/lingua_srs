@@ -95,8 +95,8 @@ Each language is a download of its own.
 - **Order:** words with an example come first. The rest are in no useful order, since Wiktionary
   doesn't say how common words are.
 - **Notes** have the whole meaning, with labels such as *colloquial* or *Mexico*, and the word's
-  gender and forms. The back of a card also shows
-  [the gender](languages.md#gender-of-nouns).
+  gender and forms. The back of a card and the lesson's
+  word list also show [the gender](languages.md#gender-of-nouns).
 - **Left out:** inflected forms, proper names (except in Cantonese), parts of words, and entries
   that only point to another spelling.
 

@@ -38,8 +38,9 @@ in [Readings and character forms](../lesson-format/readings.md).
 
 ### Gender of nouns
 
-The back of a card shows a noun's gender after the word: *m*, *f* or *n*, such as *maison f*. *pl* is
-for a noun that is only used in the plural, and *m or f* for one that can be either.
+The back of a card and a lesson's word list show a noun's gender after the word: *m*, *f* or *n*, such
+as *maison f*. *pl* is for a noun that is only used in the plural, and *m or f* for one that can be
+either.
 
 The gender comes from the word's notes. Words from
 [Wiktionary](dictionaries.md#wiktionary-for-other-languages) have it there, in French, Spanish,
