@@ -41,30 +41,66 @@ abstract final class WordPlaces {
   /// A pattern for any of [words], each as a whole word as [wholeIn] finds
   /// it, ignoring case.
   static RegExp wholePattern(Iterable<String> words) => RegExp(
-    words.map((word) => _pattern(word, whole: true)).join('|'),
+    words.map((word) => _pattern(word)).join('|'),
     caseSensitive: false,
     unicode: true,
   );
 
+  /// The edges of [_pattern], compiled once: whole scripts make a pattern so
+  /// large that compiling one for each word took nearly all the time of a
+  /// large import (#686).
+  static final _before = _edge(_beforePattern);
+  static final _afterWhole = _edge(_afterWholePattern);
+  static final _afterStart = _edge(_afterStartPattern);
+
+  static RegExp _edge(String pattern) =>
+      RegExp(pattern, caseSensitive: false, unicode: true);
+
+  /// Everywhere [word] is in [text] with the edges asked for.
   static List<Match> _find(String text, String word, {required bool whole}) {
     final wanted = word.trim();
     if (wanted.isEmpty) return const [];
-    return RegExp(
-      _pattern(wanted, whole: whole),
+    final written = RegExp(
+      RegExp.escape(wanted),
       caseSensitive: false,
       unicode: true,
-    ).allMatches(text).toList();
+    );
+    if (!written.hasMatch(text)) return const [];
+    final before = _startsSpaced.hasMatch(wanted) ? _before : null;
+    final after = !_endsSpaced.hasMatch(wanted)
+        ? null
+        : whole
+        ? _afterWhole
+        : _afterStart;
+    final found = <Match>[];
+    for (var from = 0; from <= text.length;) {
+      final match = written.allMatches(text, from).firstOrNull;
+      if (match == null) break;
+      if ((before == null || before.matchAsPrefix(text, match.start) != null) &&
+          (after == null || after.matchAsPrefix(text, match.end) != null)) {
+        found.add(match);
+        from = match.end;
+      } else {
+        // The next place can overlap this one: `a a` in `ba a a`.
+        from = match.start + (_startsPair(text, match.start) ? 2 : 1);
+      }
+    }
+    return found;
   }
 
-  static String _pattern(String wanted, {required bool whole}) {
-    final before = _startsSpaced.hasMatch(wanted)
-        ? '(?<![$_spaced]\\p{M}*)'
-        : '';
-    final after = !_endsSpaced.hasMatch(wanted)
-        ? ''
-        : whole
-        ? '(?!$_rest)'
-        : '(?=[$_spaced])';
+  /// Whether the character at [at] in [text] is two UTF-16 units.
+  static bool _startsPair(String text, int at) =>
+      at + 1 < text.length &&
+      (text.codeUnitAt(at) & 0xFC00) == 0xD800 &&
+      (text.codeUnitAt(at + 1) & 0xFC00) == 0xDC00;
+
+  static const _beforePattern = '(?<![$_spaced]\\p{M}*)';
+  static const _afterWholePattern = '(?!$_rest)';
+  static const _afterStartPattern = '(?=[$_spaced])';
+
+  static String _pattern(String wanted) {
+    final before = _startsSpaced.hasMatch(wanted) ? _beforePattern : '';
+    final after = !_endsSpaced.hasMatch(wanted) ? '' : _afterWholePattern;
     return '$before${RegExp.escape(wanted)}$after';
   }
 }
