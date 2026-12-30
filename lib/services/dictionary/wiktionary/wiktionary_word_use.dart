@@ -43,9 +43,10 @@ class WiktionaryWordUse {
 
   /// [word] as its parts are found in a sentence: `aujourd'hui` is
   /// `aujourd hui`. Empty when it can't be: it has more than [_mostParts], or
-  /// is an abbreviation, whose letters are also words (Russian `в.`).
+  /// is an abbreviation, whose letters are also words (Russian `в.`, French
+  /// `s/`).
   static String _key(String word) {
-    if (word.contains('.')) return '';
+    if (word.contains('.') || word.contains('/')) return '';
     final parts = [for (final part in _parts.allMatches(word)) part[0]!];
     return parts.length > _mostParts ? '' : parts.join(' ');
   }

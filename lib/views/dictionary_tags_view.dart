@@ -148,7 +148,7 @@ class _DictionaryTagsViewState<I extends DictionaryIndex, W>
       final had = _index;
       final release = await _findRelease();
       if (release == null || _cancelled) return;
-      if (had != null && had.date == release.date) {
+      if (had != null && await _store.keeps(release)) {
         _update(() => _notice = '${_dictionary.name} is up to date.');
         return;
       }

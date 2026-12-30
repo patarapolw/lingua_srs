@@ -24,6 +24,15 @@ void main() {
       }
     });
 
+    test('is true for the letters of IPA that Roboto lacks', () {
+      for (final c in ['ɛ', 'ʁ', 'ɲ', 'ɑ', 'ː', 'ˈ', '\u0361']) {
+        expect(FallbackFonts.needsFallback(c.runes.single), isTrue, reason: c);
+      }
+      for (final c in ['ə', 'ø', 'œ', 'ŋ', '\u0303']) {
+        expect(FallbackFonts.needsFallback(c.runes.single), isFalse, reason: c);
+      }
+    });
+
     test('is true for Korean, Chinese, Japanese and full-width text', () {
       for (final c in ['안', 'ㄱ', '学', '學', 'か', 'カ', '，', '。', '😀']) {
         expect(FallbackFonts.needsFallback(c.runes.single), isTrue, reason: c);

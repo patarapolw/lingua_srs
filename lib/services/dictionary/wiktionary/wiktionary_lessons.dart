@@ -5,6 +5,7 @@ import 'dart:convert';
 import 'dart:math';
 
 import '../../../languages/language_support.dart';
+import '../../../languages/word_sound.dart';
 import '../../../models/lesson.dart';
 import '../../../models/vocab_item.dart';
 import '../../../models/vocab_merge_record.dart';
@@ -324,6 +325,7 @@ class WiktionaryLessons {
           _gloss(sense),
         if (sense.context.isNotEmpty) 'Under: ${sense.context}',
         sense.grammar,
+        if (sense.sound.isNotEmpty) WordSound.line(sense.sound),
         // A cloze card would have nothing to blank.
         for (final example in sense.examples)
           if (!_isMarked(example))

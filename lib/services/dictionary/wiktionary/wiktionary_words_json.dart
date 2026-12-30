@@ -110,9 +110,10 @@ class WiktionaryWordsJson extends WiktionaryReader {
     }
     final entryNames = WiktionaryReader.categories(json);
     final grammar = _grammar(json, word);
+    final sound = _sound(json);
     final read = [
       for (final sense in WiktionaryReader.maps(json['senses']))
-        ?_sense(sense, word: word, pos: pos, grammar: grammar),
+        ?_sense(sense, word: word, pos: pos, grammar: grammar, sound: sound),
     ];
     if (read.isEmpty) return;
     _use.addWord(
@@ -141,6 +142,7 @@ class WiktionaryWordsJson extends WiktionaryReader {
     required String word,
     required String pos,
     required String grammar,
+    required String sound,
   }) {
     final glosses = WiktionaryReader.strings(json['glosses']);
     final tags = WiktionaryReader.strings(json['tags']).toSet();
@@ -161,6 +163,7 @@ class WiktionaryWordsJson extends WiktionaryReader {
       context: glosses.take(glosses.length - 1).join(': '),
       grammar: grammar,
       labelled: labelled,
+      sound: sound,
       tags: tags,
       subjects: WiktionaryReader.subjects(
         WiktionaryReader.categories(json),
@@ -181,6 +184,50 @@ class WiktionaryWordsJson extends WiktionaryReader {
     r'[^,;:]+$'
     r'|^compound of .*\bwith \S+$'
     r'|\b(?:singular|plural) combined of ',
+  );
+
+  /// The languages whose words are given how they sound, with Wiktionary's
+  /// labels for the standard kind, which it only names beside others
+  /// (*France* beside *Quebec*). Spanish, Portuguese and Vietnamese aren't
+  /// here: they have more than one standard, and a lesson doesn't say which.
+  static const _standardSound = {
+    'fr': {'France', 'Europe', 'Paris', 'standard'},
+    'de': {'Germany', 'standard'},
+    'it': {'standard'},
+    'ru': {'standard'},
+  };
+
+  /// Labels that go with a standard one: `Belgium, France`.
+  static const _besideStandard = {'Belgium', 'Switzerland'};
+
+  /// How the word sounds: the first that Wiktionary gives without a label,
+  /// or with that of the standard kind. Not one of another region or kind of
+  /// speech (*Quebec*, *informal*), or of part of the word (`[zy.no-]`).
+  /// Empty when there is none.
+  String _sound(Map<String, Object?> json) {
+    final standard = _standardSound[code];
+    if (standard == null) return '';
+    bool isStandard(List<String> labels) =>
+        labels.isEmpty ||
+        labels.any(standard.contains) &&
+            labels.every(
+              (l) => standard.contains(l) || _besideStandard.contains(l),
+            );
+    for (final sound in WiktionaryReader.maps(json['sounds'])) {
+      final ipa = sound['ipa'];
+      if (ipa is String &&
+          _ipa.hasMatch(ipa) &&
+          isStandard(WiktionaryReader.strings(sound['tags'])) &&
+          sound['note'] == null) {
+        return ipa;
+      }
+    }
+    return '';
+  }
+
+  /// In slashes or brackets, with no hyphen at either end.
+  static final _ipa = RegExp(
+    r'^(?:/(?!-)[^/]*[^/-]/|\[(?!-)[^\[\]]*[^\[\]-]\])$',
   );
 
   static final _letterName = RegExp(r'\bletters?\b');

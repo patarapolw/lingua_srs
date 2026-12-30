@@ -11,6 +11,7 @@ Map<String, Object?> wordEntry(
   List<Map<String, Object?>> senses, {
   String? headword,
   List<Object?> forms = const [],
+  List<Object?> sounds = const [],
 }) => {
   'word': word,
   'lang_code': code,
@@ -19,6 +20,7 @@ Map<String, Object?> wordEntry(
     {'expansion': headword ?? word},
   ],
   'forms': forms,
+  'sounds': sounds,
   'senses': senses,
 };
 
