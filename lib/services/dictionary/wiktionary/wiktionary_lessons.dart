@@ -343,6 +343,7 @@ class WiktionaryLessons {
               'meaning': DictionaryLessons.exampleMeaning(
                 example.english,
                 meaning,
+                section: section(sense),
               ),
               'notes': [
                 if (example.reading.isNotEmpty) example.reading,

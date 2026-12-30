@@ -11,8 +11,10 @@ library;
 
 import 'dart:math';
 
+import '../../languages/language_support.dart';
 import '../../models/lesson.dart';
 import '../../models/sentence.dart';
+import '../../models/vocab_item.dart';
 import '../dictionary/dictionary_file.dart';
 import '../dictionary/word_fill.dart';
 
@@ -127,6 +129,18 @@ abstract final class DictionaryLessons {
   /// [translation], an example's, with the word's [meaning] in bold wherever
   /// it has it, as the word's editor suggests when the example is opened
   /// there. A dictionary marks the word only in the sentence itself.
-  static String exampleMeaning(String translation, String meaning) =>
-      Sentence.suggestEmphasis(translation, meaning);
+  ///
+  /// The meanings of every dictionary's lessons are in English, so it is
+  /// found in other forms too, as `went` for `to go`, or for `go` when
+  /// [section], the lesson section the word goes in, is of verbs.
+  static String exampleMeaning(
+    String translation,
+    String meaning, {
+    required String section,
+  }) => Sentence.suggestEmphasis(
+    translation,
+    meaning,
+    meaning: LanguageSupport.of('en'),
+    isVerb: VocabItem.isVerbCategory(section),
+  );
 }

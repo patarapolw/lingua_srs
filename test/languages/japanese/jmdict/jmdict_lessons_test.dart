@@ -85,6 +85,8 @@ void main() {
     expect(eat.sentenceIds, [sentence.id]);
     // The conjugated form is what the cloze hides.
     expect(file.contents, contains('昨日、寿司を**食べた**。'));
+    // Its meaning is found in another form too, as the word's editor does.
+    expect(eat.translationTextFor(sentence), 'I **ate** sushi yesterday.');
     // A word whose sense has none gets none.
     expect(lessons({'food'}).single.vocabularies.first.sentenceIds, isEmpty);
   });

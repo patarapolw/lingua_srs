@@ -271,6 +271,7 @@ abstract final class JmdictLessons {
                 '**${example.word}**',
               ),
               sense,
+              section: section(sense),
             ),
         ],
     };
@@ -279,12 +280,14 @@ abstract final class JmdictLessons {
   static Map<String, Object> _example(
     JmdictExample example,
     String target,
-    JmdictSense sense,
-  ) => {
+    JmdictSense sense, {
+    required String section,
+  }) => {
     'target': target,
     'meaning': DictionaryLessons.exampleMeaning(
       example.english,
       _meaning(sense),
+      section: section,
     ),
     // Tatoeba's licence asks for its author, whom its page names.
     'notes': '[Tatoeba](${example.url}), $exampleLicence',
@@ -308,6 +311,8 @@ abstract final class JmdictLessons {
             '**${match[0]}**',
           ),
           sense,
+          // The sense is the noun's, but the word with する is a verb.
+          section: 'verbs',
         ),
   ];
 

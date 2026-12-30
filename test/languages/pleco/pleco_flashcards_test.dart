@@ -380,6 +380,16 @@ void main() {
       ]);
     });
 
+    test('a verb\'s meaning is marked in other forms, a noun\'s is not', () {
+      Object? marked(String definition) =>
+          (_only(one('打破', 'da3po4', definition))['examples'] as List)
+              .single['meaning'];
+      const example = '他打破了记录 tā dǎpòle jìlù He broke the record.';
+
+      expect(marked('verb break $example'), 'He **broke** the record.');
+      expect(marked('noun break $example'), 'He broke the record.');
+    });
+
     test('a sentence with punctuation in it and its pinyin', () {
       final entry = _only(
         one(

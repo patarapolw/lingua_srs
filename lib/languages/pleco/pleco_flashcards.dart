@@ -417,6 +417,7 @@ class PlecoCard {
             'meaning': DictionaryLessons.exampleMeaning(
               example.english,
               definition.meaning,
+              section: section,
             ),
           },
       ],
