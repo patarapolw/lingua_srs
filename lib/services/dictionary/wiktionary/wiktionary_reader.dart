@@ -27,6 +27,15 @@ abstract class WiktionaryReader {
   /// Wiktionary's categories for levels, the easiest first.
   List<String> get levels => const [];
 
+  /// Whether the words with an example go before the rest
+  /// ([WiktionaryRank]). A language that has a better order says it with
+  /// [inOrder] instead.
+  bool get examplesFirst => true;
+
+  /// [words] in the order they have in the file, which is the order of those
+  /// of one rank. By default as they were read.
+  Iterable<KaikkiWord> inOrder(Iterable<KaikkiWord> words) => words;
+
   /// The tags of [sense] of its usage and region.
   Iterable<(WiktionaryTagKind, String name, String label)> usageOf(
     KaikkiSense sense,
@@ -48,7 +57,7 @@ abstract class WiktionaryReader {
     }
 
     final entries = [
-      for (final word in words.values)
+      for (final word in inOrder(words.values))
         () {
           final level = levels.indexWhere(word.names.contains);
           return WiktionaryEntry(
@@ -58,7 +67,7 @@ abstract class WiktionaryReader {
             otherReading: word.otherReading,
             rank: level >= 0
                 ? level
-                : word.senses.any((sense) => sense.hasExample)
+                : examplesFirst && word.senses.any((sense) => sense.hasExample)
                 ? WiktionaryRank.withExample
                 : WiktionaryRank.others,
             senses: [
