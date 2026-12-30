@@ -74,8 +74,9 @@ void main() {
       ..addWord('5 à 7')
       ..addWord('5ª')
       ..addWord('à.')
+      ..addWord('/à')
       ..addWord('toit');
-    expect(order(use, ['5 à 7', '5ª', 'à.', 'toit']).first, 'toit');
+    expect(order(use, ['5 à 7', '5ª', 'à.', '/à', 'toit']).first, 'toit');
   });
 
   test('a capital counts as one, but at the start of a sentence', () {

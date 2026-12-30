@@ -115,6 +115,17 @@ abstract class DictionaryStore<H, I, E> {
     }
   }
 
+  /// Whether the kept file is [release]. By its contents: a file made another
+  /// way, as with its words in a better order, has the same date.
+  Future<bool> keeps(DictionaryRelease release) async {
+    final bytes = await read();
+    if (bytes == null || bytes.length != release.bytes) return false;
+    return _hasHash(bytes, release.sha256);
+  }
+
+  static Future<bool> _hasHash(Uint8List bytes, String hash) => platform
+      .inBackground(() async => sha256.convert(bytes).toString() == hash);
+
   /// Downloads [release] and keeps it in place of the one before, once it
   /// is whole and readable. [onProgress] gets the bytes so far. Completes
   /// with null, keeping nothing, once [cancelled] says so.

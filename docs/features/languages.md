@@ -53,6 +53,28 @@ maison f
 
 A word whose notes don't say its gender shows none.
 
+### How a word sounds
+
+The back of a card can show how a word sounds, in the International Phonetic Alphabet (IPA), such as
+/mɛ.zɔ̃/ for *maison*. It helps most where the spelling hides the sound: *temps* is /tɑ̃/, and
+*femme* is /fam/.
+
+Like the gender, it comes from the word's notes:
+
+- **Words from [Wiktionary](dictionaries.md#wiktionary-for-other-languages)** have it in French,
+  German, Italian and Russian, when Wiktionary gives it. It is the standard sound: that of France
+  for French, not of Quebec.
+- **Spanish, Portuguese and Vietnamese** don't have it from Wiktionary, since their words sound
+  different by region.
+- **Words made before this was added** don't have it.
+- **For any word**, write such a line in its notes, or delete the line to hide it:
+
+```text
+IPA: /mɛ.zɔ̃/
+```
+
+Korean has [its own line](#pronunciation-cues-for-korean), worked out from the spelling.
+
 ### Zooming in on characters
 
 Tap a word or one of its tags to see its Chinese characters large. Pinch or scroll to zoom further.

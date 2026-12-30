@@ -69,13 +69,24 @@ abstract final class FallbackFonts {
     _layout = _layoutParagraph;
   }
 
+  /// What the web's Roboto has of the letters and marks of IPA and the
+  /// accents after them (U+0250 to U+036F).
+  static final _robotoHas = 'əʼˆˇˉ˘˙˚˛˜˝˳\u0300\u0301\u0303\u0309\u030f\u0323'
+      .runes
+      .toSet();
+
   /// Whether Roboto, the web's only font until fallbacks load, lacks
   /// [codePoint]: everything but Latin, Greek, Cyrillic, punctuation and
   /// common symbols. Over-reaching only makes [preload] wait for nothing,
   /// up to [timeout]; under-reaching lets a rare symbol flash, so the
   /// ranges left out are only ones Roboto is known to cover.
   static bool needsFallback(int codePoint) {
-    if (codePoint < 0x0530) return false; // Latin, IPA, Greek, Cyrillic
+    // How a word sounds, in IPA: Roboto has only its ə, and the marks and
+    // accents that other text has too.
+    if (codePoint >= 0x0250 && codePoint < 0x0370) {
+      return !_robotoHas.contains(codePoint);
+    }
+    if (codePoint < 0x0530) return false; // Latin, Greek, Cyrillic
     if (codePoint >= 0x1E00 && codePoint < 0x2C00) {
       return false; // Latin and Greek extended, punctuation, symbols
     }
