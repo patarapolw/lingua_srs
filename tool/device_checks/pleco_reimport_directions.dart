@@ -25,6 +25,7 @@ import 'dart:io';
 import 'package:flutter/foundation.dart' show debugPrint;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
+import 'package:lingua_srs/languages/pleco/pleco_places.dart';
 import 'package:lingua_srs/main.dart';
 import 'package:lingua_srs/models/srs_card.dart';
 import 'package:lingua_srs/models/vocab_item.dart';
@@ -84,7 +85,11 @@ void main() {
       bytes: await file.readAsBytes(),
     );
     // As a later export: every lesson offered, none skipped as unchanged.
-    final read = parsePickedMarkdownSources([source], const {});
+    final read = parsePickedMarkdownSources(
+      [source],
+      const {},
+      plecoPlaces: PlecoPlaces.of(provider.lessons),
+    );
     expect(read.errors, isEmpty);
     final exported = {...exportedWordIds(read.imports)};
 

@@ -7,7 +7,8 @@ import 'package:flutter_test/flutter_test.dart';
 /// the language switch (`activeLessons`), so that languages never mix
 /// (AGENTS.md, *State that belongs to a language*). These files read every
 /// language's lessons for a reason: to find a lesson or word by id, to count
-/// a sentence's uses across the library, or to tell an empty library.
+/// a sentence's uses across the library, to tell an empty library, or to find
+/// the lessons a file imported before is in.
 const _allowed = {
   'lib/views/ai/ai_discussion_dialog.dart': 3,
   'lib/views/lesson/lesson_detail_view.dart': 1,
@@ -16,6 +17,7 @@ const _allowed = {
   'lib/views/sentence_pool_view.dart': 1,
   'lib/views/vocab/vocab_edit_dialog.dart': 6,
   'lib/views/vocab/vocab_pool_view.dart': 1,
+  'lib/views/yaml_import_view/sources.dart': 2,
 };
 
 /// `provider.lessons` or `context.read<AppProvider>().lessons`, also with

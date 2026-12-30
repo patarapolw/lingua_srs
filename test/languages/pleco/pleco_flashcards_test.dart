@@ -135,7 +135,8 @@ void main() {
       ]);
     });
 
-    test('a big category is split into parts, in Pleco\'s order', () {
+    test('a big category is split into parts, in Pleco\'s order where its '
+        'examples tell nothing', () {
       final count = PlecoFlashcards.partSize * 2 + 5;
       final files = PlecoFlashcards.read(
         _export([

@@ -7,8 +7,10 @@ import '../../models/srs_card.dart';
 import '../../services/lesson/dictionary_lessons.dart';
 import '../../services/study/imported_review.dart';
 import '../mandarin/pinyin.dart';
+import 'pleco_places.dart';
 import 'pleco_text.dart';
 import 'pleco_variety.dart';
+import 'pleco_word_use.dart';
 
 /// Reads a Pleco flashcard export (the XML Pleco's *Export Cards* writes,
 /// `<plecoflash>`, or its text, [PlecoText]) as lesson files: one lesson per Pleco category, in parts
@@ -16,8 +18,10 @@ import 'pleco_variety.dart';
 /// review history to put on its word's card (#209).
 abstract final class PlecoFlashcards {
   /// How many cards a lesson holds at most. A category with more is split
-  /// into parts, in Pleco's order, so a card added to it later goes into the
-  /// last part and the other parts stay as they were.
+  /// into parts, the words the export uses most first ([PlecoWordUse]):
+  /// Pleco's own order is mostly alphabetical. A category imported before
+  /// keeps its words where they are ([PlecoPlaces]), and a card added to it
+  /// later goes into the last part.
   static const partSize = DictionaryLessons.partSize;
 
   /// Hashed with each lesson made from an export, and changed when importing
@@ -39,12 +43,14 @@ abstract final class PlecoFlashcards {
   /// [language] is the one lessons are imported in, which says what the
   /// cards become ([PlecoVariety.of]). For Cantonese, the cards without a
   /// Cantonese reading are left out, and [onLeftOut] is told how many.
+  /// [places] is where the words imported before are.
   ///
   /// Throws a [FormatException] when it is not a Pleco export.
   static List<PlecoLessonFile> read(
     String xmlText, {
     String? language,
     void Function(int count)? onLeftOut,
+    PlecoPlaces places = PlecoPlaces.none,
   }) {
     final variety = PlecoVariety.of(language);
     final XmlDocument document;
@@ -64,16 +70,18 @@ abstract final class PlecoFlashcards {
       ],
       variety,
       onLeftOut,
+      places,
     );
   }
 
   /// The lesson files of the text export [text] ([PlecoText]): the lessons
   /// [read] makes of the XML of the same cards, without their progress, and
-  /// with other ids. [language] and [onLeftOut] are as for [read].
+  /// with other ids. [language], [onLeftOut] and [places] are as for [read].
   static List<PlecoLessonFile> readText(
     String text, {
     String? language,
     void Function(int count)? onLeftOut,
+    PlecoPlaces places = PlecoPlaces.none,
   }) {
     final variety = PlecoVariety.of(language);
     // Two cards can be one word with two definitions, from two dictionaries.
@@ -104,6 +112,7 @@ abstract final class PlecoFlashcards {
       ],
       variety,
       onLeftOut,
+      places,
     );
   }
 
@@ -111,6 +120,7 @@ abstract final class PlecoFlashcards {
     List<PlecoCard> all,
     PlecoVariety variety,
     void Function(int count)? onLeftOut,
+    PlecoPlaces places,
   ) {
     final cards = variety == PlecoVariety.cantonese
         ? all.where((card) => card.jyutping.isNotEmpty).toList()
@@ -124,11 +134,25 @@ abstract final class PlecoFlashcards {
         byCategory.putIfAbsent(category, () => []).add(card);
       }
     }
+    // Counted over the whole export, also in the cards left out.
+    final use = PlecoWordUse(all);
     return [
       for (final entry in byCategory.entries)
-        ..._lessonFiles(entry.key.split('/'), entry.value, variety),
+        ..._lessonFiles(
+          entry.key.split('/'),
+          entry.value,
+          variety,
+          use,
+          places,
+        ),
       if (uncategorized.isNotEmpty)
-        ..._lessonFiles(const ['Uncategorized'], uncategorized, variety),
+        ..._lessonFiles(
+          const ['Uncategorized'],
+          uncategorized,
+          variety,
+          use,
+          places,
+        ),
     ];
   }
 
@@ -138,40 +162,97 @@ abstract final class PlecoFlashcards {
     List<String> path,
     List<PlecoCard> cards,
     PlecoVariety variety,
+    PlecoWordUse use,
+    PlecoPlaces places,
   ) {
-    final folder = variety.folder;
     final parts = [
       for (final part in path)
         if (part.trim().isNotEmpty) part.trim(),
     ];
     final name = parts.isEmpty ? 'Uncategorized' : parts.last;
-    if (cards.length <= partSize) {
-      return [
-        _lessonFile(
-          folders: [folder, ...parts.take(parts.length - 1)],
-          fileName: name,
-          title: name,
-          cards: cards,
-          variety: variety,
-        ),
-      ];
-    }
-    final width = '${cards.length}'.length;
-    return [
+    final parents = [variety.folder, ...parts.take(max(0, parts.length - 1))];
+    final folders = [variety.folder, ...parts];
+    PlecoLessonFile whole(List<PlecoCard> cards) => _lessonFile(
+      folders: parents,
+      fileName: name,
+      title: name,
+      cards: cards,
+      variety: variety,
+    );
+    PlecoLessonFile part(
+      String fileName,
+      int first,
+      int last,
+      List<PlecoCard> cards,
+    ) => _lessonFile(
+      folders: folders,
+      fileName: fileName,
+      title: '$name ($first–$last)',
+      cards: cards,
+      variety: variety,
+    );
+    final width = max(3, '${cards.length}'.length);
+    String range(int first, int last) =>
+        '${'$first'.padLeft(width, '0')}-${'$last'.padLeft(width, '0')}';
+    // [cards] in new parts, numbered from [first].
+    List<PlecoLessonFile> split(List<PlecoCard> cards, {int first = 1}) => [
       for (var start = 0; start < cards.length; start += partSize)
         () {
           final end = min(start + partSize, cards.length);
-          final first = '${start + 1}';
-          final last = '$end';
-          return _lessonFile(
-            folders: [folder, ...parts],
-            fileName:
-                '${first.padLeft(width, '0')}-${last.padLeft(width, '0')}',
-            title: '$name ($first–$last)',
-            cards: cards.sublist(start, end),
-            variety: variety,
-          );
+          final from = first + start, to = first + end - 1;
+          return part(range(from, to), from, to, cards.sublist(start, end));
         }(),
+    ];
+
+    final folder = folders.map(_safeSegment).join('/');
+    // The import puts each word of a regrouped folder where it is now,
+    // whatever part it comes in: Pleco's order leaves the parts as they were.
+    if (places.isRegrouped(folder)) {
+      return cards.length <= partSize ? [whole(cards)] : split(cards);
+    }
+    final savedParts = places.partsOf(folder);
+    final savedWhole = places.lessonAt(
+      [...parents.map(_safeSegment), '${_safeSegment(name)}.md'].join('/'),
+    );
+    if (savedParts.isEmpty && cards.length <= partSize) return [whole(cards)];
+    if (savedParts.isEmpty && savedWhole == null) {
+      return split(use.commonFirst(cards));
+    }
+
+    // Imported before: each word stays in the lessons it is in, in their
+    // order, and the others go after them.
+    final saved = [?savedWhole, for (final part in savedParts) part.lesson];
+    final (:held, :added) = PlecoPlaces.place(cards, saved);
+    final fresh = use.commonFirst(added);
+    // The last lesson takes as many as it has room for. Two cards merged
+    // into one word still count as two, as when they were numbered.
+    final size = max(saved.last.words.length, held.last.length);
+    final room = max(0, partSize - size);
+    final filling = fresh.take(room).toList();
+    held.last.addAll(filling);
+    final grown = min(partSize, size + filling.length);
+    final files = <PlecoLessonFile>[];
+    if (savedWhole != null && held.first.isNotEmpty) {
+      files.add(whole(held.first));
+    }
+    final before = savedWhole == null ? 0 : 1;
+    for (final (index, saved) in savedParts.indexed) {
+      final cards = held[index + before];
+      if (cards.isEmpty) continue;
+      final last = index == savedParts.length - 1
+          // Named for its words, more than when its file was named.
+          ? saved.first + grown - 1
+          : saved.first < savedParts.last.first
+          ? saved.first + partSize - 1
+          : saved.last;
+      files.add(part(saved.fileName, saved.first, last, cards));
+    }
+    return [
+      ...files,
+      ...split(
+        fresh.skip(room).toList(),
+        first: (savedParts.lastOrNull?.first ?? 1) + partSize,
+      ),
     ];
   }
 
@@ -387,12 +468,18 @@ class PlecoCard {
       ? '${variety.idPrefix}-$traditional-$jyutping'
       : '${variety.idPrefix}-$simplified-${pron.replaceAll('//', '')}';
 
+  /// The word as its lesson writes it.
+  String get target => variety.traditional ? traditional : simplified;
+
+  /// The reading its lesson asks for.
+  String get reading => variety == PlecoVariety.cantonese ? jyutping : pinyin;
+
   /// The section the entry goes in: its first part of speech.
   String get section => definition.section;
 
   Map<String, Object> toYaml() => {
     'id': id,
-    'target': variety.traditional ? traditional : simplified,
+    'target': target,
     // Each under its own name: the lesson's language says which of the two
     // is the word's reading (#566).
     if (pinyin.isNotEmpty) 'pinyin': pinyin,
@@ -580,11 +667,16 @@ class PlecoDefinition {
   final List<PlecoExample> examples;
   final String section;
 
+  /// Every example of the definition, also those without the word in them,
+  /// as written, with its pinyin: what [PlecoWordUse] counts words in.
+  final List<({String chinese, String pinyin})> quotes;
+
   const PlecoDefinition({
     required this.meaning,
     required this.notes,
     required this.examples,
     required this.section,
+    this.quotes = const [],
   });
 
   /// Reads [text], the definition of a word written [headwords] (its
@@ -601,6 +693,7 @@ class PlecoDefinition {
     String? section;
     final notes = <String>[];
     final examples = <PlecoExample>[];
+    final quotes = <({String chinese, String pinyin})>[];
     final seen = <String>{};
     for (final line in lines) {
       final (:pos, :labels, :rest) = _label(line);
@@ -615,6 +708,7 @@ class PlecoDefinition {
         senses.add(sense);
         if (sense.gloss.isNotEmpty) glosses.add(sense.gloss);
         for (final example in sense.examples) {
+          quotes.add((chinese: example.chinese, pinyin: example.pinyin));
           final chinese = _emphasized(example.chinese, headwords);
           if (chinese == null || example.english.isEmpty) continue;
           if (seen.add(chinese)) {
@@ -635,6 +729,7 @@ class PlecoDefinition {
       notes: notes,
       examples: examples,
       section: section ?? DictionaryLessons.fallbackSection,
+      quotes: quotes,
     );
   }
 
@@ -918,7 +1013,7 @@ class PlecoDefinition {
         at = match.end;
         continue;
       }
-      final count = _syllableCount(match.group(1)!);
+      final count = syllableCount(match.group(1)!);
       if (count == null) break;
       if (syllables >= least && !_toneMark.hasMatch(match.group(1)!)) break;
       syllables += count;
@@ -929,7 +1024,7 @@ class PlecoDefinition {
 
   /// How many syllables [word] is as pinyin (`Xiāofèizhě` is 3), or null
   /// when it is not pinyin.
-  static int? _syllableCount(String word) {
+  static int? syllableCount(String word) {
     final plain = word
         .replaceAll(_punctuation, '')
         .split(RegExp("[-'·]"))

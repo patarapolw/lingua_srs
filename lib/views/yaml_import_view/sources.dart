@@ -172,10 +172,13 @@ mixin _SourcesArea on _YamlImportViewStateBase {
     try {
       final importedSources =
           await StorageService.loadImportedMarkdownSources();
+      if (!mounted) return;
+      final plecoPlaces = PlecoPlaces.of(context.read<AppProvider>().lessons);
       var parseResult = await _parsePickedMarkdownSourcesInBackground(
         sources,
         importedSources,
         exportLanguage: _importLanguage,
+        plecoPlaces: plecoPlaces,
       );
       if (!mounted) return;
       final lessonless = _lessonlessFiles(
@@ -187,6 +190,7 @@ mixin _SourcesArea on _YamlImportViewStateBase {
           sources,
           importedSources,
           exportLanguage: _importLanguage,
+          plecoPlaces: plecoPlaces,
           reimport: lessonless,
         );
       }
@@ -197,6 +201,7 @@ mixin _SourcesArea on _YamlImportViewStateBase {
           sources,
           importedSources,
           exportLanguage: _importLanguage,
+          plecoPlaces: plecoPlaces,
           reimport: lessonless,
           languages: languages,
         );
@@ -208,6 +213,7 @@ mixin _SourcesArea on _YamlImportViewStateBase {
           sources,
           importedSources,
           exportLanguage: _importLanguage,
+          plecoPlaces: plecoPlaces,
           reimport: lessonless,
           languages: languages ?? const {},
           fills: fills,
@@ -384,6 +390,8 @@ mixin _SourcesArea on _YamlImportViewStateBase {
         _progressTotal = markdownPaths.length + files.length;
       });
     }
+    if (!mounted) return;
+    final plecoPlaces = PlecoPlaces.of(context.read<AppProvider>().lessons);
     Future<MarkdownDirectoryResult> read([
       Set<String> reimport = const {},
       Map<String, String> languages = const {},
@@ -403,6 +411,7 @@ mixin _SourcesArea on _YamlImportViewStateBase {
           files,
           importedSources,
           exportLanguage: _importLanguage,
+          plecoPlaces: plecoPlaces,
           reimport: reimport,
           languages: languages,
           fills: fills,

@@ -13,6 +13,7 @@ import 'package:file_picker/file_picker.dart';
 import 'package:provider/provider.dart';
 
 import '../languages/pleco/pleco_flashcards.dart';
+import '../languages/pleco/pleco_places.dart';
 import '../languages/pleco/pleco_text.dart';
 import '../languages/language_support.dart';
 import '../models/lesson.dart';

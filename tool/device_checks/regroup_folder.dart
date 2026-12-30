@@ -38,6 +38,7 @@ import 'package:flutter/foundation.dart' show debugPrint;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:lingua_srs/languages/language_support.dart';
+import 'package:lingua_srs/languages/pleco/pleco_places.dart';
 import 'package:lingua_srs/main.dart';
 import 'package:lingua_srs/models/lesson.dart';
 import 'package:lingua_srs/models/srs_card.dart';
@@ -403,7 +404,12 @@ void main() {
       ];
       final importedSources =
           await StorageService.loadImportedMarkdownSources();
-      var read = parsePickedMarkdownSources(sources, importedSources);
+      final places = PlecoPlaces.of(provider.lessons);
+      var read = parsePickedMarkdownSources(
+        sources,
+        importedSources,
+        plecoPlaces: places,
+      );
       final lessonless = {
         for (var i = 0; i < read.unchangedKeys.length; i++)
           if (!provider.hasLessonForFile(read.unchangedLessons[i]))
@@ -414,6 +420,7 @@ void main() {
           sources,
           importedSources,
           reimport: lessonless,
+          plecoPlaces: places,
         );
       }
       bool ofFolder(MarkdownImportFile file) =>

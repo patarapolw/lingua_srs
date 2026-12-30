@@ -47,6 +47,7 @@ import 'package:flutter/foundation.dart' show debugPrint;
 import 'package:flutter/scheduler.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
+import 'package:lingua_srs/languages/pleco/pleco_places.dart';
 import 'package:lingua_srs/main.dart';
 import 'package:lingua_srs/providers/app_provider.dart';
 import 'package:lingua_srs/services/audio/audio_service.dart';
@@ -173,15 +174,16 @@ void main() {
     );
 
     // The same file again: it was imported, so its lessons are unchanged.
+    final places = PlecoPlaces.of(provider.lessons);
     final again = await timed(
       'again',
       () => _readInBackground(source, {
         for (final file in read.imports) file.sourceKey: file.sourceHash,
-      }),
+      }, places),
     );
     // A later export, which updates the lessons it made: the same file read
     // as if it had changed, so every lesson is merged into the saved one.
-    final reread = await _readInBackground(source, const {});
+    final reread = await _readInBackground(source, const {}, places);
     final updateLessonMs = <double>[];
     final updateWatch = Stopwatch();
     await timed('update', () {
@@ -241,8 +243,15 @@ Future<File> _exportFile() async {
 /// A top-level function, so the isolate is sent only what it reads.
 Future<MarkdownDirectoryResult> _readInBackground(
   PickedMarkdownSource source,
-  Map<String, String> importedSources,
-) => Isolate.run(() => parsePickedMarkdownSources([source], importedSources));
+  Map<String, String> importedSources, [
+  PlecoPlaces places = PlecoPlaces.none,
+]) => Isolate.run(
+  () => parsePickedMarkdownSources(
+    [source],
+    importedSources,
+    plecoPlaces: places,
+  ),
+);
 
 /// Measures the longest the isolate went without running a 1 ms periodic
 /// timer: how long it was busy, unable to draw a frame or handle input.
