@@ -36,6 +36,22 @@ reading, are under *Other forms*.
 Every language also has *Also written*, for other spellings. How to write these in a lesson file is
 in [Readings and character forms](../lesson-format/readings.md).
 
+### Gender of nouns
+
+The back of a card shows a noun's gender after the word: *m*, *f* or *n*, such as *maison f*. *pl* is
+for a noun that is only used in the plural, and *m or f* for one that can be either.
+
+The gender comes from the word's notes. Words from
+[Wiktionary](dictionaries.md#wiktionary-for-other-languages) have it there, in French, Spanish,
+Italian, Portuguese, German and Russian. For a word you add yourself, write a line in its notes with
+the word and its gender:
+
+```text
+maison f
+```
+
+A word whose notes don't say its gender shows none.
+
 ### Zooming in on characters
 
 Tap a word or one of its tags to see its Chinese characters large. Pinch or scroll to zoom further.

@@ -17,7 +17,8 @@ Any language can be studied with your own lessons. Some have more:
 | Japanese | JMdict | Kana readings, kanji cards, conjugated forms, typing in romaji |
 | Mandarin | Wiktionary, Pleco | Pinyin, Simplified and Traditional, tones as marks, numbers or colors |
 | Cantonese | Wiktionary, Pleco | Jyutping, Simplified and Traditional, tones as numbers or colors |
-| Spanish, French, German, Italian, Portuguese, Russian, Vietnamese | Wiktionary | General rules |
+| Spanish, French, German, Italian, Portuguese, Russian | Wiktionary | The gender of nouns |
+| Vietnamese | Wiktionary | General rules |
 | Any other | none | General rules |
 
 More about each is in [Languages](features/languages.md) and
@@ -31,7 +32,7 @@ More about each is in [Languages](features/languages.md) and
    ([Languages of a lesson](features/languages.md#languages-of-a-lesson)).
 3. **Review it** for a week or two. That shows more than looking around does.
 
-With general rules, the app doesn't know a word's other forms, such as *parlé* for *parler*. Put
+Outside Korean and Japanese, the app doesn't know a word's other forms, such as *parlé* for *parler*. Put
 `**` around the word in an example sentence, so that a card can hide it.
 
 ## What would help to know
