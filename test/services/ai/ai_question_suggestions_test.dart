@@ -345,8 +345,8 @@ void main() {
       }
     });
 
-    test('a French or Spanish word gets only the shared questions', () {
-      for (final language in ['fr', 'es']) {
+    test('a Spanish or German word gets only the shared questions', () {
+      for (final language in ['es', 'de']) {
         expect(
           AiQuestionSuggestions.wordFollowUps(
             language: language,

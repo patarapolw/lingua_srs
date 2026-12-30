@@ -9,7 +9,7 @@ lingua_srs/
 │   │   ├── cantonese/                 # Cantonese (yue, zh-HK, zh-MO): Jyutping readings, on top of Mandarin's support
 │   │   │   └── wiktionary/            # How Wiktionary's Cantonese words are read, on top of Mandarin's
 │   │   ├── english/                   # English meanings: full-text search, senses compared without "to" or articles, and found in a translation as "went" for "to go"
-│   │   ├── french/                    # Forms of a word: verbs in their simple tenses, as participles and with their pronoun (se lever), plurals and feminines
+│   │   ├── french/                    # Forms of a word: verbs in their simple tenses, as participles and with their pronoun (se lever), plurals and feminines; AI chat questions
 │   │   ├── japanese/                  # Kana readings, kanji of words written in kana, conjugated verbs and い-adjectives
 │   │   │   └── jmdict/                # The JMdict dictionary: its file, its tags and the lessons made from them
 │   │   ├── korean/                    # Hanja, stems for search, forms of a word, AI chat questions, romanization and IPA
@@ -53,6 +53,7 @@ lingua_srs/
 │   ├── support/                       # What the checks share: browser profiles, the server, the App helper, sample lessons
 │   └── checks/                        # Checks in files following lib/
 │       ├── demo/                      # The site itself: loading, fonts, a returning visitor's data, links, icons
+│       ├── languages/french/          # Checks of lib/languages/french/: the questions of AI chats
 │       ├── languages/japanese/        # Checks of lib/languages/japanese/: the JMdict page
 │       ├── languages/mandarin/        # Checks of lib/languages/mandarin/: how tones are shown
 │       └── views/                     # Checks of lib/views/, in its folders (lesson/, study_view/, vocab/)

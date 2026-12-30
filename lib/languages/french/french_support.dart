@@ -1,6 +1,8 @@
+import '../language_ai_questions.dart';
 import '../language_support.dart';
 import '../word_in_sentence.dart';
 import '../word_places.dart';
+import 'french_ai_questions.dart';
 import 'french_reflexive_verb.dart';
 import 'french_sentence_forms.dart';
 import 'french_word_forms.dart';
@@ -10,6 +12,9 @@ import 'french_word_forms.dart';
 /// ([FrenchWordForms]).
 class FrenchSupport extends LanguageSupport {
   const FrenchSupport() : super.withCode('fr');
+
+  @override
+  LanguageAiQuestions get aiQuestions => const FrenchAiQuestions();
 
   @override
   RegExp? inflectedForms(String word) {
