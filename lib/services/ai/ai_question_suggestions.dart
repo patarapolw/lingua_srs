@@ -17,8 +17,8 @@ import '../../models/vocab_item.dart';
 /// idea, words that sound alike, other uses, and for a card with a sentence
 /// its grammar and the phrases it has to reuse. A language with its own set
 /// ([LanguageSupport.aiQuestions]) words the grammar question for itself and
-/// adds follow-ups of its own after the shared ones; Korean, Japanese and
-/// Mandarin Chinese have one, in their folders under `lib/languages/`. It can
+/// adds follow-ups of its own after the shared ones; Korean, Japanese,
+/// Mandarin Chinese and French have one, in their folders under `lib/languages/`. It can
 /// also have others for some kinds of entry, by their categories
 /// ([LanguageAiQuestions.forCategories]), as Japanese does. To add one,
 /// extend [LanguageAiQuestions] there and return it from its

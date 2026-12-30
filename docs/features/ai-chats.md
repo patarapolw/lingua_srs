@@ -76,6 +76,9 @@ language:
   word in hiragana has kanji, conjugation, politeness and a quiz.
 - **Mandarin:** what each character means, pinyin and tone changes, measure words, 了 and 过,
   simplified and traditional forms, and a quiz.
+- **French:** how to remember a noun's gender and which article it takes; *avoir* or *être*, tenses,
+  prepositions and *se* for a verb; the place and feminine of an adjective; false friends, silent
+  letters, how formal a sentence is, and a quiz.
 - **Other languages** have none of their own yet.
 
 ### Your own questions
