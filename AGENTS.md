@@ -56,6 +56,17 @@ Flutter app (Dart, `provider` state management). See [README.md](README.md) for 
   - **`docs/features/languages.md`** has the details: how it works, with examples.
   - **`docs/your-language.md`** is for learners of any language: what each has today, how to start, and what their feedback can tell. Update its table when a language gains something. Take out a question there once it is answered, and add one when only a learner could tell what is right. Keep plans, issue numbers other than #12's link, and code names out of it, and don't write what the maintainer studies or thinks without asking.
   - A new dictionary is also credited in `lib/views/dictionary_sources_view.dart`, in the words its licence asks for.
+- What an importer writes in a word's notes from a dictionary, a new one included, goes in a fenced
+  block of its own (#697), never straight into the notes as Markdown:
+  - **Write it with `DictionaryNote`** (`lib/services/dictionary/dictionary_note.dart`), as
+    `JmdictLessons.note` does, and add the dictionary to `NoteFormats`
+    (`lib/languages/note_formats.dart`), or the block is shown as code. A dictionary with a layout of
+    its own gets its own format there, as Pleco has.
+  - **Keep data, not looks:** a labelled part a line, with the source and license when the licence
+    asks for them. Add labels when the dictionary has something new, but don't rename one: saved words
+    have them.
+  - **Test** the block it writes and what `NoteFormats.expand` shows for it, and name the block in
+    `docs/features/dictionaries.md`.
 - When you write language content or a list of words into the code (names, translations, irregular
   forms, exceptions), or change what AI adds when asked, update `docs/ai-content.md` in the same PR.
   List it even when it is never shown and only corrects a search, a count or an order. Say where it
