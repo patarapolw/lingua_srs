@@ -82,7 +82,8 @@ A French word is also found where a sentence has it in another form:
 | Forms | Examples |
 | --- | --- |
 | Present tense, regular or irregular | *parler* in *nous parlons*, *manger* in *nous mangeons*, *acheter* in *j'achète*, *être* in *je suis* |
-| Past participle | *parler* in *il a parlé* |
+| Other simple tenses | *parler* in *je parlais*, *je parlerai* and *je parlerais*, *faire* in *que je fasse*, *être* in *il fut* |
+| Participles | *parler* in *il a parlé* and *en parlant* |
 | Plural and feminine | *cheval* in *deux chevaux*, *beau* in *une belle maison* |
 
 - **On a card**, the form is marked in the word's own examples, and blanked where the word is asked
@@ -94,8 +95,9 @@ A French word is also found where a sentence has it in another form:
   its editor: *vais* finds *aller*, and *suis* finds both *être* and *suivre*.
 - **Find duplicates** pairs a word with its forms as [similar words](merging.md#labels-on-a-pair).
 
-Other tenses (*je parlais*, *je parlerai*) are not found yet, nor are verbs in two parts as one: only
-*mangé* is marked in *j'ai mangé*, and *se lever* is looked for as written. Mark those with `**`.
+Verbs in two parts are not found as one yet: only *mangé* is marked in *j'ai mangé*, and *se lever*
+is looked for as written. Mark those with `**`. The imperfect subjunctive (*qu'il parlât*), which is
+rare outside literature, is not found.
 
 ### Zooming in on characters
 
