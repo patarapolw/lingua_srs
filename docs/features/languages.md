@@ -59,6 +59,11 @@ The back of a card can show how a word sounds, in the International Phonetic Alp
 /mɛ.zɔ̃/ for *maison*. It helps most where the spelling hides the sound: *temps* is /tɑ̃/, and
 *femme* is /fam/.
 
+It is off at first. To show it, turn on **IPA** under *Pronunciation cue* in the ⋮ menu of a review,
+once the answer is shown. The menu has it for the words whose notes say how they sound. Each
+language in the language switch keeps its own choice, and backups include them. The switch is for the
+line under the word. The word's notes, further down the card, still have theirs.
+
 Like the gender, it comes from the word's notes:
 
 - **Words from [Wiktionary](dictionaries.md#wiktionary-for-other-languages)** have it in French,
@@ -67,7 +72,7 @@ Like the gender, it comes from the word's notes:
 - **Spanish, Portuguese and Vietnamese** don't have it from Wiktionary, since their words sound
   different by region.
 - **Words made before this was added** don't have it.
-- **For any word**, write such a line in its notes, or delete the line to hide it:
+- **For any word**, write such a line in its notes:
 
 ```text
 IPA: /mɛ.zɔ̃/

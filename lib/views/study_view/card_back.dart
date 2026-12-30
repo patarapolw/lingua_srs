@@ -68,7 +68,10 @@ mixin _CardBackArea on _StudyViewStateBase {
     Widget? afterMeaning,
   }) {
     final theme = Theme.of(context);
-    final sound = WordSound.of(item.vocab);
+    final showSound = context.select<AppProvider, bool>(
+      (provider) => provider.showWordSound(item.lesson.targetLanguage),
+    );
+    final sound = showSound ? WordSound.of(item.vocab) : null;
     return Center(
       child: Column(
         children: [

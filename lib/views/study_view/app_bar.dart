@@ -301,9 +301,13 @@ mixin _AppBarArea on _StudyViewStateBase {
           },
         ),
         if (LanguageSupport.of(item.lesson.targetLanguage)
-            .hasPronunciationLine) ...[
+                .hasPronunciationLine ||
+            WordSound.of(item.vocab) != null) ...[
           const PopupMenuDivider(),
-          PronunciationToggleMenuEntry(enabled: _isAnswerRevealed),
+          PronunciationToggleMenuEntry(
+            language: item.lesson.targetLanguage,
+            enabled: _isAnswerRevealed,
+          ),
         ],
         if (LanguageSupport.of(item.lesson.targetLanguage).readingOptions !=
             null) ...[

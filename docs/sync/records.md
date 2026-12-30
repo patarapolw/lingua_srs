@@ -65,7 +65,7 @@ each card's saved text, and so its hash, changes.
 | `language_max_reviews` | language (`Lesson.languageKey`, such as `zh-tw`) | The 24-hour review limit of a language that has its own (`size`; `null` is no limit). A record per language, so a change in one language never overwrites another's (#494). A key an older app wrote for a variant that is now merged (`zh` for `zh-cn`, `de-at` for `de`) is read as the merged one. | Newest wins. |
 | `language_max_new_cards` | language (`Lesson.languageKey`) | The same for the new-card limit. | Newest wins. |
 | `language_ai_instructions` | language (`Lesson.aiInstructionsKeyOf`, such as `ko` or `zh`) | The learner's AI instructions for that language (`text`), added only to its chats. Mandarin's regions share `zh`, so a change made while Taiwan's or Mainland's is shown is the same record, and the later wins. | Newest wins. |
-| `language_reading_style` | language (`Lesson.languageKey`, such as `zh-cn` or `yue`) | How the language's readings are shown, when not the default way (`style`: `otherTones`, tone numbers for pinyin and raised numbers for Jyutping, and `toneColors`). | Newest wins. |
+| `language_reading_style` | language (`Lesson.languageKey`, such as `zh-cn` or `yue`) | How the language's readings are shown, when not the default way (`style`: `otherTones`, tone numbers for pinyin and raised numbers for Jyutping, `toneColors`, and `ipa`, only when a word's IPA is shown). | Newest wins. |
 | `pack` | large push | Many records of the kinds above, each with its own `updatedAt` (see [Packs](#packs)). | Never changed after it is written. |
 
 Why it is split this way:

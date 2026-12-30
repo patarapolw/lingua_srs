@@ -240,6 +240,23 @@ void main() {
       'yue': colored,
     });
   });
+
+  testWidgets('a word\'s IPA is off, and each language has its own switch, '
+      'over a restart', (tester) async {
+    final provider = await loadedProvider(tester);
+    for (final language in ['fr', 'de', 'ko']) {
+      expect(provider.showWordSound(language), isFalse);
+    }
+    await tester.runAsync(() => provider.toggleWordSound('fr'));
+    final restarted = await _restarted(tester);
+    for (final p in [provider, restarted]) {
+      expect(p.showWordSound('fr'), isTrue);
+      expect(p.showWordSound('de'), isFalse);
+      expect(p.showWordSound('ko'), isFalse);
+    }
+    await tester.runAsync(() => restarted.toggleWordSound('fr'));
+    expect(await tester.runAsync(StorageService.loadReadingStyles), isEmpty);
+  });
 }
 
 /// A provider loaded again from what is saved.

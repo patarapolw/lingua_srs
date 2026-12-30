@@ -57,6 +57,7 @@ import * as vocabMerge from './checks/views/vocab/vocab_merge_dialogs.mjs';
 import * as krdict from './checks/languages/korean/krdict_view.mjs';
 import * as frenchAiQuestions from './checks/languages/french/french_ai_questions.mjs';
 import * as japaneseAiQuestions from './checks/languages/japanese/japanese_ai_questions.mjs';
+import * as wordSound from './checks/languages/word_sound.mjs';
 import * as readingStyle from './checks/languages/mandarin/reading_style.mjs';
 import * as jmdict from './checks/languages/japanese/jmdict_view.mjs';
 import * as yamlImport from './checks/views/yaml_import_view.mjs';
@@ -82,6 +83,7 @@ const files = {
   'checks/languages/japanese/japanese_ai_questions.mjs': japaneseAiQuestions,
   'checks/languages/japanese/jmdict_view.mjs': jmdict,
   'checks/languages/korean/krdict_view.mjs': krdict,
+  'checks/languages/word_sound.mjs': wordSound,
   'checks/languages/mandarin/reading_style.mjs': readingStyle,
   'checks/views/yaml_import_view.mjs': yamlImport,
 };

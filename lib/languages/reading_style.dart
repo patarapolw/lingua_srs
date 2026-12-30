@@ -4,9 +4,10 @@ import 'package:flutter/foundation.dart' show immutable;
 
 export 'reading_part.dart';
 
-/// How the learner has the readings of one language shown, where the language
-/// has a choice ([ReadingOptions]). Only what is shown changes: lessons keep
-/// the reading as it was written, and typed answers are checked the same.
+/// How the learner has the readings of one language shown: how its tones look,
+/// where the language has a choice ([ReadingOptions]), and whether a word's
+/// IPA is. Only what is shown changes: lessons keep the reading as it was
+/// written, and typed answers are checked the same.
 @immutable
 class ReadingStyle {
   /// Tones in the language's other way of writing them
@@ -17,7 +18,15 @@ class ReadingStyle {
   /// Each syllable in the colour of its tone.
   final bool toneColors;
 
-  const ReadingStyle({this.otherTones = false, this.toneColors = false});
+  /// How a word sounds in IPA, where its notes say it (`WordSound`). Korean's
+  /// IPA has switches of its own (`PronunciationTarget`).
+  final bool ipa;
+
+  const ReadingStyle({
+    this.otherTones = false,
+    this.toneColors = false,
+    this.ipa = false,
+  });
 
   /// The style [json] holds ([toJson]), or null when it can't be read. A
   /// field that is missing is off.
@@ -25,30 +34,37 @@ class ReadingStyle {
       ? ReadingStyle(
           otherTones: json['otherTones'] == true,
           toneColors: json['toneColors'] == true,
+          ipa: json['ipa'] == true,
         )
       : null;
 
+  /// [ipa] is only written when on, so that a style saved before it was added
+  /// stays the same record in sync.
   Map<String, dynamic> toJson() => {
     'otherTones': otherTones,
     'toneColors': toneColors,
+    if (ipa) 'ipa': true,
   };
 
   /// Whether readings are shown as they are when nothing was chosen.
-  bool get isDefault => !otherTones && !toneColors;
+  bool get isDefault => !otherTones && !toneColors && !ipa;
 
-  ReadingStyle copyWith({bool? otherTones, bool? toneColors}) => ReadingStyle(
-    otherTones: otherTones ?? this.otherTones,
-    toneColors: toneColors ?? this.toneColors,
-  );
+  ReadingStyle copyWith({bool? otherTones, bool? toneColors, bool? ipa}) =>
+      ReadingStyle(
+        otherTones: otherTones ?? this.otherTones,
+        toneColors: toneColors ?? this.toneColors,
+        ipa: ipa ?? this.ipa,
+      );
 
   @override
   bool operator ==(Object other) =>
       other is ReadingStyle &&
       other.otherTones == otherTones &&
-      other.toneColors == toneColors;
+      other.toneColors == toneColors &&
+      other.ipa == ipa;
 
   @override
-  int get hashCode => Object.hash(otherTones, toneColors);
+  int get hashCode => Object.hash(otherTones, toneColors, ipa);
 }
 
 /// A tone's colour on a light and on a dark background.

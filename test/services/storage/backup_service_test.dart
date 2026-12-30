@@ -397,6 +397,7 @@ void main() {
     const styles = {
       'zh-cn': ReadingStyle(otherTones: true),
       'yue': ReadingStyle(toneColors: true),
+      'fr': ReadingStyle(ipa: true),
     };
     await StorageService.saveReadingStyles(styles);
     final backup = await BackupService.createBackup();
