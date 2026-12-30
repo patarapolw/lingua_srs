@@ -41,6 +41,7 @@ vocabulary:
   }
 
   final backWord = find.byKey(const ValueKey('back-word'));
+  final backText = find.descendant(of: backWord, matching: find.byType(Text));
 
   for (final (name, size) in [
     ('phone', const Size(360, 640)),
@@ -57,7 +58,7 @@ vocabulary:
 
       await showAnswer(tester);
 
-      final text = tester.widget<Text>(backWord);
+      final text = tester.widget<Text>(backText);
       expect(text.textSpan!.toPlainText(), 'maison\u00a0f');
       expect(text.semanticsLabel, 'maison, feminine');
       // On the word's line, not one of its own.
@@ -87,8 +88,8 @@ vocabulary:
       notes: 'My own note',
     );
     await showAnswer(tester);
-    final text = tester.widget<Text>(backWord);
-    expect(text.textSpan!.toPlainText(), 'maison');
+    final text = tester.widget<Text>(backText);
+    expect(text.data, 'maison');
     expect(text.semanticsLabel, isNull);
   });
 }

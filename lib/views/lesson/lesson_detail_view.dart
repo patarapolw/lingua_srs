@@ -17,6 +17,7 @@ import '../../widgets/emphasis_text.dart';
 import '../../widgets/lesson/delete_with_leftovers_dialog.dart';
 import '../../widgets/markdown/markdown_content.dart';
 import '../../widgets/vocab_forms.dart';
+import '../../widgets/word_with_gender.dart';
 import '../../widgets/watch_while_shown.dart';
 import '../vocab/vocab_actions.dart';
 import '../vocab/vocab_edit_dialog.dart';
@@ -1034,8 +1035,8 @@ class _LessonDetailViewState extends State<LessonDetailView> {
                                                 context: context,
                                                 vocab: vocab,
                                                 language: lesson.targetLanguage,
-                                                child: Text(
-                                                  vocab.targetWord,
+                                                child: WordWithGender(
+                                                  vocab: vocab,
                                                   style: theme
                                                       .textTheme
                                                       .headlineSmall

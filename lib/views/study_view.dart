@@ -9,7 +9,6 @@ import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
 import '../languages/language_support.dart';
-import '../languages/noun_gender.dart';
 import '../languages/reading_check.dart';
 import '../languages/reading_input.dart';
 import '../models/review_log_entry.dart';
@@ -31,6 +30,7 @@ import '../widgets/reading_style_toggle.dart';
 import '../widgets/review_notes_editor.dart';
 import '../widgets/unsaved_changes_scope.dart';
 import '../widgets/vocab_forms.dart';
+import '../widgets/word_with_gender.dart';
 import 'ai/ai_discussion_dialog.dart';
 import 'vocab/vocab_edit_dialog.dart';
 

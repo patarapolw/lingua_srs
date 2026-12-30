@@ -68,7 +68,6 @@ mixin _CardBackArea on _StudyViewStateBase {
     Widget? afterMeaning,
   }) {
     final theme = Theme.of(context);
-    final gender = NounGender.of(item.vocab);
     return Center(
       child: Column(
         children: [
@@ -80,27 +79,9 @@ mixin _CardBackArea on _StudyViewStateBase {
                   context: context,
                   vocab: item.vocab,
                   language: item.lesson.targetLanguage,
-                  child: Text.rich(
-                    TextSpan(
-                      text: item.vocab.targetWord,
-                      children: [
-                        // After the word, as in a dictionary: maison f.
-                        if (gender != null)
-                          TextSpan(
-                            text: '\u00a0${gender.replaceAll(' ', '\u00a0')}',
-                            style: theme.textTheme.titleMedium?.copyWith(
-                              fontStyle: FontStyle.italic,
-                              fontWeight: FontWeight.normal,
-                              color: theme.colorScheme.onSurfaceVariant,
-                            ),
-                          ),
-                      ],
-                    ),
+                  child: WordWithGender(
                     key: const ValueKey('back-word'),
-                    semanticsLabel: gender == null
-                        ? null
-                        : '${item.vocab.targetWord}, '
-                              '${NounGender.spoken(gender)}',
+                    vocab: item.vocab,
                     style: theme.textTheme.headlineMedium?.copyWith(
                       fontWeight: FontWeight.bold,
                       color: theme.colorScheme.primary,
