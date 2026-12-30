@@ -13,6 +13,7 @@ import 'package:archive/archive.dart';
 import 'package:crypto/crypto.dart';
 import 'package:lingua_srs/languages/korean/krdict/krdict_data.dart';
 import 'package:lingua_srs/languages/korean/krdict/krdict_json.dart';
+import 'package:lingua_srs/languages/korean/krdict/krdict_order.dart';
 import 'package:lingua_srs/services/dictionary/dictionary_file.dart';
 
 /// Fewer entries than this mean a damaged or changed source: krdict has
@@ -40,7 +41,8 @@ void main(List<String> arguments) {
     stderr.writeln('Only ${entries.length} entries in $source.');
     exit(1);
   }
-  final text = '${KrdictFormat.encode(header, entries).join('\n')}\n';
+  final sorted = KrdictOrder.sorted(entries);
+  final text = '${KrdictFormat.encode(header, sorted).join('\n')}\n';
   final bytes = GZipCodec(level: 9).encode(utf8.encode(text));
   Directory(folder).createSync(recursive: true);
   const format = KrdictHeader.format;

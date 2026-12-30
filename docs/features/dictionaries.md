@@ -6,7 +6,7 @@ Lessons](adding-lessons.md).
 | Dictionary | Lessons in | Download |
 | --- | --- | --- |
 | [JMdict](#jmdict) | Japanese | about 10 MB |
-| [Korean Basic Dictionary](#korean-basic-dictionary) | Korean | about 11 MB |
+| [Korean Basic Dictionary](#korean-basic-dictionary) | Korean | about 12 MB |
 | [Wiktionary](#wiktionary-for-mandarin) | Mandarin | about 7 MB |
 | [Wiktionary](#wiktionary-for-other-languages) | Spanish, French, German, Italian, Portuguese, Russian, Vietnamese and Cantonese | 1 to 5 MB for each |
 
@@ -66,7 +66,9 @@ Institute of Korean Language.
   at the start.
 - **Names of tags** are in English, translated by AI ([AI-made content](../ai-content.md)), with the
   Korean name in brackets. You can search for either.
-- **Order:** beginner words come first, then intermediate and advanced.
+- **Order:** beginner words come first, then intermediate and advanced. In each level, the words that
+  the dictionary's own example sentences use most come first, in any form. Affixes such as *-들* are
+  last in their level.
 - **Meaning:** a word has its first meaning, which is the main one. The others are in its notes,
   with the Korean definition. Words have their Hanja if the dictionary gives it.
 - **Example sentences:** up to three for a word, in Korean only, without a translation.

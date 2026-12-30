@@ -122,8 +122,8 @@ class KrdictEntry {
 }
 
 /// How early learners meet a word, from krdict's learner level: beginner,
-/// intermediate, advanced, then the rest. Words of one level keep krdict's
-/// order, which is alphabetical.
+/// intermediate, advanced, then the rest. Words of one level keep the file's
+/// order, in which `KrdictOrder` puts the common ones first.
 abstract final class KrdictRank {
   static const unranked = 3;
 
