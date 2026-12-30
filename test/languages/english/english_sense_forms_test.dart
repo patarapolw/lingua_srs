@@ -3,12 +3,17 @@ import 'package:lingua_srs/languages/language_support.dart';
 import 'package:lingua_srs/models/sentence.dart';
 
 void main() {
-  String mark(String translation, String meaning, {String language = 'en'}) =>
-      Sentence.suggestEmphasis(
-        translation,
-        meaning,
-        meaning: LanguageSupport.of(language),
-      );
+  String mark(
+    String translation,
+    String meaning, {
+    String language = 'en',
+    bool isVerb = false,
+  }) => Sentence.suggestEmphasis(
+    translation,
+    meaning,
+    meaning: LanguageSupport.of(language),
+    isVerb: isVerb,
+  );
 
   test('a meaning is found without its leading "to" or article', () {
     expect(mark('I go home.', 'to go'), 'I **go** home.');
@@ -83,6 +88,33 @@ void main() {
   test('a meaning without leading words is found as written, as before', () {
     expect(mark('Two apples', 'apple'), 'Two **apple**s');
     expect(mark('I went home.', 'go'), 'I went home.');
+  });
+
+  test('a verb written without "to" is found by its forms', () {
+    expect(mark('I went home.', 'go', isVerb: true), 'I **went** home.');
+    expect(mark('I go home.', 'go', isVerb: true), 'I **go** home.');
+    expect(
+      mark('He picked up a pen.', 'pick up', isVerb: true),
+      'He **picked up** a pen.',
+    );
+    expect(mark('I am hoping.', 'hop', isVerb: true), 'I am hoping.');
+    expect(mark('She is here.', 'be', isVerb: true), 'She is here.');
+    expect(
+      mark('I went home.', 'go', isVerb: true, language: ''),
+      'I went home.',
+    );
+  });
+
+  test('notes in brackets are left out of a meaning', () {
+    expect(mark('I ate rice.', '(coll.) to eat'), 'I **ate** rice.');
+    expect(mark('I ate rice.', '(coll., dated) to eat'), 'I **ate** rice.');
+    expect(mark('I ate rice.', '[formal] to eat (a meal)'), 'I **ate** rice.');
+    expect(mark('He gave up.', 'to give (something) up'), 'He **gave up**.');
+    // In any language, or when the lesson doesn't say which.
+    expect(mark('Ich esse.', '(ugs.) esse', language: 'de'), 'Ich **esse**.');
+    expect(mark('A dog.', 'dog (animal)', language: ''), 'A **dog**.');
+    expect(mark('毎日食べる', '食べる（口語）', language: 'ja'), '毎日**食べる**');
+    expect(mark('A (particle).', '(particle)'), 'A **(particle)**.');
   });
 
   test('only a lesson whose meanings are in English has these rules', () {

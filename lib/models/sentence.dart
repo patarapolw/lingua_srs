@@ -121,17 +121,20 @@ class Sentence {
   ///
   /// For a translation, [meaning] is the language it is written in, when the
   /// lesson says: it can find a meaning in other forms
-  /// ([LanguageSupport.senseForms]), as `went` for `to go`.
+  /// ([LanguageSupport.senseForms]), as `went` for `to go`, or for `go` when
+  /// the word [isVerb]. Notes in brackets are left out of a translation's
+  /// meaning: `(coll.) to eat` is looked for as `to eat`.
   static String suggestEmphasis(
     String text,
     String vocabulary, {
     LanguageSupport? target,
     LanguageSupport? meaning,
+    bool isVerb = false,
   }) {
     if (text.contains('**')) return text;
     final candidates = target != null
         ? [vocabulary.trim()]
-        : vocabulary
+        : _withoutNotes(vocabulary)
               .split(RegExp(r'[,;/]'))
               .map((candidate) => candidate.trim())
               .where((candidate) => candidate.isNotEmpty)
@@ -145,6 +148,7 @@ class Sentence {
         text,
         target,
         meaning: meaning,
+        isVerb: isVerb,
       )) {
         ranges.add([match.start, match.end]);
       }
@@ -172,6 +176,19 @@ class Sentence {
     }
     out.write(text.substring(cursor));
     return out.toString();
+  }
+
+  static final _notes = RegExp(r'\([^)]*\)|\[[^\]]*\]|（[^）]*）|［[^］]*］|【[^】]*】');
+
+  /// [meaning] without its notes in brackets, such as a dictionary's labels,
+  /// which can have commas too: `(coll., dated) to eat`. One that is nothing
+  /// but a note stays as it is.
+  static String _withoutNotes(String meaning) {
+    final rest = meaning
+        .replaceAll(_notes, ' ')
+        .replaceAll(RegExp(r'\s+'), ' ')
+        .trim();
+    return rest.isEmpty ? meaning : rest;
   }
 
   static final RegExp _emphasisPattern = RegExp(r'\*\*([^*]+)\*\*');
@@ -423,10 +440,13 @@ class Sentence {
     String text,
     LanguageSupport? language, {
     LanguageSupport? meaning,
+    bool isVerb = false,
   }) {
     final whole = WordPlaces.wholeIn(text, word);
     if (whole.isNotEmpty) return whole;
-    final senseForms = language == null ? meaning?.senseForms(word) : null;
+    final senseForms = language == null
+        ? meaning?.senseForms(word, isVerb: isVerb)
+        : null;
     if (senseForms != null && senseForms.isNotEmpty) {
       for (final forms in senseForms) {
         final found = [

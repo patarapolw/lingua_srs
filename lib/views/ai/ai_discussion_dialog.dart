@@ -667,6 +667,7 @@ class _AiDiscussionDialogState extends State<AiDiscussionDialog> {
         suggestion,
         targetLanguage: lesson.targetLanguage,
         meaningLanguage: lesson.meaningLanguage,
+        isVerb: word.isVerb,
         lessonId: lesson.id,
       ),
       splitSuggestion: suggestion,

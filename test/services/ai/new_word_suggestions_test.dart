@@ -317,6 +317,7 @@ void main() {
         suggestion,
         targetLanguage: 'zh-CN',
         meaningLanguage: 'en',
+        isVerb: false,
         lessonId: 'l1',
       );
 
@@ -342,6 +343,7 @@ void main() {
             suggestion,
             targetLanguage: 'ja',
             meaningLanguage: meaningLanguage,
+            isVerb: true,
           ).single.translationText;
 
       expect(translation('en'), 'I **went** home');

@@ -1,5 +1,5 @@
-/// Finds an English meaning that starts with "to", "be" or an article in the
-/// translation of an example, which seldom has it as a dictionary writes it:
+/// Finds an English meaning that starts with "to", "be" or an article, or that
+/// is a verb's, in the translation of an example, which seldom has it as a dictionary writes it:
 /// `to go` in "I went home", `a dog` in "The dogs bark"
 /// ([EnglishSupport.senseForms]).
 ///
@@ -14,20 +14,31 @@ abstract final class EnglishSenseForms {
     _inflected(sense, core),
   ];
 
+  /// The forms of [sense], the meaning of a verb written without "to", when it
+  /// isn't there as written: `went` for `go`. It is in lowercase.
+  static List<List<String>> ofVerb(String sense) {
+    final forms = _verbPhraseForms(sense);
+    return forms.isEmpty ? const [] : [forms];
+  }
+
   static List<String> _inflected(String sense, String core) {
-    final words = core.split(' ');
-    // "to pick up": the verb is the first word. "to be" is left as it is, as
-    // "is" and "are" are in too many sentences.
-    if (sense == 'to $core' && core != 'be') {
-      final rest = words.skip(1).map((word) => ' $word').join();
-      return [for (final form in _verbForms(words.first)) '$form$rest'];
-    }
+    if (sense == 'to $core') return _verbPhraseForms(core);
     // "a bus stop": the last word takes the plural.
     if (_article.hasMatch(sense)) {
+      final words = core.split(' ');
       final start = core.substring(0, core.length - words.last.length);
       return [for (final form in _sForms(words.last)) '$start$form'];
     }
     return const [];
+  }
+
+  /// "pick up" as "picked up": the verb is the first word. "be" is left as it
+  /// is, as "is" and "are" are in too many sentences.
+  static List<String> _verbPhraseForms(String phrase) {
+    if (phrase == 'be') return const [];
+    final words = phrase.split(' ');
+    final rest = words.skip(1).map((word) => ' $word').join();
+    return [for (final form in _verbForms(words.first)) '$form$rest'];
   }
 
   static final _article = RegExp(r'^(to )?(be )?(a|an|the) ');

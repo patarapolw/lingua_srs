@@ -11,12 +11,13 @@ class EnglishSupport extends LanguageSupport {
   @override
   String senseCore(String sense) => sense.replaceFirst(_fillers, '');
 
-  /// Only for a sense with leading words to drop; any other is looked for as
-  /// it is written.
+  /// For a sense with leading words to drop, and for a verb without "to"; any
+  /// other is looked for as it is written.
   @override
-  List<List<String>> senseForms(String sense) {
+  List<List<String>> senseForms(String sense, {bool isVerb = false}) {
     final whole = sense.toLowerCase();
     final core = senseCore(whole);
-    return core == whole ? const [] : EnglishSenseForms.of(whole, core);
+    if (core != whole) return EnglishSenseForms.of(whole, core);
+    return isVerb ? EnglishSenseForms.ofVerb(whole) : const [];
   }
 }

@@ -253,6 +253,7 @@ mixin _SentencesArea on _AppProviderState {
                 sentence.translationText,
                 vocab.translation,
                 meaning: meaning,
+                isVerb: vocab.isVerb,
               ),
         );
         if (carried == emphasis) continue;
@@ -585,6 +586,7 @@ mixin _SentencesArea on _AppProviderState {
                   canonical.translationText,
                   vocab.translation,
                   meaning: meaning,
+                  isVerb: vocab.isVerb,
                 ),
         );
       }

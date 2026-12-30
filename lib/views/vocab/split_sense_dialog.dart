@@ -68,6 +68,7 @@ Future<List<VocabItem>> showSplitOffSense(
         sense,
         targetLanguage: targetLanguage,
         meaningLanguage: meaningLanguage,
+        isVerb: word.isVerb,
         lessonId: lessonId,
       ),
       splitSuggestion: sense,
