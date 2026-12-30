@@ -48,13 +48,14 @@ You can change the bold part in the word's editor.
 
 In the word's editor, choose an example from the pool, or create a new one. The search starts with
 the word itself, and also finds other forms of Korean words, such as those with particles or
-endings.
+endings, and of [French ones](languages.md#forms-of-french-words).
 
 ## Vocab Pool
 
 The Vocab Pool lists every word once, with the lessons it is in. Tap a word to edit it.
 
-- **Search** by the word, one of its other forms, or its meaning. The best matches come first.
+- **Search** by the word, one of its other forms, or its meaning. The best matches come first. A
+  French word is also found by [its forms](languages.md#forms-of-french-words): *vais* finds *aller*.
 - **Filter** by part of speech, or with *Suspended* for the words that have a
   [suspended card](review.md#suspended-cards).
 

@@ -12,27 +12,37 @@ abstract final class TextSearch {
   /// Whether every word of [query] is in [targetText] or [translationText]:
   /// as written, as a form of the same word, or by at least half of its
   /// character pairs. An empty query matches everything.
+  ///
+  /// [target] is the language of [targetText], when known: its own forms of a
+  /// word (French `parlons` for `parler`) are then looked for there, and not
+  /// in the translation ([LanguageSupport.searchesOnlyOwnText]).
   static bool matches({
     required String query,
     required String targetText,
     required String translationText,
+    LanguageSupport? target,
   }) {
     final normalizedQuery = normalize(query);
     if (normalizedQuery.isEmpty) return true;
 
-    final target = normalize(targetText);
+    final text = normalize(targetText);
     final translation = normalize(translationText);
-    if (Accents.contains(target, normalizedQuery) ||
+    if (Accents.contains(text, normalizedQuery) ||
         Accents.contains(translation, normalizedQuery)) {
       return true;
     }
 
     final queryWords = words(normalizedQuery);
     if (queryWords.isEmpty) return false;
-    final document = _tokens('$target $translation');
+    final document = _tokens('$text $translation');
+    final own = target != null && target.searchesOnlyOwnText ? target : null;
+    final ownDocument = own == null ? const <String>{} : _tokens(text);
     return queryWords.every((word) {
       final variants = _variants(word);
       if (variants.any(document.contains)) return true;
+      if (own != null && own.searchVariants(word).any(ownDocument.contains)) {
+        return true;
+      }
 
       final queryBigrams = _bigrams(word);
       if (queryBigrams.isEmpty) return false;
@@ -123,19 +133,21 @@ abstract final class TextSearch {
   static Set<String> _tokens(String text) {
     final tokens = <String>{};
     for (final word in words(text)) {
-      tokens.addAll(_variants(word, expandIrregular: true));
+      tokens.addAll(_variants(word, inDocument: true));
       tokens.addAll(_bigrams(word));
       tokens.add(Accents.fold(word));
     }
     return tokens;
   }
 
-  /// [word] and the forms every language's rules give it. A language's
-  /// rules only give forms to words of its own script.
-  static Set<String> _variants(String word, {bool expandIrregular = false}) => {
+  /// [word] and the forms that the rules of languages with a script of their
+  /// own give it. The others' would change words of any language that shares
+  /// their letters ([LanguageSupport.searchesOnlyOwnText]).
+  static Set<String> _variants(String word, {bool inDocument = false}) => {
     word,
     for (final language in LanguageSupport.all)
-      ...language.searchVariants(word, expandIrregular: expandIrregular),
+      if (!language.searchesOnlyOwnText)
+        ...language.searchVariants(word, inDocument: inDocument),
   };
 
   /// Pairs of neighbouring characters of a Hangul word, or of a Japanese or

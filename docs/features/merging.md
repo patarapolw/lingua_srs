@@ -41,6 +41,8 @@ duplicates, in the language shown. Pairs with reviews come first.
   - **Korean:** conjugated forms, such as 아름답고 and 아름답다.
   - **Japanese:** conjugated forms, such as 食べました and 食べる, and the same word in kana and in
     kanji, such as すし and 寿司. Words that only sound the same, such as 橋 and 箸, don't count.
+  - **French:** [a word and its forms](languages.md#forms-of-french-words), such as *parlons* and
+    *parler*, unless the form is often another word: *livre* (book) isn't matched with *livrer*.
   - **Chinese:** repeated forms, such as 看看, 看一看 and 看了看 for 看.
 - **Same meaning** or **similar meaning:** by the English.
 

@@ -9,6 +9,7 @@ import 'package:flutter/foundation.dart' show compute;
 import '../../models/vocab_item.dart';
 import '../../models/vocab_merge_record.dart';
 import '../../languages/english/english_text_search.dart';
+import '../../languages/language_support.dart';
 import '../ai/vocab_ai_service.dart';
 import 'accents.dart';
 import 'text_search.dart';
@@ -140,7 +141,8 @@ class VocabPickerSearch {
   /// How well [g] matches a typed [query] by its own text, ignoring any
   /// relation to another word; 0 means no match. Hangul, kana or Han
   /// characters in the query ([hasTargetScript]) search the words
-  /// ([wordScore]); anything else searches meanings. The old label-substring
+  /// ([wordScore]); anything else searches meanings, and French words by
+  /// their forms ([_ownFormScore]). The old label-substring
   /// match stays as a last resort.
   static int textScore(String query, VocabGroup g) {
     final q = query.trim();
@@ -167,8 +169,29 @@ class VocabPickerSearch {
           : 0;
       if (enScore > score) score = enScore;
     }
+    if (latin && !targetScript) {
+      final own = _ownFormScore(q, g);
+      if (own > score) score = own;
+    }
     if (score == 0 && Accents.contains(g.label, q)) {
       score = 100;
+    }
+    return score;
+  }
+
+  /// How well [g] matches [query] in Latin letters as a word of its own
+  /// language, when that has forms to look for
+  /// ([LanguageSupport.searchesOnlyOwnText]): the word itself first, then one
+  /// it is a form of, such as French `parler` for `parlons`.
+  static int _ownFormScore(String query, VocabGroup g) {
+    final support = LanguageSupport.of(g.language);
+    if (!support.searchesOnlyOwnText) return 0;
+    final q = VocabSimilarity.normalizeTarget(query);
+    final variants = support.searchVariants(q);
+    var score = 0;
+    for (final writing in formsOf(g).spellings) {
+      if (writing == q || Accents.fold(writing) == q) return 1000;
+      if (variants.contains(writing)) score = 500;
     }
     return score;
   }
@@ -201,6 +224,7 @@ class VocabPickerSearch {
           query: query.trim(),
           targetText: entry.targetWord,
           translationText: entry.translation,
+          target: forms.support,
         )) {
       score = 300;
     }

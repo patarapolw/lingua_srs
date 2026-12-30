@@ -14,8 +14,12 @@ class WordInSentence {
 
   /// [text] with no letter, digit or accent right before or after it,
   /// ignoring case: `cat` in `The Cat's`, not in `concatenate` or, for
-  /// `don`, in `don't`.
-  factory WordInSentence.wholeWord(String text) {
+  /// `don`, in `don't`. With [after], only where that is true of the text
+  /// before it, in lowercase.
+  factory WordInSentence.wholeWord(
+    String text, {
+    bool Function(String before)? after,
+  }) {
     final word = text.trim().toLowerCase().replaceAll(RegExp(r'\s+'), ' ');
     return WordInSentence._(word, ignoresCase: true, (sentence) {
       for (
@@ -26,7 +30,8 @@ class WordInSentence {
         if (!_letterBefore.hasMatch(
               sentence.substring(math.max(0, start - 2), start),
             ) &&
-            _restOfWord.matchAsPrefix(sentence, start + word.length) == null) {
+            _restOfWord.matchAsPrefix(sentence, start + word.length) == null &&
+            (after == null || after(sentence.substring(0, start)))) {
           return true;
         }
       }

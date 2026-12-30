@@ -171,8 +171,8 @@ class KoreanSupport extends LanguageSupport {
       KoreanSentenceForms.of(form);
 
   @override
-  Set<String> searchVariants(String word, {bool expandIrregular = false}) =>
-      KoreanTextSearch.variants(word, expandIrregular: expandIrregular);
+  Set<String> searchVariants(String word, {bool inDocument = false}) =>
+      KoreanTextSearch.variants(word, expandIrregular: inDocument);
 
   /// Forms of one stem, with endings, particles and irregular conjugation
   /// taken off ([KoreanTextSearch.areVariants]).

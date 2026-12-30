@@ -21,6 +21,7 @@ void main() {
     Future<(AppProvider, VocabItem)> openAdd(
       WidgetTester tester, {
       List<Sentence> pool = const [],
+      String language = 'ja',
     }) async {
       final provider = await loadedProvider(tester);
       final lesson = await seed(
@@ -30,6 +31,7 @@ void main() {
         'nouns',
         'はし',
         'bridge',
+        language: language,
       );
       for (final sentence in pool) {
         await tester.runAsync(() => provider.addSentenceToPool(sentence));
@@ -658,6 +660,36 @@ void main() {
         ]);
       },
     );
+
+    testWidgets('finds pool sentences with a French word in another form', (
+      tester,
+    ) async {
+      await openAdd(
+        tester,
+        language: 'fr',
+        pool: [
+          Sentence(targetText: 'Nous mangeons.', translationText: 'We eat.'),
+          Sentence(targetText: 'Il dort.', translationText: 'He sleeps.'),
+        ],
+      );
+      await tester.enterText(
+        find.widgetWithText(TextField, 'French *'),
+        'manger',
+      );
+      await tester.pump();
+      expect(find.text('Suggested from the pool'), findsOneWidget);
+      expect(find.byType(CheckboxListTile), findsOneWidget);
+
+      await tester.tap(find.byTooltip('Add from pool'));
+      await tester.pumpAndSettle();
+      final picker = find.byType(BottomSheet);
+      Finder shown(String text) => find.descendant(
+        of: picker,
+        matching: find.textContaining(text, findRichText: true),
+      );
+      expect(shown('mangeons'), findsWidgets);
+      expect(shown('dort'), findsNothing);
+    });
 
     testWidgets('a new sentence already in the pool offers the existing one', (
       tester,

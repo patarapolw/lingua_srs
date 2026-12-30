@@ -18,7 +18,9 @@ void main() {
     ('en', 'don', "I don't.", 'I don\'t.'),
     ('en', 'cat', "The cat's tail", "The **cat**'s tail"),
     // At the start of a longer word only when it isn't there whole.
-    ('fr', 'maison', 'Deux maisons', 'Deux **maison**s'),
+    ('es', 'casa', 'Dos casas', 'Dos **casa**s'),
+    // The whole of a form its language knows.
+    ('fr', 'maison', 'Deux maisons', 'Deux **maisons**'),
     ('fr', 'maison', 'Maisons et maison', 'Maisons et **maison**'),
     ('fr', 'an', 'une année', 'une année'),
     ('fr', 'eau', 'beau', 'beau'),
@@ -50,11 +52,12 @@ void main() {
   });
 
   test('a listed example has its word marked, not a part of another', () {
-    String? mark(String sentence, String word) =>
-        YamlParserService.emphasizeWord(sentence, word, language: 'fr');
+    String? mark(String sentence, String word, {String language = 'fr'}) =>
+        YamlParserService.emphasizeWord(sentence, word, language: language);
 
     expect(mark('Dans un an', 'an'), 'Dans un **an**');
-    expect(mark('Deux maisons', 'maison'), 'Deux **maison**s');
+    expect(mark('Deux maisons', 'maison'), 'Deux **maisons**');
+    expect(mark('Dos casas', 'casa', language: 'es'), 'Dos **casa**s');
     expect(mark('Il fait beau', 'eau'), isNull);
     expect(
       YamlParserService.emphasizeWord('밥을 먹어요', '먹다', language: 'ko'),
