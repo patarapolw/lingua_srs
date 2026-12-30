@@ -1,5 +1,4 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:lingua_srs/languages/cantonese/wiktionary/cantonese_wiktionary_json.dart';
 import 'package:lingua_srs/languages/mandarin/wiktionary/mandarin_word_use.dart';
 import 'package:lingua_srs/languages/mandarin/wiktionary/wiktionary_json.dart';
 import 'package:lingua_srs/services/dictionary/wiktionary/wiktionary_data.dart';
@@ -232,10 +231,6 @@ void main() {
 
     test('quotations count only from today\'s Chinese', () {
       expect(order(MandarinWiktionaryJson()), ['人', '馬', '車']);
-    });
-
-    test('Cantonese keeps its order', () {
-      expect(order(CantoneseWiktionaryJson()), ['馬', '車', '人']);
     });
   });
 }

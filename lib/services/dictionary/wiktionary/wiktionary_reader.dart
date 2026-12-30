@@ -27,14 +27,9 @@ abstract class WiktionaryReader {
   /// Wiktionary's categories for levels, the easiest first.
   List<String> get levels => const [];
 
-  /// Whether the words with an example go before the rest
-  /// ([WiktionaryRank]). A language that has a better order says it with
-  /// [inOrder] instead.
-  bool get examplesFirst => true;
-
   /// [words] in the order they have in the file, which is the order of those
-  /// of one rank. By default as they were read.
-  Iterable<KaikkiWord> inOrder(Iterable<KaikkiWord> words) => words;
+  /// of one rank ([WiktionaryRank]): the common ones first.
+  Iterable<KaikkiWord> inOrder(Iterable<KaikkiWord> words);
 
   /// The tags of [sense] of its usage and region.
   Iterable<(WiktionaryTagKind, String name, String label)> usageOf(
@@ -65,11 +60,7 @@ abstract class WiktionaryReader {
             simplified: word.simplified,
             reading: word.reading,
             otherReading: word.otherReading,
-            rank: level >= 0
-                ? level
-                : examplesFirst && word.senses.any((sense) => sense.hasExample)
-                ? WiktionaryRank.withExample
-                : WiktionaryRank.others,
+            rank: level >= 0 ? level : WiktionaryRank.others,
             senses: [
               for (final sense in word.senses)
                 WiktionarySense(

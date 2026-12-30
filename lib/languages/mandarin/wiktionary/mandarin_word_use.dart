@@ -12,7 +12,8 @@ import '../pinyin_words.dart';
 /// Counts how many sentences use each word, to put the common words first: no
 /// list of common words is needed. Other languages have `WiktionaryWordUse`,
 /// which needs spaces between words; here the pinyin has them, and tells 行
-/// *xíng* from 行 *háng* too.
+/// *xíng* from 行 *háng* too. Cantonese's (`CantoneseWordUse`) differs in how
+/// a sentence is cut.
 ///
 /// Give it every sentence, then ask for the order.
 class MandarinWordUse {
@@ -25,31 +26,35 @@ class MandarinWordUse {
   /// before a rare one.
   static const _exampleGain = 1.0;
 
-  /// The sentences counted, by their pinyin: each comes in both scripts, and
+  /// The sentences to count, by their [key]: each comes in both scripts, and
   /// can be under several words.
-  final _seen = <String>{};
+  final _sentences = <String, (String text, String reading)>{};
 
-  /// How many sentences have each run of up to [_mostParts] words, by its
-  /// characters and reading.
-  final _uses = <String, Map<String, int>>{};
+  /// Adds [text], a sentence in either script read [reading].
+  void addSentence(String text, String reading) =>
+      _sentences.putIfAbsent(key(reading), () => (text, reading));
 
-  /// Counts the words of [text], a sentence in either script read [pinyin].
-  void addSentence(String text, String pinyin) {
-    if (!_seen.add(PinyinWords.key(pinyin))) return;
-    final words = PinyinWords.split(text, pinyin);
-    if (words == null) return;
-    final found = <(String, String)>{};
+  /// [reading] as readings are compared.
+  String key(String reading) => PinyinWords.key(reading);
+
+  /// [reading], a [key], without its tones.
+  String toneless(String reading) => Pinyin.toneless(reading);
+
+  /// The words that [text], read [reading], may have, by their characters and
+  /// [key]. [isWord] says whether the dictionary has one.
+  Iterable<(String, String)> wordsIn(
+    String text,
+    String reading,
+    bool Function(String characters, String reading) isWord,
+  ) sync* {
+    final words = PinyinWords.split(text, reading) ?? const [];
     for (var from = 0; from < words.length; from++) {
-      var characters = '', reading = '';
+      var characters = '', read = '';
       for (var at = from; at < min(from + _mostParts, words.length); at++) {
         characters += words[at].word;
-        reading += words[at].reading;
-        found.add((characters, reading));
+        read += words[at].reading;
+        yield (characters, read);
       }
-    }
-    for (final (characters, reading) in found) {
-      final readings = _uses[characters] ??= {};
-      readings[reading] = (readings[reading] ?? 0) + 1;
     }
   }
 
@@ -69,18 +74,26 @@ class MandarinWordUse {
     final readings = [
       for (final word in all)
         {
-          PinyinWords.key(word.reading),
-          if (word.otherReading.isNotEmpty) PinyinWords.key(word.otherReading),
+          key(word.reading),
+          if (word.otherReading.isNotEmpty) key(word.otherReading),
         },
     ];
+    final known = <(String, String), List<int>>{};
+    List<int> placesOf(String characters, String reading) =>
+        known[(characters, reading)] ??= _readAs(
+          reading,
+          byForm[characters] ?? const [],
+          readings,
+        );
     final uses = List.filled(all.length, 0.0);
-    for (final MapEntry(key: form, value: counts) in _uses.entries) {
-      final places = byForm[form];
-      if (places == null) continue;
-      for (final MapEntry(key: reading, value: count) in counts.entries) {
-        final read = _readAs(reading, places, readings);
-        for (final place in read) {
-          uses[place] += count / read.length;
+    for (final (text, reading) in _sentences.values) {
+      final found = {
+        ...wordsIn(text, reading, (c, r) => placesOf(c, r).isNotEmpty),
+      };
+      for (final (characters, read) in found) {
+        final places = placesOf(characters, read);
+        for (final place in places) {
+          uses[place] += 1 / places.length;
         }
       }
     }
@@ -100,7 +113,7 @@ class MandarinWordUse {
   /// Those of [places], words written alike, that are read [reading], or else
   /// read so but for the tones: 不 is `bú` in some sentences, and 朋友
   /// `péngyǒu`. None when it is another word, such as 都 *dōu* for 都 *dū*.
-  static List<int> _readAs(
+  List<int> _readAs(
     String reading,
     List<int> places,
     List<Set<String>> readings,
@@ -110,10 +123,10 @@ class MandarinWordUse {
         if (readings[place].contains(reading)) place,
     ];
     if (same.isNotEmpty) return same;
-    final toneless = Pinyin.toneless(reading);
+    final plain = toneless(reading);
     return [
       for (final place in places)
-        if (readings[place].any((r) => Pinyin.toneless(r) == toneless)) place,
+        if (readings[place].any((r) => toneless(r) == plain)) place,
     ];
   }
 }

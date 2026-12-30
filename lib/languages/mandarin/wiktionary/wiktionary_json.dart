@@ -34,18 +34,15 @@ class MandarinWiktionaryJson extends WiktionaryReader {
   }
 
   /// How much each word is used, for the order of the file.
-  final _use = MandarinWordUse();
+  late final MandarinWordUse _use = newWordUse();
 
-  /// Whether the common words come first, by [_use].
-  bool get ordersByUse => true;
-
-  @override
-  bool get examplesFirst => !ordersByUse;
+  /// What counts the words of its sentences.
+  MandarinWordUse newWordUse() => MandarinWordUse();
 
   /// The words a learner is likely to need first, first, within each level.
   @override
   Iterable<KaikkiWord> inOrder(Iterable<KaikkiWord> words) =>
-      ordersByUse ? _use.inOrder(words) : words;
+      _use.inOrder(words);
 
   /// The system its readings are in, as every entry with one names it.
   String get readingSystem => 'Pinyin';
@@ -62,7 +59,7 @@ class MandarinWiktionaryJson extends WiktionaryReader {
     final json = (jsonDecode(line) as Map).cast<String, Object?>();
     final word = json['word'];
     if (json['lang_code'] != 'zh') return;
-    if (ordersByUse) _countSentences(json);
+    _countSentences(json);
     if (word is! String || !_han.hasMatch(word)) return;
     final (reading, other) = readings(json);
     if (reading.isEmpty) return;
@@ -110,7 +107,7 @@ class MandarinWiktionaryJson extends WiktionaryReader {
               text,
               romanization,
             )) {
-          _use.addSentence(text, romanization);
+          _use.addSentence(text, readingOf(romanization));
         }
       }
     }

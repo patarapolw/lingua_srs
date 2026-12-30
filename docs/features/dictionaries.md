@@ -115,4 +115,5 @@ Two languages have more:
   sentences, the stress is in the notes.
 - **Cantonese:** words are in traditional characters with Jyutping, and have the simplified form on
   the card. Most words are shared with Mandarin. The tag *marked Cantonese* picks those with a
-  meaning of their own in Cantonese.
+  meaning of their own in Cantonese. For the order, only sentences in Cantonese count, by how many
+  use the word.
