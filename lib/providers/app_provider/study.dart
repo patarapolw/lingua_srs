@@ -471,6 +471,32 @@ mixin _StudyArea on _AppProviderState {
     return (vocab) => _isInSeenSentence(vocab, support, seen);
   }
 
+  /// How much each word of [language] is used in the sentences of all its
+  /// lessons ([WordUse]), for checking many words: the sentences are gone over
+  /// once, here.
+  @override
+  double Function(VocabItem vocab) _useOf(String language) {
+    final support = LanguageSupport.of(language);
+    final owners = <String, Set<String>>{};
+    for (final lesson in _lessons) {
+      if (lesson.languageKey != language) continue;
+      for (final vocab in lesson.vocabularies) {
+        for (final id in vocab.sentenceIds) {
+          (owners[id] ??= {}).add(vocab.id);
+        }
+      }
+    }
+    final use = WordUse([
+      for (final MapEntry(key: id, value: words) in owners.entries)
+        if (getSentenceById(id) case final sentence?)
+          (text: sentence.targetText, words: words),
+    ]);
+    return (vocab) => use.of(
+      vocab.id,
+      _writtenForms(vocab, support).expand(support.findInSentences),
+    );
+  }
+
   /// The first [count] of [items], new cards of a lesson of [language], as
   /// [pickNewCards] orders them with [known] ([_knownPiecesOf]) and [inSeen]
   /// ([_isInSeenSentence]).

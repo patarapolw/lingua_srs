@@ -88,8 +88,9 @@ abstract final class LessonRegroup {
   /// its pieces ([piecesOf]) in [known]. Within a tier, words with the
   /// larger share come first, as new cards do (`pickNewCards`); of those, new
   /// words with a sentence whose other pieces are all known
-  /// ([sentencePiecesOf], [hasKnownSentence]); then in the order of [words],
-  /// which is all that orders words without pieces.
+  /// ([sentencePiecesOf], [hasKnownSentence]); then the most used ([useOf],
+  /// `WordUse`), which is what orders words without pieces; then in the order
+  /// of [words].
   /// A word is in one lesson however many times it is in [words] (by
   /// [VocabItem.id]).
   /// [piecesName] names the pieces in the tier of new ones, and is null for
@@ -101,10 +102,11 @@ abstract final class LessonRegroup {
     required Iterable<Set<String>> Function(VocabItem word) sentencePiecesOf,
     required bool Function(VocabItem word) isReviewed,
     required bool Function(VocabItem word) isInSeenSentence,
+    required double Function(VocabItem word) useOf,
     required String? piecesName,
   }) {
     final placed = <String>{};
-    final byTier = <RegroupTier, List<(VocabItem, double, int)>>{};
+    final byTier = <RegroupTier, List<(VocabItem, double, int, double)>>{};
     for (final word in words) {
       if (!placed.add(word.id)) continue;
       final pieces = piecesOf(word);
@@ -126,22 +128,25 @@ abstract final class LessonRegroup {
         word,
         share,
         knownSentence ? 1 : 0,
+        useOf(word),
       ));
     }
-    // Larger shares first, then known sentences, keeping the order of
-    // [words] among equals.
+    // Larger shares first, then known sentences, then the most used, keeping
+    // the order of [words] among equals.
     final tiers = <(RegroupTier, List<VocabItem>)>[
       for (final tier in RegroupTier.values)
         if (byTier[tier] case final entries?)
           (
             tier,
             [
-              for (final (_, (word, _, _))
+              for (final (_, (word, _, _, _))
                   in [...entries.indexed]..sort((a, b) {
                     final byShare = b.$2.$2.compareTo(a.$2.$2);
                     if (byShare != 0) return byShare;
                     final bySentence = b.$2.$3.compareTo(a.$2.$3);
-                    return bySentence != 0 ? bySentence : a.$1.compareTo(b.$1);
+                    if (bySentence != 0) return bySentence;
+                    final byUse = b.$2.$4.compareTo(a.$2.$4);
+                    return byUse != 0 ? byUse : a.$1.compareTo(b.$1);
                   }))
                 word,
             ],

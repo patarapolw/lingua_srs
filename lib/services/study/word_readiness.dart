@@ -37,31 +37,46 @@ class SentenceWords {
   }
 
   void add(String sentence) {
-    final entry = (text: sentence, lowercase: sentence.toLowerCase());
+    final entry = (
+      at: _count++,
+      text: sentence,
+      lowercase: sentence.toLowerCase(),
+    );
     for (final character in entry.lowercase.runes.toSet()) {
       _byCharacter.putIfAbsent(character, () => []).add(entry);
     }
   }
 
+  var _count = 0;
+
   /// By lowercase character, whether or not a word is looked for by case.
-  final Map<int, List<({String text, String lowercase})>> _byCharacter = {};
+  final Map<int, List<_Sentence>> _byCharacter = {};
 
   /// Whether a sentence has a word, which any of [ways] finds.
-  bool hasAny(Iterable<WordInSentence> ways) => ways.any(_has);
+  bool hasAny(Iterable<WordInSentence> ways) =>
+      ways.any((way) => _having(way).isNotEmpty);
 
-  bool _has(WordInSentence way) {
-    List<({String text, String lowercase})>? fewest;
+  /// The sentences that have a word, which any of [ways] finds, each by its
+  /// place in the order they were added.
+  Set<int> find(Iterable<WordInSentence> ways) => {
+    for (final way in ways)
+      for (final sentence in _having(way)) sentence.at,
+  };
+
+  Iterable<_Sentence> _having(WordInSentence way) {
+    List<_Sentence>? fewest;
     for (final character in way.characters.toLowerCase().runes) {
       final sentences = _byCharacter[character];
-      if (sentences == null) return false;
+      if (sentences == null) return const [];
       if (fewest == null || sentences.length < fewest.length) {
         fewest = sentences;
       }
     }
-    return fewest?.any(
-          (sentence) =>
-              way.isIn(way.ignoresCase ? sentence.lowercase : sentence.text),
-        ) ??
-        false;
+    return (fewest ?? const []).where(
+      (sentence) =>
+          way.isIn(way.ignoresCase ? sentence.lowercase : sentence.text),
+    );
   }
 }
+
+typedef _Sentence = ({int at, String text, String lowercase});

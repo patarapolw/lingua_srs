@@ -30,6 +30,7 @@ void main() {
       sentencePiecesOf: (_) => const [],
       isReviewed: (word) => tierOf[word.id] == RegroupTier.reviewed,
       isInSeenSentence: (word) => tierOf[word.id] == RegroupTier.seen,
+      useOf: (_) => 0,
       piecesName: pieces,
     );
   }

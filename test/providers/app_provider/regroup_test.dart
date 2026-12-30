@@ -169,6 +169,49 @@ vocabulary:
     expect(provider.lessonsWithTextIn(folder), hasLength(2));
   });
 
+  test('words equal in what is known go by how many sentences of the language '
+      'use them', () async {
+    YamlParseResult lesson(String target, String file, String words) =>
+        YamlParserService.parseLessonYaml(
+          '---\ntarget: $target\nvocabulary:\n  nouns:\n$words---\n',
+          sourcePath: file,
+          defaultUnitTitle: file.split('/').first,
+        );
+    String word(String text, [String? example]) =>
+        '    - target: $text\n      en: meaning of $text\n'
+        '${example == null ? '' : '      examples:\n        - target: "$example"\n          en: An example.\n'}';
+    final [folder, _, other] = await provider.importParsedLessons([
+      lesson(
+        'zh-CN',
+        'Deck/1.md',
+        [word('猫狗'), word('鱼鸟'), word('马牛'), word('红绿', '**红绿**和鱼鸟')].join(),
+      ),
+      // In another folder, and in another language with the same characters.
+      lesson(
+        'zh-CN',
+        'Reader/1.md',
+        [word('蓝白', '鱼鸟和**蓝白**'), word('黑灰', '马牛和**黑灰**')].join(),
+      ),
+      lesson(
+        'zh-TW',
+        'Taiwan/1.md',
+        [
+          word('沙发', '猫狗和**沙发**'),
+          word('桌椅', '猫狗和**桌椅**'),
+          word('门窗', '猫狗和**门窗**'),
+        ].join(),
+      ),
+    ]);
+    expect(other.languageKey, isNot(folder.languageKey));
+    await provider.setActiveLanguage(folder.languageKey);
+
+    final [plan] = provider.regroupPlan(['Deck'])!;
+    expect(
+      [for (final word in plan.words) word.targetWord],
+      ['鱼鸟', '马牛', '红绿', '猫狗'],
+    );
+  });
+
   test('regrouping makes those lessons, in the old ones\' place, keeping '
       'progress, sentences, the values the lessons gave and where new '
       'cards go on from', () async {

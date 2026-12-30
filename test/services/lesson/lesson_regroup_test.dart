@@ -28,6 +28,7 @@ void main() {
     Map<VocabItem, String> sentences = const {},
     Iterable<VocabItem> seen = const [],
     bool hasPieces = true,
+    Map<VocabItem, double> use = const {},
   }) => LessonRegroup.plan(
     words,
     piecesOf: (word) => hasPieces ? word.targetWord.split('').toSet() : {},
@@ -35,6 +36,7 @@ void main() {
     sentencePiecesOf: (word) => [?sentences[word]?.split('').toSet()],
     isReviewed: (word) => !word.cardTargetToNative.isNewCard,
     isInSeenSentence: seen.contains,
+    useOf: (word) => use[word] ?? 0,
     piecesName: hasPieces ? 'characters' : null,
   );
 
@@ -203,6 +205,30 @@ void main() {
     expect(lessons.map((lesson) => lesson.words), [
       reviewed,
       [twoThirds, halfWithSentence, half, ...filler],
+    ]);
+  });
+
+  test('of the same share and sentences, the most used words come first', () {
+    final [a, b, c, d] = many(4, '安猫');
+    final known = word('安心');
+    final withSentence = word('安狗');
+    final fresh = many(20, '猫狗');
+    final lessons = plan(
+      [a, b, ...fresh, c, d, withSentence, known],
+      {'安', '心'},
+      sentences: {withSentence: '心安狗'},
+      // Being used never puts a word before one that is more ready.
+      use: {b: 1, d: 3.5, fresh[7]: 9},
+    );
+    expect(lessons.expand((lesson) => lesson.words), [
+      known,
+      withSentence,
+      d,
+      b,
+      a,
+      c,
+      fresh[7],
+      ...fresh.where((word) => word != fresh[7]),
     ]);
   });
 
