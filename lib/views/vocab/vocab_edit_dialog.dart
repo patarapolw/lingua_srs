@@ -1935,6 +1935,7 @@ class _VocabEditDialogState extends State<VocabEditDialog>
                 query: word,
                 targetText: sentence.targetText,
                 translationText: sentence.translationText,
+                target: _language(provider),
               ),
         )
         .take(5)
@@ -2218,6 +2219,7 @@ class _VocabEditDialogState extends State<VocabEditDialog>
                 query: searchCtrl.text,
                 targetText: sentence.targetText,
                 translationText: sentence.translationText,
+                target: _language(provider),
               );
             }).toList();
             return Container(

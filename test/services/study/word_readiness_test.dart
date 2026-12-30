@@ -56,11 +56,13 @@ void main() {
       'ko': '친구와 같이 학교에 가서 점심을 먹었어요',
       'ja': '友達といっしょに学校へ行って、昼ごはんを食べました',
       'es': 'Voy a la escuela con mi amigo y comemos juntos',
+      'fr': "Je vais à l'école avec mon ami et nous mangeons ensemble",
     };
     const words = {
       'ko': ['가르치다', '어렵다', '도서관', '모르다', '듣다'],
       'ja': ['教える', 'むずかしい', '図書館', 'いす', 'わかる'],
       'es': ['enseñar', 'difícil', 'biblioteca', 'saber', 'oír'],
+      'fr': ['enseigner', 'difficile', 'bibliothèque', 'être', 'livre'],
     };
     for (final language in sentences.keys) {
       final support = LanguageSupport.of(language);

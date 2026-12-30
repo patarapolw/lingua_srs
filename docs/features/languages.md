@@ -75,6 +75,28 @@ IPA: /mɛ.zɔ̃/
 
 Korean has [its own line](#pronunciation-cues-for-korean), worked out from the spelling.
 
+### Forms of French words
+
+A French word is also found where a sentence has it in another form:
+
+| Forms | Examples |
+| --- | --- |
+| Present tense, regular or irregular | *parler* in *nous parlons*, *manger* in *nous mangeons*, *acheter* in *j'achète*, *être* in *je suis* |
+| Past participle | *parler* in *il a parlé* |
+| Plural and feminine | *cheval* in *deux chevaux*, *beau* in *une belle maison* |
+
+- **On a card**, the form is marked in the word's own examples, and blanked where the word is asked
+  for.
+- **In sentences you have seen**, a new word is [found by its forms](review.md#seen-sentences). Here
+  the app is stricter, since many forms are also other words: *suis* counts for *être*, not for
+  *suivre*, and *porter* is found in *elle porte*, not in *la porte*.
+- **In search**, any form finds the word in Vocab Pool, and in the examples you can link to a word in
+  its editor: *vais* finds *aller*, and *suis* finds both *être* and *suivre*.
+- **Find duplicates** pairs a word with its forms as [similar words](merging.md#labels-on-a-pair).
+
+Other tenses (*je parlais*, *je parlerai*) are not found yet, nor are verbs in two parts as one: only
+*mangé* is marked in *j'ai mangé*, and *se lever* is looked for as written. Mark those with `**`.
+
 ### Zooming in on characters
 
 Tap a word or one of its tags to see its Chinese characters large. Pinch or scroll to zoom further.

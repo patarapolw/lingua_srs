@@ -38,9 +38,25 @@ abstract final class WordPlaces {
       ? const []
       : _find(text, word, whole: false);
 
+  /// A pattern for any of [words], each as a whole word as [wholeIn] finds
+  /// it, ignoring case.
+  static RegExp wholePattern(Iterable<String> words) => RegExp(
+    words.map((word) => _pattern(word, whole: true)).join('|'),
+    caseSensitive: false,
+    unicode: true,
+  );
+
   static List<Match> _find(String text, String word, {required bool whole}) {
     final wanted = word.trim();
     if (wanted.isEmpty) return const [];
+    return RegExp(
+      _pattern(wanted, whole: whole),
+      caseSensitive: false,
+      unicode: true,
+    ).allMatches(text).toList();
+  }
+
+  static String _pattern(String wanted, {required bool whole}) {
     final before = _startsSpaced.hasMatch(wanted)
         ? '(?<![$_spaced]\\p{M}*)'
         : '';
@@ -49,10 +65,6 @@ abstract final class WordPlaces {
         : whole
         ? '(?!$_rest)'
         : '(?=[$_spaced])';
-    return RegExp(
-      '$before${RegExp.escape(wanted)}$after',
-      caseSensitive: false,
-      unicode: true,
-    ).allMatches(text).toList();
+    return '$before${RegExp.escape(wanted)}$after';
   }
 }

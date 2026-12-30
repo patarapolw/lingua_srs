@@ -59,6 +59,9 @@ isn't there:
   食べています.
 - **Korean:** at the start of a spaced word, with its particles or endings: 학교 in 학교에서는, and 춥다
   in 추워요.
+- **French:** as written or in [another form](languages.md#forms-of-french-words) (*manger* in *nous
+  mangeons*). A form that is also another word counts only where the words before it fit: *livrer* is
+  found in *il livre*, not in *le livre*.
 - **Other languages:** the whole word as written, so *cat* is not found in *cats*. Languages without
   spaces, such as Thai, are not supported.
 

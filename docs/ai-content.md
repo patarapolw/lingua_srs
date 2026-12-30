@@ -18,10 +18,11 @@ These were written with AI and come with the app. None of them changes your less
 | English names of the Korean Basic Dictionary's tags (`krdict_names.dart`), such as *psychology* for 심리. The dictionary names its tags only in Korean | The dictionary's page, which says so, and the folder names and notes of lessons made there | A tag's name misleads. The Korean name is beside it on the page, and the words, meanings and definitions are the dictionary's own |
 | Korean irregular verbs and adjectives, as short lists of syllables (`korean_sentence_forms.dart`) | Not shown: they find a word in its example sentence, such as 듣다 in 들어요 | A word isn't found in a sentence, or is found where it isn't. Mark it with `**` in the lesson |
 | Korean and Japanese endings and particles, for finding conjugated words | Not shown: they are used in search and to find words in sentences | As above |
+| French irregular verbs, nouns and adjectives, and short lists of words that look like a form of another (`french_word_forms.dart`, `french_sentence_forms.dart`). The forms were checked against Wiktionary's | Not shown: they find a word in sentences and in search, such as *aller* in *je vais* | As above |
 | Common English irregular verbs, as a short list of their past forms (`english_sense_forms.dart`) | Not shown: they find a word's meaning in the translation of an example, such as *to go* in "I went home" | A meaning isn't marked in the translation, or the wrong word is. Change the bold in the word's editor |
 | The example lesson in the empty Markdown editor of Add Lessons | As a placeholder, never imported | An example is unnatural |
 
-The Korean, Japanese and English lists are grammar rules, used in place of a morphological analyzer with a dictionary, such as MeCab with mecab-ko-dic for Korean, which would make the app much larger. They are short because the irregular forms are few, and what they miss can be marked by hand.
+The Korean, Japanese, French and English lists are grammar rules, used in place of a morphological analyzer with a dictionary, such as MeCab with mecab-ko-dic for Korean, which would make the app much larger. They are short because the irregular forms are few, and what they miss can be marked by hand.
 
 ## In the screenshots
 

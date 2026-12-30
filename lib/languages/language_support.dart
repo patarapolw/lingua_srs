@@ -7,6 +7,7 @@ import '../services/dictionary/wiktionary/wiktionary_language.dart';
 import '../services/dictionary/wiktionary/wiktionary_lessons.dart';
 import 'cantonese/cantonese_support.dart';
 import 'english/english_support.dart';
+import 'french/french_support.dart';
 import 'japanese/japanese_support.dart';
 import 'language_ai_questions.dart';
 import 'reading_check.dart';
@@ -181,6 +182,7 @@ class LanguageSupport {
 
   static const _languages = <LanguageSupport>[
     EnglishSupport(),
+    FrenchSupport(),
     KoreanSupport(),
     MandarinSupport(),
     CantoneseSupport(),
@@ -515,12 +517,18 @@ class LanguageSupport {
 
   /// The forms of [word], a word of a search query or document, that search
   /// treats as the same word: the word itself, and for Korean its stem with
-  /// endings and particles removed. [expandIrregular] also restores the
-  /// dictionary stems of irregular verbs, which over-generates, so only
-  /// document words use it.
-  Set<String> searchVariants(String word, {bool expandIrregular = false}) => {
-    word,
-  };
+  /// endings and particles removed. A query finds a word when one of its
+  /// forms is one of the word's. [inDocument] is whether [word] is from a
+  /// document rather than a query: Korean then also restores the dictionary
+  /// stems of irregular verbs, which over-generates, and French gives only the
+  /// word, since the query has the forms.
+  Set<String> searchVariants(String word, {bool inDocument = false}) => {word};
+
+  /// Whether [searchVariants] is only for text known to be in this language.
+  /// By default it is used for every text, whatever its language, since it only
+  /// changes words in this language's script (Hangul). A language that shares
+  /// its letters with others, such as French, would change theirs too.
+  bool get searchesOnlyOwnText => false;
 
   /// Whether [a] and [b], two different ways of writing words of this
   /// language (or two of their readings), are forms of one word: a Korean

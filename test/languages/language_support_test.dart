@@ -123,7 +123,7 @@ void main() {
     });
 
     test('is neutral, not Korean, for an unknown or missing language', () {
-      for (final language in [null, '', 'es', 'fr-CA']) {
+      for (final language in [null, '', 'es', 'de-CH']) {
         final support = LanguageSupport.of(language);
         expect(support, same(LanguageSupport.neutral), reason: '$language');
         expect(support.code, isEmpty);

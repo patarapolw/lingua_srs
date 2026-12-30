@@ -46,8 +46,10 @@ card, KO ➔ EN is turned on.
 - **EN ➔ KO** shows the meaning, and the sentence with the word blanked out: `저는 (___)를 위해 문을
   열었어요`.
 - **Conjugated words** are blanked out too: Korean verbs and adjectives (`도착하다` in `도착했어요`),
-  and Japanese verbs and い-adjectives (`食べる` in `食べました`). If the app misses a form, mark it
-  with `**` in the sentence.
+  Japanese verbs and い-adjectives (`食べる` in `食べました`), and French verbs in the present
+  (`manger` in `nous mangeons`), with plurals and feminines (`beau` in `une belle maison`). If the
+  app misses a form, such as [another French tense](languages.md#forms-of-french-words), mark it with
+  `**` in the sentence.
 
 Tap the front or **Show Answer** to see the back. On a keyboard, `Space` flips the card both ways,
 and `Enter` shows the answer (see [Keyboard shortcuts](../hotkeys.md)). While *Your answer* is open,
