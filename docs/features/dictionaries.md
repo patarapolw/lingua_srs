@@ -95,8 +95,10 @@ If a tag has too many words, such as *noun*, tick *with an example sentence* too
 Each language is a download of its own.
 
 - **Tags** say the part of speech, the subject, and whether there is an example sentence.
-- **Order:** words with an example come first. The rest are in no useful order, since Wiktionary
-  doesn't say how common words are.
+- **Order:** the words you are likely to need first, first. Wiktionary doesn't say how common a word
+  is, so the app counts how often its sentences use the word, in any form, and how many words are
+  made from it. Words with an example are moved up. It is a guess, so a rare word can still come
+  early.
 - **Notes** have the whole meaning, with labels such as *colloquial* or *Mexico*, and the word's
   gender and forms. The back of a card and the lesson's
   word list also show [the gender](languages.md#gender-of-nouns).

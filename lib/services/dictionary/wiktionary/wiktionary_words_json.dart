@@ -9,6 +9,7 @@ import 'dart:math';
 
 import 'wiktionary_data.dart';
 import 'wiktionary_reader.dart';
+import 'wiktionary_word_use.dart';
 
 /// The same for every such language: [code] only says which it is.
 class WiktionaryWordsJson extends WiktionaryReader {
@@ -23,6 +24,20 @@ class WiktionaryWordsJson extends WiktionaryReader {
   /// A letter the language is written in: Vietnamese entries in Chinese
   /// characters, and French ones in Braille, are left out.
   final RegExp _letter;
+
+  /// How much each word is used, for the order of the file.
+  late final _use = WiktionaryWordUse(nounsAreCapitalized: code == 'de');
+
+  @override
+  bool get examplesFirst => false;
+
+  /// The words a learner is likely to need first, first.
+  @override
+  Iterable<KaikkiWord> inOrder(Iterable<KaikkiWord> words) => _use.inOrder(
+    words,
+    wordOf: (word) => word.word,
+    hasExample: (word) => word.senses.any((sense) => sense.hasExample),
+  );
 
   /// Names, parts of words, letters and symbols have none, and are left out.
   @override
@@ -49,6 +64,15 @@ class WiktionaryWordsJson extends WiktionaryReader {
     'contraction': 'contraction',
   };
 
+  /// What Wiktextract has among a word's forms that isn't one: how its table
+  /// is named, and the verb its compound tenses are made with (`haben`).
+  static const _notForms = {
+    'table-tags',
+    'inflection-template',
+    'class',
+    'auxiliary',
+  };
+
   /// Names Wiktextract has for a few words, read as one above.
   static const _sameAs = {
     'adv_phrase': 'adv',
@@ -68,9 +92,14 @@ class WiktionaryWordsJson extends WiktionaryReader {
     final json = (jsonDecode(line) as Map).cast<String, Object?>();
     final word = json['word'];
     final pos = _sameAs[json['pos']] ?? '${json['pos']}';
-    if (json['lang_code'] != code ||
-        word is! String ||
-        !_partsOfSpeech.containsKey(pos) ||
+    if (json['lang_code'] != code || word is! String) return;
+    // Those of a name are sentences too.
+    for (final sense in WiktionaryReader.maps(json['senses'])) {
+      for (final example in WiktionaryReader.maps(sense['examples'])) {
+        _use.addText(_unstressed('${example['text'] ?? ''}'));
+      }
+    }
+    if (!_partsOfSpeech.containsKey(pos) ||
         !_letter.hasMatch(word) ||
         // Part of a word (Italian -ne), or one with letters starred out.
         word.startsWith('-') ||
@@ -86,6 +115,18 @@ class WiktionaryWordsJson extends WiktionaryReader {
         ?_sense(sense, word: word, pos: pos, grammar: grammar),
     ];
     if (read.isEmpty) return;
+    _use.addWord(
+      word,
+      forms: [
+        for (final form in WiktionaryReader.maps(json['forms']))
+          if (!WiktionaryReader.strings(form['tags']).any(_notForms.contains))
+            _unstressed('${form['form']}'),
+      ],
+      derived: [
+        json,
+        ...WiktionaryReader.maps(json['senses']),
+      ].fold(0, (sum, m) => sum + WiktionaryReader.maps(m['derived']).length),
+    );
     final reading = _stressed(json, word);
     final entry = words[(word, reading)] ??= KaikkiWord(word, reading);
     for (final sense in read) {

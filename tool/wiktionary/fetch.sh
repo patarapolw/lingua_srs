@@ -45,7 +45,7 @@ converter() {
     zh) cat lib/languages/mandarin/wiktionary/wiktionary_{json,names}.dart ;;
     yue) cat lib/languages/mandarin/wiktionary/wiktionary_{json,names}.dart \
       lib/languages/cantonese/wiktionary/cantonese_wiktionary_json.dart ;;
-    *) cat $shared/wiktionary/wiktionary_words_json.dart ;;
+    *) cat $shared/wiktionary/wiktionary_word{s_json,_use}.dart ;;
   esac
 }
 
