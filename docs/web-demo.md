@@ -246,6 +246,9 @@ their English names (`krdict_names.dart`) are the app's.
 The export is in alphabetical order. The converter puts the common words of each level first
 (`krdict_order.dart`), by how many of the examples in the file use them.
 
+GitHub often can't reach krdict's site. The copy already deployed is then kept, and its words are
+put in order again, so a change to the order doesn't wait for the site.
+
 ### Wiktionary
 
 Kaikki rebuilds its files about once a month. `fetch.sh` downloads one only if it or the converter

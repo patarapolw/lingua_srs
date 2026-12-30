@@ -189,6 +189,18 @@ abstract final class KrdictFormat {
     ]);
   }
 
+  /// Reads the whole file, which [encode] wrote.
+  static (KrdictHeader, List<KrdictEntry>) decode(Iterable<String> lines) {
+    final header = KrdictFormat.header(lines.first);
+    return (
+      header,
+      [
+        for (final line in lines.skip(1))
+          for (final row in DictionaryFile.rows(line)) entry(row, header.tags),
+      ],
+    );
+  }
+
   /// Throws a [FormatException] for a file of another format.
   static KrdictHeader header(String line) {
     final json = jsonDecode(line);

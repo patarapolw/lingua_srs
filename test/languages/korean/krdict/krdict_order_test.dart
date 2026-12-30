@@ -2,6 +2,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:lingua_srs/languages/korean/krdict/krdict_data.dart';
 import 'package:lingua_srs/languages/korean/krdict/krdict_order.dart';
 
+import '../../../support/krdict_sample.dart';
+
 void main() {
   var id = 0;
   setUp(() => id = 0);
@@ -113,6 +115,15 @@ void main() {
     ];
     expect(KrdictOrder.uses(entries), [0, 2, 0, 2]);
     expect(order(entries), [2, 4, 1, 3]);
+  });
+
+  test('puts a file it made in the same order again', () {
+    final (header, entries) = krdictSample;
+    final sorted = KrdictOrder.sorted(entries);
+    final file = [...KrdictFormat.encode(header, sorted)];
+    final (again, read) = KrdictFormat.decode(file);
+    expect(again.date, header.date);
+    expect([...KrdictFormat.encode(again, KrdictOrder.sorted(read))], file);
   });
 
   test('counts a sentence of several words once', () {
