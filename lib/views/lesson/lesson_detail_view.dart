@@ -9,6 +9,7 @@ import '../../models/vocab_item.dart';
 import '../../models/srs_card.dart';
 import '../../languages/language_support.dart';
 import '../../providers/app_provider.dart';
+import '../../services/search/accents.dart';
 import '../../services/study/card_preview.dart';
 import '../../widgets/audio/audio_button.dart';
 import '../../widgets/card_direction_chip.dart';
@@ -512,10 +513,11 @@ class _LessonDetailViewState extends State<LessonDetailView> {
         return false;
       }
       if (_searchQuery.isNotEmpty) {
-        final q = _searchQuery.toLowerCase();
-        return v.targetWord.toLowerCase().contains(q) ||
-            v.translation.toLowerCase().contains(q) ||
-            v.notes.toLowerCase().contains(q);
+        return [
+          v.targetWord,
+          v.translation,
+          v.notes,
+        ].any((text) => Accents.contains(text, _searchQuery));
       }
       return true;
     }).toList();

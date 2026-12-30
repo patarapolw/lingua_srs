@@ -1,9 +1,11 @@
 import '../../languages/language_support.dart';
+import 'accents.dart';
 
 /// Search over a word's or sentence's text and its translation, in any
 /// language. Words are split by script, and Hangul, Japanese and Chinese
 /// words are also matched by the pairs of characters they share, since their
-/// words aren't always spaced apart. A language's own forms of a word (a
+/// words aren't always spaced apart. Accents that a query leaves out are
+/// ignored ([Accents]). A language's own forms of a word (a
 /// Korean stem without its endings) come from
 /// [LanguageSupport.searchVariants].
 abstract final class TextSearch {
@@ -20,8 +22,8 @@ abstract final class TextSearch {
 
     final target = normalize(targetText);
     final translation = normalize(translationText);
-    if (target.contains(normalizedQuery) ||
-        translation.contains(normalizedQuery)) {
+    if (Accents.contains(target, normalizedQuery) ||
+        Accents.contains(translation, normalizedQuery)) {
       return true;
     }
 
@@ -57,8 +59,8 @@ abstract final class TextSearch {
 
   /// The words of [text]: runs of Hangul, of kana and Han characters
   /// (Japanese and Chinese, which mix them within a word: 食べる), and of
-  /// ASCII letters and digits, each a word of its own. Anything else ends a
-  /// word (#293).
+  /// other letters, accents and digits (`école`, `дом`), each a word of its
+  /// own. Anything else ends a word (#293).
   static List<String> words(String text) {
     final words = <String>[];
     final current = StringBuffer();
@@ -91,8 +93,14 @@ abstract final class TextSearch {
         (rune >= 0x30 && rune <= 0x39) ||
         (rune >= 0x61 && rune <= 0x7a) ||
         (rune >= 0x41 && rune <= 0x5a);
-    return isAsciiWord ? _Script.ascii : _Script.other;
+    if (isAsciiWord) return _Script.letters;
+    if (rune < 0x80) return _Script.other;
+    return _letter.hasMatch(String.fromCharCode(rune))
+        ? _Script.letters
+        : _Script.other;
   }
+
+  static final _letter = RegExp(r'[\p{L}\p{M}\p{N}]', unicode: true);
 
   /// Whether [rune] is a Hangul syllable or jamo.
   static bool isHangul(int rune) =>
@@ -117,6 +125,7 @@ abstract final class TextSearch {
     for (final word in words(text)) {
       tokens.addAll(_variants(word, expandIrregular: true));
       tokens.addAll(_bigrams(word));
+      tokens.add(Accents.fold(word));
     }
     return tokens;
   }
@@ -146,4 +155,4 @@ abstract final class TextSearch {
 }
 
 /// The scripts [TextSearch] splits words by.
-enum _Script { hangul, kanaHan, ascii, other }
+enum _Script { hangul, kanaHan, letters, other }

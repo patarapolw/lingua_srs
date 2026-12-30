@@ -10,6 +10,7 @@ import '../models/sentence.dart';
 import '../models/vocab_item.dart';
 import '../providers/app_provider.dart';
 import '../services/audio/tts_text.dart';
+import '../services/search/accents.dart';
 import '../widgets/audio/audio_edit_fields.dart';
 import '../widgets/dialog_save_shortcuts.dart';
 import '../widgets/emphasis_text.dart';
@@ -356,10 +357,11 @@ class _SentencePoolViewState extends State<SentencePoolView> {
     final sentences = provider.activeSentences;
     final filtered = sentences.where((s) {
       if (_filter.isEmpty) return true;
-      final query = _filter.toLowerCase();
-      return s.targetText.toLowerCase().contains(query) ||
-          s.translationText.toLowerCase().contains(query) ||
-          s.notes.toLowerCase().contains(query);
+      return [
+        s.targetText,
+        s.translationText,
+        s.notes,
+      ].any((text) => Accents.contains(text, _filter));
     }).toList();
 
     // On a narrow screen the search box takes the whole width, so its hint is
