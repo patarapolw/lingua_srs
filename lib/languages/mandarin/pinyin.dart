@@ -2,7 +2,7 @@ import 'dart:math';
 
 import 'package:unorm_dart/unorm_dart.dart' as unorm;
 
-import '../reading_style.dart';
+import '../reading_part.dart';
 
 /// Pinyin written with tone numbers (`xue2sheng5`), as Pleco and CC-CEDICT
 /// write it, turned into pinyin with tone marks (`xuésheng`).
