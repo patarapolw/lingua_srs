@@ -232,6 +232,7 @@ mixin _SentencesArea on _AppProviderState {
     var changed = false;
     for (final lesson in _lessons) {
       final language = LanguageSupport.of(lesson.targetLanguage);
+      final meaning = LanguageSupport.of(lesson.meaningLanguage);
       for (final vocab in lesson.vocabularies) {
         final emphasis = vocab.sentenceEmphasis[sentence.id];
         if (emphasis == null) continue;
@@ -251,6 +252,8 @@ mixin _SentencesArea on _AppProviderState {
               Sentence.suggestEmphasis(
                 sentence.translationText,
                 vocab.translation,
+                meaning: meaning,
+                isVerb: vocab.isVerb,
               ),
         );
         if (carried == emphasis) continue;
@@ -536,11 +539,13 @@ mixin _SentencesArea on _AppProviderState {
   ) async {
     String? lessonId;
     var language = LanguageSupport.neutral;
+    var meaning = LanguageSupport.neutral;
     String? languageKey;
     for (final lesson in _lessons) {
       if (lesson.vocabularies.any((other) => identical(other, vocab))) {
         lessonId = lesson.id;
         language = LanguageSupport.of(lesson.targetLanguage);
+        meaning = LanguageSupport.of(lesson.meaningLanguage);
         languageKey = lesson.languageKey;
         break;
       }
@@ -580,6 +585,8 @@ mixin _SentencesArea on _AppProviderState {
               : Sentence.suggestEmphasis(
                   canonical.translationText,
                   vocab.translation,
+                  meaning: meaning,
+                  isVerb: vocab.isVerb,
                 ),
         );
       }

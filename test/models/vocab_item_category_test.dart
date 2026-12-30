@@ -61,6 +61,17 @@ void main() {
     });
   });
 
+  test('VocabItem.isVerb is true for verbs only, by any of its sections', () {
+    for (final category in ['verb', 'Verbs', 'passive verbs', 'suru verbs']) {
+      expect(VocabItem.isVerbCategory(category), isTrue, reason: category);
+    }
+    for (final category in ['adjectives', 'Adverbs', 'verbal nouns', '']) {
+      expect(VocabItem.isVerbCategory(category), isFalse, reason: category);
+    }
+    expect(wordIn('food', sectionPath: ['Verbs', 'food']).isVerb, isTrue);
+    expect(wordIn('food', sectionPath: ['food']).isVerb, isFalse);
+  });
+
   group('VocabItem card directions', () {
     test('a verb or adjective is reviewed from the meaning to the word', () {
       for (final pos in ['verbs', 'adjectives', 'passive verbs']) {

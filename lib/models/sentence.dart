@@ -118,15 +118,23 @@ class Sentence {
   /// translation: it is looked for whole, and when it isn't found, by its
   /// inflected forms ([LanguageSupport.inflectedForms]), as `먹어요` for
   /// `먹다` or `食べました` for `食べる`.
+  ///
+  /// For a translation, [meaning] is the language it is written in, when the
+  /// lesson says: it can find a meaning in other forms
+  /// ([LanguageSupport.senseForms]), as `went` for `to go`, or for `go` when
+  /// the word [isVerb]. Notes in brackets are left out of a translation's
+  /// meaning: `(coll.) to eat` is looked for as `to eat`.
   static String suggestEmphasis(
     String text,
     String vocabulary, {
     LanguageSupport? target,
+    LanguageSupport? meaning,
+    bool isVerb = false,
   }) {
     if (text.contains('**')) return text;
     final candidates = target != null
         ? [vocabulary.trim()]
-        : vocabulary
+        : _withoutNotes(vocabulary)
               .split(RegExp(r'[,;/]'))
               .map((candidate) => candidate.trim())
               .where((candidate) => candidate.isNotEmpty)
@@ -135,7 +143,13 @@ class Sentence {
     final ranges = <List<int>>[];
     for (final candidate in candidates) {
       if (candidate.isEmpty) continue;
-      for (final match in _placesOf(candidate, text, target)) {
+      for (final match in _placesOf(
+        candidate,
+        text,
+        target,
+        meaning: meaning,
+        isVerb: isVerb,
+      )) {
         ranges.add([match.start, match.end]);
       }
     }
@@ -162,6 +176,19 @@ class Sentence {
     }
     out.write(text.substring(cursor));
     return out.toString();
+  }
+
+  static final _notes = RegExp(r'\([^)]*\)|\[[^\]]*\]|（[^）]*）|［[^］]*］|【[^】]*】');
+
+  /// [meaning] without its notes in brackets, such as a dictionary's labels,
+  /// which can have commas too: `(coll., dated) to eat`. One that is nothing
+  /// but a note stays as it is.
+  static String _withoutNotes(String meaning) {
+    final rest = meaning
+        .replaceAll(_notes, ' ')
+        .replaceAll(RegExp(r'\s+'), ' ')
+        .trim();
+    return rest.isEmpty ? meaning : rest;
   }
 
   static final RegExp _emphasisPattern = RegExp(r'\*\*([^*]+)\*\*');
@@ -405,13 +432,31 @@ class Sentence {
   /// Where [word] is in [text]: as written ([WordPlaces.wholeIn]), else
   /// inflected by the rules of [language], else at the start of a longer word
   /// ([WordPlaces.startsOf]). Never inside one: `eau` is not in `beau`.
+  ///
+  /// Without a [language], [word] is a meaning in the language [meaning], and
+  /// is also looked for in its [LanguageSupport.senseForms].
   static List<Match> _placesOf(
     String word,
     String text,
-    LanguageSupport? language,
-  ) {
+    LanguageSupport? language, {
+    LanguageSupport? meaning,
+    bool isVerb = false,
+  }) {
     final whole = WordPlaces.wholeIn(text, word);
     if (whole.isNotEmpty) return whole;
+    final senseForms = language == null
+        ? meaning?.senseForms(word, isVerb: isVerb)
+        : null;
+    if (senseForms != null && senseForms.isNotEmpty) {
+      for (final forms in senseForms) {
+        final found = [
+          for (final form in forms) ...WordPlaces.wholeIn(text, form),
+        ];
+        if (found.isNotEmpty) return found;
+      }
+      // Not at the start of a longer word: "to go" is not in "to Google".
+      return const [];
+    }
     final inflected = [
       ...?language
           ?.inflectedForms(word)

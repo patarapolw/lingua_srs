@@ -16,7 +16,9 @@ import '../ai/ai_error_notice.dart';
 import 'vocab_edit_dialog.dart';
 
 /// Asks for the other senses of [vocab], saved in the lesson [lessonId] of
-/// [targetLanguage], and opens the one picked in the word editor.
+/// [targetLanguage], and opens the one picked in the word editor. Its
+/// meanings are written in [meaningLanguage], empty when the lesson doesn't
+/// say.
 ///
 /// When the editor closes, saved or not, the same senses are listed again,
 /// with those saved marked as added, until the learner closes the list or
@@ -27,6 +29,7 @@ Future<List<VocabItem>> showSplitOffSense(
   VocabItem vocab, {
   required String lessonId,
   required String targetLanguage,
+  required String meaningLanguage,
   Future<void> Function(VocabItem word)? afterSave,
 }) async {
   final provider = context.read<AppProvider>();
@@ -64,6 +67,8 @@ Future<List<VocabItem>> showSplitOffSense(
       draftExamples: NewWordSuggestions.draftExamples(
         sense,
         targetLanguage: targetLanguage,
+        meaningLanguage: meaningLanguage,
+        isVerb: word.isVerb,
         lessonId: lessonId,
       ),
       splitSuggestion: sense,

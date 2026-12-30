@@ -358,13 +358,17 @@ class NewWordSuggestions {
   /// The new example sentences of [suggestion], as drafts for the word
   /// editor to add to the Sentence Pool on Save: their text keeps the
   /// word's `**` marking, suggested when the AI left it out, and their
-  /// notes say an AI suggested them.
+  /// notes say an AI suggested them. [isVerb] is whether the new word is a
+  /// verb ([VocabItem.isVerb]).
   static List<Sentence> draftExamples(
     NewWordSuggestion suggestion, {
     required String targetLanguage,
+    required String meaningLanguage,
+    required bool isVerb,
     String? lessonId,
   }) {
     final language = LanguageSupport.of(targetLanguage);
+    final meaning = LanguageSupport.of(meaningLanguage);
     return [
       for (final (:sentence, :emphasis) in suggestion.newExamples)
         Sentence(
@@ -380,6 +384,8 @@ class NewWordSuggestions {
               : Sentence.suggestEmphasis(
                   sentence.translationText,
                   suggestion.meaning,
+                  meaning: meaning,
+                  isVerb: isVerb,
                 ),
           audioUrl: sentence.audioUrl,
           ttsText: sentence.ttsText,
