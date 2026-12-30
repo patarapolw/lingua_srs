@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lingua_srs/languages/japanese/jmdict/jmdict_data.dart';
@@ -119,6 +120,25 @@ void main() {
 
     await tester.tap(find.text('Remove'));
     await work(tester, () => shows(downloadButton));
+  });
+
+  testWidgets('Update takes a file of the same date made another way, once', (
+    tester,
+  ) async {
+    // As with its words in a better order.
+    final better = jmdictFile(jmdictSample.$2.reversed.toList());
+    final store = MemoryJmdictStore(kept: jmdictSampleFile(), offered: better);
+    JmdictStore.instance = store;
+    await openPage(tester, const Size(360, 640));
+    await work(tester, () => shows(version));
+
+    await tester.tap(find.text('Update'));
+    await work(tester, () => listEquals(store.kept, better));
+    expect(find.text('JMdict is up to date.'), findsNothing);
+
+    await tester.tap(find.text('Update'));
+    await work(tester, () => shows(find.text('JMdict is up to date.')));
+    expect(store.kept, better);
   });
 
   testWidgets('a damaged file can be downloaded again', (tester) async {
