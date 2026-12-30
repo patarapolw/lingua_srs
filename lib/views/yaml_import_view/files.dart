@@ -376,6 +376,7 @@ Future<MarkdownDirectoryResult> _parsePickedMarkdownSourcesInBackground(
   Map<String, String> languages = const {},
   Map<String, Map<String, WordFill>> fills = const {},
   String? exportLanguage,
+  PlecoPlaces plecoPlaces = PlecoPlaces.none,
 }) => PerfLog.time(
   'import.read',
   () => _inBackground(
@@ -386,6 +387,7 @@ Future<MarkdownDirectoryResult> _parsePickedMarkdownSourcesInBackground(
       languages: languages,
       fills: fills,
       exportLanguage: exportLanguage,
+      plecoPlaces: plecoPlaces,
     ),
   ),
   always: true,
@@ -411,7 +413,8 @@ Set<String> _lessonlessFiles(
 /// unless its source key is in [reimport]. [languages] gives the language,
 /// by source key, of files that don't say or show their own, and
 /// [exportLanguage] the one the import screen shows, which says the region
-/// of another app's export. [fills] gives, by source key, what a dictionary
+/// of another app's export. [plecoPlaces] is where the words of Pleco exports
+/// imported before are, so that they stay in their lessons. [fills] gives, by source key, what a dictionary
 /// has for a file's words without a meaning
 /// ([YamlParserService.parseLessonYaml]).
 MarkdownDirectoryResult parsePickedMarkdownSources(
@@ -421,6 +424,7 @@ MarkdownDirectoryResult parsePickedMarkdownSources(
   Map<String, String> languages = const {},
   Map<String, Map<String, WordFill>> fills = const {},
   String? exportLanguage,
+  PlecoPlaces plecoPlaces = PlecoPlaces.none,
 }) {
   final unknownLanguage = <UnknownLanguageFile>[];
   final scriptLanguage = <ScriptLanguageFile>[];
@@ -582,6 +586,7 @@ MarkdownDirectoryResult parsePickedMarkdownSources(
             text,
             language: exportLanguage,
             onLeftOut: (count) => withoutCantonese += count,
+            places: plecoPlaces,
           ),
           plecoSourceKey,
         );
@@ -593,6 +598,7 @@ MarkdownDirectoryResult parsePickedMarkdownSources(
             utf8.decode(source.bytes),
             language: exportLanguage,
             onLeftOut: (count) => withoutCantonese += count,
+            places: plecoPlaces,
           ),
           plecoTextSourceKey,
         );

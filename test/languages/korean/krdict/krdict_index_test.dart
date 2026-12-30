@@ -35,7 +35,7 @@ void main() {
     expect(words({}), isEmpty);
   });
 
-  test('beginner words first, then by level, in krdict\'s order', () {
+  test('beginner words first, then by level, in the file\'s order', () {
     expect(words({'partOfSpeech:명사'}), [
       '학생',
       '음식',

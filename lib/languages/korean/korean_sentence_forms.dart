@@ -1,5 +1,5 @@
 import '../word_in_sentence.dart';
-import 'korean_text_search.dart';
+import 'hangul_text.dart';
 
 /// Finds a Korean word in a sentence, from the start of a spaced word: a
 /// noun with its particles or the copula (`학교` in `학교에서는`), and a `-다`
@@ -73,7 +73,7 @@ abstract final class KoreanSentenceForms {
   /// whether it ends in a consonant: 나이 isn't 나 with 이, which only
   /// follows a consonant.
   static String _particlesOf(String word, {required bool single}) {
-    final last = KoreanTextSearch.decompose(word.substring(word.length - 1));
+    final last = HangulSyllable.decompose(word.substring(word.length - 1));
     final one = single && word.runes.length == 1;
     // Unknown for a word that doesn't end in Hangul (學生, SNS): any.
     final consonant = last == null || last[2] != 0;
@@ -162,13 +162,13 @@ abstract final class KoreanSentenceForms {
     if (stem == '이') return const {};
     final head = stem.substring(0, stem.length - 1);
     final last = stem.substring(stem.length - 1);
-    final [initial, medial, tail] = KoreanTextSearch.decompose(last)!;
+    final [initial, medial, tail] = HangulSyllable.decompose(last)!;
     String withTail(String text, int tail) {
-      final [i, m, _] = KoreanTextSearch.decompose(
+      final [i, m, _] = HangulSyllable.decompose(
         text.substring(text.length - 1),
       )!;
       return text.substring(0, text.length - 1) +
-          KoreanTextSearch.compose(i, m, tail);
+          HangulSyllable.compose(i, m, tail);
     }
 
     final one = stem.length == 1 && !phrase;
@@ -195,7 +195,7 @@ abstract final class KoreanSentenceForms {
     const conditional = '면(?:서|요)?|려고요?|려면|러|며';
     const honorific = '니|니까요?|세요|셔요?|셨[가-힣]*|시(?:고|는|면|지만)|십니[다까]|십시오';
     void addVowelBase(String base) {
-      final vowel = KoreanTextSearch.decompose(
+      final vowel = HangulSyllable.decompose(
         base.substring(base.length - 1),
       )![1];
       // 잘, 한, 산 are other words; 큰 and 쓸 aren't.
@@ -255,7 +255,7 @@ abstract final class KoreanSentenceForms {
       add(dropped, ['$conditional|$honorific']);
       addVowelBase(dropped);
       final joined = {0: 1, 2: 3, 4: 1, 6: 7}[medial]!;
-      addInfinitive('$head${KoreanTextSearch.compose(initial, joined, 0)}');
+      addInfinitive('$head${HangulSyllable.compose(initial, joined, 0)}');
     } else {
       final base = tail == _t.d && _irregularD.contains(last)
           ? withTail(stem, _t.l) // 들으면, 들어요
@@ -278,13 +278,13 @@ abstract final class KoreanSentenceForms {
   /// are two: 봐 and 보아.
   static List<String> _openInfinitives(String head, int initial, int medial) {
     String syllable(int medial, [int tail = 0]) =>
-        KoreanTextSearch.compose(initial, medial, tail);
+        HangulSyllable.compose(initial, medial, tail);
     final stem = '$head${syllable(medial)}';
     if (stem.endsWith('하')) return ['$head해', '$head하여'];
     if (medial == _m.eu) {
       final previous = head.isEmpty
           ? null
-          : KoreanTextSearch.decompose(head.substring(head.length - 1));
+          : HangulSyllable.decompose(head.substring(head.length - 1));
       final bright =
           previous != null && (previous[1] == _m.a || previous[1] == _m.o);
       final joined = '$head${syllable(bright ? _m.a : _m.eo)}';
@@ -295,7 +295,7 @@ abstract final class KoreanSentenceForms {
       if (const ['따르', '치르', '들르'].any(stem.endsWith)) return [joined];
       return [
         '${head.substring(0, head.length - 1)}'
-            '${KoreanTextSearch.compose(previous[0], previous[1], _t.l)}'
+            '${HangulSyllable.compose(previous[0], previous[1], _t.l)}'
             '${bright ? '라' : '러'}',
         if (const ['이르', '푸르'].any(stem.endsWith)) '$stem러',
       ];

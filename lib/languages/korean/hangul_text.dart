@@ -38,3 +38,25 @@ const _tCount = 28;
 const _sCount = _lCount * _vCount * _tCount;
 
 bool _isJamo(int rune) => rune >= 0x1100 && rune <= 0x11FF;
+
+/// A whole Hangul syllable as the places of its jamo, for the rules of
+/// endings and particles.
+abstract final class HangulSyllable {
+  /// The jamo indices (initial, medial, final) of [ch], a Hangul syllable, or
+  /// null when it isn't one.
+  static List<int>? decompose(String ch) {
+    final place = ch.runes.first - _sBase;
+    if (place < 0 || place >= _sCount) return null;
+    return [
+      place ~/ (_vCount * _tCount),
+      place % (_vCount * _tCount) ~/ _tCount,
+      place % _tCount,
+    ];
+  }
+
+  /// The syllable of three jamo indices, as [decompose] gives them.
+  static String compose(int initial, int medial, int tail) =>
+      String.fromCharCode(
+        _sBase + (initial * _vCount + medial) * _tCount + tail,
+      );
+}

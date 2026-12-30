@@ -122,8 +122,8 @@ class KrdictEntry {
 }
 
 /// How early learners meet a word, from krdict's learner level: beginner,
-/// intermediate, advanced, then the rest. Words of one level keep krdict's
-/// order, which is alphabetical.
+/// intermediate, advanced, then the rest. Words of one level keep the file's
+/// order, in which `KrdictOrder` puts the common ones first.
 abstract final class KrdictRank {
   static const unranked = 3;
 
@@ -187,6 +187,18 @@ abstract final class KrdictFormat {
             [sense.korean, sense.english, sense.glosses, sense.examples],
         ],
     ]);
+  }
+
+  /// Reads the whole file, which [encode] wrote.
+  static (KrdictHeader, List<KrdictEntry>) decode(Iterable<String> lines) {
+    final header = KrdictFormat.header(lines.first);
+    return (
+      header,
+      [
+        for (final line in lines.skip(1))
+          for (final row in DictionaryFile.rows(line)) entry(row, header.tags),
+      ],
+    );
   }
 
   /// Throws a [FormatException] for a file of another format.

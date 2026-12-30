@@ -56,6 +56,11 @@ Flutter app (Dart, `provider` state management). See [README.md](README.md) for 
   - **`docs/features/languages.md`** has the details: how it works, with examples.
   - **`docs/your-language.md`** is for learners of any language: what each has today, how to start, and what their feedback can tell. Update its table when a language gains something. Take out a question there once it is answered, and add one when only a learner could tell what is right. Keep plans, issue numbers other than #12's link, and code names out of it, and don't write what the maintainer studies or thinks without asking.
   - A new dictionary is also credited in `lib/views/dictionary_sources_view.dart`, in the words its licence asks for.
+- When you write language content or a list of words into the code (names, translations, irregular
+  forms, exceptions), or change what AI adds when asked, update `docs/ai-content.md` in the same PR.
+  List it even when it is never shown and only corrects a search, a count or an order. Say where it
+  is seen, and what goes wrong if it is wrong. Never write a list of what words mean, how they are
+  read or how common they are: that page promises there is none.
 - In Markdown files, wrap prose at 100 columns in new pages and paragraphs you rewrite; tables, code blocks and lines that can't break (a long URL) stay as they are. Never force a line break (two trailing spaces or `\`): start a paragraph or a list. In `docs/`, name the language of every code block (`sh`, `json`, or `text` for none): without one the website shows it unstyled, and a long line makes the page scroll sideways on a phone. `docs_test.dart` checks it. In issue and PR bodies and comments, write one line per paragraph, since GitHub shows every newline there.
 - Run `flutter test test/repo/docs_test.dart` before committing any edit to `README.md`,
   `AGENTS.md` or `docs/`, even when nothing else changed. It takes seconds, and checks much more than

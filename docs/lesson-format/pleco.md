@@ -46,8 +46,16 @@ Each category in Pleco becomes a lesson, in the same folders as in Pleco. Cards 
 are in *Uncategorized*. A card in two categories is in both lessons, and shares its progress.
 
 A category of more than 100 cards becomes a folder of lessons with 100 cards each, such as *Level
-7-9 (1–100)*, in Pleco's order. To sort them by how ready the words are to learn, use [Regroup
+7-9 (1–100)*. To sort them by how ready the words are to learn, use [Regroup
 words](../features/adding-lessons.md#regroup-words).
+
+The common words come first, since Pleco's own order is mostly alphabetical:
+
+- A word goes earlier the more other words in the export have it in their example sentences. A word
+  of one character counts only where the pinyin has it on its own, so 经 doesn't count in 经济.
+- Of words used as much, those with more examples of their own come first, then Pleco's order.
+- It uses no list of common words, and is a guess: a rare word can still come early. An export
+  without definitions stays in Pleco's order.
 
 ### Words
 
@@ -85,6 +93,10 @@ later are taken only for cards that you haven't reviewed in the app since.
 
 Import a later export the same way. Lessons without changes are skipped, and the others are updated.
 
+- **Words stay in the lessons they are in**, also in folders imported before common words came first.
+  Cards new to a category go in its last lesson, then in new ones. To get the new order, delete the
+  folder and import again: your progress in the app goes with it, and only Pleco's comes back.
+- **A word you deleted** from a lesson can come back in the last lesson of its category.
 - **Your cards** stay as you turned them on or off. One exception: a new English ➔ Chinese card that
   has no meaning or sentence to show is turned off, if the word has another card on.
 - **Regrouped folders:** words are updated where they are now, and new ones go in the lesson
