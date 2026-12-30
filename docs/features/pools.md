@@ -27,6 +27,23 @@ the word.
 Bold (`**`) marks what is blanked out on a card. It belongs to the word, not the sentence, so each
 word can mark a different part.
 
+When you link a sentence to a word, or open an example with nothing bold, the app suggests the bold
+parts. In the translation it looks for the word's meaning as it is written. If the lesson's meanings
+are in English (`meaning: en`), a meaning that starts with *to*, *a* or *the* is also found without
+it, and in other forms. For a word whose part of speech is `verbs`, a meaning without *to* is found
+in other forms too:
+
+| Meaning | Translation |
+| --- | --- |
+| to go | I **go** home. |
+| to go | I **went** home. |
+| go (a verb) | I **went** home. |
+| a dog | The **dogs** bark. |
+
+Notes in brackets are left out, in any language: *(coll.) to eat* is looked for as *to eat*.
+
+You can change the bold part in the word's editor.
+
 ### Adding a sentence to a word
 
 In the word's editor, choose an example from the pool, or create a new one. The search starts with

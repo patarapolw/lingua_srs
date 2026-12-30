@@ -448,6 +448,15 @@ class LanguageSupport {
   /// and "Pretty!" are the same sense. By default the sense as it is.
   String senseCore(String sense) => sense;
 
+  /// Other ways one [sense] of a meaning written in this language is found
+  /// in the translation of an example that doesn't have it as written, the
+  /// closest first: only the first group with a form in the translation
+  /// counts. For English, "to go" is found as "go", or else as "went". Empty
+  /// when the sense has no other forms. [isVerb] is whether the word is known
+  /// to be a verb: then "go" is found as "went" too.
+  List<List<String>> senseForms(String sense, {bool isVerb = false}) =>
+      const [];
+
   /// The form a bare `漢字` label or table column stands for: `hanja` in
   /// Korean, `kanji` in Japanese. Null when the language doesn't say.
   String? get hanCharactersForm => null;

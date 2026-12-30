@@ -4,10 +4,41 @@ import 'package:lingua_srs/models/vocab_item.dart';
 import 'package:lingua_srs/providers/app_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../../support/lesson_yaml.dart';
 import '../../support/unit_test_storage.dart';
 
 void main() {
   setUpUnitTestStorage();
+
+  test('the translation is marked by the lesson\'s meaning language, in an '
+      'example AI suggested and after its text is edited', () async {
+    SharedPreferences.setMockInitialValues({
+      'lingua_srs_windows_legacy_migration_complete': true,
+    });
+    final provider = AppProvider();
+    addTearDown(provider.dispose);
+    for (var attempt = 0; attempt < 100 && provider.isLoading; attempt++) {
+      await Future<void>.delayed(const Duration(milliseconds: 10));
+    }
+    final lesson = await provider.importYaml(
+      lessonOfWords('L', 'ja', {
+        'verbs': [('行く', 'いく', 'go')],
+      }),
+    );
+    final word = lesson.vocabularies.single;
+
+    final added = await provider.addSuggestedExamples(word, [
+      (
+        sentence: Sentence(targetText: '家に行った', translationText: 'I went home'),
+        emphasis: const SentenceEmphasis(target: '', translation: ''),
+      ),
+    ]);
+    expect(word.translationTextFor(added.single), 'I **went** home');
+
+    added.single.translationText = 'She goes home';
+    await provider.updateSentenceInPool(added.single);
+    expect(word.translationTextFor(added.single), 'She **goes** home');
+  });
 
   group('AppProvider.getSentenceById', () {
     late AppProvider provider;

@@ -8,7 +8,7 @@ lingua_srs/
 │   ├── languages/                     # What each language does differently; language_support.dart looks them up by code, note_formats.dart shows notes kept in another app's format
 │   │   ├── cantonese/                 # Cantonese (yue, zh-HK, zh-MO): Jyutping readings, on top of Mandarin's support
 │   │   │   └── wiktionary/            # How Wiktionary's Cantonese words are read, on top of Mandarin's
-│   │   ├── english/                   # English meanings: full-text search, senses compared without "to" or articles
+│   │   ├── english/                   # English meanings: full-text search, senses compared without "to" or articles, and found in a translation as "went" for "to go"
 │   │   ├── japanese/                  # Kana readings, kanji of words written in kana, conjugated verbs and い-adjectives
 │   │   │   └── jmdict/                # The JMdict dictionary: its file, its tags and the lessons made from them
 │   │   ├── korean/                    # Hanja, stems for search, forms of a word, AI chat questions, romanization and IPA

@@ -9,6 +9,7 @@ import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
 import '../languages/language_support.dart';
+import '../languages/noun_gender.dart';
 import '../languages/reading_check.dart';
 import '../languages/reading_input.dart';
 import '../models/review_log_entry.dart';

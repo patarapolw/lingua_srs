@@ -477,6 +477,12 @@ class VocabItem {
     return lower.contains('verb') || lower.contains('adjective');
   }
 
+  /// Whether [category] says the word is a verb, as `verbs`, `Verb` and
+  /// `passive verbs` do, but not `adverbs` or `verbal nouns`.
+  static bool isVerbCategory(String category) => _verb.hasMatch(category);
+
+  static final _verb = RegExp(r'\bverbs?\b', caseSensitive: false);
+
   /// This word's reading and other forms by [VocabSource.formFields] name.
   String formOf(String field) => switch (field) {
     VocabSource.readingField => reading,
@@ -653,6 +659,9 @@ class VocabItem {
     for (final label in {pos, ...effectiveSectionPath})
       if (label.trim().isNotEmpty) label,
   ];
+
+  /// Whether one of [categoryLabels] says this word is a verb.
+  bool get isVerb => categoryLabels.any(isVerbCategory);
 
   Map<String, dynamic> toJson() => {
     'id': id,

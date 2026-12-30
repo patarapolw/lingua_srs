@@ -1434,6 +1434,7 @@ class _VocabEditDialogState extends State<VocabEditDialog>
       widget.vocab,
       lessonId: lessonId,
       targetLanguage: lesson?.targetLanguage ?? '',
+      meaningLanguage: lesson?.meaningLanguage ?? '',
       afterSave: (word) => _offerUpdate(word.id),
     );
     if (added.isEmpty || !mounted) return;
@@ -1605,7 +1606,12 @@ class _VocabEditDialogState extends State<VocabEditDialog>
       ),
     );
     final translationCtrl = TextEditingController(
-      text: Sentence.suggestEmphasis(translation, _translationCtrl.text),
+      text: Sentence.suggestEmphasis(
+        translation,
+        _translationCtrl.text,
+        meaning: _meaningLanguage(context.read<AppProvider>()),
+        isVerb: _isVerb,
+      ),
     );
     final result = await showDialog<({String target, String translation})>(
       context: context,
@@ -2383,9 +2389,10 @@ class _VocabEditDialogState extends State<VocabEditDialog>
   }
 
   /// The word's lesson, or null when it isn't found.
-  Lesson? _lesson(BuildContext context) => context
-      .read<AppProvider>()
-      .lessons
+  Lesson? _lesson(BuildContext context) =>
+      _lessonIn(context.read<AppProvider>());
+
+  Lesson? _lessonIn(AppProvider provider) => provider.lessons
       .where((lesson) => lesson.id == widget.lessonId)
       .firstOrNull;
 
@@ -2396,12 +2403,22 @@ class _VocabEditDialogState extends State<VocabEditDialog>
 
   /// The rules of this word's lesson's language; neutral when the lesson
   /// isn't found.
-  LanguageSupport _language(AppProvider provider) => LanguageSupport.of(
-    provider.lessons
-        .where((lesson) => lesson.id == widget.lessonId)
-        .firstOrNull
-        ?.targetLanguage,
-  );
+  LanguageSupport _language(AppProvider provider) =>
+      LanguageSupport.of(_lessonIn(provider)?.targetLanguage);
+
+  /// Whether the word is a verb, by the part of speech typed, or while that
+  /// is as saved, also by the word's sections.
+  bool get _isVerb {
+    final pos = _posCtrl.text.trim();
+    return pos == widget.vocab.pos.trim()
+        ? widget.vocab.isVerb
+        : VocabItem.isVerbCategory(pos);
+  }
+
+  /// The rules of the language this word's meaning is written in; neutral
+  /// when the lesson isn't found or doesn't say.
+  LanguageSupport _meaningLanguage(AppProvider provider) =>
+      LanguageSupport.of(_lessonIn(provider)?.meaningLanguage);
 
   /// Fields for how the word is read and otherwise written, shown on the back
   /// of its cards. Which ones are offered depends on the lesson's language:
@@ -2720,6 +2737,7 @@ class _VocabEditDialogState extends State<VocabEditDialog>
     widget.vocab.jyutping = _jyutpingCtrl.text.trim();
     widget.vocab.zhuyin = _zhuyinCtrl.text.trim();
     widget.vocab.variants = _variantsCtrl.text.trim();
+    final isVerb = _isVerb;
     widget.vocab.pos = _posCtrl.text.trim();
     widget.vocab.audioUrl = _audioCtrl.text.trim().isEmpty
         ? null
@@ -2747,6 +2765,8 @@ class _VocabEditDialogState extends State<VocabEditDialog>
         translation: Sentence.suggestEmphasis(
           sentence.translationText,
           widget.vocab.translation,
+          meaning: _meaningLanguage(provider),
+          isVerb: isVerb,
         ),
       );
     }

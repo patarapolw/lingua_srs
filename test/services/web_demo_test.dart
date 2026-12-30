@@ -26,6 +26,10 @@ import '../support/secret_storage_mock.dart';
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   setUp(setUpSecretStorage);
+  // rootBundle keeps the future of each asset it has read. One first read in a
+  // testWidgets calls back in that test's fake-async zone, which nothing runs
+  // once the test ends, so a later test awaiting it would hang.
+  setUp(rootBundle.clear);
   keepLibraryInPreferences();
   tearDown(() {
     WebDemo.debugEnabled = null;

@@ -813,6 +813,50 @@ void main() {
       await tester.pump(const Duration(seconds: 1));
     });
 
+    for (final meaning in ['to go', 'go', '(coll.) to go']) {
+      testWidgets('the verb "$meaning" is suggested in the translation, '
+          'opened or only linked', (tester) async {
+        final (provider, draft) = await openAdd(
+          tester,
+          pool: [
+            Sentence(
+              targetText: '来年京都に行く',
+              translationText: 'I am going to Kyoto',
+            ),
+          ],
+        );
+        await fill(
+          tester,
+          word: '行く',
+          reading: 'いく',
+          meaning: meaning,
+          pos: 'Verbs',
+        );
+        await tester.tap(find.byType(CheckboxListTile));
+        await tester.pump();
+
+        await tester.tap(exampleTile());
+        await tester.pumpAndSettle();
+        expect(find.text('I am **going** to Kyoto'), findsOneWidget);
+        await tester.tap(
+          find.descendant(
+            of: find.byType(AlertDialog),
+            matching: find.text('Cancel'),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        await saveAndWait(tester);
+        final pooled = provider.sentences.firstWhere(
+          (s) => s.translationText == 'I am going to Kyoto',
+        );
+        expect(draft.translationTextFor(pooled), 'I am **going** to Kyoto');
+
+        // _disposeAfterRouteExit keeps a 1s timer for the closed dialog.
+        await tester.pump(const Duration(seconds: 1));
+      });
+    }
+
     testWidgets('cancelling the example editor leaves the sentence alone', (
       tester,
     ) async {
