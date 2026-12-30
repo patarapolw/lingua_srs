@@ -568,9 +568,8 @@ String? _emphasizeWord(
       '${sentence.substring(0, at)}**${sentence.substring(at, end)}**'
       '${sentence.substring(end)}';
   for (final candidate in candidates) {
-    final at = sentence.toLowerCase().indexOf(candidate.toLowerCase());
-    if (at == -1) continue;
-    return mark(at, at + candidate.length);
+    final place = WordPlaces.wholeIn(sentence, candidate).firstOrNull;
+    if (place != null) return mark(place.start, place.end);
   }
   // Conjugated: 食べました for 食べる, or for its kana reading たべる.
   for (final form in forms) {
@@ -580,6 +579,11 @@ String? _emphasizeWord(
         .where((match) => match.end > match.start)
         .firstOrNull;
     if (match != null) return mark(match.start, match.end);
+  }
+  // The start of a longer word: `cat` in `cats`.
+  for (final form in forms) {
+    final place = WordPlaces.startsOf(sentence, form).firstOrNull;
+    if (place != null) return mark(place.start, place.end);
   }
   return null;
 }

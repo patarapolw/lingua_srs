@@ -8,6 +8,9 @@ shows those of the language picked at the top.
   <img src="../images/phone-sentences.png" alt="Sentence Pool on a phone, with each sentence and its translation" width="31%">
 </p>
 
+Accents can be left out when you search either pool: *ecole* finds *école*. If you type them, they
+count: *pêche* doesn't find *péché*.
+
 ## Sentence Pool
 
 The Sentence Pool has the sentences of all your lessons. Search them by their text, translation or

@@ -139,4 +139,19 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Edit Sentence'), findsOneWidget);
   });
+
+  testWidgets('a search without accents finds words with them', (tester) async {
+    final provider = AppProvider();
+    addTearDown(provider.dispose);
+    await showPool(tester, provider, [
+      Sentence(targetText: "L'école est fermée", translationText: 'closed'),
+      Sentence(targetText: 'Il fait beau', translationText: 'nice weather'),
+    ]);
+
+    await tester.enterText(find.byType(TextField).first, 'Ecole');
+    await tester.pumpAndSettle();
+
+    expect(find.textContaining('fermée', findRichText: true), findsOneWidget);
+    expect(find.textContaining('beau', findRichText: true), findsNothing);
+  });
 }
