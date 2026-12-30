@@ -12,6 +12,7 @@ library;
 import 'dart:math';
 
 import '../../models/lesson.dart';
+import '../../models/sentence.dart';
 import '../dictionary/dictionary_file.dart';
 import '../dictionary/word_fill.dart';
 
@@ -122,4 +123,10 @@ abstract final class DictionaryLessons {
     }
     return kept.join('; ');
   }
+
+  /// [translation], an example's, with the word's [meaning] in bold wherever
+  /// it has it, as the word's editor suggests when the example is opened
+  /// there. A dictionary marks the word only in the sentence itself.
+  static String exampleMeaning(String translation, String meaning) =>
+      Sentence.suggestEmphasis(translation, meaning);
 }

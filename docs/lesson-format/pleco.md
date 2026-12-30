@@ -57,7 +57,8 @@ words](../features/adding-lessons.md#regroup-words).
   edit the notes, you see it as text in a block that starts with ` ```pleco `.
 - **Other form:** the traditional or simplified form is on the card too, if it differs.
 - **Example sentences:** those in the definition that have the word in them. Their characters are as
-  Pleco has them.
+  Pleco has them. The word is in bold, and so is its meaning in the translation, if the translation
+  has it in the same words.
 - **No definition:** the word is imported without a meaning, for you to fill in. The app names these
   words before you import.
 

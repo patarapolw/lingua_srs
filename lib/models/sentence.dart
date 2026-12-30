@@ -111,7 +111,9 @@ class Sentence {
   /// Wraps [vocabulary] in `**` for every place it appears in [text]. A
   /// translation may list several meanings (`a, b` or `a/b`); each one found is
   /// emphasized, so a sentence can end up with several segments. Text that
-  /// already has `**` is returned unchanged.
+  /// already has `**` is returned unchanged. A meaning is found only as a whole
+  /// word or its plural in `s`, not inside another word (`at` in `that`);
+  /// scripts written without spaces have no such edges to go by.
   ///
   /// With [target], [vocabulary] is a word of that language rather than a
   /// translation: it is looked for whole, and when it isn't found, by its
@@ -134,10 +136,12 @@ class Sentence {
     final ranges = <List<int>>[];
     for (final candidate in candidates) {
       if (candidate.isEmpty) continue;
-      var matches = RegExp(
-        RegExp.escape(candidate),
-        caseSensitive: false,
-      ).allMatches(text).toList();
+      var matches =
+          (target == null
+                  ? _wholeWord(candidate)
+                  : RegExp(RegExp.escape(candidate), caseSensitive: false))
+              .allMatches(text)
+              .toList();
       if (matches.isEmpty && target != null) {
         final inflected = target.inflectedForms(candidate);
         if (inflected == null) continue;
@@ -173,6 +177,29 @@ class Sentence {
     }
     out.write(text.substring(cursor));
     return out.toString();
+  }
+
+  /// Finds [meaning] where no letter of an alphabet touches it. Only
+  /// alphabets are looked at: Chinese, say, has no spaces between words, and
+  /// Korean joins particles to them. A short word takes no plural, or `a`
+  /// would be found in `as`.
+  static RegExp _wholeWord(String meaning) {
+    const letter = r'[\p{Script=Latin}\p{Script=Cyrillic}\p{Script=Greek}]';
+    final plural = RegExp('$letter{3}\$', unicode: true).hasMatch(meaning)
+        ? '(?:e?s)?'
+        : '';
+    // An edge that is no letter itself, as in `(coll.)`, touches nothing.
+    final before = RegExp('^$letter', unicode: true).hasMatch(meaning)
+        ? '(?<!$letter)'
+        : '';
+    final after = RegExp('$letter\$', unicode: true).hasMatch(meaning)
+        ? '(?!$letter)'
+        : '';
+    return RegExp(
+      '$before${RegExp.escape(meaning)}$plural$after',
+      caseSensitive: false,
+      unicode: true,
+    );
   }
 
   static final RegExp _emphasisPattern = RegExp(r'\*\*([^*]+)\*\*');

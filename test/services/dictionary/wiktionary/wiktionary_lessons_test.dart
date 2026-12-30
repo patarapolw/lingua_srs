@@ -92,6 +92,27 @@ void main() {
     expect(entries.single.senses.single.tags, ['partOfSpeech:verb']);
   });
 
+  test('an example has the meaning in bold in its translation too', () {
+    final (header, entries) = readWiktionary([
+      wordEntry('es', 'perro', 'noun', [
+        {
+          'glosses': ['dog'],
+          'examples': [wordExample('El perro ladra.', 'The dog barks.')],
+        },
+      ]),
+    ], WiktionaryWordsJson('es'));
+    final read = parse(
+      WiktionaryLessons(WiktionaryLanguage.others['es']!, 'es'),
+      entries,
+      header,
+    );
+    final word = read.lesson.vocabularies.single;
+    final sentence = read.sentences.single;
+    expect(sentence.translationText, 'The dog barks.');
+    expect(word.targetTextFor(sentence), 'El **perro** ladra.');
+    expect(word.translationTextFor(sentence), 'The **dog** barks.');
+  });
+
   test('Russian words show their stress as the reading', () {
     final (header, entries) = readWiktionary([
       wordEntry(

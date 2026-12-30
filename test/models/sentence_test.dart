@@ -50,6 +50,24 @@ void main() {
       );
     });
 
+    test('suggestEmphasis finds a meaning only as a whole word', () {
+      String suggest(String text, String meaning) =>
+          Sentence.suggestEmphasis(text, meaning);
+
+      expect(
+        suggest('That cat is at home', 'at; in'),
+        'That cat is **at** home',
+      );
+      expect(suggest('Because of an article', 'be, art'), isNot(contains('*')));
+      expect(suggest('As a rule', 'a'), 'As **a** rule');
+      expect(suggest('Two apples', 'apple'), 'Two **apples**');
+      expect(suggest('Très étroit, été', 'tr, t'), isNot(contains('*')));
+      expect(suggest('Wait (please)!', '(please)'), 'Wait **(please)**!');
+      // No spaces between words, or particles joined to them.
+      expect(suggest('我吃苹果', '苹果'), '我吃**苹果**');
+      expect(suggest('사과를 먹어요', '사과'), '**사과**를 먹어요');
+    });
+
     test('suggestEmphasis merges overlaps and keeps existing emphasis', () {
       expect(
         Sentence.suggestEmphasis('an abc here', 'ab, abc'),

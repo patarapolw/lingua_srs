@@ -89,6 +89,43 @@ void main() {
     expect(lessons({'food'}).single.vocabularies.first.sentenceIds, isEmpty);
   });
 
+  test('has the meaning in bold in an example\'s translation too', () {
+    const dog = JmdictEntry(
+      id: 9002,
+      kanji: '犬',
+      kana: 'いぬ',
+      rank: JmdictRank.unmarked,
+      senses: [
+        JmdictSense(
+          tags: ['n'],
+          glosses: ['dog'],
+          examples: [
+            JmdictExample(
+              tatoeba: 102,
+              word: '犬',
+              japanese: '犬が好きです。',
+              english: 'I like dogs.',
+            ),
+          ],
+        ),
+      ],
+    );
+    final file = JmdictLessons.write(
+      [(dog, dog.senses.single)],
+      path: const ['JMdict'],
+      first: 1,
+      perLesson: 20,
+      tags: tags,
+    ).single;
+    final parsed = YamlParserService.parseLessonYaml(file.contents);
+    expect(
+      parsed.lesson.vocabularies.single.translationTextFor(
+        parsed.sentences.single,
+      ),
+      'I like **dogs**.',
+    );
+  });
+
   test('keeps a meaning short, as every dictionary, the rest in the notes', () {
     const long = JmdictEntry(
       id: 9001,

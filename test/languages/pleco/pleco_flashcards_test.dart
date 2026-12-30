@@ -363,7 +363,7 @@ void main() {
       expect(meaning.length, lessThanOrEqualTo(PlecoDefinition.meaningLength));
     });
 
-    test('examples are the word in **, and their English', () {
+    test('examples have the word in **, and its meaning in their English', () {
       final entry = _only(
         one(
           '和',
@@ -375,8 +375,8 @@ void main() {
 
       expect(entry['meaning'], 'and');
       expect(entry['examples'], [
-        {'target': '我**和**你', 'meaning': 'you and me'},
-        {'target': '老师**和**学生', 'meaning': 'teachers and students'},
+        {'target': '我**和**你', 'meaning': 'you **and** me'},
+        {'target': '老师**和**学生', 'meaning': 'teachers **and** students'},
       ]);
     });
 

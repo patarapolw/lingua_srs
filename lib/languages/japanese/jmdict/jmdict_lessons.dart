@@ -270,14 +270,22 @@ abstract final class JmdictLessons {
                 example.word,
                 '**${example.word}**',
               ),
+              sense,
             ),
         ],
     };
   }
 
-  static Map<String, Object> _example(JmdictExample example, String target) => {
+  static Map<String, Object> _example(
+    JmdictExample example,
+    String target,
+    JmdictSense sense,
+  ) => {
     'target': target,
-    'meaning': example.english,
+    'meaning': DictionaryLessons.exampleMeaning(
+      example.english,
+      _meaning(sense),
+    ),
     // Tatoeba's licence asks for its author, whom its page names.
     'notes': '[Tatoeba](${example.url}), $exampleLicence',
   };
@@ -299,6 +307,7 @@ abstract final class JmdictLessons {
             match.end,
             '**${match[0]}**',
           ),
+          sense,
         ),
   ];
 

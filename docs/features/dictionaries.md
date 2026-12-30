@@ -41,7 +41,8 @@ is missing.
 - **No meaning:** if the dictionary has none for a word, the word is imported without it, for you to
   fill in. The app names these words before you import.
 - **Example sentences** have the word in bold as the sentence writes it, conjugated or not. That
-  form is what a card then asks for.
+  form is what a card then asks for. The meaning is in bold in the translation too, if the
+  translation has it in the same words.
 - **Cards:** as for every import (see [Imported words](cards.md#imported-words)).
 
 ## JMdict

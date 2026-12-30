@@ -412,7 +412,13 @@ class PlecoCard {
     if (definition.examples.isNotEmpty)
       'examples': [
         for (final example in definition.examples)
-          {'target': example.chinese, 'meaning': example.english},
+          {
+            'target': example.chinese,
+            'meaning': DictionaryLessons.exampleMeaning(
+              example.english,
+              definition.meaning,
+            ),
+          },
       ],
   };
 
