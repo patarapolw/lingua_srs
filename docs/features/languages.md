@@ -95,9 +95,17 @@ A French word is also found where a sentence has it in another form:
   its editor: *vais* finds *aller*, and *suis* finds both *être* and *suivre*.
 - **Find duplicates** pairs a word with its forms as [similar words](merging.md#labels-on-a-pair).
 
-Verbs in two parts are not found as one yet: only *mangé* is marked in *j'ai mangé*, and *se lever*
-is looked for as written. Mark those with `**`. The imperfect subjunctive (*qu'il parlât*), which is
-rare outside literature, is not found.
+A verb in two parts depends on how you list it:
+
+- **With its pronoun**, such as *se lever* or *s'appeler*, both parts are hidden, with what is between
+  them: *me lève* in *je me lève*, and *me suis pas levé* in *je ne me suis pas levé*. In sentences
+  you have seen, the pronoun has to be the subject's own: *il m'appelle* is *appeler*, not
+  *s'appeler*.
+- **With *avoir* or *être***, only the participle is: *mangé* in *j'ai mangé*, so what is left shows
+  the tense.
+
+The imperfect subjunctive (*qu'il parlât*), which is rare outside literature, is not found. Mark it
+with `**`.
 
 ### Zooming in on characters
 

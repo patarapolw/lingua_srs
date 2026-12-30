@@ -1,6 +1,7 @@
 import '../language_support.dart';
 import '../word_in_sentence.dart';
 import '../word_places.dart';
+import 'french_reflexive_verb.dart';
 import 'french_sentence_forms.dart';
 import 'french_word_forms.dart';
 
@@ -12,7 +13,9 @@ class FrenchSupport extends LanguageSupport {
 
   @override
   RegExp? inflectedForms(String word) {
-    final forms = FrenchWordForms.of(word.trim().toLowerCase()).all;
+    final form = word.trim().toLowerCase();
+    if (FrenchReflexiveVerb.parse(form) case final verb?) return verb.pattern;
+    final forms = FrenchWordForms.of(form).all;
     return forms.isEmpty ? null : WordPlaces.wholePattern(forms);
   }
 
@@ -24,6 +27,10 @@ class FrenchSupport extends LanguageSupport {
   /// would change.
   @override
   bool get searchesOnlyOwnText => true;
+
+  /// `se lever` as `lever`, since a sentence can have `me lève`.
+  @override
+  String searchQuery(String query) => FrenchReflexiveVerb.withoutPronoun(query);
 
   /// A word of a query as its forms and the words it can be a form of. A
   /// word of a document stays as it is: with the forms of both, `suivre`

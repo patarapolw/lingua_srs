@@ -524,6 +524,11 @@ class LanguageSupport {
   /// word, since the query has the forms.
   Set<String> searchVariants(String word, {bool inDocument = false}) => {word};
 
+  /// [query], a search in lowercase, as its words are looked for one by one
+  /// in text of this language: French leaves out the pronoun of `se lever`.
+  /// Only used with [searchesOnlyOwnText]. By default the same.
+  String searchQuery(String query) => query;
+
   /// Whether [searchVariants] is only for text known to be in this language.
   /// By default it is used for every text, whatever its language, since it only
   /// changes words in this language's script (Hangul). A language that shares
