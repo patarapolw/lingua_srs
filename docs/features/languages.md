@@ -164,6 +164,8 @@ The new card is filled in with what your words say of the character:
 - **The meaning** is yours to write. For Chinese, it is filled in from
   [Wiktionary](dictionaries.md#wiktionary-for-mandarin) if you have downloaded it, with the source in
   the card's notes. It is the meaning for this word's reading, also when others are filled in.
+- **With AI features on**, [*Ask AI*](ai-chats.md#if-the-word-needs-a-fix) on the saved card can
+  suggest what is still empty, such as a kanji's on'yomi, for you to check.
 - **Where it goes:** the same lesson, in its section of characters (`kanji`, `hanzi` or `hanja`).
 - **The back of its card** lists your words written with it, as a kanji's does.
 - **Characters you already have** are marked in the list and can't be added twice. In Chinese, a word
