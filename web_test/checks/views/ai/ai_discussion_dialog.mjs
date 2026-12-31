@@ -1,6 +1,8 @@
 // Asking a question again in an AI chat
 // (lib/views/ai/ai_discussion_dialog.dart): a question whose request failed,
-// and one that was answered. And the days a chat's messages were sent.
+// and one that was answered. The days a chat's messages were sent. And changes
+// to a word that an answer suggests, opened in the dialog that
+// updates it.
 
 import { expect, fill } from '../../../support/app.mjs';
 
@@ -60,9 +62,9 @@ async function fits(app) {
 
 /// Opens the word editor on 行, or on another [word] of the part of speech
 /// [pos].
-async function openWord(app, { word = '行', pos = 'kanji' } = {}) {
+async function openWord(app, { word = '行', pos = 'kanji', language = /Japanese/ } = {}) {
   await app.tap('Language:');
-  await app.tap(/Japanese/, { role: 'menuitem', settle: 1500 });
+  await app.tap(language, { role: 'menuitem', settle: 1500 });
   await app.tap(/^Vocab/, { role: 'tab', settle: 700 });
   const chip = app.page.getByRole('checkbox', { name: pos, exact: true });
   if (app.touch) await chip.tap();
@@ -204,12 +206,109 @@ async function days(app) {
   await fits(app);
 }
 
+/// What an answer suggests for each kind of entry: a word's Hanja and meaning, the
+/// kanji of a word in kana, and the readings of a kanji, which are cleared first,
+/// as an entry added without them has none.
+const suggested = {
+  hanja: {
+    word: '감사합니다',
+    pos: 'expressions',
+    language: /Korean/,
+    asked: /mnemonic/,
+    text: '**감사합니다** is built on 감사 (感謝), "gratitude". The entry has no Hanja yet.',
+    changes: { meaning: 'thank you (polite)', hanja: '感謝합니다' },
+  },
+  kanji: {
+    word: 'はじめまして',
+    pos: 'expressions',
+    asked: /mnemonic/,
+    text: '**はじめまして** comes from 初め, "the first time". It is also written 初めまして.',
+    changes: { kanji: '初めまして' },
+  },
+  'kanji-entry': {
+    word: '行',
+    pos: 'kanji',
+    asked: /What are the components/,
+    clear: ["On'yomi", "Kun'yomi"],
+    text: '**行** is a picture of a crossroads. The entry has no readings yet.',
+    changes: { onyomi: 'コウ / ギョウ', kunyomi: 'い.く / おこな.う' },
+  },
+};
+
+/// An answer that suggests changes to a word ([suggested]): its button, and the
+/// dialog it opens, before saving, after, and opened again.
+const entryChanges = (kind) => async (app) => {
+  const { word, pos, language, asked, clear = [], text, changes } = suggested[kind];
+  const fields = Object.entries(changes).map(([name, value]) => `  ${name}: "${value}"\n`);
+  const answer = [
+    text,
+    '<details>\n<summary>Entry changes</summary>',
+    `\`\`\`yaml\nentry_changes:\n${fields.join('')}\`\`\``,
+    '</details>',
+  ].join('\n\n');
+  await app.page.route('https://api.deepseek.com/**', (route) => {
+    const headers = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*' };
+    if (route.request().method() === 'OPTIONS') return route.fulfill({ status: 204, headers });
+    if (!route.request().postDataJSON().stream) {
+      return route.fulfill({ status: 503, headers, body: 'Service unavailable' });
+    }
+    const chunk = { choices: [{ delta: { content: answer }, finish_reason: 'stop' }] };
+    return route.fulfill({
+      status: 200,
+      contentType: 'text/event-stream; charset=utf-8',
+      headers,
+      body: `data: ${JSON.stringify(chunk)}\n\ndata: [DONE]\n\n`,
+    });
+  });
+  await saveKey(app);
+  await openWord(app, { word, pos, language });
+  if (clear.length) {
+    for (const name of clear) {
+      await app.page.getByRole('textbox', { name }).locator('visible=true').last().click();
+      await app.page.waitForTimeout(300);
+      await app.page.keyboard.press('Control+A');
+      await app.page.keyboard.press('Delete');
+    }
+    await app.button('Save', { exact: true }).last().click();
+    await app.page.waitForTimeout(1200);
+    const row = app.button(new RegExp(`^${word}`)).or(app.page.getByLabel(new RegExp(`^${word}`)));
+    if (app.touch) await row.first().tap();
+    else await row.first().click();
+    await app.page.waitForTimeout(1200);
+  }
+  await app.tap('More word actions');
+  await app.tap('Ask AI', { role: 'menuitem', settle: 1200 });
+  await app.tap(asked);
+  await app.tap('Send question', { settle: 2500 });
+  const update = `Update "${word}"`;
+  await app.button(update).waitFor({ timeout: 5000 });
+  await app.shot('answer');
+  await fits(app);
+  await app.tap(update, { settle: 1200 });
+  await app.text(/Filled in by the AI/);
+  await app.shot('dialog');
+  await fits(app);
+  await app.button('Save', { exact: true }).last().click();
+  await app.page.waitForTimeout(1200);
+  // Saved: the word can still be updated from the answer.
+  await app.button(update).waitFor({ timeout: 5000 });
+  await app.shot('saved');
+  await fits(app);
+  await app.tap(update, { settle: 1200 });
+  await app.shot('again');
+  await fits(app);
+};
+
 export const checks = Object.fromEntries(
   ['phone', 'fold', 'fold-side', 'desktop'].flatMap((size) =>
     ['', 'dark-'].flatMap((dark) => [
       [`${size}-${dark}ai-ask-again`, askAgain],
       [`${size}-${dark}ai-key-rejected`, keyRejected],
       [`${size}-${dark}ai-days`, days],
+      ...Object.keys(suggested).map((kind) => [
+        `${size}-${dark}ai-entry-changes-${kind}`,
+        entryChanges(kind),
+      ]),
     ]),
   ),
 );

@@ -55,6 +55,20 @@ class KoreanSupport extends LanguageSupport {
       Scripts.latin.hasMatch(word) ||
       _digits.hasMatch(word);
 
+  /// The Hangul of a word that has another reading ([hasReading]), and the
+  /// Hanja of one written without.
+  @override
+  Map<String, String> aiEntryFields(String word, String language) => {
+    if (hasReading(word)) 'reading': 'how it is read, in Hangul',
+    if (!_hanja.hasMatch(word))
+      'hanja':
+          'the Hanja of a Sino-Korean word, for the sense of its meaning. '
+          'Write the whole word, with any native part in Hangul (運動하다 '
+          'for 운동하다, 父母님 for 부모님). Each character must be read as '
+          'the word is. Native words and loanwords have none: give no '
+          'character of the same meaning (水 for 물) and no folk spelling',
+  };
+
   static final _digits = RegExp(r'\p{Nd}', unicode: true);
 
   /// A Korean reading is written in Hangul; one in Latin letters alone is a

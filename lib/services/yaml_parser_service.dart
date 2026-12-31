@@ -80,6 +80,17 @@ class YamlParserService {
   static NewWordSuggestion parseNewWordSuggestionMap(Map entry) =>
       _newWordSuggestionOf(entry);
 
+  /// Changes to a word's own entry, as an AI chat about the word suggests
+  /// them: YAML with an `entry_changes:` map at its root, holding the new
+  /// meaning, reading and other forms under the keys of a word in a lesson in
+  /// [language]. They are returned by [VocabSource.formFields] name, and
+  /// `meaning` for the meaning; other keys and blank values are left out.
+  /// Throws a [FormatException] for YAML that is not that.
+  static Map<String, String> parseEntryChanges(
+    String yaml, {
+    required String language,
+  }) => _parseEntryChanges(yaml, language: language);
+
   /// The error for Markdown given to [parseLessonYaml] with `allowMarkdown`
   /// false.
   static const markdownNotAllowed =

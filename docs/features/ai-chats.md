@@ -28,11 +28,26 @@ Each question in a chat has a ↻ button beside it.
 An answer that stops halfway, such as when the connection is lost, is not saved. One that is too
 long for DeepSeek is saved as far as it came, and the chat says so.
 
+### If the word needs a fix
+
+When the AI sees that something in the word is wrong, or that a common field is empty, its answer
+ends with *Update "…"*. This opens the word's fields with the changes filled in, and the old value
+under each one that was replaced (*Was: …*). Check and edit them there. Nothing is changed until you
+save. The button stays, so you can update the word again.
+
+- **What it can change:** the meaning, the reading and the other forms, such as the Hanja of a Korean
+  word, the kanji of a Japanese word in kana, the readings of a kanji, or the Traditional form of a
+  Chinese word. The same word in your other lessons changes too, where it was the same.
+- **What it leaves out:** rare forms, and fields the word doesn't have. It doesn't try to fill in
+  everything.
+- **It can be wrong or miss a mistake.** It may take a wrong reading that is saved as right, or give
+  a native Korean word Hanja it doesn't have. Check with a dictionary when unsure.
+
 ### If the saved meaning is wrong
 
 A saved meaning may not fit the word's sentences. An imported word, for example, can have the
 meaning of another sense. The AI goes by the sense in the card's sentence, or in most of your saved
-ones. If that isn't the saved meaning, it says so and suggests a correction.
+ones. If that isn't the saved meaning, it says so and suggests a correction, as above.
 
 ### Adding example sentences
 

@@ -1187,15 +1187,17 @@ class _VocabEditDialogState extends State<VocabEditDialog>
 
   /// *Ask AI* from the ⋮ menu: the word's chat, as *Ask AI* opens it in a
   /// study session, without a sentence. The chat saves to the word itself
-  /// (examples it adds, an update after a split it offers), so afterwards a
-  /// form without edits is filled in again from the word, and one with
-  /// edits takes only the examples added, which Save would otherwise drop.
+  /// (examples it adds, an update after a split it offers, changes it
+  /// suggests), so afterwards a form without edits is filled in again from
+  /// the word. One with edits takes the examples added and the text of the
+  /// fields not edited here, which Save would otherwise undo.
   Future<void> _askAi() async {
     final lesson = _lesson(context);
     if (lesson == null) return;
     final vocab = widget.vocab;
     final unedited = !_hasChanges;
     final examplesBefore = vocab.sentenceIds.toSet();
+    final typed = [for (final controller in _controllers) controller.text];
     await showDialog<void>(
       context: context,
       builder: (_) => AiDiscussionDialog(
@@ -1215,12 +1217,34 @@ class _VocabEditDialogState extends State<VocabEditDialog>
         _openedState = _formState();
         return;
       }
+      _loadUneditedText(typed);
       for (final id in vocab.sentenceIds) {
         if (!examplesBefore.contains(id) && !_sentenceIds.contains(id)) {
           _sentenceIds.add(id);
         }
       }
     });
+  }
+
+  /// Takes the word's saved text into the fields not edited here, and leaves
+  /// the switches and examples. [typed] is the text of [_controllers], whose
+  /// edits stay.
+  void _loadUneditedText(List<String> typed) {
+    final useAudio = _useAudio;
+    final toNative = _enableTargetToNative;
+    final toTarget = _enableNativeToTarget;
+    final reading = Map.of(_enableReading);
+    final sentenceIds = _sentenceIds;
+    _loadFromVocab();
+    _useAudio = useAudio;
+    _enableTargetToNative = toNative;
+    _enableNativeToTarget = toTarget;
+    _enableReading.addAll(reading);
+    _sentenceIds = sentenceIds;
+    for (final (index, controller) in _controllers.indexed) {
+      // [_formState] starts with the text of the same fields.
+      if (typed[index] != _openedState[index]) controller.text = typed[index];
+    }
   }
 
   /// *Reset SRS…* from the ⋮ menu.

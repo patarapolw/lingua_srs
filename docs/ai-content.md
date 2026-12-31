@@ -47,7 +47,7 @@ These need **AI features** switched on in Settings and your own DeepSeek API key
 | *Generate vocabulary list with AI*, for a lesson with no words | A note on each word: *Suggested by AI: check this word…* |
 | Words, senses and example sentences added from an AI chat, and *Split off another sense…* | A note on each new word and each new sentence |
 | *Move with AI*, which reads a `## Vocabulary` section you wrote | Not marked: the words are meant to be yours. Check the preview |
-| Hints that tell similar words apart, merge suggestions, and *Suggest changes* after a split | Not marked once you accept them |
+| Hints that tell similar words apart, merge suggestions, *Suggest changes* after a split, and changes to a word's meaning, reading or forms from its AI chat | Not marked once you accept them |
 | AI chats | The whole chat is AI's |
 
 Your own words and sentences don't get a note when AI suggests them again. You can edit or delete a note like any other.

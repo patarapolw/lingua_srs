@@ -1,6 +1,6 @@
 # LinguaSRS privacy policy
 
-Effective date: 28 December 2026
+Effective date: 31 December 2026
 
 This policy explains what LinguaSRS does with your data. It covers the app on Android and Windows, released on GitHub Releases, the [web demo](#web-demo) and the [documentation website](#documentation-website). Where the app behaves differently on other platforms, this policy says so, for builds made from the source code.
 
@@ -56,7 +56,7 @@ On Windows, the system may also download a security certificate it lacks from Mi
 
 The AI features only work after you enter your own DeepSeek API key, and they can be switched off in Settings. When you use them, your device sends the request straight to DeepSeek with your key. We never see it. Most requests say which language you study and which language the meanings are in. Depending on the feature, a request also contains:
 
-- **AI chat about a word**: the word, its reading and meaning, the example sentence on the card, up to 20 of the word's saved example sentences, any senses you split off it, your questions, the earlier messages in that chat, and your custom AI instructions (the general ones and those of the word's language).
+- **AI chat about a word**: the word, its reading, meaning and other forms (such as Hanja or kanji), the example sentence on the card, up to 20 of the word's saved example sentences, any senses you split off it, your questions, the earlier messages in that chat, and your custom AI instructions (the general ones and those of the word's language).
 - **AI chat about a lesson**: the lesson's title, text and vocabulary, your questions, the earlier messages, and your custom AI instructions (the general ones and those of the lesson's language).
 - **Suggested next questions**, after each answer in a chat: what the chat is about, the example sentence, your last question and its answer, the questions already asked, and the other questions offered, which can include ones you typed in earlier chats.
 - **Splitting a sense off a word**, and the changes suggested afterwards: the words with their readings, meanings, other forms, parts of speech, text-to-speech text and hints, any senses you split off before, and up to 20 of their example sentences.
