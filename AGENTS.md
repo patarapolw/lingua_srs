@@ -179,15 +179,20 @@ A person can't time a frame by eye, but the performance log can (`PERF_LOG`, doc
   person for an API key with a quota:
   - **Ask first**, with what it would show, how many requests and about what they cost. 1,347 word
     chat requests cost $0.67 in December 2026, so 100 are about $0.05. Ask again before going over.
-  - **The key** is one made for this, with a hard limit set on DeepSeek's site, not the one the
-    person's app uses. The person saves it as a network secret of the environment, for
-    `api.deepseek.com` (`request_credential` shows them the form), never in the chat, an environment
-    variable or the repo. Every session of that environment can then spend it.
+  - **The key** is one made for this, so that it can be revoked alone. The person saves it as a
+    network secret of the environment, for `api.deepseek.com` (`request_credential` shows them the
+    form), never in the chat, an environment variable or the repo. Every session of that environment
+    can then spend it.
+  - **The quota** is the number of requests agreed on, which the agent counts and keeps to. DeepSeek's
+    docs give no limit for one key: its hard limit is the account's prepaid balance, which every key
+    shares, the one in the person's app too. Read the balance first (`GET /user/balance`), and say so
+    if the test would use most of it.
   - **Spend little:** the few cases that decide the question, a few requests at a time, with a case
     the old prompt gets right, so that a fix that breaks it is seen. Send made-up entries, not the
     person's words or chats.
-  - **Stop** when the quota is used up (HTTP 402) and say what was not checked. Don't ask for more
-    to make the AI perfect: what it suggests is checked before it is saved.
+  - **Stop** when the quota is used up, or at HTTP 402 (no balance left), and say what was not
+    checked. Don't ask for more to make the AI perfect: what it suggests is checked before it is
+    saved.
   - **When done**, say how many requests were sent, and that the key can be revoked.
 - No warning is needed when there is no UI choice to make: logic, tests, docs, or a UI change whose look the issue or the person already settled.
 - The person's main phone is a foldable. Folded it's a phone, about 411 dp wide. Unfolded it's 750 × 832 dp. That's under the rail's 800 dp, so upright it has the bottom bar, on a screen almost as wide as the 720 dp column some pages keep to. Turned on its side (832 × 750), it has the rail. Large screens matter too: the web demo (its own *Web demo* milestone) in a desktop browser, and tablets, whose layouts come with the *Play Store* milestone, often 1280 dp wide or more, with the keyboard shortcuts desktop platforms show. There the pages that keep to the 720 dp column leave wide margins, and the others stretch across the window. When a UI choice depends on width, name how it looks in each of these, the phone first.
