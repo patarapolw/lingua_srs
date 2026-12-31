@@ -14,6 +14,7 @@ import 'package:uuid/uuid.dart';
 import '../languages/han_locale.dart';
 import '../languages/language_support.dart';
 import '../languages/reading_style.dart';
+import '../languages/word_characters.dart';
 import '../models/ai_discussion_message.dart';
 import '../models/lesson.dart';
 import '../models/seen_sentence.dart';

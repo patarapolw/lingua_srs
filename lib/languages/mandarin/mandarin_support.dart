@@ -1,9 +1,11 @@
+import '../../models/vocab_item.dart';
 import '../../services/dictionary/wiktionary/wiktionary_dictionary.dart';
 import '../language_ai_questions.dart';
 import '../language_support.dart';
 import '../pleco/pleco_variety.dart';
 import '../reading_check.dart';
 import '../reading_style.dart';
+import '../word_characters.dart';
 import '../word_in_sentence.dart';
 import 'chinese_ai_questions.dart';
 import 'pinyin.dart';
@@ -300,6 +302,70 @@ class MandarinSupport extends LanguageSupport {
             '${_aiScript(language)} characters the lesson uses. ',
         yaml: '      pinyin: "..."\n',
       );
+
+  @override
+  Set<String> get characterSections => const {'hanzi', '汉字'};
+
+  @override
+  String get characterName => 'Hanzi';
+
+  @override
+  bool get charactersAreWords => true;
+
+  /// The characters of a word of several, each with its syllable of the
+  /// reading and its other form.
+  @override
+  List<WordCharacter> wordCharacters({
+    required String word,
+    String reading = '',
+    String simplified = '',
+    String traditional = '',
+    String hanja = '',
+    String kanji = '',
+  }) {
+    final characters = WordCharacter.hanOf(word);
+    if (characters.length < 2) return const [];
+    List<String>? matching(List<String>? parts) =>
+        parts?.length == characters.length ? parts : null;
+    List<String>? formOf(String form) => matching(
+      WordCharacter.hanOf(VocabItem.variantsOf(form).firstOrNull ?? ''),
+    );
+    final syllables = matching(
+      readingSyllables(VocabItem.variantsOf(reading).firstOrNull ?? ''),
+    );
+    final simple = formOf(simplified);
+    final full = formOf(traditional);
+    String other(List<String>? form, int at) =>
+        form == null || form[at] == characters[at] ? '' : form[at];
+    return WordCharacter.distinct([
+      for (final (at, character) in characters.indexed)
+        WordCharacter(
+          character,
+          reading: syllables?[at] ?? '',
+          simplified: other(simple, at),
+          traditional: other(full, at),
+        ),
+    ]);
+  }
+
+  /// The syllables of [reading], a word's, or null when it doesn't split into
+  /// them. One in the neutral tone is empty: 生 in xuésheng is shēng by
+  /// itself, which the word doesn't say.
+  List<String>? readingSyllables(String reading) {
+    final syllables = <String>[];
+    for (final part in Pinyin.toToneMarks(reading).split(_notPinyin)) {
+      if (part.isEmpty) continue;
+      final split = Pinyin.syllables(part);
+      if (split == null) return null;
+      syllables.addAll([
+        for (final syllable in split)
+          Pinyin.toneOf(syllable) == 5 ? '' : syllable.toLowerCase(),
+      ]);
+    }
+    return syllables;
+  }
+
+  static final _notPinyin = RegExp(r'[^\p{L}\p{M}]+', unicode: true);
 
   /// The Han characters of [forms], a word's simplified and traditional
   /// forms among them: a learner knows a character once a word with it was

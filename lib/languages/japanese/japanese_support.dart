@@ -2,6 +2,7 @@ import '../../models/vocab_item.dart';
 import '../../services/dictionary/tag_dictionary.dart';
 import '../language_ai_questions.dart';
 import '../language_support.dart';
+import '../word_characters.dart';
 import '../word_in_sentence.dart';
 import 'japanese_ai_questions.dart';
 import 'japanese_conjugation.dart';
@@ -76,6 +77,66 @@ class JapaneseSupport extends LanguageSupport {
 
   @override
   String get hanCharactersForm => 'kanji';
+
+  @override
+  Set<String> get characterSections => VocabItem.kanjiSections;
+
+  @override
+  String get characterName => 'kanji';
+
+  /// The kanji of a word and of its kanji forms. A word doesn't say whether
+  /// it reads a kanji by its on'yomi or kun'yomi, except a verb or
+  /// い-adjective of one kanji and its ending: 食べる (たべる) gives た.べる.
+  /// Those like 愛する, 感じる and 訳す are left out, as most have the
+  /// on'yomi.
+  @override
+  List<WordCharacter> wordCharacters({
+    required String word,
+    String reading = '',
+    String simplified = '',
+    String traditional = '',
+    String hanja = '',
+    String kanji = '',
+  }) => WordCharacter.distinct([
+    for (final character in WordCharacter.hanOf(word))
+      WordCharacter(character, kunyomi: _kunyomiOf(word, reading)),
+    for (final form in VocabItem.variantsOf(kanji))
+      for (final character in WordCharacter.hanOf(form))
+        WordCharacter(character, kunyomi: _kunyomiOf(form, word)),
+  ]);
+
+  static String _kunyomiOf(String written, String reading) {
+    final word = written.trim();
+    final read = VocabItem.variantsOf(reading).firstOrNull ?? '';
+    final ending = _oneKanji.firstMatch(word)?[1];
+    if (ending == null ||
+        _oftenOnyomi.hasMatch(read) ||
+        !const JapaneseAiQuestions().looksLikeVerbOrAdjective(word) ||
+        !read.endsWith(ending) ||
+        read.length == ending.length) {
+      return '';
+    }
+    return '${read.substring(0, read.length - ending.length)}.$ending';
+  }
+
+  /// One kanji and the ending of a verb or い-adjective of its own: 書く,
+  /// 食べる, 集まる, 新しい, 捕まえる. A longer one, or another before it,
+  /// is mostly a phrase or a word added on (丸くなる, 皮をはぐ).
+  static final _oneKanji = RegExp(
+    r'^\p{Script=Han}('
+    '[うくぐすつぬぶむるい]'
+    '|(?![をと])[ぁ-ん][うくぐすつぶむるい]'
+    '|[かがこさざたばまやらわ][えめれ]る'
+    r')$',
+    unicode: true,
+  );
+
+  /// Readings whose stem is often the on'yomi: 感じる, 訳す (やく), 対す
+  /// (たい), 課す (か); and what is added to a noun: 汗ばむ, 通ぶる. Some
+  /// kun'yomi end so too (隠す), and are left out with them.
+  static final _oftenOnyomi = RegExp(
+    r'[すずじ]る$|[いうくつっゃゅょん]す$|^[^おけさただほま]す$|です$|ばむ$|ぶる$',
+  );
 
   @override
   String get ttsHint => 'e.g. みっつ for 3つ';

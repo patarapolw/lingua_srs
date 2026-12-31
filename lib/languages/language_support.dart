@@ -13,6 +13,7 @@ import 'language_ai_questions.dart';
 import 'reading_check.dart';
 import 'reading_input.dart';
 import 'reading_style.dart';
+import 'word_characters.dart';
 import 'word_in_sentence.dart';
 import 'korean/korean_support.dart';
 import 'mandarin/mandarin_support.dart';
@@ -462,6 +463,34 @@ class LanguageSupport {
   /// The form a bare `漢字` label or table column stands for: `hanja` in
   /// Korean, `kanji` in Japanese. Null when the language doesn't say.
   String? get hanCharactersForm => null;
+
+  /// The lesson sections whose entries are single Han characters, not words,
+  /// in lowercase; the first is the one a new character goes in. Empty for a
+  /// language not written with them. All are in `VocabItem.characterSections`.
+  Set<String> get characterSections => const {};
+
+  /// What the editor calls one of those characters: *Add [characterName]
+  /// card…*.
+  String get characterName => 'character';
+
+  /// Whether a character is a word like any other, as in Chinese: its card is
+  /// then the same whichever section it is in, and [wordDictionary] can say
+  /// what it means. A kanji or Hanja isn't: 食 the character is not 食 the
+  /// word.
+  bool get charactersAreWords => false;
+
+  /// The Han characters of a word that can be given cards of their own, each
+  /// once, with what the word says of them. The arguments are the word's
+  /// fields, with their alternatives as saved. Empty by default, and for a
+  /// word that has none but itself.
+  List<WordCharacter> wordCharacters({
+    required String word,
+    String reading = '',
+    String simplified = '',
+    String traditional = '',
+    String hanja = '',
+    String kanji = '',
+  }) => const [];
 
   /// What a bracketed [group] after [word], with no label to say, is in
   /// this language: `reading`, `simplified`, `traditional`, `hanja` or

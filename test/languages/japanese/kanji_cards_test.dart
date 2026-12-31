@@ -216,7 +216,7 @@ void main() {
       final eat = lesson.vocabularies.firstWhere((v) => v.targetWord == '食');
 
       expect(
-        provider.wordsUsingKanji(eat, 'ja').map((v) => v.targetWord),
+        provider.wordsUsingCharacter(eat, 'ja').map((v) => v.targetWord),
         unorderedEquals(['食べる', '食堂', 'たべもの']),
       );
     });
