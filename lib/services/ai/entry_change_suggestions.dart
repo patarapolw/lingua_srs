@@ -109,8 +109,9 @@ class EntryChangeSuggestions {
   }
 
   /// A note for the newest question of [history], naming the fields of
-  /// [vocab] that are empty and may be filled in, since the AI often passes
-  /// over them when only the system prompt asks. Left out are those an
+  /// [vocab] that are empty and may be filled in, and the other forms it has,
+  /// such as its Hanja, which may be those of another word: the AI often
+  /// passes over them when only the system prompt asks. Left out are those an
   /// earlier answer suggested, which the learner may not have wanted. Null
   /// when none is left.
   static String? reminder(
@@ -123,18 +124,43 @@ class EntryChangeSuggestions {
         if (message.role == 'assistant')
           ...fromAnswer(message.content, language: language).keys,
     };
-    final empty = [
+    final open = {
       for (final MapEntry(:key, :value) in _fillable(vocab, language).entries)
-        if (vocab.formOf(key).trim().isEmpty && !suggested.contains(key))
-          '`$key` ($value)',
+        if (!suggested.contains(key)) key: value,
+    };
+    final empty = [
+      for (final MapEntry(:key, :value) in open.entries)
+        if (vocab.formOf(key).trim().isEmpty) '`$key` ($value)',
     ];
-    if (empty.isEmpty) return null;
-    return '[Entry check: the entry of "${vocab.targetWord}" has no '
-        '${empty.join(' and no ')}. If this word has one that is not the '
-        'same as the word itself, end the answer with the entry_changes '
-        'block, whatever the question is. If it has none, do not mention '
-        'this.]';
+    // Not the readings: asked about one that is right, the AI only remarks
+    // on it.
+    final saved = [
+      for (final MapEntry(:key, :value) in open.entries)
+        if (_writtenForms.contains(key) && vocab.formOf(key).trim().isNotEmpty)
+          '`$key` "${vocab.formOf(key).trim()}" ($value)',
+    ];
+    if (empty.isEmpty && saved.isEmpty) return null;
+    return [
+      '[Entry check:',
+      if (empty.isNotEmpty)
+        'the entry of "${vocab.targetWord}" has no ${empty.join(' and no ')}. '
+            'Does this word have one that is not the same as the word itself?',
+      if (saved.isNotEmpty)
+        'the entry of "${vocab.targetWord}" has the ${saved.join(' and the ')}. '
+            'Is it that of another word written or read alike, or otherwise '
+            'wrong, for the meaning "${vocab.translation}"?',
+      'If so, end the answer with the entry_changes block, whatever the '
+          'question is. If not, do not mention this.]',
+    ].join(' ');
   }
+
+  /// The forms that say how a word is written, not how it is read.
+  static const _writtenForms = {
+    VocabSource.simplifiedField,
+    VocabSource.traditionalField,
+    VocabSource.hanjaField,
+    VocabSource.kanjiField,
+  };
 
   /// The changes suggested in an AI [answer]: those of the first fenced code
   /// block whose root is `entry_changes:`. Empty if there is none, or if it

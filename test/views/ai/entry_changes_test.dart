@@ -111,6 +111,9 @@ void main() {
   String textOf(WidgetTester tester, String name) =>
       tester.widget<TextField>(field(name)).controller!.text;
 
+  String? noteUnder(WidgetTester tester, String name) =>
+      tester.widget<TextField>(field(name)).decoration!.helperText;
+
   Future<void> openSuggestions(WidgetTester tester, String word) async {
     await tester.ensureVisible(button(word));
     await tester.pumpAndSettle();
@@ -146,16 +149,20 @@ void main() {
     expect(inDialog(find.text('Update "橋"')), findsOneWidget);
     expect(textOf(tester, 'meaning'), 'bridge');
     expect(textOf(tester, 'reading'), 'はし');
-    // Only what the word has, or what is suggested, and nothing of a split.
-    expect(field('kanji'), findsNothing);
+    // Only what is suggested, and nothing of a split.
+    for (final name in ['kanji', 'pos', 'hint', 'tts']) {
+      expect(field(name), findsNothing, reason: name);
+    }
     expect(inDialog(find.textContaining('new word')), findsNothing);
     expect(inDialog(find.text('Suggest changes')), findsNothing);
-    // What a change replaced, as after a split; the reading had nothing.
+    // What a change replaced, as after a split, and that the reading had
+    // nothing.
+    expect(noteUnder(tester, 'reading'), 'Was empty');
     final was = inDialog(find.textContaining('Was: '));
     final note = inDialog(find.textContaining('Filled in by the AI'));
     expect(tester.widget<Text>(was).data, 'Was: chopsticks');
     expect(note, findsOneWidget);
-    // Putting it back takes the line away.
+    // Putting it back makes it the same again.
     await tester.enterText(field('meaning'), 'chopsticks');
     await tester.pump();
     expect(was, findsNothing);
@@ -180,7 +187,8 @@ void main() {
     // The word can be updated again, from what the learner saved.
     await openSuggestions(tester, '橋');
     expect(textOf(tester, 'meaning'), 'a bridge');
-    expect(was, findsNothing);
+    expect(noteUnder(tester, 'meaning'), 'Same as before');
+    expect(noteUnder(tester, 'reading'), 'Same as before');
     expect(note, findsNothing);
     await tester.enterText(field('meaning'), 'bridge (over a river)');
     await save(tester);
@@ -209,6 +217,64 @@ void main() {
     expect(vocab.translation, 'chopsticks');
     expect(vocab.reading, isEmpty);
     expect(button('橋'), findsOneWidget);
+  });
+
+  testWidgets('a wrong Hanja is replaced, and says what it was', (
+    tester,
+  ) async {
+    final provider = await loadedProvider(tester);
+    final vocab = await addWord(
+      tester,
+      provider,
+      VocabItem(
+        targetWord: '의사',
+        translation: 'doctor',
+        hanja: '意思',
+        pos: 'nouns',
+      ),
+      changes: const {'meaning': 'doctor', 'hanja': '醫師'},
+      language: 'ko',
+    );
+    await openChat(tester, provider, vocab, language: 'ko');
+    await openSuggestions(tester, '의사');
+    expect(textOf(tester, 'hanja'), '醫師');
+    expect(noteUnder(tester, 'hanja'), 'Was: 意思');
+    // Suggested, but as it was.
+    expect(noteUnder(tester, 'meaning'), 'Same as before');
+    await save(tester);
+    expect(vocab.hanja, '醫師');
+  });
+
+  testWidgets('only the Hanja shows when only it is suggested, also when '
+      'opened again', (tester) async {
+    final provider = await loadedProvider(tester);
+    final vocab = await addWord(
+      tester,
+      provider,
+      VocabItem(
+        targetWord: '학생',
+        translation: 'student',
+        reading: '학쌩',
+        variants: '학싱',
+        pos: 'nouns',
+      ),
+      changes: const {'hanja': '學生'},
+      language: 'ko',
+    );
+    await openChat(tester, provider, vocab, language: 'ko');
+    for (final note in ['Was empty', 'Same as before']) {
+      await openSuggestions(tester, '학생');
+      expect(inDialog(find.byType(TextField)), findsOneWidget);
+      expect(textOf(tester, 'hanja'), '學生');
+      expect(noteUnder(tester, 'hanja'), note);
+      await save(tester);
+    }
+    // What isn't shown stays.
+    expect(vocab.hanja, '學生');
+    expect(vocab.translation, 'student');
+    expect(vocab.reading, '학쌩');
+    expect(vocab.variants, '학싱');
+    expect(vocab.pos, 'nouns');
   });
 
   testWidgets('the word in another lesson changes where it was the same', (

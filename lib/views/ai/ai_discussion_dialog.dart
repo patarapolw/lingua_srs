@@ -579,7 +579,8 @@ class _AiDiscussionDialogState extends State<AiDiscussionDialog> {
         readingLabel: LanguageSupport.of(lesson.targetLanguage).readingLabel,
         toNativeLabel: Lesson.directionLabelOf(lesson, toNative: true),
         toTargetLabel: Lesson.directionLabelOf(lesson, toNative: false),
-        suggestion: fillIn ? EntryChangeSuggestions.asUpdate(changes) : null,
+        suggestion: EntryChangeSuggestions.asUpdate(changes),
+        fillIn: fillIn,
       ),
     );
     if (change == null || !mounted) return;

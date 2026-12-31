@@ -31,9 +31,9 @@ long for DeepSeek is saved as far as it came, and the chat says so.
 ### If the word needs a fix
 
 When the AI sees that something in the word is wrong, or that a common field is empty, its answer
-ends with *Update "…"*. This opens the word's fields with the changes filled in, and the old value
-under each one that was replaced (*Was: …*). Check and edit them there. Nothing is changed until you
-save. The button stays, so you can update the word again.
+ends with *Update "…"*. This opens only the fields it suggests, filled in. Under each one it says
+what was there: *Was: …* when the text was replaced, *Was empty*, or *Same as before*. Check and edit
+them there. Nothing is changed until you save. The button stays, so you can update them again.
 
 - **What it can change:** the meaning, the reading and the other forms, such as the Hanja of a Korean
   word, the kanji of a Japanese word in kana, the readings of a kanji, or the Traditional form of a
