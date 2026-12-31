@@ -5,11 +5,12 @@ import '../../models/ai_discussion_message.dart';
 import '../../models/vocab_item.dart';
 import '../yaml_parser_service.dart';
 import 'lesson_ai_prompt.dart';
+import 'split_update_suggestions.dart';
 
 /// Changes to a word's own entry, suggested in its AI chat: a meaning or
 /// reading that is wrong, and fields the word should have that are empty.
 /// How the AI is asked for them, and how they are read out of an answer,
-/// ready to open in the word editor. Changes are by [VocabSource.formFields]
+/// ready for `SplitUpdateDialog`. Changes are by [VocabSource.formFields]
 /// name, and [meaningField] for the meaning.
 class EntryChangeSuggestions {
   /// The key of the word's meaning among the changes.
@@ -171,6 +172,18 @@ class EntryChangeSuggestions {
           key: value,
     };
   }
+
+  /// [changes] as `SplitUpdateDialog` fills them in.
+  static SplitUpdateSuggestion asUpdate(Map<String, String> changes) =>
+      SplitUpdateSuggestion(
+        meaning: changes[meaningField],
+        reading: changes[VocabSource.readingField],
+        forms: {
+          for (final MapEntry(:key, :value) in changes.entries)
+            if (key != meaningField && key != VocabSource.readingField)
+              key: value,
+        },
+      );
 
   /// Whether [vocab] has each of [changes] as it is saved now.
   static bool areSaved(Map<String, String> changes, VocabItem vocab) =>

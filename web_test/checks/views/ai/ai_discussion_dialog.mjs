@@ -1,7 +1,8 @@
 // Asking a question again in an AI chat
 // (lib/views/ai/ai_discussion_dialog.dart): a question whose request failed,
 // and one that was answered. The days a chat's messages were sent. And changes
-// to a word that an answer suggests, opened in the word editor.
+// to a word that an answer suggests, opened in the dialog that
+// updates it.
 
 import { expect, fill } from '../../../support/app.mjs';
 
@@ -206,7 +207,7 @@ async function days(app) {
 }
 
 /// An answer that suggests a word's Hanja and a shorter meaning: its button,
-/// and the word editor it opens, before and after saving.
+/// and the dialog it opens, before saving, after, and opened again.
 async function entryChanges(app) {
   const answer = [
     '**감사합니다** is built on 감사 (感謝), "gratitude". The entry has no Hanja yet.',
@@ -234,19 +235,22 @@ async function entryChanges(app) {
   await app.tap('Ask AI', { role: 'menuitem', settle: 1200 });
   await app.tap(/mnemonic/);
   await app.tap('Send question', { settle: 2500 });
-  const edit = 'Edit "감사합니다" with suggestions';
-  await app.button(edit).waitFor({ timeout: 5000 });
+  const update = 'Update "감사합니다"';
+  await app.button(update).waitFor({ timeout: 5000 });
   await app.shot('answer');
   await fits(app);
-  await app.tap(edit, { settle: 1200 });
+  await app.tap(update, { settle: 1200 });
   await app.text(/Filled in by the AI/);
-  await app.shot('editor');
+  await app.shot('dialog');
   await fits(app);
   await app.button('Save', { exact: true }).last().click();
   await app.page.waitForTimeout(1200);
-  // Saved: the word can still be edited from the answer.
-  await app.button('Edit "감사합니다"', { exact: true }).waitFor({ timeout: 5000 });
+  // Saved: the word can still be updated from the answer.
+  await app.button(update).waitFor({ timeout: 5000 });
   await app.shot('saved');
+  await fits(app);
+  await app.tap(update, { settle: 1200 });
+  await app.shot('again');
   await fits(app);
 }
 

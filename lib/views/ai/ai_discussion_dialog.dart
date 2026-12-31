@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
+import '../../languages/language_support.dart';
 import '../../models/ai_discussion_message.dart';
 import '../../models/lesson.dart';
 import '../../models/question_offer_entry.dart';
@@ -518,9 +519,8 @@ class _AiDiscussionDialogState extends State<AiDiscussionDialog> {
   final Set<String> _savedEntryChanges = {};
 
   /// An answer in a word chat, with [child] showing it. One that suggests
-  /// changes to [vocab] gets a button that opens the word in the word editor
-  /// with them filled in. It stays once they are saved, since a word can be
-  /// changed again.
+  /// changes to [vocab] gets a button that opens them in [SplitUpdateDialog]. It
+  /// stays once they are saved, since a word can be updated again.
   Widget _withEntryChanges(Widget child, VocabItem vocab, String content) {
     final lesson = _lessonOf(vocab);
     if (lesson == null) return child;
@@ -536,6 +536,9 @@ class _AiDiscussionDialogState extends State<AiDiscussionDialog> {
       language: lesson.targetLanguage,
     );
     if (changes.isEmpty) return child;
+    final saved = _savedEntryChanges.contains(content);
+    // Once saved here, what the learner made of them is not undone.
+    final pending = !saved && !EntryChangeSuggestions.areSaved(changes, vocab);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -543,14 +546,11 @@ class _AiDiscussionDialogState extends State<AiDiscussionDialog> {
         const SizedBox(height: 6),
         OutlinedButton.icon(
           icon: const Icon(Icons.edit_note),
-          label: Text(
-            EntryChangeSuggestions.areSaved(changes, vocab)
-                ? 'Edit "${vocab.targetWord}"'
-                : 'Edit "${vocab.targetWord}" with suggestions',
-          ),
-          onPressed: () => _editEntry(vocab, lesson, changes, content),
+          label: Text('Update "${vocab.targetWord}"'),
+          onPressed: () =>
+              _updateEntry(vocab, lesson, changes, content, fillIn: pending),
         ),
-        if (_savedEntryChanges.contains(content))
+        if (saved)
           Padding(
             padding: const EdgeInsets.only(top: 4),
             child: Text(
@@ -562,22 +562,36 @@ class _AiDiscussionDialogState extends State<AiDiscussionDialog> {
     );
   }
 
-  /// Opens [vocab] in the word editor with [changes] filled in. Nothing is
+  /// Opens the dialog that updates [vocab], as after a split, with [changes] filled in when
+  /// [fillIn] says so, and saves what the learner made of them. Nothing is
   /// changed if the learner cancels.
-  Future<void> _editEntry(
+  Future<void> _updateEntry(
     VocabItem vocab,
     Lesson lesson,
     Map<String, String> changes,
-    String content,
-  ) async {
-    final saved = await VocabEditDialog.show(
-      context,
-      vocab,
-      lessonId: lesson.id,
-      suggestedChanges: changes,
+    String content, {
+    required bool fillIn,
+  }) async {
+    final change = await showDialog<SplitOriginalChange>(
+      context: context,
+      builder: (_) => SplitUpdateDialog(
+        original: vocab,
+        readingLabel: LanguageSupport.of(lesson.targetLanguage).readingLabel,
+        toNativeLabel: Lesson.directionLabelOf(lesson, toNative: true),
+        toTargetLabel: Lesson.directionLabelOf(lesson, toNative: false),
+        suggestion: fillIn ? EntryChangeSuggestions.asUpdate(changes) : null,
+      ),
     );
-    if (saved != true || !mounted) return;
-    setState(() => _savedEntryChanges.add(content));
+    if (change == null || !mounted) return;
+    await context.read<AppProvider>().updateWord(
+      vocab,
+      meaning: change.meaning,
+      reading: change.reading,
+      forms: change.forms,
+      details: change.details,
+      ttsText: change.ttsText,
+    );
+    if (mounted) setState(() => _savedEntryChanges.add(content));
   }
 
   /// The example sentences in each answer of a word chat, by the answer's

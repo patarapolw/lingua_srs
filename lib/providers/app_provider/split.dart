@@ -328,31 +328,15 @@ mixin _SplitArea on _AppProviderState {
     final ttsBefore = shown.ttsText;
     final detailsBefore = _detailsOf(shown);
     final moving = move.toSet();
-    for (final vocab in originals) {
-      if (vocab.translation == before.meaning) vocab.translation = meaning;
-      if (vocab.reading == before.reading) vocab.reading = reading;
-      for (final MapEntry(key: field, :value) in forms.entries) {
-        if (vocab.formOf(field) == before.formOf(field)) {
-          vocab.setForm(field, value);
-        }
-      }
-      // Its marking of them stays, unused, for undo to find.
-      vocab.sentenceIds = [
-        for (final id in vocab.sentenceIds)
-          if (!moving.contains(id)) id,
-      ];
-    }
-    for (final MapEntry(key: field, :value) in details.entries) {
-      if (field == 'pos') {
-        // Each entry has its own.
-        for (final vocab in originals) {
-          if (vocab.pos == (detailsBefore[field] ?? '')) vocab.pos = value;
-        }
-      } else if (_detailOf(shown, field) != value) {
-        // Shared by every entry of the word.
-        _setDetail(shown, field, value);
-      }
-    }
+    _changeEntries(
+      originals,
+      meaning: meaning,
+      reading: reading,
+      forms: forms,
+      details: details,
+      ttsText: ttsText,
+      move: moving,
+    );
     if (newWordDetails.isNotEmpty) {
       final newWord = splitOriginal(record)?.newWord;
       for (final MapEntry(key: field, :value) in newWordDetails.entries) {
@@ -361,8 +345,6 @@ mixin _SplitArea on _AppProviderState {
         }
       }
     }
-    // Shared by every entry of the word.
-    if (shown.ttsText != ttsText) shown.ttsText = ttsText;
     final previous = record.originalUpdate;
     final update = SplitOriginalUpdate(
       before: previous?.before ?? before,
@@ -377,6 +359,78 @@ mixin _SplitArea on _AppProviderState {
       ..[index] = record.withOriginalUpdate(update);
     await StorageService.saveSplitHistory(_splitHistory);
     await saveState();
+  }
+
+  /// Changes the saved word [vocab] as the learner chose in
+  /// [SplitUpdateDialog], opened from its AI chat (#702), as
+  /// [updateOriginalAfterSplit] changes a word split from: in each lesson
+  /// that has it, where it is as it was here.
+  Future<void> updateWord(
+    VocabItem vocab, {
+    required String meaning,
+    required String reading,
+    Map<String, String> forms = const {},
+    Map<String, String> details = const {},
+    String? ttsText,
+  }) async {
+    _changeEntries(
+      [
+        vocab,
+        for (final lesson in _lessons)
+          for (final entry in lesson.vocabularies)
+            if (entry.id == vocab.id && !identical(entry, vocab)) entry,
+      ],
+      meaning: meaning,
+      reading: reading,
+      forms: forms,
+      details: details,
+      ttsText: ttsText,
+    );
+    await saveState();
+  }
+
+  /// Changes [originals], the entries of one word, the one shown to the
+  /// learner first: each where it has the text that one had. The examples
+  /// [move] are removed from them.
+  void _changeEntries(
+    List<VocabItem> originals, {
+    required String meaning,
+    required String reading,
+    required Map<String, String> forms,
+    required Map<String, String> details,
+    required String? ttsText,
+    Set<String> move = const {},
+  }) {
+    final shown = originals.first;
+    final before = _senseOf(shown);
+    final detailsBefore = _detailsOf(shown);
+    for (final vocab in originals) {
+      if (vocab.translation == before.meaning) vocab.translation = meaning;
+      if (vocab.reading == before.reading) vocab.reading = reading;
+      for (final MapEntry(key: field, :value) in forms.entries) {
+        if (vocab.formOf(field) == before.formOf(field)) {
+          vocab.setForm(field, value);
+        }
+      }
+      // Its marking of them stays, unused, for undo to find.
+      vocab.sentenceIds = [
+        for (final id in vocab.sentenceIds)
+          if (!move.contains(id)) id,
+      ];
+    }
+    for (final MapEntry(key: field, :value) in details.entries) {
+      if (field == 'pos') {
+        // Each entry has its own.
+        for (final vocab in originals) {
+          if (vocab.pos == (detailsBefore[field] ?? '')) vocab.pos = value;
+        }
+      } else if (_detailOf(shown, field) != value) {
+        // Shared by every entry of the word.
+        _setDetail(shown, field, value);
+      }
+    }
+    // Shared by every entry of the word.
+    if (shown.ttsText != ttsText) shown.ttsText = ttsText;
   }
 
   /// Puts back on the original what [record]'s update changed: the examples

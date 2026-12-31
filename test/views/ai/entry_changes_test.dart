@@ -14,13 +14,14 @@ import 'package:lingua_srs/services/ai/deepseek_service.dart';
 import 'package:lingua_srs/services/ai/entry_change_suggestions.dart';
 import 'package:lingua_srs/views/ai/ai_discussion_dialog.dart';
 import 'package:lingua_srs/views/study_view.dart';
+import 'package:lingua_srs/views/vocab/split_update_dialog.dart';
 import 'package:lingua_srs/views/vocab/vocab_edit_dialog.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../support/app_harness.dart';
 
-/// Changes to a word's entry suggested in its AI chat, opened in the word
-/// editor from the button under the answer.
+/// Changes to a word's entry suggested in its AI chat, opened in
+/// [SplitUpdateDialog] from the button under the answer.
 void main() {
   setUpAppHarness();
 
@@ -96,10 +97,19 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  Finder button(String word) => find.text('Edit "$word" with suggestions');
+  Finder button(String word) =>
+      find.widgetWithText(OutlinedButton, 'Update "$word"');
+
+  Finder inDialog(Finder finder) =>
+      find.descendant(of: find.byType(SplitUpdateDialog), matching: finder);
 
   Finder inEditor(Finder finder) =>
-      find.descendant(of: find.byType(VocabEditDialog).last, matching: finder);
+      find.descendant(of: find.byType(VocabEditDialog), matching: finder);
+
+  Finder field(String name) => find.byKey(ValueKey('split-update-$name'));
+
+  String textOf(WidgetTester tester, String name) =>
+      tester.widget<TextField>(field(name)).controller!.text;
 
   Future<void> openSuggestions(WidgetTester tester, String word) async {
     await tester.ensureVisible(button(word));
@@ -108,72 +118,78 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  Future<void> save(WidgetTester tester) async {
-    await tester.tap(inEditor(find.widgetWithText(FilledButton, 'Save')));
+  Future<void> save(WidgetTester tester, {bool editor = false}) async {
+    final button = find.widgetWithText(FilledButton, 'Save');
+    await tester.tap(editor ? inEditor(button) : inDialog(button));
     await tester.runAsync(
       () => Future<void>.delayed(const Duration(milliseconds: 100)),
     );
     await tester.pumpAndSettle();
   }
 
-  testWidgets('the editor opens with the changes, and Save keeps them', (
+  testWidgets('the dialog opens with the changes, and Save keeps them', (
     tester,
   ) async {
     final provider = await loadedProvider(tester);
     final vocab = await addWord(
       tester,
       provider,
-      bridge()..notes = 'mine',
+      bridge()
+        ..notes = 'mine'
+        ..disambiguation = 'a structure'
+        ..ttsText = 'はし',
       changes: bridgeChanges,
     );
     await openChat(tester, provider, vocab);
     await openSuggestions(tester, '橋');
 
-    expect(inEditor(find.widgetWithText(TextField, 'bridge')), findsOneWidget);
-    expect(inEditor(find.widgetWithText(TextField, 'はし')), findsOneWidget);
+    expect(inDialog(find.text('Update "橋"')), findsOneWidget);
+    expect(textOf(tester, 'meaning'), 'bridge');
+    expect(textOf(tester, 'reading'), 'はし');
+    // Only what the word has, or what is suggested, and nothing of a split.
+    expect(field('kanji'), findsNothing);
+    expect(inDialog(find.textContaining('new word')), findsNothing);
+    expect(inDialog(find.text('Suggest changes')), findsNothing);
     // What a change replaced, as after a split; the reading had nothing.
-    final was = inEditor(find.textContaining('Was: '));
-    final note = find.textContaining('Filled in by the AI');
+    final was = inDialog(find.textContaining('Was: '));
+    final note = inDialog(find.textContaining('Filled in by the AI'));
     expect(tester.widget<Text>(was).data, 'Was: chopsticks');
     expect(note, findsOneWidget);
     // Putting it back takes the line away.
-    final meaning = inEditor(find.widgetWithText(TextField, 'English *'));
-    await tester.enterText(meaning, 'chopsticks');
+    await tester.enterText(field('meaning'), 'chopsticks');
     await tester.pump();
     expect(was, findsNothing);
-    await tester.enterText(meaning, 'bridge');
+    await tester.enterText(field('meaning'), 'a bridge');
     await tester.pump();
     expect(was, findsOneWidget);
-    // It is on top of the word's own chat.
-    expect(inEditor(find.byTooltip('More word actions')), findsNothing);
-    expect(find.byKey(const ValueKey('word-lessons')), findsNothing);
     // Nothing is changed yet.
     expect(vocab.translation, 'chopsticks');
 
     await save(tester);
-    expect(find.byType(VocabEditDialog), findsNothing);
-    expect(vocab.translation, 'bridge');
+    expect(find.byType(SplitUpdateDialog), findsNothing);
+    expect(vocab.translation, 'a bridge');
     expect(vocab.reading, 'はし');
     expect(vocab.notes, 'mine');
+    expect(vocab.disambiguation, 'a structure');
+    expect(vocab.ttsText, 'はし');
+    expect(vocab.pos, 'nouns');
     expect(find.text('Updated "橋".'), findsOneWidget);
-    expect(button('橋'), findsNothing);
-    // The word can be changed again from the same answer.
-    await tester.tap(find.text('Edit "橋"'));
-    await tester.pumpAndSettle();
-    expect(was, findsNothing);
-    expect(note, findsNothing);
-    await tester.enterText(
-      inEditor(find.widgetWithText(TextField, 'bridge')),
-      'a bridge',
-    );
-    await save(tester);
-    expect(vocab.translation, 'a bridge');
-    expect(button('橋'), findsOneWidget);
     // The chat's title has the meaning as saved now.
     expect(find.textContaining('橋 — a bridge'), findsOneWidget);
+
+    // The word can be updated again, from what the learner saved.
+    await openSuggestions(tester, '橋');
+    expect(textOf(tester, 'meaning'), 'a bridge');
+    expect(was, findsNothing);
+    expect(note, findsNothing);
+    await tester.enterText(field('meaning'), 'bridge (over a river)');
+    await save(tester);
+    expect(vocab.translation, 'bridge (over a river)');
   });
 
-  testWidgets('Cancel changes nothing, and the button stays', (tester) async {
+  testWidgets('Cancel changes nothing, and neither does an empty meaning', (
+    tester,
+  ) async {
     final provider = await loadedProvider(tester);
     final vocab = await addWord(
       tester,
@@ -183,16 +199,53 @@ void main() {
     );
     await openChat(tester, provider, vocab);
     await openSuggestions(tester, '橋');
-    await tester.tap(inEditor(find.text('Cancel')));
+    await tester.enterText(field('meaning'), ' ');
+    await save(tester);
+    expect(find.text('Required'), findsOneWidget);
+    await tester.tap(inDialog(find.text('Cancel')));
     await tester.pumpAndSettle();
 
-    expect(find.byType(VocabEditDialog), findsNothing);
+    expect(find.byType(SplitUpdateDialog), findsNothing);
     expect(vocab.translation, 'chopsticks');
     expect(vocab.reading, isEmpty);
     expect(button('橋'), findsOneWidget);
   });
 
-  testWidgets('a word that has the changes already can still be edited', (
+  testWidgets('the word in another lesson changes where it was the same', (
+    tester,
+  ) async {
+    final provider = await loadedProvider(tester);
+    final vocab = await addWord(
+      tester,
+      provider,
+      bridge(),
+      changes: bridgeChanges,
+    );
+    VocabItem entry({String id = '', String reading = ''}) => VocabItem(
+      id: id.isEmpty ? vocab.id : id,
+      targetWord: '橋',
+      translation: 'chopsticks',
+      reading: reading,
+      pos: 'nouns',
+    );
+    final same = entry();
+    final edited = entry(reading: 'ばし');
+    final other = entry(id: 'another-word');
+    for (final word in [same, edited, other]) {
+      provider.lessons.add(
+        Lesson(title: 'More', targetLanguage: 'ja', vocabularies: [word]),
+      );
+    }
+    await openChat(tester, provider, vocab);
+    await openSuggestions(tester, '橋');
+    await save(tester);
+
+    expect((same.translation, same.reading), ('bridge', 'はし'));
+    expect((edited.translation, edited.reading), ('bridge', 'ばし'));
+    expect((other.translation, other.reading), ('chopsticks', ''));
+  });
+
+  testWidgets('a word that has the changes already can still be updated', (
     tester,
   ) async {
     final provider = await loadedProvider(tester);
@@ -205,8 +258,8 @@ void main() {
       changes: bridgeChanges,
     );
     await openChat(tester, provider, vocab);
-    expect(button('橋'), findsNothing);
-    expect(find.text('Edit "橋"'), findsOneWidget);
+    await openSuggestions(tester, '橋');
+    expect(inDialog(find.textContaining('Filled in by the AI')), findsNothing);
   });
 
   for (final (size, name) in [
@@ -215,8 +268,9 @@ void main() {
     (const Size(832, 750), 'an unfolded phone on its side'),
     (const Size(1440, 900), 'a desktop window'),
   ]) {
-    testWidgets('the Hanja filled in shows without opening Other forms, on '
-        '$name', (tester) async {
+    testWidgets('the Hanja filled in and the old meaning fit on $name', (
+      tester,
+    ) async {
       final provider = await loadedProvider(tester);
       final vocab = await addWord(
         tester,
@@ -235,7 +289,12 @@ void main() {
       await tester.ensureVisible(button('공부하다'));
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
-      final label = tester.renderObject<RenderParagraph>(button('공부하다'));
+      final label = tester.renderObject<RenderParagraph>(
+        find.descendant(
+          of: button('공부하다'),
+          matching: find.text('Update "공부하다"'),
+        ),
+      );
       expect(label.didExceedMaxLines, isFalse);
       final rect = tester.getRect(button('공부하다'));
       expect(rect.left, greaterThanOrEqualTo(0));
@@ -249,18 +308,16 @@ void main() {
         tester.renderObject<RenderParagraph>(old).didExceedMaxLines,
         isFalse,
       );
-      final field = inEditor(find.byKey(const ValueKey('vocab-hanja-field')));
-      await tester.ensureVisible(field);
+      final hanja = field('hanja');
+      await tester.ensureVisible(hanja);
       await tester.pumpAndSettle();
-      expect(field.hitTestable(), findsOneWidget);
+      expect(hanja.hitTestable(), findsOneWidget);
+      expect(tester.getRect(hanja).left, greaterThanOrEqualTo(0));
+      expect(tester.getRect(hanja).right, lessThanOrEqualTo(size.width));
       expect(
-        find.ancestor(
-          of: field,
-          matching: find.byKey(const ValueKey('vocab-other-forms')),
-        ),
-        findsNothing,
+        inDialog(find.widgetWithText(FilledButton, 'Save')).hitTestable(),
+        findsOneWidget,
       );
-      expect(tester.getRect(field).right, lessThanOrEqualTo(size.width));
       await save(tester);
       expect(vocab.hanja, '工夫하다');
     });
@@ -371,7 +428,7 @@ void main() {
         inEditor(find.widgetWithText(TextField, 'a bridge (river)')),
         findsOne,
       );
-      await save(tester);
+      await save(tester, editor: true);
       expect(vocab.translation, 'a bridge (river)');
       expect(vocab.reading, 'はし');
     });
