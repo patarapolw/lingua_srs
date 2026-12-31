@@ -14,6 +14,14 @@ class DeepSeekService {
   /// sets it.
   static http.Client Function() newClient = http.Client.new;
 
+  /// The model every request asks for, without its thinking mode, which is on
+  /// by default: an answer would start later and cost more, and `temperature`
+  /// would do nothing (#705).
+  static const _model = {
+    'model': 'deepseek-flash',
+    'thinking': {'type': 'disabled'},
+  };
+
   static final Uri _chatCompletionsUri = Uri.https(
     'api.deepseek.com',
     '/chat/completions',
@@ -42,7 +50,7 @@ class DeepSeekService {
           'Accept': 'text/event-stream',
         })
         ..body = jsonEncode({
-          'model': 'deepseek-chat',
+          ..._model,
           'stream': true,
           'messages': messages.map((message) => message.toJson()).toList(),
         });
@@ -146,7 +154,7 @@ class DeepSeekService {
               'Content-Type': 'application/json',
             },
             body: jsonEncode({
-              'model': 'deepseek-chat',
+              ..._model,
               'stream': false,
               'temperature': 0,
               'max_tokens': maxTokens,

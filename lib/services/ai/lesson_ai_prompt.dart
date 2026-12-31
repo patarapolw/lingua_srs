@@ -6,7 +6,7 @@ import '../yaml_parser_service.dart';
 /// Builds AI discussion ids, prompts and suggestions for whole lessons.
 class LessonAiPrompt {
   static const idPrefix = 'lesson:';
-  // ~48k chars stays well inside deepseek-chat's context even for Korean-heavy
+  // ~48k chars stays well inside deepseek-flash's context even for Korean-heavy
   // text; shorter caps made the AI miss patterns in long lessons.
   static const maxMarkdownChars = 48000;
   static const maxVocabulary = 150;
