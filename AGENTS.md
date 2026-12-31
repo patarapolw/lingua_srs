@@ -174,6 +174,28 @@ A person can't time a frame by eye, but the performance log can (`PERF_LOG`, doc
   - Send the screenshots of the change to the person in the session, one size per file, saying which is which, phone first, before you open the PR or ask them to check it. Compare the phone screenshot with `main`'s (check out `main`'s version of the changed files, build and take it again) when the change adds anything to a crowded row, so that what it costs there is seen. Don't commit them or put them in the PR: the PR can't hold images uploaded from here, and they'd bloat the repo.
   - The web demo isn't the app: it has no sync screens, and what Android draws itself (the keyboard, system dialogs, the share sheet) isn't in it. A change only on those screens still needs a widget test at each size, and a look on the phone if it matters; for UI on any of them, suggest a local session first (see *Local sessions*).
   - AI screens are in it (docs/web-demo.md), so screenshot a change to them as any other. A chat opens without a key; to show an answer, save a made-up key and answer the requests to `api.deepseek.com` in the check, as `web_test/checks/languages/japanese/japanese_ai_questions.mjs` does, so nothing is sent.
+- Trying a changed AI prompt on real DeepSeek answers is optional, and spends the person's credit. The
+  tests never need it: they use made-up answers. When it would show something they can't, ask the
+  person for an API key with a quota:
+  - **Ask first**, with what it would show, how many requests and what they would cost at the rates on
+    [DeepSeek's pricing page](https://api-docs.deepseek.com/quick_start/pricing/): the tokens sent
+    and answered, times the price of the model. Read it each time, as prices change and cost twice as
+    much at peak hours. Ask again before going over.
+  - **The key** is one made for this, so that it can be revoked alone. The person saves it as a
+    network secret of the environment, for `api.deepseek.com` (`request_credential` shows them the
+    form), never in the chat, an environment variable or the repo. Every session of that environment
+    can then spend it.
+  - **The quota** is the number of requests agreed on, which the agent counts and keeps to. DeepSeek's
+    docs give no limit for one key: its hard limit is the account's prepaid balance, which every key
+    shares, the one in the person's app too. Read the balance first (`GET /user/balance`), and say so
+    if the test would use most of it.
+  - **Spend little:** the few cases that decide the question, a few requests at a time, with a case
+    the old prompt gets right, so that a fix that breaks it is seen. Send made-up entries, not the
+    person's words or chats.
+  - **Stop** when the quota is used up, or at HTTP 402 (no balance left), and say what was not
+    checked. Don't ask for more to make the AI perfect: what it suggests is checked before it is
+    saved.
+  - **When done**, say how many requests were sent, and that the key can be revoked.
 - No warning is needed when there is no UI choice to make: logic, tests, docs, or a UI change whose look the issue or the person already settled.
 - The person's main phone is a foldable. Folded it's a phone, about 411 dp wide. Unfolded it's 750 × 832 dp. That's under the rail's 800 dp, so upright it has the bottom bar, on a screen almost as wide as the 720 dp column some pages keep to. Turned on its side (832 × 750), it has the rail. Large screens matter too: the web demo (its own *Web demo* milestone) in a desktop browser, and tablets, whose layouts come with the *Play Store* milestone, often 1280 dp wide or more, with the keyboard shortcuts desktop platforms show. There the pages that keep to the 720 dp column leave wide margins, and the others stretch across the window. When a UI choice depends on width, name how it looks in each of these, the phone first.
 
