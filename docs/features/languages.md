@@ -163,7 +163,7 @@ The new card is filled in with what your words say of the character:
 - **Check a Jyutping's tone:** many Cantonese words change it, as 話 (*waa6*) is *waa2* in 電話.
 - **The meaning** is yours to write. For Chinese, it is filled in from
   [Wiktionary](dictionaries.md#wiktionary-for-mandarin) if you have downloaded it, with the source in
-  the card's notes.
+  the card's notes. It is the meaning for this word's reading, also when others are filled in.
 - **Where it goes:** the same lesson, in its section of characters (`kanji`, `hanzi` or `hanja`).
 - **The back of its card** lists your words written with it, as a kanji's does.
 - **Characters you already have** are marked in the list and can't be added twice. In Chinese, a word
