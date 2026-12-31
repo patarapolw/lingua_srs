@@ -131,6 +131,19 @@ void main() {
 
     expect(inEditor(find.widgetWithText(TextField, 'bridge')), findsOneWidget);
     expect(inEditor(find.widgetWithText(TextField, 'はし')), findsOneWidget);
+    // What a change replaced, as after a split; the reading had nothing.
+    final was = inEditor(find.textContaining('Was: '));
+    final note = find.textContaining('Filled in by the AI');
+    expect(tester.widget<Text>(was).data, 'Was: chopsticks');
+    expect(note, findsOneWidget);
+    // Putting it back takes the line away.
+    final meaning = inEditor(find.widgetWithText(TextField, 'English *'));
+    await tester.enterText(meaning, 'chopsticks');
+    await tester.pump();
+    expect(was, findsNothing);
+    await tester.enterText(meaning, 'bridge');
+    await tester.pump();
+    expect(was, findsOneWidget);
     // It is on top of the word's own chat.
     expect(inEditor(find.byTooltip('More word actions')), findsNothing);
     expect(find.byKey(const ValueKey('word-lessons')), findsNothing);
@@ -147,6 +160,8 @@ void main() {
     // The word can be changed again from the same answer.
     await tester.tap(find.text('Edit "橋"'));
     await tester.pumpAndSettle();
+    expect(was, findsNothing);
+    expect(note, findsNothing);
     await tester.enterText(
       inEditor(find.widgetWithText(TextField, 'bridge')),
       'a bridge',
@@ -206,8 +221,12 @@ void main() {
       final vocab = await addWord(
         tester,
         provider,
-        VocabItem(targetWord: '공부하다', translation: 'to study', pos: 'verbs'),
-        changes: const {'hanja': '工夫하다'},
+        VocabItem(
+          targetWord: '공부하다',
+          translation: 'to learn, of a school subject',
+          pos: 'verbs',
+        ),
+        changes: const {'meaning': 'to study', 'hanja': '工夫하다'},
         language: 'ko',
       );
       tester.platformDispatcher.textScaleFactorTestValue = 1.3;
@@ -224,6 +243,12 @@ void main() {
 
       await openSuggestions(tester, '공부하다');
       expect(tester.takeException(), isNull);
+      final old = find.text('Was: to learn, of a school subject');
+      expect(old.hitTestable(), findsOneWidget);
+      expect(
+        tester.renderObject<RenderParagraph>(old).didExceedMaxLines,
+        isFalse,
+      );
       final field = inEditor(find.byKey(const ValueKey('vocab-hanja-field')));
       await tester.ensureVisible(field);
       await tester.pumpAndSettle();

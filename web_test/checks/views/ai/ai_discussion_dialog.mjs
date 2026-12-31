@@ -239,6 +239,7 @@ async function entryChanges(app) {
   await app.shot('answer');
   await fits(app);
   await app.tap(edit, { settle: 1200 });
+  await app.text(/Filled in by the AI/);
   await app.shot('editor');
   await fits(app);
   await app.button('Save', { exact: true }).last().click();
