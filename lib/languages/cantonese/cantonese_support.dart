@@ -112,6 +112,10 @@ class CantoneseSupport extends MandarinSupport {
     ReadingStyle style,
   ) => Jyutping.parts(reading, raised: style.otherTones);
 
+  /// Not *Hanzi*, which is Mandarin's name for them.
+  @override
+  String get characterName => 'character';
+
   /// Jyutping's syllables each end in their tone number.
   @override
   List<String>? readingSyllables(String reading) => [

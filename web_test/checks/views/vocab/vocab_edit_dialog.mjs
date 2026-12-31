@@ -313,7 +313,7 @@ const characterLessons = {
       '  hanzi:\n    - target: 银\n      pinyin: yín\n      meaning: silver\n' +
       '---\n\n# Web check characters\n',
     word: '银行',
-    action: 'Add character card',
+    action: 'Add Hanzi card',
     pick: /háng \/ xíng/,
     field: 'Pinyin',
   },

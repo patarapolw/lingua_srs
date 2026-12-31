@@ -41,6 +41,18 @@ void main() {
     }
   });
 
+  test('are called by the language\'s own name for them', () {
+    String nameOf(String language) =>
+        LanguageSupport.of(language).characterName;
+    expect(nameOf('ja'), 'kanji');
+    expect(nameOf('ko'), 'Hanja');
+    expect(nameOf('zh-CN'), 'Hanzi');
+    expect(nameOf('zh-TW'), 'Hanzi');
+    // Hanzi is Mandarin.
+    expect(nameOf('yue'), 'character');
+    expect(nameOf('zh-HK'), 'character');
+  });
+
   group('Japanese', () {
     test('has the kanji of the word and of its kanji forms, each once', () {
       expect(of('ja', '食堂', reading: 'しょくどう'), ['食', '堂']);

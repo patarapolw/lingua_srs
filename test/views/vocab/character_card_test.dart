@@ -218,7 +218,7 @@ void main() {
       // In Chinese the word is the character.
       VocabItem(targetWord: '校', translation: 'school', pos: 'nouns'),
     ]);
-    await openPicker(tester, lesson, school, 'Add character card…');
+    await openPicker(tester, lesson, school, 'Add Hanzi card…');
     expect(find.text('Already in your lessons'), findsOneWidget);
     await pick(tester, '学');
     expect(textOf(tester, 'vocab-reading-field'), 'xué');

@@ -15,7 +15,7 @@ Any language can be studied with your own lessons. Some have more:
 | --- | --- | --- |
 | Korean | Korean Basic Dictionary | Hanja and cards for them, conjugated forms, how a word sounds (RR and IPA) |
 | Japanese | JMdict | Kana readings, kanji cards, conjugated forms, typing in romaji |
-| Mandarin | Wiktionary, Pleco | Pinyin, Simplified and Traditional, character cards, tones as marks, numbers or colors |
+| Mandarin | Wiktionary, Pleco | Pinyin, Simplified and Traditional, Hanzi cards, tones as marks, numbers or colors |
 | Cantonese | Wiktionary, Pleco | Jyutping, Simplified and Traditional, character cards, tones as numbers or colors |
 | French | Wiktionary | The gender of nouns, how a word sounds (IPA), forms of a word: verb tenses, participles, verbs such as *se lever*, plural and feminine, AI questions |
 | German, Italian, Russian | Wiktionary | The gender of nouns, how a word sounds (IPA) |

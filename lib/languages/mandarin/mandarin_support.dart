@@ -287,6 +287,9 @@ class MandarinSupport extends LanguageSupport {
   Set<String> get characterSections => const {'hanzi', '汉字'};
 
   @override
+  String get characterName => 'Hanzi';
+
+  @override
   bool get charactersAreWords => true;
 
   /// The characters of a word of several, each with its syllable of the

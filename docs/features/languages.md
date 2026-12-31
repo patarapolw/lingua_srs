@@ -140,8 +140,8 @@ its meaning. Its back lists the kanji's on'yomi and kun'yomi, and your words wri
 ### Cards of a word's characters
 
 To study one of the characters of a word, open the word's editor and choose **Add kanji card…** in
-its ⋮ menu. In a Chinese lesson it is **Add character card…**, and in a Korean one **Add Hanja
-card…**. Pick a character, fill in what is missing and save. It works offline and without AI.
+its ⋮ menu. It is **Add Hanzi card…** in a Mandarin lesson, **Add character card…** in a Cantonese
+one and **Add Hanja card…** in a Korean one. Pick a character, fill in what is missing and save. It works offline and without AI.
 
 The new card is filled in with what your words say of the character:
 
