@@ -137,6 +137,40 @@ its meaning. Its back lists the kanji's on'yomi and kun'yomi, and your words wri
   <img src="../images/phone-kanji-card.png" alt="The back of the card of the kanji 食 on a phone, with its on’yomi, kun’yomi and meaning, and a word written with it" width="31%">
 </p>
 
+### Cards of a word's characters
+
+To study one of the characters of a word, open the word's editor and choose **Add kanji card…** in
+its ⋮ menu. It is **Add Hanzi card…** in a Mandarin lesson, **Add character card…** in a Cantonese
+one and **Add Hanja card…** in a Korean one. Pick a character, fill in what is missing and save. It works offline and without AI.
+
+The new card is filled in with what your words say of the character:
+
+| Lesson | Filled in | Example |
+| --- | --- | --- |
+| Japanese | The kun'yomi, from a verb or い-adjective of one kanji | た.べる for 食, from 食べる |
+| Chinese | The Pinyin or Jyutping, and the Simplified or Traditional form | *xué* and 學 for 学, from 学校 |
+| Korean | The Hangul | 학 for 學, from 학생 |
+
+- **Other readings** of the character in your lessons of the same language are added after this
+  word's: 行 from 银行 gets *háng / xíng* if you also have 行人. On a [reading
+  card](../lesson-format/reading-cards.md), any one of them is right. Delete those you don't want.
+- **What no word says** is left empty. The 生 in *xuésheng* has a neutral tone, so its reading comes
+  from another word, such as 生活. An on'yomi is always left empty, as しょくどう doesn't show where
+  the reading of 食 ends. So is the kun'yomi from verbs like 訳す and 感じる, which often have an
+  on'yomi.
+- **Check a Hanja's Hangul:** it is as your words have it, so 女 from 여자 is 여, not 녀. The ㅅ that
+  joins two words is left out: 水 from 호숫가 is 수.
+- **Check a Jyutping's tone:** many Cantonese words change it, as 話 (*waa6*) is *waa2* in 電話.
+- **The meaning** is yours to write. For Chinese, it is filled in from
+  [Wiktionary](dictionaries.md#wiktionary-for-mandarin) if you have downloaded it, with the source in
+  the card's notes. It is the meaning for this word's reading, also when others are filled in.
+- **With AI features on**, [*Ask AI*](ai-chats.md#if-the-word-needs-a-fix) on the saved card can
+  suggest what is still empty, such as a kanji's on'yomi, for you to check.
+- **Where it goes:** the same lesson, in its section of characters (`kanji`, `hanzi` or `hanja`).
+- **The back of its card** lists your words written with it, as a kanji's does.
+- **Characters you already have** are marked in the list and can't be added twice. In Chinese, a word
+  of one character counts as its card.
+
 ### One language at a time
 
 With lessons in two or more languages, a menu at the top of every tab picks the language shown.

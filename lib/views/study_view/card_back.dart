@@ -135,7 +135,7 @@ mixin _CardBackArea on _StudyViewStateBase {
             textAlign: TextAlign.center,
           ),
           ?afterMeaning,
-          if (item.vocab.isKanjiEntry) _kanjiWords(context, item),
+          if (item.vocab.isCharacterEntry) _characterWords(context, item),
         ],
       ),
     );
@@ -172,14 +172,14 @@ mixin _CardBackArea on _StudyViewStateBase {
     );
   }
 
-  /// On a kanji's card, the words of its language that are written with
+  /// On a character's card, the words of its language that are written with
   /// it, each with its meaning: 食べる — to eat.
-  Widget _kanjiWords(BuildContext context, StudyCardItem item) {
+  Widget _characterWords(BuildContext context, StudyCardItem item) {
     final theme = Theme.of(context);
     final words = Provider.of<AppProvider>(
       context,
       listen: false,
-    ).wordsUsingKanji(item.vocab, item.lesson.languageKey);
+    ).wordsUsingCharacter(item.vocab, item.lesson.languageKey);
     if (words.isEmpty) return const SizedBox.shrink();
     final muted = theme.colorScheme.onSurfaceVariant;
     return Padding(

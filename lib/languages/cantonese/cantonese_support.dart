@@ -119,6 +119,18 @@ class CantoneseSupport extends MandarinSupport {
     ReadingStyle style,
   ) => Jyutping.parts(reading, raised: style.otherTones);
 
+  /// Not *Hanzi*, which is Mandarin's name for them.
+  @override
+  String get characterName => 'character';
+
+  /// Jyutping's syllables each end in their tone number.
+  @override
+  List<String>? readingSyllables(String reading) => [
+    for (final match in _syllable.allMatches(reading.toLowerCase())) match[0]!,
+  ];
+
+  static final _syllable = RegExp('[a-z]+[1-6]');
+
   /// Jyutping is compared whole, as in any language: its tone numbers are
   /// part of how it is written.
   @override

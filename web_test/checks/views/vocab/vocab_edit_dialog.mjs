@@ -291,6 +291,79 @@ async function deleteWithSentences(app) {
   expect(cut.length === 0, `past the screen's edge:\n  ${[...new Set(cut)].join('\n  ')}`);
 }
 
+/// A word per language for characterCard, with the character to pick and what
+/// the words say of it. In Chinese and Korean, its other character has a card.
+const characterLessons = {
+  japanese: {
+    language: /Japanese/,
+    text:
+      '---\ntarget: ja\nmeaning: en\nvocabulary:\n  verbs:\n    - target: 書く\n' +
+      '      reading: かく\n      meaning: blorp to write\n---\n\n# Web check characters\n',
+    word: '書く',
+    action: 'Add kanji card',
+    pick: /か\.く/,
+    field: "Kun'yomi",
+  },
+  mandarin: {
+    language: /Mandarin|Chinese/,
+    text:
+      '---\ntarget: zh-CN\nmeaning: en\nvocabulary:\n  nouns:\n    - target: 银行\n' +
+      '      pinyin: yínháng\n      traditional: 銀行\n      meaning: blorp bank\n' +
+      '    - target: 行人\n      pinyin: xíngrén\n      meaning: pedestrian\n' +
+      '  hanzi:\n    - target: 银\n      pinyin: yín\n      meaning: silver\n' +
+      '---\n\n# Web check characters\n',
+    word: '银行',
+    action: 'Add Hanzi card',
+    pick: /háng \/ xíng/,
+    field: 'Pinyin',
+  },
+  korean: {
+    language: /Korean/,
+    text:
+      '---\ntarget: ko\nmeaning: en\nvocabulary:\n  nouns:\n    - target: 학교\n' +
+      '      hanja: 學校\n      meaning: blorp school\n' +
+      '  hanja:\n    - target: 校\n      reading: 교\n      meaning: school\n' +
+      '---\n\n# Web check characters\n',
+    word: '학교',
+    action: 'Add Hanja card',
+    pick: /학/,
+    field: 'Reading',
+  },
+};
+
+/// *Add kanji card…* from a word's ⋮ menu, with AI off: the menu, the list
+/// of its characters and the new card. Fails if the character isn't filled
+/// in, or anything reaches past the window's edge.
+function characterCard(kind) {
+  return async (app) => {
+    const lesson = characterLessons[kind];
+    await app.tap('Language:');
+    await app.tap(lesson.language, { role: 'menuitem', settle: 1500 });
+    await app.importLessons([{ name: 'web-check-characters.md', text: lesson.text }]);
+    await app.tap(/^Vocab/, { role: 'tab', settle: 700 });
+    await app.page.getByRole('textbox', { name: 'Search words or meanings' }).focus();
+    await app.page.waitForTimeout(300);
+    await app.page.keyboard.type('blorp');
+    await app.page.waitForTimeout(700);
+    const row = app.page.getByRole('button', { name: new RegExp(lesson.word) });
+    if (app.touch && (await row.count())) await row.first().tap();
+    else await app.page.getByLabel(new RegExp(lesson.word)).first().click();
+    await app.page.waitForTimeout(1200);
+    await app.tap('More word actions', { settle: 700 });
+    await app.shot('menu');
+    const cut = await app.overflowing();
+    await app.tap(new RegExp(lesson.action), { role: 'menuitem', settle: 900 });
+    await app.shot('characters');
+    cut.push(...(await app.overflowing()));
+    await app.tap(lesson.pick, { settle: 1500 });
+    await app.shot('new-card');
+    cut.push(...(await app.overflowing()));
+    const field = app.page.getByRole('textbox', { name: lesson.field });
+    expect((await field.count()) > 0, `no field ${lesson.field}`);
+    expect(cut.length === 0, `past the screen's edge:\n  ${[...new Set(cut)].join('\n  ')}`);
+  };
+}
+
 export const checks = {
   /// #514: adding a word by hand to a Japanese lesson on a phone offers its
   /// reading, and a TTS example in Japanese, not Korean; the word is saved
@@ -368,6 +441,16 @@ export const checks = {
   ...Object.fromEntries(
     ['phone', 'fold', 'fold-side', 'desktop'].flatMap((size) =>
       ['', 'dark-'].map((dark) => [`${size}-${dark}delete-with-sentences`, deleteWithSentences]),
+    ),
+  ),
+  ...Object.fromEntries(
+    ['phone', 'fold', 'fold-side', 'desktop'].flatMap((size) =>
+      ['', 'dark-'].flatMap((dark) =>
+        Object.keys(characterLessons).map((kind) => [
+          `${size}-${dark}character-card-${kind}`,
+          characterCard(kind),
+        ]),
+      ),
     ),
   ),
   'phone-word-lessons': wordLessons,

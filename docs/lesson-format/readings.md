@@ -183,6 +183,11 @@ its kun'yomi in hiragana:
 - **Cards:** a kanji has one card, from the kanji to its meaning. Its readings can be asked too,
   with [reading cards](reading-cards.md).
 - **The back of the card** shows its readings, and the words in your lessons that are written with
-  it. A word counts if it has the kanji in it, or in its `kanji` or `variants`.
+  it. A word counts if it has the kanji in it, or in another of its forms, such as `kanji` or
+  `variants`.
+- **From a word:** the word's editor can [add a card for one of its
+  characters](../features/languages.md#cards-of-a-words-characters).
+- **Chinese characters and Hanja** go in a `hanzi` (or `汉字`) and a `hanja` (or `한자`) section. They
+  have a `reading` like any word, and the back of the card lists the words written with them too.
 - **Outside a `kanji` section**, an entry is a word like any other. `onyomi` and `kunyomi` are then
   shown but never asked, and the app warns you before importing. Use `reading` for a word.
