@@ -121,8 +121,10 @@ class JapaneseSupport extends LanguageSupport {
       ? const {'reading': 'the kana reading of the whole word'}
       : const {
           'kanji':
-              'its most common kanji form, only when it has one in general '
-              'use (寿司 for すし)',
+              'its most common kanji form, when learners meet it, also if kana '
+              'is as common or more so (寿司 for すし, 可愛い for かわいい). '
+              'Only a form hardly seen today is left out (其処 for そこ), '
+              'and that of a loanword',
         };
 
   @override

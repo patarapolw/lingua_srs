@@ -31,7 +31,8 @@ class EntryChangeSuggestions {
           VocabSource.kunyomiField:
               "the kanji's one or two most common kun'yomi, in hiragana, with "
               'a dot before the '
-              'okurigana (た.べる)',
+              'okurigana (た.べる). A kanji '
+              'nearly always read by its on\'yomi has none',
         }
       : LanguageSupport.of(language).aiEntryFields(vocab.targetWord, language);
 
