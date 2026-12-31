@@ -28,7 +28,10 @@ class WordAiPrompt {
   /// [splitSenses] are the word's senses that are already words of their
   /// own, not suggested as new words again (#478). [entryInstructions] say
   /// what the entry is when it isn't a word
-  /// (`LanguageAiQuestions.entryInstructions`).
+  /// (`LanguageAiQuestions.entryInstructions`). [entryChanges] are the
+  /// instructions on suggesting changes to the entry
+  /// (`EntryChangeSuggestions.instructions`), null when the chat cannot
+  /// change it.
   static String systemPrompt({
     required String targetLanguage,
     required String meaningLanguage,
@@ -42,6 +45,7 @@ class WordAiPrompt {
     int? sentenceCount,
     List<String>? savedExamples,
     List<SplitSense> splitSenses = const [],
+    String? entryChanges,
   }) {
     final sentence = _clean(sentenceTarget);
     final sentenceMeaning = _clean(sentenceTranslation);
@@ -94,6 +98,7 @@ class WordAiPrompt {
           splitSenses: splitSenses,
         ),
       ],
+      ?entryChanges,
     ].join('\n');
   }
 
@@ -224,24 +229,32 @@ class WordAiPrompt {
   static const contextLabel = 'Current example sentence';
 
   /// [history] for the AI, with the example sentence the learner is looking at
-  /// put in front of the newest question. The saved conversation is not
+  /// put in front of the newest question, and after it [entryNote]
+  /// (`EntryChangeSuggestions.reminder`). The saved conversation is not
   /// changed, so the learner still sees the question as they typed it.
   static List<AiDiscussionMessage> withCurrentSentence(
     List<AiDiscussionMessage> history, {
     String? sentenceTarget,
     String? sentenceTranslation,
+    String? entryNote,
   }) {
     final sentence = _clean(sentenceTarget);
     final latest = history.lastIndexWhere((m) => m.role == 'user');
-    if (sentence == null || latest < 0) return history;
+    if ((sentence == null && entryNote == null) || latest < 0) {
+      return history;
+    }
     final sentenceMeaning = _clean(sentenceTranslation);
-    final note = '[$contextLabel: "$sentence"${_translation(sentenceMeaning)}]';
+    final notes = [
+      if (sentence != null)
+        '[$contextLabel: "$sentence"${_translation(sentenceMeaning)}]',
+      ?entryNote,
+    ].join('\n');
     final question = history[latest];
     return [
       ...history.take(latest),
       AiDiscussionMessage(
         role: question.role,
-        content: '$note\n\n${question.content}',
+        content: '$notes\n\n${question.content}',
         createdAt: question.createdAt,
       ),
       ...history.skip(latest + 1),

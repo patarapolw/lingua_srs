@@ -77,6 +77,26 @@ class MandarinSupport extends LanguageSupport {
     WordForm.zhuyin,
   };
 
+  /// Its pinyin, and its characters in the script the region doesn't use.
+  @override
+  Map<String, String> aiEntryFields(String word, String language) => {
+    'reading':
+        'its pinyin, with tone marks, as this whole word is read (音乐 is '
+        'yīnyuè, not yīnlè)',
+    if (isTraditional(language))
+      'simplified': aiSimplifiedField
+    else
+      'traditional':
+          'how it is written in Traditional characters, whenever that '
+          'differs from the word as saved (學生 for 学生)',
+  };
+
+  /// What the AI is told of the `simplified` of a word in Traditional
+  /// characters ([aiEntryFields]), in Mandarin and Cantonese.
+  static const aiSimplifiedField =
+      'how it is written in Simplified characters, whenever that differs '
+      'from the word as saved (学生 for 學生)';
+
   @override
   LessonExample lessonExample(String language) => isTraditional(language)
       ? const LessonExample(

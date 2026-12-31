@@ -48,6 +48,13 @@ class CantoneseSupport extends MandarinSupport {
     WordForm.pinyin,
   };
 
+  /// Its Jyutping, and its Simplified characters.
+  @override
+  Map<String, String> aiEntryFields(String word, String language) => const {
+    'reading': 'its Jyutping, with tone numbers',
+    'simplified': MandarinSupport.aiSimplifiedField,
+  };
+
   @override
   LessonExample lessonExample(String language) => const LessonExample(
     school: '學校 (hok6 haau6)',
