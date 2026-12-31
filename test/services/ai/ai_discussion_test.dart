@@ -14,13 +14,40 @@ void main() {
   setUpUnitTestStorage();
 
   group('DeepSeek discussions', () {
+    test('asks for JSON from the same model, without thinking', () async {
+      late Map<String, dynamic> body;
+      final reply = await DeepSeekService.completeJson(
+        apiKey: 'test-key',
+        messages: const [AiDiscussionMessage(role: 'user', content: 'Hint?')],
+        client: MockClient((request) async {
+          body = jsonDecode(request.body) as Map<String, dynamic>;
+          return http.Response(
+            jsonEncode({
+              'choices': [
+                {
+                  'message': {'content': '{"hint": "food"}'},
+                },
+              ],
+            }),
+            200,
+          );
+        }),
+      );
+      expect(reply, '{"hint": "food"}');
+      expect(body['model'], 'deepseek-flash');
+      expect(body['thinking'], {'type': 'disabled'});
+      expect(body['temperature'], 0);
+      expect(body['response_format'], {'type': 'json_object'});
+    });
+
     test('streams saved conversation context from DeepSeek', () async {
       final client = MockClient((request) async {
         expect(request.method, 'POST');
         expect(request.url, Uri.https('api.deepseek.com', '/chat/completions'));
         expect(request.headers['Authorization'], 'Bearer test-key');
         final body = jsonDecode(request.body) as Map<String, dynamic>;
-        expect(body['model'], 'deepseek-chat');
+        expect(body['model'], 'deepseek-flash');
+        expect(body['thinking'], {'type': 'disabled'});
         expect(body['stream'], isTrue);
         expect(body['messages'], [
           {'role': 'system', 'content': 'You are a tutor.'},
