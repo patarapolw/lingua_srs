@@ -131,6 +131,48 @@ void main() {
       expect(of(nama(), [answer('meaning')]), contains('`reading`'));
     });
 
+    test('asks about the Hanja or kanji it has, but not a reading', () {
+      final doctor = VocabItem(
+        targetWord: '의사',
+        translation: 'doctor',
+        hanja: '意思',
+        pos: 'nouns',
+      );
+      String? ofDoctor(List<AiDiscussionMessage> history) =>
+          EntryChangeSuggestions.reminder(
+            doctor,
+            language: 'ko',
+            history: history,
+          );
+      expect(ofDoctor(const []), contains('`hanja` "意思"'));
+      expect(ofDoctor(const []), contains('for the meaning "doctor"'));
+      expect(ofDoctor(const []), isNot(contains('has no')));
+      // Once suggested, it is the learner's to change.
+      expect(
+        ofDoctor([
+          AiDiscussionMessage(
+            role: 'assistant',
+            content: _answer('  hanja: "醫師"\n'),
+          ),
+        ]),
+        isNull,
+      );
+
+      final chinese = EntryChangeSuggestions.reminder(
+        VocabItem(
+          targetWord: '银行',
+          translation: 'bank',
+          reading: 'yínháng',
+          traditional: '銀行',
+          pos: 'nouns',
+        ),
+        language: 'zh-CN',
+        history: const [],
+      );
+      expect(chinese, contains('`traditional` "銀行"'));
+      expect(chinese, isNot(contains('`reading`')));
+    });
+
     test('goes after the sentence, on the newest question only', () {
       const history = [
         AiDiscussionMessage(role: 'user', content: 'First?'),

@@ -413,6 +413,8 @@ vocabulary:
       expect(tick(tester, 'work'), isTrue);
       expect(find.textContaining('Was: spicy; painful'), findsOneWidget);
       expect(find.textContaining('Was: からい / つらい'), findsOneWidget);
+      expect(find.textContaining('Was empty'), findsWidgets);
+      expect(find.textContaining('Same as before'), findsWidgets);
       expect(find.textContaining('Filled in by the AI'), findsOneWidget);
       expect(change, isNull);
 

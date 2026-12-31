@@ -207,8 +207,8 @@ async function days(app) {
 }
 
 /// What an answer suggests for each kind of entry: a word's Hanja and meaning, the
-/// kanji of a word in kana, and the readings of a kanji, which are cleared first,
-/// as an entry added without them has none.
+/// kanji of a word in kana, and the readings of a kanji. What is `typed` in the word
+/// editor first makes an entry that is wrong, or that was added without readings.
 const suggested = {
   hanja: {
     word: '감사합니다',
@@ -217,6 +217,17 @@ const suggested = {
     asked: /mnemonic/,
     text: '**감사합니다** is built on 감사 (感謝), "gratitude". The entry has no Hanja yet.',
     changes: { meaning: 'thank you (polite)', hanja: '感謝합니다' },
+  },
+  // An entry whose Hanja is that of another word: typed in first.
+  'wrong-hanja': {
+    word: '감사합니다',
+    pos: 'expressions',
+    language: /Korean/,
+    asked: /mnemonic/,
+    unfold: /Other forms/,
+    typed: { Hanja: '監査합니다' },
+    text: 'The 감사 of **감사합니다** is 感謝, "gratitude". The saved Hanja, 監査, is "audit".',
+    changes: { hanja: '感謝합니다' },
   },
   kanji: {
     word: 'はじめまして',
@@ -229,7 +240,7 @@ const suggested = {
     word: '行',
     pos: 'kanji',
     asked: /What are the components/,
-    clear: ["On'yomi", "Kun'yomi"],
+    typed: { "On'yomi": '', "Kun'yomi": '' },
     text: '**行** is a picture of a crossroads. The entry has no readings yet.',
     changes: { onyomi: 'コウ / ギョウ', kunyomi: 'い.く / おこな.う' },
   },
@@ -238,7 +249,7 @@ const suggested = {
 /// An answer that suggests changes to a word ([suggested]): its button, and the
 /// dialog it opens, before saving, after, and opened again.
 const entryChanges = (kind) => async (app) => {
-  const { word, pos, language, asked, clear = [], text, changes } = suggested[kind];
+  const { word, pos, language, asked, unfold, typed = {}, text, changes } = suggested[kind];
   const fields = Object.entries(changes).map(([name, value]) => `  ${name}: "${value}"\n`);
   const answer = [
     text,
@@ -262,12 +273,14 @@ const entryChanges = (kind) => async (app) => {
   });
   await saveKey(app);
   await openWord(app, { word, pos, language });
-  if (clear.length) {
-    for (const name of clear) {
+  if (Object.keys(typed).length) {
+    if (unfold) await app.tap(unfold, { settle: 800 });
+    for (const [name, value] of Object.entries(typed)) {
       await app.page.getByRole('textbox', { name }).locator('visible=true').last().click();
       await app.page.waitForTimeout(300);
       await app.page.keyboard.press('Control+A');
       await app.page.keyboard.press('Delete');
+      if (value) await app.page.keyboard.type(value);
     }
     await app.button('Save', { exact: true }).last().click();
     await app.page.waitForTimeout(1200);

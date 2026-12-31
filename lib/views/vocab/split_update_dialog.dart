@@ -350,13 +350,24 @@ class _SplitUpdateDialogState extends State<SplitUpdateDialog> {
     return '${sense.word}$reading — ${sense.meaning}';
   }
 
+  /// Whether each field says how its text compares with what is saved: once
+  /// suggestions are in the form, and for a word updated on its own.
+  bool get _compares => _suggested || widget.record == null;
+
+  /// How [text] compares with [saved]: what it replaced, to compare and to
+  /// put back, that there was nothing, or that it is the same.
+  static String _comparison(String text, String saved) =>
+      text.trim() == saved.trim()
+      ? (saved.trim().isEmpty ? 'Empty, as before' : 'Same as before')
+      : (saved.trim().isEmpty ? 'Was empty' : 'Was: $saved');
+
   Widget _field(
     String key,
     TextEditingController controller,
     String label, {
     String? helper,
     String? errorText,
-    String saved = '',
+    String? saved,
   }) => Padding(
     padding: const EdgeInsets.only(top: 16),
     child: TextField(
@@ -364,18 +375,17 @@ class _SplitUpdateDialogState extends State<SplitUpdateDialog> {
       controller: controller,
       decoration: InputDecoration(
         labelText: label,
-        // What a suggestion replaced, to compare and to put back.
-        helperText: _suggested && saved.isNotEmpty && controller.text != saved
-            ? ['Was: $saved', ?helper].join('\n')
+        helperText: _compares && saved != null
+            ? [_comparison(controller.text, saved), ?helper].join('\n')
             : helper,
         helperMaxLines: 12,
         errorText: errorText,
         border: const OutlineInputBorder(),
         floatingLabelBehavior: FloatingLabelBehavior.always,
       ),
-      // What it was shows only while the text differs from it.
+      // The comparison follows the text.
       onChanged: (_) {
-        if (_suggested) setState(() {});
+        if (_compares) setState(() {});
       },
     ),
   );
