@@ -96,7 +96,7 @@ Future<SplitOriginalChange?> offerSplitUpdate(
 /// ticks in with what an AI suggests. Pops with a [SplitOriginalChange], or null to skip.
 ///
 /// Also updates a word on its own, from its AI chat (#702): without [record]
-/// and [newWord], with [suggestion], what the chat suggests, filled in.
+/// and [newWord], with only the fields its [suggestion] is about.
 class SplitUpdateDialog extends StatefulWidget {
   const SplitUpdateDialog({
     super.key,
@@ -109,6 +109,7 @@ class SplitUpdateDialog extends StatefulWidget {
     this.toTargetLabel = 'Meaning',
     this.suggest,
     this.suggestion,
+    this.fillIn = true,
   });
 
   /// The split; null when the word is updated on its own.
@@ -131,9 +132,13 @@ class SplitUpdateDialog extends StatefulWidget {
   /// when AI features are off or have no key.
   final Future<SplitUpdateSuggestion> Function()? suggest;
 
-  /// Suggestions the form opens with, each in its field even when the word
-  /// has none; null to open it as the word is.
+  /// What a word's AI chat suggests for it, when it is updated on its own:
+  /// only the fields it is about are shown.
   final SplitUpdateSuggestion? suggestion;
+
+  /// Whether the form opens with [suggestion] filled in, not with the word as
+  /// it is saved, as when it is updated again.
+  final bool fillIn;
 
   @override
   State<SplitUpdateDialog> createState() => _SplitUpdateDialogState();
@@ -154,18 +159,20 @@ class _SplitUpdateDialogState extends State<SplitUpdateDialog> {
   /// with its field.
   late final Map<String, TextEditingController> _formCtrls = {
     for (final field in SplitSense.formFields)
-      if (widget.original.formOf(field).isNotEmpty ||
-          _newWordFormOf(field).isNotEmpty ||
-          (widget.suggestion?.forms.containsKey(field) ?? false))
+      if (_alone
+          ? widget.suggestion?.forms.containsKey(field) ?? false
+          : widget.original.formOf(field).isNotEmpty ||
+                _newWordFormOf(field).isNotEmpty)
         field: TextEditingController(text: widget.original.formOf(field)),
   };
 
   /// The other details either word has, each with its field.
   late final Map<String, TextEditingController> _detailCtrls = {
     for (final field in SplitOriginalUpdate.detailFields)
-      if (_detailOf(widget.original, field).isNotEmpty ||
-          _newWordDetailOf(field).isNotEmpty ||
-          (_alike && field == _hintField))
+      if (!_alone &&
+          (_detailOf(widget.original, field).isNotEmpty ||
+              _newWordDetailOf(field).isNotEmpty ||
+              (_alike && field == _hintField)))
         field: TextEditingController(text: _detailOf(widget.original, field)),
   };
 
@@ -207,7 +214,7 @@ class _SplitUpdateDialogState extends State<SplitUpdateDialog> {
   @override
   void initState() {
     super.initState();
-    if (widget.suggestion case final suggestion?) {
+    if (widget.suggestion case final suggestion? when widget.fillIn) {
       _fillIn(suggestion);
       _suggested = true;
     }
@@ -260,14 +267,20 @@ class _SplitUpdateDialogState extends State<SplitUpdateDialog> {
 
   bool get _isKanji => widget.original.isKanjiEntry;
 
-  bool get _hasReading =>
-      widget.original.reading.isNotEmpty ||
-      (widget.newWord?.reading ?? '').isNotEmpty ||
-      widget.suggestion?.reading != null;
+  /// Whether the word is updated on its own, not after a split.
+  bool get _alone => widget.record == null;
+
+  bool get _hasMeaning => !_alone || widget.suggestion?.meaning != null;
+
+  bool get _hasReading => _alone
+      ? widget.suggestion?.reading != null
+      : widget.original.reading.isNotEmpty ||
+            (widget.newWord?.reading ?? '').isNotEmpty;
 
   bool get _hasTts =>
-      (widget.original.ttsText ?? '').isNotEmpty ||
-      (widget.newWord?.ttsText ?? '').isNotEmpty ||
+      !_alone &&
+          ((widget.original.ttsText ?? '').isNotEmpty ||
+              (widget.newWord?.ttsText ?? '').isNotEmpty) ||
       _ttsSuggested;
 
   /// Whether the AI suggested a text for a word that had none, so that its
@@ -303,7 +316,7 @@ class _SplitUpdateDialogState extends State<SplitUpdateDialog> {
 
   void _save() {
     final meaning = _meaningCtrl.text.trim();
-    if (meaning.isEmpty) {
+    if (_hasMeaning && meaning.isEmpty) {
       setState(() => _meaningError = 'Required');
       return;
     }
@@ -312,8 +325,8 @@ class _SplitUpdateDialogState extends State<SplitUpdateDialog> {
         field: controller.text.trim(),
     };
     Navigator.pop<SplitOriginalChange>(context, (
-      // Fields not shown are empty on both words: left as they are.
-      meaning: meaning,
+      // Fields not shown are left as they are.
+      meaning: _hasMeaning ? meaning : widget.original.translation,
       reading: _hasReading ? _readingCtrl.text.trim() : widget.original.reading,
       forms: texts(_formCtrls),
       details: texts(_detailCtrls),
@@ -352,7 +365,7 @@ class _SplitUpdateDialogState extends State<SplitUpdateDialog> {
 
   /// Whether each field says how its text compares with what is saved: once
   /// suggestions are in the form, and for a word updated on its own.
-  bool get _compares => _suggested || widget.record == null;
+  bool get _compares => _suggested || _alone;
 
   /// How [text] compares with [saved]: what it replaced, to compare and to
   /// put back, that there was nothing, or that it is the same.
@@ -457,14 +470,15 @@ class _SplitUpdateDialogState extends State<SplitUpdateDialog> {
               ),
             if (widget.suggest != null) ..._suggestButton(theme),
             const SizedBox(height: 8),
-            _field(
-              'meaning',
-              _meaningCtrl,
-              'Meaning',
-              helper: _newWordHas(widget.newWord?.translation ?? ''),
-              errorText: _meaningError,
-              saved: widget.original.translation,
-            ),
+            if (_hasMeaning)
+              _field(
+                'meaning',
+                _meaningCtrl,
+                'Meaning',
+                helper: _newWordHas(widget.newWord?.translation ?? ''),
+                errorText: _meaningError,
+                saved: widget.original.translation,
+              ),
             if (_hasReading)
               _field(
                 'reading',
