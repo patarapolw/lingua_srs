@@ -15,6 +15,7 @@ import '../../providers/app_provider.dart';
 import '../../services/ai/ai_discussion_search.dart';
 import '../../services/ai/ai_question_suggestions.dart';
 import '../../services/ai/deepseek_service.dart';
+import '../../services/ai/entry_change_suggestions.dart';
 import '../../services/ai/lesson_ai_prompt.dart';
 import '../../services/ai/new_word_suggestions.dart';
 import '../../services/ai/question_log.dart';
@@ -439,7 +440,11 @@ class _AiDiscussionDialogState extends State<AiDiscussionDialog> {
     if (widget.orphaned) return markdown;
     if (widget.vocab case final vocab?) {
       return _withNewWord(
-        _withExamples(markdown, vocab, content),
+        _withExamples(
+          _withEntryChanges(markdown, vocab, content),
+          vocab,
+          content,
+        ),
         vocab,
         content,
       );
@@ -499,6 +504,80 @@ class _AiDiscussionDialogState extends State<AiDiscussionDialog> {
           ),
       ],
     );
+  }
+
+  /// The word's meaning as it is saved now: a change suggested in this chat
+  /// may have corrected it since the chat was opened.
+  String get _translation => widget.vocab?.translation ?? widget.translation;
+
+  /// The changes to the word suggested in each answer of a word chat, by the
+  /// answer's text ([EntryChangeSuggestions.fromAnswer]).
+  final Map<String, Map<String, String>> _entryChanges = {};
+
+  /// The answers whose changes were saved, by their text.
+  final Set<String> _savedEntryChanges = {};
+
+  /// An answer in a word chat, with [child] showing it. One that suggests
+  /// changes to [vocab] gets a button that opens the word in the word editor
+  /// with them filled in. It stays once they are saved, since a word can be
+  /// changed again.
+  Widget _withEntryChanges(Widget child, VocabItem vocab, String content) {
+    final lesson = _lessonOf(vocab);
+    if (lesson == null) return child;
+    final changes = EntryChangeSuggestions.usable(
+      _entryChanges.putIfAbsent(
+        content,
+        () => EntryChangeSuggestions.fromAnswer(
+          content,
+          language: lesson.targetLanguage,
+        ),
+      ),
+      vocab,
+      language: lesson.targetLanguage,
+    );
+    if (changes.isEmpty) return child;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        child,
+        const SizedBox(height: 6),
+        OutlinedButton.icon(
+          icon: const Icon(Icons.edit_note),
+          label: Text(
+            EntryChangeSuggestions.areSaved(changes, vocab)
+                ? 'Edit "${vocab.targetWord}"'
+                : 'Edit "${vocab.targetWord}" with suggestions',
+          ),
+          onPressed: () => _editEntry(vocab, lesson, changes, content),
+        ),
+        if (_savedEntryChanges.contains(content))
+          Padding(
+            padding: const EdgeInsets.only(top: 4),
+            child: Text(
+              'Updated "${vocab.targetWord}".',
+              style: Theme.of(context).textTheme.bodySmall,
+            ),
+          ),
+      ],
+    );
+  }
+
+  /// Opens [vocab] in the word editor with [changes] filled in. Nothing is
+  /// changed if the learner cancels.
+  Future<void> _editEntry(
+    VocabItem vocab,
+    Lesson lesson,
+    Map<String, String> changes,
+    String content,
+  ) async {
+    final saved = await VocabEditDialog.show(
+      context,
+      vocab,
+      lessonId: lesson.id,
+      suggestedChanges: changes,
+    );
+    if (saved != true || !mounted) return;
+    setState(() => _savedEntryChanges.add(content));
   }
 
   /// The example sentences in each answer of a word chat, by the answer's
@@ -763,7 +842,7 @@ class _AiDiscussionDialogState extends State<AiDiscussionDialog> {
       targetLanguage: widget.targetLanguage,
       meaningLanguage: widget.meaningLanguage,
       targetWord: widget.targetWord,
-      translation: widget.translation,
+      translation: _translation,
       reading: widget.vocab?.reading ?? '',
       entryInstructions: AiQuestionSuggestions.entryInstructions(
         language: widget.targetLanguage,
@@ -779,17 +858,41 @@ class _AiDiscussionDialogState extends State<AiDiscussionDialog> {
         final vocab? => context.read<AppProvider>().splitSensesOf(vocab.id),
         null => const [],
       },
+      entryChanges: _entryChangesInstructions(),
     );
   }
 
+  /// What the AI is told of the word's entry and of suggesting changes to
+  /// it; null when the word could not be edited from this chat.
+  String? _entryChangesInstructions() => _ofEditableWord(
+    (vocab, language) =>
+        EntryChangeSuggestions.instructions(vocab, language: language),
+  );
+
+  /// What [of] gives for the chat's word and its lesson's language, or null
+  /// when the word is not known or in no lesson.
+  T? _ofEditableWord<T>(T? Function(VocabItem vocab, String language) of) {
+    final vocab = widget.vocab;
+    final lesson = vocab == null ? null : _lessonOf(vocab);
+    return lesson == null ? null : of(vocab!, lesson.targetLanguage);
+  }
+
   /// The saved conversation as the AI should read it. In a word chat the
-  /// newest question carries the example sentence on the card.
+  /// newest question carries the example sentence on the card, and a reminder
+  /// of the word's empty fields.
   List<AiDiscussionMessage> _history(List<AiDiscussionMessage> saved) {
     if (widget.lesson != null || widget.orphaned) return saved;
     return WordAiPrompt.withCurrentSentence(
       saved,
       sentenceTarget: widget.sentenceTarget,
       sentenceTranslation: widget.sentenceTranslation,
+      entryNote: _ofEditableWord(
+        (vocab, language) => EntryChangeSuggestions.reminder(
+          vocab,
+          language: language,
+          history: saved,
+        ),
+      ),
     );
   }
 
@@ -964,7 +1067,7 @@ class _AiDiscussionDialogState extends State<AiDiscussionDialog> {
               : AiQuestionSuggestions.wordSubject(
                   language: language,
                   word: widget.targetWord,
-                  translation: widget.translation,
+                  translation: _translation,
                   verbOrAdjective: _isVerbOrAdjective,
                   categories: widget.categories,
                 ),
@@ -1549,9 +1652,9 @@ class _AiDiscussionDialogState extends State<AiDiscussionDialog> {
                         children: [
                           Text('Ask AI', style: theme.textTheme.titleLarge),
                           Text(
-                            widget.translation.trim().isEmpty
+                            _translation.trim().isEmpty
                                 ? widget.targetWord
-                                : '${widget.targetWord} — ${widget.translation}',
+                                : '${widget.targetWord} — $_translation',
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: theme.textTheme.bodySmall,

@@ -16,6 +16,7 @@ import '../../models/vocab_item.dart';
 import '../../models/vocab_split_record.dart';
 import '../../providers/app_provider.dart';
 import '../../services/ai/ai_discussion_search.dart';
+import '../../services/ai/entry_change_suggestions.dart';
 import '../../services/audio/tts_text.dart';
 import '../../widgets/audio/audio_button.dart';
 import '../../widgets/audio/audio_edit_fields.dart';
@@ -92,6 +93,12 @@ class VocabEditDialog extends StatefulWidget {
   /// a copy typed in by hand.
   final NewWordSuggestion? splitSuggestion;
 
+  /// Changes an AI chat suggests for [vocab], a saved word
+  /// (`EntryChangeSuggestions`): the form opens with them filled in, and
+  /// nothing changes until Save. The title bar then has no ⋮ menu or lesson
+  /// chips, since the editor is on top of the word's chat.
+  final Map<String, String> suggestedChanges;
+
   /// Opened from a study session (*Edit card*): the ⋮ menu leaves out
   /// *Reset SRS…* and *Delete…*, since the session's queue holds the word,
   /// and *Ask AI*, since the session's own *Ask AI* opens the same chat with
@@ -112,6 +119,7 @@ class VocabEditDialog extends StatefulWidget {
     this.copyOf,
     this.draftExamples = const [],
     this.splitSuggestion,
+    this.suggestedChanges = const {},
     this.inStudySession = false,
     this.openLesson,
   });
@@ -131,6 +139,7 @@ class VocabEditDialog extends StatefulWidget {
     VocabItem? copyOf,
     List<Sentence> draftExamples = const [],
     NewWordSuggestion? splitSuggestion,
+    Map<String, String> suggestedChanges = const {},
     bool inStudySession = false,
     OpenLessonAtWord? openLesson,
   }) async {
@@ -147,6 +156,7 @@ class VocabEditDialog extends StatefulWidget {
           copyOf: copyOf,
           draftExamples: draftExamples,
           splitSuggestion: splitSuggestion,
+          suggestedChanges: suggestedChanges,
           inStudySession: inStudySession,
         ),
       ),
@@ -284,6 +294,7 @@ class _VocabEditDialogState extends State<VocabEditDialog>
                     Expanded(child: _title(theme)),
                     if (_isSaved &&
                         widget.copyOf == null &&
+                        widget.suggestedChanges.isEmpty &&
                         widget.lessonId != null)
                       _moreMenu(),
                     IconButton(
@@ -853,9 +864,43 @@ class _VocabEditDialogState extends State<VocabEditDialog>
     _idCtrl = TextEditingController();
     _originalId = widget.vocab.id;
     _loadFromVocab();
+    _fillInSuggestions();
     _draftSentences.addAll(widget.draftExamples);
     _openedState = _formState();
     _fields = Listenable.merge(_controllers);
+  }
+
+  /// Puts [VocabEditDialog.suggestedChanges] in their fields.
+  void _fillInSuggestions() {
+    for (final MapEntry(key: field, value: text)
+        in widget.suggestedChanges.entries) {
+      switch (field) {
+        case EntryChangeSuggestions.meaningField:
+          _translationCtrl.text = text;
+        case VocabSource.readingField:
+          _readingCtrl.text = text;
+        case VocabSource.simplifiedField:
+          _simplifiedCtrl.text = text;
+        case VocabSource.traditionalField:
+          _traditionalCtrl.text = text;
+        case VocabSource.hanjaField:
+          _hanjaCtrl.text = text;
+        case VocabSource.kanjiField:
+          _kanjiCtrl.text = text;
+        case VocabSource.variantsField:
+          _variantsCtrl.text = text;
+        case VocabSource.onyomiField:
+          _onyomiCtrl.text = text;
+        case VocabSource.kunyomiField:
+          _kunyomiCtrl.text = text;
+        case VocabSource.pinyinField:
+          _pinyinCtrl.text = text;
+        case VocabSource.jyutpingField:
+          _jyutpingCtrl.text = text;
+        case VocabSource.zhuyinField:
+          _zhuyinCtrl.text = text;
+      }
+    }
   }
 
   /// Fills the form with the word as saved: on opening, and again when a
@@ -929,6 +974,7 @@ class _VocabEditDialogState extends State<VocabEditDialog>
     if (!_isSaved ||
         widget.isNew ||
         widget.copyOf != null ||
+        widget.suggestedChanges.isNotEmpty ||
         widget.inStudySession) {
       return const [];
     }
@@ -1187,15 +1233,17 @@ class _VocabEditDialogState extends State<VocabEditDialog>
 
   /// *Ask AI* from the ⋮ menu: the word's chat, as *Ask AI* opens it in a
   /// study session, without a sentence. The chat saves to the word itself
-  /// (examples it adds, an update after a split it offers), so afterwards a
-  /// form without edits is filled in again from the word, and one with
-  /// edits takes only the examples added, which Save would otherwise drop.
+  /// (examples it adds, an update after a split it offers, changes it
+  /// suggests), so afterwards a form without edits is filled in again from
+  /// the word. One with edits takes the examples added and the text of the
+  /// fields not edited here, which Save would otherwise undo.
   Future<void> _askAi() async {
     final lesson = _lesson(context);
     if (lesson == null) return;
     final vocab = widget.vocab;
     final unedited = !_hasChanges;
     final examplesBefore = vocab.sentenceIds.toSet();
+    final typed = [for (final controller in _controllers) controller.text];
     await showDialog<void>(
       context: context,
       builder: (_) => AiDiscussionDialog(
@@ -1210,17 +1258,41 @@ class _VocabEditDialogState extends State<VocabEditDialog>
     );
     if (!mounted) return;
     setState(() {
+      // A word given another ID in the chat's editor is saved under it.
+      _originalId = vocab.id;
       if (unedited) {
         _loadFromVocab();
         _openedState = _formState();
         return;
       }
+      _loadUneditedText(typed);
       for (final id in vocab.sentenceIds) {
         if (!examplesBefore.contains(id) && !_sentenceIds.contains(id)) {
           _sentenceIds.add(id);
         }
       }
     });
+  }
+
+  /// Takes the word's saved text into the fields not edited here, and leaves
+  /// the switches and examples. [typed] is the text of [_controllers], whose
+  /// edits stay.
+  void _loadUneditedText(List<String> typed) {
+    final useAudio = _useAudio;
+    final toNative = _enableTargetToNative;
+    final toTarget = _enableNativeToTarget;
+    final reading = Map.of(_enableReading);
+    final sentenceIds = _sentenceIds;
+    _loadFromVocab();
+    _useAudio = useAudio;
+    _enableTargetToNative = toNative;
+    _enableNativeToTarget = toTarget;
+    _enableReading.addAll(reading);
+    _sentenceIds = sentenceIds;
+    for (final (index, controller) in _controllers.indexed) {
+      // [_formState] starts with the text of the same fields.
+      if (typed[index] != _openedState[index]) controller.text = typed[index];
+    }
   }
 
   /// *Reset SRS…* from the ⋮ menu.
@@ -2435,7 +2507,8 @@ class _VocabEditDialogState extends State<VocabEditDialog>
   /// has them; empty ones wait in *Other forms*, which starts collapsed
   /// (#349). Whether a form has text is read from the saved word, so a field
   /// being cleared stays out until the dialog is saved, and one being filled
-  /// in stays in the section.
+  /// in stays in the section. A form an AI chat suggests shows too, so that
+  /// it is seen before it is saved.
   List<Widget> _writingFields(AppProvider provider, ThemeData theme) {
     // With the lesson not found, the neutral fields.
     final support = _language(provider);
@@ -2445,6 +2518,7 @@ class _VocabEditDialogState extends State<VocabEditDialog>
       if (offers(WordForm.simplified, widget.vocab.simplified))
         (
           key: 'vocab-simplified-field',
+          field: VocabSource.simplifiedField,
           controller: _simplifiedCtrl,
           name: 'Simplified',
           label: 'Simplified',
@@ -2454,6 +2528,7 @@ class _VocabEditDialogState extends State<VocabEditDialog>
       if (offers(WordForm.traditional, widget.vocab.traditional))
         (
           key: 'vocab-traditional-field',
+          field: VocabSource.traditionalField,
           controller: _traditionalCtrl,
           name: 'Traditional',
           label: 'Traditional',
@@ -2463,6 +2538,7 @@ class _VocabEditDialogState extends State<VocabEditDialog>
       if (offers(WordForm.hanja, widget.vocab.hanja))
         (
           key: 'vocab-hanja-field',
+          field: VocabSource.hanjaField,
           controller: _hanjaCtrl,
           name: 'Hanja',
           label: 'Hanja',
@@ -2472,6 +2548,7 @@ class _VocabEditDialogState extends State<VocabEditDialog>
       if (offers(WordForm.kanji, widget.vocab.kanji))
         (
           key: 'vocab-kanji-field',
+          field: VocabSource.kanjiField,
           controller: _kanjiCtrl,
           name: 'Kanji',
           label: 'Kanji',
@@ -2482,6 +2559,7 @@ class _VocabEditDialogState extends State<VocabEditDialog>
       if (offers(WordForm.pinyin, widget.vocab.pinyin))
         (
           key: 'vocab-pinyin-field',
+          field: VocabSource.pinyinField,
           controller: _pinyinCtrl,
           name: 'Pinyin',
           label: 'Pinyin',
@@ -2491,6 +2569,7 @@ class _VocabEditDialogState extends State<VocabEditDialog>
       if (offers(WordForm.jyutping, widget.vocab.jyutping))
         (
           key: 'vocab-jyutping-field',
+          field: VocabSource.jyutpingField,
           controller: _jyutpingCtrl,
           name: 'Jyutping',
           label: 'Jyutping',
@@ -2500,6 +2579,7 @@ class _VocabEditDialogState extends State<VocabEditDialog>
       if (offers(WordForm.zhuyin, widget.vocab.zhuyin))
         (
           key: 'vocab-zhuyin-field',
+          field: VocabSource.zhuyinField,
           controller: _zhuyinCtrl,
           name: 'Zhuyin',
           label: 'Zhuyin (Bopomofo)',
@@ -2508,6 +2588,7 @@ class _VocabEditDialogState extends State<VocabEditDialog>
         ),
       (
         key: 'vocab-variants-field',
+        field: VocabSource.variantsField,
         controller: _variantsCtrl,
         name: 'Also written',
         label: 'Also written',
@@ -2530,8 +2611,12 @@ class _VocabEditDialogState extends State<VocabEditDialog>
         border: const OutlineInputBorder(),
       ),
     );
-    final shown = forms.where((form) => form.saved.isNotEmpty);
-    final empty = forms.where((form) => form.saved.isEmpty).toList();
+    bool isShown(String name, String saved) =>
+        saved.isNotEmpty || widget.suggestedChanges.containsKey(name);
+    final shown = forms.where((form) => isShown(form.field, form.saved));
+    final empty = forms
+        .where((form) => !isShown(form.field, form.saved))
+        .toList();
     return [
       if (offers(WordForm.reading, widget.vocab.reading)) ...[
         const SizedBox(height: 16),

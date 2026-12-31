@@ -114,6 +114,17 @@ class JapaneseSupport extends LanguageSupport {
     json: const {'kanji': '...'},
   );
 
+  /// The kana of a word with kanji in it, or the kanji of one in kana.
+  @override
+  Map<String, String> aiEntryFields(String word, String language) =>
+      Scripts.han.hasMatch(word)
+      ? const {'reading': 'the kana reading of the whole word'}
+      : const {
+          'kanji':
+              'its most common kanji form, only when it has one in general '
+              'use (寿司 for すし)',
+        };
+
   @override
   LanguageAiQuestions get aiQuestions => const JapaneseAiQuestions();
 

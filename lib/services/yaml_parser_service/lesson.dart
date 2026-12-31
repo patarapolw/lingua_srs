@@ -222,6 +222,56 @@ NewWordSuggestion _newWordSuggestionOf(Map entry) {
   );
 }
 
+Map<String, String> _parseEntryChanges(
+  String yaml, {
+  required String language,
+}) {
+  final doc = loadYaml(yaml);
+  final entry = doc is Map ? doc['entry_changes'] : null;
+  if (entry is! Map) {
+    throw const FormatException('Expected an "entry_changes:" map.');
+  }
+  final keys = _LessonKeys(targetLanguage: language);
+  final changes = <String, String>{};
+  for (final field in entry.entries) {
+    if (field.value is Map) continue;
+    final key = field.key.toString().trim().toLowerCase();
+    final text = _formText(field.value);
+    if (text.isEmpty) continue;
+    final name = keys.roleOf(key) == _KeyRole.meaning
+        ? 'meaning'
+        : _formFieldOf(key, LanguageSupport.of(language));
+    if (name != null) changes.putIfAbsent(name, () => text);
+  }
+  return changes;
+}
+
+/// The [VocabSource.formFields] name of what [key], lowercased, holds in a
+/// lesson whose language is [support]'s; null when it is no reading or form.
+String? _formFieldOf(String key, LanguageSupport support) {
+  for (final (field, keys) in const [
+    (VocabSource.pinyinField, YamlParserService.pinyinKeys),
+    (VocabSource.jyutpingField, YamlParserService.jyutpingKeys),
+  ]) {
+    // A reading in the system the language keeps apart from its own.
+    if (support.otherReadingKey == field && keys.contains(key)) return field;
+  }
+  for (final (field, keys) in const [
+    (VocabSource.readingField, YamlParserService.readingKeys),
+    (VocabSource.simplifiedField, YamlParserService.simplifiedKeys),
+    (VocabSource.traditionalField, YamlParserService.traditionalKeys),
+    (VocabSource.hanjaField, YamlParserService.hanjaKeys),
+    (VocabSource.kanjiField, YamlParserService.kanjiKeys),
+    (VocabSource.variantsField, YamlParserService.variantsKeys),
+    (VocabSource.onyomiField, YamlParserService.onyomiKeys),
+    (VocabSource.kunyomiField, YamlParserService.kunyomiKeys),
+    (VocabSource.zhuyinField, YamlParserService.zhuyinKeys),
+  ]) {
+    if (keys.contains(key)) return field;
+  }
+  return null;
+}
+
 YamlParseResult _parseLessonYaml(
   String yamlString, {
   String? defaultTitle,

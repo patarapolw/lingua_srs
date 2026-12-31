@@ -176,15 +176,21 @@ mixin _ActionsArea on _StudyViewStateBase {
       inStudySession: true,
     ).then((_) {
       if (!mounted) return;
-      _followMergedCards();
-      final item = _followedItemOf(edited);
-      _skipIfTurnedOff(item);
-      _leaveOutInactiveCards(item.vocab);
-      _requeueActiveAgain(item.vocab);
-      // The edit may have deselected the sentence on screen, or linked the
-      // first one to a word that had none.
-      _refreshSentencesOf(item.vocab);
+      _followEditOf(edited);
     });
+  }
+
+  /// Brings the session in step with the word of [edited] after the word
+  /// editor may have changed it.
+  void _followEditOf(StudyCardItem edited) {
+    _followMergedCards();
+    final item = _followedItemOf(edited);
+    _skipIfTurnedOff(item);
+    _leaveOutInactiveCards(item.vocab);
+    _requeueActiveAgain(item.vocab);
+    // The edit may have deselected the sentence on screen, or linked the
+    // first one to a word that had none.
+    _refreshSentencesOf(item.vocab);
   }
 
   /// The card [item]'s word studies in [item]'s direction now: the card it
@@ -485,8 +491,9 @@ mixin _ActionsArea on _StudyViewStateBase {
             : item.vocab.translationTextFor(sentence),
       ),
     ).then((_) {
-      // The chat may have added example sentences to the word.
-      if (mounted) _refreshSentencesOf(item.vocab);
+      // The chat may have added example sentences to the word, or opened it
+      // in the word editor.
+      if (mounted) _followEditOf(item);
     });
   }
 

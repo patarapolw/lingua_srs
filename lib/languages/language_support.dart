@@ -582,6 +582,12 @@ class LanguageSupport {
   ({String instruction, String yaml, Map<String, String> json})
   get aiNewWordFields => (instruction: '', yaml: '', json: const {});
 
+  /// The reading and forms an AI chat may fill in for [word], of a lesson in
+  /// [language] (with its region), when they are empty, by the name `VocabSource.formFields` gives them, each with when a
+  /// word has it and how it is written. Empty by default: an empty reading
+  /// is not a gap in a language whose spelling shows it.
+  Map<String, String> aiEntryFields(String word, String language) => const {};
+
   /// A pair of words that are easy to confuse, shown as an example in the
   /// AI prompt for similar meanings, such as `크다 "big" versus 넓다 "wide"`.
   /// Null when the language has none.
