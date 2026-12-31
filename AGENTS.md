@@ -67,6 +67,8 @@ Flutter app (Dart, `provider` state management). See [README.md](README.md) for 
     have them.
   - **Test** the block it writes and what `NoteFormats.expand` shows for it, and name the block in
     `docs/features/dictionaries.md`.
+- No feature may depend on AI: it works fully with AI features off and no key, and AI only enhances
+  it. Build the way without AI first (`docs/ai-content.md`, *The rule*).
 - When you write language content or a list of words into the code (names, translations, irregular
   forms, exceptions), or change what AI adds when asked, update `docs/ai-content.md` in the same PR.
   List it even when it is never shown and only corrects a search, a count or an order. Say where it

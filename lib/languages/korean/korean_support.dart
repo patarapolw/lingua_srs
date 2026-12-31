@@ -1,8 +1,10 @@
 import 'package:unorm_dart/unorm_dart.dart' as unorm;
 
+import '../../models/vocab_item.dart';
 import '../language_ai_questions.dart';
 import '../../services/dictionary/tag_dictionary.dart';
 import '../language_support.dart';
+import '../word_characters.dart';
 import '../word_in_sentence.dart';
 import 'korean_ai_questions.dart';
 import 'korean_sentence_forms.dart';
@@ -107,6 +109,61 @@ class KoreanSupport extends LanguageSupport {
 
   @override
   String get hanCharactersForm => 'hanja';
+
+  @override
+  Set<String> get characterSections => const {'hanja', '한자'};
+
+  @override
+  String get characterName => 'Hanja';
+
+  /// The Hanja of a word, each with its syllable of the Hangul: 學 in 학생
+  /// (學生) is 학. The Hanja may stop at the root (`工夫` for 공부하다). A
+  /// character is read as in this word, so 女 of 여자 is 여, not 녀.
+  @override
+  List<WordCharacter> wordCharacters({
+    required String word,
+    String reading = '',
+    String simplified = '',
+    String traditional = '',
+    String hanja = '',
+    String kanji = '',
+  }) {
+    if (WordCharacter.hanOf(word).isNotEmpty) {
+      // Written in Hanja, with its Hangul as the reading.
+      if (word.trim().runes.length < 2) return const [];
+      return _hanjaOf(word, reading);
+    }
+    return WordCharacter.distinct([
+      for (final form in VocabItem.variantsOf(hanja)) ..._hanjaOf(form, word),
+    ]);
+  }
+
+  static List<WordCharacter> _hanjaOf(String form, String hangul) {
+    final written = _charactersOf(form);
+    final read = _charactersOf(VocabItem.variantsOf(hangul).firstOrNull ?? '');
+    final matches =
+        written.length == read.length ||
+        (written.length < read.length &&
+            _afterRoot.hasMatch(read.skip(written.length).join()));
+    return WordCharacter.distinct([
+      for (final (at, character) in written.indexed)
+        if (WordCharacter.hanOf(character).isNotEmpty)
+          WordCharacter(
+            character,
+            reading: matches && Scripts.hangul.hasMatch(read[at])
+                ? read[at]
+                : '',
+          ),
+    ]);
+  }
+
+  static List<String> _charactersOf(String text) => [
+    for (final rune in text.runes)
+      if (rune != 0x20) String.fromCharCode(rune),
+  ];
+
+  /// What a word adds to a root in Hanja, which its `hanja` can leave out.
+  static final _afterRoot = RegExp(r'^(?:하다|되다|히)$');
 
   @override
   String get ttsHint => 'e.g. 세 개 for 3개';

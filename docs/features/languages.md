@@ -137,6 +137,30 @@ its meaning. Its back lists the kanji's on'yomi and kun'yomi, and your words wri
   <img src="../images/phone-kanji-card.png" alt="The back of the card of the kanji 食 on a phone, with its on’yomi, kun’yomi and meaning, and a word written with it" width="31%">
 </p>
 
+### Cards of a word's characters
+
+To study one of the characters of a word, open the word's editor and choose **Add kanji card…** in
+its ⋮ menu. In a Chinese lesson it is **Add character card…**, and in a Korean one **Add Hanja
+card…**. Pick a character, fill in what is missing and save. It works offline and without AI.
+
+The new card is filled in with what the word says of the character:
+
+| Lesson | Filled in | Example |
+| --- | --- | --- |
+| Japanese | The kun'yomi, from a verb or い-adjective of one kanji | た.べる for 食, from 食べる |
+| Chinese | The Pinyin or Jyutping, and the Simplified or Traditional form | *xué* and 學 for 学, from 学校 |
+| Korean | The Hangul | 학 for 學, from 학생 |
+
+- **What the word doesn't say** is left empty, such as the reading of 生 in *xuésheng*, whose tone is
+  neutral there. Check a Hanja's Hangul too: it is the one in this word, so 女 from 여자 is 여.
+- **The meaning** is yours to write. For Chinese, it is filled in from
+  [Wiktionary](dictionaries.md#wiktionary-for-mandarin) if you have downloaded it, with the source in
+  the card's notes.
+- **Where it goes:** the same lesson, in its section of characters (`kanji`, `hanzi` or `hanja`).
+- **The back of its card** lists your words written with it, as a kanji's does.
+- **Characters you already have** are marked in the list and can't be added twice. In Chinese, a word
+  of one character counts as its card.
+
 ### One language at a time
 
 With lessons in two or more languages, a menu at the top of every tab picks the language shown.

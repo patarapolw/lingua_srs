@@ -14,24 +14,41 @@ mixin _VocabArea on _AppProviderState {
     ];
   }
 
-  /// The words in lessons of [languageKey] written with [kanji]'s
-  /// character, in the word itself or in its kanji or other forms (食べる,
-  /// and すし for 寿 when its kanji is 寿司), for the back of the kanji's
-  /// card. Kanji entries are left out.
+  /// The words in lessons of [languageKey] written with the character of
+  /// [entry], in the word itself or in another form of it (食べる, and すし
+  /// for 寿 when its kanji is 寿司), for the back of the character's card.
+  /// Entries of characters are left out.
   @override
-  List<VocabItem> wordsUsingKanji(VocabItem kanji, String languageKey) {
-    final character = kanji.targetWord.trim();
+  List<VocabItem> wordsUsingCharacter(VocabItem entry, String languageKey) {
+    final character = entry.targetWord.trim();
     if (character.isEmpty) return const [];
     return [
       for (final vocab in _wordsIn(languageKey))
-        if (!vocab.isKanjiEntry &&
+        if (!vocab.isCharacterEntry &&
             [
               vocab.targetWord,
               vocab.kanji,
+              vocab.hanja,
+              vocab.simplified,
+              vocab.traditional,
               vocab.variants,
             ].any((form) => form.contains(character)))
           vocab,
     ];
+  }
+
+  /// The entry that already studies [character] in lessons of [languageKey],
+  /// or null. In a language whose characters are words
+  /// ([LanguageSupport.charactersAreWords]), one in any section counts.
+  VocabItem? characterEntry(String character, String languageKey) {
+    final anySection = LanguageSupport.of(languageKey).charactersAreWords;
+    return _wordsIn(languageKey)
+        .where(
+          (vocab) =>
+              vocab.targetWord.trim() == character &&
+              (anySection || vocab.isCharacterEntry),
+        )
+        .firstOrNull;
   }
 
   @override

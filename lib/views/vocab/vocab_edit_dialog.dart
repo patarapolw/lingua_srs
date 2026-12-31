@@ -32,6 +32,7 @@ import '../../widgets/unsaved_changes_scope.dart';
 import '../../widgets/vocab_forms.dart';
 import '../ai/ai_discussion_dialog.dart';
 import '../lesson/lesson_detail_view.dart';
+import 'character_card.dart';
 import 'similar_meanings_dialog.dart';
 import 'similar_search_dialog.dart';
 import 'split_sense_dialog.dart';
@@ -315,7 +316,9 @@ class _VocabEditDialogState extends State<VocabEditDialog>
                             flex: 5,
                             child: TextField(
                               controller: _targetWordCtrl,
-                              autofocus: widget.isNew,
+                              autofocus:
+                                  widget.isNew &&
+                                  widget.vocab.targetWord.isEmpty,
                               decoration: InputDecoration(
                                 labelText: '${_wordLabel(context)} *',
                                 errorText: _targetError,
@@ -331,6 +334,11 @@ class _VocabEditDialogState extends State<VocabEditDialog>
                             flex: 5,
                             child: TextField(
                               controller: _translationCtrl,
+                              // A character to add has only this to fill in.
+                              autofocus:
+                                  widget.isNew &&
+                                  widget.vocab.targetWord.isNotEmpty &&
+                                  widget.vocab.translation.isEmpty,
                               decoration: InputDecoration(
                                 labelText: 'English *',
                                 errorText: _translationError,
@@ -1250,10 +1258,12 @@ class _VocabEditDialogState extends State<VocabEditDialog>
     final provider = context.watch<AppProvider>();
     final splits = provider.undoableSplitsOf(widget.vocab.id);
     final updatable = provider.updatableSplitsOf(widget.vocab.id);
+    final language = _language(provider);
     return PopupMenuButton<String>(
       tooltip: 'More word actions',
       onSelected: (action) => switch (action) {
         'copy' => _copyAsNewWord(),
+        'character' => _addCharacterCard(),
         'split' => _splitOffSense(),
         'undo-split' => _undoSplit(),
         'update-split' => _updateAfterSplit(),
@@ -1288,6 +1298,15 @@ class _VocabEditDialogState extends State<VocabEditDialog>
             contentPadding: EdgeInsets.zero,
           ),
         ),
+        if (charactersOfWord(widget.vocab, language).isNotEmpty)
+          PopupMenuItem(
+            value: 'character',
+            child: ListTile(
+              leading: const Icon(Icons.translate),
+              title: Text('Add ${language.characterName} card…'),
+              contentPadding: EdgeInsets.zero,
+            ),
+          ),
         if (provider.showAi)
           PopupMenuItem(
             value: 'split',
@@ -1444,6 +1463,18 @@ class _VocabEditDialogState extends State<VocabEditDialog>
     showSplitUndoSnackBar(ScaffoldMessenger.of(context), provider, [
       for (final word in added) word.id,
     ], text: message);
+  }
+
+  /// *Add kanji card…*: picks one of the word's characters and opens it as a
+  /// new entry of the same lesson ([addCharacterCard]).
+  Future<void> _addCharacterCard() async {
+    final lesson = _lesson(context);
+    if (lesson == null) return;
+    final added = await addCharacterCard(context, widget.vocab, lesson);
+    if (added == null || !mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text('Added a card for ${added.targetWord}.')),
+    );
   }
 
   Future<void> _copyAsNewWord() async {
@@ -2533,7 +2564,9 @@ class _VocabEditDialogState extends State<VocabEditDialog>
     final shown = forms.where((form) => form.saved.isNotEmpty);
     final empty = forms.where((form) => form.saved.isEmpty).toList();
     return [
-      if (offers(WordForm.reading, widget.vocab.reading)) ...[
+      // A Hanja's Hangul is its reading, which a Korean word has no field for.
+      if (offers(WordForm.reading, widget.vocab.reading) ||
+          (widget.vocab.isCharacterEntry && !widget.vocab.isKanjiEntry)) ...[
         const SizedBox(height: 16),
         fieldOf(
           'vocab-reading-field',

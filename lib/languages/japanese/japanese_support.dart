@@ -2,6 +2,7 @@ import '../../models/vocab_item.dart';
 import '../../services/dictionary/tag_dictionary.dart';
 import '../language_ai_questions.dart';
 import '../language_support.dart';
+import '../word_characters.dart';
 import '../word_in_sentence.dart';
 import 'japanese_ai_questions.dart';
 import 'japanese_conjugation.dart';
@@ -76,6 +77,53 @@ class JapaneseSupport extends LanguageSupport {
 
   @override
   String get hanCharactersForm => 'kanji';
+
+  @override
+  Set<String> get characterSections => VocabItem.kanjiSections;
+
+  @override
+  String get characterName => 'kanji';
+
+  /// The kanji of a word and of its kanji forms. A word doesn't say whether
+  /// it reads a kanji by its on'yomi or kun'yomi, except a verb or
+  /// い-adjective of one kanji and its ending: 食べる (たべる) gives た.べる.
+  /// Those in する, じる and ずる are left out, as most have the on'yomi
+  /// (愛する, 感じる).
+  @override
+  List<WordCharacter> wordCharacters({
+    required String word,
+    String reading = '',
+    String simplified = '',
+    String traditional = '',
+    String hanja = '',
+    String kanji = '',
+  }) => WordCharacter.distinct([
+    for (final character in WordCharacter.hanOf(word))
+      WordCharacter(character, kunyomi: _kunyomiOf(word, reading)),
+    for (final form in VocabItem.variantsOf(kanji))
+      for (final character in WordCharacter.hanOf(form))
+        WordCharacter(character, kunyomi: _kunyomiOf(form, word)),
+  ]);
+
+  static String _kunyomiOf(String written, String reading) {
+    final word = written.trim();
+    final read = VocabItem.variantsOf(reading).firstOrNull ?? '';
+    final ending = _oneKanji.firstMatch(word)?[1];
+    if (ending == null ||
+        _oftenOnyomi.hasMatch(ending) ||
+        !const JapaneseAiQuestions().looksLikeVerbOrAdjective(word) ||
+        !read.endsWith(ending) ||
+        read.length == ending.length) {
+      return '';
+    }
+    return '${read.substring(0, read.length - ending.length)}.$ending';
+  }
+
+  static final _oneKanji = RegExp(
+    r'^\p{Script=Han}(\p{Script=Hiragana}+)$',
+    unicode: true,
+  );
+  static final _oftenOnyomi = RegExp(r'^[すずじ]る$');
 
   @override
   String get ttsHint => 'e.g. みっつ for 3つ';

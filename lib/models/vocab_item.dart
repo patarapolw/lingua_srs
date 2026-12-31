@@ -558,6 +558,23 @@ class VocabItem {
   /// character, with its meaning and its on'yomi and kun'yomi (#357).
   static const kanjiSections = {'kanji', '漢字'};
 
+  /// The section names that make an entry a single Han character in any
+  /// language: those of `LanguageSupport.characterSections`.
+  static const characterSections = {
+    ...kanjiSections,
+    'hanzi',
+    '汉字',
+    'hanja',
+    '한자',
+  };
+
+  /// Whether this entry is a Han character on its own, a kanji
+  /// ([isKanjiEntry]), a Chinese character or a Hanja: the back of its card
+  /// shows the words written with it.
+  bool get isCharacterEntry => categoryLabels.any(
+    (label) => characterSections.contains(label.trim().toLowerCase()),
+  );
+
   /// Whether this entry is a kanji, not a word: it is under a `kanji:`
   /// section of the vocabulary. Its card asks for the kanji's meaning, and
   /// its back shows [kanjiReadings] and the words that use it.
