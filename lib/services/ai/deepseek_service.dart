@@ -22,6 +22,7 @@ class DeepSeekService {
     'thinking': {'type': 'disabled'},
   };
 
+  /// https://api-docs.deepseek.com/api/create-chat-completion/
   static final Uri _chatCompletionsUri = Uri.https(
     'api.deepseek.com',
     '/chat/completions',

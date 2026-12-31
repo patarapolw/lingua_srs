@@ -69,6 +69,16 @@ Flutter app (Dart, `provider` state management). See [README.md](README.md) for 
     `docs/features/dictionaries.md`.
 - No feature may depend on AI: it works fully with AI features off and no key, and AI only enhances
   it. Build the way without AI first (`docs/ai-content.md`, *The rule*).
+- Before changing how the app calls DeepSeek (`lib/services/ai/deepseek_service.dart`), read its
+  current docs, not what you remember: model names are retired and defaults change (#705).
+  - [Create chat completion](https://api-docs.deepseek.com/api/create-chat-completion/): the one
+    endpoint the app uses, with every setting.
+  - [Models & Pricing](https://api-docs.deepseek.com/quick_start/pricing/): the model names accepted
+    now.
+  - [Change Log](https://api-docs.deepseek.com/updates/): new models, and names that will stop
+    working.
+  - [Thinking Mode](https://api-docs.deepseek.com/guides/thinking_mode/): on by default, so the app
+    turns it off.
 - When you write language content or a list of words into the code (names, translations, irregular
   forms, exceptions), or change what AI adds when asked, update `docs/ai-content.md` in the same PR.
   List it even when it is never shown and only corrects a search, a count or an order. Say where it
