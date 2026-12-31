@@ -177,8 +177,10 @@ A person can't time a frame by eye, but the performance log can (`PERF_LOG`, doc
 - Trying a changed AI prompt on real DeepSeek answers is optional, and spends the person's credit. The
   tests never need it: they use made-up answers. When it would show something they can't, ask the
   person for an API key with a quota:
-  - **Ask first**, with what it would show, how many requests and about what they cost. 1,347 word
-    chat requests cost $0.67 in December 2026, so 100 are about $0.05. Ask again before going over.
+  - **Ask first**, with what it would show, how many requests and what they would cost at the rates on
+    [DeepSeek's pricing page](https://api-docs.deepseek.com/quick_start/pricing/): the tokens sent
+    and answered, times the price of the model. Read it each time, as prices change and cost twice as
+    much at peak hours. Ask again before going over.
   - **The key** is one made for this, so that it can be revoked alone. The person saves it as a
     network secret of the environment, for `api.deepseek.com` (`request_credential` shows them the
     form), never in the chat, an environment variable or the repo. Every session of that environment
