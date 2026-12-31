@@ -291,29 +291,30 @@ async function deleteWithSentences(app) {
   expect(cut.length === 0, `past the screen's edge:\n  ${[...new Set(cut)].join('\n  ')}`);
 }
 
-/// A word per language for characterCard, whose second character has a card
-/// already, with the character to pick and what the word says of it.
+/// A word per language for characterCard, with the character to pick and what
+/// the words say of it. In Chinese and Korean, its other character has a card.
 const characterLessons = {
   japanese: {
     language: /Japanese/,
     text:
-      '---\ntarget: ja\nmeaning: en\nvocabulary:\n  verbs:\n    - target: 食べる\n' +
-      '      reading: たべる\n      meaning: blorp to eat\n---\n\n# Web check characters\n',
-    word: '食べる',
+      '---\ntarget: ja\nmeaning: en\nvocabulary:\n  verbs:\n    - target: 書く\n' +
+      '      reading: かく\n      meaning: blorp to write\n---\n\n# Web check characters\n',
+    word: '書く',
     action: 'Add kanji card',
-    pick: /た\.べる/,
+    pick: /か\.く/,
     field: "Kun'yomi",
   },
   mandarin: {
     language: /Mandarin|Chinese/,
     text:
-      '---\ntarget: zh-CN\nmeaning: en\nvocabulary:\n  nouns:\n    - target: 学校\n' +
-      '      pinyin: xuéxiào\n      traditional: 學校\n      meaning: blorp school\n' +
-      '  hanzi:\n    - target: 校\n      pinyin: xiào\n      meaning: school\n' +
+      '---\ntarget: zh-CN\nmeaning: en\nvocabulary:\n  nouns:\n    - target: 银行\n' +
+      '      pinyin: yínháng\n      traditional: 銀行\n      meaning: blorp bank\n' +
+      '    - target: 行人\n      pinyin: xíngrén\n      meaning: pedestrian\n' +
+      '  hanzi:\n    - target: 银\n      pinyin: yín\n      meaning: silver\n' +
       '---\n\n# Web check characters\n',
-    word: '学校',
+    word: '银行',
     action: 'Add character card',
-    pick: /xué/,
+    pick: /háng \/ xíng/,
     field: 'Pinyin',
   },
   korean: {

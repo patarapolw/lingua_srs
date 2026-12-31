@@ -2,7 +2,8 @@
 /// the word's Han characters, in any language written with them.
 ///
 /// It needs no AI, no network and no download. The entry is filled in with
-/// what the word says of the character, and for Chinese also with what the
+/// what the word says of the character, the readings other words in lessons of
+/// the language give it, and for Chinese also with what the
 /// dictionary says, if it is on the device. The learner writes the rest.
 library;
 
@@ -18,22 +19,6 @@ import '../../services/dictionary/word_fill.dart';
 import '../../services/yaml_parser_service.dart';
 import 'vocab_edit_dialog.dart';
 
-/// The characters of [vocab] that can have a card; none for one that is a
-/// character itself.
-List<WordCharacter> charactersOfWord(
-  VocabItem vocab,
-  LanguageSupport language,
-) => vocab.isCharacterEntry
-    ? const []
-    : language.wordCharacters(
-        word: vocab.targetWord,
-        reading: vocab.reading,
-        simplified: vocab.simplified,
-        traditional: vocab.traditional,
-        hanja: vocab.hanja,
-        kanji: vocab.kanji,
-      );
-
 /// Asks which character of [vocab] to add, and opens the word editor on it as
 /// a new entry of [lesson]. Completes with the entry once saved, else null.
 Future<VocabItem?> addCharacterCard(
@@ -43,18 +28,26 @@ Future<VocabItem?> addCharacterCard(
 ) async {
   final provider = context.read<AppProvider>();
   final support = LanguageSupport.of(lesson.targetLanguage);
+  final own = {
+    for (final character in vocab.charactersIn(support))
+      character.character: character,
+  };
   final picked = await showDialog<WordCharacter>(
     context: context,
     builder: (_) => CharacterPickerDialog(
       title: 'Add ${support.characterName} card',
-      characters: charactersOfWord(vocab, support),
+      characters: [
+        for (final character in own.values)
+          provider.withReadingsInLessons(character, lesson.languageKey),
+      ],
       isAdded: (character) =>
           provider.characterEntry(character, lesson.languageKey) != null,
       language: lesson.targetLanguage,
     ),
   );
   if (picked == null) return null;
-  final fill = await _fillOf(picked, lesson, support);
+  // The meaning is the one read as in this word, when the word says how.
+  final fill = await _fillOf(own[picked.character]!, lesson, support);
   if (!context.mounted) return null;
   final entry = characterEntryOf(picked, lesson, fill: fill);
   final saved = await VocabEditDialog.show(

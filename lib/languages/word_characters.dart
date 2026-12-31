@@ -2,6 +2,7 @@
 /// own from the word's editor (*Add kanji card…*).
 library;
 
+import '../models/vocab_item.dart';
 import 'language_support.dart';
 
 /// One Han character of a word, with what the word itself says of it: no
@@ -27,6 +28,23 @@ class WordCharacter {
     this.simplified = '',
     this.traditional = '',
   });
+
+  /// The same character with [readings] and [kunyomi], those other words
+  /// give it, after its own as more alternatives.
+  WordCharacter withOthers({
+    Iterable<String> readings = const [],
+    Iterable<String> kunyomi = const [],
+  }) {
+    String joined(String own, Iterable<String> others) =>
+        {if (own.isNotEmpty) own, ...others}.join(VocabItem.variantsSeparator);
+    return WordCharacter(
+      character,
+      reading: joined(reading, readings),
+      kunyomi: joined(this.kunyomi, kunyomi),
+      simplified: simplified,
+      traditional: traditional,
+    );
+  }
 
   /// The Han characters of [text] in order, repeated ones included. The
   /// iteration mark 々 is no character to learn.

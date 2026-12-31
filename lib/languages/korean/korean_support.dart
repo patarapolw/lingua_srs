@@ -139,7 +139,17 @@ class KoreanSupport extends LanguageSupport {
   }
 
   static List<WordCharacter> _hanjaOf(String form, String hangul) {
-    final written = _charactersOf(form);
+    final written = <String>[];
+    // The Korean Basic Dictionary marks a character read unlike itself:
+    // 諾 of 허락 (許諾▽) is 낙.
+    final irregular = <int>{};
+    for (final character in _charactersOf(form)) {
+      if (character == '▽') {
+        irregular.add(written.length - 1);
+      } else {
+        written.add(character);
+      }
+    }
     final read = _charactersOf(VocabItem.variantsOf(hangul).firstOrNull ?? '');
     final matches =
         written.length == read.length ||
@@ -150,20 +160,34 @@ class KoreanSupport extends LanguageSupport {
         if (WordCharacter.hanOf(character).isNotEmpty)
           WordCharacter(
             character,
-            reading: matches && Scripts.hangul.hasMatch(read[at])
-                ? read[at]
+            reading:
+                matches &&
+                    !irregular.contains(at) &&
+                    Scripts.hangul.hasMatch(read[at])
+                ? _withoutLinkingS(read[at])
                 : '',
           ),
     ]);
   }
 
+  /// [text] without spaces, or the hyphen of an affix (`-권`).
   static List<String> _charactersOf(String text) => [
     for (final rune in text.runes)
-      if (rune != 0x20) String.fromCharCode(rune),
+      if (rune != 0x20 && rune != 0x2d) String.fromCharCode(rune),
   ];
 
+  /// [syllable] without the ㅅ that joins it to the next word: 水 is 수, also
+  /// in 호숫가. No Hanja's own reading ends in ㅅ.
+  static String _withoutLinkingS(String syllable) {
+    const firstSyllable = 0xac00, finals = 28, finalS = 19;
+    final code = syllable.runes.first;
+    return (code - firstSyllable) % finals == finalS
+        ? String.fromCharCode(code - finalS)
+        : syllable;
+  }
+
   /// What a word adds to a root in Hanja, which its `hanja` can leave out.
-  static final _afterRoot = RegExp(r'^(?:하다|되다|히)$');
+  static final _afterRoot = RegExp(r'^(?:하다|되다|시키다|히)$');
 
   @override
   String get ttsHint => 'e.g. 세 개 for 3개';

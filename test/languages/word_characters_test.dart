@@ -54,19 +54,34 @@ void main() {
       expect(of('ja', '食べる', reading: 'たべる'), ['食 た.べる']);
       expect(of('ja', '高い', reading: 'たかい'), ['高 たか.い']);
       expect(of('ja', 'たべる', kanji: '食べる'), ['食 た.べる']);
+      expect(of('ja', '書く', reading: 'かく'), ['書 か.く']);
+      expect(of('ja', '話す', reading: 'はなす'), ['話 はな.す']);
+      expect(of('ja', '出す', reading: 'だす'), ['出 だ.す']);
+      expect(of('ja', '新しい', reading: 'あたらしい'), ['新 あたら.しい']);
+      expect(of('ja', '集まる', reading: 'あつまる'), ['集 あつ.まる']);
+      expect(of('ja', '捕まえる', reading: 'つかまえる'), ['捕 つか.まえる']);
     });
 
     test('leaves out a reading the word doesn\'t say the kind of', () {
       for (final (word, reading) in [
         ('愛する', 'あいする'),
         ('感じる', 'かんじる'),
+        ('訳す', 'やくす'),
+        ('対す', 'たいす'),
+        ('課す', 'かす'),
         ('お茶', 'おちゃ'),
+        // A phrase, and words made of 丸い and 出る.
+        ('皮をはぐ', 'かわをはぐ'),
+        ('丸くなる', 'まるくなる'),
+        ('出かける', 'でかける'),
+        ('名をなす', 'なをなす'),
+        ('様です', 'ようです'),
         ('一つ', 'ひとつ'),
         ('食べる', ''),
       ]) {
         expect(
-          of('ja', word, reading: reading).single.runes.length,
-          1,
+          of('ja', word, reading: reading).where((c) => c.contains(' ')),
+          isEmpty,
           reason: word,
         );
       }
@@ -110,6 +125,16 @@ void main() {
       expect(of('ko', '공부하다', hanja: '工夫하다'), ['工 공', '夫 부']);
       expect(of('ko', '산', hanja: '山'), ['山 산']);
       expect(of('ko', '學生', reading: '학생'), ['學 학', '生 생']);
+    });
+
+    test('has a Hanja\'s own reading, not one the word changes', () {
+      // ㅅ joins 호수 and 가.
+      expect(of('ko', '호숫가', hanja: '湖水가'), ['湖 호', '水 수']);
+      expect(of('ko', '숫자', hanja: '數字'), ['數 수', '字 자']);
+      // As the Korean Basic Dictionary marks an irregular reading.
+      expect(of('ko', '허락하다', hanja: '許諾▽하다'), ['許 허', '諾']);
+      expect(of('ko', '-권', hanja: '權'), ['權 권']);
+      expect(of('ko', '회전시키다', hanja: '回轉/廻轉시키다'), ['回 회', '轉 전', '廻 회']);
     });
 
     test('leaves out a reading that doesn\'t line up', () {

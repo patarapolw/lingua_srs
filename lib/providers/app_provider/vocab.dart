@@ -37,6 +37,36 @@ mixin _VocabArea on _AppProviderState {
     ];
   }
 
+  /// [character] with every reading the words in lessons of [languageKey]
+  /// give it, after the ones it has: 行 of 银行 (háng) also has xíng when
+  /// 行人 is in a lesson. Lessons of other languages never count.
+  WordCharacter withReadingsInLessons(
+    WordCharacter character,
+    String languageKey,
+  ) {
+    final support = LanguageSupport.of(languageKey);
+    final same = [
+      for (final vocab in _wordsIn(languageKey))
+        if ([
+          vocab.targetWord,
+          vocab.kanji,
+          vocab.hanja,
+        ].any((form) => form.contains(character.character)))
+          for (final other in vocab.charactersIn(support))
+            if (other.character == character.character) other,
+    ];
+    return character.withOthers(
+      readings: [
+        for (final other in same)
+          if (other.reading.isNotEmpty) other.reading,
+      ],
+      kunyomi: [
+        for (final other in same)
+          if (other.kunyomi.isNotEmpty) other.kunyomi,
+      ],
+    );
+  }
+
   /// The entry that already studies [character] in lessons of [languageKey],
   /// or null. In a language whose characters are words
   /// ([LanguageSupport.charactersAreWords]), one in any section counts.

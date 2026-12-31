@@ -230,6 +230,69 @@ void main() {
     ]);
   });
 
+  group('readings from other words', () {
+    VocabItem word(String target, String reading, {String hanja = ''}) =>
+        VocabItem(
+          targetWord: target,
+          reading: reading,
+          hanja: hanja,
+          translation: 'x',
+          pos: 'nouns',
+        );
+    WordCharacter read(
+      AppProvider provider,
+      VocabItem vocab,
+      String character,
+      String key,
+    ) => provider.withReadingsInLessons(
+      vocab
+          .charactersIn(LanguageSupport.of(key))
+          .firstWhere((c) => c.character == character),
+      key,
+    );
+
+    testWidgets('are added after the word\'s own, from every lesson of its '
+        'language only', (tester) async {
+      final provider = await pumpApp(tester);
+      final bank = word('银行', 'yínháng');
+      final student = word('学生', 'xuésheng');
+      addLesson(provider, 'zh-CN', [word('行人', 'xíngrén'), bank, student]);
+      addLesson(provider, 'zh-CN', [
+        word('生活', 'shēnghuó'),
+        word('旅行', 'lǚxíng'),
+      ]);
+      addLesson(provider, 'zh-TW', [word('行列', 'hángliè')]);
+      addLesson(provider, 'yue', [word('行人', 'hang4 jan4')]);
+      expect(read(provider, bank, '行', 'zh-cn').reading, 'háng / xíng');
+      expect(read(provider, student, '生', 'zh-cn').reading, 'shēng');
+    });
+
+    testWidgets('are a kanji\'s kun\'yomi and a Hanja\'s Hangul', (
+      tester,
+    ) async {
+      final provider = await pumpApp(tester);
+      final dining = word('食堂', 'しょくどう');
+      addLesson(provider, 'ja', [dining, word('食べる', 'たべる'), word('食う', 'くう')]);
+      final music = word('음악', '', hanja: '音樂');
+      addLesson(provider, 'ko', [music, word('오락', '', hanja: '娛樂')]);
+      final eat = read(provider, dining, '食', 'ja');
+      expect(eat.kunyomi, 'た.べる / く.う');
+      expect(eat.reading, isEmpty);
+      expect(read(provider, music, '樂', 'ko').reading, '악 / 락');
+    });
+
+    testWidgets('are in the new card', (tester) async {
+      final provider = await pumpApp(tester);
+      final dining = word('食堂', 'しょくどう');
+      final lesson = addLesson(provider, 'ja', [dining, eat()]);
+      await openPicker(tester, lesson, dining, 'Add kanji card…');
+      await pick(tester, '食');
+      expect(textOf(tester, 'vocab-kunyomi-field'), 'た.べる');
+      await save(tester, 'eat');
+      expect(lesson.vocabularies.last.kunyomi, 'た.べる');
+    });
+  });
+
   testWidgets('isn\'t offered for a word without Han characters', (
     tester,
   ) async {

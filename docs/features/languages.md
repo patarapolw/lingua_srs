@@ -143,7 +143,7 @@ To study one of the characters of a word, open the word's editor and choose **Ad
 its ⋮ menu. In a Chinese lesson it is **Add character card…**, and in a Korean one **Add Hanja
 card…**. Pick a character, fill in what is missing and save. It works offline and without AI.
 
-The new card is filled in with what the word says of the character:
+The new card is filled in with what your words say of the character:
 
 | Lesson | Filled in | Example |
 | --- | --- | --- |
@@ -151,8 +151,16 @@ The new card is filled in with what the word says of the character:
 | Chinese | The Pinyin or Jyutping, and the Simplified or Traditional form | *xué* and 學 for 学, from 学校 |
 | Korean | The Hangul | 학 for 學, from 학생 |
 
-- **What the word doesn't say** is left empty, such as the reading of 生 in *xuésheng*, whose tone is
-  neutral there. Check a Hanja's Hangul too: it is the one in this word, so 女 from 여자 is 여.
+- **Other readings** of the character in your lessons of the same language are added after this
+  word's: 行 from 银行 gets *háng / xíng* if you also have 行人. On a [reading
+  card](../lesson-format/reading-cards.md), any one of them is right. Delete those you don't want.
+- **What no word says** is left empty. The 生 in *xuésheng* has a neutral tone, so its reading comes
+  from another word, such as 生活. An on'yomi is always left empty, as しょくどう doesn't show where
+  the reading of 食 ends. So is the kun'yomi from verbs like 訳す and 感じる, which often have an
+  on'yomi.
+- **Check a Hanja's Hangul:** it is as your words have it, so 女 from 여자 is 여, not 녀. The ㅅ that
+  joins two words is left out: 水 from 호숫가 is 수.
+- **Check a Jyutping's tone:** many Cantonese words change it, as 話 (*waa6*) is *waa2* in 電話.
 - **The meaning** is yours to write. For Chinese, it is filled in from
   [Wiktionary](dictionaries.md#wiktionary-for-mandarin) if you have downloaded it, with the source in
   the card's notes.

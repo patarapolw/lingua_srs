@@ -1298,7 +1298,7 @@ class _VocabEditDialogState extends State<VocabEditDialog>
             contentPadding: EdgeInsets.zero,
           ),
         ),
-        if (charactersOfWord(widget.vocab, language).isNotEmpty)
+        if (widget.vocab.charactersIn(language).isNotEmpty)
           PopupMenuItem(
             value: 'character',
             child: ListTile(

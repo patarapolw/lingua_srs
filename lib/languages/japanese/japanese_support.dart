@@ -87,8 +87,8 @@ class JapaneseSupport extends LanguageSupport {
   /// The kanji of a word and of its kanji forms. A word doesn't say whether
   /// it reads a kanji by its on'yomi or kun'yomi, except a verb or
   /// い-adjective of one kanji and its ending: 食べる (たべる) gives た.べる.
-  /// Those in する, じる and ずる are left out, as most have the on'yomi
-  /// (愛する, 感じる).
+  /// Those like 愛する, 感じる and 訳す are left out, as most have the
+  /// on'yomi.
   @override
   List<WordCharacter> wordCharacters({
     required String word,
@@ -110,7 +110,7 @@ class JapaneseSupport extends LanguageSupport {
     final read = VocabItem.variantsOf(reading).firstOrNull ?? '';
     final ending = _oneKanji.firstMatch(word)?[1];
     if (ending == null ||
-        _oftenOnyomi.hasMatch(ending) ||
+        _oftenOnyomi.hasMatch(read) ||
         !const JapaneseAiQuestions().looksLikeVerbOrAdjective(word) ||
         !read.endsWith(ending) ||
         read.length == ending.length) {
@@ -119,11 +119,24 @@ class JapaneseSupport extends LanguageSupport {
     return '${read.substring(0, read.length - ending.length)}.$ending';
   }
 
+  /// One kanji and the ending of a verb or い-adjective of its own: 書く,
+  /// 食べる, 集まる, 新しい, 捕まえる. A longer one, or another before it,
+  /// is mostly a phrase or a word added on (丸くなる, 皮をはぐ).
   static final _oneKanji = RegExp(
-    r'^\p{Script=Han}(\p{Script=Hiragana}+)$',
+    r'^\p{Script=Han}('
+    '[うくぐすつぬぶむるい]'
+    '|(?![をと])[ぁ-ん][うくぐすつぶむるい]'
+    '|[かがこさざたばまやらわ][えめれ]る'
+    r')$',
     unicode: true,
   );
-  static final _oftenOnyomi = RegExp(r'^[すずじ]る$');
+
+  /// Readings whose stem is often the on'yomi: 感じる, 訳す (やく), 対す
+  /// (たい), 課す (か); and what is added to a noun: 汗ばむ, 通ぶる. Some
+  /// kun'yomi end so too (隠す), and are left out with them.
+  static final _oftenOnyomi = RegExp(
+    r'[すずじ]る$|[いうくつっゃゅょん]す$|^[^おけさただほま]す$|です$|ばむ$|ぶる$',
+  );
 
   @override
   String get ttsHint => 'e.g. みっつ for 3つ';

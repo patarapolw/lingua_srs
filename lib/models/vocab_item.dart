@@ -1,6 +1,7 @@
 import 'package:uuid/uuid.dart';
 
 import '../languages/language_support.dart';
+import '../languages/word_characters.dart';
 
 import 'sentence.dart';
 import 'shared_vocab.dart';
@@ -574,6 +575,19 @@ class VocabItem {
   bool get isCharacterEntry => categoryLabels.any(
     (label) => characterSections.contains(label.trim().toLowerCase()),
   );
+
+  /// The Han characters of this word that can have cards of their own, with
+  /// what the word says of each; none for an entry that is one itself.
+  List<WordCharacter> charactersIn(LanguageSupport language) => isCharacterEntry
+      ? const []
+      : language.wordCharacters(
+          word: targetWord,
+          reading: reading,
+          simplified: simplified,
+          traditional: traditional,
+          hanja: hanja,
+          kanji: kanji,
+        );
 
   /// Whether this entry is a kanji, not a word: it is under a `kanji:`
   /// section of the vocabulary. Its card asks for the kanji's meaning, and
