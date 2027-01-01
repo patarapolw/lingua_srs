@@ -28,12 +28,15 @@ void main() {
       expect(lesson.languageKey, Lesson.languageKeyOf(language));
       expect(lesson.title, 'Lesson 1');
       // Japanese shows a kanji too, with its readings.
-      final kanji = lesson.vocabularies.where((v) => v.isKanjiEntry);
+      final support = LanguageSupport.of(language);
+      final kanji = lesson.vocabularies.where((v) => v.isKanjiEntryIn(support));
       expect(
         kanji.map((v) => (v.targetWord, v.onyomi, v.kunyomi, v.translation)),
         [if (language == 'ja') ('食', 'ショク', 'た.べる', 'eat, food')],
       );
-      final entries = lesson.vocabularies.where((v) => !v.isKanjiEntry);
+      final entries = lesson.vocabularies.where(
+        (v) => !v.isKanjiEntryIn(support),
+      );
       expect(entries.map((v) => v.targetWord), words);
       expect(entries.map((v) => v.pos), ['nouns', 'nouns', 'verbs']);
       expect(lesson.vocabularies.first.notes, 'Optional notes about the word.');
@@ -60,7 +63,7 @@ void main() {
       );
       expect(parsed.wordsToFill, hasLength(1), reason: language);
       expect(
-        parsed.lesson.vocabularies.where((v) => !v.isKanjiEntry),
+        parsed.lesson.vocabularies.where((v) => !v.isKanjiEntryIn(support)),
         hasLength(2),
         reason: language,
       );

@@ -135,7 +135,10 @@ mixin _CardBackArea on _StudyViewStateBase {
             textAlign: TextAlign.center,
           ),
           ?afterMeaning,
-          if (item.vocab.isCharacterEntry) _characterWords(context, item),
+          if (item.vocab.isCharacterEntryIn(
+            LanguageSupport.of(item.lesson.targetLanguage),
+          ))
+            _characterWords(context, item),
         ],
       ),
     );

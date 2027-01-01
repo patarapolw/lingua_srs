@@ -77,6 +77,47 @@ void main() {
       expect(same(kanji, word('山', 'mountain', reading: 'やま'), 'ja'), isFalse);
     });
 
+    test('Chinese and Korean: a character entry is not the word (#211)', () {
+      // As a kanji entry isn't: a Hanzi has words as its context, and a
+      // word of one character has sentences.
+      expect(
+        same(
+          word('学', 'study', reading: 'xué', pos: 'hanzi'),
+          word('学', 'study', reading: 'xué', pos: 'verbs'),
+          'zh-CN',
+        ),
+        isFalse,
+      );
+      expect(
+        same(
+          word('學', 'learn', reading: '학', pos: 'hanja'),
+          word('學', 'learn', reading: '학', pos: 'nouns'),
+          'ko',
+        ),
+        isFalse,
+      );
+      // Two entries of one character still are one.
+      expect(
+        same(
+          word('学', 'study', reading: 'xué', pos: 'hanzi'),
+          word('学', 'study', reading: 'xué', pos: '汉字'),
+          'zh-CN',
+        ),
+        isTrue,
+      );
+    });
+
+    test('a `kanji:` section holds words outside Japanese (#211)', () {
+      expect(
+        same(
+          word('学', 'study', reading: 'xué', pos: 'kanji'),
+          word('学', 'study', reading: 'xué', pos: 'verbs'),
+          'zh-CN',
+        ),
+        isTrue,
+      );
+    });
+
     test('Chinese: pinyin with tone numbers or marks, either form', () {
       final xuesheng = word(
         '学生',

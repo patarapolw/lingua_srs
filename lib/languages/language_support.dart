@@ -464,10 +464,21 @@ class LanguageSupport {
   /// Korean, `kanji` in Japanese. Null when the language doesn't say.
   String? get hanCharactersForm => null;
 
-  /// The lesson sections whose entries are single Han characters, not words,
-  /// in lowercase; the first is the one a new character goes in. Empty for a
-  /// language not written with them. All are in `VocabItem.characterSections`.
+  /// The names of this language's section of single Han characters, not
+  /// words (#211), in lowercase; the first is the one a new character goes
+  /// in. Only this language reads them so: a `kanji:` section of a Chinese
+  /// lesson holds words. Empty for a language not written with them.
   Set<String> get characterSections => const {};
+
+  /// Whether a section named [label] holds this language's single Han
+  /// characters ([characterSections]), whatever its case and spacing.
+  bool isCharacterSection(String label) =>
+      characterSections.contains(label.trim().toLowerCase());
+
+  /// Whether this language's characters have on'yomi and kun'yomi, as
+  /// Japanese kanji do: their entries have those fields, and reading cards
+  /// for each, instead of a `reading`.
+  bool get hasKanjiReadings => false;
 
   /// What the editor calls one of those characters: *Add [characterName]
   /// card…*.

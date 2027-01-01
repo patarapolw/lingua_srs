@@ -76,7 +76,8 @@ class ImportDuplicates {
   /// - **Meaning:** both have a meaning, written in [meaningLanguage], with
   ///   a sense in common ([YamlParserService.meaningsOverlap]).
   ///
-  /// A kanji entry is never the same word as a word, only as a kanji entry.
+  /// A character entry (a kanji, Hanzi or Hanja) is never the same word as
+  /// a word, only as a character entry (#211).
   static bool sameWord(
     VocabItem a,
     VocabItem b, {
@@ -84,9 +85,11 @@ class ImportDuplicates {
     required String meaningLanguage,
     LanguageSupport? support,
   }) {
-    if (a.isKanjiEntry != b.isKanjiEntry) return false;
-    if (_forms(a).intersection(_forms(b)).isEmpty) return false;
     final shows = support ?? LanguageSupport.of(language);
+    if (a.isCharacterEntryIn(shows) != b.isCharacterEntryIn(shows)) {
+      return false;
+    }
+    if (_forms(a).intersection(_forms(b)).isEmpty) return false;
     final readingsA = _readings(a, shows, language);
     final readingsB = _readings(b, shows, language);
     if (readingsA.isNotEmpty &&

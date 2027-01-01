@@ -1,7 +1,7 @@
-import '../../models/vocab_item.dart';
 import '../language_ai_questions.dart';
 import '../language_support.dart';
 import 'japanese_conjugation.dart';
+import 'japanese_support.dart';
 
 /// What Japanese words get in AI chats besides the questions every language
 /// has: follow-ups about their kanji and readings, conjugation and
@@ -48,13 +48,11 @@ class JapaneseAiQuestions extends LanguageAiQuestions {
     'Show me a short dialogue using it.',
   ];
 
-  /// An entry of a `kanji` section (`VocabItem.isKanjiEntry`) is a kanji on
-  /// its own.
+  /// An entry of a `kanji` section (`VocabItem.isKanjiEntryIn`) is a kanji
+  /// on its own.
   @override
   LanguageAiQuestions forCategories(Iterable<String> categories) =>
-      categories.any(
-        (label) => VocabItem.kanjiSections.contains(label.trim().toLowerCase()),
-      )
+      categories.any(const JapaneseSupport().isCharacterSection)
       ? const JapaneseKanjiAiQuestions()
       : this;
 

@@ -159,7 +159,7 @@ class VocabItem {
   /// 寿司). Empty when not given.
   String variants;
 
-  /// The on'yomi and kun'yomi of a kanji entry ([isKanjiEntry]): its
+  /// The on'yomi and kun'yomi of a kanji entry ([isKanjiEntryIn]): its
   /// Chinese-derived readings in katakana (ショク) and its native Japanese
   /// ones in hiragana (た.べる), each with its alternatives. Empty when not
   /// given, as for every other word.
@@ -324,7 +324,7 @@ class VocabItem {
   Map<CardDirection, ({String front, String answer})> readingPrompts(
     LanguageSupport support,
   ) {
-    if (isKanjiEntry) {
+    if (isKanjiEntryIn(support)) {
       final character = targetWord.trim();
       final meaning = translation.trim();
       return {
@@ -555,30 +555,26 @@ class VocabItem {
   /// (誰 is shéi or shuí). Empty when there is no reading.
   List<String> get readings => variantsOf(reading);
 
-  /// The section names that make an entry a kanji entry: a card for one
-  /// character, with its meaning and its on'yomi and kun'yomi (#357).
-  static const kanjiSections = {'kanji', '漢字'};
+  /// Whether this entry is a Han character on its own, in a lesson of
+  /// [language]: it is in that language's section of characters
+  /// ([LanguageSupport.characterSections]), a kanji, a Chinese character or
+  /// a Hanja. The back of its card shows the words written with it, and it
+  /// is never the same word as a word (#211).
+  bool isCharacterEntryIn(LanguageSupport language) =>
+      categoryLabels.any(language.isCharacterSection);
 
-  /// The section names that make an entry a single Han character in any
-  /// language: those of `LanguageSupport.characterSections`.
-  static const characterSections = {
-    ...kanjiSections,
-    'hanzi',
-    '汉字',
-    'hanja',
-    '한자',
-  };
-
-  /// Whether this entry is a Han character on its own, a kanji
-  /// ([isKanjiEntry]), a Chinese character or a Hanja: the back of its card
-  /// shows the words written with it.
-  bool get isCharacterEntry => categoryLabels.any(
-    (label) => characterSections.contains(label.trim().toLowerCase()),
-  );
+  /// Whether this entry is a kanji, not a word, in a lesson of [language]:
+  /// a character entry ([isCharacterEntryIn]) of a language whose
+  /// characters have on'yomi and kun'yomi ([LanguageSupport.hasKanjiReadings]).
+  /// Its card asks for the kanji's meaning, and its back shows
+  /// [kanjiReadings] and the words that use it.
+  bool isKanjiEntryIn(LanguageSupport language) =>
+      language.hasKanjiReadings && isCharacterEntryIn(language);
 
   /// The Han characters of this word that can have cards of their own, with
   /// what the word says of each; none for an entry that is one itself.
-  List<WordCharacter> charactersIn(LanguageSupport language) => isCharacterEntry
+  List<WordCharacter> charactersIn(LanguageSupport language) =>
+      isCharacterEntryIn(language)
       ? const []
       : language.wordCharacters(
           word: targetWord,
@@ -588,13 +584,6 @@ class VocabItem {
           hanja: hanja,
           kanji: kanji,
         );
-
-  /// Whether this entry is a kanji, not a word: it is under a `kanji:`
-  /// section of the vocabulary. Its card asks for the kanji's meaning, and
-  /// its back shows [kanjiReadings] and the words that use it.
-  bool get isKanjiEntry => categoryLabels.any(
-    (label) => kanjiSections.contains(label.trim().toLowerCase()),
-  );
 
   /// The on'yomi and kun'yomi, labelled, for the back of a kanji's card
   /// and the character zoom: each with its alternatives, and left out

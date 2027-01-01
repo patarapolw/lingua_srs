@@ -504,7 +504,7 @@ YamlParseResult _parseLessonYaml(
         item,
         keys,
         wordSupport,
-        isKanji: _isKanjiSection(sectionPath),
+        isKanji: _isKanjiSection(sectionPath, wordSupport),
       );
       if (asked != null) {
         wordsToFill[asked.key] = asked;
@@ -927,11 +927,10 @@ WordToFill? _wordToFillOf(
       : WordToFill(word, reading: reading, forms: forms, isKanji: isKanji);
 }
 
-/// Whether the entries of the section at [path] are kanji
-/// ([VocabItem.isKanjiEntry]).
-bool _isKanjiSection(Iterable<String> path) => path.any(
-  (name) => VocabItem.kanjiSections.contains(name.trim().toLowerCase()),
-);
+/// Whether the entries of the section at [path] are kanji in a lesson of
+/// [language] ([VocabItem.isKanjiEntryIn]).
+bool _isKanjiSection(Iterable<String> path, LanguageSupport language) =>
+    language.hasKanjiReadings && path.any(language.isCharacterSection);
 
 /// [item], an entry without a meaning, with what [fill] says of its word.
 /// What the lesson says stays: its reading, forms, and its notes and

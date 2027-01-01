@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:lingua_srs/languages/language_support.dart';
 import 'package:lingua_srs/services/dictionary/word_fill.dart';
 import 'package:lingua_srs/services/lesson/vocabulary_section_move.dart';
 import 'package:lingua_srs/services/yaml_parser_service.dart';
@@ -210,7 +211,7 @@ vocabulary:
       expect(word.translation, 'to eat');
       expect(word.reading, 'たべる');
       expect(word.onyomi, 'ショク');
-      expect(word.isKanjiEntry, isFalse);
+      expect(word.isKanjiEntryIn(LanguageSupport.of('ja')), isFalse);
     });
   });
 

@@ -124,8 +124,10 @@ class KoreanSupport extends LanguageSupport {
   @override
   String get hanCharactersForm => 'hanja';
 
+  /// `漢字` too: 한자 written in Hanja, as a bare `漢字` label is Hanja
+  /// ([hanCharactersForm]).
   @override
-  Set<String> get characterSections => const {'hanja', '한자'};
+  Set<String> get characterSections => const {'hanja', '한자', '漢字'};
 
   @override
   String get characterName => 'Hanja';

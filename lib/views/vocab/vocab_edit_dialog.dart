@@ -2590,7 +2590,8 @@ class _VocabEditDialogState extends State<VocabEditDialog>
     return [
       // A Hanja's Hangul is its reading, which a Korean word has no field for.
       if (offers(WordForm.reading, widget.vocab.reading) ||
-          (widget.vocab.isCharacterEntry && !widget.vocab.isKanjiEntry)) ...[
+          (widget.vocab.isCharacterEntryIn(support) &&
+              !widget.vocab.isKanjiEntryIn(support))) ...[
         const SizedBox(height: 16),
         fieldOf(
           'vocab-reading-field',
@@ -2617,7 +2618,7 @@ class _VocabEditDialogState extends State<VocabEditDialog>
           widget.vocab.kunyomi,
         ),
       ])
-        if (widget.vocab.isKanjiEntry || saved.isNotEmpty) ...[
+        if (widget.vocab.isKanjiEntryIn(support) || saved.isNotEmpty) ...[
           const SizedBox(height: 16),
           fieldOf(key, controller, label, hint),
         ],

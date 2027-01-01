@@ -396,7 +396,7 @@ class VocabPickerSearch {
             g.entry.variants,
             g.language,
           ],
-          // Tells a kanji entry ([VocabItem.isKanjiEntry]).
+          // Tells a character entry ([VocabItem.isCharacterEntryIn]).
           List<String>.of(g.entry.sectionPath),
           g.reviews,
         ),

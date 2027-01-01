@@ -22,9 +22,10 @@ mixin _VocabArea on _AppProviderState {
   List<VocabItem> wordsUsingCharacter(VocabItem entry, String languageKey) {
     final character = entry.targetWord.trim();
     if (character.isEmpty) return const [];
+    final support = LanguageSupport.of(languageKey);
     return [
       for (final vocab in _wordsIn(languageKey))
-        if (!vocab.isCharacterEntry &&
+        if (!vocab.isCharacterEntryIn(support) &&
             [
               vocab.targetWord,
               vocab.kanji,
@@ -71,12 +72,13 @@ mixin _VocabArea on _AppProviderState {
   /// or null. In a language whose characters are words
   /// ([LanguageSupport.charactersAreWords]), one in any section counts.
   VocabItem? characterEntry(String character, String languageKey) {
-    final anySection = LanguageSupport.of(languageKey).charactersAreWords;
+    final support = LanguageSupport.of(languageKey);
+    final anySection = support.charactersAreWords;
     return _wordsIn(languageKey)
         .where(
           (vocab) =>
               vocab.targetWord.trim() == character &&
-              (anySection || vocab.isCharacterEntry),
+              (anySection || vocab.isCharacterEntryIn(support)),
         )
         .firstOrNull;
   }

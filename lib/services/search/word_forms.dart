@@ -12,12 +12,15 @@ import '../ai/vocab_ai_service.dart';
 class WordForms {
   WordForms(VocabItem entry, String language)
     : support = LanguageSupport.of(language),
-      isKanjiEntry = entry.isKanjiEntry,
+      isCharacterEntry = entry.isCharacterEntryIn(LanguageSupport.of(language)),
       spellings = _spellingsOf(entry),
       readings = _readingsOf(entry, LanguageSupport.of(language), language);
 
   final LanguageSupport support;
-  final bool isKanjiEntry;
+
+  /// Whether the entry is a single Han character
+  /// ([VocabItem.isCharacterEntryIn]): a kanji, Hanzi or Hanja.
+  final bool isCharacterEntry;
 
   /// Every way the word is written: its word, its simplified, traditional,
   /// Hanja, kanji and other written forms, as [VocabSimilarity.normalizeTarget]
@@ -93,9 +96,10 @@ class WordForms {
   ///   alike is weak evidence (はし is 橋 or 箸), so callers only count it
   ///   when the meanings overlap too.
   ///
-  /// A kanji entry is only ever related to a kanji entry.
+  /// A character entry (a kanji, Hanzi or Hanja) is only ever related to a
+  /// character entry (#211).
   static WordRelation? relation(WordForms a, WordForms b) {
-    if (a.isKanjiEntry != b.isKanjiEntry) return null;
+    if (a.isCharacterEntry != b.isCharacterEntry) return null;
     final support = a.support;
     final readingsAgree =
         a.readings.isEmpty ||

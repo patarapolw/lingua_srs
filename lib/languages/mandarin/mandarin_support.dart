@@ -303,8 +303,10 @@ class MandarinSupport extends LanguageSupport {
         yaml: '      pinyin: "..."\n',
       );
 
+  /// `漢字` too: Taiwan and Hong Kong write it so, where the Mainland writes
+  /// `汉字`.
   @override
-  Set<String> get characterSections => const {'hanzi', '汉字'};
+  Set<String> get characterSections => const {'hanzi', '汉字', '漢字'};
 
   @override
   String get characterName => 'Hanzi';

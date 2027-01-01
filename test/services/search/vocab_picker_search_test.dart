@@ -428,6 +428,34 @@ void main() {
     });
 
     group('Chinese', () {
+      test('a Hanzi entry is not the word written with it (#211)', () {
+        expect(
+          wordRelation(
+            zh('a', '学', 'study', pos: 'hanzi'),
+            zh('b', '学', 'to study', pos: 'verbs'),
+          ),
+          isNull,
+        );
+        // Two entries of the character are still the same one.
+        expect(
+          wordRelation(
+            zh('a', '学', 'study', pos: 'hanzi'),
+            zh('b', '学', 'learn', pos: 'hanzi'),
+          ),
+          'same',
+        );
+      });
+
+      test('a `kanji:` section of a Chinese lesson holds words (#211)', () {
+        expect(
+          wordRelation(
+            zh('a', '学', 'study', pos: 'kanji'),
+            zh('b', '学', 'to study', pos: 'verbs'),
+          ),
+          'same',
+        );
+      });
+
       test('Simplified and Traditional are the same word', () {
         expect(
           wordRelation(

@@ -305,7 +305,12 @@ mixin _CardArea on _StudyViewStateBase {
     if (item.sentence == null) return null;
     // A kanji's reading cards ask for the character's readings, which a
     // sentence's one word doesn't help with.
-    if (item.card.direction.isReading && item.vocab.isKanjiEntry) return null;
+    if (item.card.direction.isReading &&
+        item.vocab.isKanjiEntryIn(
+          LanguageSupport.of(item.lesson.targetLanguage),
+        )) {
+      return null;
+    }
     final theme = Theme.of(context);
     return _withChangeSentenceButton(
       Container(

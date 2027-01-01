@@ -36,7 +36,9 @@ duplicates, in the language shown. Pairs with reviews come first.
 ### Labels on a pair
 
 - **Same word:** written the same, or as another form of it (学生 and 學生), and read the same. 行
-  *xíng* and 行 *háng* are different words.
+  *xíng* and 行 *háng* are different words. A [kanji, Chinese character or
+  Hanja](../lesson-format/readings.md#kanji) entry is never paired with a word, only with another
+  entry of its character.
 - **Similar word:** another form of the word, by the rules of its language:
   - **Korean:** conjugated forms, such as 아름답고 and 아름답다.
   - **Japanese:** conjugated forms, such as 食べました and 食べる, and the same word in kana and in

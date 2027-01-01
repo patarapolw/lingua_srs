@@ -189,5 +189,11 @@ its kun'yomi in hiragana:
   characters](../features/languages.md#cards-of-a-words-characters).
 - **Chinese characters and Hanja** go in a `hanzi` (or `汉字`) and a `hanja` (or `한자`) section. They
   have a `reading` like any word, and the back of the card lists the words written with them too.
+- **Each language reads its own names:** `漢字` is kanji in a Japanese lesson, Chinese characters in
+  a Chinese one and Hanja in a Korean one. A `kanji` section of a Chinese or Korean lesson, or a
+  `hanzi` section of a Japanese one, holds words like any other.
+- **Never the same word as a word:** a kanji, Chinese character or Hanja is never taken for the word
+  written the same way, such as 学 the character and 学 the word, when importing or when [finding
+  duplicates](../features/merging.md#finding-duplicates).
 - **Outside a `kanji` section**, an entry is a word like any other. `onyomi` and `kunyomi` are then
   shown but never asked, and the app warns you before importing. Use `reading` for a word.

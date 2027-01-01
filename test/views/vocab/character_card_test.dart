@@ -113,7 +113,7 @@ void main() {
       expect(kanji.translation, 'eat, food');
       expect(kanji.onyomi, 'ショク');
       expect(kanji.kunyomi, 'た.べる');
-      expect(kanji.isKanjiEntry, isTrue);
+      expect(kanji.isKanjiEntryIn(LanguageSupport.of('ja')), isTrue);
       expect(kanji.cardTargetToNative.isEnabled, isTrue);
       expect(kanji.cardNativeToTarget.isEnabled, isFalse);
       expect(provider.wordsUsingCharacter(kanji, 'ja'), [word]);
@@ -160,7 +160,10 @@ void main() {
     await tester.pumpAndSettle();
     // In the section of kanji the lesson has.
     expect(lesson.vocabularies.last.sectionPath, ['Extra', '漢字']);
-    expect(lesson.vocabularies.last.isKanjiEntry, isTrue);
+    expect(
+      lesson.vocabularies.last.isKanjiEntryIn(LanguageSupport.of('ja')),
+      isTrue,
+    );
   });
 
   testWidgets('closing the new card adds nothing', (tester) async {
@@ -197,7 +200,8 @@ void main() {
     final hanja = lesson.vocabularies.last;
     expect(hanja.reading, '학');
     expect(hanja.sectionPath, ['hanja']);
-    expect(hanja.isKanjiEntry, isFalse);
+    expect(hanja.isKanjiEntryIn(LanguageSupport.of('ko')), isFalse);
+    expect(hanja.isCharacterEntryIn(LanguageSupport.of('ko')), isTrue);
     expect(provider.wordsUsingCharacter(hanja, 'ko'), [student]);
   });
 

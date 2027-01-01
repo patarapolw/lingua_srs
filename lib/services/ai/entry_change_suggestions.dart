@@ -24,7 +24,7 @@ class EntryChangeSuggestions {
   /// has its on'yomi and kun'yomi, and any other what its language says
   /// ([LanguageSupport.aiEntryFields]).
   static Map<String, String> _fillable(VocabItem vocab, String language) =>
-      vocab.isKanjiEntry
+      vocab.isKanjiEntryIn(LanguageSupport.of(language))
       ? const {
           VocabSource.onyomiField:
               "the kanji's one or two most common on'yomi, in katakana",
