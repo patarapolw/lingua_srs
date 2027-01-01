@@ -179,8 +179,9 @@ class EntryChangeSuggestions {
   }
 
   /// Those of [changes] that fit [vocab]. Left out are a form that only
-  /// repeats the word, a field the word doesn't have, and a romanization
-  /// given as a reading ([LanguageSupport.isRomanized]).
+  /// repeats the word, a field the word doesn't have, a romanization given as
+  /// a reading ([LanguageSupport.isRomanized]), and a Simplified, Traditional
+  /// or *Also written* form the word has already ([_newForms]).
   static Map<String, String> usable(
     Map<String, String> changes,
     VocabItem vocab, {
@@ -189,15 +190,60 @@ class EntryChangeSuggestions {
     if (changes.isEmpty) return const {};
     final support = LanguageSupport.of(language);
     final fields = _fields(vocab, language);
-    return {
-      for (final MapEntry(:key, :value) in changes.entries)
-        if (key == meaningField ||
-            fields.contains(key) &&
-                value != vocab.targetWord.trim() &&
-                !(key == VocabSource.readingField &&
-                    support.isRomanized(value)))
-          key: value,
+    final usable = <String, String>{};
+    for (final MapEntry(key: field, :value) in changes.entries) {
+      if (field == meaningField) {
+        usable[field] = value;
+        continue;
+      }
+      if (!fields.contains(field) || value == vocab.targetWord.trim()) continue;
+      if (field == VocabSource.readingField && support.isRomanized(value)) {
+        continue;
+      }
+      final text = _newForms(field, value, vocab, changes);
+      if (text.isNotEmpty) usable[field] = text;
+    }
+    return usable;
+  }
+
+  /// [value], suggested for [field], without what [vocab] has already: empty
+  /// when nothing is left. *Also written* loses each alternative that is the
+  /// word or another of its forms, saved or among [changes]. A Simplified or
+  /// Traditional form is dropped whole when each alternative is the word, or,
+  /// while the field is empty, another saved form; one that replaces a wrong
+  /// form is kept. Any other field is returned as it is.
+  static String _newForms(
+    String field,
+    String value,
+    VocabItem vocab,
+    Map<String, String> changes,
+  ) {
+    final isVariants = field == VocabSource.variantsField;
+    if (!isVariants &&
+        field != VocabSource.simplifiedField &&
+        field != VocabSource.traditionalField) {
+      return value;
+    }
+    final known = {
+      vocab.targetWord.trim(),
+      if (isVariants || vocab.formOf(field).trim().isEmpty)
+        for (final other in {..._writtenForms, VocabSource.variantsField})
+          if (other != field) ...[
+            ...VocabItem.variantsOf(vocab.formOf(other)),
+            if (isVariants) ...VocabItem.variantsOf(changes[other] ?? ''),
+          ],
     };
+    final forms = VocabItem.variantsOf(value);
+    final fresh = [
+      for (final form in forms)
+        if (!known.contains(form)) form,
+    ];
+    if (fresh.length == forms.length) return value;
+    return isVariants
+        ? fresh.join(VocabItem.variantsSeparator)
+        : fresh.isEmpty
+        ? ''
+        : value;
   }
 
   /// [changes] as `SplitUpdateDialog` fills them in.

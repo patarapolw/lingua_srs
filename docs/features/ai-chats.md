@@ -38,8 +38,8 @@ them there. Nothing is changed until you save. The button stays, so you can upda
 - **What it can change:** the meaning, the reading and the other forms, such as the Hanja of a Korean
   word, the kanji of a Japanese word in kana, the readings of a kanji, or the Traditional form of a
   Chinese word. The same word in your other lessons changes too, where it was the same.
-- **What it leaves out:** rare forms, and fields the word doesn't have. It doesn't try to fill in
-  everything.
+- **What it leaves out:** rare forms, fields the word doesn't have, and a Simplified, Traditional or
+  other written form that the word already has. It doesn't try to fill in everything.
 - **It can be wrong or miss a mistake.** It may take a wrong reading that is saved as right, or give
   a native Korean word Hanja it doesn't have. Check with a dictionary when unsure.
 

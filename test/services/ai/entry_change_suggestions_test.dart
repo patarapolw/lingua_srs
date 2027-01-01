@@ -90,6 +90,59 @@ void main() {
       );
     });
 
+    test('leaves out a form the word has in another field', () {
+      Map<String, String> of(
+        Map<String, String> changes, {
+        String word = '学生',
+        String traditional = '',
+        String variants = '',
+        String kanji = '',
+        String language = 'zh-CN',
+      }) => EntryChangeSuggestions.usable(
+        changes,
+        VocabItem(
+          targetWord: word,
+          translation: 'x',
+          traditional: traditional,
+          variants: variants,
+          kanji: kanji,
+          pos: 'nouns',
+        ),
+        language: language,
+      );
+
+      expect(of(const {'variants': '學生'}, traditional: '學生'), isEmpty);
+      expect(of(const {'traditional': '學生'}, variants: '學生'), isEmpty);
+      expect(of(const {'variants': '學生'}), {'variants': '學生'});
+      // Each alternative counts, and what is suggested beside it.
+      expect(of(const {'variants': '学生 / 學生 / 斈生'}, traditional: '學生'), {
+        'variants': '斈生',
+      });
+      expect(of(const {'traditional': '學生', 'variants': '學生'}), {
+        'traditional': '學生',
+      });
+      expect(of(const {'traditional': '行 / 行'}, word: '行'), isEmpty);
+      // A Traditional form can have the word among its alternatives.
+      expect(of(const {'traditional': '臺灣 / 台灣'}, word: '台灣'), {
+        'traditional': '臺灣 / 台灣',
+      });
+      // One that replaces a wrong form is a fix, wherever else it is.
+      expect(
+        of(const {'traditional': '學生'}, traditional: '學性', variants: '學生'),
+        {'traditional': '學生'},
+      );
+      // In any language.
+      expect(
+        of(
+          const {'variants': '寿司 / 鮨'},
+          word: 'すし',
+          kanji: '寿司',
+          language: 'ja',
+        ),
+        {'variants': '鮨'},
+      );
+    });
+
     test('leaves out the romanization of a Korean word', () {
       expect(
         EntryChangeSuggestions.usable(
