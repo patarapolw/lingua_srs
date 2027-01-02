@@ -117,7 +117,7 @@ The app names these before you import, and doesn't import them. To import one, w
   noun.
 - All words without a meaning, if the language has no dictionary, the dictionary isn't downloaded,
   or `meaning:` is a language other than English.
-- [Kanji](readings.md#kanji) in a `kanji` section, since these are dictionaries of words. With
+- [Kanji](readings.md#kanji) in the `character` section, since these are dictionaries of words. With
   `onyomi:` or `kunyomi:`, a kanji is imported without a meaning.
 
 In a lesson without frontmatter, skipped words stay in the text, under `## Vocabulary notes`. An

@@ -153,14 +153,14 @@ How the app groups regions is in [Languages](../features/languages.md#regions).
 
 ## Kanji
 
-A Japanese lesson can study kanji on their own. Put them in a `kanji` (or `漢字`) section, with their
+A Japanese lesson can study kanji on their own. Put them in the `character` section, with their
 meaning and their readings, `onyomi` and `kunyomi`:
 
 ```yaml
 target: ja
 meaning: en
 vocabulary:
-  kanji:
+  character:
     - target: "食"
       onyomi: "ショク"
       kunyomi: ["た.べる", "く.う"]
@@ -180,20 +180,25 @@ its kun'yomi in hiragana:
 ```
 
 - **Other names:** `on` and `kun`, `on'yomi` and `kun'yomi`, and `音読み` and `訓読み` are read too.
-- **Cards:** a kanji has one card, from the kanji to its meaning. Its readings can be asked too,
-  with [reading cards](reading-cards.md).
+- **Cards:** a kanji has a card from the kanji to its meaning. Its readings can be asked too, with
+  [reading cards](reading-cards.md).
 - **The back of the card** shows its readings, and the words in your lessons that are written with
   it. A word counts if it has the kanji in it, or in another of its forms, such as `kanji` or
   `variants`.
 - **From a word:** the word's editor can [add a card for one of its
   characters](../features/languages.md#cards-of-a-words-characters).
-- **Chinese characters and Hanja** go in a `hanzi` (or `汉字`) and a `hanja` (or `한자`) section. They
-  have a `reading` like any word, and the back of the card lists the words written with them too.
-- **Each language reads its own names:** `漢字` is kanji in a Japanese lesson, Chinese characters in
-  a Chinese one and Hanja in a Korean one. A `kanji` section of a Chinese or Korean lesson, or a
-  `hanzi` section of a Japanese one, holds words like any other.
+- **Chinese characters and Hanja** go in the `character` section too. They have a `reading` like any
+  word, and the back of the card lists the words written with them too.
+- **Shown by its name:** the section is shown as *Kanji*, *Hanzi* or *Hanja*, as the lesson's
+  language calls its characters.
+- **Only in Japanese, Chinese and Korean:** in a lesson of any other language, `character` is a
+  section name like any other, and its entries are words.
+- **Older files** have a `kanji` (or `漢字`) section in Japanese, `hanzi` (`汉字`, `漢字`) in Chinese,
+  or `hanja` (`한자`, `漢字`) in Korean. Each is still read as the `character` section of its own
+  language only: a `kanji` section of a Chinese lesson holds words. Characters saved from them are
+  moved to `character`, with their progress.
 - **Never the same word as a word:** a kanji, Chinese character or Hanja is never taken for the word
-  written the same way, such as 学 the character and 学 the word, when importing or when [finding
-  duplicates](../features/merging.md#finding-duplicates).
-- **Outside a `kanji` section**, an entry is a word like any other. `onyomi` and `kunyomi` are then
-  shown but never asked, and the app warns you before importing. Use `reading` for a word.
+  written the same way, such as 学 the character and 学 the word. Each has cards of its own, and
+  they aren't paired when importing or when [finding duplicates](../features/merging.md#finding-duplicates).
+- **Outside the `character` section**, an entry is a word like any other. `onyomi` and `kunyomi` are
+  then shown but never asked, and the app warns you before importing. Use `reading` for a word.

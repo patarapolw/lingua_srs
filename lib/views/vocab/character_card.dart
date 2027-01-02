@@ -109,10 +109,11 @@ VocabItem characterEntryOf(
             (path) => path.isNotEmpty && support.isCharacterSection(path.last),
           )
           .firstOrNull ??
-      [support.characterSections.first];
+      [LanguageSupport.characterSection];
   String filled(String own, String key) =>
       own.isNotEmpty ? own : YamlParserService.formText(fill?.entry[key] ?? '');
   return VocabItem(
+    isCharacter: true,
     targetWord: character.character,
     translation: fill?.meaning ?? '',
     reading: filled(character.reading, support.readingKey),

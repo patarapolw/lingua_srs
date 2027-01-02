@@ -169,7 +169,8 @@ vocabulary:
         ('食べる', 'verbs'),
         ('行く', 'verbs'),
         ('走る', 'verbs'),
-        ('食', 'kanji'),
+        // The section of kanji is `character` (#211).
+        ('食', 'character'),
       ]);
       expect(parsed.skippedWords.single.word, '飲む');
       expect(parsed.lesson.meaningLanguage, '');

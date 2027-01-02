@@ -79,7 +79,10 @@ class JapaneseSupport extends LanguageSupport {
   String get hanCharactersForm => 'kanji';
 
   @override
-  Set<String> get characterSections => const {'kanji', '漢字'};
+  bool get hasCharacters => true;
+
+  @override
+  Set<String> get oldCharacterSections => const {'kanji', '漢字'};
 
   @override
   bool get hasKanjiReadings => true;

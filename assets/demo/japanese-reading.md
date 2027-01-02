@@ -42,7 +42,7 @@ vocabulary:
       examples:
         - target: "間違いを**直します**。"
           meaning: "I'll **correct** the mistake."
-  kanji:
+  character:
     - target: 日
       onyomi: [ニチ, ジツ]
       kunyomi: [ひ, か]

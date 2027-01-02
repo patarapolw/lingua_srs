@@ -10,6 +10,7 @@ VocabItem word(
   String kanji = '',
   String traditional = '',
   String pos = 'verbs',
+  bool isCharacter = false,
 }) => VocabItem(
   id: '$target|$reading|$meaning',
   targetWord: target,
@@ -18,6 +19,7 @@ VocabItem word(
   kanji: kanji,
   traditional: traditional,
   pos: pos,
+  isCharacter: isCharacter,
 );
 
 VocabGroup grouped(VocabItem entry) =>
@@ -72,7 +74,8 @@ void main() {
         id: 'k',
         targetWord: '山',
         translation: 'mountain',
-        pos: 'kanji',
+        pos: 'character',
+        isCharacter: true,
       );
       expect(same(kanji, word('山', 'mountain', reading: 'やま'), 'ja'), isFalse);
     });
@@ -80,17 +83,26 @@ void main() {
     test('Chinese and Korean: a character entry is not the word (#211)', () {
       // As a kanji entry isn't: a Hanzi has words as its context, and a
       // word of one character has sentences.
+      VocabItem character(String word, String meaning, String reading) =>
+          VocabItem(
+            id: 'c-$word-$meaning',
+            targetWord: word,
+            translation: meaning,
+            reading: reading,
+            pos: 'character',
+            isCharacter: true,
+          );
       expect(
         same(
-          word('学', 'study', reading: 'xué', pos: 'hanzi'),
-          word('学', 'study', reading: 'xué', pos: 'verbs'),
+          character('学', 'study', 'xué'),
+          word('学', 'study', reading: 'xué'),
           'zh-CN',
         ),
         isFalse,
       );
       expect(
         same(
-          word('學', 'learn', reading: '학', pos: 'hanja'),
+          character('學', 'learn', '학'),
           word('學', 'learn', reading: '학', pos: 'nouns'),
           'ko',
         ),
@@ -99,19 +111,8 @@ void main() {
       // Two entries of one character still are one.
       expect(
         same(
-          word('学', 'study', reading: 'xué', pos: 'hanzi'),
-          word('学', 'study', reading: 'xué', pos: '汉字'),
-          'zh-CN',
-        ),
-        isTrue,
-      );
-    });
-
-    test('a `kanji:` section holds words outside Japanese (#211)', () {
-      expect(
-        same(
-          word('学', 'study', reading: 'xué', pos: 'kanji'),
-          word('学', 'study', reading: 'xué', pos: 'verbs'),
+          character('学', 'study', 'xué'),
+          character('学', 'study', 'xué'),
           'zh-CN',
         ),
         isTrue,

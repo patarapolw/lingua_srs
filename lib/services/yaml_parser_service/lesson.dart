@@ -723,6 +723,11 @@ YamlParseResult _parseLessonYaml(
 
       if (targetWord.isNotEmpty || translation.isNotEmpty) {
         if (asked == null && translation.isNotEmpty) writtenMeanings = true;
+        // A single character, in the section of the lesson's language that
+        // holds them (#211).
+        final isCharacter = entrySection.any(
+          LanguageSupport.of(targetLang).isCharacterSection,
+        );
         // By the language's code, whatever the key: `zh:` and `target:`
         // in a `target: zh-TW` lesson give one id.
         final id =
@@ -731,10 +736,20 @@ YamlParseResult _parseLessonYaml(
               Lesson.languageCodeOf(targetLang),
               targetWord,
               translation,
+              isCharacter: isCharacter,
             );
+        // The section is `character`, whatever an old file named it; what
+        // the file said stays in [VocabSource.sectionPath].
+        final section = isCharacter
+            ? YamlParserService.withCharacterSection(
+                entrySection,
+                LanguageSupport.of(targetLang),
+              )
+            : entrySection;
         final vocab = VocabItem(
           id: id,
           idIsExplicit: vocabId != null,
+          isCharacter: isCharacter,
           targetWord: targetWord,
           translation: translation,
           reading: reading,
@@ -748,8 +763,8 @@ YamlParseResult _parseLessonYaml(
           pinyin: pinyin,
           jyutping: jyutping,
           zhuyin: zhuyin,
-          pos: entrySection.last,
-          sectionPath: entrySection,
+          pos: section.last,
+          sectionPath: section,
           audioUrl: vocabAudio,
           ttsText: ttsText,
           notes: notes,
@@ -1021,11 +1036,15 @@ Object _formYaml(String value) {
   };
 }
 
+/// The id of an entry without an `id`, made from its word and meaning. A
+/// character's is made apart from a word's, so the character 学 and the word
+/// 学 with the same meaning are two entries with cards of their own (#211).
 String _generatedVocabId(
   String targetLanguage,
   String targetWord,
-  String translation,
-) {
+  String translation, {
+  bool isCharacter = false,
+}) {
   String normalize(String value) => value
       .replaceAll(RegExp(r'<[^>]*>'), ' ')
       .replaceAll(RegExp(r'[*_`~]'), '')
@@ -1037,6 +1056,7 @@ String _generatedVocabId(
     normalize(targetLanguage),
     normalize(targetWord),
     normalize(translation),
+    if (isCharacter) LanguageSupport.characterSection,
   ].join('\u0000');
   return 'auto-${sha256.convert(utf8.encode(identity))}';
 }

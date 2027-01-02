@@ -139,6 +139,7 @@ void main() {
         translation: 'eat',
         pos: 'kanji',
         sectionPath: ['Extra', '漢字'],
+        isCharacter: true,
       ),
       // A word, not the kanji.
       VocabItem(targetWord: '堂', translation: 'hall', pos: 'nouns'),
@@ -189,7 +190,12 @@ void main() {
       pos: 'nouns',
     );
     addLesson(provider, 'ja', [
-      VocabItem(targetWord: '學', translation: 'study', pos: 'kanji'),
+      VocabItem(
+        targetWord: '學',
+        translation: 'study',
+        pos: 'character',
+        isCharacter: true,
+      ),
     ]);
     final lesson = addLesson(provider, 'ko', [student]);
     await openPicker(tester, lesson, student, 'Add Hanja card…');
@@ -199,9 +205,9 @@ void main() {
     await save(tester, 'learn');
     final hanja = lesson.vocabularies.last;
     expect(hanja.reading, '학');
-    expect(hanja.sectionPath, ['hanja']);
+    expect(hanja.sectionPath, ['character']);
     expect(hanja.isKanjiEntryIn(LanguageSupport.of('ko')), isFalse);
-    expect(hanja.isCharacterEntryIn(LanguageSupport.of('ko')), isTrue);
+    expect(hanja.isCharacter, isTrue);
     expect(provider.wordsUsingCharacter(hanja, 'ko'), [student]);
   });
 
@@ -228,7 +234,7 @@ void main() {
     expect(textOf(tester, 'vocab-reading-field'), 'xué');
     expect(textOf(tester, 'vocab-traditional-field'), '學');
     await save(tester, 'to study');
-    expect(lesson.vocabularies.last.sectionPath, ['hanzi']);
+    expect(lesson.vocabularies.last.sectionPath, ['character']);
     expect(provider.wordsUsingCharacter(lesson.vocabularies.last, 'zh-cn'), [
       school,
     ]);

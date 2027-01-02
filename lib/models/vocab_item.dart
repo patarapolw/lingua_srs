@@ -134,6 +134,14 @@ class VocabSource {
 class VocabItem {
   String id;
   bool idIsExplicit;
+
+  /// Whether this entry is a single Han character, not a word: it is in the
+  /// `character:` section of a Japanese, Chinese or Korean lesson, or in
+  /// the section that held characters before (#211). Set where entries are
+  /// read, as only the lesson's language says it. The back of its card
+  /// shows the words written with it, and it is never the same word as a
+  /// word: its id and its progress are its own.
+  bool isCharacter;
   String targetWord;
   String translation;
 
@@ -200,6 +208,7 @@ class VocabItem {
   VocabItem({
     String? id,
     this.idIsExplicit = false,
+    this.isCharacter = false,
     required this.targetWord,
     required this.translation,
     this.reading = '',
@@ -555,26 +564,17 @@ class VocabItem {
   /// (誰 is shéi or shuí). Empty when there is no reading.
   List<String> get readings => variantsOf(reading);
 
-  /// Whether this entry is a Han character on its own, in a lesson of
-  /// [language]: it is in that language's section of characters
-  /// ([LanguageSupport.characterSections]), a kanji, a Chinese character or
-  /// a Hanja. The back of its card shows the words written with it, and it
-  /// is never the same word as a word (#211).
-  bool isCharacterEntryIn(LanguageSupport language) =>
-      categoryLabels.any(language.isCharacterSection);
-
   /// Whether this entry is a kanji, not a word, in a lesson of [language]:
-  /// a character entry ([isCharacterEntryIn]) of a language whose
-  /// characters have on'yomi and kun'yomi ([LanguageSupport.hasKanjiReadings]).
-  /// Its card asks for the kanji's meaning, and its back shows
-  /// [kanjiReadings] and the words that use it.
+  /// a character ([isCharacter]) of a language whose characters have
+  /// on'yomi and kun'yomi ([LanguageSupport.hasKanjiReadings]). Its card
+  /// asks for the kanji's meaning, and its back shows [kanjiReadings] and
+  /// the words that use it.
   bool isKanjiEntryIn(LanguageSupport language) =>
-      language.hasKanjiReadings && isCharacterEntryIn(language);
+      isCharacter && language.hasKanjiReadings;
 
   /// The Han characters of this word that can have cards of their own, with
   /// what the word says of each; none for an entry that is one itself.
-  List<WordCharacter> charactersIn(LanguageSupport language) =>
-      isCharacterEntryIn(language)
+  List<WordCharacter> charactersIn(LanguageSupport language) => isCharacter
       ? const []
       : language.wordCharacters(
           word: targetWord,
@@ -638,6 +638,7 @@ class VocabItem {
       backNotes: card.backNotes,
     );
     return VocabItem(
+      isCharacter: isCharacter,
       targetWord: targetWord,
       translation: translation,
       reading: reading,
@@ -686,6 +687,7 @@ class VocabItem {
   Map<String, dynamic> toJson() => {
     'id': id,
     'idIsExplicit': idIsExplicit,
+    if (isCharacter) 'isCharacter': true,
     'targetWord': targetWord,
     'translation': translation,
     // Left out when empty, so words without them are saved as before.
@@ -726,6 +728,7 @@ class VocabItem {
   factory VocabItem.fromJson(Map<String, dynamic> json) => VocabItem(
     id: json['id'] as String?,
     idIsExplicit: json['idIsExplicit'] as bool? ?? false,
+    isCharacter: json['isCharacter'] as bool? ?? false,
     targetWord: json['targetWord'] as String? ?? '',
     translation: json['translation'] as String? ?? '',
     reading: json['reading'] as String? ?? '',

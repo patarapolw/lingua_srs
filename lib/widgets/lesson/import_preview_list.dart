@@ -88,9 +88,12 @@ List<({String name, List<VocabItem> words})> importPreviewSections(
   Lesson lesson,
 ) {
   final sections = <String, List<VocabItem>>{};
+  final support = LanguageSupport.of(lesson.targetLanguage);
   for (final vocab in lesson.vocabularies) {
     final path = vocab.effectiveSectionPath;
-    final name = path.isEmpty ? 'Words' : path.map(_capitalized).join(' › ');
+    final name = path.isEmpty
+        ? 'Words'
+        : path.map((n) => _capitalized(support.sectionTitle(n))).join(' › ');
     (sections[name] ??= []).add(vocab);
   }
   return [

@@ -244,6 +244,8 @@ mixin _ImportMergeArea on _AppProviderState {
         ..pos = file.pos
         ..sectionPath = file.sectionPath;
     }
+    // Whether it is a character goes with its section in the file (#211).
+    word.isCharacter = file.isCharacter;
 
     String? keyOf(VocabItem owner, String id) {
       final sentence = sentenceById[id];
@@ -519,18 +521,23 @@ String _vocabMeaningIdentity(VocabItem vocab) {
   // kept per word until its word or translation changes (#345).
   final targetWord = vocab.targetWord;
   final translation = vocab.translation;
+  final isCharacter = vocab.isCharacter;
   final kept = _meaningIdentities[vocab];
   if (kept != null &&
       identical(kept.targetWord, targetWord) &&
-      identical(kept.translation, translation)) {
+      identical(kept.translation, translation) &&
+      kept.isCharacter == isCharacter) {
     return kept.identity;
   }
+  // A character is never the word written the same way (#211).
   final identity =
+      '${isCharacter ? '${LanguageSupport.characterSection}\u0000' : ''}'
       '${_normalizeVocabWord(targetWord)}\u0000'
       '${_normalizeVocabWord(translation)}';
   _meaningIdentities[vocab] = (
     targetWord: targetWord,
     translation: translation,
+    isCharacter: isCharacter,
     identity: identity,
   );
   return identity;
@@ -539,7 +546,14 @@ String _vocabMeaningIdentity(VocabItem vocab) {
 /// [_vocabMeaningIdentity] of each word, with the word and translation it
 /// was made from.
 final _meaningIdentities =
-    Expando<({String targetWord, String translation, String identity})>();
+    Expando<
+      ({
+        String targetWord,
+        String translation,
+        bool isCharacter,
+        String identity,
+      })
+    >();
 
 String _normalizeVocabWord(String word) =>
     word.trim().toLowerCase().replaceAll(_whitespace, ' ');

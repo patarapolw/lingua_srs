@@ -464,25 +464,47 @@ class LanguageSupport {
   /// Korean, `kanji` in Japanese. Null when the language doesn't say.
   String? get hanCharactersForm => null;
 
-  /// The names of this language's section of single Han characters, not
-  /// words (#211), in lowercase; the first is the one a new character goes
-  /// in. Only this language reads them so: a `kanji:` section of a Chinese
-  /// lesson holds words. Empty for a language not written with them.
-  Set<String> get characterSections => const {};
+  /// The name of the section whose entries are single Han characters, not
+  /// words, the same in every language that has them (#211): `character:`.
+  static const characterSection = 'character';
 
-  /// Whether a section named [label] holds this language's single Han
-  /// characters ([characterSections]), whatever its case and spacing.
-  bool isCharacterSection(String label) =>
-      characterSections.contains(label.trim().toLowerCase());
+  /// Whether this language studies single Han characters, in a
+  /// [characterSection]: only Japanese, Chinese and Korean. In any other
+  /// language, `character` is a section name like any other.
+  bool get hasCharacters => false;
+
+  /// The names this language's section of characters had before it was
+  /// `character:` (#211), in lowercase: only read, so that old files keep
+  /// their characters until the migration renames the section. Only this
+  /// language reads them so: a `kanji:` section of a Chinese lesson holds
+  /// words.
+  Set<String> get oldCharacterSections => const {};
+
+  /// Whether a section named [label], whatever its case and spacing, holds
+  /// this language's single characters: [characterSection], or one of its
+  /// [oldCharacterSections].
+  bool isCharacterSection(String label) {
+    if (!hasCharacters) return false;
+    final name = label.trim().toLowerCase();
+    return name == characterSection || oldCharacterSections.contains(name);
+  }
 
   /// Whether this language's characters have on'yomi and kun'yomi, as
   /// Japanese kanji do: their entries have those fields, and reading cards
   /// for each, instead of a `reading`.
   bool get hasKanjiReadings => false;
 
-  /// What the editor calls one of those characters: *Add [characterName]
-  /// card…*.
+  /// What the editor calls one of those characters (*Add [characterName]
+  /// card…*), and what its section is shown as.
   String get characterName => 'character';
+
+  /// How a section named [name] is shown: the section of characters by the
+  /// language's name for them ([characterName]), `Kanji`, `Hanzi` or
+  /// `Hanja`, and any other as it is named.
+  String sectionTitle(String name) =>
+      hasCharacters && name.trim().toLowerCase() == characterSection
+      ? '${characterName[0].toUpperCase()}${characterName.substring(1)}'
+      : name;
 
   /// Whether a character is a word like any other, as in Chinese: its card is
   /// then the same whichever section it is in, and [wordDictionary] can say

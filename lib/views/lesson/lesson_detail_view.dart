@@ -274,7 +274,8 @@ class _LessonDetailViewState extends State<LessonDetailView> {
   }
 
   Future<void> _confirmDeleteSection(Lesson lesson, _SectionRow section) async {
-    final sectionName = section.path.last;
+    final sectionName = LanguageSupport.of(lesson.targetLanguage)
+        .sectionTitle(section.path.last);
     final provider = context.read<AppProvider>();
     final choice = await showDeleteWithLeftoversDialog(
       context,
@@ -959,7 +960,8 @@ class _LessonDetailViewState extends State<LessonDetailView> {
                                 ],
                               ),
                               title: Text(
-                                row.path.last,
+                                LanguageSupport.of(lesson.targetLanguage)
+                                    .sectionTitle(row.path.last),
                                 style: const TextStyle(
                                   fontWeight: FontWeight.w600,
                                 ),

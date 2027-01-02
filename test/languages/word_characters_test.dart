@@ -32,90 +32,67 @@ void main() {
   ];
 
   group('the section of characters (#211)', () {
-    VocabItem entryIn(String section) =>
-        VocabItem(targetWord: '学', translation: 'study', pos: section);
+    final japanese = LanguageSupport.of('ja');
+    final mandarin = LanguageSupport.of('zh-CN');
+    final korean = LanguageSupport.of('ko');
+    final spanish = LanguageSupport.of('es');
 
-    test('every name a language gives it makes an entry a character', () {
-      for (final support in LanguageSupport.all) {
-        for (final name in support.characterSections) {
-          expect(
-            entryIn(name).isCharacterEntryIn(support),
-            isTrue,
-            reason: '${support.code} $name',
-          );
-        }
-        if (support.characterSections.isNotEmpty) {
-          final first = support.characterSections.first;
-          expect(
-            entryIn(' ${first.toUpperCase()} ').isCharacterEntryIn(support),
-            isTrue,
-            reason: 'any case and spacing: ${support.code}',
-          );
-        }
-      }
-    });
-
-    test('is read only by its own language', () {
-      final japanese = LanguageSupport.of('ja');
-      final mandarin = LanguageSupport.of('zh-CN');
-      final korean = LanguageSupport.of('ko');
-      final spanish = LanguageSupport.of('es');
-      // A `kanji:` section of a Chinese or Korean lesson holds words.
-      expect(entryIn('kanji').isCharacterEntryIn(japanese), isTrue);
-      expect(entryIn('kanji').isCharacterEntryIn(mandarin), isFalse);
-      expect(entryIn('kanji').isCharacterEntryIn(korean), isFalse);
-      expect(entryIn('hanzi').isCharacterEntryIn(japanese), isFalse);
-      expect(entryIn('hanja').isCharacterEntryIn(mandarin), isFalse);
-      // 漢字 is each language's own: kanji, Taiwan's Hanzi, Hanja.
-      for (final support in [
-        japanese,
-        mandarin,
-        LanguageSupport.of('zh-TW'),
-        LanguageSupport.of('yue'),
-        korean,
-      ]) {
-        expect(
-          entryIn('漢字').isCharacterEntryIn(support),
-          isTrue,
-          reason: support.code,
-        );
-      }
-      // A language not written with Han characters has none.
-      for (final name in ['kanji', 'hanzi', 'hanja', '漢字']) {
-        expect(entryIn(name).isCharacterEntryIn(spanish), isFalse);
-      }
-    });
-
-    test('has on\'yomi and kun\'yomi only in Japanese', () {
-      expect(entryIn('漢字').isKanjiEntryIn(LanguageSupport.of('ja')), isTrue);
-      for (final language in ['zh-CN', 'zh-TW', 'yue', 'ko']) {
+    test('is `character` in Japanese, Chinese and Korean', () {
+      for (final language in ['ja', 'zh-CN', 'zh-TW', 'yue', 'ko']) {
         final support = LanguageSupport.of(language);
-        expect(
-          entryIn('漢字').isKanjiEntryIn(support),
-          isFalse,
-          reason: language,
-        );
-        expect(
-          entryIn('kanji').isKanjiEntryIn(support),
-          isFalse,
-          reason: language,
-        );
+        expect(support.hasCharacters, isTrue, reason: language);
+        expect(support.isCharacterSection('character'), isTrue);
+        expect(support.isCharacterSection(' Character '), isTrue);
       }
     });
 
-    test('a character entry has no characters of its own', () {
-      final korean = LanguageSupport.of('ko');
-      expect(entryIn('hanja').charactersIn(korean), isEmpty);
-      // In a Japanese lesson, a `hanja:` section holds words.
-      final japanese = LanguageSupport.of('ja');
-      expect(
-        VocabItem(
-          targetWord: '学生',
-          translation: 'student',
-          pos: 'hanja',
-        ).charactersIn(japanese),
-        isNotEmpty,
+    test('is an ordinary section in any other language', () {
+      // People in a story, say.
+      for (final name in ['character', 'kanji', 'hanzi', 'hanja', '漢字']) {
+        expect(spanish.isCharacterSection(name), isFalse, reason: name);
+      }
+    });
+
+    test('is still read by its old names, each in its own language', () {
+      expect(japanese.isCharacterSection('kanji'), isTrue);
+      expect(japanese.isCharacterSection('hanzi'), isFalse);
+      expect(mandarin.isCharacterSection('hanzi'), isTrue);
+      expect(mandarin.isCharacterSection('汉字'), isTrue);
+      expect(mandarin.isCharacterSection('kanji'), isFalse);
+      expect(korean.isCharacterSection('한자'), isTrue);
+      expect(korean.isCharacterSection('kanji'), isFalse);
+      // 漢字 is each language's own: kanji, Taiwan's Hanzi, Hanja.
+      for (final support in [japanese, mandarin, korean]) {
+        expect(support.isCharacterSection('漢字'), isTrue);
+      }
+    });
+
+    test('is shown by the language\'s name for its characters', () {
+      expect(japanese.sectionTitle('character'), 'Kanji');
+      expect(mandarin.sectionTitle('character'), 'Hanzi');
+      expect(korean.sectionTitle('character'), 'Hanja');
+      expect(japanese.sectionTitle('verbs'), 'verbs');
+      expect(spanish.sectionTitle('character'), 'character');
+    });
+
+    test('a character has on\'yomi and kun\'yomi only in Japanese', () {
+      final entry = VocabItem(
+        targetWord: '学',
+        translation: 'study',
+        pos: 'character',
+        isCharacter: true,
       );
+      expect(entry.isKanjiEntryIn(japanese), isTrue);
+      expect(entry.isKanjiEntryIn(mandarin), isFalse);
+      expect(entry.isKanjiEntryIn(korean), isFalse);
+      expect(entry.charactersIn(korean), isEmpty);
+      final word = VocabItem(
+        targetWord: '学生',
+        translation: 'student',
+        pos: 'character',
+      );
+      expect(word.isKanjiEntryIn(japanese), isFalse);
+      expect(word.charactersIn(japanese), isNotEmpty);
     });
   });
 

@@ -750,7 +750,8 @@ vocabulary:
             translation: meaning,
             onyomi: on,
             kunyomi: kun,
-            pos: 'kanji',
+            pos: 'character',
+            isCharacter: true,
           );
       SplitOriginalChange? change;
       await openDialog(

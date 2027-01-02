@@ -162,7 +162,8 @@ void main() {
     final kanji = VocabItem(
       targetWord: '食',
       translation: 'eat, food',
-      pos: 'kanji',
+      pos: 'character',
+      isCharacter: true,
       onyomi: 'ショク',
     );
     final word = VocabItem(

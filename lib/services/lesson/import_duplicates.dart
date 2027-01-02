@@ -86,7 +86,7 @@ class ImportDuplicates {
     LanguageSupport? support,
   }) {
     final shows = support ?? LanguageSupport.of(language);
-    if (a.isCharacterEntryIn(shows) != b.isCharacterEntryIn(shows)) {
+    if (a.isCharacter != b.isCharacter) {
       return false;
     }
     if (_forms(a).intersection(_forms(b)).isEmpty) return false;

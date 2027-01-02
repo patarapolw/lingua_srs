@@ -12,7 +12,7 @@ import '../ai/vocab_ai_service.dart';
 class WordForms {
   WordForms(VocabItem entry, String language)
     : support = LanguageSupport.of(language),
-      isCharacterEntry = entry.isCharacterEntryIn(LanguageSupport.of(language)),
+      isCharacterEntry = entry.isCharacter,
       spellings = _spellingsOf(entry),
       readings = _readingsOf(entry, LanguageSupport.of(language), language);
 
