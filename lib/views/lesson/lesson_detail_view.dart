@@ -10,6 +10,7 @@ import '../../models/srs_card.dart';
 import '../../languages/language_support.dart';
 import '../../languages/note_formats.dart';
 import '../../providers/app_provider.dart';
+import '../../services/search/vocab_pool_search.dart';
 import '../../services/search/accents.dart';
 import '../../services/study/card_preview.dart';
 import '../../widgets/audio/audio_button.dart';
@@ -274,7 +275,8 @@ class _LessonDetailViewState extends State<LessonDetailView> {
   }
 
   Future<void> _confirmDeleteSection(Lesson lesson, _SectionRow section) async {
-    final sectionName = section.path.last;
+    final sectionName = LanguageSupport.of(lesson.targetLanguage)
+        .sectionTitle(section.path.last);
     final provider = context.read<AppProvider>();
     final choice = await showDeleteWithLeftoversDialog(
       context,
@@ -959,7 +961,8 @@ class _LessonDetailViewState extends State<LessonDetailView> {
                                 ],
                               ),
                               title: Text(
-                                row.path.last,
+                                LanguageSupport.of(lesson.targetLanguage)
+                                    .sectionTitle(row.path.last),
                                 style: const TextStyle(
                                   fontWeight: FontWeight.w600,
                                 ),
@@ -1051,7 +1054,13 @@ class _LessonDetailViewState extends State<LessonDetailView> {
                                                 ),
                                               ),
                                               Chip(
-                                                label: Text(vocab.pos),
+                                                label: Text(
+                                                  VocabPoolSearch.posLabel(
+                                                    vocab.pos,
+                                                    language:
+                                                        lesson.targetLanguage,
+                                                  ),
+                                                ),
                                                 visualDensity:
                                                     VisualDensity.compact,
                                                 backgroundColor: theme

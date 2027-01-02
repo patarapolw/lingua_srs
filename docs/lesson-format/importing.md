@@ -28,7 +28,7 @@ A file that can't be read is listed as an error, and the others can still be imp
 
 Before it imports, the app looks for words that you already have, or that are in the import twice:
 the same word, with the same reading and a meaning in common. 行 *xíng* and 行 *háng* are not the same
-word.
+word, and neither is 学 the [Chinese character](readings.md#kanji) and 学 the word.
 
 - **Import and merge** makes each ticked pair one word, with one card.
 - **To keep both words**, untick the pair.

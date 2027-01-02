@@ -170,7 +170,12 @@ class _VocabPoolViewState extends State<VocabPoolView> {
         Padding(
           padding: const EdgeInsets.only(right: 8),
           child: FilterChip(
-            label: Text(VocabPoolSearch.posLabel(pos)),
+            label: Text(
+              VocabPoolSearch.posLabel(
+                pos,
+                language: groups.isEmpty ? '' : groups.first.language,
+              ),
+            ),
             selected: selectedPos == pos,
             onSelected: (_) => setState(() => _pos = pos),
           ),
@@ -314,6 +319,7 @@ class _VocabPoolViewState extends State<VocabPoolView> {
                                                 label: Text(
                                                   VocabPoolSearch.posLabel(
                                                     entry.pos,
+                                                    language: group.language,
                                                   ),
                                                 ),
                                                 backgroundColor: theme

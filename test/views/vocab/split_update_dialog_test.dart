@@ -5,6 +5,7 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
+import 'package:lingua_srs/languages/language_support.dart';
 import 'package:lingua_srs/models/lesson.dart';
 import 'package:lingua_srs/models/sentence.dart';
 import 'package:lingua_srs/models/vocab_item.dart';
@@ -205,7 +206,7 @@ vocabulary:
 '''),
     ))!;
     final kou = lesson.vocabularies.single;
-    expect(kou.isKanjiEntry, isTrue);
+    expect(kou.isKanjiEntryIn(LanguageSupport.of('ja')), isTrue);
     await pumpWith(
       tester,
       provider,
@@ -749,7 +750,8 @@ vocabulary:
             translation: meaning,
             onyomi: on,
             kunyomi: kun,
-            pos: 'kanji',
+            pos: 'character',
+            isCharacter: true,
           );
       SplitOriginalChange? change;
       await openDialog(
@@ -766,6 +768,7 @@ vocabulary:
           original: kanji('kou', 'go, carry out', 'コウ / ギョウ', 'い.く / おこな.う'),
           newWord: kanji('gyou', 'carry out', 'ギョウ', 'おこな.う'),
           examples: const [],
+          language: 'ja',
         ),
         (result) => change = result as SplitOriginalChange?,
       );

@@ -78,7 +78,7 @@ async function splitUpdateKanji(app) {
   await app.tap(/Japanese/, { role: 'menuitem', settle: 1500 });
   await app.tap(/^Vocab/, { role: 'tab', settle: 700 });
   // The kanji chip: 行 is below the fold among all the words.
-  const chip = app.page.getByRole('checkbox', { name: 'kanji', exact: true });
+  const chip = app.page.getByRole('checkbox', { name: 'Kanji', exact: true });
   if (app.touch) await chip.tap();
   else await chip.click();
   await app.page.waitForTimeout(800);
@@ -152,7 +152,7 @@ async function splitUpdateSuggest(app) {
   await app.tap('Language:');
   await app.tap(/Japanese/, { role: 'menuitem', settle: 1500 });
   await app.tap(/^Vocab/, { role: 'tab', settle: 700 });
-  const chip = app.page.getByRole('checkbox', { name: 'kanji', exact: true });
+  const chip = app.page.getByRole('checkbox', { name: 'Kanji', exact: true });
   if (app.touch) await chip.tap();
   else await chip.click();
   await app.page.waitForTimeout(800);

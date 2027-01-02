@@ -894,7 +894,7 @@ String? wordsWithoutMeaningNote(Iterable<MarkdownImportFile> files) {
 /// [misplacedKanjiReadingsWarning] for the words of all of [files].
 String? misplacedKanjiReadingsNote(Iterable<MarkdownImportFile> files) =>
     misplacedKanjiReadingsWarning([
-      for (final file in files) ...file.preview.lesson.vocabularies,
+      for (final file in files) file.preview.lesson,
     ]);
 
 /// The ids of the words of [files] made from another app's export

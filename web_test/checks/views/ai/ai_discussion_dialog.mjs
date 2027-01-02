@@ -62,7 +62,7 @@ async function fits(app) {
 
 /// Opens the word editor on 行, or on another [word] of the part of speech
 /// [pos].
-async function openWord(app, { word = '行', pos = 'kanji', language = /Japanese/ } = {}) {
+async function openWord(app, { word = '行', pos = 'Kanji', language = /Japanese/ } = {}) {
   await app.tap('Language:');
   await app.tap(language, { role: 'menuitem', settle: 1500 });
   await app.tap(/^Vocab/, { role: 'tab', settle: 700 });
@@ -238,7 +238,7 @@ const suggested = {
   },
   'kanji-entry': {
     word: '行',
-    pos: 'kanji',
+    pos: 'Kanji',
     asked: /What are the components/,
     typed: { "On'yomi": '', "Kun'yomi": '' },
     text: '**行** is a picture of a crossroads. The entry has no readings yet.',

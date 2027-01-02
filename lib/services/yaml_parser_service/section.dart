@@ -8,7 +8,8 @@ Map<String, Object> _sectionWordYaml(
 }) {
   final language = targetLanguage.toLowerCase();
   // A kanji's readings are its on'yomi and kun'yomi, not how a word is read.
-  final kanji = _isKanjiSection([word.section])
+  final kanji =
+      _isKanjiSection([word.section], LanguageSupport.of(targetLanguage))
       ? LanguageSupport.of(targetLanguage).kanjiReadings(word.reading)
       : null;
   final forms = {
@@ -135,7 +136,7 @@ VocabularySectionReading _parseVocabularySection(
       _sectionWordYaml(word, targetLanguage: language),
       _LessonKeys(),
       LanguageSupport.of(language),
-      isKanji: _isKanjiSection([word.section]),
+      isKanji: _isKanjiSection([word.section], LanguageSupport.of(language)),
     );
     // A kanji with its readings, which is imported without a meaning.
     if (asked == null) return true;
@@ -423,7 +424,7 @@ _wordAndForms(String text, String language, String section) {
     } else if (form.key == 'reading') {
       if (reading.isEmpty) {
         reading = form.value;
-      } else if (_isKanjiSection([section])) {
+      } else if (_isKanjiSection([section], LanguageSupport.of(language))) {
         // Its on'yomi in one bracket and its kun'yomi in another.
         reading += '${VocabItem.variantsSeparator}${form.value}';
       }

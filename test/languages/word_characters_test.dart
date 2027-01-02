@@ -31,14 +31,69 @@ void main() {
       ].where((text) => text.isNotEmpty).join(' '),
   ];
 
-  test('every section of characters makes an entry one', () {
-    for (final support in LanguageSupport.all) {
-      expect(
-        VocabItem.characterSections,
-        containsAll(support.characterSections),
-        reason: support.code,
+  group('the section of characters (#211)', () {
+    final japanese = LanguageSupport.of('ja');
+    final mandarin = LanguageSupport.of('zh-CN');
+    final korean = LanguageSupport.of('ko');
+    final spanish = LanguageSupport.of('es');
+
+    test('is `character` in Japanese, Chinese and Korean', () {
+      for (final language in ['ja', 'zh-CN', 'zh-TW', 'yue', 'ko']) {
+        final support = LanguageSupport.of(language);
+        expect(support.hasCharacters, isTrue, reason: language);
+        expect(support.isCharacterSection('character'), isTrue);
+        expect(support.isCharacterSection(' Character '), isTrue);
+      }
+    });
+
+    test('is an ordinary section in any other language', () {
+      // People in a story, say.
+      for (final name in ['character', 'kanji', 'hanzi', 'hanja', '漢字']) {
+        expect(spanish.isCharacterSection(name), isFalse, reason: name);
+      }
+    });
+
+    test('is still read by its old names, each in its own language', () {
+      expect(japanese.isCharacterSection('kanji'), isTrue);
+      expect(japanese.isCharacterSection('hanzi'), isFalse);
+      expect(mandarin.isCharacterSection('hanzi'), isTrue);
+      expect(mandarin.isCharacterSection('汉字'), isTrue);
+      expect(mandarin.isCharacterSection('kanji'), isFalse);
+      expect(korean.isCharacterSection('한자'), isTrue);
+      expect(korean.isCharacterSection('kanji'), isFalse);
+      // 漢字 is each language's own: kanji, Taiwan's Hanzi, Hanja.
+      for (final support in [japanese, mandarin, korean]) {
+        expect(support.isCharacterSection('漢字'), isTrue);
+      }
+    });
+
+    test('is shown by the language\'s name for its characters', () {
+      expect(japanese.sectionTitle('character'), 'Kanji');
+      expect(mandarin.sectionTitle('character'), 'Hanzi');
+      expect(korean.sectionTitle('character'), 'Hanja');
+      expect(japanese.sectionTitle('verbs'), 'verbs');
+      expect(spanish.sectionTitle('character'), 'character');
+    });
+
+    test('a character has on\'yomi and kun\'yomi only in Japanese', () {
+      final entry = VocabItem(
+        targetWord: '学',
+        translation: 'study',
+        pos: 'character',
+        isCharacter: true,
       );
-    }
+      expect(entry.isKanjiEntryIn(japanese), isTrue);
+      expect(entry.isKanjiEntryIn(mandarin), isFalse);
+      expect(entry.isKanjiEntryIn(korean), isFalse);
+      expect(entry.charactersIn(korean), isEmpty);
+      final word = VocabItem(
+        targetWord: '学生',
+        translation: 'student',
+        pos: 'character',
+      );
+      expect(word.isKanjiEntryIn(japanese), isFalse);
+      expect(word.charactersIn(japanese), isNotEmpty);
+    });
   });
 
   test('are called by the language\'s own name for them', () {

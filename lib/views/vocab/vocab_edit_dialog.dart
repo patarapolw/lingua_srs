@@ -1153,6 +1153,7 @@ class _VocabEditDialogState extends State<VocabEditDialog>
 
   /// The word as the form has it now, for the reading cards it can ask.
   VocabItem _draftForCards() => VocabItem(
+    isCharacter: widget.vocab.isCharacter,
     targetWord: _targetWordCtrl.text.trim(),
     translation: _translationCtrl.text.trim(),
     reading: _readingCtrl.text.trim(),
@@ -2390,6 +2391,7 @@ class _VocabEditDialogState extends State<VocabEditDialog>
   Future<bool> _confirmDuplicates() async {
     final provider = context.read<AppProvider>();
     final draft = VocabItem(
+      isCharacter: widget.vocab.isCharacter,
       targetWord: _targetWordCtrl.text.trim(),
       translation: _translationCtrl.text.trim(),
       pos: _posCtrl.text.trim(),
@@ -2590,7 +2592,8 @@ class _VocabEditDialogState extends State<VocabEditDialog>
     return [
       // A Hanja's Hangul is its reading, which a Korean word has no field for.
       if (offers(WordForm.reading, widget.vocab.reading) ||
-          (widget.vocab.isCharacterEntry && !widget.vocab.isKanjiEntry)) ...[
+          (widget.vocab.isCharacter &&
+              !widget.vocab.isKanjiEntryIn(support))) ...[
         const SizedBox(height: 16),
         fieldOf(
           'vocab-reading-field',
@@ -2617,7 +2620,7 @@ class _VocabEditDialogState extends State<VocabEditDialog>
           widget.vocab.kunyomi,
         ),
       ])
-        if (widget.vocab.isKanjiEntry || saved.isNotEmpty) ...[
+        if (widget.vocab.isKanjiEntryIn(support) || saved.isNotEmpty) ...[
           const SizedBox(height: 16),
           fieldOf(key, controller, label, hint),
         ],

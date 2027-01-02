@@ -209,6 +209,7 @@ abstract class _AppProviderState extends ChangeNotifier
   Map<String, String> _sentenceLanguages(Set<String> codes);
   void _linkSharedVocabProgress();
   Future<void> _followVocabIdChanges(Map<VocabItem, String> before);
+  bool _migrateCharacterEntries();
   Map<VocabItem, String> _currentVocabIds();
   List<String> get languages;
   String? get _restLanguage;

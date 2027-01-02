@@ -17,6 +17,7 @@ import '../models/review_log_entry.dart';
 import '../models/srs_card.dart';
 import '../models/vocab_item.dart';
 import '../providers/app_provider.dart';
+import '../services/search/vocab_pool_search.dart';
 import '../services/ai/ai_discussion_search.dart';
 import '../services/audio/audio_service.dart';
 import '../services/study/review_log.dart';

@@ -304,7 +304,12 @@ class MandarinSupport extends LanguageSupport {
       );
 
   @override
-  Set<String> get characterSections => const {'hanzi', '汉字'};
+  bool get hasCharacters => true;
+
+  /// `漢字` too: Taiwan and Hong Kong write it so, where the Mainland writes
+  /// `汉字`.
+  @override
+  Set<String> get oldCharacterSections => const {'hanzi', '汉字', '漢字'};
 
   @override
   String get characterName => 'Hanzi';

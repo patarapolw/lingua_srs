@@ -19,7 +19,7 @@ with a reading can also have these:
 - **From the meaning:** *to eat* asks for *たべる*. A word that is its own reading, such as a Korean
   word in Hangul or a Japanese word in kana, doesn't have this one: its meaning card already asks
   for it.
-- **A kanji's readings:** an entry in a `kanji` section has two cards for its on'yomi and two for
+- **A kanji's readings:** an entry in the `character` section of a Japanese lesson has two cards for its on'yomi and two for
   its kun'yomi, from the kanji and from its meaning.
 
 ## Turning them on
@@ -34,7 +34,7 @@ target: ja
 meaning: en
 cards: reading
 vocabulary:
-  kanji:
+  character:
     - target: "食"
       onyomi: "ショク"
       kunyomi: ["た.べる", "く.う"]

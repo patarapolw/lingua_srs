@@ -2,7 +2,7 @@
 target: ja
 meaning: en
 vocabulary:
-  kanji:
+  character:
     - target: 食
       onyomi: ショク
       kunyomi: [た.べる, く.う]

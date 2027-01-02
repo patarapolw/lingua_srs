@@ -1,3 +1,4 @@
+import '../../languages/language_support.dart';
 import '../../models/vocab_merge_record.dart';
 import 'vocab_picker_search.dart';
 
@@ -7,8 +8,14 @@ class VocabPoolSearch {
 
   /// A part of speech as shown to people: `proper_nouns` becomes
   /// `proper nouns`. Matching and filtering still use the stored spelling.
-  static String posLabel(String pos) =>
-      pos.trim().replaceAll('_', ' ').replaceAll(_repeatedSpaces, ' ');
+  ///
+  /// In a lesson of [language], the section of characters is shown by the
+  /// language's name for them: `character` is *Kanji* in Japanese (#211).
+  static String posLabel(String pos, {String language = ''}) =>
+      LanguageSupport.of(language)
+          .sectionTitle(pos.trim())
+          .replaceAll('_', ' ')
+          .replaceAll(_repeatedSpaces, ' ');
 
   // Built once: posLabel runs for every row shown.
   static final _repeatedSpaces = RegExp(r' {2,}');

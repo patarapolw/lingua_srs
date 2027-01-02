@@ -91,6 +91,7 @@ part 'app_provider/ai.dart';
 part 'app_provider/lessons.dart';
 part 'app_provider/regroup.dart';
 part 'app_provider/cleanup.dart';
+part 'app_provider/characters.dart';
 part 'app_provider/backup.dart';
 part 'app_provider/update.dart';
 
@@ -175,6 +176,7 @@ class AppProvider extends _AppProviderState
         _LessonsArea,
         _RegroupArea,
         _CleanupArea,
+        _CharactersArea,
         _BackupArea,
         _UpdateArea {
   AppProvider() {
@@ -293,6 +295,13 @@ class AppProvider extends _AppProviderState
     final merged = _mergeSameVirtualPathLessons();
     if (splitEmphasis || canonicalized || deduped || merged.lessons) {
       await StorageService.saveSentences(_sentences);
+      await StorageService.saveLessons(_lessons);
+    }
+    // Before linking shared progress: a character moved off a word's id
+    // must not be linked back to it (#211).
+    final idsBefore = _currentVocabIds();
+    if (_migrateCharacterEntries()) {
+      await _followVocabIdChanges(idsBefore);
       await StorageService.saveLessons(_lessons);
     }
     _linkSharedVocabProgress();

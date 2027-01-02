@@ -66,7 +66,8 @@ void main() {
         onyomi: 'ショク',
         kunyomi: 'た.べる / く.う',
         translation: 'eat, food',
-        pos: 'kanji',
+        pos: 'character',
+        isCharacter: true,
       );
       expect(prompts(kanji, 'ja'), {
         CardDirection.wordToOnyomi: (front: '食', answer: 'ショク'),

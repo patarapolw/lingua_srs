@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:lingua_srs/languages/japanese/japanese_support.dart';
 import 'package:lingua_srs/models/vocab_item.dart';
 import 'package:lingua_srs/providers/app_provider.dart';
 import 'package:lingua_srs/services/audio/audio_service.dart';
@@ -67,6 +68,8 @@ vocabulary:
 # Mandarin
 ''';
 
+const _ja = JapaneseSupport();
+
 Map<String, VocabItem> _byWord(YamlParseResult parsed) => {
   for (final vocab in parsed.lesson.vocabularies) vocab.targetWord: vocab,
 };
@@ -121,12 +124,12 @@ void main() {
     test('is a kanji entry, studied from the kanji to its meaning', () {
       final words = _byWord(parsed);
       for (final kanji in [words['食']!, words['飲']!]) {
-        expect(kanji.isKanjiEntry, isTrue);
+        expect(kanji.isKanjiEntryIn(_ja), isTrue);
         expect(kanji.cardTargetToNative.isEnabled, isTrue);
         expect(kanji.cardNativeToTarget.isEnabled, isFalse);
       }
-      expect(words['食べる']!.isKanjiEntry, isFalse);
-      expect(words['食堂']!.isKanjiEntry, isFalse);
+      expect(words['食べる']!.isKanjiEntryIn(_ja), isFalse);
+      expect(words['食堂']!.isKanjiEntryIn(_ja), isFalse);
     });
 
     test('keeps its readings when saved and loaded', () {
@@ -134,7 +137,7 @@ void main() {
       final again = VocabItem.fromJson(jsonDecode(jsonEncode(kanji.toJson())));
       expect(again.onyomi, 'ショク');
       expect(again.kunyomi, 'た.べる / く.う');
-      expect(again.isKanjiEntry, isTrue);
+      expect(again.isKanjiEntryIn(_ja), isTrue);
     });
 
     test('exports and imports again unchanged', () {
@@ -146,7 +149,7 @@ void main() {
       final again = _byWord(YamlParserService.parseLessonYaml(markdown));
       expect(again['食']!.onyomi, 'ショク');
       expect(again['食']!.kunyomi, 'た.べる / く.う');
-      expect(again['食']!.isKanjiEntry, isTrue);
+      expect(again['食']!.isKanjiEntryIn(_ja), isTrue);
       expect(again['飲']!.kunyomi, 'の.む');
     });
 

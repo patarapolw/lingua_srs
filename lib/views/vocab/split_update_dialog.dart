@@ -61,6 +61,7 @@ Future<SplitOriginalChange?> offerSplitUpdate(
       newWord: newWord,
       examples: provider.examplesSharedBy(record),
       readingLabel: LanguageSupport.of(lesson.targetLanguage).readingLabel,
+      language: lesson.targetLanguage,
       toNativeLabel: Lesson.directionLabelOf(lesson, toNative: true),
       toTargetLabel: Lesson.directionLabelOf(lesson, toNative: false),
       suggest: provider.canUseAi
@@ -105,6 +106,7 @@ class SplitUpdateDialog extends StatefulWidget {
     this.newWord,
     this.examples = const [],
     this.readingLabel = 'Reading',
+    this.language = '',
     this.toNativeLabel = 'Word',
     this.toTargetLabel = 'Meaning',
     this.suggest,
@@ -123,6 +125,10 @@ class SplitUpdateDialog extends StatefulWidget {
 
   /// The label of the reading field in the lesson's language (`Pinyin`).
   final String readingLabel;
+
+  /// The lesson's language, which says whether [original] is a kanji
+  /// ([VocabItem.isKanjiEntryIn]).
+  final String language;
 
   /// The names of the two card directions (`JA ➔ EN`), for their hints.
   final String toNativeLabel;
@@ -265,7 +271,8 @@ class _SplitUpdateDialogState extends State<SplitUpdateDialog> {
     }
   }
 
-  bool get _isKanji => widget.original.isKanjiEntry;
+  bool get _isKanji =>
+      widget.original.isKanjiEntryIn(LanguageSupport.of(widget.language));
 
   /// Whether the word is updated on its own, not after a split.
   bool get _alone => widget.record == null;

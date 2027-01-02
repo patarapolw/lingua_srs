@@ -73,7 +73,7 @@ A new chat offers up to 4 questions:
 - words with a similar idea, and words that sound alike;
 - other ways to use the word.
 
-A kanji of a Japanese lesson's `kanji` section gets questions about the kanji instead: its components
+A kanji of a Japanese lesson's `character` section gets questions about the kanji instead: its components
 and how to remember it, words that use its on'yomi and its kun'yomi, kanji that look like it, and a
 quiz.
 

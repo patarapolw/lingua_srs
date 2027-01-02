@@ -343,6 +343,11 @@ class VocabPickerSearch {
           final i = min(members[x], members[y]);
           final j = max(members[x], members[y]);
           if (!seen.add((i, j))) continue;
+          // A character is never a duplicate of a word, whatever they have
+          // in common (#211).
+          if (groups[i].entry.isCharacter != groups[j].entry.isCharacter) {
+            continue;
+          }
           // Each word as the language of the first sees it.
           final language = _languageOf(groups[i], groups[j]);
           final hit = _relation(
@@ -395,8 +400,8 @@ class VocabPickerSearch {
             g.entry.kanji,
             g.entry.variants,
             g.language,
+            if (g.entry.isCharacter) 'character' else '',
           ],
-          // Tells a kanji entry ([VocabItem.isKanjiEntry]).
           List<String>.of(g.entry.sectionPath),
           g.reviews,
         ),
@@ -433,6 +438,7 @@ class VocabPickerSearch {
               kanji: f[8],
               variants: f[9],
               sectionPath: sectionPath,
+              isCharacter: f[11].isNotEmpty,
             ),
             // Orders the pairs ([reviewRank]).
             reviews: reviews,

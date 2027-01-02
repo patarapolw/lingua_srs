@@ -290,6 +290,34 @@ class YamlParserService {
   /// in case or spacing.
   static String vocabularyKey(String word) => _vocabularyKey(word);
 
+  /// The id an entry of a lesson in [language] has when its file gives it
+  /// none, made from its word and meaning; a character's is never a word's
+  /// (#211).
+  static String generatedVocabId(
+    String language,
+    String targetWord,
+    String translation, {
+    bool isCharacter = false,
+  }) => _generatedVocabId(
+    Lesson.languageCodeOf(language),
+    targetWord,
+    translation,
+    isCharacter: isCharacter,
+  );
+
+  /// [path], a word's sections, with each that holds the characters of a
+  /// lesson in [language] named `character` (#211): `kanji` and `Extra ›
+  /// 漢字` in Japanese become `character` and `Extra › character`.
+  static List<String> withCharacterSection(
+    List<String> path,
+    LanguageSupport language,
+  ) => [
+    for (final name in path)
+      language.isCharacterSection(name)
+          ? LanguageSupport.characterSection
+          : name,
+  ];
+
   /// Keys that hold the Hanja of a Korean word in vocabulary YAML: its
   /// written form, where the Hangul is how it is read.
   static const hanjaKeys = ['hanja'];

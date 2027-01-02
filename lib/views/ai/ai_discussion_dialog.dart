@@ -577,6 +577,7 @@ class _AiDiscussionDialogState extends State<AiDiscussionDialog> {
       builder: (_) => SplitUpdateDialog(
         original: vocab,
         readingLabel: LanguageSupport.of(lesson.targetLanguage).readingLabel,
+        language: lesson.targetLanguage,
         toNativeLabel: Lesson.directionLabelOf(lesson, toNative: true),
         toTargetLabel: Lesson.directionLabelOf(lesson, toNative: false),
         suggestion: EntryChangeSuggestions.asUpdate(changes),

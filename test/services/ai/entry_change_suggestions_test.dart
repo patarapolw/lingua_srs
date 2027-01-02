@@ -304,7 +304,12 @@ void main() {
 
     test('a kanji entry has its own readings', () {
       final text = of(
-        VocabItem(targetWord: '行', translation: 'go', pos: 'kanji'),
+        VocabItem(
+          targetWord: '行',
+          translation: 'go',
+          pos: 'character',
+          isCharacter: true,
+        ),
         'ja',
       );
       expect(text, contains('- `onyomi`:'));

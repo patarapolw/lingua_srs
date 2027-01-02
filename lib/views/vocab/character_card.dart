@@ -102,20 +102,18 @@ VocabItem characterEntryOf(
   WordFill? fill,
 }) {
   final support = LanguageSupport.of(lesson.targetLanguage);
-  final sections = support.characterSections;
   final path =
       lesson.vocabularies
           .map((vocab) => vocab.effectiveSectionPath)
           .where(
-            (path) =>
-                path.isNotEmpty &&
-                sections.contains(path.last.trim().toLowerCase()),
+            (path) => path.isNotEmpty && support.isCharacterSection(path.last),
           )
           .firstOrNull ??
-      [sections.first];
+      [LanguageSupport.characterSection];
   String filled(String own, String key) =>
       own.isNotEmpty ? own : YamlParserService.formText(fill?.entry[key] ?? '');
   return VocabItem(
+    isCharacter: true,
     targetWord: character.character,
     translation: fill?.meaning ?? '',
     reading: filled(character.reading, support.readingKey),

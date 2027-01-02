@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:lingua_srs/languages/language_support.dart';
 import 'package:lingua_srs/models/lesson.dart';
 import 'package:lingua_srs/models/srs_card.dart';
 import 'package:lingua_srs/providers/app_provider.dart';
@@ -574,7 +575,7 @@ void main() {
     expect(words['すし']!.kanji, '寿司 / 鮨');
     expect(words['食べる']!.reading, 'たべる');
     expect(words['おいしい']!.kanji, '美味しい');
-    expect(words['食']!.isKanjiEntry, isTrue);
+    expect(words['食']!.isKanjiEntryIn(LanguageSupport.of('ja')), isTrue);
     expect(words['食']!.kunyomi, 'た.べる / く.う');
   });
 

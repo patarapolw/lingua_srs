@@ -6,6 +6,7 @@ library;
 
 import 'package:material_ui/material_ui.dart';
 
+import '../../languages/language_support.dart';
 import '../../models/lesson.dart';
 import '../../models/sentence.dart';
 import '../../models/srs_card.dart';
@@ -87,9 +88,12 @@ List<({String name, List<VocabItem> words})> importPreviewSections(
   Lesson lesson,
 ) {
   final sections = <String, List<VocabItem>>{};
+  final support = LanguageSupport.of(lesson.targetLanguage);
   for (final vocab in lesson.vocabularies) {
     final path = vocab.effectiveSectionPath;
-    final name = path.isEmpty ? 'Words' : path.map(_capitalized).join(' › ');
+    final name = path.isEmpty
+        ? 'Words'
+        : path.map((n) => _capitalized(support.sectionTitle(n))).join(' › ');
     (sections[name] ??= []).add(vocab);
   }
   return [
@@ -112,7 +116,7 @@ List<String> importPreviewWarnings(Lesson lesson) {
       '${noMeaning.join(', ')}.',
     );
   }
-  if (misplacedKanjiReadingsWarning(lesson.vocabularies) case final warning?) {
+  if (misplacedKanjiReadingsWarning([lesson]) case final warning?) {
     warnings.add(warning);
   }
   final times = <String, int>{};
@@ -134,14 +138,16 @@ List<String> importPreviewWarnings(Lesson lesson) {
   return warnings;
 }
 
-/// Says which of [words] have an on'yomi or kun'yomi though they aren't in a
-/// kanji section, where alone those are studied: a word's reading is its
-/// `reading:`. Null when there are none.
-String? misplacedKanjiReadingsWarning(Iterable<VocabItem> words) {
+/// Says which words of [lessons] have an on'yomi or kun'yomi though they
+/// aren't in a kanji section of their lesson's language, where alone those
+/// are studied: a word's reading is its `reading:`. Null when there are none.
+String? misplacedKanjiReadingsWarning(Iterable<Lesson> lessons) {
   final misplaced = {
-    for (final vocab in words)
-      if (!vocab.isKanjiEntry && vocab.kanjiReadings.isNotEmpty)
-        vocab.targetWord,
+    for (final lesson in lessons)
+      for (final vocab in lesson.vocabularies)
+        if (!vocab.isKanjiEntryIn(LanguageSupport.of(lesson.targetLanguage)) &&
+            vocab.kanjiReadings.isNotEmpty)
+          vocab.targetWord,
   };
   if (misplaced.isEmpty) return null;
   return 'On\'yomi or kun\'yomi outside a kanji section: '
@@ -453,7 +459,10 @@ class _WordRow extends StatelessWidget {
                   ],
                 ),
               ),
-            if (sentences.isEmpty && !vocab.isKanjiEntry)
+            if (sentences.isEmpty &&
+                !vocab.isKanjiEntryIn(
+                  LanguageSupport.of(lesson.targetLanguage),
+                ))
               const _Detail(label: 'Examples', text: 'None'),
             _Detail(
               label: cards.length == 1 ? 'Card' : 'Cards',

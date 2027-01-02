@@ -281,6 +281,23 @@ class SharedVocab {
     }
   }
 
+  /// A copy of these details and cards, progress included, for an entry that
+  /// stops sharing them (#211). Each card gets the id [cardId] gives for its
+  /// own, so that two devices making the same copy make the same cards.
+  SharedVocab copyWithProgress(String Function(String cardId) cardId) {
+    Map<String, dynamic> card(SrsCard c) => {...c.toJson(), 'id': cardId(c.id)};
+    final json = toJson();
+    return SharedVocab.fromJson({
+      ...json,
+      'cardTargetToNative': card(cardTargetToNative),
+      'cardNativeToTarget': card(cardNativeToTarget),
+      if (readingCards.isNotEmpty)
+        readingCardsField: {
+          for (final c in readingCards.values) c.direction.name: card(c),
+        },
+    });
+  }
+
   /// Same details, fresh progress. Used when a vocab is split off by id change.
   SharedVocab detachedCopy() => SharedVocab(
     audioUrl: audioUrl,

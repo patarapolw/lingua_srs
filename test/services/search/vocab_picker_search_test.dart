@@ -17,10 +17,12 @@ VocabGroup vg(
   String traditional = '',
   String kanji = '',
   List<String>? sectionPath,
+  bool isCharacter = false,
 }) => VocabGroup(
   id: id,
   entry: VocabItem(
     id: id,
+    isCharacter: isCharacter,
     targetWord: word,
     translation: en,
     pos: pos,
@@ -43,11 +45,13 @@ VocabGroup ja(
   String kanji = '',
   String pos = 'verbs',
   List<String>? sectionPath,
+  bool isCharacter = false,
 }) => vg(
   id,
   word,
   en,
   pos: pos,
+  isCharacter: isCharacter,
   language: 'ja',
   reading: reading,
   kanji: kanji,
@@ -62,11 +66,13 @@ VocabGroup zh(
   String reading = '',
   String traditional = '',
   String pos = 'verbs',
+  bool isCharacter = false,
 }) => vg(
   id,
   word,
   en,
   pos: pos,
+  isCharacter: isCharacter,
   language: 'zh-CN',
   reading: reading,
   traditional: traditional,
@@ -419,7 +425,7 @@ void main() {
       test('a kanji entry is not the word written with it', () {
         expect(
           wordRelation(
-            ja('a', '食', 'eat', pos: 'kanji', sectionPath: ['kanji']),
+            ja('a', '食', 'eat', pos: 'character', isCharacter: true),
             ja('b', '食', 'food', pos: 'nouns'),
           ),
           isNull,
@@ -428,6 +434,40 @@ void main() {
     });
 
     group('Chinese', () {
+      test('a Hanzi entry is not the word written with it (#211)', () {
+        expect(
+          wordRelation(
+            zh('a', '学', 'study', pos: 'character', isCharacter: true),
+            zh('b', '学', 'to study', pos: 'verbs'),
+          ),
+          isNull,
+        );
+        // Two entries of the character are still the same one.
+        expect(
+          wordRelation(
+            zh('a', '学', 'study', pos: 'character', isCharacter: true),
+            zh('b', '学', 'learn', pos: 'character', isCharacter: true),
+          ),
+          'same',
+        );
+      });
+
+      test('a Hanzi stays apart from the word off the UI thread', () async {
+        final pairs = await VocabPickerSearch.likelyDuplicatesInBackground([
+          zh('a', '学', 'study', pos: 'character', isCharacter: true),
+          zh('b', '学', 'study', pos: 'verbs'),
+          zh('c', '学', 'study', pos: 'character', isCharacter: true),
+        ]);
+        expect(
+          [
+            for (final pair in pairs) {pair.a.id, pair.b.id},
+          ],
+          [
+            {'a', 'c'},
+          ],
+        );
+      });
+
       test('Simplified and Traditional are the same word', () {
         expect(
           wordRelation(

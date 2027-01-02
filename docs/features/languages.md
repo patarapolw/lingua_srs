@@ -129,7 +129,7 @@ Tap a word or one of its tags to see its Chinese characters large. Pinch or scro
 
 ### Kanji cards
 
-The `kanji` section of a Japanese lesson studies kanji on their own. The card goes from the kanji to
+The `character` section of a Japanese lesson, shown as *Kanji*, studies kanji on their own. The card goes from the kanji to
 its meaning. Its back lists the kanji's on'yomi and kun'yomi, and your words written with it (see
 [Kanji](../lesson-format/readings.md#kanji)).
 
@@ -166,7 +166,8 @@ The new card is filled in with what your words say of the character:
   the card's notes. It is the meaning for this word's reading, also when others are filled in.
 - **With AI features on**, [*Ask AI*](ai-chats.md#if-the-word-needs-a-fix) on the saved card can
   suggest what is still empty, such as a kanji's on'yomi, for you to check.
-- **Where it goes:** the same lesson, in its section of characters (`kanji`, `hanzi` or `hanja`).
+- **Where it goes:** the same lesson, in its `character` section, shown as *Kanji*, *Hanzi* or
+  *Hanja*.
 - **The back of its card** lists your words written with it, as a kanji's does.
 - **Characters you already have** are marked in the list and can't be added twice. In Chinese, a word
   of one character counts as its card.

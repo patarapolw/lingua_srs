@@ -185,7 +185,12 @@ mixin _CardArea on _StudyViewStateBase {
         ),
         Chip(
           visualDensity: VisualDensity.compact,
-          label: Text(item.vocab.pos.replaceAll('_', ' ').toUpperCase()),
+          label: Text(
+            VocabPoolSearch.posLabel(
+              item.vocab.pos,
+              language: item.lesson.targetLanguage,
+            ).toUpperCase(),
+          ),
           backgroundColor: theme.colorScheme.surfaceContainerHighest,
         ),
         Container(
@@ -305,7 +310,12 @@ mixin _CardArea on _StudyViewStateBase {
     if (item.sentence == null) return null;
     // A kanji's reading cards ask for the character's readings, which a
     // sentence's one word doesn't help with.
-    if (item.card.direction.isReading && item.vocab.isKanjiEntry) return null;
+    if (item.card.direction.isReading &&
+        item.vocab.isKanjiEntryIn(
+          LanguageSupport.of(item.lesson.targetLanguage),
+        )) {
+      return null;
+    }
     final theme = Theme.of(context);
     return _withChangeSentenceButton(
       Container(

@@ -226,6 +226,15 @@ mixin _SyncArea on _AppProviderState {
       if (sentence != null && _carryEmphasisTo(sentence)) carried = true;
     }
     if (carried) changed.add(SyncAppPart.lessons);
+    // Characters from a device on a version before #211: the same migration
+    // as at start, the same way on every device.
+    if (changed.contains(SyncAppPart.lessons)) {
+      final idsBefore = _currentVocabIds();
+      if (_migrateCharacterEntries()) {
+        await _followVocabIdChanges(idsBefore);
+        _linkSharedVocabProgress();
+      }
+    }
     if (changed.contains(SyncAppPart.lessons)) {
       final merged = _mergeSameVirtualPathLessons();
       if (merged.lessons) {

@@ -7,7 +7,7 @@ async function aiSettings(app) {
   await app.tap('Language:');
   await app.tap(/Japanese/, { role: 'menuitem', settle: 1500 });
   await app.tap(/^Vocab/, { role: 'tab', settle: 700 });
-  const chip = app.page.getByRole('checkbox', { name: 'kanji', exact: true });
+  const chip = app.page.getByRole('checkbox', { name: 'Kanji', exact: true });
   if (app.touch) await chip.tap();
   else await chip.click();
   await app.page.waitForTimeout(800);
