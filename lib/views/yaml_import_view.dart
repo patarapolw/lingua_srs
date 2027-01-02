@@ -19,6 +19,7 @@ import '../languages/language_support.dart';
 import '../models/lesson.dart';
 import '../models/vocab_item.dart';
 import '../providers/app_provider.dart';
+import '../services/search/vocab_pool_search.dart';
 import '../services/ai/lesson_ai_prompt.dart';
 import '../services/dictionary/dictionary_store.dart';
 import '../services/dictionary/tag_dictionary.dart';

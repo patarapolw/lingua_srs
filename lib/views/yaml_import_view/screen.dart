@@ -652,7 +652,14 @@ mixin _ScreenArea on _YamlImportViewStateBase {
                                   ),
                                   subtitle: Text(v.translation),
                                   trailing: Chip(
-                                    label: Text(v.pos),
+                                    label: Text(
+                                      VocabPoolSearch.posLabel(
+                                        v.pos,
+                                        language: _previewResult!
+                                            .lesson
+                                            .targetLanguage,
+                                      ),
+                                    ),
                                     visualDensity: VisualDensity.compact,
                                   ),
                                 ),

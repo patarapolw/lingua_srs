@@ -185,7 +185,12 @@ mixin _CardArea on _StudyViewStateBase {
         ),
         Chip(
           visualDensity: VisualDensity.compact,
-          label: Text(item.vocab.pos.replaceAll('_', ' ').toUpperCase()),
+          label: Text(
+            VocabPoolSearch.posLabel(
+              item.vocab.pos,
+              language: item.lesson.targetLanguage,
+            ).toUpperCase(),
+          ),
           backgroundColor: theme.colorScheme.surfaceContainerHighest,
         ),
         Container(

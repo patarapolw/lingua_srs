@@ -206,6 +206,17 @@ void main() {
       expect(VocabPoolSearch.posLabel('verbs'), 'verbs');
       expect(VocabPoolSearch.posLabel(''), '');
     });
+
+    test('shows the section of characters by the language\'s name (#211)', () {
+      expect(VocabPoolSearch.posLabel('character', language: 'ja'), 'Kanji');
+      expect(VocabPoolSearch.posLabel('character', language: 'zh-CN'), 'Hanzi');
+      expect(VocabPoolSearch.posLabel('character', language: 'ko'), 'Hanja');
+      // A section of words in any other language.
+      expect(
+        VocabPoolSearch.posLabel('character', language: 'es'),
+        'character',
+      );
+    });
   });
 
   group('VocabPoolSearch.posOptions', () {

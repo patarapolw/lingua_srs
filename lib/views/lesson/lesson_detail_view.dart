@@ -10,6 +10,7 @@ import '../../models/srs_card.dart';
 import '../../languages/language_support.dart';
 import '../../languages/note_formats.dart';
 import '../../providers/app_provider.dart';
+import '../../services/search/vocab_pool_search.dart';
 import '../../services/search/accents.dart';
 import '../../services/study/card_preview.dart';
 import '../../widgets/audio/audio_button.dart';
@@ -1053,7 +1054,13 @@ class _LessonDetailViewState extends State<LessonDetailView> {
                                                 ),
                                               ),
                                               Chip(
-                                                label: Text(vocab.pos),
+                                                label: Text(
+                                                  VocabPoolSearch.posLabel(
+                                                    vocab.pos,
+                                                    language:
+                                                        lesson.targetLanguage,
+                                                  ),
+                                                ),
                                                 visualDensity:
                                                     VisualDensity.compact,
                                                 backgroundColor: theme

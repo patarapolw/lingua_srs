@@ -258,6 +258,13 @@ vocabulary:
     expect(find.textContaining('Right'), findsOneWidget);
   });
 
+  testWidgets('a kanji card is marked KANJI, not by its section\'s name '
+      '(#211)', (tester) async {
+    await openOnly(tester, kanjiLesson, CardDirection.wordToOnyomi);
+    expect(find.text('KANJI'), findsOneWidget);
+    expect(find.text('CHARACTER'), findsNothing);
+  });
+
   testWidgets('on a phone, a kanji card\'s checked answer is shown in '
       'full', (tester) async {
     await openOnly(
